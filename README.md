@@ -163,6 +163,33 @@ preserved-only cells, merged non-anchor cells, and addresses outside the grid
 are rejected before committing. Requests are bounded to 1 MiB, responses to 256 KiB, and context
 pages to 100 cells, with explicit continuation and truncation metadata.
 
+A bindings file for `agent`, `run` and `inspect` names each input and output
+cell. Inputs need a `kind` (`number`, `text` or `boolean`) and may add
+`required` (default `true`), `min`, `max` (numbers only) and `choices` (1 to 32
+values). Save this as `bindings.json` beside a `scenario.xlsx` from
+`workbook-forge scenario --xlsx scenario.xlsx`:
+
+```json
+{
+  "inputs": {
+    "unit_price": {"sheet": "Assumptions", "address": "B1", "kind": "number", "min": 0}
+  },
+  "outputs": {
+    "profit": {"sheet": "Forecast", "address": "F3"}
+  }
+}
+```
+
+```sh
+workbook-forge run scenario.xlsx --bindings bindings.json --inputs '{"unit_price": 25}'
+workbook-forge agent scenario.xlsx --bindings bindings.json --output-dir exports-python
+```
+
+`workbook-forge calculate --bindings` reads the canonical model's bindings
+instead, which carry only `sheet` and `address`; it refuses `kind` and the
+other input fields with `unknown_field` until typed bindings land
+([spec 06](docs/specs/proposed/06-typed-bindings-model-v2.md)).
+
 `python examples/agent_scenario.py NEW_DIRECTORY` records a deterministic replay
 and verifies the exported workbook by reimport. It is a reproducible SDK example,
 not an LLM agent. Live-agent evidence is tracked separately in the delivery record.
@@ -233,8 +260,8 @@ assert restored.calculate()["outputs"] == result["outputs"]
 workbook-forge scenario --inputs '{"unit_price":25}' --xlsx scenario.xlsx
 workbook-forge inspect scenario.xlsx
 workbook-forge capabilities
-workbook-forge intake plan.xlsx --summary
-workbook-forge intake plan.xlsx --paired
+workbook-forge intake scenario.xlsx --summary
+workbook-forge intake scenario.xlsx --paired
 workbook-forge calculate fixtures/operating-scenario.workbook.json
 cargo run --manifest-path rust/Cargo.toml --example operating_scenario
 cargo run --manifest-path rust/Cargo.toml --example xlsx_scenario -- generate rust-scenario.xlsx
@@ -434,16 +461,20 @@ print(patterns["patterns"][0]["id"])
 The `.xlsx` adapter uses only Python's standard library:
 
 ```python
+from workbook_forge.toolkit import operating_scenario
 from workbook_forge.workbook import Workbook
+from workbook_forge.xlsx import export_xlsx
+
+export_xlsx(operating_scenario(), "source.xlsx")  # a synthetic workbook to edit
 
 with Workbook.open("source.xlsx") as book:
-    print(book.get("Sheet1", "A1"))
-    book.set_value("Sheet1", "B1", 12)
-    book.set_formula("Sheet1", "C1", "=SUM(A1:B1)")
+    print(book.get("Assumptions", "B1").value)  # 20
+    book.set_value("Assumptions", "B1", 25)
+    book.set_formula("Assumptions", "C1", "=B1*2")
     book.save_as("updated.xlsx")
 
 with Workbook.open("source.xlsx") as book:
-    book.calculate_cells_to("calculated.xlsx", ["Summary!B4"])
+    book.calculate_cells_to("calculated.xlsx", ["Forecast!F3"])
 ```
 
 `calculate_cells_to` writes a new workbook after calculating the requested formula and dependencies. It refuses the operation if the dependency closure crosses the bounded evaluator's supported features.
