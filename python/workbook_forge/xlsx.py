@@ -171,18 +171,22 @@ def _styles(workbook: Workbook) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     root = _safe_xml(workbook._parts[parts[0]], parts[0])
     formats = dict(_BUILTIN_FORMATS)
     for item in root.findall("m:numFmts/m:numFmt", NS):
-        formats[int(item.attrib["numFmtId"])] = item.attrib.get("formatCode", "General")
+        if "numFmtId" not in item.attrib:
+            raise WorkbookError("number format is missing numFmtId", code="package_damaged")
+        format_id = _style_id(item.attrib["numFmtId"], "numFmtId")
+        formats[format_id] = item.attrib.get("formatCode", "General")
     fonts = root.findall("m:fonts/m:font", NS)
     fills = root.findall("m:fills/m:fill", NS)
     result = []
     for xf in root.findall("m:cellXfs/m:xf", NS):
         style: dict[str, Any] = {}
-        format_id = int(xf.attrib.get("numFmtId", "0"))
+        format_id = _style_id(xf.attrib.get("numFmtId", "0"), "numFmtId")
         if format_id in formats:
             style["number_format"] = formats[format_id]
-        font_id, fill_id = int(xf.attrib.get("fontId", "0")), int(xf.attrib.get("fillId", "0"))
-        if not 0 <= font_id < len(fonts) or not 0 <= fill_id < len(fills):
-            raise WorkbookError("style references an absent font or fill")
+        font_id = _style_id(xf.attrib.get("fontId", "0"), "fontId")
+        fill_id = _style_id(xf.attrib.get("fillId", "0"), "fillId")
+        if font_id >= len(fonts) or fill_id >= len(fills):
+            raise WorkbookError("style references an absent font or fill", code="package_damaged")
         bold = fonts[font_id].find(_q("b"))
         if bold is not None:
             style["bold"] = bold.attrib.get("val", "1") not in {"0", "false"}
@@ -207,6 +211,12 @@ def _styles(workbook: Workbook) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "count": len(result),
         "status": "preserved; supported fields exposed",
     }
+
+
+def _style_id(text: str, attribute: str) -> int:
+    if not (text.isascii() and text.isdigit()):
+        raise WorkbookError(f"invalid style {attribute}: {text!r}", code="package_damaged")
+    return int(text)
 
 
 def _block_range(
@@ -472,7 +482,12 @@ def import_xlsx(
                         "column-width expansion exceeds the 100000-cell import work limit"
                     )
                 if "width" in col.attrib:
-                    width = float(col.attrib["width"])
+                    try:
+                        width = float(col.attrib["width"])
+                    except ValueError as exc:
+                        raise WorkbookError(
+                            "invalid column width", code="package_damaged"
+                        ) from exc
                     if not math.isfinite(width) or not 0 <= width <= 255:
                         raise UnsupportedWorkbook("column width outside supported range")
                     if width == 0:
