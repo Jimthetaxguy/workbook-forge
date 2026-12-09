@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f614b1ebbcfe4fa91dd0dee08a3cf4d618f72293df1811dc083964eaa6183912",
+  "formula_fixture_sha256": "b1551671d84e5b33d6a7d228068340b8be6e82eb94cb8f57ba8bedd0052ae83e",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -15071,7 +15071,8 @@
         "sort-array-selector-value-profile",
         "sum-consumes-selected-if-array-profile",
         "switch-array-match-key-scalar-boundary-profile",
-        "switch-selected-array-preserves-shape-profile"
+        "switch-selected-array-preserves-shape-profile",
+        "textjoin-delimiter-array-cycles"
       ],
       "languages": {
         "python": {
@@ -16963,7 +16964,12 @@
       "introduced_version_marker": "2019",
       "shared_case_ids": [
         "sequence-textjoin-array-consumer-profile",
+        "textjoin-delimiter-array-cycles",
+        "textjoin-delimiter-range-error-propagates",
+        "textjoin-delimiter-range-longer-than-gaps",
+        "textjoin-delimiter-range-microsoft-example-3",
         "textjoin-ignore-empty",
+        "textjoin-ignore-empty-range-refused",
         "textjoin-small-number-rendering-profile"
       ],
       "languages": {
