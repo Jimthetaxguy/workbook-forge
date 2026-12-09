@@ -2407,6 +2407,51 @@ test('editing a cell in place keeps the entry: double click or F2, then add char
   expect(errors).toEqual([]);
 });
 
+// A file dragged onto the page opens like Open .xlsx. The drop is built in
+// the page from real fixture bytes; the browser's own drag source is not used.
+test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging, and other drops are refused', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const status = page.locator('#status');
+  const overlay = page.locator('#drop-target');
+  const drag = (files: { name: string; base64: string }[]) =>
+    page.evaluateHandle((items) => {
+      const transfer = new DataTransfer();
+      for (const { name, base64 } of items) {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      }
+      return transfer;
+    }, files);
+  const workbook = { name: 'op_styles_number_formats.xlsx', base64: readFileSync('../../fixtures/corpus/op_styles_number_formats.xlsx').toString('base64') };
+
+  await expect(overlay).toBeHidden();
+  const transfer = await drag([workbook]);
+  await page.dispatchEvent('#app', 'dragenter', { dataTransfer: transfer });
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveText('Drop an .xlsx file to open it on this device');
+  await page.dispatchEvent('#app', 'dragleave', { dataTransfer: transfer });
+  await expect(overlay).toBeHidden();
+
+  await page.dispatchEvent('#app', 'dragenter', { dataTransfer: transfer });
+  await page.dispatchEvent('#app', 'drop', { dataTransfer: transfer });
+  await expect(overlay).toBeHidden();
+  await expect(status).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+  expect(await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.cell('Formats', 'B1').raw))).toBe(45351);
+
+  // Not an .xlsx: refused with a reason, and the open workbook stays.
+  const csv = await drag([{ name: 'numbers.csv', base64: Buffer.from('1,2\n').toString('base64') }]);
+  await page.dispatchEvent('#app', 'drop', { dataTransfer: csv });
+  await expect(page.locator('#notices')).toHaveText('Could not open numbers.csv: only .xlsx workbooks can be opened here.');
+  await expect(status).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+  await page.locator('#notice-close').click();
+
+  // Two files: nothing is opened, rather than guessing which one was meant.
+  const two = await drag([workbook, { ...workbook, name: 'second.xlsx' }]);
+  await page.dispatchEvent('#app', 'drop', { dataTransfer: two });
+  await expect(page.locator('#notices')).toHaveText('Drop one workbook at a time. 2 files were dropped; nothing was opened.');
+  await expect(status).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+});
+
 // A phone-width screen: every control stays reachable, nothing scrolls
 // sideways, and the side panel covers the grid instead of squeezing it.
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {

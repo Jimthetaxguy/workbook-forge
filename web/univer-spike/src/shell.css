@@ -684,6 +684,46 @@ select:focus-visible {
 
 /* ---------- Messages ---------- */
 
+/* Shown while a file is dragged over the page. It never takes the pointer, so
+   the drop reaches the window listener whatever is underneath. */
+.drop-target {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(33 30 27 / 28%);
+  pointer-events: none;
+}
+
+.drop-target[hidden] {
+  display: none;
+}
+
+.drop-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 550;
+  box-shadow: var(--shadow);
+}
+
+.drop-card svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .notice {
   position: fixed;
   left: 50%;
