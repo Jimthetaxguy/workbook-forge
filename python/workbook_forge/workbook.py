@@ -28,7 +28,7 @@ from xml.etree import ElementTree as ET
 from xml.sax.saxutils import quoteattr
 
 from . import ArrayValue, ErrorValue, analyze_formula, evaluate_result
-from .catalog import _catalog_file, function_status
+from .catalog import _catalog_file, closest_function, function_status
 from .expressions import a1_hint
 from .suggest import unknown_name_hint
 from .xml_patterns import (
@@ -1081,8 +1081,12 @@ class Workbook:
                 try:
                     status = function_status(function, "python")
                 except KeyError as error:
+                    message = f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
+                    suggestion = closest_function(function)
+                    # The suggested name is read by the phrase table too; keep the code of the message without it.
                     raise UnsupportedWorkbook(
-                        f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
+                        message + ("" if suggestion is None else f" (did you mean {suggestion}?)"),
+                        code=UnsupportedWorkbook(message).code,
                     ) from error
                 if status != "conformance-tested":
                     raise UnsupportedWorkbook(
