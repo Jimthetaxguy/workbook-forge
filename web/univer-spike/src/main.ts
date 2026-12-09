@@ -325,6 +325,15 @@ async function boot() {
   const devRevision = $('dev-revision');
   const devSource = $('dev-source');
   const devBlocked = $('dev-blocked');
+  const saveState = $('save-state');
+  // Nothing is stored, so the version last loaded or downloaded is the only
+  // copy the person has. Undo moves the version forward too, so undoing back
+  // to the loaded content still counts as a change.
+  let keptRevision = adapter.revision;
+  const unsaved = () => adapter.revision !== keptRevision;
+  window.addEventListener('beforeunload', (event) => {
+    if (unsaved()) event.preventDefault();
+  });
   const showStatus = () => {
     // A failed or closed engine is terminal: say so rather than "Calculating…"
     // or a calculated state that no longer holds.
@@ -336,7 +345,11 @@ async function boot() {
     calcState.textContent = state;
     calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
     version.textContent = `Version ${adapter.revision}`;
-    document.title = `${source.name} · Workbook Forge`;
+    if (unsaved() !== (saveState.childElementCount > 0)) {
+      saveState.replaceChildren(...(unsaved() ? [el('span', { className: 'dot', textContent: ' · ' }), 'Not downloaded'] : []));
+      saveState.title = unsaved() ? 'This version has not been downloaded. Closing the page loses it.' : '';
+    }
+    document.title = `${unsaved() ? '• ' : ''}${source.name} · Workbook Forge`;
     if (devMode) {
       devRevision.textContent = `Forge r${adapter.revision} · mode ${mode}`;
       devSource.textContent = `${source.kind}: ${source.name}`;
@@ -360,6 +373,7 @@ async function boot() {
       await load();
       touch.workbookLoaded();
       source = next;
+      keptRevision = adapter.revision;
       issuesFor = null;
       if (panelView !== 'functions') showPanel(null);
       showStatus();
@@ -378,12 +392,15 @@ async function boot() {
   };
   $('export').onclick = async () => {
     try {
+      const exported = adapter.revision;
       const bytes = await adapter.exportXlsx();
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       link.download = /\.xlsx$/i.test(source.name) ? source.name : 'workbook.xlsx';
       link.click();
       URL.revokeObjectURL(link.href);
+      keptRevision = exported;
+      showStatus();
     } catch (error) {
       showNotice(`Could not download: ${String(error)}`);
     }

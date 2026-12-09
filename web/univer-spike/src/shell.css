@@ -320,6 +320,12 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.save-state {
+  flex: none;
+  color: var(--text);
+  font-weight: 550;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.35;

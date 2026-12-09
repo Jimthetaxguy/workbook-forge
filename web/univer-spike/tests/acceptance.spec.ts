@@ -837,6 +837,54 @@ test('toolbar: the default view hides developer controls and ?dev=1 shows them',
   }
 });
 
+// Nothing is stored, so a change that has not been downloaded exists only in
+// this tab. The status line and the tab title say so, and leaving the page
+// asks first. Downloading, New and Open start from a kept copy again.
+test('unsaved changes: the status line marks them, leaving the page asks first, and Download clears the mark', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const status = page.locator('#status');
+  const leaving = () =>
+    page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 0');
+  expect(await leaving(), 'leaving with nothing changed').toBe(false);
+
+  await typeInto(page, 'A1', '20');
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 1 · Not downloaded');
+  expect(await page.title()).toBe('• univer-spike-chain.xlsx · Workbook Forge');
+  expect(await leaving(), 'leaving with a change not downloaded').toBe(true);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  expect(download.suggestedFilename()).toBe('univer-spike-chain.xlsx');
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 1');
+  expect(await page.title()).toBe('univer-spike-chain.xlsx · Workbook Forge');
+  expect(await leaving(), 'leaving after Download').toBe(false);
+
+  // Undo is a new version, so it is a change to download too.
+  await page.locator('#undo').click();
+  await settle(page);
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 2 · Not downloaded');
+
+  await page.locator('#new').click();
+  await expect(status).toHaveText('New workbook · All changes calculated · Version 0');
+  expect(await leaving(), 'leaving a new blank workbook').toBe(false);
+
+  // A real close runs the browser's own leave-page prompt.
+  await page.waitForFunction(() => (window as any).__spike.then((s: any) => s.adapter.docUnitIds().length === 2), null, { timeout: 15_000 });
+  await page.waitForTimeout(400);
+  await typeInto(page, 'A1', '5');
+  await expect(status).toHaveText('New workbook · All changes calculated · Version 1 · Not downloaded');
+  const prompt = new Promise<string>((resolve) => page.once('dialog', (dialog) => {
+    resolve(dialog.type());
+    void dialog.accept();
+  }));
+  await page.close({ runBeforeUnload: true });
+  expect(await prompt).toBe('beforeunload');
+});
+
 // Formula issues lists Forge's calculation diagnostics, e.g. an XLOOKUP mode
 // outside the supported subset or a function Forge does not implement. The
 // app bar button shows only while there are some; its panel lists each one,
@@ -890,7 +938,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   await expect(page.locator('#panel')).toBeHidden();
   // Independent arithmetic: D1 = 3, so the lookup is 3 and F1 = 3 * 2 = 6.
   expect(await page.evaluate(() => (window as any).__spike.then((s: any) => [s.adapter.cell('Sheet1', 'E1').raw, s.adapter.cell('Sheet1', 'F1').raw]))).toEqual([3, 6]);
-  await expect(page.locator('#status')).toHaveText(/^New workbook · All changes calculated · Version \d+$/);
+  await expect(page.locator('#status')).toHaveText(/^New workbook · All changes calculated · Version \d+ · Not downloaded$/);
 });
 
 // A workbook's look comes through: number formats, bold, colors, alignment
@@ -983,7 +1031,7 @@ test('display: a workbook that uses the 1904 date system shows its dates counted
 
   // A new number in the date cell is read the same way.
   await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Log', address: 'A1', value: 39267 }], '1904 serial')));
-  await expect(page.locator('#status')).toHaveText('op_1904_dates.xlsx · All changes calculated · Version 1');
+  await expect(page.locator('#status')).toHaveText('op_1904_dates.xlsx · All changes calculated · Version 1 · Not downloaded');
   expect(await dates('Log')).toEqual({ sheet: 'Log', shown: ['2011-07-05', '3', ''], forge: [39267, 3, null], divergence: [] });
 
   await page.locator('#file').setInputFiles('../../fixtures/corpus/xw_1904_dates.xlsx');
