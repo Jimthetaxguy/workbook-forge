@@ -21,6 +21,44 @@ PERMISSIVE_LICENSES = frozenset({
 })
 
 
+def spdx_is_permissive(expression: str) -> bool:
+    """Evaluate an SPDX expression: OR needs one permissive option, AND needs all."""
+    import re
+
+    tokens = re.findall(r"\(|\)|[^\s()]+", expression)
+    position = 0
+
+    def parse_or() -> bool:
+        nonlocal position
+        result = parse_and()
+        while position < len(tokens) and tokens[position].upper() == "OR":
+            position += 1
+            result = parse_and() or result
+        return result
+
+    def parse_and() -> bool:
+        nonlocal position
+        result = parse_term()
+        while position < len(tokens) and tokens[position].upper() == "AND":
+            position += 1
+            result = parse_term() and result
+        return result
+
+    def parse_term() -> bool:
+        nonlocal position
+        token = tokens[position]
+        position += 1
+        if token == "(":
+            result = parse_or()
+            position += 1  # closing parenthesis
+            return result
+        if position < len(tokens) and tokens[position].upper() == "WITH":
+            position += 2  # a license exception does not change the base license
+        return token.removesuffix("+") in PERMISSIVE_LICENSES
+
+    return parse_or()
+
+
 def _catalog_file(name: str) -> Path:
     """Find canonical source-tree data or its installed share-directory copy."""
     candidates = (
