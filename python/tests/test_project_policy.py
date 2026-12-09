@@ -16,7 +16,7 @@ import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from workbook_forge.catalog import PERMISSIVE_LICENSES, spdx_is_permissive
+from workbook_forge.catalog import spdx_is_permissive
 
 ROOT = Path(__file__).parents[2]
 
