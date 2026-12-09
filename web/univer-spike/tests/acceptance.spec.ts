@@ -8,7 +8,7 @@
 //   A1=20: 40, 45, 135, 95, 335
 //   C1=B1+100 (A1=20): C1=140, D1=420, E1=380, F1=20+40+140+420+380=1000
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Download, type Page } from '@playwright/test';
 
 const ADDRESSES = ['A1', 'B1', 'C1', 'D1', 'E1', 'F1'] as const;
 const INITIAL = [10, 20, 25, 75, 55, 185];
@@ -1053,6 +1053,81 @@ test('undo and redo: the buttons are disabled with nothing to take back or forwa
 // outside the supported subset or a function Forge does not implement. The
 // app bar button shows only while there are some; its panel lists each one,
 // and clicking one selects the cell.
+// Excel saves with Ctrl+S and opens with Ctrl+O. In a browser those keys save
+// this page or open a file in its place, so Formula Lab takes them.
+test('keyboard save and open: Ctrl+S downloads and Ctrl+O opens instead of the browser, and a value still being typed is kept first', async ({ page }) => {
+  const errors = await boot(page, 'not-execute');
+  const status = page.locator('#status');
+  const dialog = page.getByRole('dialog', { name: 'Changes not downloaded' });
+  const STYLES = '../../fixtures/corpus/op_styles_number_formats.xlsx';
+  const editing = () => page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().isCellEditing()));
+  const selected = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().getActiveSheet().getSelection().getActiveRange().getA1Notation()));
+  const startTyping = async (address: string, text: string) => {
+    await clickCell(page, address);
+    await page.waitForTimeout(150);
+    await page.keyboard.type(text, { delay: 15 });
+    expect(await editing()).toBe(true);
+  };
+  /** A1 in the downloaded copy, read back in a fresh worker. */
+  const savedA1 = async (download: Download) => {
+    const saved = readFileSync(await download.path()).toString('base64');
+    return page.evaluate(async (base64) => {
+      const s = await (window as any).__spike;
+      const { client, worker } = s.startForgeWorker();
+      await client.open(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+      const snapshot = await client.snapshot();
+      worker.terminate();
+      return snapshot.value.sheets[0].cells.A1?.value;
+    }, saved);
+  };
+
+  // Ctrl+S while 20 is still being typed into A1: the value is committed, as
+  // Enter would, and is in the copy. The browser does not save the page.
+  await startTyping('A1', '20');
+  await page.evaluate(() => {
+    const probe = (event: KeyboardEvent) => {
+      if (event.key !== 's') return;
+      window.removeEventListener('keydown', probe, true);
+      setTimeout(() => ((window as any).__ctrlSPrevented = event.defaultPrevented));
+    };
+    window.addEventListener('keydown', probe, true);
+  });
+  const [first] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  await expect.poll(() => page.evaluate(() => (window as any).__ctrlSPrevented)).toBe(true);
+  expect(first.suggestedFilename()).toBe('univer-spike-chain.xlsx');
+  expect(await savedA1(first)).toBe(20);
+  expect(await editing()).toBe(false);
+  expect(await selected()).toBe('A2');
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 1');
+  expect((await view(page)).cells.B1.displayed).toBe(40);
+
+  // Clicking Download while typing keeps the value too.
+  await startTyping('A1', '30');
+  const [second] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  expect(await savedA1(second)).toBe(30);
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 2');
+
+  // Ctrl+O opens the file picker. The value being typed is committed before
+  // the workbook is replaced, so Open asks first.
+  await startTyping('A1', '40');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
+  await chooser.setFiles(STYLES);
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#replace-text')).toContainText('Version 3 of univer-spike-chain.xlsx has not been downloaded');
+  // While the dialog is open the keys do nothing.
+  let reacted = 0;
+  page.on('download', () => (reacted += 1));
+  page.on('filechooser', () => (reacted += 1));
+  await page.keyboard.press('Control+s');
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(500);
+  expect(reacted).toBe(0);
+  await expect(page.locator('#replace-download')).toBeFocused();
+  await page.locator('#replace-discard').click();
+  await expect(status, errors.join('\n')).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+});
+
 test('formula issues: refused formulas are counted and listed, clicking one selects its cell, and the button hides when fixed', async ({ page }) => {
   await boot(page, 'not-execute');
   await page.locator('#new').click();

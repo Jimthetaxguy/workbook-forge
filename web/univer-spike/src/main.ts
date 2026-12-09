@@ -490,9 +490,17 @@ async function boot() {
   undoButton.onclick = history(() => adapter.undo());
   redoButton.onclick = history(() => adapter.redo());
 
+  /** Commit a cell still being typed, as Enter would, and wait until Forge has every change. */
+  const settleEdits = async () => {
+    const workbook = host.univerAPI.getActiveWorkbook();
+    if (workbook?.isCellEditing()) await workbook.endEditingAsync(true);
+    await adapter.idle();
+  };
+
   /** Save Forge's bytes for the current version. False when nothing was saved. */
   const download = async () => {
     try {
+      await settleEdits();
       const exported = adapter.revision;
       const bytes = await adapter.exportXlsx();
       const link = document.createElement('a');
@@ -544,8 +552,9 @@ async function boot() {
     });
   /** Whether the current workbook may be replaced: nothing to lose, or the person chose. */
   const mayReplace = async (action: string) => {
-    // A change still on its way to Forge has not moved the version yet.
-    await adapter.idle();
+    // A cell still being typed, or a change on its way to Forge, has not moved
+    // the version yet.
+    await settleEdits();
     if (!unsaved()) return true;
     const choice = await askReplace(action);
     if (choice === 'download') return download();
@@ -578,6 +587,18 @@ async function boot() {
     const bytes = new Uint8Array(await file.arrayBuffer());
     await replace({ name: file.name, kind: 'opened from this device (.xlsx)' }, () => adapter.open(bytes, file.name), `Could not open ${file.name}`);
   };
+  // Ctrl+S and Ctrl+O (Cmd on a Mac) download and open, as in Excel, rather
+  // than the browser saving this page or opening a file in place of it.
+  window.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 's' && key !== 'o') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (document.querySelector('dialog:modal')) return;
+    if (key === 's') void download();
+    else $('file').click();
+  }, true);
   $('file').onchange = async (event) => {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
