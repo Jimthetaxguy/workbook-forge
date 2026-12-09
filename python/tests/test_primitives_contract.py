@@ -202,6 +202,9 @@ def test_all_binary_operators_execute_and_are_inspectable(primitive, operator, e
     (call("ABS", literal(-9)), 9),
     (call("ABS", literal("-2")), 2),
     (call("ABS", literal({"array": [[-2]]})), {"error": "#VALUE!"}),
+    (call("ABS", literal({"range": [[-2]]})), {"error": "#VALUE!"}),
+    (call("ROUND", literal({"range": [[2.5, 3]]}), literal(0)), {"error": "#VALUE!"}),
+    (call("ROUND", literal({"error": "#N/A"}), literal({"range": [[1]]})), {"error": "#VALUE!"}),
 ])
 def test_coercion_rounding_and_error_profile(primitive, node, expected):
     assert value(primitive, node) == expected

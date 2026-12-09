@@ -46,6 +46,21 @@ numeric text and coerces to `#VALUE!` like any other non-numeric text. Microsoft
 documents 9.99999999999999E+307 as the largest allowed number but not the exact
 error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profile.
 
+A function that reads one value per argument, such as `ABS`, `NOT`, `ROUND`,
+`ROUNDUP`, `ROUNDDOWN`, `INT`, `MOD`, `QUOTIENT`, `LEFT`, `RIGHT`, `MID`, `LEN`,
+`UPPER`, `LOWER`, `TRIM`, `SUBSTITUTE`, `FIND`, `SEARCH`, `DATE`, `MONTH`, `DAY`,
+`YEAR`, `DAYS`, `EDATE` or `EOMONTH`, checks its arguments in a fixed order: a
+range or array argument, including a one-cell range such as `B1:B1`, returns
+`#VALUE!`; then the first error value in argument order is returned; then the
+arguments are converted left to right. So `=EDATE(A1:A2,1)` and
+`=ROUND(A1,B1:B1)` are `#VALUE!`, `=MOD(NA(),A1:A2)` is `#VALUE!`,
+`=ROUND(NA(),1/0)` is `#N/A` and `=MOD("x",1/0)` is `#DIV/0!`. Excel 365 would
+lift such a range into an array result and older Excel would intersect it with
+the formula's row or column; this evaluator does neither, and the order is a
+Workbook Forge profile that has not been checked in Excel. `COUNTA` counts an
+error argument whether it is typed, read from a cell or computed, so
+`=COUNTA(1/0,SQRT(-1),1)` is 3.
+
 Known OOXML compatibility prefixes are normalized for function dispatch and
 support lookup while imported formula text remains intact. A catalog entry or
 recognized prefix does not imply that an unsupported function can calculate.
