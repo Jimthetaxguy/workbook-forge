@@ -737,3 +737,13 @@ def test_zero_array_cells_are_never_negative():
     value = evaluate_result("=SEQUENCE(2)*-0", {})
     assert isinstance(value, ArrayValue)
     assert [math.copysign(1.0, cell) for row in value.rows for cell in row] == [1.0, 1.0]
+
+# ECMA-376 Part 1 18.17.2.1: every item is one constant, rows have equal
+# length, and only a number may carry a sign.
+@pytest.mark.parametrize(
+    "formula",
+    ["={1,2;3}", "={1,,2}", "={}", "={1,2", "={1;}", "={TRUE()}", "={(1)}", "=1;2", "=1}"],
+)
+def test_malformed_array_constants_are_rejected(formula):
+    value = evaluate_result(formula, {})
+    assert isinstance(value, ErrorValue) and value.code == "#VALUE!", formula

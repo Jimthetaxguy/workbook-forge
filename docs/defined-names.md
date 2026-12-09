@@ -55,7 +55,7 @@ of what it refers to, as if that text stood there in parentheses. So:
 | a relative reference (`Inputs!A1`, `Inputs!$A1`) | `unsupported_formula`: `defined name X uses a relative reference, which is not calculated` |
 | a cell without a sheet (`$A$1`) | `unsupported_formula`: `defined name X refers to a cell without a sheet, which is not calculated` |
 | a 3D span (`Jan:Mar!$B$2`) | `unsupported_formula`, the shared 3D message |
-| an array constant, an empty or malformed target | `parse_error`: `defined name X could not be parsed` |
+| an empty or malformed target | `parse_error`: `defined name X could not be parsed` |
 
 A name with a relative reference would need the cell that uses it as its
 anchor. Workbook Forge refuses those names with a typed code rather than guess
@@ -112,7 +112,7 @@ sheet the workbook no longer has refuses the export (`unsupported_package`).
 
 - `fixtures/defined-names.v1.json`: the shared cases (scopes, constants,
   formulas, chains, cycles, `#REF!`, unknown names, hidden and built-in names,
-  external, dynamic, relative, 3D, array constants, range endpoints, the use
+  external, dynamic, relative, 3D, an array constant, range endpoints, the use
   limit) and three recalculations after editing a target. Python runs it in
   `python/tests/test_defined_names.py` (toolkit, native toolkit when built,
   canonical); Rust in `rust/tests/defined_names.rs` (toolkit and canonical).
