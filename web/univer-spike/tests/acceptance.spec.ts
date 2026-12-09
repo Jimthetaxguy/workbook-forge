@@ -1125,6 +1125,69 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   await page.keyboard.press('Escape');
 });
 
+// Keyboard and screen-reader use of the frame around the grid. The panel
+// closes with Escape and gives the focus back to the button that opened it;
+// errors interrupt a screen reader and information waits; the status line,
+// refreshed four times a second, is only written when its words change.
+test('keyboard and screen reader: Escape closes the panel and returns focus, errors are assertive, the status line is quiet', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+
+  await page.locator('#functions-toggle').click();
+  await expect(page.locator('#functions')).toBeVisible();
+  expect(await focused(), 'the search box takes the focus').toBe('function-search');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+  await expect(page.locator('#functions-toggle')).toHaveAttribute('aria-expanded', 'false');
+  expect(await focused(), 'focus goes back to the Functions button').toBe('functions-toggle');
+
+  // The close button also returns the focus rather than leaving it on a hidden element.
+  await page.locator('#functions-toggle').click();
+  await page.locator('#panel-close').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#panel')).toBeHidden();
+  expect(await focused()).toBe('functions-toggle');
+
+  // Formula issues: the first entry takes the focus, and Escape returns it.
+  await typeInto(page, 'H2', '=BESSELJ(A1,1)');
+  await expect(page.locator('#issues-toggle')).toBeVisible();
+  await page.locator('#issues-toggle').click();
+  await expect(page.locator('#formula-issues')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.closest('#formula-issue-list') !== null), 'the first issue has the focus').toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+  expect(await focused()).toBe('issues-toggle');
+
+  // An error notice interrupts; it also reads without a leading "Error: ".
+  await page.locator('#file').setInputFiles({
+    name: 'invalid.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('not an xlsx package'),
+  });
+  await expect(page.locator('#notices')).toContainText('Could not open invalid.xlsx: open_failed');
+  await expect(page.locator('#notices')).not.toContainText('Error:');
+  await expect(page.locator('#notices')).toHaveAttribute('aria-live', 'assertive');
+  await page.locator('#notice-close').click();
+  await typeInto(page, 'H3', '=SEQUENCE(2)');
+  await expect(page.locator('#notice')).toHaveAttribute('data-kind', 'info');
+  await expect(page.locator('#notices')).toHaveAttribute('aria-live', 'polite');
+
+  // Nothing changes for a second: the status line is not touched at all.
+  const writes = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        const observer = new MutationObserver((records) => (count += records.length));
+        observer.observe(document.getElementById('status')!, { childList: true, characterData: true, subtree: true });
+        setTimeout(() => {
+          observer.disconnect();
+          resolve(count);
+        }, 1000);
+      }),
+  );
+  expect(writes, 'status line mutations while idle').toBe(0);
+});
+
 // A formula that returns several cells is not spilled into the grid. The cell
 // stays blank, a notice says so, and selecting it previews the values.
 // SEQUENCE(3,2) is 1..6 filled row by row (Microsoft's SEQUENCE definition).
