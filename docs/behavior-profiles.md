@@ -46,6 +46,13 @@ numeric text and coerces to `#VALUE!` like any other non-numeric text. Microsoft
 documents 9.99999999999999E+307 as the largest allowed number but not the exact
 error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profile.
 
+No result is negative zero. Binary64 has a -0, which `=0*-1`, `=0/-1`, `=-A1`
+over a blank cell or an underflow such as `=-1E-300*1E-300` would produce; both
+engines, and the generated source runtimes, return 0 instead, in every cell of
+an array result as well, because
+[Microsoft says](https://learn.microsoft.com/en-us/office/troubleshoot/excel/floating-point-arithmetic-inaccurate-result)
+"IEEE has a concept of -0, and Excel doesn't".
+
 Each operator rounds its operands and its result to binary64, the format behind
 the 15-digit precision in
 [Microsoft's specifications and limits](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits),

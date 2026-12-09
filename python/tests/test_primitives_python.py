@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -27,6 +28,11 @@ def test_direct_functions_use_existing_numeric_semantics():
     assert p.round(-2.5, 0) == -3
     assert p.abs(-8) == 8
     assert error_code(p.average(None)) == "#DIV/0!"
+
+
+def test_zero_results_are_never_negative():
+    results = [p.min(-0.0), p.if_(True, -0.0), (p.literal(0) * p.literal(-1)).evaluate()]
+    assert [math.copysign(1.0, value) for value in results] == [1.0, 1.0, 1.0]
 
 
 def test_range_array_and_scalar_profiles_are_explicit():

@@ -179,8 +179,8 @@ PROFILE_COMPARISON = (
     "Workbook Forge binary comparison profile (CONTEXT.md), not an Excel observation"
 )
 SIGNED_ZERO = (
-    "IEEE 754 binary64 arithmetic; Excel displays every zero without a sign, so the sign is "
-    "unobservable there"
+    "Microsoft says IEEE has a concept of -0 and Excel does not "
+    "(https://learn.microsoft.com/en-us/office/troubleshoot/excel/floating-point-arithmetic-inaccurate-result)"
 )
 
 CASES = [
@@ -333,10 +333,10 @@ CASES = [
          "Microsoft: dividing by a zero or blank cell is #DIV/0!"),
     Case("OPERATORS", "unary_minus_on_numeric_text", "=-A2", MIXED, -7.0,
          "the text 7 reads as 7; its negation is -7"),
-    Case("OPERATORS", "unary_minus_on_blank_is_negative_zero", "=-A3", MIXED, -0.0,
-         "a blank is 0 and -(+0) is -0 in " + SIGNED_ZERO),
-    Case("OPERATORS", "zero_times_negative_keeps_sign", "=A1*-1", ZERO, -0.0,
-         "0 * -1 is -0 in " + SIGNED_ZERO),
+    Case("OPERATORS", "unary_minus_on_blank_is_zero", "=-A3", MIXED, 0.0,
+         "a blank is 0, and -(+0) is 0 because " + SIGNED_ZERO),
+    Case("OPERATORS", "zero_times_negative_is_zero", "=A1*-1", ZERO, 0.0,
+         "0 * -1 is 0 because " + SIGNED_ZERO),
     Case("OPERATORS", "unary_plus_leaves_text", "=+A2", MIXED, "7",
          "unary plus is the identity and does not coerce its operand, so the text 7 stays text "
          "(" + REPORTED + ")"),
@@ -410,15 +410,6 @@ DIVERGENCES = {
         "Every implementation treats search_mode 0, which Microsoft does not list, as an "
         "unimplemented mode and refuses the cell (unsupported_formula) instead of returning "
         "an invalid-argument error value; the Python formula API shows the refusal as #VALUE!.",
-    ),
-    ("OPERATORS", "zero_times_negative_keeps_sign"): Divergence(
-        "semantic difference",
-        {"python_engine": "0.0", "python_session": "0.0", "rust_engine": "-0.0",
-         "generated_python": "-0.0", "generated_rust": "-0.0"},
-        "The Python engine's number coercion returns integer-valued operands as exact "
-        "integers, and 0 * -1 in integer arithmetic has no sign; the Rust engine and both "
-        "generated runtimes multiply binary64 values and keep IEEE's negative zero. Excel "
-        "displays every zero unsigned, so this cannot change a displayed result.",
     ),
     ("OPERATORS", "unary_plus_leaves_text"): Divergence(
         "shared deviation",

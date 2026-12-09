@@ -1,4 +1,4 @@
-"""Independent-review regressions: representability, artifact closure, signed zero."""
+"""Independent-review regressions: representability, artifact closure, zero sign."""
 
 import json
 import math
@@ -149,7 +149,7 @@ def test_library_producer_and_consumer_enforce_manifest_budget(tmp_path, monkeyp
     "origin,target",
     [("python", "python"), ("python", "rust"), ("rust", "python"), ("rust", "rust")],
 )
-def test_signed_zero_edited_routes_preserve_sign_and_sum_identity(
+def test_edited_routes_return_unsigned_zero(
     tmp_path, origin, target, compiler_roundtrip
 ):
     original = tmp_path / "original.xlsx"
@@ -167,12 +167,10 @@ def test_signed_zero_edited_routes_preserve_sign_and_sum_identity(
     path = tmp_path / ("program.rs" if target == "rust" else "program.py")
     path.write_text(g.translate(source, origin, target))
     actual = g.emit(path, target, manifest, {}, tmp_path / "output.xlsx", compiler_roundtrip)
-    assert g.typed(actual["'Calc'!B1"]) == "n:-0.0"
-    assert g.typed(actual["'Calc'!C1"]) == "n:0.0"
-    assert g.typed(actual["'Calc'!D1"]) == "n:-0.0"
-    assert g.typed(actual["'Calc'!E1"]) == "n:0.0"
+    for address in ("'Calc'!B1", "'Calc'!C1", "'Calc'!D1", "'Calc'!E1"):
+        assert g.typed(actual[address]) == "n:0.0", address
     imported = import_xlsx(tmp_path / "output.xlsx").to_dict()["sheets"][0]["cells"]
-    assert math.copysign(1, imported["B1"]["cached_value"]) == -1
+    assert math.copysign(1, imported["B1"]["cached_value"]) == 1
     assert math.copysign(1, imported["C1"]["cached_value"]) == 1
     assert g.typed(False) != g.typed(0.0) != g.typed(-0.0)
     assert g.typed(None) != g.typed(0.0)
@@ -190,7 +188,7 @@ def test_sum_identity_and_unary_zero_in_each_profile(tmp_path, version, language
     path.write_text(source)
     result = g.execute(path, language, {}, tmp_path / "program")
     assert g.typed(result["B1" if version == 2 else "'Calc'!B1"]) == "n:0.0"
-    assert g.typed(result["C1" if version == 2 else "'Calc'!C1"]) == "n:-0.0"
+    assert g.typed(result["C1" if version == 2 else "'Calc'!C1"]) == "n:0.0"
 
 
 def test_writer_sign_corruption_is_refused_without_numeric_tolerance(tmp_path, monkeypatch):
@@ -206,7 +204,9 @@ def test_writer_sign_corruption_is_refused_without_numeric_tolerance(tmp_path, m
         with zipfile.ZipFile(target) as archive:
             parts = {name: archive.read(name) for name in archive.namelist()}
         sheet = ET.fromstring(parts["xl/worksheets/sheet1.xml"])
-        sheet.find(f".//{NS}c[@r='B1']/{NS}v").text = "0"
+        # The calculated result is +0. Storing -0 must still be refused:
+        # comparison does not treat the two signs as the same number.
+        sheet.find(f".//{NS}c[@r='B1']/{NS}v").text = "-0"
         parts["xl/worksheets/sheet1.xml"] = ET.tostring(sheet)
         with zipfile.ZipFile(target, "w") as archive:
             for name, data in parts.items():
