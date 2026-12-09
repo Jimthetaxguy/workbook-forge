@@ -519,7 +519,7 @@ fn encode_checked(package: &Package) -> Result<Vec<u8>> {
 fn number(text: &str) -> Result<f64> {
     let value: f64 = text.parse().map_err(|_| err("invalid numeric value"))?;
     if !value.is_finite() {
-        return Err(err("nonfinite numeric value"));
+        return Err(err("invalid numeric value: outside the binary64 range"));
     }
     Ok(value)
 }
@@ -3379,6 +3379,23 @@ mod tests {
         let target = temp.path("blocked.xlsx");
         assert!(imported.export(&target).is_err());
         assert!(!target.exists());
+    }
+    #[test]
+    fn a_stored_number_that_is_not_finite_is_package_damaged() {
+        for stored in ["1e400", "-1e400", "INF", "inf", "NaN", "infinity"] {
+            let mut package = scenario_package();
+            modify(
+                &mut package,
+                "xl/worksheets/sheet1.xml",
+                "</sheetData>",
+                &format!("<row r=\"10\"><c r=\"A10\"><v>{stored}</v></c></row></sheetData>"),
+            );
+            let bytes = package.encode().unwrap();
+            let error = import_xlsx_bytes(&bytes, BTreeMap::new(), BTreeMap::new())
+                .err()
+                .unwrap_or_else(|| panic!("{stored} was read as a number"));
+            assert_eq!(error.code(), "package_damaged", "{stored}: {error}");
+        }
     }
     #[test]
     fn date1904_existing_and_new_formulas_remain_blocked() {

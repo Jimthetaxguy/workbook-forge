@@ -82,7 +82,10 @@ def _refuse_what_the_reader_would_refuse(workbook: Workbook) -> None:
     for sheet in workbook.sheets:
         for address, cell in sheet.cells.items():
             if isinstance(cell.value, float) and not math.isfinite(cell.value):
-                raise WorkbookError(f"{sheet.name}!{address} holds a number that is not finite")
+                raise WorkbookError(
+                    f"{sheet.name}!{address} holds a number that is not finite",
+                    code="package_damaged",
+                )
     try:
         hydrate(workbook.to_json())
     except ModelError as error:

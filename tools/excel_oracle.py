@@ -34,7 +34,7 @@ CONTENT = "http://schemas.openxmlformats.org/package/2006/content-types"
 ADDRESS = re.compile(r"[A-Z]{1,3}[1-9][0-9]{0,6}\Z")
 # Sign, parentheses, percent, and exponent spelling do not turn a number into a formula.
 _NUMBER_TOKEN = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
-# A number as OOXML writes one. Same grammar as canonical_xlsx._STORED_NUMBER.
+# A number as OOXML writes one. Same grammar as workbook._STORED_NUMBER.
 # float() also reads underscores and surrounding space, which are not stored numbers.
 _STORED_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 EXPECTED_KINDS = {"independently_derived", "documented", "forge_profile"}
