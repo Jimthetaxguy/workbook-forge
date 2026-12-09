@@ -16,10 +16,15 @@ from workbook_forge.xlsx import import_xlsx
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--backend", choices=("python", "rust"), default="python")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, help="new directory for the exported workbook and transcript.json")
+    parser.add_argument(
+        "--backend", choices=("python", "rust"), default="python",
+        help="calculating engine: python (default) or rust, the optional native bridge",
+    )
     args = parser.parse_args()
+    if args.output.exists():
+        parser.error(f"{args.output.name or args.output} already exists; OUTPUT must be a new directory")
     args.output.mkdir(parents=True, exist_ok=False)
     adapter = AgentWorkbook(operating_scenario(backend=args.backend), output_dir=args.output)
     transcript = []

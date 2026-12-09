@@ -44,8 +44,17 @@ def main(output: Path, with_unsupported: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--with-unsupported", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("output", type=Path, help="new .xlsx path to write; it must not exist")
+    parser.add_argument(
+        "--with-unsupported", action="store_true",
+        help="also write -unsupported and -preserved variants beside OUTPUT that keep an uncalculated LET formula",
+    )
     arguments = parser.parse_args()
+    if arguments.output.suffix.lower() != ".xlsx":
+        parser.error("OUTPUT must end in .xlsx")
+    variants = ("-unsupported", "-preserved") if arguments.with_unsupported else ()
+    for path in [arguments.output, *(arguments.output.with_stem(arguments.output.stem + v) for v in variants)]:
+        if path.exists():
+            parser.error(f"{path.name} already exists; choose a new OUTPUT")
     main(arguments.output, arguments.with_unsupported)

@@ -40,5 +40,8 @@ def write_fixture(directory: Path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    write_fixture(parser.parse_args().directory)
+    parser.add_argument("directory", type=Path, help="new directory for model.json, bindings.json and original.xlsx")
+    directory = parser.parse_args().directory
+    if directory.exists():
+        parser.error(f"{directory.name or directory} already exists; DIRECTORY must be new")
+    write_fixture(directory)
