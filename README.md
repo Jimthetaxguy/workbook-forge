@@ -510,6 +510,10 @@ low-level file decoding. The optional Python extension uses PyO3. The default
 Python runtime uses only the standard library. Exact dependency versions,
 permissive licenses, and source checksums are
 recorded in `catalog/dependency-licenses.json` and checked against both lockfiles.
+Before bumping a crate, run `python tools/review_crate_licenses.py` (add `--all`
+to list every locked package). It is read-only: it reports version or checksum
+drift, missing reviews, and non-permissive SPDX expressions without editing the
+catalog.
 `tools/verify_toolkit.sh` is the part of the gate that compares both engines. To run it alone, install the
 verified development lock and explicitly build the optional bridge first:
 

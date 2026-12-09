@@ -16,7 +16,7 @@ import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from workbook_forge.catalog import PERMISSIVE_LICENSES
+from workbook_forge.catalog import spdx_is_permissive
 
 ROOT = Path(__file__).parents[2]
 
@@ -58,40 +58,7 @@ def test_catalogs_validate_against_their_schemas(data_name, schema_name):
     assert not errors, "\n".join(f"{list(e.absolute_path)}: {e.message}" for e in errors[:10])
 
 
-def _spdx_is_permissive(expression: str) -> bool:
-    """Evaluate an SPDX expression: OR needs one permissive option, AND needs all."""
-    tokens = re.findall(r"\(|\)|[^\s()]+", expression)
-    position = 0
-
-    def parse_or() -> bool:
-        nonlocal position
-        result = parse_and()
-        while position < len(tokens) and tokens[position].upper() == "OR":
-            position += 1
-            result = parse_and() or result
-        return result
-
-    def parse_and() -> bool:
-        nonlocal position
-        result = parse_term()
-        while position < len(tokens) and tokens[position].upper() == "AND":
-            position += 1
-            result = parse_term() and result
-        return result
-
-    def parse_term() -> bool:
-        nonlocal position
-        token = tokens[position]
-        position += 1
-        if token == "(":
-            result = parse_or()
-            position += 1  # closing parenthesis
-            return result
-        if position < len(tokens) and tokens[position].upper() == "WITH":
-            position += 2  # a license exception does not change the base license
-        return token.removesuffix("+") in PERMISSIVE_LICENSES
-
-    return parse_or()
+_spdx_is_permissive = spdx_is_permissive
 
 
 def _license_verdict(distribution: metadata.Distribution) -> tuple[str, bool]:
@@ -229,3 +196,109 @@ def test_every_rust_source_runtime_ships_as_package_data():
     runtimes = {path.name for path in (ROOT / "python" / "workbook_forge").glob("source_runtime_v*.rs")}
     assert runtimes, "no Rust source runtimes found"
     assert runtimes <= declared, f"missing from package-data: {sorted(runtimes - declared)}"
+
+
+def test_crate_license_review_reports_clean_tree():
+    import importlib.util
+
+    path = ROOT / "tools" / "review_crate_licenses.py"
+    spec = importlib.util.spec_from_file_location("review_crate_licenses", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    findings = module.review(root=ROOT)
+    problems = [item for item in findings if not item.startswith("ok: ")]
+    assert not problems, "\n".join(problems)
+    assert findings
+
+
+def test_crate_license_review_reports_unreviewed_version(tmp_path):
+    import importlib.util
+    import shutil
+
+    path = ROOT / "tools" / "review_crate_licenses.py"
+    spec = importlib.util.spec_from_file_location("review_crate_licenses", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    rust_lock = tmp_path / "rust-Cargo.lock"
+    native_lock = tmp_path / "native-Cargo.lock"
+    shutil.copy(ROOT / "rust" / "Cargo.lock", rust_lock)
+    shutil.copy(ROOT / "native" / "Cargo.lock", native_lock)
+    text = rust_lock.read_text(encoding="utf-8")
+    assert 'name = "async-trait"\nversion = "0.1.92"' in text
+    rust_lock.write_text(
+        text.replace(
+            'name = "async-trait"\nversion = "0.1.92"',
+            'name = "async-trait"\nversion = "0.1.99"',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    findings = module.review(
+        root=ROOT, rust_lock=rust_lock, native_lock=native_lock, catalog=RUST_LICENSE_REVIEW
+    )
+    assert any(
+        "version drift: async-trait locked 0.1.99" in item for item in findings
+    ), findings
+
+
+def test_crate_license_review_flags_copyleft_spdx(tmp_path):
+    import importlib.util
+    import copy
+
+    path = ROOT / "tools" / "review_crate_licenses.py"
+    spec = importlib.util.spec_from_file_location("review_crate_licenses", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    catalog = json.loads(RUST_LICENSE_REVIEW.read_text(encoding="utf-8"))
+    poisoned = copy.deepcopy(catalog)
+    poisoned["packages"][0]["license"] = "GPL-3.0-only"
+    catalog_path = tmp_path / "dependency-licenses.json"
+    catalog_path.write_text(json.dumps(poisoned), encoding="utf-8")
+    findings = module.review(
+        root=ROOT,
+        rust_lock=ROOT / "rust" / "Cargo.lock",
+        native_lock=ROOT / "native" / "Cargo.lock",
+        catalog=catalog_path,
+    )
+    name = poisoned["packages"][0]["name"]
+    version = poisoned["packages"][0]["version"]
+    assert any(
+        item.startswith(f"non-permissive SPDX: {name} {version}") for item in findings
+    ), findings
+
+
+def test_crate_license_review_checks_checksum_in_each_lockfile(tmp_path):
+    import importlib.util
+    import shutil
+
+    path = ROOT / "tools" / "review_crate_licenses.py"
+    spec = importlib.util.spec_from_file_location("review_crate_licenses", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    rust_lock = tmp_path / "rust-Cargo.lock"
+    native_lock = tmp_path / "native-Cargo.lock"
+    shutil.copy(ROOT / "rust" / "Cargo.lock", rust_lock)
+    shutil.copy(ROOT / "native" / "Cargo.lock", native_lock)
+    good = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
+    bad = "0000000000000000000000000000000000000000000000000000000000000000"
+    native_text = native_lock.read_text(encoding="utf-8")
+    assert f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{good}"' in native_text
+    native_lock.write_text(
+        native_text.replace(
+            f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{good}"',
+            f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{bad}"',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    findings = module.review(
+        root=ROOT, rust_lock=rust_lock, native_lock=native_lock, catalog=RUST_LICENSE_REVIEW
+    )
+    assert any(
+        item.startswith("checksum drift: bumpalo 3.20.3") and bad in item
+        for item in findings
+    ), findings
