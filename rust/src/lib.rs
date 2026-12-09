@@ -9202,10 +9202,11 @@ mod tests {
         );
     }
 
+    // Excel has no negative zero, so neither the product nor the sum carries a sign.
     #[test]
-    fn sum_left_fold_has_positive_zero_identity() {
+    fn zero_product_and_its_sum_are_positive() {
         assert_eq!(number("=SUM(0*-1)").to_bits(), 0.0_f64.to_bits());
-        assert_eq!(number("=0*-1").to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(number("=0*-1").to_bits(), 0.0_f64.to_bits());
     }
 
     // Excel oracle findings of 2026-10-25 (COUNT typed values, AND/OR text in
