@@ -1074,7 +1074,7 @@ mod tests {
     fn arrays_ranges_and_error_values_keep_distinct_roles() {
         let range = range_values(vec![vec![Value::Number(-3.0)]]).unwrap();
         let array = array_values(vec![vec![Value::Number(-3.0)]]).unwrap();
-        assert_eq!(number(abs(std::slice::from_ref(&range))), 3.0);
+        error_value(abs(std::slice::from_ref(&range)), FormulaError::Value);
         error_value(abs(&[array]), FormulaError::Value);
         let expression = Expression::literal(range).unwrap();
         assert_eq!(

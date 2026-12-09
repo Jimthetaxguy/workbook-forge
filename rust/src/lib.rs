@@ -3948,10 +3948,90 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "DATEDIF" => return datedif_call(args, env),
         _ => {}
     }
-    let values: Vec<CalcValue> = args
-        .iter()
-        .map(|a| eval(a, env))
-        .collect::<Result<_, _>>()?;
+    let mut values = Vec::with_capacity(args.len());
+    let mut first_computed_error = None;
+    for argument in args {
+        // A computed Excel error, such as 1/0, is an argument value like an
+        // error read from a cell: COUNTA counts it and the first error in
+        // argument order is the one returned.
+        values.push(match eval(argument, env) {
+            Ok(value) => value,
+            Err(error) if error.excel_code().is_some() => {
+                first_computed_error.get_or_insert_with(|| error.clone());
+                CalcValue::Scalar(Value::Error(error))
+            }
+            Err(refusal) => return Err(refusal),
+        });
+    }
+    // These functions read their arguments by position from `flat`, so a
+    // range would shift every later argument. As in the Python engine, a
+    // range or array is refused first, then the first error value in
+    // argument order is returned, and only then are arguments converted.
+    let positional = matches!(
+        name,
+        "NOT"
+            | "ABS"
+            | "ROUND"
+            | "ROUNDUP"
+            | "ROUNDDOWN"
+            | "INT"
+            | "MOD"
+            | "QUOTIENT"
+            | "LEFT"
+            | "RIGHT"
+            | "MID"
+            | "LEN"
+            | "UPPER"
+            | "LOWER"
+            | "TRIM"
+            | "SUBSTITUTE"
+            | "FIND"
+            | "SEARCH"
+            | "DATE"
+            | "MONTH"
+            | "DAY"
+            | "YEAR"
+            | "DAYS"
+            | "EDATE"
+            | "EOMONTH"
+    );
+    if positional {
+        if values
+            .iter()
+            .any(|value| matches!(value, CalcValue::Range(_) | CalcValue::Array(_)))
+        {
+            return Err(FormulaError::Value);
+        }
+        if let Some(error) = values.iter().find_map(|value| match value {
+            CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+                Some(error.clone())
+            }
+            _ => None,
+        }) {
+            return Err(error);
+        }
+    }
+    // These functions do not yet read an error value where they expect a
+    // range or a flag, so a computed error is returned as it was before.
+    if let Some(error) = first_computed_error.filter(|_| {
+        matches!(
+            name,
+            "TEXTJOIN"
+                | "MATCH"
+                | "INDEX"
+                | "VLOOKUP"
+                | "COUNTIF"
+                | "COUNTIFS"
+                | "SUMIF"
+                | "SUMIFS"
+                | "AVERAGEIF"
+                | "AVERAGEIFS"
+                | "MINIFS"
+                | "MAXIFS"
+        )
+    }) {
+        return Err(error);
+    }
     if values
         .iter()
         .any(|value| matches!(value, CalcValue::Array(_)))
@@ -3959,15 +4039,6 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             name,
             "SUM" | "AVERAGE" | "COUNT" | "COUNTA" | "MIN" | "MAX" | "CONCAT" | "TEXTJOIN"
         )
-    {
-        return Err(FormulaError::Value);
-    }
-    if matches!(
-        name,
-        "UPPER" | "LOWER" | "TRIM" | "SUBSTITUTE" | "FIND" | "SEARCH"
-    ) && values
-        .iter()
-        .any(|value| matches!(value, CalcValue::Range(_) | CalcValue::Array(_)))
     {
         return Err(FormulaError::Value);
     }
