@@ -16,17 +16,36 @@ const MAX_REQUEST_BYTES: usize = 128 * 1024 * 1024;
 
 fn decode<T: DeserializeOwned>(source: &str) -> PyResult<T> {
     if source.len() > MAX_REQUEST_BYTES {
-        return Err(PyValueError::new_err("native request exceeds 128 MiB"));
+        return Err(invalid("native request exceeds 128 MiB"));
     }
-    serde_json::from_str(source).map_err(|error| PyValueError::new_err(error.to_string()))
+    serde_json::from_str(source).map_err(|error| invalid(error.to_string()))
 }
 
 fn encode(value: &impl Serialize) -> PyResult<String> {
-    serde_json::to_string(value).map_err(|error| PyValueError::new_err(error.to_string()))
+    serde_json::to_string(value).map_err(|error| invalid(error.to_string()))
 }
 
+/// A `ValueError` whose text is `code: message`, with `code` and `message`
+/// also set as attributes. The Python engine raises `ToolkitError`, which
+/// carries both; a caller reading `error.code` gets the same answer here.
 fn invalid(error: impl std::fmt::Display) -> PyErr {
-    PyValueError::new_err(error.to_string())
+    let text = error.to_string();
+    let raised = PyValueError::new_err(text.clone());
+    if let Some((code, message)) = text.split_once(": ")
+        && !code.is_empty()
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b == b'_' || b.is_ascii_digit())
+    {
+        Python::attach(|py| {
+            let value = raised.value(py);
+            // The message already names the code, so a failed setattr
+            // loses nothing a caller could not read from the text.
+            let _ = value.setattr("code", code);
+            let _ = value.setattr("message", message);
+        });
+    }
+    raised
 }
 
 /// A v1 toolkit document and the legacy `revision` it may still carry (0
@@ -34,10 +53,9 @@ fn invalid(error: impl std::fmt::Display) -> PyErr {
 /// number seeds or is echoed in.
 fn document(source: &str) -> PyResult<(toolkit::WorkbookModel, u64)> {
     if source.len() > MAX_REQUEST_BYTES {
-        return Err(PyValueError::new_err("native request exceeds 128 MiB"));
+        return Err(invalid("native request exceeds 128 MiB"));
     }
-    toolkit::read_document(source.as_bytes())
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+    toolkit::read_document(source.as_bytes()).map_err(|error| invalid(error.to_string()))
 }
 
 #[pyclass(name = "Session", frozen)]
@@ -66,9 +84,7 @@ impl NativeSession {
                     .then(|| seed.extract::<u64>().ok())
                     .flatten()
                     .ok_or_else(|| {
-                        PyValueError::new_err(
-                            "invalid_request: revision must be an unsigned 64-bit integer",
-                        )
+                        invalid("invalid_request: revision must be an unsigned 64-bit integer")
                     })
             })
             .transpose()?;
@@ -132,10 +148,10 @@ impl NativeSession {
         // A value the cell-value decoder refuses carries the Python engine's
         // code for it.
         if inputs_json.len() > MAX_REQUEST_BYTES {
-            return Err(PyValueError::new_err("native request exceeds 128 MiB"));
+            return Err(invalid("native request exceeds 128 MiB"));
         }
         let inputs: BTreeMap<String, toolkit::CellValue> = serde_json::from_str(inputs_json)
-            .map_err(|error| PyValueError::new_err(format!("invalid_value: {error}")))?;
+            .map_err(|error| invalid(format!("invalid_value: {error}")))?;
         // The revision check, the validation and the commit share one lock
         // in the session, so another Python thread cannot edit between them
         // while the interpreter is detached.
@@ -158,12 +174,11 @@ impl NativeSession {
         let context = match calc_json {
             Some(source) => {
                 let context = serde_json::from_str::<workbook_forge::CalcContext>(source)
-                    .map_err(|error| PyValueError::new_err(format!("invalid_request: {error}")))?;
+                    .map_err(|error| invalid(format!("invalid_request: {error}")))?;
                 // The struct reader has no range rule; the offset is held to
                 // the one the session setter and the Python engine enforce.
-                workbook_forge::volatile::check_offset(context.utc_offset_minutes).map_err(
-                    |message| PyValueError::new_err(format!("invalid_request: calc: {message}")),
-                )?;
+                workbook_forge::volatile::check_offset(context.utc_offset_minutes)
+                    .map_err(|message| invalid(format!("invalid_request: calc: {message}")))?;
                 context
             }
             None => workbook_forge::CalcContext::capture(self.inner.utc_offset_minutes()),

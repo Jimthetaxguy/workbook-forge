@@ -3699,11 +3699,43 @@ fn keeps_reference(expr: &Expr, evaluated: &CalcValue) -> bool {
 
 #[inline(never)]
 fn index_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
-    let values: Vec<CalcValue> = args
-        .iter()
-        .map(|a| eval(a, env))
-        .collect::<Result<_, _>>()?;
+    let values = eval_index_arguments(args, env)?;
     index_fn(args, &values, name)
+}
+
+/// Evaluates INDEX's arguments and returns the first error among those that
+/// are one value, in argument order. A computed error such as 1/0 is an
+/// argument value like an error read from a cell, so INDEX(A1:A2,A5,1/0)
+/// returns A5's error. Errors inside a range are left for INDEX to select.
+fn eval_index_arguments(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<CalcValue>, FormulaError> {
+    let mut values = Vec::with_capacity(args.len());
+    for argument in args {
+        values.push(match eval(argument, env) {
+            Ok(value) => value,
+            Err(error) if error.excel_code().is_some() => CalcValue::Scalar(Value::Error(error)),
+            Err(refusal) => return Err(refusal),
+        });
+    }
+    // The first argument is what INDEX selects from: an error held by a cell
+    // named there is a selected value, not an argument error. A computed
+    // error there is an argument error, and errors are returned in argument
+    // order.
+    if let Some(CalcValue::Scalar(Value::Error(error))) = values.first()
+        && !matches!(args.first(), Some(Expr::Ref(_, _)))
+    {
+        return Err(error.clone());
+    }
+    for value in values.iter().skip(1) {
+        if let CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) =
+            value
+        {
+            return Err(error.clone());
+        }
+    }
+    Ok(values)
 }
 
 /// Evaluates one SUM or AVERAGE argument and reports whether it is read as a
@@ -3711,10 +3743,10 @@ fn index_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<CalcVa
 ///
 /// A cell, a range, an array and a reference selected by IF, IFERROR, IFNA,
 /// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX is a reference only
-/// when its first argument evaluated to a range, or when INDEX itself returns
-/// a range for row or column 0. INDEX here also accepts a typed value or one
-/// cell as its first argument, and that result stays what it was before INDEX:
-/// SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
+/// when its first argument is a cell or evaluated to a range, or when INDEX
+/// itself returns a range for row or column 0. INDEX here also accepts a typed
+/// value as its first argument, and that result stays what it was before
+/// INDEX: SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
 /// marker readers use `keeps_reference` and treat every INDEX as a reference.
 #[inline(never)]
 fn eval_sum_argument(
@@ -3724,11 +3756,12 @@ fn eval_sum_argument(
     if let Expr::Call(source_name, index_args) = argument
         && canonical_function_name(source_name) == "INDEX"
     {
-        let values: Vec<CalcValue> = index_args
-            .iter()
-            .map(|a| eval(a, env))
-            .collect::<Result<_, _>>()?;
-        let from_range = matches!(values.first(), Some(CalcValue::Range(_)));
+        let values = eval_index_arguments(index_args, env)?;
+        // A cell named or selected as the array is a reference of one cell.
+        let from_range = matches!(
+            values.first(),
+            Some(CalcValue::Range(_) | CalcValue::Referenced(_))
+        ) || matches!(index_args.first(), Some(Expr::Ref(_, _)));
         let evaluated = index_fn(index_args, &values, source_name)?;
         let referenced = from_range
             || matches!(
@@ -4057,17 +4090,13 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         _ => {}
     }
     let mut values = Vec::with_capacity(args.len());
-    let mut first_computed_error = None;
     for argument in args {
         // A computed Excel error, such as 1/0, is an argument value like an
         // error read from a cell: COUNTA counts it and the first error in
         // argument order is the one returned.
         values.push(match eval(argument, env) {
             Ok(value) => value,
-            Err(error) if error.excel_code().is_some() => {
-                first_computed_error.get_or_insert_with(|| error.clone());
-                CalcValue::Scalar(Value::Error(error))
-            }
+            Err(error) if error.excel_code().is_some() => CalcValue::Scalar(Value::Error(error)),
             Err(refusal) => return Err(refusal),
         });
     }
@@ -4118,27 +4147,6 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }) {
             return Err(error);
         }
-    }
-    // These functions do not yet read an error value where they expect a
-    // range or a flag, so a computed error is returned as it was before.
-    if let Some(error) = first_computed_error.filter(|_| {
-        matches!(
-            name,
-            "TEXTJOIN"
-                | "MATCH"
-                | "INDEX"
-                | "VLOOKUP"
-                | "COUNTIF"
-                | "COUNTIFS"
-                | "SUMIF"
-                | "SUMIFS"
-                | "AVERAGEIF"
-                | "AVERAGEIFS"
-                | "MINIFS"
-                | "MAXIFS"
-        )
-    }) {
-        return Err(error);
     }
     if values
         .iter()
@@ -6648,25 +6656,28 @@ fn criteria_function(
     values: &[CalcValue],
     wildcard_work_remaining: &Cell<usize>,
 ) -> Result<Value, FormulaError> {
-    let (criteria_ranges, criteria_values, result_range) = match name {
+    // Each range and its criterion are read in argument order, so the first
+    // failing argument decides the error, as in the Python engine.
+    let (criteria_ranges, parsed_criteria, result_range) = match name {
         "COUNTIF" => {
             arity(name, args, 2, 2)?;
             (
                 vec![criteria_grid(&values[0], &args[0])?],
-                vec![&values[1]],
+                vec![parse_criteria(&values[1])?],
                 None,
             )
         }
         "SUMIF" | "AVERAGEIF" => {
             arity(name, args, 2, 3)?;
             let criteria = criteria_grid(&values[0], &args[0])?;
+            let criterion = parse_criteria(&values[1])?;
             let result = if values.len() == 3 {
                 criteria_grid(&values[2], &args[2])?
             } else {
                 criteria.clone()
             };
             ensure_same_shape(&criteria, &result)?;
-            (vec![criteria], vec![&values[1]], Some(result))
+            (vec![criteria], vec![criterion], Some(result))
         }
         "COUNTIFS" => {
             arity(name, args, 2, 254)?;
@@ -6676,8 +6687,12 @@ fn criteria_function(
             let mut ranges = Vec::new();
             let mut criteria = Vec::new();
             for i in (0..values.len()).step_by(2) {
-                ranges.push(criteria_grid(&values[i], &args[i])?);
-                criteria.push(&values[i + 1]);
+                let range = criteria_grid(&values[i], &args[i])?;
+                criteria.push(parse_criteria(&values[i + 1])?);
+                if let Some(first) = ranges.first() {
+                    ensure_same_shape(first, &range)?;
+                }
+                ranges.push(range);
             }
             (ranges, criteria, None)
         }
@@ -6691,9 +6706,12 @@ fn criteria_function(
             let mut criteria = Vec::new();
             for i in (1..values.len()).step_by(2) {
                 let range = criteria_grid(&values[i], &args[i])?;
+                criteria.push(parse_criteria(&values[i + 1])?);
+                if let Some(first) = ranges.first() {
+                    ensure_same_shape(first, &range)?;
+                }
                 ensure_same_shape(&result, &range)?;
                 ranges.push(range);
-                criteria.push(&values[i + 1]);
             }
             (ranges, criteria, Some(result))
         }
@@ -6707,9 +6725,12 @@ fn criteria_function(
             let mut criteria = Vec::new();
             for i in (1..values.len()).step_by(2) {
                 let range = criteria_grid(&values[i], &args[i])?;
+                criteria.push(parse_criteria(&values[i + 1])?);
+                if let Some(first) = ranges.first() {
+                    ensure_same_shape(first, &range)?;
+                }
                 ensure_same_shape(&result, &range)?;
                 ranges.push(range);
-                criteria.push(&values[i + 1]);
             }
             (ranges, criteria, Some(result))
         }
@@ -6720,10 +6741,6 @@ fn criteria_function(
     for range in criteria_ranges.iter().skip(1) {
         ensure_same_shape(base, range)?;
     }
-    let parsed_criteria = criteria_values
-        .into_iter()
-        .map(parse_criteria)
-        .collect::<Result<Vec<_>, _>>()?;
 
     let mut count = 0usize;
     let mut sum = 0.0;
@@ -6787,6 +6804,10 @@ fn criteria_grid(value: &CalcValue, expression: &Expr) -> Result<CriteriaGrid, F
                     columns: 1,
                     cells: vec![value.clone()],
                 }),
+                // A computed error where a range belongs is returned, as an
+                // error in any other argument is; an error cell is a range
+                // of one cell and is matched against the criterion.
+                (CalcValue::Scalar(Value::Error(error)), _) => Err(error.clone()),
                 _ => Err(FormulaError::Value),
             };
         }
