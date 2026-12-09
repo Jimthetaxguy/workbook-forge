@@ -29,6 +29,7 @@ from workbook_forge import (
     evaluate_result,
 )
 from workbook_forge.catalog import function_status
+from workbook_forge.suggest import unknown_name_hint
 from workbook_forge.volatile import CalcContext
 
 SCHEMA_VERSION = 1
@@ -543,7 +544,11 @@ def with_input(workbook: Workbook, name: str, value: Any) -> Workbook:
     left in place; they are not calculation results.
     """
     if workbook.bindings is None or name not in workbook.bindings.inputs:
-        raise ModelError("invalid_model", f"input binding '{name}' does not exist")
+        declared = () if workbook.bindings is None else workbook.bindings.inputs
+        raise ModelError(
+            "invalid_model",
+            f"input binding '{name}' does not exist" + unknown_name_hint(name, declared, "inputs"),
+        )
     target = workbook.bindings.inputs[name]
     sheet = workbook.sheet(target.sheet)
     cell = None if sheet is None else sheet.cells.get(target.address)
