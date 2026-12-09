@@ -34,9 +34,6 @@ CONTENT = "http://schemas.openxmlformats.org/package/2006/content-types"
 ADDRESS = re.compile(r"[A-Z]{1,3}[1-9][0-9]{0,6}\Z")
 # Sign, parentheses, percent, and exponent spelling do not turn a number into a formula.
 _NUMBER_TOKEN = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
-# A number as OOXML writes one. Same grammar as workbook._STORED_NUMBER.
-# float() also reads underscores and surrounding space, which are not stored numbers.
-_STORED_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 EXPECTED_KINDS = {"independently_derived", "documented", "forge_profile"}
 SAFE_FUNCTIONS = {"SUM", "IF", "ISBLANK"}
 ROUNDTRIP_CLASSES = {"scenario", "volatile", "iteration", "array", "array_spill", "excel_quirk"}
@@ -901,41 +898,16 @@ def omit_formulas_forge_cannot_parse(path: Path, *, protected: set[str] | None =
     return omitted
 
 
-def _cells_with_loose_stored_numbers(path: Path) -> set[str]:
-    """Cells whose untyped ``<v>`` is not an OOXML number.
-
-    Toolkit import reads that text with ``float()``. A cache Excel did not
-    write can still parse, so the oracle keeps only the strict spelling.
-    """
-    from workbook_forge.workbook import Workbook
-
-    loose: set[str] = set()
-    with Workbook.open(path) as workbook:
-        for sheet, sheet_cells in workbook._cells.items():
-            for address, element in sheet_cells.items():
-                if element.attrib.get("t") not in (None, "n"):
-                    continue
-                stored = element.find(_q("v"))
-                text = None if stored is None else stored.text
-                if text is None or _STORED_NUMBER.fullmatch(text) is not None:
-                    continue
-                loose.add(f"{sheet}!{address}")
-    return loose
-
-
 def _model_view(path: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     from workbook_forge.xlsx import import_xlsx
 
     model = import_xlsx(path, backend="python")
     document = model.to_dict()
-    loose_numbers = _cells_with_loose_stored_numbers(path)
     cells: dict[str, dict[str, Any]] = {}
     for sheet in document["sheets"]:
         for address, data in sheet["cells"].items():
             key = f"{sheet['name']}!{address}"
             result = roundtrip_cell_value(data)
-            if key in loose_numbers:
-                result = {"type": "unsupported", "python_type": "stored_number"}
             cells[key] = {
                 "sheet": sheet["name"],
                 "address": address,
