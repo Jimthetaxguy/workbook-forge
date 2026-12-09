@@ -375,6 +375,21 @@ async function boot() {
   // to the loaded content still counts as a change.
   let keptRevision = adapter.revision;
   const unsaved = () => adapter.revision !== keptRevision;
+  const undoButton = $<HTMLButtonElement>('undo');
+  const redoButton = $<HTMLButtonElement>('redo');
+  /** Undo and Redo are offered only when Forge has a step to take back or forward. */
+  const paintHistory = () => {
+    const focused = document.activeElement;
+    if (undoButton.disabled !== (adapter.undoable === 0)) undoButton.disabled = adapter.undoable === 0;
+    if (redoButton.disabled !== (adapter.redoable === 0)) redoButton.disabled = adapter.redoable === 0;
+    // A disabled button drops the keyboard focus. Hand it to the other
+    // history button, or back to the grid when both are disabled.
+    if ((focused === undoButton && undoButton.disabled) || (focused === redoButton && redoButton.disabled)) {
+      const other = focused === undoButton ? redoButton : undoButton;
+      if (other.disabled) focusGrid();
+      else other.focus();
+    }
+  };
   window.addEventListener('beforeunload', (event) => {
     if (unsaved()) event.preventDefault();
   });
@@ -389,6 +404,7 @@ async function boot() {
     setText(calcState, state);
     calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
     setText(version, `Version ${adapter.revision}`);
+    paintHistory();
     if (unsaved() !== (saveState.childElementCount > 0)) {
       saveState.replaceChildren(...(unsaved() ? [el('span', { className: 'dot', textContent: ' · ' }), 'Not downloaded'] : []));
       saveState.title = unsaved() ? 'This version has not been downloaded. Closing the page loses it.' : '';
@@ -406,8 +422,15 @@ async function boot() {
   showStatus();
   setInterval(showStatus, 250);
 
-  $('undo').onclick = () => adapter.undo();
-  $('redo').onclick = () => adapter.redo();
+  // After a mouse click the keyboard goes back to the grid, so typing and
+  // Ctrl+Z or Ctrl+Y carry on there. A key press leaves the focus on the
+  // button; a tap leaves it to the touch rules in src/touch.ts.
+  const history = (step: () => Promise<unknown>) => (event: MouseEvent) => {
+    void step().then(showStatus);
+    if ((event as PointerEvent).pointerType === 'mouse') focusGrid();
+  };
+  undoButton.onclick = history(() => adapter.undo());
+  redoButton.onclick = history(() => adapter.redo());
 
   /** Save Forge's bytes for the current version. False when nothing was saved. */
   const download = async () => {

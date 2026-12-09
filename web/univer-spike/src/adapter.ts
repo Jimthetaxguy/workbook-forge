@@ -329,6 +329,15 @@ export class ForgeUniverAdapter {
   revision: Revision = '0';
   /** Queued Forge round trips not yet finished (edits, undo, redo, patches). */
   pending = 0;
+  /**
+   * How many of this tab's applied steps Forge can undo, and how many undone
+   * steps it can redo. They follow the worker's per-actor stacks
+   * (`EventLog::commit_edit` and `commit_history` in rust/src/event_log.rs):
+   * an applied edit pushes an undo step and clears the redo steps, and an
+   * applied undo or redo moves one step across. A fresh workbook has neither.
+   */
+  undoable = 0;
+  redoable = 0;
   /** One per tab; client_seq counts this tab's envelopes. */
   readonly clientId: string = crypto.randomUUID();
   private clientSeq = 0;
@@ -496,6 +505,8 @@ export class ForgeUniverAdapter {
     const snapshot = await this.client.snapshot();
     if (!snapshot.ok) throw new Error(`${snapshot.error.code}: ${snapshot.error.message}`);
     this.revision = snapshot.value.revision;
+    this.undoable = 0;
+    this.redoable = 0;
     this.projected.clear();
     this.formatted.clear();
     this.arrays.clear();
@@ -710,14 +721,30 @@ export class ForgeUniverAdapter {
     const result = await this.client.applyAndCalculate(this.envelope(op), command);
     if (!result.ok) {
       const e = result.error;
-      if (e.code === 'nothing_to_undo') return (this.notice('Nothing to undo.', 'info'), false);
-      if (e.code === 'nothing_to_redo') return (this.notice('Nothing to redo.', 'info'), false);
+      if (e.code === 'nothing_to_undo') {
+        this.undoable = 0;
+        return (this.notice('Nothing to undo.', 'info'), false);
+      }
+      if (e.code === 'nothing_to_redo') {
+        this.redoable = 0;
+        return (this.notice('Nothing to redo.', 'info'), false);
+      }
       const revisions = e.current_revision ? ` (expected version ${e.expected_revision}, workbook is at version ${e.current_revision})` : '';
       this.notice(`${REJECTED} The ${label} was refused: ${e.message} [${e.code}]${revisions}`);
       this.reprojectAll(op.type === 'set_cells' ? op.edits.map((edit) => `${edit.sheet}!${edit.address}`) : []);
       return false;
     }
     this.revision = result.value.revision;
+    if (op.type === 'set_cells') {
+      this.undoable += 1;
+      this.redoable = 0;
+    } else if (op.type === 'undo') {
+      this.undoable = Math.max(0, this.undoable - 1);
+      this.redoable += 1;
+    } else {
+      this.redoable = Math.max(0, this.redoable - 1);
+      this.undoable += 1;
+    }
     // Repaint the delta, plus the edited cells so any editor residue in Univer
     // is overwritten even when Forge reports no change for them.
     const edited = op.type === 'set_cells' ? op.edits.map((edit) => `${edit.sheet}!${edit.address}`) : [];
