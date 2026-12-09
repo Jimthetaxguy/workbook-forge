@@ -27,7 +27,7 @@ from . import (
     defined_name_error_code,
     evaluate_result,
 )
-from .catalog import _catalog_file
+from .catalog import _catalog_file, unknown_function_hint
 from .expressions import a1_hint, analyze_formula as _analyze_formula, copy_formula
 from .suggest import unknown_name_hint
 from .volatile import VOLATILE_FUNCTIONS, CalcContext, check_offset
@@ -401,7 +401,7 @@ class _Graph:
                     graph.named.add(current)
                 unknown = set(analysis["functions"]) - _supported_functions()
                 if unknown:
-                    _fail("unsupported_formula", f"unsupported function {min(unknown)}")
+                    _fail("unsupported_formula", f"unsupported function {min(unknown)}" + unknown_function_hint(min(unknown)))
                 if VOLATILE_FUNCTIONS.intersection(analysis["functions"]):
                     graph.volatile.add(current)
                 for reference in analysis["references"]:
