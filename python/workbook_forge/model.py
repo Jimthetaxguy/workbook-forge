@@ -36,6 +36,9 @@ MODEL_VERSION = 1
 MAX_ROW = 1_048_576
 MAX_COLUMN = 16_384
 MAX_RANGE_CELLS = 100_000
+# Excel's documented cell text limit, counted in UTF-16 code units
+# (https://support.microsoft.com/en-us/excel/excel-specifications-and-limits).
+MAX_TEXT_LENGTH_UNITS = 32_767
 _A1 = re.compile(r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]*)$")
 _CANONICAL_A1 = re.compile(r"^[A-Z]{1,3}[1-9][0-9]{0,6}$")
 _FINGERPRINT = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -1071,8 +1074,20 @@ def _formula(data: Any, path: str) -> Formula:
     return Formula(expression, tuple(dependencies), result)
 
 
+def _utf16_text_units(text: str) -> int:
+    """Count UTF-16 code units the way Excel's cell text limit does."""
+    return len(text) + sum(ord(character) > 0xFFFF for character in text)
+
+
 def _value(data: Any, path: str) -> Any:
-    if data is None or isinstance(data, bool) or isinstance(data, str):
+    if data is None or isinstance(data, bool):
+        return _copy_json(data)
+    if isinstance(data, str):
+        if _utf16_text_units(data) > MAX_TEXT_LENGTH_UNITS:
+            raise ModelError(
+                "resource_limit",
+                f"{path} exceeds {MAX_TEXT_LENGTH_UNITS} UTF-16 code units",
+            )
         return _copy_json(data)
     if isinstance(data, (int, float)) and not isinstance(data, bool):
         if isinstance(data, float) and not math.isfinite(data):

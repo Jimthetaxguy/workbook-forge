@@ -28,6 +28,8 @@ UINT64_MAX = (1 << 64) - 1
 # imported, so that changing the number in the code fails a test.
 RANGE_CELL_LIMIT = 100_000
 PACKAGE_BYTE_LIMIT = 128 * 1024 * 1024
+# Excel's documented cell text limit (UTF-16 code units).
+TEXT_UNIT_LIMIT = 32_767
 
 INSIDE = ["A1", "XFD1", "A1048576", "XFD1048576"]
 OUTSIDE = ["XFE1", "A1048577", "XFE1048577"]
@@ -107,6 +109,34 @@ def test_limits_have_their_documented_values():
     assert (model.MAX_ROW, model.MAX_COLUMN) == (LAST_ROW, LAST_COLUMN)
     assert model.MAX_RANGE_CELLS == RANGE_CELL_LIMIT
     assert workbook.MAX_PACKAGE_BYTES == PACKAGE_BYTE_LIMIT
+    assert model.MAX_TEXT_LENGTH_UNITS == TEXT_UNIT_LIMIT
+
+
+def test_text_cell_at_32767_utf16_units_loads():
+    # Include one astral character so the limit is counted in UTF-16 units,
+    # not Python characters (\U0001F680 is two units).
+    body = "x" * (TEXT_UNIT_LIMIT - 2) + "\U0001F680"
+    assert len(body) + 1 == TEXT_UNIT_LIMIT  # one astral adds an extra unit
+
+    def change(data):
+        _cell(data["sheets"][1], "A2")["value"] = body
+        _cell(data["sheets"][1], "A2")["data_type"] = "text"
+
+    book = hydrate(_document(change))
+    assert book.sheets[1].cells["A2"].value == body
+
+
+def test_text_cell_at_32768_utf16_units_refused_resource_limit_with_location():
+    body = "x" * (TEXT_UNIT_LIMIT + 1)
+
+    def change(data):
+        _cell(data["sheets"][1], "A2")["value"] = body
+        _cell(data["sheets"][1], "A2")["data_type"] = "text"
+
+    with pytest.raises(ModelError, match="resource_limit") as caught:
+        hydrate(_document(change))
+    assert caught.value.code == "resource_limit"
+    assert "A2" in caught.value.message or "sheets[1]" in caught.value.message or "UTF-16" in caught.value.message
 
 
 # Workbook package reader
