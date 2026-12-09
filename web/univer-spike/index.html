@@ -111,6 +111,15 @@
         <span>Drop an .xlsx file to open it on this device</span>
       </div>
     </div>
+    <dialog id="replace-dialog" class="dialog" aria-labelledby="replace-title" aria-describedby="replace-text" data-testid="replace-dialog">
+      <h2 id="replace-title">Changes not downloaded</h2>
+      <p id="replace-text"></p>
+      <div class="dialog-actions">
+        <button id="replace-download" class="btn primary" type="button">Download first</button>
+        <button id="replace-discard" class="btn danger" type="button">Discard changes</button>
+        <button id="replace-cancel" class="btn" type="button">Cancel</button>
+      </div>
+    </dialog>
     <div id="notice" class="notice" data-kind="info" hidden>
       <div id="notices" class="notice-text" role="status" aria-live="polite"></div>
       <button id="notice-close" class="btn icon" type="button" aria-label="Dismiss message">
