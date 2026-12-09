@@ -724,6 +724,58 @@ select:focus-visible {
   stroke-linejoin: round;
 }
 
+.dialog {
+  width: min(440px, calc(100vw - 24px));
+  padding: 18px 20px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.dialog::backdrop {
+  background: rgb(33 30 27 / 36%);
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* By id, so the narrow-screen rule that shrinks app bar buttons to their
+   icon does not reach these text-only buttons. */
+#replace-dialog .btn {
+  width: auto;
+  padding: 0 12px;
+}
+
+#replace-dialog .btn:not(.primary):not(.danger) {
+  border-color: var(--border);
+}
+
+.btn.danger {
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.btn.danger:hover {
+  background: var(--error-bg);
+}
+
 .notice {
   position: fixed;
   left: 50%;
