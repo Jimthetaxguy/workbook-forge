@@ -2255,7 +2255,14 @@ def _workday_holidays(
     if isinstance(value, ErrorValue):
         return value
     is_range = isinstance(value, _Range)
-    values = value.values if is_range else (value,)
+    # An array constant is a list of values, not a cell range, so text in it
+    # is not the ignored text cell of a holiday range.
+    if is_range:
+        values = value.values
+    elif isinstance(value, ArrayValue):
+        values = tuple(item for row in value.rows for item in row)
+    else:
+        values = (value,)
     holidays: set[int] = set()
     for item in values:
         if item is None or item == "":
@@ -3554,7 +3561,10 @@ def _index_over_typed_value(
         selected = _eval(node.children[0], cells, sheet_name, budget)
     except _FormulaRefusal:
         return False
-    return not isinstance(selected, (_Range, _Referenced, ArrayValue, ErrorValue))
+    # An array constant or other computed array is a value, like a value typed
+    # directly: SUM(INDEX({TRUE},1,1)) counts TRUE. A cell or a range stays a
+    # reference.
+    return not isinstance(selected, (_Range, _Referenced, ErrorValue))
 
 
 def _with_reference(node: _Node, value: object) -> object:
@@ -3580,9 +3590,9 @@ def _as_reference_argument(child: _Node, value: object, *, primitive: bool) -> o
     in SUM and AVERAGE"); it was not observed in Excel.
 
     XOR and the range statistics read the same provenance through
-    :func:`_keeps_reference` in their own argument readers. INDEX counts as a
-    reference here because this evaluator's INDEX accepts only a cell range and
-    returns ``#VALUE!`` for a typed value or one cell.
+    :func:`_keeps_reference` in their own argument readers. INDEX over a range
+    counts as a reference here. SUM and AVERAGE leave a typed value or a
+    computed array typed; see :func:`_index_over_typed_value`.
     """
     if isinstance(value, _Referenced):
         return _Range((value.value,), 1, 1)
@@ -5604,9 +5614,11 @@ def _function(
         "OR",
         "CONCAT",
         "TEXTJOIN",
-        # INDEX refuses a computed array itself, after an error in row_num,
-        # column_num or area_num has been returned.
+        # INDEX, MATCH and VLOOKUP accept a computed array as the array they
+        # read. An error in a later argument is still returned first.
         "INDEX",
+        "MATCH",
+        "VLOOKUP",
     }:
         return ErrorValue(
             "#VALUE!", f"{name} does not accept a computed array argument in this evaluator"
@@ -6155,11 +6167,25 @@ def _function(
     if name == "MATCH":
         lookup = args[0]
         source = args[1]
-        if not isinstance(source, _Range):
+        # A computed array is accepted only as lookup_array. One in another
+        # argument stays #VALUE!, which is what every computed array returned
+        # before lookup_array was accepted.
+        if isinstance(lookup, ArrayValue) or (
+            len(args) > 2 and isinstance(args[2], ArrayValue)
+        ):
+            return ErrorValue(
+                "#VALUE!", "MATCH does not accept a computed array argument in this evaluator"
+            )
+        if isinstance(source, ArrayValue):
+            if len(source.rows) != 1 and len(source.rows[0]) != 1:
+                return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
+            vector = [item for row in source.rows for item in row]
+        elif isinstance(source, _Range):
+            if source.rows != 1 and source.columns != 1:
+                return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
+            vector = list(source.values)
+        else:
             return ErrorValue("#VALUE!", "MATCH lookup_array must be a cell range")
-        if source.rows != 1 and source.columns != 1:
-            return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
-        vector = list(source.values)
         match_type = 1 if len(args) < 3 else _number(args[2])
         if isinstance(match_type, ErrorValue):
             return match_type
@@ -6200,7 +6226,20 @@ def _function(
     if name == "VLOOKUP":
         lookup = args[0]
         table = args[1]
-        if not isinstance(table, _Range):
+        # A computed array is accepted only as table_array.
+        if isinstance(lookup, ArrayValue) or any(
+            index < len(args) and isinstance(args[index], ArrayValue) for index in (2, 3)
+        ):
+            return ErrorValue(
+                "#VALUE!", "VLOOKUP does not accept a computed array argument in this evaluator"
+            )
+        if isinstance(table, ArrayValue):
+            table = _Range(
+                tuple(item for row in table.rows for item in row),
+                len(table.rows),
+                len(table.rows[0]),
+            )
+        elif not isinstance(table, _Range):
             return ErrorValue("#VALUE!", "VLOOKUP table_array must be a cell range")
         column = _whole_number(args[2])
         if isinstance(column, ErrorValue):
@@ -6244,11 +6283,18 @@ def _function(
         return table.values[candidate * table.columns + column - 1]
     if name == "INDEX":
         array = args[0]
-        if isinstance(array, ArrayValue):
-            return ErrorValue("#VALUE!", "INDEX does not accept a computed array in this evaluator")
-        if not isinstance(array, _Range):
-            # Excel: a typed value is an array of one element.
-            array = _Range((array,), 1, 1)
+        # A computed array is a value, not a reference. A typed value is an
+        # array of one element. A range stays a range, so a whole row or
+        # column selected from it is still a reference.
+        from_array = isinstance(array, ArrayValue)
+        if from_array:
+            values = tuple(item for row in array.rows for item in row)
+            height, width = len(array.rows), len(array.rows[0])
+        else:
+            if not isinstance(array, _Range):
+                array = _Range((array,), 1, 1)
+            values = array.values
+            height, width = array.rows, array.columns
         row = _number(args[1])
         column = 1 if len(args) < 3 else _number(args[2])
         area = 1 if len(args) < 4 else _whole_number(args[3])
@@ -6269,19 +6315,24 @@ def _function(
         if not math.isfinite(row) or not math.isfinite(column) or row < 0 or column < 0:
             return ErrorValue("#VALUE!", "INDEX row and column numbers must be non-negative")
         row, column = int(row), int(column)
-        if row > array.rows or column > array.columns:
+        if row > height or column > width:
             return ErrorValue("#REF!", "INDEX row or column is outside the array")
         # Microsoft: row_num 0 returns the whole column and column_num 0 the
         # whole row; both 0 return the whole reference.
         if row == 0 or column == 0:
-            rows = range(array.rows) if row == 0 else (row - 1,)
-            columns = range(array.columns) if column == 0 else (column - 1,)
-            return _Range(
-                tuple(array.values[r * array.columns + c] for r in rows for c in columns),
-                len(rows),
-                len(columns),
-            )
-        return array.values[(row - 1) * array.columns + column - 1]
+            rows = range(height) if row == 0 else (row - 1,)
+            columns = range(width) if column == 0 else (column - 1,)
+            picked = tuple(values[r * width + c] for r in rows for c in columns)
+            if from_array:
+                column_count = len(columns)
+                return ArrayValue(
+                    tuple(
+                        tuple(picked[index * column_count : (index + 1) * column_count])
+                        for index in range(len(rows))
+                    )
+                )
+            return _Range(picked, len(rows), len(columns))
+        return values[(row - 1) * width + column - 1]
     raise _FormulaRefusal(ErrorValue("#NAME?", f"unsupported function {name}"))
 
 

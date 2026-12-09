@@ -161,7 +161,7 @@ def test_business_day_glossary_records_source_facts_and_unverified_profiles():
     workday = lookup_function("WORKDAY")["semantic_spec"]
     assert "truncation of noninteger days" in workday["semantics"]["offset"]
     assert "has not been spot-checked in Excel" in workday["semantics"]["zero_offset_profile"]
-    assert "an array of holidays, such as an array constant, returns #VALUE!" in workday["semantics"]["holidays"]
+    assert "computed array such as an array constant of holiday serials" in workday["semantics"]["holidays"]
     assert "non-finite date expression returns #NUM!" in workday["semantics"]["nonfinite_date_profile"]
     assert "binary64 numeric domain" in workday["semantics"]["nonfinite_date_profile"]
 
@@ -197,7 +197,7 @@ def test_custom_weekend_glossary_separates_documented_facts_and_profiles():
     assert "truncation of noninteger days" in workday["semantics"]["offset"]
     assert "all-one mask is invalid" in workday["semantics"]["weekend_mask"]
     assert "does not state its exact error code" in workday["semantics"]["all_weekend_error_profile"]
-    assert "an array of holidays, such as an array constant, returns #VALUE!" in workday["semantics"]["holidays"]
+    assert "computed array such as an array constant of holiday serials" in workday["semantics"]["holidays"]
 
 
 def test_support_catalog_points_to_checked_in_schema():
