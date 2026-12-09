@@ -3621,19 +3621,21 @@ fn eval_index_arguments(
             Err(refusal) => return Err(refusal),
         });
     }
-    // The first argument is what INDEX selects from; a one-cell error there
-    // is a selected value, not an argument error.
+    // The first argument is what INDEX selects from: an error held by a cell
+    // named there is a selected value, not an argument error. A computed
+    // error there is an argument error, and errors are returned in argument
+    // order.
+    if let Some(CalcValue::Scalar(Value::Error(error))) = values.first()
+        && !matches!(args.first(), Some(Expr::Ref(_, _)))
+    {
+        return Err(error.clone());
+    }
     for value in values.iter().skip(1) {
         if let CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) =
             value
         {
             return Err(error.clone());
         }
-    }
-    if let Some(CalcValue::Scalar(Value::Error(error))) = values.first()
-        && !matches!(args.first(), Some(Expr::Ref(_, _)))
-    {
-        return Err(error.clone());
     }
     Ok(values)
 }
@@ -3643,10 +3645,10 @@ fn eval_index_arguments(
 ///
 /// A cell, a range, an array and a reference selected by IF, IFERROR, IFNA,
 /// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX is a reference only
-/// when its first argument evaluated to a range, or when INDEX itself returns
-/// a range for row or column 0. INDEX here also accepts a typed value or one
-/// cell as its first argument, and that result stays what it was before INDEX:
-/// SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
+/// when its first argument is a cell or evaluated to a range, or when INDEX
+/// itself returns a range for row or column 0. INDEX here also accepts a typed
+/// value as its first argument, and that result stays what it was before
+/// INDEX: SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
 /// marker readers use `keeps_reference` and treat every INDEX as a reference.
 #[inline(never)]
 fn eval_sum_argument(
@@ -3657,7 +3659,11 @@ fn eval_sum_argument(
         && canonical_function_name(source_name) == "INDEX"
     {
         let values = eval_index_arguments(index_args, env)?;
-        let from_range = matches!(values.first(), Some(CalcValue::Range(_)));
+        // A cell named or selected as the array is a reference of one cell.
+        let from_range = matches!(
+            values.first(),
+            Some(CalcValue::Range(_) | CalcValue::Referenced(_))
+        ) || matches!(index_args.first(), Some(Expr::Ref(_, _)));
         let evaluated = index_fn(index_args, &values, source_name)?;
         let referenced = from_range
             || matches!(
