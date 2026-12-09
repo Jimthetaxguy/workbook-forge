@@ -48,7 +48,8 @@ error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profil
 
 No result is negative zero. Binary64 has a -0, which `=0*-1`, `=0/-1`, `=-A1`
 over a blank cell or an underflow such as `=-1E-300*1E-300` would produce; both
-engines return 0 instead, in every cell of an array result as well, because
+engines, and the generated source runtimes, return 0 instead, in every cell of
+an array result as well, because
 [Microsoft says](https://learn.microsoft.com/en-us/office/troubleshoot/excel/floating-point-arithmetic-inaccurate-result)
 "IEEE has a concept of -0, and Excel doesn't".
 

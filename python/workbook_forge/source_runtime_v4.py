@@ -5,6 +5,9 @@ import sys
 
 
 def num(value):
+    # Excel has no negative zero, so a calculated zero is positive.
+    if value == 0:
+        value = 0.0
     return ("n", value) if math.isfinite(value) else error("#NUM!")
 
 

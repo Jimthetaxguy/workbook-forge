@@ -26,21 +26,14 @@ artifacts whose exact encoding still exceeds the budget are refused. No memory
 limit was raised. A caller choosing its own larger pretty-print encoding remains
 responsible for that external serialization; the supported encoder is explicit.
 
-## Signed-zero contract
+## Zero sign
 
-The source profile retains IEEE binary64 zero sign through typed execution,
-transport, SDK comparison and OOXML reimport. Numeric `-0.0` remains a float rather
-than passing through `int(-0.0)`. `typed(-0.0) != typed(0.0)`, and numbers remain
-distinct from booleans/blanks/errors. Writer verification keeps exact typed checks;
-a deliberately corrupted zero sign is rejected before publication. This contract
-is local and not a claim of observed Excel signed-zero behavior.
-
-SUM uses an explicit ordered fold from **+0.0** in Python, generated Rust profiles
-2–5 and the Rust SDK/writer. `0*-1` therefore retains negative zero, while
-`SUM(0*-1)` returns positive zero. Unary negation uses actual sign inversion in both generated languages, including
-zero. The Python SDK now handles stored integer zero the same way; implementing
-negation as `0 - value` had masked a further `=-A1` writer mismatch. Tests include
-nested negation and both languages in all four source profiles.
+A calculated zero is positive. Microsoft says IEEE has a concept of -0 and Excel
+does not, so `0*-1`, `SUM(0*-1)` and `=-A1` over a blank are 0 in the engines and
+in every generated source profile. `typed(-0.0) != typed(0.0)` still holds for a
+value handed to the serializer directly, and numbers remain distinct from
+booleans, blanks and errors. Writer verification keeps exact typed checks; storing
+-0 where the result is 0 is rejected before publication.
 
 The SDK's implicit Rust sum identity shared the
 reported generated-template bug and was corrected too. Assertions inspect typed
