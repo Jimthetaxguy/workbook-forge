@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-08 — cursor/Claude Opus 5.5 — Formula Lab keeps `Not downloaded` in view on a phone
+- Changed: `web/univer-spike/src/shell.css` only, plus tests and FLOWS.md. At 480 px wide or less, the ready calculation state shows its green dot without the words `All changes calculated` (they stay in the DOM, so the status region still reads them), and the separator after it is dropped. `Calculating…` and a stopped engine keep their words.
+- Why: walking the flows at phone sizes found the status line cut off on the right. With touch sizes at 390 px, and with a mouse at 320 px, `· Not downloaded`, the only sign that the work exists nowhere else, was clipped, and the file name was cut to its first letters.
+- Evidence: branch-local. New Playwright tests `narrow screen: the status line keeps the version and the Not downloaded mark in view at 375px and 320px` and, with emulated touch, `the status line keeps the version and the Not downloaded mark in view on a phone, down to 320px`. Without the CSS change both fail (the mark ends at 414 px in a 382 px line at 390 px with touch, and at 355 px in a 312 px line at 320 px with a mouse). The suite and `bash tools/gate.sh` results are in the pull request.
+- Boundaries: emulated phone sizes in headless Chromium; no real phone. Very long file names are still shortened to a few letters on a phone; the full name is in the tab title.
+- Next/remaining: none for this flow.
+
 ### 2026-12-08 — cursor/Claude Opus 5.5 — Formula Lab: Ctrl+S and Ctrl+O, and a value still being typed is kept
 - Changed: `web/univer-spike` only, on top of the `Changes not downloaded` dialog. Ctrl+S (Cmd+S) downloads and Ctrl+O (Cmd+O) opens the file picker; both are taken from the browser and do nothing while the dialog is open. Download, New workbook, Open and a drop first end a cell edit in progress with Univer's `endEditingAsync(true)`, which commits it as Enter would, and wait for Forge. The Download and Open tooltips name the keys, and both controls carry `aria-keyshortcuts`. FLOWS.md has a row for the flow.
 - Why: a keyboard walk through the flows found two problems. Ctrl+S opened the browser's Save page as for the app page, and Ctrl+O opened a file in place of Formula Lab, leaving it; Excel uses both keys for save and open. And a value typed but not yet entered was left out of a download: clicking Download while the cell editor was open saved the previous version (the typed 20 came back as 10) and left the editor open, so the copy silently missed the last entry.

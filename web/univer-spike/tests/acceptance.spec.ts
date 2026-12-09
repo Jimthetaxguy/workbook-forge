@@ -2838,6 +2838,30 @@ test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging
 
 // A phone-width screen: every control stays reachable, nothing scrolls
 // sideways, and the side panel covers the grid instead of squeezing it.
+/** After a change, the version and the `Not downloaded` mark fit in the status line at each width. */
+async function expectStatusFits(page: Page, widths: number[], height: number) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => (window as any).__spike.then(() => undefined));
+    await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Sheet1', address: 'A1', value: 5 }], 'narrow')));
+    await expect(page.locator('#save-state')).toHaveText(' · Not downloaded');
+    await expect(page.locator('#version')).toHaveText('Version 1');
+    const line = (await page.locator('#status').boundingBox())!;
+    for (const id of ['version', 'save-state']) {
+      const box = (await page.locator(`#${id}`).boundingBox())!;
+      expect(box.x + box.width, `${id} at ${width}px`).toBeLessThanOrEqual(line.x + line.width);
+    }
+    // Calculated is the green dot alone; the words are still there for a screen reader.
+    await expect(page.locator('#calc-state')).toHaveText('All changes calculated');
+    expect((await page.locator('#calc-state').boundingBox())!.width, `dot at ${width}px`).toBeGreaterThan(0);
+  }
+}
+
+test('narrow screen: the status line keeps the version and the Not downloaded mark in view at 375px and 320px', async ({ page }) => {
+  await expectStatusFits(page, [375, 320], 700);
+});
+
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
@@ -3121,6 +3145,11 @@ function expectTouchTargets(found: Awaited<ReturnType<typeof touchTargets>>, wid
 
 test.describe('touch and phone use (emulated touch in headless Chromium; a real phone keyboard is not tested)', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+
+  test('the status line keeps the version and the Not downloaded mark in view on a phone, down to 320px', async ({ page }) => {
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await expectStatusFits(page, [PHONE.width, 375, 320], PHONE.height);
+  });
 
   test('a tap selects a cell and leaves the focused editor on inputmode="none" at 16px; whether a real keyboard stays closed is not tested', async ({ page }) => {
     const errors = await bootTouch(page);
