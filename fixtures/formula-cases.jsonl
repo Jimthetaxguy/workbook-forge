@@ -1214,6 +1214,10 @@
 {"id":"sequence-error-argument-profile","formula":"=SEQUENCE(2,1,1/0)","cells":{},"expected":{"error":"#DIV/0!"}}
 {"id":"sequence-formula-error-before-coercion-profile","formula":"=SEQUENCE(2,\"x\",1,1/0)","cells":{},"expected":{"error":"#DIV/0!"}}
 {"id":"sequence-all-rows-omitted-profile","formula":"=SEQUENCE(,,)","cells":{},"expected":{"error":"#VALUE!"}}
+{"id":"sequence-blank-cell-rows-is-zero","formula":"=SEQUENCE(A1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-sequence"],"note":"SEQUENCE dimension_profile: arguments use the shared numeric conversion, where a blank cell is 0. Only an omitted argument takes Microsoft's default of 1. Zero rows is #NUM! in this profile."}
+{"id":"sequence-blank-cell-columns-is-zero","formula":"=SEQUENCE(2,A1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-sequence"],"note":"SEQUENCE dimension_profile: arguments use the shared numeric conversion, where a blank cell is 0. Only an omitted argument takes Microsoft's default of 1. Zero columns is #NUM! in this profile."}
+{"id":"sequence-blank-cell-start-is-zero","formula":"=SEQUENCE(2,1,A1,2)","cells":{},"expected":{"array":[[0],[2]]},"source_refs":["ms-sequence"],"note":"SEQUENCE dimension_profile: arguments use the shared numeric conversion, where a blank cell is 0. Only an omitted argument takes Microsoft's default of 1. Start 0 and step 2 give 0 and 2."}
+{"id":"sequence-blank-cell-step-is-zero","formula":"=SEQUENCE(2,1,1,A1)","cells":{},"expected":{"array":[[1],[1]]},"source_refs":["ms-sequence"],"note":"SEQUENCE dimension_profile: arguments use the shared numeric conversion, where a blank cell is 0. Only an omitted argument takes Microsoft's default of 1. Step 0 repeats the start."}
 {"id":"sequence-no-arguments-arity","formula":"=SEQUENCE()","cells":{},"expected":{"error":"#VALUE!"}}
 {"id":"sequence-too-many-arguments-arity","formula":"=SEQUENCE(1,1,1,1,1)","cells":{},"expected":{"error":"#VALUE!"}}
 {"id":"sequence-single-cell-result-shape","formula":"=SEQUENCE(1,1,5)","cells":{},"expected":{"array":[[5]]}}

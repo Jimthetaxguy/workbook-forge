@@ -1258,7 +1258,7 @@ def _sequence_call(
     evaluated: list[object] = []
     for argument in arguments:
         if argument.kind == "missing":
-            evaluated.append(None)
+            evaluated.append(_OPTIONAL_OMITTED)
             continue
         value = _eval_value(argument, cells, sheet_name, budget)
         if isinstance(value, ErrorValue):
@@ -1276,7 +1276,7 @@ def _sequence_call(
 
     numeric: list[float | None] = []
     for value in evaluated:
-        if value is None:
+        if value is _OPTIONAL_OMITTED:
             numeric.append(None)
             continue
         coerced = _number(value)
