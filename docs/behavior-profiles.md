@@ -72,6 +72,15 @@ Workbook Forge profile that has not been checked in Excel. `COUNTA` counts an
 error argument whether it is typed, read from a cell or computed, so
 `=COUNTA(1/0,SQRT(-1),1)` is 3.
 
+A character count, position or occurrence argument (`LEFT`, `RIGHT`, `MID`,
+`SUBSTITUTE`, `FIND`, `SEARCH`, the column of `VLOOKUP` and the area of
+`INDEX`) that holds a whole number is that number however it was produced, so
+`=LEFT(A1,8/2)` is `=LEFT(A1,4)` and `=MID(A1,14/2,SUM(10,10))` is
+`=MID(A1,7,20)`. A fractional one differs between the engines: the Python
+engine returns `#VALUE!` for each, and the Rust engine truncates it in `LEFT`,
+`RIGHT`, `MID` and `VLOOKUP` and returns `#VALUE!` in the others. Microsoft does
+not say what a fractional value does there, and Excel has not been checked.
+
 Known OOXML compatibility prefixes are normalized for function dispatch and
 support lookup while imported formula text remains intact. A catalog entry or
 recognized prefix does not imply that an unsupported function can calculate.

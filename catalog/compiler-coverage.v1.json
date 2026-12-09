@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "ce1d539c87d596583253a41a9053b96455e6897f778ce7dd5612181989adc22f",
+  "formula_fixture_sha256": "26e432f8fbad4c668b62802c43039b6d4aa27dc3218562b57c3fb582ec7e40ea",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -818,6 +818,7 @@
         "choose-reference-stays-reference-average-logical-profile",
         "choose-reference-stays-reference-average-numeric-text-profile",
         "counting-err-average-still-propagates-error",
+        "find-start-computed-whole-number",
         "sequence-average-array-consumer-profile"
       ],
       "languages": {
@@ -6362,6 +6363,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "find",
+        "find-start-computed-whole-number",
         "textfn-err-find-cell"
       ],
       "languages": {
@@ -8823,6 +8825,7 @@
         "average-index-selected-reference-profile",
         "columns-index-single-cell",
         "index",
+        "index-area-computed-whole-number",
         "index-area-number-out-of-reference",
         "index-selected-error-cell-returned",
         "index-unselected-error-cell-not-read",
@@ -9889,6 +9892,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "left",
+        "left-count-computed-whole-number",
         "scalar-range-left-text-refused",
         "textfn-err-left-cell"
       ],
@@ -10729,6 +10733,7 @@
       "shared_case_ids": [
         "mid",
         "mid-function",
+        "mid-start-and-count-computed-whole-numbers",
         "textfn-err-mid-cell",
         "textfn-err-mid-count-cell"
       ],
@@ -14204,6 +14209,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "right",
+        "right-count-computed-whole-number",
         "right-function",
         "textfn-err-right-cell"
       ],
@@ -14855,6 +14861,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "search-case-insensitive",
+        "search-start-computed-whole-number",
         "textfn-err-search-cell"
       ],
       "languages": {
@@ -15940,7 +15947,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "substitute-instance"
+        "substitute-instance",
+        "substitute-instance-computed-whole-number"
       ],
       "languages": {
         "python": {
@@ -16011,8 +16019,10 @@
         "choose-reference-stays-reference-sum-numeric-text-profile",
         "counting-err-sum-still-propagates-error",
         "index-whole-column-skips-other-column-errors",
+        "mid-start-and-count-computed-whole-numbers",
         "quoted-sheet-qualified-range",
         "randarray-equal-whole-bounds-sum",
+        "right-count-computed-whole-number",
         "sequence-100000-cell-limit-profile",
         "sequence-sum-array-consumer-profile",
         "sum-binary64-left-fold-source-profile",
@@ -18120,6 +18130,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "vlookup-case-insensitive-text",
+        "vlookup-column-computed-whole-number",
         "vlookup-error-in-other-row-not-read",
         "vlookup-exact",
         "vlookup-exact-wildcard"
