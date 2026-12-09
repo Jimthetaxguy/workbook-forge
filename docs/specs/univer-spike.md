@@ -1330,6 +1330,13 @@ tablet size in a touch context):
 47. Tablet keyboard. At 800 by 1000 with B30 being edited, the window made
     600 tall keeps the app bar and status bar and brings the cell and its
     editor back inside the visible area.
+48. Tablet status line. After an edit, at 721, 768, 834, 1024 and 1180 px
+    with a mouse, and at 721, 768, 820, 1024 and 1180 px with a finger, the
+    file name, calculation state, version and Not downloaded mark are inside
+    the status line and the page does not scroll sideways. The app bar
+    buttons stay inside the window. On touch at 768 px the name box is at
+    least 44 px tall. Two formula issues on a 375 px touch screen are each
+    at least 44 px tall and 8 px apart.
 
 Each of items 44 to 47 fails without its repair: 44 crashes the tab when
 the rectangle is built before it is measured, 45 pastes the deleted
@@ -1519,7 +1526,12 @@ The default URL is the user view and always runs `not-execute`.
   refuse. `univer-default` keeps Univer's list.
 
 Below 720 px the side panel covers the grid; below 480 px it is full width and
-the button labels collapse to icons.
+the button labels collapse to icons. From 721 px to 1279 px the file name,
+calculation state, version and Not downloaded mark are on their own row under
+the buttons, so a tablet does not clip them. At 1280 px and wider they share
+the button row, which has room. On a touch screen each formula-issue row is at
+least 44 px tall with 8 px before the next row, and the name box is at least
+44 px tall.
 
 `?dev=1`, or any `?mode=` other than `not-execute`, adds a collapsed
 **Developer** panel: the mode selector, the raw revision (`Forge r0 · mode

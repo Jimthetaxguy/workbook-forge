@@ -2862,6 +2862,44 @@ test('narrow screen: the status line keeps the version and the Not downloaded ma
   await expectStatusFits(page, [375, 320], 700);
 });
 
+/**
+ * Above 720px the status used to share a row with the buttons, and the version
+ * and `Not downloaded` were clipped on a tablet. They sit on the next row
+ * through 1279px. One load, then each width, as a tablet rotating would.
+ */
+async function expectWideStatusFits(page: Page, widths: number[], height: number) {
+  await page.setViewportSize({ width: widths[0], height });
+  await page.goto('/');
+  await page.evaluate(() => (window as any).__spike.then(() => undefined));
+  await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Sheet1', address: 'A1', value: 5 }], 'tablet')));
+  await expect(page.locator('#save-state')).toHaveText(' · Not downloaded');
+  await expect(page.locator('#version')).toHaveText('Version 1');
+  for (const width of widths) {
+    await page.setViewportSize({ width, height });
+    const clipped = await page.locator('#status').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(clipped, `status overflow at ${width}px`).toBeLessThanOrEqual(1);
+    const line = (await page.locator('#status').boundingBox())!;
+    for (const id of ['doc-name', 'calc-state', 'version', 'save-state']) {
+      const box = (await page.locator(`#${id}`).boundingBox())!;
+      expect(box.width, `${id} at ${width}px`).toBeGreaterThan(0);
+      expect(box.x, `${id} at ${width}px`).toBeGreaterThanOrEqual(line.x - 1);
+      expect(box.x + box.width, `${id} at ${width}px`).toBeLessThanOrEqual(line.x + line.width + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `page overflow at ${width}px`).toBe(width);
+    for (const id of ['undo', 'redo', 'new', 'file', 'export', 'functions-toggle', 'theme-toggle']) {
+      const box = (await page.locator(`#${id}`).boundingBox())!;
+      expect(box, id).not.toBeNull();
+      expect(box.x, `${id} at ${width}px`).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width, `${id} at ${width}px`).toBeLessThanOrEqual(width + 1);
+      expect(box.y + box.height, `${id} at ${width}px`).toBeLessThanOrEqual(height + 1);
+    }
+  }
+}
+
+test('tablet widths: the status line keeps the file name, version and Not downloaded mark in view', async ({ page }) => {
+  await expectWideStatusFits(page, [721, 768, 834, 1024, 1180, 1280], 1024);
+});
+
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
@@ -3149,6 +3187,38 @@ test.describe('touch and phone use (emulated touch in headless Chromium; a real 
   test('the status line keeps the version and the Not downloaded mark in view on a phone, down to 320px', async ({ page }) => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await expectStatusFits(page, [PHONE.width, 375, 320], PHONE.height);
+  });
+
+  test('tablet widths: the status line keeps the file name, version and Not downloaded mark in view with a finger', async ({ page }) => {
+    await expectWideStatusFits(page, [721, 768, 820, 1024, 1180], 1024);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const nameBox = await page.locator('[data-u-comp="defined-name"] input').boundingBox();
+    expect(nameBox!.height, 'name box height').toBeGreaterThanOrEqual(44);
+  });
+
+  test('formula issue rows are at least 44px tall and 8px apart', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await bootTouch(page);
+    await page.evaluate(() =>
+      (window as any).__spike.then((s: any) =>
+        s.adapter.edit(
+          [
+            { sheet: 'Sheet1', address: 'H2', formula: 'BESSELJ(A1,1)' },
+            { sheet: 'Sheet1', address: 'H3', formula: 'BESSELJ(A1,1)' },
+          ],
+          'issue-gap',
+        ),
+      ),
+    );
+    await expect(page.locator('#issues-toggle')).toBeVisible();
+    await page.locator('#issues-toggle').tap();
+    await expect(page.locator('.issue')).toHaveCount(2);
+    const gap = await page.locator('.issue').evaluateAll((buttons) => {
+      const boxes = buttons.map((button) => button.getBoundingClientRect());
+      return { heights: boxes.map((box) => box.height), gap: boxes[1].top - boxes[0].bottom };
+    });
+    for (const height of gap.heights) expect(height).toBeGreaterThanOrEqual(44);
+    expect(gap.gap).toBeGreaterThanOrEqual(8);
   });
 
   test('a tap selects a cell and leaves the focused editor on inputmode="none" at 16px; whether a real keyboard stays closed is not tested', async ({ page }) => {
