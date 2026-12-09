@@ -274,6 +274,8 @@ enum Expr {
     Unary(char, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>),
     Call(String, Vec<Expr>),
+    /// An array constant: its column count and its items in row-major order.
+    Array(usize, Vec<Expr>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -369,12 +371,16 @@ enum Token {
     Comma,
     Colon,
     Bang,
+    LBrace,
+    RBrace,
+    Semicolon,
     Eof,
 }
 
 struct Lexer<'a> {
     chars: Vec<char>,
     pos: usize,
+    in_array: bool,
     _source: &'a str,
 }
 
@@ -383,6 +389,7 @@ impl<'a> Lexer<'a> {
         Self {
             chars: source.chars().collect(),
             pos: 0,
+            in_array: false,
             _source: source,
         }
     }
@@ -448,6 +455,15 @@ impl<'a> Lexer<'a> {
             ',' => Ok(Token::Comma),
             ':' => Ok(Token::Colon),
             '!' => Ok(Token::Bang),
+            '{' => {
+                self.in_array = true;
+                Ok(Token::LBrace)
+            }
+            '}' if self.in_array => {
+                self.in_array = false;
+                Ok(Token::RBrace)
+            }
+            ';' if self.in_array => Ok(Token::Semicolon),
             '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<' | '>' => {
                 let mut op = ch.to_string();
                 if matches!(ch, '<' | '>')
@@ -660,6 +676,7 @@ impl<'n> Parser<'n> {
                 self.expect(Token::RParen)?;
                 e
             }
+            Token::LBrace => self.parse_array_constant()?,
             // TRUE and FALSE are logical constants; TRUE() and FALSE() are the
             // zero-argument functions that return them.
             Token::Ident(name)
@@ -727,6 +744,58 @@ impl<'n> Parser<'n> {
             }
         }
         Ok(lhs)
+    }
+
+    /// An array constant (ECMA-376 Part 1, 18.17.2.1): rows of equal length
+    /// separated by semicolons, each a comma-separated list of numbers, text,
+    /// logical values and error values. A number may carry one sign.
+    fn parse_array_constant(&mut self) -> Result<Expr, FormulaError> {
+        let mut rows: Vec<Vec<Expr>> = vec![Vec::new()];
+        loop {
+            let sign = match self.peek() {
+                Some(Token::Operator(op)) if op == "+" || op == "-" => {
+                    let sign = op.chars().next();
+                    self.take();
+                    sign
+                }
+                _ => None,
+            };
+            let item = match (self.take(), sign) {
+                (Token::Number(n, source), None) => Expr::Number(n, source),
+                (Token::Number(n, source), Some(sign)) => {
+                    Expr::Unary(sign, Box::new(Expr::Number(n, source)))
+                }
+                (Token::Text(text), None) => Expr::Text(text),
+                (Token::Error(error), None) => Expr::Error(error),
+                (Token::Ident(name), None) if name.eq_ignore_ascii_case("TRUE") => Expr::Bool(true),
+                (Token::Ident(name), None) if name.eq_ignore_ascii_case("FALSE") => {
+                    Expr::Bool(false)
+                }
+                (other, _) => {
+                    return Err(FormulaError::Parse(format!(
+                        "expected array constant item, found {other:?}"
+                    )));
+                }
+            };
+            rows.last_mut().expect("a row").push(item);
+            match self.take() {
+                Token::Comma => {}
+                Token::Semicolon => rows.push(Vec::new()),
+                Token::RBrace => break,
+                other => {
+                    return Err(FormulaError::Parse(format!(
+                        "unexpected {other:?} in array constant"
+                    )));
+                }
+            }
+        }
+        let columns = rows[0].len();
+        if rows.iter().any(|row| row.len() != columns) {
+            return Err(FormulaError::Parse(
+                "array constant rows must have equal length".into(),
+            ));
+        }
+        Ok(Expr::Array(columns, rows.into_iter().flatten().collect()))
     }
 
     fn infix_binding(&self) -> Option<(String, u8, u8)> {
@@ -1103,6 +1172,15 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
         Expr::Error(error) => Ok(scalar(Value::Error(error.clone()))),
         Expr::Missing => Err(FormulaError::Value),
         Expr::Native(value) => Ok(value.clone()),
+        Expr::Array(columns, items) => {
+            let items: Vec<Value> = items
+                .iter()
+                .map(|item| eval_scalar(item, env).unwrap_or_else(Value::Error))
+                .collect();
+            Ok(CalcValue::Array(ArrayValue::new(
+                items.chunks(*columns).map(<[Value]>::to_vec).collect(),
+            )?))
+        }
         Expr::Ref(sheet, addr) => Ok(scalar(read_cell(env, sheet, addr))),
         Expr::Range(sheet, start, end) => Ok(CalcValue::Range(read_range(env, sheet, start, end)?)),
         Expr::Unary(_, _) => {
@@ -8280,6 +8358,28 @@ mod tests {
             cases += 1;
         }
         assert!(cases > 0, "shared fixture file contains no cases");
+    }
+
+    // ECMA-376 Part 1 18.17.2.1: every item is one constant, rows have equal
+    // length, and only a number may carry a sign.
+    #[test]
+    fn malformed_array_constants_are_rejected() {
+        for formula in [
+            "={1,2;3}",
+            "={1,,2}",
+            "={}",
+            "={1,2",
+            "={1;}",
+            "={TRUE()}",
+            "={(1)}",
+            "=1;2",
+            "=1}",
+        ] {
+            assert!(
+                evaluate_result(formula, &HashMap::new(), "S").is_err(),
+                "{formula}"
+            );
+        }
     }
 
     #[test]

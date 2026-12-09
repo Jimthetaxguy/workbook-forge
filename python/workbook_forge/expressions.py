@@ -211,6 +211,19 @@ def expression_references(root: _Node) -> list[dict[str, Any]]:
     return references
 
 
+def _render_constant(node: _Node) -> str:
+    if node.kind == "number":
+        return str(node.value)
+    value = node.value
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, str):
+        return '"' + value.replace('"', '""') + '"'
+    if isinstance(value, ErrorValue):
+        return value.code
+    raise ValueError("unsupported expression literal")
+
+
 def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
     """Render iteratively so valid expressions never depend on Python recursion."""
     if type(rows) is not int or type(columns) is not int:
@@ -227,18 +240,24 @@ def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
             pieces.append(item)
             continue
         node = item
-        if node.kind == "number":
-            pending.append(str(node.value))
-        elif node.kind == "literal":
-            value = node.value
-            if isinstance(value, bool):
-                pending.append("TRUE" if value else "FALSE")
-            elif isinstance(value, str):
-                pending.append('"' + value.replace('"', '""') + '"')
-            elif isinstance(value, ErrorValue):
-                pending.append(value.code)
-            else:
-                raise ValueError("unsupported expression literal")
+        if node.kind in {"number", "literal"}:
+            pending.append(_render_constant(node))
+        elif node.kind == "array":
+            items = [
+                str(item.value) + _render_constant(item.children[0])
+                if item.kind == "unary"
+                else _render_constant(item)
+                for item in node.children
+            ]
+            columns = int(node.value)
+            pending.append(
+                "{"
+                + ";".join(
+                    ",".join(items[offset : offset + columns])
+                    for offset in range(0, len(items), columns)
+                )
+                + "}"
+            )
         elif node.kind == "missing":
             continue
         elif node.kind == "cell":

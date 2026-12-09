@@ -661,6 +661,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-array-constants",
+      "url": "https://support.microsoft.com/en-us/excel/use-array-constants-in-array-formulas",
+      "kind": "official-array-formula-behavior",
+      "retrieved": "2026-12-09"
+    },
+    {
       "id": "ms-concat",
       "url": "https://support.microsoft.com/en-us/excel/functions/concat-function",
       "kind": "function-semantics",
@@ -6058,7 +6064,7 @@
         "weekend": "Saturday and Sunday are nonworking days.",
         "interval": "Counts working dates inclusively from the earlier endpoint through the later endpoint; a same-date weekday counts once and a same-date weekend counts zero.",
         "reversed_range_profile": "When start_date is after end_date, returns the negative of the count for the swapped interval. The base NETWORKDAYS page does not specify reversed-range sign; this profile has not been spot-checked in Excel.",
-        "holidays": "Optional holiday dates are excluded when they fall on a weekday inside the interval. The evaluator accepts a scalar value or rectangular cell range; array constants are outside the current parser.",
+        "holidays": "Optional holiday dates are excluded when they fall on a weekday inside the interval. The evaluator accepts a scalar value or rectangular cell range; an array of holidays, such as an array constant, returns #VALUE! although Microsoft documents array-constant holidays.",
         "holiday_cells_profile": "Blank cells and text cells in a holiday range are ignored; duplicate dates are de-duplicated; error cells propagate their error. Microsoft does not specify these cell details on the function page, and they have not been spot-checked in Excel.",
         "date_day_selection_profile": "Date-time values are floored to whole serial days; fractional start, end, and holiday serial handling has not been spot-checked in Excel.",
         "date_serial_profile": "Assumes the 1900 date system and accepts floored serials from 0 through 2958465. Workbook-specific 1904 settings and exact serial-60 behavior have not been spot-checked in Excel.",
@@ -6110,7 +6116,7 @@
         "fractional_weekend_code_profile": "Fractional weekend selectors return #NUM! in this evaluator; selector coercion has not been spot-checked in Excel.",
         "holiday_cells_profile": "Blank/text cells are ignored, duplicate dates are de-duplicated, and error cells propagate. These cell details have not been spot-checked in Excel.",
         "holiday_range_profile": "An out-of-range holiday serial returns #NUM! in this evaluator. Microsoft documents out-of-range start and end dates but does not specify this holiday case; it has not been spot-checked in Excel.",
-        "holidays": "Microsoft documents a cell range or array constant with arbitrary ordering. The evaluator accepts scalar values and rectangular cell ranges; array constants are unsupported.",
+        "holidays": "Microsoft documents a cell range or array constant with arbitrary ordering. The evaluator accepts scalar values and rectangular cell ranges; an array of holidays, such as an array constant, returns #VALUE! although Microsoft documents array-constant holidays.",
         "interval": "Counts working dates inclusively. Microsoft documents negative counts when start_date is later than end_date.",
         "invalid_date_range": "Out-of-range start_date or end_date returns #NUM!, as documented by Microsoft.",
         "invalid_mask": "A mask with the wrong length or characters outside 0/1 returns #VALUE!, as documented by Microsoft.",
@@ -6662,7 +6668,7 @@
         "worksheet_boundary": "ArrayValue is a computed result, not a spill projection. Workbook Forge does not place spill cells, detect blocked/merged/table destinations, model A1# or @ implicit intersection, or calculate dependency invalidation for spill regions.",
         "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed.",
         "error_precedence_profile": "Arguments are evaluated left to right; the first encountered formula error or evaluation failure stops later arguments. Ordinary scalar coercion follows expression evaluation, so a later formula error can precede coercion of an earlier nonnumeric text value. A non-finite numeric literal fails when encountered. These mixed-error ordering choices are Workbook Forge profiles, not Microsoft claims.",
-        "array_operator_boundary_profile": "Workbook Forge lifts binary arithmetic (+, -, *, /, ^), comparisons, and concatenation elementwise over bounded ranges and arrays. Two array operands must have exactly equal shapes; scalar operands broadcast on either side. Shape mismatches return #VALUE!, and cell-level formula errors remain in their result cells. For binary comparisons, numeric-like operands are checked before type dispatch; finite values use binary64 precision, and nonfinite/out-of-range values return #NUM!; ASCII text is case-insensitive, while text comparison is exact if either operand contains non-ASCII characters; worksheet numbers, text and Booleans have distinct ranks in that order; blank adapts to the other operand type (zero, empty text or FALSE). Numeric text is not parsed for comparison, and no Boolean-to-number equality coercion occurs. Type ranking and blank rules remain an Excel-targeted unobserved profile; native primitives retain their separate legacy comparison contract. Binary operand errors propagate left to right: a left formula error precedes a non-finite right operand, while a non-finite left numeric operand returns #NUM! before a right formula error. This error precedence is a local Workbook Forge profile. These comparison precision, collation, and coercion rules are local Workbook Forge profiles; values beyond Excel's documented 15-digit precision are not Excel oracles. Unary operators, array constants, general broadcasting, and worksheet spill projection are not modeled. Microsoft documents elementwise array operators; this narrower shape and error profile is not a claim of complete Excel semantics."
+        "array_operator_boundary_profile": "Workbook Forge lifts binary arithmetic (+, -, *, /, ^), comparisons, and concatenation elementwise over bounded ranges and arrays. Two array operands must have exactly equal shapes; scalar operands broadcast on either side. Shape mismatches return #VALUE!, and cell-level formula errors remain in their result cells. For binary comparisons, numeric-like operands are checked before type dispatch; finite values use binary64 precision, and nonfinite/out-of-range values return #NUM!; ASCII text is case-insensitive, while text comparison is exact if either operand contains non-ASCII characters; worksheet numbers, text and Booleans have distinct ranks in that order; blank adapts to the other operand type (zero, empty text or FALSE). Numeric text is not parsed for comparison, and no Boolean-to-number equality coercion occurs. Type ranking and blank rules remain an Excel-targeted unobserved profile; native primitives retain their separate legacy comparison contract. Binary operand errors propagate left to right: a left formula error precedes a non-finite right operand, while a non-finite left numeric operand returns #NUM! before a right formula error. This error precedence is a local Workbook Forge profile. These comparison precision, collation, and coercion rules are local Workbook Forge profiles; values beyond Excel's documented 15-digit precision are not Excel oracles. Unary operators on arrays, general broadcasting, and worksheet spill projection are not modeled. Microsoft documents elementwise array operators; this narrower shape and error profile is not a claim of complete Excel semantics."
       },
       "source_refs": [
         "ms-sequence",
@@ -7497,7 +7503,7 @@
         "weekend": "Saturday and Sunday are nonworking days.",
         "offset": "Positive days move forward and negative days move backward, excluding the starting date from the count. Microsoft documents truncation of noninteger days toward zero.",
         "zero_offset_profile": "A zero offset returns the floored starting serial unchanged, including when it is a weekend. This case has not been spot-checked in Excel.",
-        "holidays": "Optional holiday dates are excluded when encountered on a weekday. The evaluator accepts a scalar value or rectangular cell range; array constants are outside the current parser.",
+        "holidays": "Optional holiday dates are excluded when encountered on a weekday. The evaluator accepts a scalar value or rectangular cell range; an array of holidays, such as an array constant, returns #VALUE! although Microsoft documents array-constant holidays.",
         "holiday_cells_profile": "Blank cells and text cells in a holiday range are ignored; duplicate dates are de-duplicated; error cells propagate their error. Microsoft does not specify these cell details on the function page, and they have not been spot-checked in Excel.",
         "date_day_selection_profile": "Start and holiday date-time values are floored to whole serial days; fractional serial handling has not been spot-checked in Excel.",
         "date_serial_profile": "Assumes the 1900 date system and accepts floored serials from 0 through 2958465. Workbook-specific 1904 settings, serial 0, and exact serial-60 behavior have not been spot-checked in Excel.",
@@ -7550,7 +7556,7 @@
         "date_serial_profile": "Assumes the 1900 date system, serials 0 through 2958465, and preserves serial 60. Workbook-specific 1904 settings and exact serial-60 behavior have not been spot-checked.",
         "fractional_weekend_code_profile": "Fractional weekend selectors return #NUM! in this evaluator; selector coercion has not been spot-checked in Excel.",
         "holiday_cells_profile": "Blank/text cells are ignored, duplicate dates are de-duplicated, and error cells propagate. These cell details have not been spot-checked in Excel.",
-        "holidays": "Microsoft documents a cell range or array constant with arbitrary ordering. The evaluator accepts scalar values and rectangular cell ranges; array constants are unsupported.",
+        "holidays": "Microsoft documents a cell range or array constant with arbitrary ordering. The evaluator accepts scalar values and rectangular cell ranges; an array of holidays, such as an array constant, returns #VALUE! although Microsoft documents array-constant holidays.",
         "invalid_date_range": "An out-of-range start_date, holiday, or computed date returns #NUM!, as documented by Microsoft.",
         "invalid_mask": "A mask with the wrong length or characters outside 0/1 returns #VALUE!, as documented by Microsoft.",
         "invalid_numeric_weekend_profile": "Unsupported numeric weekend codes return #NUM! in this evaluator; Microsoft demonstrates code 0 as #NUM! but does not enumerate every invalid code.",
