@@ -170,8 +170,8 @@
       "name": "ACOS",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ACOSH": {
       "name": "ACOSH",
@@ -261,8 +261,8 @@
       "name": "ASIN",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ASINH": {
       "name": "ASINH",
@@ -275,15 +275,15 @@
       "name": "ATAN",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ATAN2": {
       "name": "ATAN2",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ATANH": {
       "name": "ATANH",
@@ -716,8 +716,8 @@
       "name": "COS",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COSH": {
       "name": "COSH",
@@ -1038,8 +1038,8 @@
       "name": "DEGREES",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DELTA": {
       "name": "DELTA",
@@ -2802,8 +2802,8 @@
       "name": "RADIANS",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "RAND": {
       "name": "RAND",
@@ -3075,8 +3075,8 @@
       "name": "SIN",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SINH": {
       "name": "SINH",
@@ -3355,8 +3355,8 @@
       "name": "TAN",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TANH": {
       "name": "TANH",

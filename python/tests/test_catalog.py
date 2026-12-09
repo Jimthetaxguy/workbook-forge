@@ -288,7 +288,10 @@ def test_day_count_glossary_separates_documented_rules_from_profiles():
 def test_scalar_math_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "SQRT": (1, 1), "POWER": (2, 2), "EXP": (1, 1), "LN": (1, 1), "LOG": (1, 2),
-        "LOG10": (1, 1), "PI": (0, 0), "SIGN": (1, 1), "CEILING": (2, 2), "FLOOR": (2, 2),
+        "LOG10": (1, 1), "PI": (0, 0), "SIGN": (1, 1),
+        "SIN": (1, 1), "COS": (1, 1), "TAN": (1, 1), "ASIN": (1, 1), "ACOS": (1, 1),
+        "ATAN": (1, 1), "ATAN2": (2, 2), "DEGREES": (1, 1), "RADIANS": (1, 1),
+        "CEILING": (2, 2), "FLOOR": (2, 2),
         "CEILING.MATH": (1, 3), "FLOOR.MATH": (1, 3), "MROUND": (2, 2), "TRUE": (0, 0),
         "FALSE": (0, 0), "XOR": (1, 254),
     }
@@ -322,6 +325,26 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
     ceiling_math = lookup_function("CEILING.MATH")["semantic_spec"]["semantics"]
     assert "(must be between -2.229E-308.and 9.99E+307.)" in ceiling_math["number_range_profile"]
     assert "does not apply that range" in ceiling_math["number_range_profile"]
+    printed = {
+        "SIN": "SIN(PI())=0.0",
+        "COS": "COS(1.047)=0.5001711",
+        "TAN": "TAN(0.785)=0.99920",
+        "ASIN": "ASIN(-0.5)=-0.523598776",
+        "ACOS": "ACOS(-0.5)=2.094395102",
+        "ATAN": "ATAN(1)=0.785398163",
+        "ATAN2": "ATAN2(1, 1)=0.785398163",
+        "DEGREES": "DEGREES(PI())=180",
+        "RADIANS": "RADIANS(270)=4.712389",
+    }
+    for name, snippet in printed.items():
+        assert snippet in lookup_function(name)["semantic_spec"]["semantics"]["documented_behavior"]
+    for name in ("ASIN", "ACOS"):
+        domain = lookup_function(name)["semantic_spec"]["semantics"]["domain_profile"]
+        assert "must be from -1 to 1" in domain
+        assert "does not name the error" in domain
+    atan2 = lookup_function("ATAN2")["semantic_spec"]["semantics"]
+    assert "#DIV/0!" in atan2["documented_behavior"]
+    assert "x_num, then y_num" in atan2["argument_order"]
     xor = lookup_function("XOR")["semantic_spec"]["semantics"]
     assert "odd number" in xor["definition"]
     assert "unverified Workbook Forge profiles" in xor["coercion_profile"]

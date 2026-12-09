@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-09 — cursor/Grok 4.7 — circular trigonometry in both evaluators
+- Changed: `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `DEGREES` and `RADIANS` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 117 shared fixture cases. `ATAN2` keeps Excel's argument order, x then y. `ASIN` and `ACOS` return `#NUM!` outside -1 to 1. `ATAN2(0, 0)` returns `#DIV/0!`. No `schema_version` or `model_version` change, and no new error code.
+- Why: these nine functions are the circular-trigonometry family still missing from the 521-entry inventory, and their Microsoft pages publish numeric examples that do not need an Excel session.
+- Evidence: the catalog went from 171 to 180 implemented functions (341 of 521 remain catalog-only), from 134 to 143 semantic specs, from 171 to 180 source records and from 2,759 to 2,876 fixture cases. Expected values are the numbers printed on each Microsoft page, compared after rounding to those digits, and exact identities (the sine of 0 is 0, `ATAN2(0, 0)` is `#DIV/0!`). An 80-digit series for `cos(1.047)`, `tan(0.785)`, `pi/6`, `2*pi/3`, `pi/4`, `3*pi/4` and `3*pi/2` rounds to the same digits Microsoft prints. None of those expected values was taken from either engine.
+- Boundaries: nothing was observed in Excel, and every new function stays at evidence grade `dual_engine`. Microsoft's `ASIN` and `ACOS` pages state the domain and do not name the error; `#NUM!` is this evaluator's existing code for a math argument outside its documented domain. Platform sine, cosine and tangent can differ in the last digit between Python, native Rust and WebAssembly. The source compiler's function table was not extended.
+- Next/remaining: an Excel observation for the domain error and for arguments where the platform function is not exactly the mathematical value, such as `SIN(PI())`.
+
 ### 2026-12-08 — cursor/Claude Opus 5.5 — Formula Lab keeps `Not downloaded` in view on a phone
 - Changed: `web/univer-spike/src/shell.css` only, plus tests and FLOWS.md. At 480 px wide or less, the ready calculation state shows its green dot without the words `All changes calculated` (they stay in the DOM, so the status region still reads them), and the separator after it is dropped. `Calculating…` and a stopped engine keep their words.
 - Why: walking the flows at phone sizes found the status line cut off on the right. With touch sizes at 390 px, and with a mouse at 320 px, `· Not downloaded`, the only sign that the work exists nowhere else, was clipped, and the file name was cut to its first letters.

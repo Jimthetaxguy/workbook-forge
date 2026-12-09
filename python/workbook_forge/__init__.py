@@ -4230,6 +4230,15 @@ _SCALAR_MATH_ARITY = {
     "LN": (1, 1),
     "LOG10": (1, 1),
     "SIGN": (1, 1),
+    "SIN": (1, 1),
+    "COS": (1, 1),
+    "TAN": (1, 1),
+    "ASIN": (1, 1),
+    "ACOS": (1, 1),
+    "ATAN": (1, 1),
+    "DEGREES": (1, 1),
+    "RADIANS": (1, 1),
+    "ATAN2": (2, 2),
     "LOG": (1, 2),
     "POWER": (2, 2),
     "CEILING": (2, 2),
@@ -4297,6 +4306,43 @@ def _number_arguments(
             return number
         numbers.append(number)
     return numbers
+
+
+def _trig_call(name: str, numbers: list[float]) -> object:
+    """Circular trigonometry and degree/radian conversion.
+
+    ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. Microsoft
+    states that domain and does not name the error. ``ATAN2(0, 0)`` is
+    ``#DIV/0!``, which Microsoft documents. ``DEGREES`` and ``RADIANS`` use the
+    same pi as ``PI()``. ``ATAN2`` takes Excel's order, x then y.
+    """
+    if name in {"ASIN", "ACOS"} and not -1.0 <= numbers[0] <= 1.0:
+        return ErrorValue("#NUM!", f"{name} argument must be from -1 to 1")
+    if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
+        return ErrorValue("#DIV/0!", "ATAN2 of the origin")
+    try:
+        if name == "SIN":
+            result = math.sin(numbers[0])
+        elif name == "COS":
+            result = math.cos(numbers[0])
+        elif name == "TAN":
+            result = math.tan(numbers[0])
+        elif name == "ASIN":
+            result = math.asin(numbers[0])
+        elif name == "ACOS":
+            result = math.acos(numbers[0])
+        elif name == "ATAN":
+            result = math.atan(numbers[0])
+        elif name == "ATAN2":
+            # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
+            result = math.atan2(numbers[1], numbers[0])
+        elif name == "DEGREES":
+            result = numbers[0] * 180.0 / math.pi
+        else:
+            result = numbers[0] * math.pi / 180.0
+    except (OverflowError, ValueError):
+        return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
+    return _finite_number(result)
 
 
 def _finite_number(result: float) -> float | ErrorValue:
@@ -4390,6 +4436,18 @@ def _scalar_math_call(
     numbers = _number_arguments(children, cells, sheet_name, budget)
     if isinstance(numbers, ErrorValue):
         return numbers
+    if name in {
+        "SIN",
+        "COS",
+        "TAN",
+        "ASIN",
+        "ACOS",
+        "ATAN",
+        "ATAN2",
+        "DEGREES",
+        "RADIANS",
+    }:
+        return _trig_call(name, numbers)
     if name == "PI":
         return math.pi
     if name in {"TRUE", "FALSE"}:

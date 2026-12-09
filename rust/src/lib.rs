@@ -3966,8 +3966,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             arity(name, args, 0, 0)?;
             return Ok(Value::Error(FormulaError::NA));
         }
-        "SQRT" | "POWER" | "EXP" | "LN" | "LOG" | "LOG10" | "PI" | "SIGN" | "CEILING" | "FLOOR"
-        | "CEILING.MATH" | "FLOOR.MATH" | "MROUND" | "TRUE" | "FALSE" => {
+        "SQRT" | "POWER" | "EXP" | "LN" | "LOG" | "LOG10" | "PI" | "SIGN" | "SIN" | "COS"
+        | "TAN" | "ASIN" | "ACOS" | "ATAN" | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING"
+        | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH" | "MROUND" | "TRUE" | "FALSE" => {
             return worksheet_functions::scalar_math_call(name, args, env);
         }
         "XOR" => return worksheet_functions::xor_call(args, env),
