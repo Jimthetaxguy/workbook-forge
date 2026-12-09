@@ -5968,12 +5968,13 @@ def _function(
             (_text(value) for value in flat if value is not None), operation="CONCAT result"
         )
     if name == "DATE":
-        year, month, day = (_number(value) for value in args)
-        for value in (year, month, day):
+        numbers = [_number(value) for value in args]
+        for value in numbers:
             if isinstance(value, ErrorValue):
                 return value
-        if not all(isinstance(value, int) for value in (year, month, day)):
-            return ErrorValue("#VALUE!", "DATE arguments must be integers")
+        # ECMA-376 Part 1 18.17.7.74 truncates year, month and day to
+        # integers; MS-OI29500 lists no Office exception to that.
+        year, month, day = (math.trunc(value) for value in numbers)
         if year < 0 or year > 9999:
             return ErrorValue("#NUM!", "DATE year is outside Excel's supported range")
         # Excel maps years 0..1899 to 1900..3799 and normalizes month overflow.
