@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "9f10124ac6d18a8f9e433775ad6e974bb1b9f5e29a6e7d79d898c1d26613e41f",
+  "formula_fixture_sha256": "0976277ff24bb313852781f2b8eaeb3e12979c7610f4c2a514ccbec4a3e5b024",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -4058,9 +4058,11 @@
         "isoweeknum-microsoft-example",
         "isoweeknum-requires-one-argument",
         "minute-date-time-high-boundary",
+        "networkdays-array-constant-holidays",
         "networkdays-floors-date-time-fractions-profile",
         "networkdays-floors-holiday-time-fraction-profile",
         "networkdays-full-week-five-days",
+        "networkdays-intl-array-constant-holidays",
         "networkdays-intl-holiday-outside-range-profile",
         "networkdays-intl-mask-all-days-nonworking",
         "networkdays-intl-mask-no-weekend",
@@ -4161,6 +4163,8 @@
         "weeknum-selector-17-boundary-sunday",
         "weeknum-selector-2",
         "weeknum-selector-2-boundary-monday",
+        "workday-array-constant-holiday-error",
+        "workday-array-constant-holidays",
         "workday-floors-holiday-time-fraction-profile",
         "workday-floors-start-time-fraction-profile",
         "workday-fractional-days-truncate-profile",
@@ -8845,7 +8849,11 @@
         "index-area-computed-whole-number",
         "index-area-number-out-of-reference",
         "index-array-constant-error-cell-row",
+        "index-array-constant-intersection",
+        "index-array-constant-microsoft-column",
+        "index-array-constant-outside",
         "index-array-constant-row-error-first",
+        "index-array-constant-unselected-error",
         "index-computed-error-array-before-row-error",
         "index-error-row-before-computed-column",
         "index-one-cell-holding-error-is-selected",
@@ -8856,6 +8864,7 @@
         "index-one-error-cell-computed-row-error",
         "index-one-error-cell-row-outside",
         "index-selected-error-cell-returned",
+        "index-sequence-selects-column",
         "index-typed-value-is-one-element",
         "index-typed-value-row-outside",
         "index-unselected-error-cell-not-read",
@@ -10522,11 +10531,13 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "match-approximate-skips-error-cell-profile",
+        "match-array-constant-exact",
         "match-case-insensitive-text",
         "match-error-after-match-not-read",
         "match-error-lookup-before-computed-match-type",
         "match-exact",
         "match-exact-wildcard",
+        "match-sequence-exact",
         "match-supplementary-wildcard-pattern-uses-utf16-text-limit-profile"
       ],
       "languages": {
@@ -11519,6 +11530,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "networkdays-array-constant-holidays",
         "networkdays-excel-maximum-endpoint-profile",
         "networkdays-floors-date-time-fractions-profile",
         "networkdays-floors-holiday-time-fraction-profile",
@@ -11572,6 +11584,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "networkdays-intl-array-constant-holidays",
         "networkdays-intl-excel-maximum-endpoint-profile",
         "networkdays-intl-holiday-outside-range-profile",
         "networkdays-intl-mask-all-days-nonworking",
@@ -15077,7 +15090,9 @@
         "iferror-array-value-passthrough-profile",
         "ifna-array-value-passthrough-profile",
         "ifs-selected-array-preserves-shape-profile",
+        "index-sequence-selects-column",
         "irr-computed-array",
+        "match-sequence-exact",
         "rows-computed-array",
         "sequence-100000-cell-limit-profile",
         "sequence-all-rows-omitted-profile",
@@ -15124,7 +15139,8 @@
         "sum-consumes-selected-if-array-profile",
         "switch-array-match-key-scalar-boundary-profile",
         "switch-selected-array-preserves-shape-profile",
-        "textjoin-delimiter-array-cycles"
+        "textjoin-delimiter-array-cycles",
+        "vlookup-sequence-exact"
       ],
       "languages": {
         "python": {
@@ -18184,12 +18200,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "vlookup-array-constant-exact",
         "vlookup-case-insensitive-text",
         "vlookup-column-computed-whole-number",
         "vlookup-error-column-before-computed-range-lookup",
         "vlookup-error-in-other-row-not-read",
         "vlookup-exact",
-        "vlookup-exact-wildcard"
+        "vlookup-exact-wildcard",
+        "vlookup-sequence-exact"
       ],
       "languages": {
         "python": {
@@ -18461,6 +18479,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "workday-array-constant-holiday-error",
+        "workday-array-constant-holidays",
         "workday-floors-holiday-time-fraction-profile",
         "workday-floors-start-time-fraction-profile",
         "workday-fractional-days-truncate-profile",

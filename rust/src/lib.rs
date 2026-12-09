@@ -4153,7 +4153,16 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         .any(|value| matches!(value, CalcValue::Array(_)))
         && !matches!(
             name,
-            "SUM" | "AVERAGE" | "COUNT" | "COUNTA" | "MIN" | "MAX" | "CONCAT" | "TEXTJOIN"
+            "SUM"
+                | "AVERAGE"
+                | "COUNT"
+                | "COUNTA"
+                | "MIN"
+                | "MAX"
+                | "CONCAT"
+                | "TEXTJOIN"
+                | "MATCH"
+                | "VLOOKUP"
         )
     {
         return Err(FormulaError::Value);
@@ -7166,12 +7175,25 @@ fn match_fn(
     wildcard_work_remaining: &Cell<usize>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 2, 3)?;
+    // A computed array is accepted only as lookup_array. One in another
+    // argument stays #VALUE!, which is what every computed array returned
+    // before lookup_array was accepted.
+    if matches!(values.first(), Some(CalcValue::Array(_)))
+        || matches!(values.get(2), Some(CalcValue::Array(_)))
+    {
+        return Err(FormulaError::Value);
+    }
     let lookup = flatten(values[0].clone())
         .into_iter()
         .next()
         .ok_or(FormulaError::Value)?;
     propagate_value_error(&lookup)?;
-    let list = flatten(values[1].clone());
+    let list = match &values[1] {
+        CalcValue::Array(array) if array.row_count() != 1 && array.column_count() != 1 => {
+            return Err(FormulaError::Value);
+        }
+        other => flatten(other.clone()),
+    };
     let match_type = if values.len() > 2 {
         to_number(&flatten(values[2].clone())[0])? as i32
     } else {
@@ -7228,10 +7250,10 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
             return Err(FormulaError::Ref);
         }
     }
-    let rows = match &values[0] {
-        CalcValue::Range(rows) => rows.clone(),
-        CalcValue::Array(_) => return Err(FormulaError::Value),
-        CalcValue::Scalar(v) | CalcValue::Referenced(v) => vec![vec![v.clone()]],
+    let (rows, from_array) = match &values[0] {
+        CalcValue::Range(rows) => (rows.clone(), false),
+        CalcValue::Array(array) => (array.rows.clone(), true),
+        CalcValue::Scalar(v) | CalcValue::Referenced(v) => (vec![vec![v.clone()]], false),
     };
     let position = |value: &CalcValue| -> Result<usize, FormulaError> {
         let number = to_number(&flatten(value.clone())[0])?;
@@ -7267,6 +7289,9 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
                     .collect()
             })
             .collect();
+        if from_array {
+            return Ok(CalcValue::Array(ArrayValue::new(picked)?));
+        }
         return Ok(CalcValue::Range(picked));
     }
     rows.get(row - 1)
@@ -7283,6 +7308,13 @@ fn vlookup_fn(
     wildcard_work_remaining: &Cell<usize>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 3, 4)?;
+    // A computed array is accepted only as table_array.
+    if matches!(values.first(), Some(CalcValue::Array(_)))
+        || matches!(values.get(2), Some(CalcValue::Array(_)))
+        || matches!(values.get(3), Some(CalcValue::Array(_)))
+    {
+        return Err(FormulaError::Value);
+    }
     let lookup = flatten(values[0].clone())
         .into_iter()
         .next()
@@ -7290,7 +7322,7 @@ fn vlookup_fn(
     propagate_value_error(&lookup)?;
     let table = match &values[1] {
         CalcValue::Range(rows) => rows.clone(),
-        CalcValue::Array(_) => return Err(FormulaError::Value),
+        CalcValue::Array(array) => array.rows.clone(),
         CalcValue::Scalar(v) | CalcValue::Referenced(v) => vec![vec![v.clone()]],
     };
     let col = to_number(&flatten(values[2].clone())[0])? as usize;
@@ -7521,7 +7553,9 @@ fn workday_holidays(
     let (values, is_range) = match evaluated {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => (vec![value], false),
         CalcValue::Range(rows) => (rows.into_iter().flatten().collect(), true),
-        CalcValue::Array(_) => return Err(FormulaError::Value),
+        // An array constant is a list of values, not a cell range, so text in
+        // it is not the ignored text cell of a holiday range.
+        CalcValue::Array(array) => (array.rows.into_iter().flatten().collect(), false),
     };
     let mut holidays = HashSet::new();
     for value in values {
