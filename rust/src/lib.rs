@@ -2148,7 +2148,7 @@ fn eval_binary(op: &str, a: Value, b: Value, worksheet: bool) -> Result<Value, F
         return Err(e);
     }
     match op {
-        "&" => join_values_bounded(&[&a, &b], "", false, MAX_TEXT_LENGTH_UNITS).map(Value::Text),
+        "&" => join_values_bounded(&[&a, &b], &[""], false, MAX_TEXT_LENGTH_UNITS).map(Value::Text),
         // Every arithmetic operator returns #NUM! when its binary64 result is
         // not finite, so an overflow never reaches a result as a null number.
         "+" => finite_arithmetic(to_number(&a)? + to_number(&b)?),
@@ -3496,13 +3496,23 @@ fn push_value_text(output: &mut String, value: &Value) -> Result<(), FormulaErro
     Ok(())
 }
 
+/// Joins `values` with `delimiters` used in order, one per gap, starting
+/// again at the first when they run out.
 fn join_values_bounded(
     values: &[&Value],
-    delimiter: &str,
+    delimiters: &[&str],
     ignore_empty: bool,
     limit: usize,
 ) -> Result<String, FormulaError> {
-    let delimiter_units = utf16_text_units(delimiter);
+    let delimiters = if delimiters.is_empty() {
+        &[""][..]
+    } else {
+        delimiters
+    };
+    let delimiter_units: Vec<usize> = delimiters
+        .iter()
+        .map(|delimiter| utf16_text_units(delimiter))
+        .collect();
     let mut units = 0usize;
     let mut included = 0usize;
     for value in values {
@@ -3510,7 +3520,7 @@ fn join_values_bounded(
             continue;
         }
         if included > 0 {
-            units = units.saturating_add(delimiter_units);
+            units = units.saturating_add(delimiter_units[(included - 1) % delimiters.len()]);
         }
         units = units.saturating_add(value_text_units(value));
         check_text_units(units, limit)?;
@@ -3524,7 +3534,7 @@ fn join_values_bounded(
             continue;
         }
         if written > 0 {
-            output.push_str(delimiter);
+            output.push_str(delimiters[(written - 1) % delimiters.len()]);
         }
         push_value_text(&mut output, value)?;
         written += 1;
@@ -4308,20 +4318,26 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }
         "TEXTJOIN" => {
             arity(name, args, 3, 254)?;
-            for value in flat.iter().take(2) {
-                propagate_value_error(value)?;
+            if let Some(Value::Error(error)) =
+                flat.iter().find(|value| matches!(value, Value::Error(_)))
+            {
+                return Err(error.clone());
             }
-            let delimiter = to_text(&flat[0])?;
-            let ignore_empty = truthy(&flat[1])?;
-            let mut parts = Vec::new();
-            for value in flat.iter().skip(2) {
-                if let Value::Error(error) = value {
-                    return Err(error.clone());
-                }
-                parts.push(value);
-            }
+            // Microsoft's example 3 joins with a range of delimiters, used in
+            // order and started again at the first when they run out.
+            let delimiters = flatten(values[0].clone())
+                .iter()
+                .map(to_text)
+                .collect::<Result<Vec<_>, _>>()?;
+            let delimiters: Vec<&str> = delimiters.iter().map(String::as_str).collect();
+            let ignore_empty = match &values[1] {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => truthy(value)?,
+                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+            };
+            let parts: Vec<Value> = values[2..].iter().cloned().flat_map(flatten).collect();
+            let parts: Vec<&Value> = parts.iter().collect();
             let result =
-                join_values_bounded(&parts, &delimiter, ignore_empty, MAX_TEXT_LENGTH_UNITS)?;
+                join_values_bounded(&parts, &delimiters, ignore_empty, MAX_TEXT_LENGTH_UNITS)?;
             return Ok(Value::Text(result));
         }
         "CONCAT" => {
@@ -4332,7 +4348,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 return Err(error.clone());
             }
             let values: Vec<&Value> = flat.iter().collect();
-            return join_values_bounded(&values, "", false, MAX_TEXT_LENGTH_UNITS).map(Value::Text);
+            return join_values_bounded(&values, &[""], false, MAX_TEXT_LENGTH_UNITS)
+                .map(Value::Text);
         }
         "DATEVALUE" | "TIMEVALUE" => {
             arity(name, args, 1, 1)?;
@@ -8497,7 +8514,7 @@ mod tests {
         let first = Value::Text("12345".into());
         let second = Value::Text("67890".into());
         assert_eq!(
-            join_values_bounded(&[&first, &second], "", false, 8),
+            join_values_bounded(&[&first, &second], &[""], false, 8),
             Err(FormulaError::Value)
         );
         assert_eq!(

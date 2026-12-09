@@ -71,6 +71,8 @@ Python and Rust cap formula-produced text at 32,767 UTF-16 code units. The canon
 
 An error value passed to a text function or to `&` propagates unchanged: `LEN(NA())` is `#N/A`, and `MID(A1,1,2)` on an error cell returns that error, never the first characters of the error's name. This matches Microsoft's general rule that an error in an argument is the result.
 
+`TEXTJOIN` accepts a range or array as its delimiter. The delimiters are read in row-major order and used one per gap between joined items, starting again at the first when they run out, as in [Microsoft's TEXTJOIN example 3](https://support.microsoft.com/en-us/excel/functions/textjoin-function). With `ignore_empty` TRUE, a skipped empty item does not use up a delimiter; Microsoft's examples do not show this either way, so it is a Workbook Forge profile not yet checked in Excel. An error value anywhere in the arguments, including among the delimiters, is returned first. `ignore_empty` must be one value; a range there returns `#VALUE!`.
+
 Numeric-to-text conversion is shared across Python and Rust for `CONCAT`, `TEXTJOIN`, `&`, and text functions: it uses shortest round-tripping decimal text, omits `.0` for integer-valued numbers, renders negative zero as `0`, and uses lowercase scientific notation with at least two exponent digits. Finite numeric values use binary64; integer literals outside its finite range return `#NUM!`. Microsoft says concatenation uses the underlying number value and recommends `TEXT` when explicit display formatting is needed ([combine text and numbers](https://support.microsoft.com/en-us/excel/combine-text-and-numbers)); the exact default spelling is a Workbook Forge profile and has not been checked directly in Excel.
 
 ## Functions by family

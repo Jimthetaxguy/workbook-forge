@@ -14,7 +14,7 @@ import decimal
 import math
 import re
 import struct
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TypeAlias
 
 from .volatile import RANDOM_FUNCTIONS as _RANDOM_FUNCTIONS, CalcContext
@@ -1827,22 +1827,31 @@ def _text_length_error(operation: str) -> ErrorValue:
 
 
 def _join_text_bounded(
-    pieces: Iterable[str | ErrorValue], delimiter: str = "", operation: str = "formula text result"
+    pieces: Iterable[str | ErrorValue],
+    delimiter: str | Sequence[str] = "",
+    operation: str = "formula text result",
 ) -> str | ErrorValue:
-    """Check the final UTF-16 size before allocating a joined string."""
+    """Check the final UTF-16 size before allocating a joined string.
+
+    A sequence of delimiters is used in order, one per gap, and starts again
+    at the first when it runs out.
+    """
+    delimiters = (delimiter,) if isinstance(delimiter, str) else tuple(delimiter) or ("",)
+    delimiter_units = [_excel_text_length_units(item) for item in delimiters]
     output: list[str] = []
     units = 0
-    delimiter_units = _excel_text_length_units(delimiter)
     for piece in pieces:
         if isinstance(piece, ErrorValue):
             return piece
         if output:
-            units += delimiter_units
+            gap = (len(output) // 2) % len(delimiters)
+            units += delimiter_units[gap]
+            output.append(delimiters[gap])
         units += _excel_text_length_units(piece)
         if units > MAX_TEXT_LENGTH_UNITS:
             return _text_length_error(operation)
         output.append(piece)
-    return delimiter.join(output)
+    return "".join(output)
 
 
 def _check_text_result(value: object) -> FormulaResult:
@@ -5809,9 +5818,16 @@ def _function(
         found = haystack.find(needle, start - 1)
         return found + 1 if found >= 0 else ErrorValue("#VALUE!", f"{name} text was not found")
     if name == "TEXTJOIN":
-        delimiter = _text(args[0])
-        if isinstance(delimiter, ErrorValue):
-            return delimiter
+        # Microsoft's example 3 joins with a range of delimiters, used in
+        # order and started again at the first when they run out.
+        delimiters: list[str] = []
+        for value in _flatten((args[0],)):
+            delimiter = _text(value)
+            if isinstance(delimiter, ErrorValue):
+                return delimiter
+            delimiters.append(delimiter)
+        if isinstance(args[1], (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "TEXTJOIN ignore_empty must be one value")
         ignore_empty = _truth(args[1])
         if isinstance(ignore_empty, ErrorValue):
             return ignore_empty
@@ -5822,7 +5838,7 @@ def _function(
                 if isinstance(piece, ErrorValue) or not (ignore_empty and piece == ""):
                     yield piece
 
-        return _join_text_bounded(pieces(), delimiter, "TEXTJOIN result")
+        return _join_text_bounded(pieces(), delimiters, "TEXTJOIN result")
     if name == "CONCAT":
         return _join_text_bounded(
             (_text(value) for value in flat if value is not None), operation="CONCAT result"
