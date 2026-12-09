@@ -2685,6 +2685,20 @@ def _criterion_matches(
         return False
 
 
+_CRITERIA_FUNCTIONS = frozenset(
+    {"COUNTIF", "COUNTIFS", "SUMIF", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "MINIFS", "MAXIFS"}
+)
+
+
+def _criteria_range_position(name: str, index: int) -> bool:
+    """Whether argument ``index`` of a criteria function is a range, not a criterion."""
+    if name in {"COUNTIF", "SUMIF", "AVERAGEIF"}:
+        return index != 1
+    if name == "COUNTIFS":
+        return index % 2 == 0
+    return index == 0 or index % 2 == 1
+
+
 def _criteria_aggregate(
     name: str,
     args: tuple[object, ...],
@@ -3077,8 +3091,13 @@ def _eval(
             # for COUNT. The separate native primitive API retains its
             # documented legacy aggregate profile. Its cells=None sentinel
             # never enters formula APIs.
+            # INDEX over a typed value hands that value back as typed, so
+            # SUM(INDEX(TRUE,1)) is 1 like SUM(TRUE); over a cell or a range
+            # it returns a reference.
             args = tuple(
-                _as_reference_argument(child, value, primitive=cells is None)
+                value
+                if _index_over_typed_value(child, cells, sheet_name, budget)
+                else _as_reference_argument(child, value, primitive=cells is None)
                 for child, value in zip(node.children, args)
             )
         elif name == "COUNT":
@@ -3096,6 +3115,24 @@ def _eval(
             args = tuple(
                 _as_reference_argument(child, value, primitive=False)
                 for child, value in zip(node.children, args)
+            )
+        elif name == "INDEX" and args and node.children[0].kind == "cell":
+            # Excel: one cell is a reference of one cell, so INDEX selects
+            # from it and an error it holds is a selected value, not an
+            # argument error.
+            if not isinstance(args[0], (_Range, ArrayValue)):
+                args = (_Range((args[0],), 1, 1), *args[1:])
+        elif name in _CRITERIA_FUNCTIONS:
+            # A cell named where a range belongs is a range of one cell, so an
+            # error it holds is matched against the criterion like any other
+            # cell. A computed error in that position is still returned.
+            args = tuple(
+                _Range((value,), 1, 1)
+                if child.kind == "cell"
+                and _criteria_range_position(name, index)
+                and not isinstance(value, (_Range, ArrayValue))
+                else value
+                for index, (child, value) in enumerate(zip(node.children, args))
             )
         return _function(name, args, budget)
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")
@@ -3423,6 +3460,32 @@ def _returns_reference(node: _Node) -> bool:
     return node.kind == "cell" or (
         node.kind == "call" and _canonical_function_name(str(node.value)) == "INDEX"
     )
+
+
+def _index_over_typed_value(
+    node: _Node,
+    cells: Mapping[str, Scalar] | None,
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> bool:
+    """Whether ``node`` is INDEX selecting from a typed value, not a reference.
+
+    Only SUM and AVERAGE ask. COUNT, AND, OR and the range statistics read
+    every INDEX result as a reference (docs/behavior-profiles.md).
+    """
+    if (
+        cells is None
+        or node.kind != "call"
+        or _canonical_function_name(str(node.value)) != "INDEX"
+        or not node.children
+        or node.children[0].kind in {"cell", "range", "missing"}
+    ):
+        return False
+    try:
+        selected = _eval(node.children[0], cells, sheet_name, budget)
+    except _FormulaRefusal:
+        return False
+    return not isinstance(selected, (_Range, _Referenced, ArrayValue, ErrorValue))
 
 
 def _with_reference(node: _Node, value: object) -> object:
@@ -6109,8 +6172,11 @@ def _function(
         return table.values[candidate * table.columns + column - 1]
     if name == "INDEX":
         array = args[0]
+        if isinstance(array, ArrayValue):
+            return ErrorValue("#VALUE!", "INDEX does not accept a computed array in this evaluator")
         if not isinstance(array, _Range):
-            return ErrorValue("#VALUE!", "INDEX array must be a cell range")
+            # Excel: a typed value is an array of one element.
+            array = _Range((array,), 1, 1)
         row = _number(args[1])
         column = 1 if len(args) < 3 else _number(args[2])
         area = 1 if len(args) < 4 else _whole_number(args[3])

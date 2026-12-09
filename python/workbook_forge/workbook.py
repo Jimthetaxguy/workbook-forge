@@ -130,6 +130,8 @@ RANGE_RE = re.compile(
 )
 # A number as OOXML writes one. Python's float() also reads 1_000, digits
 # from other scripts and padded text, none of which is a number in a workbook.
+# The members of OOXML's ST_CellType; an absent attribute means "n".
+_CELL_TYPES = frozenset({None, "b", "d", "e", "inlineStr", "n", "s", "str"})
 _STORED_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 MAX_PACKAGE_BYTES = 128 * 1024 * 1024
 MAX_COMPRESSED_PACKAGE_BYTES = 130 * 1024 * 1024
@@ -1359,9 +1361,16 @@ class Workbook:
         for sheet in sheets.findall(_q("sheet")):
             name = sheet.attrib.get("name")
             rid = sheet.attrib.get(f"{{{REL_DOC}}}id")
-            if not name or rid not in rels:
+            if name is None or rid not in rels:
                 raise WorkbookError("worksheet relationship is missing or invalid")
-            if len(name) > 31 or name.casefold() in folded_names:
+            if not name or len(name) > 31:
+                # The code the engines and the Rust reader give such a name.
+                # The engine refuses the other names Excel does not accept
+                # (a reserved character, 32 UTF-16 units) with the same code.
+                raise UnsupportedWorkbook(
+                    "worksheet name is empty or longer than 31 characters", code="invalid_sheet"
+                )
+            if name.casefold() in folded_names:
                 raise UnsupportedWorkbook("worksheet names are invalid or duplicated")
             folded_names.add(name.casefold())
             relationship = rels[rid]
@@ -1706,6 +1715,9 @@ class Workbook:
         value_node = element.find(_q("v"))
         cell_type = element.attrib.get("t")
         value: Any = value_node.text if value_node is not None else None
+        if cell_type not in _CELL_TYPES:
+            # ST_CellType has no other member; the value has no agreed reading.
+            raise WorkbookError(f"invalid cell type at {sheet}!{address}", code="package_damaged")
         if cell_type == "s" and value is not None:
             try:
                 if re.fullmatch(r"[0-9]+", value) is None:
@@ -1716,7 +1728,7 @@ class Workbook:
         elif cell_type == "inlineStr":
             inline = element.find(_q("is"))
             value = "" if inline is None else self._inline_text(inline)
-        elif cell_type == "str":
+        elif cell_type in ("str", "d"):
             value = "" if value_node is not None and value is None else value
             if value is not None:
                 value = decode_ooxml_escapes(value)

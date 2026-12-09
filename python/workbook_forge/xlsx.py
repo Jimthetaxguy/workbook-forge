@@ -20,6 +20,7 @@ from . import DefinedNames, ErrorValue
 from . import xlsx_features as features
 from .toolkit import WorkbookModel, _digest
 from .workbook import (
+    _STORED_NUMBER,
     COMPAT_V3_CALCULATION,
     OUTPUT_EXISTS_MESSAGE,
     CONTENT_TYPES,
@@ -174,7 +175,10 @@ def _styles(workbook: Workbook) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         if "numFmtId" not in item.attrib:
             raise WorkbookError("number format is missing numFmtId", code="package_damaged")
         format_id = _style_id(item.attrib["numFmtId"], "numFmtId")
-        formats[format_id] = item.attrib.get("formatCode", "General")
+        if "formatCode" not in item.attrib:
+            # Required by the schema; Rust refuses it too.
+            raise WorkbookError("number format is missing formatCode", code="package_damaged")
+        formats[format_id] = item.attrib["formatCode"]
     fonts = root.findall("m:fonts/m:font", NS)
     fills = root.findall("m:fills/m:fill", NS)
     result = []
@@ -189,7 +193,10 @@ def _styles(workbook: Workbook) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             raise WorkbookError("style references an absent font or fill", code="package_damaged")
         bold = fonts[font_id].find(_q("b"))
         if bold is not None:
-            style["bold"] = bold.attrib.get("val", "1") not in {"0", "false"}
+            flag = bold.attrib.get("val", "1")
+            if flag not in {"0", "1", "false", "true"}:
+                raise WorkbookError("invalid Boolean metadata: font b val", code="package_damaged")
+            style["bold"] = flag in {"1", "true"}
         color = fonts[font_id].find(_q("color"))
         if color is not None and "rgb" in color.attrib:
             style["font_color"] = color.attrib["rgb"]
@@ -214,7 +221,8 @@ def _styles(workbook: Workbook) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 def _style_id(text: str, attribute: str) -> int:
-    if not (text.isascii() and text.isdigit()):
+    # ASCII digits within the unsigned 64-bit range, as Rust reads an index.
+    if not (text.isascii() and text.isdigit()) or int(text) > 2**64 - 1:
         raise WorkbookError(f"invalid style {attribute}: {text!r}", code="package_damaged")
     return int(text)
 
@@ -470,10 +478,12 @@ def import_xlsx(
                 )
             widths = {}
             for col in root.findall("m:cols/m:col", NS):
-                try:
-                    first, last = int(col.attrib["min"]), int(col.attrib["max"])
-                except (KeyError, ValueError):
-                    continue
+                # A column record without usable bounds was skipped here while
+                # Rust refused it; both refuse it now.
+                bounds = [col.attrib.get("min"), col.attrib.get("max")]
+                if any(text is None or not (text.isascii() and text.isdigit()) for text in bounds):
+                    raise WorkbookError("invalid column-width range", code="package_damaged")
+                first, last = int(bounds[0]), int(bounds[1])
                 if not 1 <= first <= last <= 16384:
                     raise WorkbookError("invalid column-width range")
                 width_work += last - first + 1
@@ -482,13 +492,17 @@ def import_xlsx(
                         "column-width expansion exceeds the 100000-cell import work limit"
                     )
                 if "width" in col.attrib:
-                    try:
-                        width = float(col.attrib["width"])
-                    except ValueError as exc:
+                    # The same number shape a cell value has: float() alone
+                    # also reads 1_0, padded text, nan and inf.
+                    if _STORED_NUMBER.fullmatch(col.attrib["width"]) is None:
+                        raise WorkbookError("invalid column width", code="package_damaged")
+                    width = float(col.attrib["width"])
+                    if not math.isfinite(width):
                         raise WorkbookError(
-                            "invalid column width", code="package_damaged"
-                        ) from exc
-                    if not math.isfinite(width) or not 0 <= width <= 255:
+                            "invalid column width: outside the binary64 range",
+                            code="package_damaged",
+                        )
+                    if not 0 <= width <= 255:
                         raise UnsupportedWorkbook("column width outside supported range")
                     if width == 0:
                         continue  # Hidden zero-width columns stay in the preserved baseline.

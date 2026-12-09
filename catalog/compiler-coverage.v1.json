@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "638c72fad70ce94bea94d293f4ae0cb7b7aab6a56bd376cbcf66a4984e94a620",
+  "formula_fixture_sha256": "2cae7b396692cc4edeec57235dc6c96906718fbeb4d8e5a3ef4530f332e7c77d",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -770,6 +770,7 @@
         "average-iferror-selected-reference-profile",
         "average-ifna-selected-reference-profile",
         "average-ifs-selected-reference-profile",
+        "average-index-one-cell-text-is-a-reference",
         "average-index-selected-reference-profile",
         "average-source-v5-accumulation-overflow",
         "average-source-v5-ascii-spaces",
@@ -3100,10 +3101,13 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "countif-blank-and-empty-text",
+        "countif-computed-error-criterion-profile",
         "countif-escaped-wildcard",
         "countif-if-selected-empty-reference-profile",
         "countif-many-escaped-wildcards-use-linear-work-profile",
         "countif-non-ascii-literal-lowercase-expansion-profile",
+        "countif-one-error-cell-range-matched",
+        "countif-one-error-cell-range-not-matched",
         "countif-tilde-escapes-ordinary-character-profile",
         "countif-trailing-tilde-is-literal-profile",
         "countif-wildcard-case-insensitive",
@@ -3154,6 +3158,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "countifs-computed-error-criterion-profile",
+        "countifs-range-criterion-before-later-computed-error",
         "countifs-range-shape-mismatch",
         "countifs-two-criteria",
         "counting-err-countifs-ignores-unmatched-error-profile"
@@ -8827,16 +8833,30 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "average-index-one-cell-text-is-a-reference",
         "average-index-selected-reference-profile",
         "columns-index-single-cell",
         "index",
         "index-area-computed-whole-number",
         "index-area-number-out-of-reference",
+        "index-computed-error-array-before-row-error",
+        "index-error-row-before-computed-column",
+        "index-one-cell-holding-error-is-selected",
+        "index-one-cell-reference",
+        "index-one-cell-reference-column-outside",
+        "index-one-cell-reference-row-and-column",
+        "index-one-cell-reference-row-outside",
+        "index-one-error-cell-computed-row-error",
+        "index-one-error-cell-row-outside",
         "index-selected-error-cell-returned",
+        "index-typed-value-is-one-element",
+        "index-typed-value-row-outside",
         "index-unselected-error-cell-not-read",
         "index-whole-column-skips-other-column-errors",
         "rows-index-single-cell",
-        "sum-index-selected-reference-profile"
+        "sum-index-one-cell-is-a-reference",
+        "sum-index-selected-reference-profile",
+        "sum-index-typed-value-stays-typed"
       ],
       "languages": {
         "python": {
@@ -10497,6 +10517,7 @@
         "match-approximate-skips-error-cell-profile",
         "match-case-insensitive-text",
         "match-error-after-match-not-read",
+        "match-error-lookup-before-computed-match-type",
         "match-exact",
         "match-exact-wildcard",
         "match-supplementary-wildcard-pattern-uses-utf16-text-limit-profile"
@@ -10867,6 +10888,7 @@
       "introduced_version_marker": "2019",
       "shared_case_ids": [
         "counting-err-minifs-ignores-unmatched-error-profile",
+        "minifs-computed-error-criterion-profile",
         "minifs-ignores-nonnumeric-result-cells",
         "minifs-incomplete-criteria-pair",
         "minifs-no-matches-returns-zero",
@@ -11380,10 +11402,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "countif-one-error-cell-range-matched",
         "counting-err-count-direct-error-argument",
         "counting-err-counta-direct-error-argument",
         "counting-err-countif-error-value-criterion-profile",
         "datevalue-error-propagates",
+        "index-computed-error-array-before-row-error",
         "iserr-na-function",
         "iserror-na-function",
         "isna-na-function",
@@ -11393,7 +11417,10 @@
         "rank-error-function-as-ref-profile",
         "scalar-first-error-in-argument-order",
         "scalar-range-before-error-value",
-        "textfn-err-len-na"
+        "sumif-one-error-cell-criteria-range",
+        "textfn-err-len-na",
+        "textjoin-error-flag-before-computed-error",
+        "vlookup-error-column-before-computed-range-lookup"
       ],
       "languages": {
         "python": {
@@ -15591,7 +15618,8 @@
         "sqrt-range-argument-profile",
         "sqrt-too-many-arguments-profile",
         "sqrt-two-rounded",
-        "sqrt-zero"
+        "sqrt-zero",
+        "sumifs-computed-error-criterion-profile"
       ],
       "languages": {
         "python": {
@@ -16052,7 +16080,9 @@
         "sum-iferror-selected-reference-profile",
         "sum-ifna-selected-reference-profile",
         "sum-ifs-selected-reference-profile",
+        "sum-index-one-cell-is-a-reference",
         "sum-index-selected-reference-profile",
+        "sum-index-typed-value-stays-typed",
         "sum-ms-direct-text-and-logical",
         "sum-ms-reference-text-logical-ignored",
         "sum-range",
@@ -16100,7 +16130,10 @@
         "counting-err-sumif-unmatched-error-in-sum-range-ignored-profile",
         "criteria-mixed-sumif-text-cells-never-exceed-number-profile",
         "sumif-boolean-values-coerce-to-numbers",
-        "sumif-matching-text"
+        "sumif-computed-error-criterion-profile",
+        "sumif-computed-error-sum-range-returned",
+        "sumif-matching-text",
+        "sumif-one-error-cell-criteria-range"
       ],
       "languages": {
         "python": {
@@ -16133,6 +16166,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "counting-err-sumifs-ignores-unmatched-error-profile",
+        "sumifs-computed-error-criterion-profile",
         "sumifs-multiple-criteria"
       ],
       "languages": {
@@ -16989,6 +17023,8 @@
         "textjoin-delimiter-range-error-propagates",
         "textjoin-delimiter-range-longer-than-gaps",
         "textjoin-delimiter-range-microsoft-example-3",
+        "textjoin-error-cell-before-computed-error",
+        "textjoin-error-flag-before-computed-error",
         "textjoin-ignore-empty",
         "textjoin-ignore-empty-range-refused",
         "textjoin-small-number-rendering-profile"
@@ -18136,6 +18172,7 @@
       "shared_case_ids": [
         "vlookup-case-insensitive-text",
         "vlookup-column-computed-whole-number",
+        "vlookup-error-column-before-computed-range-lookup",
         "vlookup-error-in-other-row-not-read",
         "vlookup-exact",
         "vlookup-exact-wildcard"
