@@ -708,7 +708,7 @@ pub(super) fn text_call(
     match name {
         "CONCATENATE" => {
             let parts: Vec<&Value> = values.iter().collect();
-            join_values_bounded(&parts, "", false, MAX_TEXT_LENGTH_UNITS).map(Value::Text)
+            join_values_bounded(&parts, &[""], false, MAX_TEXT_LENGTH_UNITS).map(Value::Text)
         }
         "EXACT" => Ok(Value::Bool(to_text(&values[0])? == to_text(&values[1])?)),
         "PROPER" => bounded_text(proper_case(&to_text(&values[0])?)),
