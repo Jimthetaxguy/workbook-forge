@@ -46,43 +46,50 @@ def review(
     catalog = catalog or root / "catalog" / "dependency-licenses.json"
     reviewed = _catalog_packages(catalog)
     findings: list[str] = []
-    seen: set[tuple[str, str]] = set()
+    reported: set[str] = set()
+    ok_keys: set[tuple[str, str]] = set()
     for lock_path in (rust_lock, native_lock):
         for package in _load_lock(lock_path):
             if "source" not in package:
                 continue
+            # Validate every lock entry before deduplicating output. A crate that
+            # matches in rust/Cargo.lock can still drift in native/Cargo.lock.
             key = (package["name"], package["version"])
-            if key in seen:
-                continue
-            seen.add(key)
             record = reviewed.get(key)
             if record is None:
                 same_name = sorted(
                     version for (name, version) in reviewed if name == package["name"]
                 )
                 if same_name:
-                    findings.append(
+                    line = (
                         f"version drift: {package['name']} locked {package['version']}; "
                         f"catalog has {', '.join(same_name)}"
                     )
                 else:
-                    findings.append(f"unreviewed: {package['name']} {package['version']}")
-                continue
-            if record.get("registry_checksum") != package.get("checksum"):
-                findings.append(
+                    line = f"unreviewed: {package['name']} {package['version']}"
+            elif record.get("registry_checksum") != package.get("checksum"):
+                line = (
                     f"checksum drift: {package['name']} {package['version']} "
                     f"lock={package.get('checksum')} catalog={record.get('registry_checksum')}"
                 )
+            else:
+                license_text = record.get("license", "")
+                if not isinstance(license_text, str) or not spdx_is_permissive(license_text):
+                    line = (
+                        f"non-permissive SPDX: {package['name']} {package['version']}: "
+                        f"{license_text!r}"
+                    )
+                elif key in ok_keys:
+                    continue
+                else:
+                    ok_keys.add(key)
+                    line = (
+                        f"ok: {package['name']} {package['version']} license={license_text}"
+                    )
+            if line in reported:
                 continue
-            license_text = record.get("license", "")
-            if not isinstance(license_text, str) or not spdx_is_permissive(license_text):
-                findings.append(
-                    f"non-permissive SPDX: {package['name']} {package['version']}: {license_text!r}"
-                )
-                continue
-            findings.append(
-                f"ok: {package['name']} {package['version']} license={license_text}"
-            )
+            reported.add(line)
+            findings.append(line)
     return findings
 
 

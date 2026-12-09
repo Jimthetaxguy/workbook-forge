@@ -268,3 +268,37 @@ def test_crate_license_review_flags_copyleft_spdx(tmp_path):
     assert any(
         item.startswith(f"non-permissive SPDX: {name} {version}") for item in findings
     ), findings
+
+
+def test_crate_license_review_checks_checksum_in_each_lockfile(tmp_path):
+    import importlib.util
+    import shutil
+
+    path = ROOT / "tools" / "review_crate_licenses.py"
+    spec = importlib.util.spec_from_file_location("review_crate_licenses", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    rust_lock = tmp_path / "rust-Cargo.lock"
+    native_lock = tmp_path / "native-Cargo.lock"
+    shutil.copy(ROOT / "rust" / "Cargo.lock", rust_lock)
+    shutil.copy(ROOT / "native" / "Cargo.lock", native_lock)
+    good = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
+    bad = "0000000000000000000000000000000000000000000000000000000000000000"
+    native_text = native_lock.read_text(encoding="utf-8")
+    assert f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{good}"' in native_text
+    native_lock.write_text(
+        native_text.replace(
+            f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{good}"',
+            f'name = "bumpalo"\nversion = "3.20.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "{bad}"',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    findings = module.review(
+        root=ROOT, rust_lock=rust_lock, native_lock=native_lock, catalog=RUST_LICENSE_REVIEW
+    )
+    assert any(
+        item.startswith("checksum drift: bumpalo 3.20.3") and bad in item
+        for item in findings
+    ), findings
