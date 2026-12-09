@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from . import ArrayValue, ErrorValue, _Node, _Range, _WildcardBudget, _eval
+from . import ArrayValue, ErrorValue, _Node, _Range, _unsigned_zero, _WildcardBudget, _eval
 from .catalog import _catalog_file
 
 MAX_NODES = 1024
@@ -282,7 +282,7 @@ def _result(value: object) -> object:
             finite = False
         if not finite:
             return ErrorValue("#NUM!", "calculated number exceeds the finite binary64 range")
-    return value
+    return _unsigned_zero(value)
 
 
 @dataclass(frozen=True, slots=True, init=False)

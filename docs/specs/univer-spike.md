@@ -1419,9 +1419,8 @@ tools. Vite 7.3.7 (esbuild/rollup) is used instead.
   stays text, exactly as typing it does today.
 - A formula that would point outside the sheet refuses the whole paste or
   fill; Excel writes `#REF!` in that cell. Formulas the toolkit's copy does
-  not cover (array constants, whole-column or whole-row references, defined
-  names, table references, `A1#`) cannot be copied and refuse the action the
-  same way.
+  not cover (whole-column or whole-row references, defined names, table
+  references, `A1#`) cannot be copied and refuse the action the same way.
 - Copied formulas keep the function-name case as typed. When the typed
   spelling cannot be confirmed the copy is written fully bracketed.
 - Repeating a copy over a larger selection and the tiling order when filling

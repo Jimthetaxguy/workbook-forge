@@ -28,7 +28,7 @@ from workbook_forge import (
     defined_name_error_code,
     evaluate_result,
 )
-from workbook_forge.catalog import function_status
+from workbook_forge.catalog import function_status, unknown_function_hint
 from workbook_forge.suggest import suggestion_hint, unknown_name_hint
 from workbook_forge.volatile import CalcContext
 
@@ -828,7 +828,7 @@ def _analyze(
         diagnostic = _cell_diagnostic(
             "unsupported_formula",
             "unsupported",
-            f"unsupported function {unsupported[0]}",
+            f"unsupported function {unsupported[0]}" + unknown_function_hint(unsupported[0]),
             sheet_name,
             address,
             unsupported[0],

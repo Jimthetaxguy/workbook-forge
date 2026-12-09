@@ -46,6 +46,13 @@ numeric text and coerces to `#VALUE!` like any other non-numeric text. Microsoft
 documents 9.99999999999999E+307 as the largest allowed number but not the exact
 error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profile.
 
+No result is negative zero. Binary64 has a -0, which `=0*-1`, `=0/-1`, `=-A1`
+over a blank cell or an underflow such as `=-1E-300*1E-300` would produce; both
+engines, and the generated source runtimes, return 0 instead, in every cell of
+an array result as well, because
+[Microsoft says](https://learn.microsoft.com/en-us/office/troubleshoot/excel/floating-point-arithmetic-inaccurate-result)
+"IEEE has a concept of -0, and Excel doesn't".
+
 Each operator rounds its operands and its result to binary64, the format behind
 the 15-digit precision in
 [Microsoft's specifications and limits](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits),
@@ -84,6 +91,19 @@ not say what a fractional value does there, and Excel has not been checked.
 Known OOXML compatibility prefixes are normalized for function dispatch and
 support lookup while imported formula text remains intact. A catalog entry or
 recognized prefix does not imply that an unsupported function can calculate.
+
+An array constant such as `{1,2,3;4,5,6}` follows the grammar of ECMA-376 Part 1
+§18.17.2.1 and Microsoft's
+[array constants](https://support.microsoft.com/en-us/excel/use-array-constants-in-array-formulas)
+article: commas separate columns, semicolons end rows, every row has the same
+length, and each item is one number, text, logical or error value. A number may
+carry one `+` or `-`; a reference, formula, percent sign, parenthesis, empty
+item or nested array makes the formula a parse error. An item beyond the
+binary64 range is `#NUM!` in its cell. The constant is an array value like any
+computed array, so each function treats it as it treats a computed array.
+`MATCH`, `INDEX`, `VLOOKUP` and the holiday arguments of the business-calendar
+functions still return `#VALUE!` for any computed array, although Microsoft's
+pages allow an array there.
 
 ## Text limits and number-to-text conversion
 
@@ -181,7 +201,7 @@ list no Office exception to it. Excel has not been checked directly.
 
 ### Business calendars (WORKDAY, NETWORKDAYS, and the .INTL variants)
 
-`WORKDAY` uses Saturday/Sunday weekends, truncates fractional `days` as Microsoft documents, and excludes holiday dates; its zero-offset weekend result, fractional date handling, and holiday-cell coercion still need Excel spot-checks. `NETWORKDAYS` counts weekday endpoints inclusively; reversed-range sign and fractional holiday handling are evaluator profiles. Non-finite numeric date expressions return `#NUM!` as an evaluator profile that Microsoft does not specify and that has not been checked in Excel. `WORKDAY.INTL` and `NETWORKDAYS.INTL` support numeric weekend selectors 1-7 and 11-17 or Monday-first seven-character masks. The all-one mask returns zero in `NETWORKDAYS.INTL`; `WORKDAY.INTL` rejects it, though Microsoft does not specify the exact error code. Both accept scalar or cell-range holidays, while array constants remain outside the parser. Weekend coercion, fractional date handling, holiday-cell details, and serial boundaries are marked as profiles pending Excel spot-checks. Microsoft’s last NETWORKDAYS.INTL example says 22 in the prose but 20 in the result column; the shared case follows the result column. Both use the 1900 date system, reject locale date text and array constants, and have unverified boundaries at serials 0 and 60.
+`WORKDAY` uses Saturday/Sunday weekends, truncates fractional `days` as Microsoft documents, and excludes holiday dates; its zero-offset weekend result, fractional date handling, and holiday-cell coercion still need Excel spot-checks. `NETWORKDAYS` counts weekday endpoints inclusively; reversed-range sign and fractional holiday handling are evaluator profiles. Non-finite numeric date expressions return `#NUM!` as an evaluator profile that Microsoft does not specify and that has not been checked in Excel. `WORKDAY.INTL` and `NETWORKDAYS.INTL` support numeric weekend selectors 1-7 and 11-17 or Monday-first seven-character masks. The all-one mask returns zero in `NETWORKDAYS.INTL`; `WORKDAY.INTL` rejects it, though Microsoft does not specify the exact error code. Both accept scalar or cell-range holidays; an array of holidays, such as an array constant, returns `#VALUE!` in both engines, although Microsoft documents array-constant holidays. Weekend coercion, fractional date handling, holiday-cell details, and serial boundaries are marked as profiles pending Excel spot-checks. Microsoft’s last NETWORKDAYS.INTL example says 22 in the prose but 20 in the result column; the shared case follows the result column. Both use the 1900 date system, reject locale date text and holiday arrays, and have unverified boundaries at serials 0 and 60.
 
 ### Day count (DAYS360, YEARFRAC)
 
@@ -239,7 +259,7 @@ Arguments are read left to right and the first problem met is returned. A value 
 - `CHOOSE` takes 2 to 255 arguments, truncates the index, returns `#VALUE!` for an index below 1 or above the number of values, as documented, and evaluates only the selected value. A selected reference stays a reference, so `SUM(CHOOSE(2,A1:A3,B1:B3))` sums the second range. One selected cell is a reference too: with `A1` holding TRUE, `SUM(CHOOSE(1,A1))` is 0 and `AVERAGE(CHOOSE(1,A1),10)` is 10; see [Selected references in SUM and AVERAGE](#selected-references-in-sum-and-average). An array index is not supported. The formula parser does not accept a function as a range endpoint, so Microsoft's Example 2, `=SUM(A2:CHOOSE(2,A3,A4,A5))` with the result 80, is refused and has no fixture.
 - `HLOOKUP` searches the first row. An exact search (range_lookup FALSE) returns the leftmost match, with `?`, `*` and `~` wildcards for text, as documented. An approximate search returns the largest value that is not above the lookup value among values of the same type, and the rightmost of equal values, whatever the order of the row; Microsoft says an unsorted row may give a wrong value, so results on unsorted rows are not asserted as Excel results. A row index below 1 returns `#VALUE!` and one beyond the table returns `#REF!`, as documented.
 - `INDEX`, `MATCH` and `VLOOKUP` return an error value only from a cell they read. `INDEX` reads only the cell, row or column it selects, as Microsoft defines it, so `=INDEX(A1:A3,2)` is the value of `A2` whatever `A1` holds. `VLOOKUP` reads the first column up to the match and then the one cell it returns, and an error in that cell is the result. `MATCH` reads the lookup array up to the match. An exact `MATCH` or `VLOOKUP` that reaches an error cell before a match returns that error. An approximate one skips error cells, as `HLOOKUP` does, which is a Workbook Forge profile; `HLOOKUP` also skips error cells in an exact search, and Excel has not been checked for any of these error cases.
-- `ROWS` and `COLUMNS` measure a reference from its addresses without reading its cells, and a computed array from its shape. A single value counts as 1. A reference of more than 100,000 cells returns `#NUM!`, the evaluator's range limit; whole-row and whole-column references are not supported. The formula parser has no array constants, so Microsoft's `{...}` examples for these functions and for `HLOOKUP` are not covered.
+- `ROWS` and `COLUMNS` measure a reference from its addresses without reading its cells, and a computed array from its shape. A single value counts as 1. A reference of more than 100,000 cells returns `#NUM!`, the evaluator's range limit; whole-row and whole-column references are not supported. Microsoft's array-constant examples for these functions and for `HLOOKUP` are shared cases.
 
 ### Cash-flow finance
 

@@ -874,6 +874,19 @@ fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
                 .collect::<Result<Vec<_>, _>>()?
                 .join(",")
         ),
+        Expr::Array(columns, items) => {
+            let items = items
+                .iter()
+                .map(|item| match item {
+                    Expr::Unary(sign, number) => {
+                        Ok(format!("{sign}{}", render_expr(number, 0, 0)?))
+                    }
+                    item => render_expr(item, 0, 0),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let rows: Vec<String> = items.chunks(*columns).map(|row| row.join(",")).collect();
+            format!("{{{}}}", rows.join(";"))
+        }
     })
 }
 fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
@@ -2588,6 +2601,10 @@ mod tests {
         assert!(copy_formula("=A1", -1, 0).is_err());
         assert!(copy_formula("=XFD1048576", 1, 0).is_err());
         assert!(copy_formula("=$A$1", -500, -500).is_ok());
+        assert_eq!(
+            copy_formula("=SUM(A1*{1,-2.5;\"a\"\"b\",#N/A})", 1, 0).unwrap(),
+            "=SUM((A2*{1,-2.5;\"a\"\"b\",#N/A}))"
+        );
     }
     #[test]
     fn typed_expression_uses_evaluator_precedence_and_missing_arguments() {

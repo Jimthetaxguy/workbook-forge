@@ -181,7 +181,7 @@ _LEX_RE = re.compile(
     # C3PO, DEC2BIN) or opens a call (LOG10) is a name or function, not a cell.
     r"|(?P<CELL>\$?[A-Za-z]{1,3}\$?[1-9][0-9]*(?![A-Za-z0-9_.(]))"
     r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_.]*)"
-    r"|(?P<OP><=|>=|<>|[+\-*/^%&=<>(),:!])"
+    r"|(?P<OP><=|>=|<>|[+\-*/^%&=<>(),:!{};])"
 )
 
 
@@ -601,14 +601,19 @@ def _canonical_function_name(name: str) -> str:
 def _tokenize(source: str) -> list[_Token]:
     tokens: list[_Token] = []
     position = 0
+    in_array = False
     while position < len(source):
         match = _LEX_RE.match(source, position)
-        if match is None:
+        if match is None or (
+            not in_array and match.group() in ("}", ";")
+        ):
             if source[position] == "#":
                 raise _FormulaSyntaxError(_stray_hash_message(source, position))
             raise _FormulaSyntaxError(f"unsupported character at offset {position}")
         kind = match.lastgroup
         value = match.group()
+        if value in ("{", "}"):
+            in_array = value == "{"
         if kind != "SPACE":
             tokens.append(_Token(kind or "", value, position))
         position = match.end()
@@ -765,8 +770,46 @@ class _Parser:
             return f"{first.value}:{last}"
         return None
 
+    def parse_array_constant(self) -> _Node:
+        """An array constant (ECMA-376 Part 1, 18.17.2.1): rows of equal length
+        separated by semicolons, each a comma-separated list of numbers, text,
+        logical values and error values. A number may carry one sign."""
+        self.consume("{")
+        rows: list[list[_Node]] = [[]]
+        while True:
+            sign = self.consume().value if self.current.value in ("+", "-") else None
+            token = self.current
+            if not (
+                token.kind == "NUMBER"
+                or sign is None
+                and (
+                    token.kind in ("STRING", "ERROR")
+                    or token.kind == "IDENT"
+                    and token.value.upper() in ("TRUE", "FALSE")
+                )
+            ):
+                raise _FormulaSyntaxError(
+                    f"array constant item expected at offset {token.position}"
+                )
+            item = self.parse_primary()
+            rows[-1].append(item if sign is None else _Node("unary", sign, (item,)))
+            separator = self.consume().value
+            if separator == ";":
+                rows.append([])
+            elif separator == "}":
+                break
+            elif separator != ",":
+                raise _FormulaSyntaxError(
+                    f"unexpected {separator!r} in array constant at offset {token.position}"
+                )
+        if any(len(row) != len(rows[0]) for row in rows):
+            raise _FormulaSyntaxError("array constant rows must have equal length")
+        return _Node("array", len(rows[0]), tuple(item for row in rows for item in row))
+
     def parse_primary(self) -> _Node:
         token = self.current
+        if token.value == "{":
+            return self.parse_array_constant()
         span = self._three_d_span()
         if span is not None:
             raise _FormulaSyntaxError(_three_d_reference_message(span))
@@ -1867,6 +1910,21 @@ def _join_text_bounded(
     return "".join(output)
 
 
+def _unsigned_zero(value: object) -> object:
+    """Drop the sign of a zero result, in an array as well.
+
+    Excel has no negative zero, so a result never carries one: binary64
+    gives -0.0 for =0/-1, =-A1 over a blank cell and similar formulas.
+    """
+    if type(value) is float and value == 0:
+        return 0.0
+    if isinstance(value, ArrayValue) and any(
+        type(item) is float and item == 0 for row in value.rows for item in row
+    ):
+        return ArrayValue(tuple(tuple(_unsigned_zero(item) for item in row) for row in value.rows))
+    return value
+
+
 def _check_text_result(value: object) -> FormulaResult:
     """Reject an over-limit scalar or array string at the evaluator boundary."""
     if isinstance(value, str):
@@ -2813,6 +2871,18 @@ def _eval(
             return ErrorValue("#NUM!", "numeric literal exceeds the finite binary64 range")
     if node.kind in {"literal", "native_value"}:
         return node.value
+    if node.kind == "array":
+        items = [_eval(item, cells, sheet_name, budget) for item in node.children]
+        items = [
+            ErrorValue("#NUM!", "numeric literal exceeds the finite binary64 range")
+            if isinstance(item, float) and not math.isfinite(item)
+            else item
+            for item in items
+        ]
+        columns = int(node.value)  # type: ignore[call-overload]
+        return ArrayValue(
+            tuple(tuple(items[offset : offset + columns]) for offset in range(0, len(items), columns))
+        )
     if node.kind == "cell":
         address, sheet = node.value  # type: ignore[misc]
         return _cell_value(address, cells, sheet, sheet_name)
@@ -7199,18 +7269,14 @@ def evaluate_result(
         budget = _WildcardBudget(context=context, cell_key=cell_key)
         _number_random_sites(tree, budget.random_sites)
         value = _dereference(_eval(tree, normalized, sheet_name, budget))
-        if isinstance(value, ArrayValue):
-            return _check_text_result(value)
         if isinstance(value, _Range):
-            return _check_text_result(
-                ArrayValue(
-                    tuple(
-                        value.values[offset : offset + value.columns]
-                        for offset in range(0, value.rows * value.columns, value.columns)
-                    )
+            value = ArrayValue(
+                tuple(
+                    value.values[offset : offset + value.columns]
+                    for offset in range(0, value.rows * value.columns, value.columns)
                 )
             )
-        return _check_text_result(value)
+        return _check_text_result(_unsigned_zero(value))
     except _FormulaRefusal as refusal:
         return refusal.error
     except _FormulaSyntaxError as error:

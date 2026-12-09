@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from . import ErrorValue
 from .catalog import _catalog_file
 from .expressions import analyze_formula, copy_formula
-from .suggest import unknown_name_hint
+from .suggest import suggestion_hint, unknown_name_hint
 from .workbook import (
     MAIN, PKG_REL, RANGE_RE, REL_DOC, TABLE_CONTENT_TYPE, TABLE_REL,
     UnsupportedWorkbook, Workbook, WorkbookError, _cell_position,
@@ -232,8 +232,9 @@ def extract_xlsx(path: str | Path, *, patterns: list[str] | None = None,
           or len(set(patterns)) != len(patterns)):
         raise ValueError("patterns must be a nonempty unique list of known pattern IDs")
     elif unknown := [pattern for pattern in patterns if pattern not in all_patterns]:
+        hint = suggestion_hint(unknown[0], all_patterns) if len(unknown) == 1 else ""
         raise ValueError(
-            f"unknown pattern ID {', '.join(map(repr, unknown))}; known IDs: {', '.join(all_patterns)}"
+            f"unknown pattern ID {', '.join(map(repr, unknown))}{hint}; known IDs: {', '.join(all_patterns)}"
         )
     selected = set(patterns)
     compiled: dict[tuple[str, tuple[str, ...]], list[str]] = {}

@@ -209,22 +209,44 @@ pub fn evaluate_result_with_names(
             validate_text_value(&value)?;
             match value {
                 Value::Error(error) => Err(error),
-                value => Ok(FormulaResult::Scalar(value)),
+                value => Ok(FormulaResult::Scalar(unsigned_zero(value))),
             }
         }
         CalcValue::Range(rows) => {
             for value in rows.iter().flatten() {
                 validate_text_value(value)?;
             }
-            Ok(FormulaResult::Array(ArrayValue::new(rows)?))
+            Ok(FormulaResult::Array(ArrayValue::new(unsigned_zero_rows(
+                rows,
+            ))?))
         }
         CalcValue::Array(value) => {
             for item in value.rows().iter().flatten() {
                 validate_text_value(item)?;
             }
-            Ok(FormulaResult::Array(value))
+            Ok(FormulaResult::Array(ArrayValue {
+                rows: unsigned_zero_rows(value.rows),
+                columns: value.columns,
+            }))
         }
     }
+}
+
+/// Excel has no negative zero, so a result never carries one: binary64
+/// gives -0 for `=0*-1`, `=-A1` over a blank cell and similar formulas.
+pub(crate) fn unsigned_zero(value: Value) -> Value {
+    if let Value::Number(number) = value
+        && number == 0.0
+    {
+        return Value::Number(0.0);
+    }
+    value
+}
+
+fn unsigned_zero_rows(rows: Vec<Vec<Value>>) -> Vec<Vec<Value>> {
+    rows.into_iter()
+        .map(|row| row.into_iter().map(unsigned_zero).collect())
+        .collect()
 }
 
 /// Evaluate a scalar formula; use [`evaluate_result`] to preserve array shape.
@@ -252,6 +274,8 @@ enum Expr {
     Unary(char, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>),
     Call(String, Vec<Expr>),
+    /// An array constant: its column count and its items in row-major order.
+    Array(usize, Vec<Expr>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -347,12 +371,16 @@ enum Token {
     Comma,
     Colon,
     Bang,
+    LBrace,
+    RBrace,
+    Semicolon,
     Eof,
 }
 
 struct Lexer<'a> {
     chars: Vec<char>,
     pos: usize,
+    in_array: bool,
     _source: &'a str,
 }
 
@@ -361,6 +389,7 @@ impl<'a> Lexer<'a> {
         Self {
             chars: source.chars().collect(),
             pos: 0,
+            in_array: false,
             _source: source,
         }
     }
@@ -426,6 +455,15 @@ impl<'a> Lexer<'a> {
             ',' => Ok(Token::Comma),
             ':' => Ok(Token::Colon),
             '!' => Ok(Token::Bang),
+            '{' => {
+                self.in_array = true;
+                Ok(Token::LBrace)
+            }
+            '}' if self.in_array => {
+                self.in_array = false;
+                Ok(Token::RBrace)
+            }
+            ';' if self.in_array => Ok(Token::Semicolon),
             '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<' | '>' => {
                 let mut op = ch.to_string();
                 if matches!(ch, '<' | '>')
@@ -638,6 +676,7 @@ impl<'n> Parser<'n> {
                 self.expect(Token::RParen)?;
                 e
             }
+            Token::LBrace => self.parse_array_constant()?,
             // TRUE and FALSE are logical constants; TRUE() and FALSE() are the
             // zero-argument functions that return them.
             Token::Ident(name)
@@ -705,6 +744,58 @@ impl<'n> Parser<'n> {
             }
         }
         Ok(lhs)
+    }
+
+    /// An array constant (ECMA-376 Part 1, 18.17.2.1): rows of equal length
+    /// separated by semicolons, each a comma-separated list of numbers, text,
+    /// logical values and error values. A number may carry one sign.
+    fn parse_array_constant(&mut self) -> Result<Expr, FormulaError> {
+        let mut rows: Vec<Vec<Expr>> = vec![Vec::new()];
+        loop {
+            let sign = match self.peek() {
+                Some(Token::Operator(op)) if op == "+" || op == "-" => {
+                    let sign = op.chars().next();
+                    self.take();
+                    sign
+                }
+                _ => None,
+            };
+            let item = match (self.take(), sign) {
+                (Token::Number(n, source), None) => Expr::Number(n, source),
+                (Token::Number(n, source), Some(sign)) => {
+                    Expr::Unary(sign, Box::new(Expr::Number(n, source)))
+                }
+                (Token::Text(text), None) => Expr::Text(text),
+                (Token::Error(error), None) => Expr::Error(error),
+                (Token::Ident(name), None) if name.eq_ignore_ascii_case("TRUE") => Expr::Bool(true),
+                (Token::Ident(name), None) if name.eq_ignore_ascii_case("FALSE") => {
+                    Expr::Bool(false)
+                }
+                (other, _) => {
+                    return Err(FormulaError::Parse(format!(
+                        "expected array constant item, found {other:?}"
+                    )));
+                }
+            };
+            rows.last_mut().expect("a row").push(item);
+            match self.take() {
+                Token::Comma => {}
+                Token::Semicolon => rows.push(Vec::new()),
+                Token::RBrace => break,
+                other => {
+                    return Err(FormulaError::Parse(format!(
+                        "unexpected {other:?} in array constant"
+                    )));
+                }
+            }
+        }
+        let columns = rows[0].len();
+        if rows.iter().any(|row| row.len() != columns) {
+            return Err(FormulaError::Parse(
+                "array constant rows must have equal length".into(),
+            ));
+        }
+        Ok(Expr::Array(columns, rows.into_iter().flatten().collect()))
     }
 
     fn infix_binding(&self) -> Option<(String, u8, u8)> {
@@ -1081,6 +1172,15 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
         Expr::Error(error) => Ok(scalar(Value::Error(error.clone()))),
         Expr::Missing => Err(FormulaError::Value),
         Expr::Native(value) => Ok(value.clone()),
+        Expr::Array(columns, items) => {
+            let items: Vec<Value> = items
+                .iter()
+                .map(|item| eval_scalar(item, env).unwrap_or_else(Value::Error))
+                .collect();
+            Ok(CalcValue::Array(ArrayValue::new(
+                items.chunks(*columns).map(<[Value]>::to_vec).collect(),
+            )?))
+        }
         Expr::Ref(sheet, addr) => Ok(scalar(read_cell(env, sheet, addr))),
         Expr::Range(sheet, start, end) => Ok(CalcValue::Range(read_range(env, sheet, start, end)?)),
         Expr::Unary(_, _) => {
@@ -8281,6 +8381,28 @@ mod tests {
         assert!(cases > 0, "shared fixture file contains no cases");
     }
 
+    // ECMA-376 Part 1 18.17.2.1: every item is one constant, rows have equal
+    // length, and only a number may carry a sign.
+    #[test]
+    fn malformed_array_constants_are_rejected() {
+        for formula in [
+            "={1,2;3}",
+            "={1,,2}",
+            "={}",
+            "={1,2",
+            "={1;}",
+            "={TRUE()}",
+            "={(1)}",
+            "=1;2",
+            "=1}",
+        ] {
+            assert!(
+                evaluate_result(formula, &HashMap::new(), "S").is_err(),
+                "{formula}"
+            );
+        }
+    }
+
     #[test]
     fn parser_and_evaluator_bound_nesting_without_rejecting_flat_chains() {
         let nested_64 = format!("=ABS({}1{}", "ABS(".repeat(63), ")".repeat(64));
@@ -9201,10 +9323,11 @@ mod tests {
         );
     }
 
+    // Excel has no negative zero, so neither the product nor the sum carries a sign.
     #[test]
-    fn sum_left_fold_has_positive_zero_identity() {
+    fn zero_product_and_its_sum_are_positive() {
         assert_eq!(number("=SUM(0*-1)").to_bits(), 0.0_f64.to_bits());
-        assert_eq!(number("=0*-1").to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(number("=0*-1").to_bits(), 0.0_f64.to_bits());
     }
 
     // Excel oracle findings of 2026-10-25 (COUNT typed values, AND/OR text in
@@ -9395,5 +9518,41 @@ mod tests {
             evaluate("=COLUMNS(A1:J10001)", &empty, "Sheet1"),
             Err(FormulaError::Num)
         );
+    }
+
+    // Excel has no negative zero (Microsoft, "Floating-point arithmetic may
+    // give inaccurate results in Excel"), so every zero result is positive.
+    #[test]
+    fn zero_results_are_never_negative() {
+        let empty = HashMap::new();
+        for formula in [
+            "=-0",
+            "=0*-1",
+            "=0/-1",
+            "=-1E-300*1E-300",
+            "=-A1",
+            "=MIN(-0,0)",
+            "=MOD(-0,1)",
+            "=--\"-0\"",
+            "=IF(TRUE,-0)",
+            "=PV(0,1,0,0)",
+        ] {
+            match evaluate(formula, &empty, "Sheet1") {
+                Ok(Value::Number(value)) => {
+                    assert!(value == 0.0 && value.is_sign_positive(), "{formula}")
+                }
+                result => panic!("{formula}: {result:?}"),
+            }
+        }
+        match evaluate_result("=SEQUENCE(2)*-0", &empty, "Sheet1") {
+            Ok(FormulaResult::Array(array)) => {
+                assert!(
+                    array.rows().iter().flatten().all(
+                        |cell| matches!(cell, Value::Number(value) if value.is_sign_positive())
+                    )
+                )
+            }
+            result => panic!("{result:?}"),
+        }
     }
 }

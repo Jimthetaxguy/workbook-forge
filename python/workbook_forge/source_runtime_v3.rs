@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug)]
 enum V { N(f64), T(String), B(bool), Z, E(String), Ref(Box<V>), Range(Vec<V>) }
 fn error(code: &str) -> V { V::E(code.to_string()) }
-fn num(value: f64) -> V { if value.is_finite() { V::N(value) } else { error("#NUM!") } }
+fn num(value: f64) -> V { if value.is_finite() { V::N(if value == 0.0 { 0.0 } else { value }) } else { error("#NUM!") } }
 fn boolean(value: bool) -> V { V::B(value) }
 fn blank() -> V { V::Z }
 fn unref(mut value: V) -> V {

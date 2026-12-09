@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "2cae7b396692cc4edeec57235dc6c96906718fbeb4d8e5a3ef4530f332e7c77d",
+  "formula_fixture_sha256": "f52a3827a2d4f354d1ea30792efb30c6dcc831be1ec4dd1185a2634e8bdecb8b",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -2398,6 +2398,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-columns-microsoft-example",
         "columns-absolute-reference",
         "columns-computed-array",
         "columns-direct-error-profile",
@@ -2988,6 +2989,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-count-numbers-only",
         "choose-direct-value-stays-direct-profile",
         "choose-reference-stays-reference-profile",
         "count",
@@ -3030,6 +3032,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-counta-all-values",
         "counta",
         "counta-counts-computed-error-arguments",
         "counting-err-counta-direct-error-argument",
@@ -7601,6 +7604,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-hlookup-microsoft-example",
         "hlookup-approximate-duplicate-last-profile",
         "hlookup-approximate-false-below-true-profile",
         "hlookup-approximate-logical-profile",
@@ -14725,6 +14729,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-rows-microsoft-example",
         "rows-absolute-reference",
         "rows-computed-array",
         "rows-direct-error-profile",
@@ -16043,6 +16048,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-product-sum-microsoft-example",
+        "array-constant-times-range-microsoft-example",
         "choose-direct-value-stays-direct-sum-logical-profile",
         "choose-direct-value-stays-direct-sum-numeric-text-profile",
         "choose-microsoft-range-reference",
@@ -16199,6 +16206,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "array-constant-sumproduct",
         "sumproduct-comparison-product-microsoft-pattern",
         "sumproduct-different-length-microsoft",
         "sumproduct-dimensions-before-errors-profile",

@@ -523,10 +523,9 @@
     {
       "id": "array_constant_name",
       "sheet": "Calc",
-      "formula": "=Colors",
+      "formula": "=CONCAT(Colors)",
       "expected": {
-        "code": "parse_error",
-        "message": "defined name Colors could not be parsed"
+        "value": "RedGreen"
       }
     },
     {

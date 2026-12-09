@@ -8,7 +8,7 @@
 //   A1=20: 40, 45, 135, 95, 335
 //   C1=B1+100 (A1=20): C1=140, D1=420, E1=380, F1=20+40+140+420+380=1000
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Download, type Page } from '@playwright/test';
 
 const ADDRESSES = ['A1', 'B1', 'C1', 'D1', 'E1', 'F1'] as const;
 const INITIAL = [10, 20, 25, 75, 55, 185];
@@ -987,10 +987,147 @@ test('replacing a workbook with a change not downloaded asks first: Cancel and E
   expect(await a1()).toBe(10);
 });
 
+// Undo and Redo are offered only when Forge has a step to take back or
+// forward. Fixture: A1 = 10 and B1 = A1*2, so B1 is 20, and 40 with A1 = 20.
+test('undo and redo: the buttons are disabled with nothing to take back or forward, follow each step, and a mouse click leaves the keyboard on the grid', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const undo = page.locator('#undo');
+  const redo = page.locator('#redo');
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+  const held = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => ['A1', 'A2', 'B1'].map((address) => s.adapter.cell('Sheet1', address).raw)));
+
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await typeInto(page, 'A1', '20');
+  await expect(undo).toBeEnabled();
+  await expect(redo).toBeDisabled();
+  await typeInto(page, 'A2', '5');
+  expect(await held()).toEqual([20, 5, 40]);
+
+  // A mouse click on Undo takes back A2 and returns the keyboard to the grid,
+  // so Ctrl+Z there takes back A1. Then nothing is left to undo.
+  await undo.click();
+  await settle(page);
+  await expect(redo).toBeEnabled();
+  expect(await focused()).toBe('__editor___INTERNAL_EDITOR__DOCS_NORMAL');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await settle(page);
+  expect(await held()).toEqual([10, null, 20]);
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+
+  // From the keyboard the focus stays on Redo, and when the last step is
+  // redone and Redo is disabled, the focus moves to Undo instead of being lost.
+  await redo.focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(redo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  expect(await held()).toEqual([20, 5, 40]);
+  await expect(redo).toBeDisabled();
+  await expect(undo).toBeFocused();
+
+  // A new edit after an undo clears what could be redone.
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(redo).toBeEnabled();
+  await typeInto(page, 'A3', '1');
+  await expect(redo).toBeDisabled();
+  await expect(undo).toBeEnabled();
+
+  // A fresh workbook has nothing to undo, and Ctrl+Z still says so.
+  await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  await page.locator('#new').click();
+  await expect(page.locator('#status')).toHaveText('New workbook · All changes calculated · Version 0');
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await page.waitForFunction(() => (window as any).__spike.then((s: any) => s.adapter.docUnitIds().length === 2), null, { timeout: 15_000 });
+  await focusGrid(page);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await expect(page.locator('#notices')).toHaveText('Nothing to undo.');
+});
+
 // Formula issues lists Forge's calculation diagnostics, e.g. an XLOOKUP mode
 // outside the supported subset or a function Forge does not implement. The
 // app bar button shows only while there are some; its panel lists each one,
 // and clicking one selects the cell.
+// Excel saves with Ctrl+S and opens with Ctrl+O. In a browser those keys save
+// this page or open a file in its place, so Formula Lab takes them.
+test('keyboard save and open: Ctrl+S downloads and Ctrl+O opens instead of the browser, and a value still being typed is kept first', async ({ page }) => {
+  const errors = await boot(page, 'not-execute');
+  const status = page.locator('#status');
+  const dialog = page.getByRole('dialog', { name: 'Changes not downloaded' });
+  const STYLES = '../../fixtures/corpus/op_styles_number_formats.xlsx';
+  const editing = () => page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().isCellEditing()));
+  const selected = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().getActiveSheet().getSelection().getActiveRange().getA1Notation()));
+  const startTyping = async (address: string, text: string) => {
+    await clickCell(page, address);
+    await page.waitForTimeout(150);
+    await page.keyboard.type(text, { delay: 15 });
+    expect(await editing()).toBe(true);
+  };
+  /** A1 in the downloaded copy, read back in a fresh worker. */
+  const savedA1 = async (download: Download) => {
+    const saved = readFileSync(await download.path()).toString('base64');
+    return page.evaluate(async (base64) => {
+      const s = await (window as any).__spike;
+      const { client, worker } = s.startForgeWorker();
+      await client.open(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+      const snapshot = await client.snapshot();
+      worker.terminate();
+      return snapshot.value.sheets[0].cells.A1?.value;
+    }, saved);
+  };
+
+  // Ctrl+S while 20 is still being typed into A1: the value is committed, as
+  // Enter would, and is in the copy. The browser does not save the page.
+  await startTyping('A1', '20');
+  await page.evaluate(() => {
+    const probe = (event: KeyboardEvent) => {
+      if (event.key !== 's') return;
+      window.removeEventListener('keydown', probe, true);
+      setTimeout(() => ((window as any).__ctrlSPrevented = event.defaultPrevented));
+    };
+    window.addEventListener('keydown', probe, true);
+  });
+  const [first] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  await expect.poll(() => page.evaluate(() => (window as any).__ctrlSPrevented)).toBe(true);
+  expect(first.suggestedFilename()).toBe('univer-spike-chain.xlsx');
+  expect(await savedA1(first)).toBe(20);
+  expect(await editing()).toBe(false);
+  expect(await selected()).toBe('A2');
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 1');
+  expect((await view(page)).cells.B1.displayed).toBe(40);
+
+  // Clicking Download while typing keeps the value too.
+  await startTyping('A1', '30');
+  const [second] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  expect(await savedA1(second)).toBe(30);
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 2');
+
+  // Ctrl+O opens the file picker. The value being typed is committed before
+  // the workbook is replaced, so Open asks first.
+  await startTyping('A1', '40');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
+  await chooser.setFiles(STYLES);
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#replace-text')).toContainText('Version 3 of univer-spike-chain.xlsx has not been downloaded');
+  // While the dialog is open the keys do nothing.
+  let reacted = 0;
+  page.on('download', () => (reacted += 1));
+  page.on('filechooser', () => (reacted += 1));
+  await page.keyboard.press('Control+s');
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(500);
+  expect(reacted).toBe(0);
+  await expect(page.locator('#replace-download')).toBeFocused();
+  await page.locator('#replace-discard').click();
+  await expect(status, errors.join('\n')).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+});
+
 test('formula issues: refused formulas are counted and listed, clicking one selects its cell, and the button hides when fixed', async ({ page }) => {
   await boot(page, 'not-execute');
   await page.locator('#new').click();
@@ -1291,6 +1428,85 @@ test('keyboard and screen reader: Escape closes the panel and returns focus, err
       }),
   );
   expect(writes, 'status line mutations while idle').toBe(0);
+});
+
+// Tab moves the selection inside the grid, as in Excel, so the keyboard
+// reaches the rest of the page with Ctrl+F6 and Ctrl+Shift+F6, the keys
+// Microsoft documents for Excel for the web ("Cycle between landmark regions",
+// support.microsoft.com, Keyboard shortcuts in Excel, Web tab).
+test('keyboard regions: Ctrl+F6 and Ctrl+Shift+F6 move between the app bar, the grid, the side panel and a message, and Escape in the app bar returns to the grid', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const GRID = '__editor___INTERNAL_EDITOR__DOCS_NORMAL';
+  const focus = () =>
+    page.evaluate(() => {
+      const node = document.activeElement as HTMLElement | null;
+      const region = node?.closest('#bar, #app, #panel, #statusbar, #notice')?.id ?? 'none';
+      return { id: node?.id ?? '', region };
+    });
+  const selected = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().getActiveSheet().getSelection().getActiveRange().getA1Notation()));
+
+  // Tab stays in the grid: it moves the selection from H5 to I5.
+  await page.keyboard.press('Tab');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  expect(await selected()).toBe('I5');
+
+  // Forward from the grid: nothing else is open, so the app bar is next, on
+  // its first control that can be used. Tab moves along it.
+  await page.keyboard.press('Control+F6');
+  const first = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#bar button')].find((b) => !b.disabled && b.getClientRects().length > 0)?.id);
+  expect(await focus()).toEqual({ id: first, region: 'bar' });
+  await page.locator('#new').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#file')).toBeFocused();
+  // Forward again is the grid, where the arrow keys move the selection.
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('ArrowDown');
+  expect(await selected()).toBe('I6');
+  // Backward from the grid is the app bar; Escape there is the grid again.
+  await page.keyboard.press('Control+Shift+F6');
+  expect((await focus()).region).toBe('bar');
+  await page.keyboard.press('Escape');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  // F6 alone does the same where the browser passes it on.
+  await page.keyboard.press('F6');
+  expect((await focus()).region).toBe('bar');
+  await page.keyboard.press('Shift+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+
+  // With the Functions panel open it is the region after the grid, entered
+  // on its search box. From the panel, forward passes the status bar (nothing
+  // to use there now) and wraps to the app bar.
+  await page.locator('#functions-toggle').press('Enter');
+  await expect(page.locator('#function-search')).toBeFocused();
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: first, region: 'bar' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: 'function-search', region: 'panel' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+
+  // An error message is a region too: its Dismiss button takes the focus,
+  // Enter dismisses it, and the keyboard is back on the grid.
+  await page.locator('#file').setInputFiles({
+    name: 'invalid.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('not an xlsx package'),
+  });
+  await expect(page.locator('#notice')).toBeVisible();
+  await page.locator('#export').focus();
+  await page.keyboard.press('Escape');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: 'notice-close', region: 'notice' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('ArrowRight');
+  expect(await selected()).toBe('J6');
 });
 
 // A formula that returns several cells is not spilled into the grid. The cell
@@ -2622,6 +2838,30 @@ test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging
 
 // A phone-width screen: every control stays reachable, nothing scrolls
 // sideways, and the side panel covers the grid instead of squeezing it.
+/** After a change, the version and the `Not downloaded` mark fit in the status line at each width. */
+async function expectStatusFits(page: Page, widths: number[], height: number) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => (window as any).__spike.then(() => undefined));
+    await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Sheet1', address: 'A1', value: 5 }], 'narrow')));
+    await expect(page.locator('#save-state')).toHaveText(' · Not downloaded');
+    await expect(page.locator('#version')).toHaveText('Version 1');
+    const line = (await page.locator('#status').boundingBox())!;
+    for (const id of ['version', 'save-state']) {
+      const box = (await page.locator(`#${id}`).boundingBox())!;
+      expect(box.x + box.width, `${id} at ${width}px`).toBeLessThanOrEqual(line.x + line.width);
+    }
+    // Calculated is the green dot alone; the words are still there for a screen reader.
+    await expect(page.locator('#calc-state')).toHaveText('All changes calculated');
+    expect((await page.locator('#calc-state').boundingBox())!.width, `dot at ${width}px`).toBeGreaterThan(0);
+  }
+}
+
+test('narrow screen: the status line keeps the version and the Not downloaded mark in view at 375px and 320px', async ({ page }) => {
+  await expectStatusFits(page, [375, 320], 700);
+});
+
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
@@ -2905,6 +3145,11 @@ function expectTouchTargets(found: Awaited<ReturnType<typeof touchTargets>>, wid
 
 test.describe('touch and phone use (emulated touch in headless Chromium; a real phone keyboard is not tested)', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+
+  test('the status line keeps the version and the Not downloaded mark in view on a phone, down to 320px', async ({ page }) => {
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await expectStatusFits(page, [PHONE.width, 375, 320], PHONE.height);
+  });
 
   test('a tap selects a cell and leaves the focused editor on inputmode="none" at 16px; whether a real keyboard stays closed is not tested', async ({ page }) => {
     const errors = await bootTouch(page);

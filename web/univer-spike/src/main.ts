@@ -203,6 +203,64 @@ async function boot() {
     if (panelView === 'issues') issueList.querySelector<HTMLElement>('.issue')?.focus();
   };
   $('panel-close').onclick = () => showPanel(null);
+
+  // ---------- Keyboard: regions ----------
+  // Univer keeps Tab inside the grid, where it moves the selection as in
+  // Excel, so the keyboard needs another way between the app bar, the grid,
+  // the side panel, the status bar and a message. Ctrl+F6 and Ctrl+Shift+F6
+  // do it, as in Excel for the web; F6 and Shift+F6 too, where the browser
+  // passes them on. Escape in the app bar goes back to the grid.
+  const controls = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex]:not([tabindex="-1"])')].filter(
+      (node) => !(node as HTMLButtonElement).disabled && node.getClientRects().length > 0,
+    );
+  const enterFirst = (root: HTMLElement) => () => {
+    if (root.hidden) return false;
+    const first = controls(root)[0];
+    first?.focus();
+    return first !== undefined;
+  };
+  /** The panel's search box or first issue, as when it opens; otherwise its close button. */
+  const enterPanel = () => {
+    if (panel.hidden) return false;
+    (panel.querySelector<HTMLElement>('section:not([hidden]) :is(input, .issue)') ?? $('panel-close')).focus();
+    return true;
+  };
+  const grid = $('app');
+  const regions: { root: HTMLElement; enter: () => boolean }[] = [
+    { root: $('bar'), enter: enterFirst($('bar')) },
+    ...(devMode ? [{ root: $('developer'), enter: enterFirst($('developer')) }] : []),
+    { root: grid, enter: () => (focusGrid(), true) },
+    { root: panel, enter: enterPanel },
+    { root: $('statusbar'), enter: enterFirst($('statusbar')) },
+    { root: notice, enter: enterFirst(notice) },
+  ];
+  const moveRegion = (step: 1 | -1) => {
+    const n = regions.length;
+    const here = regions.findIndex(({ root }) => root.contains(document.activeElement));
+    const start = here === -1 ? regions.findIndex(({ root }) => root === grid) : here;
+    for (let i = 1; i <= n; i += 1) {
+      if (regions[(((start + step * i) % n) + n) % n].enter()) return;
+    }
+  };
+  // Dismissing a message from the keyboard leaves the focus on a hidden
+  // button; give it to the grid. A tap leaves it to src/touch.ts.
+  $('notice-close').addEventListener('click', (event) => {
+    if ((event as PointerEvent).pointerType !== 'touch') focusGrid();
+  });
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'F6' || event.altKey || event.metaKey || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveRegion(event.shiftKey ? -1 : 1);
+    },
+    true,
+  );
+  $('bar').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) focusGrid();
+  });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
@@ -375,6 +433,21 @@ async function boot() {
   // to the loaded content still counts as a change.
   let keptRevision = adapter.revision;
   const unsaved = () => adapter.revision !== keptRevision;
+  const undoButton = $<HTMLButtonElement>('undo');
+  const redoButton = $<HTMLButtonElement>('redo');
+  /** Undo and Redo are offered only when Forge has a step to take back or forward. */
+  const paintHistory = () => {
+    const focused = document.activeElement;
+    if (undoButton.disabled !== (adapter.undoable === 0)) undoButton.disabled = adapter.undoable === 0;
+    if (redoButton.disabled !== (adapter.redoable === 0)) redoButton.disabled = adapter.redoable === 0;
+    // A disabled button drops the keyboard focus. Hand it to the other
+    // history button, or back to the grid when both are disabled.
+    if ((focused === undoButton && undoButton.disabled) || (focused === redoButton && redoButton.disabled)) {
+      const other = focused === undoButton ? redoButton : undoButton;
+      if (other.disabled) focusGrid();
+      else other.focus();
+    }
+  };
   window.addEventListener('beforeunload', (event) => {
     if (unsaved()) event.preventDefault();
   });
@@ -389,6 +462,7 @@ async function boot() {
     setText(calcState, state);
     calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
     setText(version, `Version ${adapter.revision}`);
+    paintHistory();
     if (unsaved() !== (saveState.childElementCount > 0)) {
       saveState.replaceChildren(...(unsaved() ? [el('span', { className: 'dot', textContent: ' · ' }), 'Not downloaded'] : []));
       saveState.title = unsaved() ? 'This version has not been downloaded. Closing the page loses it.' : '';
@@ -406,12 +480,27 @@ async function boot() {
   showStatus();
   setInterval(showStatus, 250);
 
-  $('undo').onclick = () => adapter.undo();
-  $('redo').onclick = () => adapter.redo();
+  // After a mouse click the keyboard goes back to the grid, so typing and
+  // Ctrl+Z or Ctrl+Y carry on there. A key press leaves the focus on the
+  // button; a tap leaves it to the touch rules in src/touch.ts.
+  const history = (step: () => Promise<unknown>) => (event: MouseEvent) => {
+    void step().then(showStatus);
+    if ((event as PointerEvent).pointerType === 'mouse') focusGrid();
+  };
+  undoButton.onclick = history(() => adapter.undo());
+  redoButton.onclick = history(() => adapter.redo());
+
+  /** Commit a cell still being typed, as Enter would, and wait until Forge has every change. */
+  const settleEdits = async () => {
+    const workbook = host.univerAPI.getActiveWorkbook();
+    if (workbook?.isCellEditing()) await workbook.endEditingAsync(true);
+    await adapter.idle();
+  };
 
   /** Save Forge's bytes for the current version. False when nothing was saved. */
   const download = async () => {
     try {
+      await settleEdits();
       const exported = adapter.revision;
       const bytes = await adapter.exportXlsx();
       const link = document.createElement('a');
@@ -463,8 +552,9 @@ async function boot() {
     });
   /** Whether the current workbook may be replaced: nothing to lose, or the person chose. */
   const mayReplace = async (action: string) => {
-    // A change still on its way to Forge has not moved the version yet.
-    await adapter.idle();
+    // A cell still being typed, or a change on its way to Forge, has not moved
+    // the version yet.
+    await settleEdits();
     if (!unsaved()) return true;
     const choice = await askReplace(action);
     if (choice === 'download') return download();
@@ -497,6 +587,18 @@ async function boot() {
     const bytes = new Uint8Array(await file.arrayBuffer());
     await replace({ name: file.name, kind: 'opened from this device (.xlsx)' }, () => adapter.open(bytes, file.name), `Could not open ${file.name}`);
   };
+  // Ctrl+S and Ctrl+O (Cmd on a Mac) download and open, as in Excel, rather
+  // than the browser saving this page or opening a file in place of it.
+  window.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 's' && key !== 'o') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (document.querySelector('dialog:modal')) return;
+    if (key === 's') void download();
+    else $('file').click();
+  }, true);
   $('file').onchange = async (event) => {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];

@@ -31,10 +31,10 @@
           <button id="new" class="btn" type="button" title="Start a blank workbook">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6L9 2Zm0 0v4h4M8 8.5v3M6.5 10h3" /></svg><span class="label">New workbook</span>
           </button>
-          <label class="btn file" title="Open an .xlsx file from this device, or drop one on the page">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5v-8A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.8h4.9A1.5 1.5 0 0 1 14 6.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5Z" /></svg><span class="label">Open .xlsx…</span><input id="file" type="file" accept=".xlsx" aria-label="Open an .xlsx file from this device" />
+          <label class="btn file" title="Open an .xlsx file from this device, or drop one on the page (Ctrl+O)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5v-8A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.8h4.9A1.5 1.5 0 0 1 14 6.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5Z" /></svg><span class="label">Open .xlsx…</span><input id="file" type="file" accept=".xlsx" aria-label="Open an .xlsx file from this device" aria-keyshortcuts="Control+O Meta+O" />
           </label>
-          <button id="export" class="btn primary" type="button" title="Save a copy to this device">
+          <button id="export" class="btn primary" type="button" title="Save a copy to this device (Ctrl+S)" aria-keyshortcuts="Control+S Meta+S">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M3 13.5h10" /></svg><span class="label">Download .xlsx</span>
           </button>
         </div>

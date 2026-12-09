@@ -28,7 +28,8 @@ from xml.etree import ElementTree as ET
 from xml.sax.saxutils import quoteattr
 
 from . import ArrayValue, ErrorValue, analyze_formula, evaluate_result
-from .catalog import _catalog_file, function_status
+from .catalog import _catalog_file, closest_function, function_status
+from .expressions import a1_hint
 from .suggest import unknown_name_hint
 from .xml_patterns import (
     XMLLimitError,
@@ -536,13 +537,13 @@ def _serialize_xml(root: ET.Element, original: bytes, part: str) -> bytes:
 def _column_number(address: str) -> int:
     match = CELL_RE.fullmatch(address)
     if not match:
-        raise ValueError(f"invalid A1 cell reference: {address}")
+        raise ValueError(f"invalid A1 cell reference: {address}" + a1_hint(address))
     column = 0
     for char in match.group(1).upper():
         column = column * 26 + ord(char) - 64
     row = int(match.group(2))
     if column > 16_384 or row > 1_048_576:
-        raise ValueError(f"cell reference is outside Excel worksheet bounds: {address}")
+        raise ValueError(f"cell reference is outside Excel worksheet bounds: {address}" + a1_hint(address))
     return column
 
 
@@ -606,7 +607,7 @@ def _string_part_text(value: str, label: str, max_utf16_units: int) -> str:
 def _cell_position(address: str) -> tuple[int, int]:
     match = CELL_RE.fullmatch(address)
     if not match:
-        raise ValueError(f"invalid A1 cell reference: {address}")
+        raise ValueError(f"invalid A1 cell reference: {address}" + a1_hint(address))
     return _column_number(address), int(match.group(2))
 
 
@@ -1082,8 +1083,12 @@ class Workbook:
                 try:
                     status = function_status(function, "python")
                 except KeyError as error:
+                    message = f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
+                    suggestion = closest_function(function)
+                    # The suggested name is read by the phrase table too; keep the code of the message without it.
                     raise UnsupportedWorkbook(
-                        f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
+                        message + ("" if suggestion is None else f" (did you mean {suggestion}?)"),
+                        code=UnsupportedWorkbook(message).code,
                     ) from error
                 if status != "conformance-tested":
                     raise UnsupportedWorkbook(

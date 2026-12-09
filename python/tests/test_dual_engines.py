@@ -299,6 +299,11 @@ def test_mixed_reference_copy_retains_axis_anchors(engine):
     assert "$A$1" in anchored
 
 
+def test_array_constant_copy_keeps_the_constant(engine):
+    copied = engine.copy_formula('=SUM(A1*{1,-2.5;"a""b",#N/A})', 1, 0)
+    assert copied == '=SUM((A2*{1,-2.5;"a""b",#N/A}))'
+
+
 @pytest.mark.parametrize("change", [
     lambda d: d.pop("schema_version"),
     lambda d: d.update(schema_version=0),

@@ -10,6 +10,7 @@ import sysconfig
 from typing import Any
 
 from workbook_forge.evidence import EvidenceError, FunctionEvidence, validate_function_evidence
+from workbook_forge.suggest import closest_name
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -211,6 +212,25 @@ def lookup_function(name: str) -> dict[str, Any] | None:
     _, functions = _load()
     found = functions.get(name.upper())
     return dict(found) if found is not None else None
+
+
+def closest_function(name: str) -> str | None:
+    """The inventory name ``name`` most likely means (``suggest.closest_name``)."""
+    _, functions = _load()
+    return closest_name(name, functions)
+
+
+def unknown_function_hint(name: str) -> str:
+    """`` (not in the function catalog; did you mean <closest>?)`` for a name
+    the inventory does not list, and empty text for one it lists.
+
+    The text joins refusal messages whose code is read from the message by the
+    phrase table, so it adds no phrase but the suggested name.
+    """
+    if lookup_function(name) is not None:
+        return ""
+    suggestion = closest_function(name)
+    return " (not in the function catalog" + ("" if suggestion is None else f"; did you mean {suggestion}?") + ")"
 
 
 def function_status(name: str, language: str) -> str:
