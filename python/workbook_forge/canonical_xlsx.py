@@ -10,7 +10,6 @@ passing spill test.
 
 from __future__ import annotations
 
-import re
 import tempfile
 import unicodedata
 import zipfile
@@ -35,6 +34,7 @@ from workbook_forge.model import (
 from workbook_forge.workbook import (
     Workbook as Package,
     OUTPUT_EXISTS_MESSAGE,
+    _STORED_NUMBER,
     _cell_position,
     _q,
     link_new,
@@ -543,9 +543,6 @@ def _scalar_caches(workbook: Workbook) -> dict[tuple[str, str], Any]:
 
 
 _CELL_TYPES = frozenset({None, "n", "s", "str", "inlineStr", "b", "e"})
-# A number as OOXML writes one. Python's float() also reads 1_000, digits
-# from other scripts and padded text, none of which is a number in a workbook.
-_STORED_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 
 
 def _refuse_a_cell_that_would_be_misread(element: Any, sheet: str, address: str) -> None:

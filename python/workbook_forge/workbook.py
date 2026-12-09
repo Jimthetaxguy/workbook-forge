@@ -126,6 +126,9 @@ CELL_RE = re.compile(r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$")
 RANGE_RE = re.compile(
     r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})(?::\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6}))?$"
 )
+# A number as OOXML writes one. Python's float() also reads 1_000, digits
+# from other scripts and padded text, none of which is a number in a workbook.
+_STORED_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 MAX_PACKAGE_BYTES = 128 * 1024 * 1024
 MAX_COMPRESSED_PACKAGE_BYTES = 130 * 1024 * 1024
 MAX_PACKAGE_ENTRIES = 10_000
@@ -1728,10 +1731,16 @@ class Workbook:
                 raise WorkbookError(f"invalid Excel error value at {address}")
             value = ErrorValue(value)
         elif cell_type in (None, "n") and value is not None:
-            try:
-                value = float(value)
-            except ValueError as exc:
-                raise WorkbookError(f"invalid numeric value at {address}") from exc
+            if _STORED_NUMBER.fullmatch(value) is None:
+                raise WorkbookError(
+                    f"invalid numeric value at {sheet}!{address}", code="package_damaged"
+                )
+            value = float(value)
+            if not math.isfinite(value):
+                raise WorkbookError(
+                    f"invalid numeric value at {sheet}!{address}: outside the binary64 range",
+                    code="package_damaged",
+                )
             # Preserve binary64 negative zero through the OOXML scalar boundary.
             # Other integral values retain the existing integer representation.
             if value.is_integer() and (value != 0 or math.copysign(1.0, value) > 0):

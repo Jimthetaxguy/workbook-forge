@@ -11,6 +11,8 @@ import zipfile
 
 import pytest
 
+from workbook_forge.workbook import WorkbookError
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("excel_oracle", ROOT / "tools" / "excel_oracle.py")
 oracle = importlib.util.module_from_spec(SPEC)
@@ -602,12 +604,12 @@ def test_unchanged_workbook_is_not_an_observation_even_after_full_rebuild_metada
     assert 'unchanged workbook hash' in receipt['reason']
 
 
-def test_loose_numeric_cache_is_not_a_stored_number(tmp_path):
+def test_loose_numeric_cache_is_refused_by_the_reader(tmp_path):
     path = _sdk_export(tmp_path / 'sdk-generated.xlsx')
     _add_excel_cache(path, input_value=' 5', output_value='1_0', formula='A1*2')
-    cells, _ = oracle._model_view(path)
-    assert cells['Main!A1']['result'] == {'type': 'unsupported', 'python_type': 'stored_number'}
-    assert cells['Main!B1']['result'] == {'type': 'unsupported', 'python_type': 'stored_number'}
+    with pytest.raises(WorkbookError) as caught:
+        oracle._model_view(path)
+    assert caught.value.code == 'package_damaged'
     _add_excel_cache(path, input_value=5, output_value=10, formula='A1*2')
     cells, _ = oracle._model_view(path)
     assert cells['Main!A1']['result'] == {'type': 'number', 'value': 5.0}
