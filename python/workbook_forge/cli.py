@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from .catalog import workbook_capabilities
+from .suggest import suggestion_hint
 from .workbook import WorkbookError, os_error_message
 
 
@@ -108,13 +109,21 @@ def _read(path: Path, role: str) -> dict:
     return _object(text, role)
 
 
+def _bindings(selected: dict) -> dict:
+    unknown = sorted(set(selected) - {"inputs", "outputs"})
+    if unknown:
+        raise ValueError(
+            f"bindings accept only inputs and outputs; unknown key {unknown[0]}"
+            + suggestion_hint(unknown[0], ("inputs", "outputs"))
+        )
+    return selected
+
+
 def _model(path: Path, bindings: Path | None, backend: str):
     from .toolkit import WorkbookModel
     from .xlsx import import_xlsx
 
-    selected = _read(bindings, "--bindings file") if bindings else {}
-    if set(selected) - {"inputs", "outputs"}:
-        raise ValueError("bindings accept only inputs and outputs")
+    selected = _bindings(_read(bindings, "--bindings file")) if bindings else {}
     if path.suffix.lower() == ".xlsx":
         return import_xlsx(path, backend=backend, **selected)
     document = _read(path, "source")
@@ -278,9 +287,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 workbook = hydrate(raw)
             if args.bindings is not None:
-                selected = _read(args.bindings, "--bindings file")
-                if set(selected) - {"inputs", "outputs"}:
-                    raise ValueError("bindings accept only inputs and outputs")
+                selected = _bindings(_read(args.bindings, "--bindings file"))
                 document = workbook.to_dict()
                 document["bindings"] = selected
                 workbook = hydrate(json.dumps(document))

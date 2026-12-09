@@ -62,8 +62,10 @@ def operation_catalog() -> dict[str, Any]:
 
 
 def _arguments(arguments: dict, allowed: set[str], required: set[str] = frozenset()):
-    if set(arguments) - allowed:
-        _fail("invalid_request", "unknown argument properties: " + ", ".join(sorted(set(arguments) - allowed)))
+    unknown = sorted(set(arguments) - allowed)
+    if unknown:
+        hint = unknown_name_hint(unknown[0], allowed, "properties") if allowed else "; this operation takes no arguments"
+        _fail("invalid_request", "unknown argument properties: " + ", ".join(unknown) + hint)
     if required - set(arguments):
         _fail("invalid_request", "missing argument properties: " + ", ".join(sorted(required - set(arguments))))
 
@@ -290,7 +292,7 @@ class AgentWorkbook:
                 if size > MAX_REQUEST_BYTES:
                     _fail("resource_limit", "request exceeds 1 MiB")
                 if set(request) - {"id", "operation", "arguments"}:
-                    _fail("invalid_request", "unknown request properties")
+                    _fail("invalid_request", "unknown request properties; valid properties: arguments, id, operation")
                 if "id" in request and (not isinstance(request["id"], str) or len(request["id"].encode("utf-8")) > 128):
                     _fail("invalid_request", "id must be text of at most 128 UTF-8 bytes")
                 if not isinstance(operation, str) or not operation:
@@ -299,7 +301,8 @@ class AgentWorkbook:
                 if not isinstance(arguments, dict):
                     _fail("invalid_request", "arguments must be an object")
                 if operation not in _OPERATIONS:
-                    _fail("unknown_operation", "unknown operation")
+                    # The envelope already echoes the operation; the message does not repeat it.
+                    _fail("unknown_operation", "unknown operation" + unknown_name_hint(operation, _OPERATIONS, "operations"))
                 snapshot, revision = self._model.snapshot_with_revision()
                 result, revision = self._dispatch(operation, arguments, snapshot, revision, request_id)
                 response = self._envelope(request_id, operation, revision, result)

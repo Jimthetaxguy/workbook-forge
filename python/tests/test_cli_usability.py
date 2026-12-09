@@ -102,7 +102,7 @@ def test_an_existing_output_is_named_by_its_option(capsys, scenario, private_dir
 
 def test_an_unknown_pattern_lists_the_known_ones(capsys, scenario):
     payload = _failure(capsys, "extract", scenario, "--pattern", "formulas", "--pattern", "cell")
-    assert payload["error"].startswith("unknown pattern ID 'formulas'; known IDs: cell, formula, ")
+    assert payload["error"].startswith("unknown pattern ID 'formulas' (did you mean formula?); known IDs: cell, formula, ")
 
 
 def test_existing_codes_are_kept(capsys, private_dir):
