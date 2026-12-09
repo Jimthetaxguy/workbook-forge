@@ -203,6 +203,64 @@ async function boot() {
     if (panelView === 'issues') issueList.querySelector<HTMLElement>('.issue')?.focus();
   };
   $('panel-close').onclick = () => showPanel(null);
+
+  // ---------- Keyboard: regions ----------
+  // Univer keeps Tab inside the grid, where it moves the selection as in
+  // Excel, so the keyboard needs another way between the app bar, the grid,
+  // the side panel, the status bar and a message. Ctrl+F6 and Ctrl+Shift+F6
+  // do it, as in Excel for the web; F6 and Shift+F6 too, where the browser
+  // passes them on. Escape in the app bar goes back to the grid.
+  const controls = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex]:not([tabindex="-1"])')].filter(
+      (node) => !(node as HTMLButtonElement).disabled && node.getClientRects().length > 0,
+    );
+  const enterFirst = (root: HTMLElement) => () => {
+    if (root.hidden) return false;
+    const first = controls(root)[0];
+    first?.focus();
+    return first !== undefined;
+  };
+  /** The panel's search box or first issue, as when it opens; otherwise its close button. */
+  const enterPanel = () => {
+    if (panel.hidden) return false;
+    (panel.querySelector<HTMLElement>('section:not([hidden]) :is(input, .issue)') ?? $('panel-close')).focus();
+    return true;
+  };
+  const grid = $('app');
+  const regions: { root: HTMLElement; enter: () => boolean }[] = [
+    { root: $('bar'), enter: enterFirst($('bar')) },
+    ...(devMode ? [{ root: $('developer'), enter: enterFirst($('developer')) }] : []),
+    { root: grid, enter: () => (focusGrid(), true) },
+    { root: panel, enter: enterPanel },
+    { root: $('statusbar'), enter: enterFirst($('statusbar')) },
+    { root: notice, enter: enterFirst(notice) },
+  ];
+  const moveRegion = (step: 1 | -1) => {
+    const n = regions.length;
+    const here = regions.findIndex(({ root }) => root.contains(document.activeElement));
+    const start = here === -1 ? regions.findIndex(({ root }) => root === grid) : here;
+    for (let i = 1; i <= n; i += 1) {
+      if (regions[(((start + step * i) % n) + n) % n].enter()) return;
+    }
+  };
+  // Dismissing a message from the keyboard leaves the focus on a hidden
+  // button; give it to the grid. A tap leaves it to src/touch.ts.
+  $('notice-close').addEventListener('click', (event) => {
+    if ((event as PointerEvent).pointerType !== 'touch') focusGrid();
+  });
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'F6' || event.altKey || event.metaKey || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveRegion(event.shiftKey ? -1 : 1);
+    },
+    true,
+  );
+  $('bar').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) focusGrid();
+  });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();

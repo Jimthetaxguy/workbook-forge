@@ -1355,6 +1355,85 @@ test('keyboard and screen reader: Escape closes the panel and returns focus, err
   expect(writes, 'status line mutations while idle').toBe(0);
 });
 
+// Tab moves the selection inside the grid, as in Excel, so the keyboard
+// reaches the rest of the page with Ctrl+F6 and Ctrl+Shift+F6, the keys
+// Microsoft documents for Excel for the web ("Cycle between landmark regions",
+// support.microsoft.com, Keyboard shortcuts in Excel, Web tab).
+test('keyboard regions: Ctrl+F6 and Ctrl+Shift+F6 move between the app bar, the grid, the side panel and a message, and Escape in the app bar returns to the grid', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const GRID = '__editor___INTERNAL_EDITOR__DOCS_NORMAL';
+  const focus = () =>
+    page.evaluate(() => {
+      const node = document.activeElement as HTMLElement | null;
+      const region = node?.closest('#bar, #app, #panel, #statusbar, #notice')?.id ?? 'none';
+      return { id: node?.id ?? '', region };
+    });
+  const selected = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => s.host.univerAPI.getActiveWorkbook().getActiveSheet().getSelection().getActiveRange().getA1Notation()));
+
+  // Tab stays in the grid: it moves the selection from H5 to I5.
+  await page.keyboard.press('Tab');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  expect(await selected()).toBe('I5');
+
+  // Forward from the grid: nothing else is open, so the app bar is next, on
+  // its first control that can be used. Tab moves along it.
+  await page.keyboard.press('Control+F6');
+  const first = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#bar button')].find((b) => !b.disabled && b.getClientRects().length > 0)?.id);
+  expect(await focus()).toEqual({ id: first, region: 'bar' });
+  await page.locator('#new').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#file')).toBeFocused();
+  // Forward again is the grid, where the arrow keys move the selection.
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('ArrowDown');
+  expect(await selected()).toBe('I6');
+  // Backward from the grid is the app bar; Escape there is the grid again.
+  await page.keyboard.press('Control+Shift+F6');
+  expect((await focus()).region).toBe('bar');
+  await page.keyboard.press('Escape');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  // F6 alone does the same where the browser passes it on.
+  await page.keyboard.press('F6');
+  expect((await focus()).region).toBe('bar');
+  await page.keyboard.press('Shift+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+
+  // With the Functions panel open it is the region after the grid, entered
+  // on its search box. From the panel, forward passes the status bar (nothing
+  // to use there now) and wraps to the app bar.
+  await page.locator('#functions-toggle').press('Enter');
+  await expect(page.locator('#function-search')).toBeFocused();
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: first, region: 'bar' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: 'function-search', region: 'panel' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+
+  // An error message is a region too: its Dismiss button takes the focus,
+  // Enter dismisses it, and the keyboard is back on the grid.
+  await page.locator('#file').setInputFiles({
+    name: 'invalid.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('not an xlsx package'),
+  });
+  await expect(page.locator('#notice')).toBeVisible();
+  await page.locator('#export').focus();
+  await page.keyboard.press('Escape');
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('Control+F6');
+  expect(await focus()).toEqual({ id: 'notice-close', region: 'notice' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await focus()).toEqual({ id: GRID, region: 'app' });
+  await page.keyboard.press('ArrowRight');
+  expect(await selected()).toBe('J6');
+});
+
 // A formula that returns several cells is not spilled into the grid. The cell
 // stays blank, a notice says so, and selecting it previews the values.
 // SEQUENCE(3,2) is 1..6 filled row by row (Microsoft's SEQUENCE definition).
