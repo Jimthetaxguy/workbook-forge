@@ -1086,50 +1086,51 @@ def _apply_binary_scalar(
         return a
     if isinstance(b, ErrorValue):
         return b
+    # Operators compute in binary64, the profile in docs/behavior-profiles.md,
+    # so 2^53+1-2^53 is 0. Exact integers are kept only inside the integer
+    # functions' literal arguments (see _exact_integer_expression).
     try:
-        if op in ("+", "-", "*"):
+        x, y = float(a), float(b)
+        if op in ("+", "-", "*", "/"):
+            if op == "/" and y == 0:
+                return ErrorValue("#DIV/0!", "division by zero")
             if op == "+":
-                result = a + b
+                result = x + y
             elif op == "-":
-                result = a - b
+                result = x - y
+            elif op == "*":
+                result = x * y
             else:
-                result = a * b
-            if isinstance(result, int) and result.bit_length() > _MAX_EXACT_EXPRESSION_BITS:
-                return ErrorValue(
-                    "#NUM!", "integer expression exceeds the supported precision bound"
-                )
+                result = x / y
             # Every arithmetic operator returns #NUM! when its binary64 result
             # is not finite, the rule ^ already followed.
-            if isinstance(result, float) and not math.isfinite(result):
+            if not math.isfinite(result):
                 return ErrorValue("#NUM!", "numeric overflow")
-            return result
-        if op == "/":
-            if b == 0:
-                return ErrorValue("#DIV/0!", "division by zero")
-            result = a / b
-            if isinstance(result, float) and not math.isfinite(result):
-                return ErrorValue("#NUM!", "numeric overflow")
-            return result
+            return result if op == "/" else _binary64_integer_result(a, b, result)
         if op == "^":
-            if isinstance(a, int) and isinstance(b, int) and b >= 0 and abs(a) > 1:
-                minimum_result_bits = (abs(a).bit_length() - 1) * b + 1
-                if minimum_result_bits > _MAX_EXACT_EXPRESSION_BITS:
-                    return ErrorValue(
-                        "#NUM!", "integer power exceeds the supported precision bound"
-                    )
-            result = a**b
-            if isinstance(result, int) and result.bit_length() > _MAX_EXACT_EXPRESSION_BITS:
-                return ErrorValue("#NUM!", "integer power exceeds the supported precision bound")
-            if isinstance(result, complex) or (
-                isinstance(result, float) and not math.isfinite(result)
-            ):
+            power = x**y
+            if isinstance(power, complex) or not math.isfinite(power):
                 return ErrorValue("#NUM!", "power result is outside the numeric domain")
-            return result
+            return _binary64_integer_result(a, b, power)
     except ZeroDivisionError:
         return ErrorValue("#NUM!", "power result is outside the numeric domain")
     except OverflowError:
         return ErrorValue("#NUM!", "numeric overflow")
     return ErrorValue("#VALUE!", f"unsupported operator {op!r}")
+
+
+def _binary64_integer_result(a: object, b: object, result: float) -> float | int:
+    """Keep an integer result typed as int when both operands were, as long
+    as binary64 holds it exactly; integer-only readers such as DATE check the
+    type."""
+    if (
+        type(a) is int
+        and type(b) is int
+        and result.is_integer()
+        and abs(result) <= _MAX_EXACT_INTEGER
+    ):
+        return int(result)
+    return result
 
 
 def _number(value: object) -> float | int | ErrorValue:
@@ -2779,6 +2780,11 @@ def _eval(
 ) -> object:
     if node.kind == "missing":
         return ErrorValue("#VALUE!", "required argument was omitted")
+    if node.kind == "literal" and type(node.value) is int and abs(node.value) > _MAX_EXACT_INTEGER:
+        try:
+            return float(node.value)
+        except OverflowError:
+            return ErrorValue("#NUM!", "numeric literal exceeds the finite binary64 range")
     if node.kind in {"literal", "native_value"}:
         return node.value
     if node.kind == "cell":
@@ -3031,6 +3037,8 @@ def _eval(
                 and node.children[3].kind != "missing"
                 and child.kind == "missing"
             )
+            else _integer_formula_operand(child, cells, sheet_name, budget)
+            if name in _INTEGER_FORMULA_FUNCTIONS
             else _eval(child, cells, sheet_name, budget)
             for index, child in enumerate(node.children)
         )
@@ -3731,6 +3739,101 @@ def _exact_lookup(
         return False, position
     result = return_array.values[position - 1]
     return True, result
+
+
+_INTEGER_FORMULA_FUNCTIONS = frozenset(
+    {"GCD", "LCM", "FACT", "FACTDOUBLE", "COMBIN", "COMBINA", "PERMUT", "PERMUTATIONA"}
+)
+
+
+def _exact_power(base: int, exponent: int) -> int | None:
+    """Return base**exponent when it is an integer within the expression bound."""
+    if abs(base) == 1:
+        return -1 if base < 0 and exponent % 2 else 1
+    if exponent < 0:
+        return None
+    if base == 0:
+        return 1 if exponent == 0 else 0
+    if (abs(base).bit_length() - 1) * exponent + 1 > _MAX_EXACT_EXPRESSION_BITS:
+        return None
+    result = base**exponent
+    return None if result.bit_length() > _MAX_EXACT_EXPRESSION_BITS else result
+
+
+def _exact_integer_expression(node: _Node) -> int | float | ErrorValue | None:
+    """Evaluate an integer function's literal argument without binary64 rounding.
+
+    Integer literals, unary signs and + - * ^ / between them stay exact, so
+    COMBIN(2^1024-2^1024+7,1) is 7; a division or a power that is not a whole
+    number rounds once to binary64. An int result is exact, a float is
+    binary64, and None means the argument is not such an expression and is
+    evaluated normally. This is the same profile as exact_integer_expression
+    in the Rust engine.
+    """
+    if node.kind == "literal":
+        if type(node.value) is int or type(node.value) is float:
+            return node.value
+        return None
+    if node.kind == "unary":
+        inner = _exact_integer_expression(node.children[0])
+        if node.value == "-" and isinstance(inner, (int, float)):
+            return -inner
+        return inner
+    if node.kind != "binary":
+        return None
+    op = str(node.value)
+    a = _exact_integer_expression(node.children[0])
+    b = _exact_integer_expression(node.children[1])
+    if type(a) is int and type(b) is int and op in {"+", "-", "*", "^", "/"}:
+        if op == "/":
+            if b == 0:
+                return ErrorValue("#DIV/0!", "division by zero")
+            try:
+                return a / b
+            except OverflowError:
+                return ErrorValue("#NUM!", "integer quotient exceeds the binary64 range")
+        exact = (a + b if op == "+" else a - b if op == "-" else a * b) if op != "^" else None
+        if op == "^":
+            exact = _exact_power(a, b)
+        if exact is not None:
+            if exact.bit_length() > _MAX_EXACT_EXPRESSION_BITS:
+                return ErrorValue("#NUM!", "integer expression exceeds the supported precision bound")
+            return exact
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        if op not in {"+", "-", "*", "/", "^"}:
+            return None
+        try:
+            x, y = float(a), float(b)
+        except OverflowError:
+            return ErrorValue("#NUM!", "integer expression exceeds the binary64 range")
+        if op == "/":
+            return ErrorValue("#DIV/0!", "division by zero") if y == 0 else x / y
+        if op != "^":
+            return x + y if op == "+" else x - y if op == "-" else x * y
+        try:
+            power = x**y
+        except (OverflowError, ZeroDivisionError):
+            return ErrorValue("#NUM!", "power result is outside the numeric domain")
+        if isinstance(power, complex) or not math.isfinite(power):
+            return ErrorValue("#NUM!", "power result is outside the numeric domain")
+        return power
+    if a is None or b is None:
+        return None
+    if isinstance(a, ErrorValue):
+        return a
+    if isinstance(b, ErrorValue):
+        return b
+    return None
+
+
+def _integer_formula_operand(
+    node: _Node,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    exact = _exact_integer_expression(node)
+    return _eval(node, cells, sheet_name, budget) if exact is None else exact
 
 
 def _integer_formula_argument(value: object) -> int | ErrorValue:
@@ -5499,7 +5602,7 @@ def _function(
     if name == "ABS":
         value = _number(args[0])
         return value if isinstance(value, ErrorValue) else abs(value)
-    if name in {"GCD", "LCM", "FACT", "FACTDOUBLE", "COMBIN", "COMBINA", "PERMUT", "PERMUTATIONA"}:
+    if name in _INTEGER_FORMULA_FUNCTIONS:
         return _integer_formula_call(name, args)
     if name in {"EVEN", "ODD"}:
         return _round_to_parity(args[0], odd=name == "ODD")

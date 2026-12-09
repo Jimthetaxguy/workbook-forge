@@ -46,6 +46,17 @@ numeric text and coerces to `#VALUE!` like any other non-numeric text. Microsoft
 documents 9.99999999999999E+307 as the largest allowed number but not the exact
 error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profile.
 
+Each operator rounds its operands and its result to binary64, the format behind
+the 15-digit precision in
+[Microsoft's specifications and limits](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits),
+so `=2^53+1-2^53` and `=10^20+1-10^20` are 0 and `=2^1024-2^1024` is `#NUM!`:
+`2^53+1` and `10^20+1` are not representable
+and round back to `2^53` and `10^20`. An integer literal beyond 2^53 is read as
+its nearest binary64 value. The only exception is the exact-integer profile for
+literal arguments of `GCD`, `LCM`, `FACT`, `FACTDOUBLE`, `COMBIN`, `COMBINA`,
+`PERMUT` and `PERMUTATIONA` described in their semantic specs, where
+`=COMBIN(2^1024/2^1024,1)` is 1.
+
 A function that reads one value per argument, such as `ABS`, `NOT`, `ROUND`,
 `ROUNDUP`, `ROUNDDOWN`, `INT`, `MOD`, `QUOTIENT`, `LEFT`, `RIGHT`, `MID`, `LEN`,
 `UPPER`, `LOWER`, `TRIM`, `SUBSTITUTE`, `FIND`, `SEARCH`, `DATE`, `MONTH`, `DAY`,
