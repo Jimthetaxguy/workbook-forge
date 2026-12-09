@@ -3073,7 +3073,14 @@ def _eval(
                 else _eval_value(node.children[0], cells, sheet_name, budget)
             )
             lookup_array = _eval_value(node.children[1], cells, sheet_name, budget)
-            return_array = _eval_value(node.children[2], cells, sheet_name, budget)
+            selected = _eval(node.children[2], cells, sheet_name, budget)
+            # A typed value as return_array stays typed when it is found, so
+            # SUM(XLOOKUP(1,1,TRUE)) is 1 like SUM(TRUE); a cell or a range
+            # hands back a reference.
+            return_is_reference = isinstance(
+                selected, (_Range, _Referenced)
+            ) or _returns_reference(node.children[2])
+            return_array = _dereference(selected)
             match_mode = (
                 0
                 if len(node.children) < 5 or node.children[4].kind == "missing"
@@ -3087,6 +3094,12 @@ def _eval(
             for value in (lookup_value, lookup_array, return_array, match_mode, search_mode):
                 if isinstance(value, ErrorValue):
                     return value
+            # Microsoft's XLOOKUP page calls both "the array or range"; one
+            # cell or one typed value is an array of one element.
+            if not isinstance(lookup_array, (_Range, ArrayValue)):
+                lookup_array = _Range((lookup_array,), 1, 1)
+            if not isinstance(return_array, (_Range, ArrayValue)):
+                return_array = _Range((return_array,), 1, 1)
             found, result = _exact_lookup(
                 lookup_value, lookup_array, return_array, match_mode, search_mode, "XLOOKUP"
             )
@@ -3095,8 +3108,9 @@ def _eval(
             if found:
                 if isinstance(result, ErrorValue):
                     return result
-                # return_array is a cell range, so the selected cell is a reference.
-                return _Referenced(result)
+                # From a cell range or one cell the selected cell is a
+                # reference; from a typed value it is that value.
+                return _Referenced(result) if return_is_reference else result
             if len(node.children) >= 4 and node.children[3].kind != "missing":
                 fallback = node.children[3]
                 fallback_value = _eval(fallback, cells, sheet_name, budget)
@@ -5590,6 +5604,9 @@ def _function(
         "OR",
         "CONCAT",
         "TEXTJOIN",
+        # INDEX refuses a computed array itself, after an error in row_num,
+        # column_num or area_num has been returned.
+        "INDEX",
     }:
         return ErrorValue(
             "#VALUE!", f"{name} does not accept a computed array argument in this evaluator"
