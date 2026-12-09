@@ -1647,6 +1647,22 @@ class Workbook:
             if not row.attrib.get("r"):
                 # A later insert would have to guess where the row sits.
                 raise UnsupportedWorkbook(POSITIONAL_CELLS_MESSAGE, code="positional_cells")
+            row_number = _ooxml_usize(row.attrib["r"])
+            for cell in row.findall(_q("c")):
+                address = cell.attrib.get("r")
+                if not address:
+                    continue
+                try:
+                    column, cell_row = _cell_position(address)
+                except ValueError as exc:
+                    raise WorkbookError(str(exc), code="invalid_reference") from None
+                # An edit or insert places cells by these numbers; a cell whose
+                # spelling or row disagrees with its row element has no single place.
+                if cell_row != row_number or address != _cell_address(column, cell_row):
+                    raise UnsupportedWorkbook(
+                        "cell/row coordinates must be canonical and consistent",
+                        code="package_damaged",
+                    )
         for cell in select_path(root, MAIN, ("worksheet", "sheetData", "row", "c")):
             for name in ("f", "v", "is"):
                 children = cell.findall(_q(name))
