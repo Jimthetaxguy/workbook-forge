@@ -6,6 +6,7 @@ Both engines use the same interchange contract and own their editing sessions.
 
 from __future__ import annotations
 
+from copy import deepcopy
 import hashlib
 import importlib
 import json
@@ -179,6 +180,38 @@ class WorkbookModel:
 
         return {**edit, "value": general_text(value)}
 
+    def _validated_input_edits(self, values: dict[str, Any]) -> list[dict[str, Any]]:
+        """Cell edits for ``values`` after the engine's input binding checks.
+
+        Matches Rust ``validate_inputs`` then ``apply``: binding kinds and
+        bounds are checked on the supplied values before preservation guards
+        run.
+        """
+        if self._backend == "python":
+            return self._engine._input_edits(self.to_dict(), values)
+        # Rust session: validate on a fork, then map the same values to edits.
+        fork = self._new_session(_encode(self.to_dict()), self.revision)
+        fork.set_inputs(_encode(values), self.revision)
+        snapshot = self.to_dict()
+        return [
+            {
+                "sheet": snapshot["inputs"][name]["sheet"],
+                "address": snapshot["inputs"][name]["address"],
+                "value": value,
+            }
+            for name, value in values.items()
+        ]
+
+    def copy_preservation_onto(self, other: "WorkbookModel") -> None:
+        """Attach this model's import companions onto ``other`` (detached copy)."""
+        other._source_baseline = self._source_baseline
+        other._import_metadata = deepcopy(self._import_metadata)
+        other._feature_guard = deepcopy(self._feature_guard)
+        other._text_cells = self._text_cells
+        other._text_layouts = dict(self._text_layouts)
+        other._imported_addresses = self._imported_addresses
+        other._envelope = self._envelope
+
     def _inherits_text(self, key: tuple[str, str]) -> bool:
         """A cell the import did not hold, in a row or column styled Text (@)."""
         layout = self._text_layouts.get(key[0])
@@ -249,8 +282,23 @@ class WorkbookModel:
         return self.apply([{"sheet": sheet, "address": address, "style": style}])
 
     def set_inputs(self, values: Mapping[str, Any], *, expected_revision: int | None = None) -> int:
-        """Validate application inputs and apply them in a single atomic commit."""
-        return self._session.set_inputs(_encode(dict(values)), expected_revision)
+        """Validate application inputs and apply them in a single atomic commit.
+
+        When an import left a feature guard, run the same validation, pivot and
+        chart checks as :meth:`apply` before committing (spec 10). Authored
+        models and imports without a guard keep the direct engine path. Text
+        (``@``) coercion on ``set_inputs`` stays with :meth:`apply` /
+        :meth:`set_value`: a number-kind binding cannot store text without
+        failing the binding check on the next edit.
+        """
+        payload = dict(values)
+        if self._feature_guard is None:
+            return self._session.set_inputs(_encode(payload), expected_revision)
+        edits = self._validated_input_edits(payload)
+        if self._text_cells or self._text_layouts:
+            edits = [self._as_text(edit) for edit in edits]
+        self._check_features(edits)
+        return self._session.set_inputs(_encode(payload), expected_revision)
 
     def calculate(self, *, workers: int = 1) -> dict[str, Any]:
         """Calculate outputs and their dependencies from a coherent snapshot."""

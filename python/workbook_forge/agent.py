@@ -211,11 +211,11 @@ class AgentWorkbook:
             document=document, backend=self._model.backend, _names=self._model._names,
             _revision=revision,
         )
-        # Source bytes and their original model are immutable. Keep this same
-        # preservation authority on previews and exports instead of reimporting
-        # a source path that the host might since have changed.
-        detached._source_baseline = self._model._source_baseline
-        detached._import_metadata = deepcopy(self._model._import_metadata)
+        # Source bytes and their original model are immutable. Keep the full
+        # preservation companion set on previews and exports (spec 10): baseline,
+        # feature guard, text layout, envelope. A partial copy left agent export
+        # with guard=None so validation re-checks were skipped.
+        self._model.copy_preservation_onto(detached)
         return detached
 
     @staticmethod

@@ -14,13 +14,16 @@ import subprocess
 
 import pytest
 
+from copy import deepcopy
+
 from workbook_forge import xlsx
 from workbook_forge import xlsx_features as features
+from workbook_forge.agent import AgentWorkbook
 from workbook_forge.envelope import PreservationEnvelope
 from workbook_forge.model import content_fingerprint
-from workbook_forge.toolkit import WorkbookModel
-from workbook_forge.workbook import WorkbookError
-from workbook_forge.xlsx import import_xlsx
+from workbook_forge.toolkit import WorkbookModel, operating_scenario
+from workbook_forge.workbook import UnsupportedWorkbook, WorkbookError
+from workbook_forge.xlsx import export_xlsx, import_xlsx
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "fixtures" / "corpus"
@@ -104,6 +107,56 @@ def test_envelope_is_assembled_from_import_and_holds_no_path(tmp_path):
 
 def test_authored_model_has_no_envelope():
     assert WorkbookModel(["Sheet1"]).envelope is None
+
+
+def test_set_inputs_runs_the_same_feature_guards_as_apply():
+    """Spec 10: set_inputs must not skip the import feature guard."""
+    inputs = {"pick": {"sheet": "Form", "address": "B2", "kind": "text", "required": False}}
+    model = import_xlsx(CORPUS / "hb_dropdown_rules.xlsx", inputs=inputs)
+    before = model.to_dict()
+    with pytest.raises(UnsupportedWorkbook) as caught:
+        model.set_inputs({"pick": "Maybe"})
+    assert caught.value.code == "validation_failed"
+    assert model.to_dict() == before
+    with pytest.raises(UnsupportedWorkbook) as caught_value:
+        model.set_value("Form", "B2", "Maybe")
+    assert caught_value.value.code == "validation_failed"
+    assert model.set_inputs({"pick": "no"}) == 1
+    cell = next(sheet for sheet in model.to_dict()["sheets"] if sheet["name"] == "Form")["cells"]["B2"]
+    assert cell["value"] == "no"
+
+
+def test_authored_set_inputs_still_uses_the_engine_path():
+    model = operating_scenario()
+    assert model._feature_guard is None
+    assert model.set_inputs({"unit_price": 25}) == 1
+    assert model.calculate()["outputs"]["revenue"] == 9250
+
+
+def test_agent_detached_export_runs_the_feature_guard(tmp_path):
+    """A partial detach left guard=None; export must re-check with the full companion set."""
+    model = import_xlsx(
+        CORPUS / "hb_dropdown_rules.xlsx",
+        outputs={"picked": {"sheet": "Form", "address": "B2"}},
+    )
+    agent = AgentWorkbook(model, output_dir=tmp_path)
+    planted = deepcopy(model.to_dict())
+    form = next(sheet for sheet in planted["sheets"] if sheet["name"] == "Form")
+    form["cells"]["B2"] = {"value": "Maybe"}
+    # Old agent detach: baseline only. Export skipped the validation re-check.
+    partial = WorkbookModel(
+        document=planted, backend=model.backend, _names=model._names, _revision=model.revision
+    )
+    partial._source_baseline = model._source_baseline
+    partial._import_metadata = deepcopy(model._import_metadata)
+    export_xlsx(partial, tmp_path / "unguarded.xlsx")
+    # Full companion copy: same planted value is refused at export.
+    guarded = agent._detached(planted, model.revision)
+    assert guarded._feature_guard is not None
+    assert guarded.envelope is model.envelope
+    with pytest.raises(UnsupportedWorkbook) as caught:
+        export_xlsx(guarded, tmp_path / "guarded.xlsx")
+    assert caught.value.code == "validation_failed"
 
 
 def test_envelope_is_immutable(tmp_path):
