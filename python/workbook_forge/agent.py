@@ -16,6 +16,7 @@ from threading import RLock
 from typing import Any
 
 from .catalog import _catalog_file
+from .suggest import unknown_name_hint
 from .toolkit import WorkbookModel
 from .workbook import (
     OUTPUT_EXISTS_MESSAGE,
@@ -117,7 +118,7 @@ def _key(snapshot: dict, binding: dict) -> str:
 def _output(snapshot: dict, name: Any) -> tuple[str, dict]:
     name = _text(name, "output")
     if name not in snapshot["outputs"]:
-        _fail("invalid_input", f"unknown output {name}")
+        _fail("invalid_input", f"unknown output {name}" + unknown_name_hint(name, snapshot["outputs"], "outputs"))
     return name, snapshot["outputs"][name]
 
 
@@ -179,7 +180,7 @@ def _inputs(arguments: dict, snapshot: dict) -> dict:
     for name, value in values.items():
         _scalar_argument(value)
         if name not in snapshot["inputs"]:
-            _fail("invalid_input", f"unknown input {name}")
+            _fail("invalid_input", f"unknown input {name}" + unknown_name_hint(name, snapshot["inputs"], "inputs"))
     return values
 
 

@@ -29,6 +29,7 @@ RUST_SOURCE = ROOT / "rust" / "src"
 # the package root. A name with no file yet (a module another branch adds) is
 # ignored until the file exists.
 PYTHON_ORDER = [
+    "suggest",
     "evidence",
     "catalog",
     "volatile",

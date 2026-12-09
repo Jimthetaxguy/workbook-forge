@@ -29,6 +29,7 @@ from . import (
 )
 from .catalog import _catalog_file
 from .expressions import analyze_formula as _analyze_formula, copy_formula
+from .suggest import unknown_name_hint
 from .volatile import VOLATILE_FUNCTIONS, CalcContext, check_offset
 
 MAX_REQUEST_BYTES = 128 * 1024 * 1024
@@ -320,7 +321,7 @@ def _input_edits(model: dict, values: dict) -> list[dict]:
     _object(values)
     for name in values:
         if name not in model["inputs"]:
-            _fail("unknown_input", f"unknown input {name}")
+            _fail("unknown_input", f"unknown input {name}" + unknown_name_hint(name, model["inputs"], "inputs"))
     populated, edits = _cells(model), []
     for name, binding in model["inputs"].items():
         target = _resolve(model, binding["sheet"], binding["address"])
