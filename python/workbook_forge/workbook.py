@@ -1324,12 +1324,12 @@ class Workbook:
         date1904 = (
             workbook_properties.attrib.get("date1904") if workbook_properties is not None else None
         )
-        if date1904 is not None and date1904.casefold() not in {"0", "1", "false", "true"}:
+        if date1904 is not None and date1904 not in {"0", "1", "false", "true"}:
             raise UnsupportedWorkbook(
                 "workbook date1904 setting is not a recognized Boolean",
                 code="package_damaged",
             )
-        self._uses_1904_date_system = date1904 is not None and date1904.casefold() in {"1", "true"}
+        self._uses_1904_date_system = date1904 in {"1", "true"}
         for version in wb_root.findall(
             f"{_q('extLst')}/{_q('ext')}/{{{COMPATIBILITY_VERSION_NS}}}version"
         ):

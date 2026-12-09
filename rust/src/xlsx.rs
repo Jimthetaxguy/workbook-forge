@@ -666,7 +666,7 @@ pub(crate) fn stored_value(xml: &Xml, node: &Node, strings: &[String]) -> Result
                 .map(|n| rich_text(xml, n))
                 .unwrap_or_default(),
         )),
-        "s" => match value {
+        "s" => match value.filter(|v| !v.is_empty()) {
             Some(v) => Ok(CellValue::Text(
                 strings
                     .get(integer(v)?)
@@ -678,12 +678,14 @@ pub(crate) fn stored_value(xml: &Xml, node: &Node, strings: &[String]) -> Result
         "str" | "d" => Ok(value
             .map(|v| CellValue::Text(decode_ooxml_escapes(v)))
             .unwrap_or(CellValue::Blank)),
-        "b" => Ok(match value {
-            Some(v) => CellValue::Boolean(boolean(v)?),
-            None => CellValue::Blank,
-        }),
+        "b" => match value {
+            Some("1") => Ok(CellValue::Boolean(true)),
+            Some("0") => Ok(CellValue::Boolean(false)),
+            Some("") | None => Ok(CellValue::Blank),
+            Some(_) => Err(err("invalid Boolean value")),
+        },
         "e" => {
-            let code = value.ok_or_else(|| err("empty error cell"))?;
+            let code = value.unwrap_or_default();
             if !SUPPORTED_ERRORS.contains(&code) {
                 if NEWER_ERRORS.contains(&code) {
                     return Err(err(format!(
