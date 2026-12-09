@@ -204,6 +204,9 @@
 {"id":"quotient-negative-truncates-toward-zero","formula":"=QUOTIENT(-10,3)","cells":{},"expected":{"number":-3}}
 {"id":"quotient-fractional-operands","formula":"=QUOTIENT(4.5,3.1)","cells":{},"expected":{"number":1}}
 {"id":"quotient-zero-divisor","formula":"=QUOTIENT(4,0)","cells":{},"expected":{"error":"#DIV/0!"}}
+{"id":"divide-text-numerator-zero-divisor","formula":"=\"a\"/0","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-comparison-precedence"],"note":"Microsoft's operators page: Excel converts each operand to the number the operator expects, and text that cannot be converted is #VALUE!. Both operands are converted before the zero divisor is checked."}
+{"id":"divide-text-cell-numerator-blank-divisor","formula":"=A1/B1","cells":{"A1":"x"},"expected":{"error":"#VALUE!"},"source_refs":["ms-comparison-precedence"],"note":"Microsoft's operators page: Excel converts each operand to the number the operator expects, and text that cannot be converted is #VALUE!. Both operands are converted before the zero divisor is checked. B1 is blank, which converts to 0."}
+{"id":"divide-numeric-text-numerator-zero-divisor","formula":"=\"4\"/0","cells":{},"expected":{"error":"#DIV/0!"},"source_refs":["ms-comparison-precedence"],"note":"Microsoft's operators page: numeric text converts to its number, so the zero divisor is what fails."}
 {"id":"roundup-propagates-excel-error","formula":"=ROUNDUP(1/0,2)","cells":{},"expected":{"error":"#DIV/0!"}}
 {"id":"mod-rejects-nonnumeric-input","formula":"=MOD(\"x\",2)","cells":{},"expected":{"error":"#VALUE!"}}
 {"id":"hour-midnight-serial-zero","formula":"=HOUR(0)","cells":{},"expected":{"number":0}}

@@ -2155,11 +2155,14 @@ fn eval_binary(op: &str, a: Value, b: Value, worksheet: bool) -> Result<Value, F
         "-" => finite_arithmetic(to_number(&a)? - to_number(&b)?),
         "*" => finite_arithmetic(to_number(&a)? * to_number(&b)?),
         "/" => {
+            // Both operands are converted before the divisor is checked, so
+            // ="a"/0 is #VALUE!, not #DIV/0!.
+            let n = to_number(&a)?;
             let d = to_number(&b)?;
             if d == 0.0 {
                 Err(FormulaError::Div0)
             } else {
-                finite_arithmetic(to_number(&a)? / d)
+                finite_arithmetic(n / d)
             }
         }
         "^" => {
