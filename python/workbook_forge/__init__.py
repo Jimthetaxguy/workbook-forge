@@ -2657,6 +2657,20 @@ def _criterion_matches(
         return False
 
 
+_CRITERIA_FUNCTIONS = frozenset(
+    {"COUNTIF", "COUNTIFS", "SUMIF", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "MINIFS", "MAXIFS"}
+)
+
+
+def _criteria_range_position(name: str, index: int) -> bool:
+    """Whether argument ``index`` of a criteria function is a range, not a criterion."""
+    if name in {"COUNTIF", "SUMIF", "AVERAGEIF"}:
+        return index != 1
+    if name == "COUNTIFS":
+        return index % 2 == 0
+    return index == 0 or index % 2 == 1
+
+
 def _criteria_aggregate(
     name: str,
     args: tuple[object, ...],
@@ -3061,6 +3075,18 @@ def _eval(
             args = tuple(
                 _as_reference_argument(child, value, primitive=False)
                 for child, value in zip(node.children, args)
+            )
+        elif name in _CRITERIA_FUNCTIONS:
+            # A cell named where a range belongs is a range of one cell, so an
+            # error it holds is matched against the criterion like any other
+            # cell. A computed error in that position is still returned.
+            args = tuple(
+                _Range((value,), 1, 1)
+                if child.kind == "cell"
+                and _criteria_range_position(name, index)
+                and not isinstance(value, (_Range, ArrayValue))
+                else value
+                for index, (child, value) in enumerate(zip(node.children, args))
             )
         return _function(name, args, budget)
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")

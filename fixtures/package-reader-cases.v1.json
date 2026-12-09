@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "description": "Malformed and boundary XLSX packages that the Python reader (workbook_forge.xlsx.import_xlsx) and the Rust reader (workbook_forge::xlsx::import_xlsx_bytes) must read the same way. python/tests/test_package_reader_cases.py and rust/tests/package_reader_cases.rs build each package from `parts` and compare the result with `expected`. Expected results follow ECMA-376 or Microsoft documentation where the note cites one, and are otherwise a Workbook Forge profile; none was observed in Excel or taken from an engine.",
+  "placeholders": {
+    "{sheet_name}": "the case's sheet_name, already XML-escaped",
+    "{styles}": "the case's styles: the children of styleSheet",
+    "{worksheet}": "the case's worksheet: the children of worksheet"
+  },
+  "expected_shapes": {
+    "cells": "address -> value in the first sheet's snapshot; null is a blank or absent cell",
+    "refusal": "the refusal code of the import error"
+  },
+  "defaults": {
+    "sheet_name": "Sheet1",
+    "styles": "<fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+    "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>"
+  },
+  "parts": {
+    "[Content_Types].xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>",
+    "_rels/.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
+    "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"{sheet_name}\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+    "xl/_rels/workbook.xml.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>",
+    "xl/sharedStrings.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"1\" uniqueCount=\"1\"><si><t>a</t></si></sst>",
+    "xl/styles.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{styles}</styleSheet>",
+    "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{worksheet}</worksheet>"
+  },
+  "cases": [
+    {
+      "id": "cell-type-unknown-x",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 ST_CellType lists b, d, e, inlineStr, n, s and str; any other t has no defined reading, so the package is refused instead of the value being read as text (Python before) or dropped (Rust before)."
+    },
+    {
+      "id": "cell-type-wrong-case",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"N\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 ST_CellType lists b, d, e, inlineStr, n, s and str; any other t has no defined reading, so the package is refused instead of the value being read as text (Python before) or dropped (Rust before)."
+    },
+    {
+      "id": "cell-type-empty",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 ST_CellType lists b, d, e, inlineStr, n, s and str; any other t has no defined reading, so the package is refused instead of the value being read as text (Python before) or dropped (Rust before)."
+    },
+    {
+      "id": "cell-type-number-named",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"n\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "ECMA-376: n is the number type and the default when t is absent."
+    },
+    {
+      "id": "cell-type-date-text",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"d\"><v>2020-01-02</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": "2020-01-02"
+        }
+      },
+      "note": "Workbook Forge profile: an ISO 8601 date cell (t=\"d\") is carried as its stored text; neither reader converts it to a serial."
+    },
+    {
+      "id": "cell-type-date-escape-decoded",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"d\"><v>a_x0041_</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": "aA"
+        }
+      },
+      "note": "Workbook Forge profile: the stored text of a t=\"d\" cell has its _xHHHH_ escapes decoded, as a t=\"str\" cell's has. Python left them undecoded before."
+    },
+    {
+      "id": "shared-string-index-plain",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": "a"
+        }
+      },
+      "note": "ECMA-376: the value of a t=\"s\" cell is a zero-based index into the shared string table."
+    },
+    {
+      "id": "shared-string-index-leading-zero",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>00</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": "a"
+        }
+      },
+      "note": "Leading zeros are digits and both readers accept them."
+    },
+    {
+      "id": "shared-string-index-leading-plus",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>+0</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "An index is an unsigned integer written in ASCII digits (xsd:unsignedInt as Excel writes it). A leading plus sign is refused; Rust's integer parser read it before."
+    },
+    {
+      "id": "shared-string-index-out-of-range",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>5</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "The fixture's shared string table holds one string, so index 5 names nothing."
+    },
+    {
+      "id": "row-number-leading-plus",
+      "worksheet": "<sheetData><row r=\"+1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "An index is an unsigned integer written in ASCII digits (xsd:unsignedInt as Excel writes it). A leading plus sign is refused; Rust's integer parser read it before."
+    },
+    {
+      "id": "row-number-leading-zero",
+      "worksheet": "<sheetData><row r=\"01\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "Leading zeros are digits and both readers accept them."
+    },
+    {
+      "id": "boolean-cell-one",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"b\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": true
+        }
+      },
+      "note": "ECMA-376: a Boolean cell stores 1 or 0."
+    },
+    {
+      "id": "boolean-cell-word",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" t=\"b\"><v>true</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "Workbook Forge profile: a Boolean cell value other than 1 or 0 is refused in both readers."
+    },
+    {
+      "id": "number-leading-plus",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\"><v>+5</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 5
+        }
+      },
+      "note": "xsd:double allows a sign on a stored number; both readers accept it. Only indexes refuse a plus sign."
+    },
+    {
+      "id": "number-with-underscore",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\"><v>1_000</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "1_000 is not an xsd:double."
+    },
+    {
+      "id": "style-plain",
+      "styles": "<fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "A minimal style table both readers accept."
+    },
+    {
+      "id": "style-numfmt-id-leading-plus",
+      "styles": "<numFmts count=\"1\"><numFmt numFmtId=\"+164\" formatCode=\"0.0\"/></numFmts><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "An index is an unsigned integer written in ASCII digits (xsd:unsignedInt as Excel writes it). A leading plus sign is refused; Rust's integer parser read it before."
+    },
+    {
+      "id": "style-numfmt-id-beyond-64-bits",
+      "styles": "<numFmts count=\"1\"><numFmt numFmtId=\"99999999999999999999999\" formatCode=\"0.0\"/></numFmts><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "Workbook Forge profile: an index beyond the unsigned 64-bit range is refused. Python accepted any length of digits before."
+    },
+    {
+      "id": "style-numfmt-without-format-code",
+      "styles": "<numFmts count=\"1\"><numFmt numFmtId=\"164\"/></numFmts><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 CT_NumFmt requires formatCode. Python read the missing code as General before."
+    },
+    {
+      "id": "style-numfmt-complete",
+      "styles": "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.0\"/></numFmts><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "A custom number format with both required attributes."
+    },
+    {
+      "id": "style-bold-true",
+      "styles": "<fonts count=\"1\"><font><b val=\"true\"/></font></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "xsd:boolean is true, false, 1 or 0."
+    },
+    {
+      "id": "style-bold-zero",
+      "styles": "<fonts count=\"1\"><font><b val=\"0\"/></font></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "xsd:boolean is true, false, 1 or 0."
+    },
+    {
+      "id": "style-bold-upper-case",
+      "styles": "<fonts count=\"1\"><font><b val=\"TRUE\"/></font></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "xsd:boolean is true, false, 1 or 0. Python read any other spelling as bold before; Rust refused it."
+    },
+    {
+      "id": "style-bold-other-text",
+      "styles": "<fonts count=\"1\"><font><b val=\"x\"/></font></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\"/></cellXfs>",
+      "worksheet": "<sheetData><row r=\"1\"><c r=\"A1\" s=\"0\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "xsd:boolean is true, false, 1 or 0. Python read any other spelling as bold before; Rust refused it."
+    },
+    {
+      "id": "column-width-plain",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"10\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "A column record both readers accept."
+    },
+    {
+      "id": "column-width-exponent",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"1e1\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "1e1 is an xsd:double."
+    },
+    {
+      "id": "column-width-underscore",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"1_0\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "A column width is an xsd:double, the same shape as a stored cell number. Python's float() also read this spelling; Rust refused it."
+    },
+    {
+      "id": "column-width-padded",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\" 10 \"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "A column width is an xsd:double, the same shape as a stored cell number. Python's float() also read this spelling; Rust refused it."
+    },
+    {
+      "id": "column-width-nan",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"nan\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "Workbook Forge profile: a width that is not a finite number is package_damaged in both readers. Python gave unsupported_package before."
+    },
+    {
+      "id": "column-width-inf",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"inf\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "Workbook Forge profile: a width that is not a finite number is package_damaged in both readers. Python gave unsupported_package before."
+    },
+    {
+      "id": "column-width-beyond-binary64",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"1e400\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "Workbook Forge profile: a width outside the binary64 range is package_damaged, as a stored cell number is."
+    },
+    {
+      "id": "column-width-above-255",
+      "worksheet": "<cols><col min=\"1\" max=\"1\" width=\"300\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "unsupported_package"
+      },
+      "note": "Excel's documented column width limit is 255 characters; a well-formed width above it is outside the supported profile."
+    },
+    {
+      "id": "column-min-not-a-number",
+      "worksheet": "<cols><col min=\"x\" max=\"1\" width=\"10\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 CT_Col requires min and max as unsigned integers. Python skipped the record before; Rust refused it."
+    },
+    {
+      "id": "column-min-absent",
+      "worksheet": "<cols><col max=\"1\" width=\"10\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "ECMA-376 CT_Col requires min and max as unsigned integers. Python skipped the record before; Rust refused it."
+    },
+    {
+      "id": "column-min-leading-plus",
+      "worksheet": "<cols><col min=\"+1\" max=\"1\" width=\"10\"/></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>",
+      "expected": {
+        "refusal": "package_damaged"
+      },
+      "note": "An index is an unsigned integer written in ASCII digits (xsd:unsignedInt as Excel writes it). A leading plus sign is refused; Rust's integer parser read it before."
+    },
+    {
+      "id": "sheet-name-31-characters",
+      "sheet_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-empty",
+      "sheet_name": "",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-32-characters",
+      "sheet_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-bracket",
+      "sheet_name": "a[b",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-colon",
+      "sheet_name": "a:b",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-slash",
+      "sheet_name": "a/b",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-leading-apostrophe",
+      "sheet_name": "&apos;a",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-trailing-apostrophe",
+      "sheet_name": "a&apos;",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Microsoft (Rename a worksheet): a name cannot be blank, hold more than 31 characters, contain / \\ ? * : [ ] or begin or end with an apostrophe. Both readers give the code the engines give a model with such a sheet."
+    },
+    {
+      "id": "sheet-name-15-astral-plus-one",
+      "sheet_name": "&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;a",
+      "expected": {
+        "cells": {
+          "A1": 1
+        }
+      },
+      "note": "Workbook Forge profile: the 31-character limit is counted in UTF-16 code units, so 15 astral characters and one letter are exactly 31."
+    },
+    {
+      "id": "sheet-name-16-astral",
+      "sheet_name": "&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;&#x1F600;",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Workbook Forge profile: the 31-character limit is counted in UTF-16 code units, so 16 astral characters are 32. Python counted code points before and passed the name on to the engine."
+    },
+    {
+      "id": "sheet-name-tab-character",
+      "sheet_name": "a&#9;b",
+      "expected": {
+        "refusal": "invalid_sheet"
+      },
+      "note": "Workbook Forge profile: a control character in a worksheet name is refused, as the engines refuse it in a model."
+    }
+  ]
+}

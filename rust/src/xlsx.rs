@@ -523,7 +523,12 @@ fn number(text: &str) -> Result<f64> {
     }
     Ok(value)
 }
+/// An index or count as OOXML writes one: ASCII digits only. `usize`'s own
+/// parser also reads a leading `+`, which the Python reader refuses.
 fn integer(text: &str) -> Result<usize> {
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(err("invalid integer metadata"));
+    }
     text.parse().map_err(|_| err("invalid integer metadata"))
 }
 fn boolean(text: &str) -> Result<bool> {
@@ -704,7 +709,9 @@ pub(crate) fn stored_value(xml: &Xml, node: &Node, strings: &[String]) -> Result
             Some("") | None => CellValue::Blank,
             Some(v) => CellValue::Number(number(v)?),
         }),
-        _ => Ok(CellValue::Blank),
+        // ST_CellType has no other member. Reading the cell as blank would
+        // drop its value without a refusal.
+        _ => Err(err("invalid cell type")),
     }
 }
 fn parse_styles(package: &Package, types: &BTreeMap<String, String>) -> Result<Vec<Style>> {

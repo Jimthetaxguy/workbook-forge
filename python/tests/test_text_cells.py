@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from workbook_forge.workbook import WorkbookError
 from workbook_forge.xlsx import export_xlsx, import_xlsx
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,10 +86,11 @@ def test_inserted_cells_inherit_text_rows_and_columns(tmp_path):
     assert again.to_dict()["sheets"][0]["cells"]["A4"]["value"] == "19"
 
 
-def test_a_styled_column_with_a_bad_span_is_skipped(tmp_path):
-    """A styled <col> with a missing or non-numeric min/max is skipped.
+def test_a_styled_column_with_a_bad_span_is_refused(tmp_path):
+    """A <col> with a missing or non-numeric min/max is package_damaged.
 
-    The well-formed ranges in the same sheet still apply.
+    The Python reader skipped such a record while the Rust reader refused the
+    package; fixtures/package-reader-cases.v1.json holds both to the refusal.
     """
     source = CORPUS / "hb_text_columns.xlsx"
     damaged = tmp_path / "missing-min.xlsx"
@@ -105,8 +107,6 @@ def test_a_styled_column_with_a_bad_span_is_skipped(tmp_path):
                     1,
                 )
             out.writestr(name, payload)
-    model = import_xlsx(damaged)
-    assert model.inspect()["xlsx"]["text_layouts"] == {
-        "Codes": {"text_columns": [[1, 1]], "text_rows": [5], "general_rows": [6]}
-    }
-    assert model.to_dict()["sheets"][0]["column_widths"] == {"A": 12.0, "C": 10.0, "D": 10.0}
+    with pytest.raises(WorkbookError) as caught:
+        import_xlsx(damaged)
+    assert caught.value.code == "package_damaged"
