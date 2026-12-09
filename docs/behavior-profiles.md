@@ -46,6 +46,17 @@ numeric text and coerces to `#VALUE!` like any other non-numeric text. Microsoft
 documents 9.99999999999999E+307 as the largest allowed number but not the exact
 error for an overflowing operator; the `#NUM!` choice is a Workbook Forge profile.
 
+Each operator rounds its operands and its result to binary64, the format behind
+the 15-digit precision in
+[Microsoft's specifications and limits](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits),
+so `=2^53+1-2^53` and `=10^20+1-10^20` are 0 and `=2^1024-2^1024` is `#NUM!`:
+`2^53+1` and `10^20+1` are not representable
+and round back to `2^53` and `10^20`. An integer literal beyond 2^53 is read as
+its nearest binary64 value. The only exception is the exact-integer profile for
+literal arguments of `GCD`, `LCM`, `FACT`, `FACTDOUBLE`, `COMBIN`, `COMBINA`,
+`PERMUT` and `PERMUTATIONA` described in their semantic specs, where
+`=COMBIN(2^1024/2^1024,1)` is 1.
+
 A function that reads one value per argument, such as `ABS`, `NOT`, `ROUND`,
 `ROUNDUP`, `ROUNDDOWN`, `INT`, `MOD`, `QUOTIENT`, `LEFT`, `RIGHT`, `MID`, `LEN`,
 `UPPER`, `LOWER`, `TRIM`, `SUBSTITUTE`, `FIND`, `SEARCH`, `DATE`, `MONTH`, `DAY`,
@@ -60,6 +71,15 @@ the formula's row or column; this evaluator does neither, and the order is a
 Workbook Forge profile that has not been checked in Excel. `COUNTA` counts an
 error argument whether it is typed, read from a cell or computed, so
 `=COUNTA(1/0,SQRT(-1),1)` is 3.
+
+A character count, position or occurrence argument (`LEFT`, `RIGHT`, `MID`,
+`SUBSTITUTE`, `FIND`, `SEARCH`, the column of `VLOOKUP` and the area of
+`INDEX`) that holds a whole number is that number however it was produced, so
+`=LEFT(A1,8/2)` is `=LEFT(A1,4)` and `=MID(A1,14/2,SUM(10,10))` is
+`=MID(A1,7,20)`. A fractional one differs between the engines: the Python
+engine returns `#VALUE!` for each, and the Rust engine truncates it in `LEFT`,
+`RIGHT`, `MID` and `VLOOKUP` and returns `#VALUE!` in the others. Microsoft does
+not say what a fractional value does there, and Excel has not been checked.
 
 Known OOXML compatibility prefixes are normalized for function dispatch and
 support lookup while imported formula text remains intact. A catalog entry or
@@ -145,6 +165,13 @@ Python and Rust implement the rule separately, Python with decimal arithmetic an
 `MOD` still works on the stored value: `MOD(19.99*100,1)` is 0.9999999999997726 while `INT(19.99*100)` is 1999. `DB` rounds its rate to three places by the same rule, but it computes the rate with logarithms, and that noise can exceed two values when the rate falls on a half.
 
 ### Dates and times
+
+`DATE` truncates a fractional year, month or day toward zero before it
+normalizes them, so `DATE(2008,1.9,2.7)` is `DATE(2008,1,2)` and
+`DATE(2008,14,-0.5)` is `DATE(2008,14,0)`, January 31, 2009. ECMA-376 Part 1
+section 18.17.7.74 says each argument is "truncated to integer", and
+Microsoft's implementer notes for that section ([MS-OI29500](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/4bbbb410-cf9c-45ec-b96d-8aa62d0d8cfa))
+list no Office exception to it. Excel has not been checked directly.
 
 `MONTH`, `DAY`, and `YEAR` read the integer date portion of numeric serials; `DAYS` subtracts numeric serials, preserving time fractions; `EDATE` clamps to the target month; and `EOMONTH` returns the target month's last day. Serial 0 is an engine profile, not an Excel observation. Both engines return `MONTH(0)` as 1, `DAY(0)` as 0, and `YEAR(0)` as 1900 before the EDATE and EOMONTH conversion. `HOUR`, `MINUTE`, and `SECOND` extract whole-second components from date/time serials; the 1900 serial ceiling and negative/non-finite error behavior are unverified evaluator boundaries. `TIME` normalizes components and returns a fraction of a day. The extractor's half-ULP precision correction and `TIME` fractional-component truncation are evaluator profile rules that need Excel spot-checks. `WEEKDAY` supports return types 1, 2, 3, and 11–17; `WEEKNUM` supports System 1 selectors 1, 2, and 11–17 plus ISO selector 21; and `ISOWEEKNUM` uses ISO week-year rules. These functions floor time fractions. Fractional selector truncation and exact results around the fictional serial 60 remain unverified evaluator-profile choices. Human-readable time strings such as `6:45 PM` are documented by Microsoft for the extractors but are not parsed here; numeric text follows the shared number coercion. `EDATE` and `EOMONTH` truncate fractional month offsets toward zero. Their date semantics use the 1900 system, preserve serial 60, and do not model workbook-specific 1904 settings or locale-sensitive text dates. `EDATE` and `EOMONTH` return whole-day serials and discard start-date time fractions as profile behavior that still needs an Excel spot-check. Both refuse a result before 1899-12-31 (serial 0) with `#NUM!`, which Microsoft documents for a result outside the supported range; `EOMONTH(1,-1)` is the lowest result, 0, and `EDATE(1,-1)` is `#NUM!` in both engines. DATEDIF, DATEVALUE and TIMEVALUE are specified in [date and text functions](date-text-functions.md), and NOW, TODAY, RAND, RANDBETWEEN and RANDARRAY in [volatile functions](volatile-functions.md).
 

@@ -4914,6 +4914,7 @@
       },
       "semantics": {
         "year_rules": "0 through 1899 are offset by 1900; 1900 through 9999 are used directly; other years return #NUM!",
+        "fractional_arguments": "year, month and day are truncated toward zero, as ECMA-376 Part 1 section 18.17.7.74 specifies; MS-OI29500 lists no Office exception to that rule",
         "normalization": "month and day offsets normalize from the first day of the specified month",
         "date_system": "assumes the 1900 date system; the workbook-specific 1904 date system is not modeled",
         "serial_60": "preserves Excel compatibility serial 60 as the fictitious 1900-02-29",

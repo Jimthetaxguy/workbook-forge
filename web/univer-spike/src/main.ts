@@ -408,6 +408,69 @@ async function boot() {
 
   $('undo').onclick = () => adapter.undo();
   $('redo').onclick = () => adapter.redo();
+
+  /** Save Forge's bytes for the current version. False when nothing was saved. */
+  const download = async () => {
+    try {
+      const exported = adapter.revision;
+      const bytes = await adapter.exportXlsx();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      link.download = /\.xlsx$/i.test(source.name) ? source.name : 'workbook.xlsx';
+      link.click();
+      URL.revokeObjectURL(link.href);
+      keptRevision = exported;
+      showStatus();
+      return true;
+    } catch (error) {
+      showNotice(`Could not download: ${reason(error)}`);
+      return false;
+    }
+  };
+  $('export').onclick = () => void download();
+
+  // New workbook, Open and a drop replace the only copy of a version that has
+  // not been downloaded, so they ask first. A modal <dialog> keeps the
+  // keyboard inside it, Escape cancels, and the focus goes back to where it
+  // was when it closes.
+  const replaceDialog = $<HTMLDialogElement>('replace-dialog');
+  type ReplaceChoice = 'download' | 'discard' | 'cancel';
+  // The buttons and Escape answer at once. The dialog's `close` event comes a
+  // task later, and one left over from the previous answer can arrive after
+  // the next question is open, so it only counts while the dialog is closed.
+  let answer: ((choice: ReplaceChoice) => void) | null = null;
+  const answerReplace = (choice: ReplaceChoice) => {
+    const resolve = answer;
+    answer = null;
+    if (replaceDialog.open) replaceDialog.close();
+    resolve?.(choice);
+  };
+  $('replace-download').onclick = () => answerReplace('download');
+  $('replace-discard').onclick = () => answerReplace('discard');
+  $('replace-cancel').onclick = () => answerReplace('cancel');
+  replaceDialog.addEventListener('cancel', () => answerReplace('cancel'));
+  replaceDialog.addEventListener('close', () => {
+    if (!replaceDialog.open) answerReplace('cancel');
+  });
+  const askReplace = (action: string) =>
+    new Promise<ReplaceChoice>((resolve) => {
+      $('replace-text').textContent =
+        `Version ${adapter.revision} of ${source.name} has not been downloaded, and this page stores nothing. ${action} replaces it. ` +
+        'Download a copy first, or discard the changes?';
+      answer = resolve;
+      replaceDialog.showModal();
+      $('replace-download').focus();
+    });
+  /** Whether the current workbook may be replaced: nothing to lose, or the person chose. */
+  const mayReplace = async (action: string) => {
+    // A change still on its way to Forge has not moved the version yet.
+    await adapter.idle();
+    if (!unsaved()) return true;
+    const choice = await askReplace(action);
+    if (choice === 'download') return download();
+    return choice === 'discard';
+  };
+
   /** Replace the workbook, keeping the current one on screen when that fails. */
   const replace = async (next: { name: string; kind: string }, load: () => Promise<void>, failure: string) => {
     try {
@@ -425,17 +488,23 @@ async function boot() {
       showNotice(`${failure}: ${reason(error)}`);
     }
   };
-  $('new').onclick = () => replace({ name: 'New workbook', kind: 'new blank workbook' }, () => adapter.newWorkbook('Sheet1'), 'Could not create workbook');
+  $('new').onclick = async () => {
+    if (!(await mayReplace('Starting a new workbook'))) return;
+    await replace({ name: 'New workbook', kind: 'new blank workbook' }, () => adapter.newWorkbook('Sheet1'), 'Could not create workbook');
+  };
   const openFile = async (file: File) => {
+    if (!(await mayReplace(`Opening ${file.name}`))) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
     await replace({ name: file.name, kind: 'opened from this device (.xlsx)' }, () => adapter.open(bytes, file.name), `Could not open ${file.name}`);
   };
   $('file').onchange = async (event) => {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    // Cleared before anything is awaited, so choosing the same file again
+    // (after Cancel, or after a failed open) is a change.
+    input.value = '';
     if (!file) return;
     await openFile(file);
-    input.value = '';
   };
 
   // Dragging a file anywhere onto the page opens it, like Open .xlsx. The
@@ -466,6 +535,7 @@ async function boot() {
     event.stopPropagation();
     dragDepth = 0;
     dropTarget.hidden = true;
+    if (replaceDialog.open) return;
     const files = [...(event.dataTransfer?.files ?? [])];
     const file = files[0];
     if (!file) return;
@@ -473,21 +543,6 @@ async function boot() {
     else if (!/\.xlsx$/i.test(file.name)) showNotice(`Could not open ${file.name}: only .xlsx workbooks can be opened here.`);
     else void openFile(file);
   }, true);
-  $('export').onclick = async () => {
-    try {
-      const exported = adapter.revision;
-      const bytes = await adapter.exportXlsx();
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      link.download = /\.xlsx$/i.test(source.name) ? source.name : 'workbook.xlsx';
-      link.click();
-      URL.revokeObjectURL(link.href);
-      keptRevision = exported;
-      showStatus();
-    } catch (error) {
-      showNotice(`Could not download: ${reason(error)}`);
-    }
-  };
   return { adapter, host, client, fixture, mode, startForgeWorker, touch };
 }
 

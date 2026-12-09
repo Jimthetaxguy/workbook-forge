@@ -29,6 +29,7 @@ from . import (
 )
 from .catalog import _catalog_file
 from .expressions import analyze_formula as _analyze_formula, copy_formula
+from .suggest import unknown_name_hint
 from .volatile import VOLATILE_FUNCTIONS, CalcContext, check_offset
 
 MAX_REQUEST_BYTES = 128 * 1024 * 1024
@@ -168,11 +169,16 @@ def _canonical(address: Any) -> str:
     return _address(*_coordinates(address))
 
 
-def _resolve(model: dict, sheet: str, address: str) -> str:
+def _resolve(model: dict, sheet: str, address: str, *, hint: bool = True) -> str:
+    """``hint=False`` for a formula's reference. Its diagnostic is joined into
+    the export refusal, whose code is read from the message text."""
     folded = _string(sheet, "sheet").translate(_ASCII_LOWER)
     actual = next((item["name"] for item in model["sheets"] if item["name"].translate(_ASCII_LOWER) == folded), None)
     if actual is None:
-        _fail("invalid_reference", f"unknown worksheet {sheet}")
+        message = f"unknown worksheet {sheet}"
+        if hint:
+            message += unknown_name_hint(sheet, [item["name"] for item in model["sheets"]], "worksheets")
+        _fail("invalid_reference", message)
     return f"{actual}!{_canonical(address)}"
 
 
@@ -320,7 +326,7 @@ def _input_edits(model: dict, values: dict) -> list[dict]:
     _object(values)
     for name in values:
         if name not in model["inputs"]:
-            _fail("unknown_input", f"unknown input {name}")
+            _fail("unknown_input", f"unknown input {name}" + unknown_name_hint(name, model["inputs"], "inputs"))
     populated, edits = _cells(model), []
     for name, binding in model["inputs"].items():
         target = _resolve(model, binding["sheet"], binding["address"])
@@ -411,7 +417,7 @@ class _Graph:
                         # which output happens to be requested on this run.
                         raise _GlobalGraphLimit("resource_limit", "expanded workbook references exceed 100000 cells")
                     sheet = start.get("sheet") or current.rsplit("!", 1)[0]
-                    canonical_sheet = _resolve(model, sheet, "A1").rsplit("!", 1)[0]
+                    canonical_sheet = _resolve(model, sheet, "A1", hint=False).rsplit("!", 1)[0]
                     dependencies.update(f"{canonical_sheet}!{_address(row, col)}" for row in range(first_row, last_row + 1) for col in range(first_col, last_col + 1))
             except _GlobalGraphLimit:
                 raise

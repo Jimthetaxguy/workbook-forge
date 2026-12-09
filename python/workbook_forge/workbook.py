@@ -29,6 +29,7 @@ from xml.sax.saxutils import quoteattr
 
 from . import ArrayValue, ErrorValue, analyze_formula, evaluate_result
 from .catalog import _catalog_file, function_status
+from .suggest import unknown_name_hint
 from .xml_patterns import (
     XMLLimitError,
     XMLPatternError,
@@ -944,7 +945,7 @@ class Workbook:
                 raise TypeError("targets must be A1 strings or (sheet, address) pairs")
             canonical = sheet_by_fold.get(sheet.casefold())
             if canonical is None:
-                raise KeyError(f"unknown worksheet: {sheet}")
+                raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
             return canonical, _normal_address(address)
 
         formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]] = {}
@@ -1095,8 +1096,11 @@ class Workbook:
                 referenced_sheet = reference.sheet or sheet
                 canonical = sheet_by_fold.get(referenced_sheet.casefold())
                 if canonical is None:
+                    message = f"formula references unknown worksheet {referenced_sheet!r} at {sheet}!{address}"
+                    # The hint names other sheets; the code is read from the message without it.
                     raise UnsupportedWorkbook(
-                        f"formula references unknown worksheet {referenced_sheet!r} at {sheet}!{address}"
+                        message + unknown_name_hint(referenced_sheet, self.sheet_names, "worksheets"),
+                        code=UnsupportedWorkbook(message).code,
                     )
                 first_column, first_row = _cell_position(reference.start)
                 last_column, last_row = (
@@ -1303,7 +1307,7 @@ class Workbook:
     def _formula_cache_cell(self, sheet: str, address: str) -> ET.Element:
         """Load and validate an existing formula cell for staged cache writes."""
         if sheet not in self._sheet_parts:
-            raise KeyError(f"unknown worksheet: {sheet}")
+            raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
         address = _normal_address(address)
         part = self._sheet_parts[sheet]
         root = self._changed_sheets.get(part)
@@ -1702,7 +1706,7 @@ class Workbook:
 
     def get(self, sheet: str, address: str) -> Cell:
         if sheet not in self._cells:
-            raise KeyError(f"unknown worksheet: {sheet}")
+            raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
         element = self._cells[sheet].get(_normal_address(address))
         if element is None:
             return Cell()
@@ -1921,7 +1925,7 @@ class Workbook:
 
     def _writable_cell(self, sheet: str, address: str) -> ET.Element:
         if sheet not in self._sheet_parts:
-            raise KeyError(f"unknown worksheet: {sheet}")
+            raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
         address = _normal_address(address)
         part = self._sheet_parts[sheet]
         root = self._changed_sheets.get(part)

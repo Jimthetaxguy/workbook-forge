@@ -869,6 +869,7 @@ test('unsaved changes: the status line marks them, leaving the page asks first, 
   await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 2 · Not downloaded');
 
   await page.locator('#new').click();
+  await page.locator('#replace-discard').click();
   await expect(status).toHaveText('New workbook · All changes calculated · Version 0');
   expect(await leaving(), 'leaving a new blank workbook').toBe(false);
 
@@ -883,6 +884,107 @@ test('unsaved changes: the status line marks them, leaving the page asks first, 
   }));
   await page.close({ runBeforeUnload: true });
   expect(await prompt).toBe('beforeunload');
+});
+
+// New workbook, Open and a drop would throw away the only copy of a version
+// that has not been downloaded, so they ask first in a modal dialog.
+test('replacing a workbook with a change not downloaded asks first: Cancel and Escape keep it, Discard replaces it, Download first saves and then replaces', async ({ page }) => {
+  const errors = await boot(page, 'not-execute');
+  const status = page.locator('#status');
+  const dialog = page.getByRole('dialog', { name: 'Changes not downloaded' });
+  const a1 = () => page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.cell('Sheet1', 'A1').raw));
+  const STYLES = '../../fixtures/corpus/op_styles_number_formats.xlsx';
+
+  // Nothing changed: New replaces at once.
+  await page.locator('#new').click();
+  await expect(status).toHaveText('New workbook · All changes calculated · Version 0');
+  await expect(dialog).toBeHidden();
+  await page.waitForFunction(() => (window as any).__spike.then((s: any) => s.adapter.docUnitIds().length === 2), null, { timeout: 15_000 });
+  await page.waitForTimeout(400);
+  await typeInto(page, 'A1', '5');
+  const changed = 'New workbook · All changes calculated · Version 1 · Not downloaded';
+  await expect(status).toHaveText(changed);
+
+  // New asks. The focus starts on Download first; the keyboard stays in the
+  // dialog, so typed characters do not reach the grid. Escape keeps the workbook.
+  await page.locator('#new').click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('open', '');
+  await expect(page.locator('#replace-text')).toHaveText(
+    'Version 1 of New workbook has not been downloaded, and this page stores nothing. Starting a new workbook replaces it. Download a copy first, or discard the changes?',
+  );
+  await expect(page.locator('#replace-download')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#replace-discard')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#replace-cancel')).toBeFocused();
+  await page.keyboard.type('9');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#new')).toBeFocused();
+  await settle(page);
+  await expect(status).toHaveText(changed);
+  expect(await a1()).toBe(5);
+
+  // Open asks too, naming the file; Cancel keeps the workbook and the same
+  // file can be chosen again.
+  await page.locator('#file').setInputFiles(STYLES);
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#replace-text')).toContainText('Opening op_styles_number_formats.xlsx replaces it.');
+  await page.locator('#replace-cancel').click();
+  await expect(dialog).toBeHidden();
+  await expect(status).toHaveText(changed);
+  expect(await a1()).toBe(5);
+
+  // Cancel and then New in one go: the dialog's close event from the Cancel
+  // arrives after the next question is open, and must not answer it.
+  await page.locator('#file').setInputFiles(STYLES);
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    document.getElementById('replace-cancel')!.click();
+    document.getElementById('new')!.click();
+  });
+  await expect(page.locator('#replace-text')).toContainText('Starting a new workbook replaces it.');
+  await page.waitForTimeout(300);
+  await expect(dialog).toBeVisible();
+  await page.locator('#replace-discard').click();
+  await expect(status).toHaveText('New workbook · All changes calculated · Version 0');
+  await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Sheet1', address: 'A1', value: 5 }], 'confirm')));
+  await expect(status).toHaveText(changed);
+
+  // Discard changes opens the file.
+  await page.locator('#file').setInputFiles(STYLES);
+  await expect(dialog).toBeVisible();
+  await page.locator('#replace-discard').click();
+  await expect(status, errors.join('\n')).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 0');
+
+  // A drop asks as well. Download first saves the current version under its
+  // own name, then opens the dropped file.
+  await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Formats', address: 'C1', value: 7 }], 'confirm')));
+  await expect(status).toHaveText('op_styles_number_formats.xlsx · All changes calculated · Version 1 · Not downloaded');
+  const transfer = await page.evaluateHandle((base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'univer-spike-chain.xlsx'));
+    return data;
+  }, readFileSync('../../fixtures/univer-spike-chain.xlsx').toString('base64'));
+  await page.dispatchEvent('#app', 'drop', { dataTransfer: transfer });
+  await expect(page.locator('#replace-text')).toContainText('Version 1 of op_styles_number_formats.xlsx has not been downloaded');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#replace-download').click()]);
+  expect(download.suggestedFilename()).toBe('op_styles_number_formats.xlsx');
+  // The saved copy is the version with the typed 7, read back in a fresh worker.
+  const saved = readFileSync(await download.path()).toString('base64');
+  const reopened = await page.evaluate(async (base64) => {
+    const s = await (window as any).__spike;
+    const { client, worker } = s.startForgeWorker();
+    await client.open(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+    const snapshot = await client.snapshot();
+    worker.terminate();
+    return snapshot.value.sheets[0].cells.C1?.value;
+  }, saved);
+  expect(reopened).toBe(7);
+  await expect(status).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 0');
+  expect(await a1()).toBe(10);
 });
 
 // Formula issues lists Forge's calculation diagnostics, e.g. an XLOOKUP mode
@@ -1035,6 +1137,7 @@ test('display: a workbook that uses the 1904 date system shows its dates counted
   expect(await dates('Log')).toEqual({ sheet: 'Log', shown: ['2011-07-05', '3', ''], forge: [39267, 3, null], divergence: [] });
 
   await page.locator('#file').setInputFiles('../../fixtures/corpus/xw_1904_dates.xlsx');
+  await page.locator('#replace-discard').click();
   await expect(page.locator('#status')).toHaveText('xw_1904_dates.xlsx · All changes calculated · Version 0');
   expect(await dates('Calendar')).toEqual({ sheet: 'Calendar', shown: ['2022-05-17', '10', ''], forge: [43236, 10, null], divergence: [] });
 
@@ -1069,6 +1172,7 @@ test('status bar: a selection shows Average, Count and Sum, and follows edits an
   await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.edit([{ sheet: 'Sheet1', address: 'A1', value: 20 }], 'totals')));
   await expect(stats).toHaveText('Average 35Count 3Sum 105');
   await page.locator('#new').click();
+  await page.locator('#replace-discard').click();
   await expect(page.locator('#status')).toHaveText('New workbook · All changes calculated · Version 0');
   await expect(stats).toHaveText('');
 });
@@ -1164,6 +1268,7 @@ test('keyboard and screen reader: Escape closes the panel and returns focus, err
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: Buffer.from('not an xlsx package'),
   });
+  await page.locator('#replace-discard').click();
   await expect(page.locator('#notices')).toContainText('Could not open invalid.xlsx: open_failed');
   await expect(page.locator('#notices')).not.toContainText('Error:');
   await expect(page.locator('#notices')).toHaveAttribute('aria-live', 'assertive');

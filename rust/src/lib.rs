@@ -2389,11 +2389,9 @@ impl ExactNatural {
         let mut carry = 0_u64;
         let width = self.limbs.len().max(other.limbs.len());
         self.limbs.resize(width, 0);
-        for index in 0..width {
-            let sum = u64::from(self.limbs[index])
-                + u64::from(*other.limbs.get(index).unwrap_or(&0))
-                + carry;
-            self.limbs[index] = sum as u32;
+        for (index, limb) in self.limbs.iter_mut().enumerate() {
+            let sum = u64::from(*limb) + u64::from(*other.limbs.get(index).unwrap_or(&0)) + carry;
+            *limb = sum as u32;
             carry = sum >> 32;
         }
         if carry != 0 {
@@ -7672,6 +7670,31 @@ mod tests {
                 "XLOOKUP/XMATCH currently support exact match_mode=0 only".into(),
             ))
         );
+    }
+    #[test]
+    fn exact_natural_addition_carries_across_limbs_of_either_width() {
+        let limbs = |mut value: u128| {
+            let mut limbs = vec![value as u32];
+            value >>= 32;
+            while value != 0 {
+                limbs.push(value as u32);
+                value >>= 32;
+            }
+            limbs
+        };
+        let max_u64 = u128::from(u64::MAX);
+        let max_u32 = u128::from(u32::MAX);
+        for (left, right) in [
+            (max_u64, 1),
+            (1, max_u64),
+            (max_u32, (1 << 64) + max_u32),
+            ((1 << 96) - 1, (1 << 96) - 1),
+            (0, 0),
+        ] {
+            let mut sum = ExactNatural::from_decimal(&left.to_string()).unwrap();
+            sum.add_assign(&ExactNatural::from_decimal(&right.to_string()).unwrap());
+            assert_eq!(sum.limbs, limbs(left + right), "{left} + {right}");
+        }
     }
     #[test]
     fn parity_oversize_array_is_a_num_error() {
