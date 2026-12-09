@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 import pytest
 
@@ -11,9 +12,20 @@ from workbook_forge.extraction import extract_xlsx, pattern_catalog
 from workbook_forge.workbook import MAIN, REL_DOC, UnsupportedWorkbook, Workbook, WorkbookError, _safe_xml
 
 
+_CELL = re.compile(r"<c\b[^>]*?(?:/>|>.*?</c>)", re.S)
+
+
 def worksheet(cells: str, extra: str = "") -> bytes:
+    """Each cell goes in the row its reference names; the reader refuses a cell outside its row."""
+    rows: dict[int, list[str]] = {}
+    found = _CELL.findall(cells)
+    assert "".join(found) == cells, "worksheet() takes only <c> elements"
+    for cell in found:
+        reference = re.search(r'\br="[A-Z]+([0-9]+)"', cell)
+        rows.setdefault(int(reference.group(1)) if reference else 1, []).append(cell)
+    data = "".join(f'<row r="{row}">{"".join(rows[row])}</row>' for row in sorted(rows))
     return (f'<worksheet xmlns="{MAIN}" xmlns:r="{REL_DOC}">'
-            f'<sheetData><row r="1">{cells}</row></sheetData>{extra}</worksheet>').encode()
+            f"<sheetData>{data}</sheetData>{extra}</worksheet>").encode()
 
 
 def test_namespace_paths_exclude_extension_decoys_and_keep_original_package(tmp_path):
