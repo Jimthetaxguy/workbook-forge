@@ -368,14 +368,53 @@ async function boot() {
     }
   };
   $('new').onclick = () => replace({ name: 'New workbook', kind: 'new blank workbook' }, () => adapter.newWorkbook('Sheet1'), 'Could not create workbook');
+  const openFile = async (file: File) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await replace({ name: file.name, kind: 'opened from this device (.xlsx)' }, () => adapter.open(bytes, file.name), `Could not open ${file.name}`);
+  };
   $('file').onchange = async (event) => {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    await replace({ name: file.name, kind: 'opened from this device (.xlsx)' }, () => adapter.open(bytes, file.name), `Could not open ${file.name}`);
+    await openFile(file);
     input.value = '';
   };
+
+  // Dragging a file anywhere onto the page opens it, like Open .xlsx. The
+  // listeners are on the window in the capture phase so the grid canvas and
+  // its editors never see a dropped file.
+  const dropTarget = $('drop-target');
+  const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    dragDepth += 1;
+    dropTarget.hidden = false;
+  }, true);
+  window.addEventListener('dragover', (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = 'copy';
+  }, true);
+  window.addEventListener('dragleave', (event) => {
+    if (!carriesFiles(event)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropTarget.hidden = true;
+  }, true);
+  window.addEventListener('drop', (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth = 0;
+    dropTarget.hidden = true;
+    const files = [...(event.dataTransfer?.files ?? [])];
+    const file = files[0];
+    if (!file) return;
+    if (files.length > 1) showNotice(`Drop one workbook at a time. ${files.length} files were dropped; nothing was opened.`);
+    else if (!/\.xlsx$/i.test(file.name)) showNotice(`Could not open ${file.name}: only .xlsx workbooks can be opened here.`);
+    else void openFile(file);
+  }, true);
   $('export').onclick = async () => {
     try {
       const bytes = await adapter.exportXlsx();
