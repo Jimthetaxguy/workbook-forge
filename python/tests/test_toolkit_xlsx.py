@@ -12,7 +12,7 @@ import pytest
 from workbook_forge import evaluate
 from workbook_forge.toolkit import NativeUnavailableError, WorkbookModel, operating_scenario
 from workbook_forge.workbook import MAIN, UnsupportedWorkbook, Workbook, WorkbookError
-from workbook_forge.xlsx import export_xlsx, import_xlsx
+from workbook_forge.xlsx import export_snapshot, export_xlsx, import_xlsx
 from test_workbook import make_xlsx, make_table_xlsx, write_parts
 
 @pytest.fixture(autouse=True, params=["python", pytest.param("rust", marks=pytest.mark.skipif(
@@ -298,6 +298,34 @@ def test_imported_1904_policy_blocks_new_and_replacement_formulas_atomically(tmp
     with pytest.raises((UnsupportedWorkbook, WorkbookError)):
         export_xlsx(model, tmp_path / "date1904-wrong-cache.xlsx", report=report)
     assert not (tmp_path / "date1904-wrong-cache.xlsx").exists()
+
+
+def test_1904_formula_at_absent_address_is_refused_on_every_export_path(tmp_path):
+    """Spec 10: snapshot and patch export match Rust patch for 1904 formulas.
+
+    A new formula at an absent address that no bound output reaches has no
+    calculated cache, so the old cache-only guard let Python export it.
+    """
+    source = tmp_path / "date1904-absent.xlsx"
+    parts = make_xlsx(source)
+    parts["xl/workbook.xml"] = parts["xl/workbook.xml"].replace(
+        b"<sheets>", b'<workbookPr date1904="1"/><sheets>'
+    )
+    write_parts(source, parts)
+    imported = import_xlsx(source, outputs={"label": {"sheet": "Sheet1", "address": "A1"}})
+    planted = imported.to_dict()
+    planted["sheets"][0]["cells"]["C9"] = {"formula": "=1+1", "value": None}
+    with pytest.raises(UnsupportedWorkbook, match="1904"):
+        export_snapshot(imported, planted, tmp_path / "snapshot-1904.xlsx")
+    assert not (tmp_path / "snapshot-1904.xlsx").exists()
+    transferred = WorkbookModel(
+        document=planted, backend=imported.backend, _names=imported._names
+    )
+    transferred._source_baseline = imported._source_baseline
+    transferred._feature_guard = imported._feature_guard
+    with pytest.raises(UnsupportedWorkbook, match="1904"):
+        export_xlsx(transferred, tmp_path / "patch-1904.xlsx")
+    assert not (tmp_path / "patch-1904.xlsx").exists()
 
 
 @pytest.mark.parametrize("mutation", ["change", "delete", "add"])
