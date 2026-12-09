@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 from . import ErrorValue
 from .catalog import _catalog_file
 from .expressions import analyze_formula, copy_formula
+from .suggest import unknown_name_hint
 from .workbook import (
     MAIN, PKG_REL, RANGE_RE, REL_DOC, TABLE_CONTENT_TYPE, TABLE_REL,
     UnsupportedWorkbook, Workbook, WorkbookError, _cell_position,
@@ -250,7 +251,7 @@ def extract_xlsx(path: str | Path, *, patterns: list[str] | None = None,
             canonical = next((name for name in workbook.sheet_names
                               if name.translate(_ASCII_LOWER) == sheet.translate(_ASCII_LOWER)), None)
             if canonical is None:
-                raise ValueError(f"unknown worksheet: {sheet}")
+                raise ValueError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, workbook.sheet_names, "worksheets"))
             sheet = canonical
         parts = _part_selections(workbook)
         for part, (kind, owner) in sorted(parts.items()):

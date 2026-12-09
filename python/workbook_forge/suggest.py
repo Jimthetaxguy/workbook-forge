@@ -37,13 +37,22 @@ def closest_name(name: str, candidates: Iterable[str]) -> str | None:
     return folded[match[0]] if match else None
 
 
+def suggestion_hint(name: str, candidates: Iterable[str]) -> str:
+    """`` (did you mean <closest>?)``, or empty text when nothing is close.
+
+    For messages repeated per cell, where a listing of every name would
+    multiply across diagnostics.
+    """
+    suggestion = closest_name(name, candidates)
+    return "" if suggestion is None else f" (did you mean {suggestion}?)"
+
+
 def unknown_name_hint(name: str, candidates: Iterable[str], noun: str) -> str:
     """Text to follow ``unknown <thing> <name>``; ``noun`` is plural, as ``inputs``."""
     names = sorted(set(candidates))
     if not names:
         return f"; no {noun} are declared"
-    suggestion = closest_name(name, names)
-    hint = "" if suggestion is None else f" (did you mean {suggestion}?)"
+    hint = suggestion_hint(name, names)
     listed: list[str] = []
     length = 0
     for candidate in names:

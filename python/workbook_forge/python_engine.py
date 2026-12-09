@@ -169,11 +169,16 @@ def _canonical(address: Any) -> str:
     return _address(*_coordinates(address))
 
 
-def _resolve(model: dict, sheet: str, address: str) -> str:
+def _resolve(model: dict, sheet: str, address: str, *, hint: bool = True) -> str:
+    """``hint=False`` for a formula's reference. Its diagnostic is joined into
+    the export refusal, whose code is read from the message text."""
     folded = _string(sheet, "sheet").translate(_ASCII_LOWER)
     actual = next((item["name"] for item in model["sheets"] if item["name"].translate(_ASCII_LOWER) == folded), None)
     if actual is None:
-        _fail("invalid_reference", f"unknown worksheet {sheet}")
+        message = f"unknown worksheet {sheet}"
+        if hint:
+            message += unknown_name_hint(sheet, [item["name"] for item in model["sheets"]], "worksheets")
+        _fail("invalid_reference", message)
     return f"{actual}!{_canonical(address)}"
 
 
@@ -412,7 +417,7 @@ class _Graph:
                         # which output happens to be requested on this run.
                         raise _GlobalGraphLimit("resource_limit", "expanded workbook references exceed 100000 cells")
                     sheet = start.get("sheet") or current.rsplit("!", 1)[0]
-                    canonical_sheet = _resolve(model, sheet, "A1").rsplit("!", 1)[0]
+                    canonical_sheet = _resolve(model, sheet, "A1", hint=False).rsplit("!", 1)[0]
                     dependencies.update(f"{canonical_sheet}!{_address(row, col)}" for row in range(first_row, last_row + 1) for col in range(first_col, last_col + 1))
             except _GlobalGraphLimit:
                 raise

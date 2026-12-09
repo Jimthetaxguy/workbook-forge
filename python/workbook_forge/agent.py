@@ -94,7 +94,8 @@ def _sheet(snapshot: dict, name: Any) -> dict:
     for sheet in snapshot["sheets"]:
         if sheet["name"].translate(_ASCII_LOWER) == folded:
             return sheet
-    _fail("invalid_reference", f"unknown worksheet {name}")
+    names = [sheet["name"] for sheet in snapshot["sheets"]]
+    _fail("invalid_reference", f"unknown worksheet {name}" + unknown_name_hint(name, names, "worksheets"))
 
 
 def _canonical(address: Any) -> str:
