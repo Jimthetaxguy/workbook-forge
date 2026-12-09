@@ -1004,6 +1004,24 @@ def _check_feature_writes(
             raise UnsupportedWorkbook(refusal[1], code=refusal[0])
 
 
+def _check_1904_formula_changes(original: dict[str, Any], current: dict[str, Any]) -> None:
+    """Refuse new or changed formulas on a 1904 workbook (spec 10).
+
+    Live ``apply`` already blocks these. Snapshot and patch export must too:
+    a formula at an absent address with no calculated cache used to slip
+    through Python's export paths while Rust ``patch`` refused it.
+    """
+    for before, after in zip(original["sheets"], current["sheets"], strict=True):
+        for address, cell in after["cells"].items():
+            formula = cell.get("formula")
+            if formula is None:
+                continue
+            if formula != before["cells"].get(address, {}).get("formula"):
+                raise UnsupportedWorkbook(
+                    "formula edits in imported 1904 date-system workbooks are unsupported"
+                )
+
+
 def _patch_import(
     workbook: Workbook,
     original: dict[str, Any],
@@ -1025,6 +1043,8 @@ def _patch_import(
             "imported workbook structural and column-width edits are unsupported"
         )
     _check_preserved_validation(workbook, current)
+    if workbook._uses_1904_date_system:
+        _check_1904_formula_changes(original, current)
     changes = []
     for before, after in zip(original["sheets"], current["sheets"], strict=True):
         for address, cell in after["cells"].items():
@@ -1102,6 +1122,8 @@ def export_snapshot(imported: WorkbookModel, document: dict[str, Any], output: s
                 raise UnsupportedWorkbook("transferred snapshot cannot add preserved-only guards")
             column, row = _cell_position(address)
             _check_insertion(after["name"], column, row, merged)
+    if imported._source_baseline.uses_1904_date_system:
+        _check_1904_formula_changes(original, current)
     if imported._source_baseline.compatibility_version >= 3:
         # A snapshot is an edit batch by another route: the live-edit refusal
         # of new or changed formulas holds here too, before anything is written.
