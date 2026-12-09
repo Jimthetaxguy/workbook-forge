@@ -196,7 +196,12 @@ async function boot() {
   };
   $('functions-toggle').onclick = (event) => {
     togglePanel('functions', event.currentTarget as HTMLElement);
-    if (panelView === 'functions' && matchMedia('(min-width: 721px)').matches) functionSearch.focus();
+    if (panelView !== 'functions') return;
+    // A key press is a click with detail 0. It puts the caret in the search
+    // box at every width. A tap or a click on a narrow screen leaves the
+    // focus on the button, so a phone keyboard stays closed.
+    const fromKeyboard = event.detail === 0;
+    if (fromKeyboard || matchMedia('(min-width: 721px)').matches) functionSearch.focus();
   };
   $('issues-toggle').onclick = (event) => {
     togglePanel('issues', event.currentTarget as HTMLElement);

@@ -2900,6 +2900,24 @@ test('tablet widths: the status line keeps the file name, version and Not downlo
   await expectWideStatusFits(page, [721, 768, 834, 1024, 1180, 1280], 1024);
 });
 
+test('keyboard: opening Functions at a phone width moves focus to the search box', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto('/?mode=not-execute');
+  await page.evaluate(() => (window as any).__spike.then(() => undefined));
+  await page.locator('#functions-toggle').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#functions')).toBeVisible();
+  await expect(page.locator('#function-search')).toBeFocused();
+  // A click at the same width still leaves the focus on the button.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+  await expect(page.locator('#functions-toggle')).toBeFocused();
+  await page.locator('#functions-toggle').click();
+  await expect(page.locator('#functions')).toBeVisible();
+  await expect(page.locator('#function-search')).not.toBeFocused();
+  await expect(page.locator('#functions-toggle')).toBeFocused();
+});
+
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
@@ -3194,6 +3212,14 @@ test.describe('touch and phone use (emulated touch in headless Chromium; a real 
     await page.setViewportSize({ width: 768, height: 1024 });
     const nameBox = await page.locator('[data-u-comp="defined-name"] input').boundingBox();
     expect(nameBox!.height, 'name box height').toBeGreaterThanOrEqual(44);
+  });
+
+  test('a tap on Functions at a phone width opens the panel without focusing the search box', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await bootTouch(page);
+    await page.locator('#functions-toggle').tap();
+    await expect(page.locator('#functions')).toBeVisible();
+    await expect(page.locator('#function-search')).not.toBeFocused();
   });
 
   test('formula issue rows are at least 44px tall and 8px apart', async ({ page }) => {
