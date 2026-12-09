@@ -142,6 +142,13 @@ svg {
   background: var(--border);
 }
 
+.btn:disabled {
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
 .btn:focus-visible,
 .btn.file:focus-within,
 .search:focus-within,

@@ -987,6 +987,68 @@ test('replacing a workbook with a change not downloaded asks first: Cancel and E
   expect(await a1()).toBe(10);
 });
 
+// Undo and Redo are offered only when Forge has a step to take back or
+// forward. Fixture: A1 = 10 and B1 = A1*2, so B1 is 20, and 40 with A1 = 20.
+test('undo and redo: the buttons are disabled with nothing to take back or forward, follow each step, and a mouse click leaves the keyboard on the grid', async ({ page }) => {
+  await boot(page, 'not-execute');
+  const undo = page.locator('#undo');
+  const redo = page.locator('#redo');
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+  const held = () =>
+    page.evaluate(() => (window as any).__spike.then((s: any) => ['A1', 'A2', 'B1'].map((address) => s.adapter.cell('Sheet1', address).raw)));
+
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await typeInto(page, 'A1', '20');
+  await expect(undo).toBeEnabled();
+  await expect(redo).toBeDisabled();
+  await typeInto(page, 'A2', '5');
+  expect(await held()).toEqual([20, 5, 40]);
+
+  // A mouse click on Undo takes back A2 and returns the keyboard to the grid,
+  // so Ctrl+Z there takes back A1. Then nothing is left to undo.
+  await undo.click();
+  await settle(page);
+  await expect(redo).toBeEnabled();
+  expect(await focused()).toBe('__editor___INTERNAL_EDITOR__DOCS_NORMAL');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await settle(page);
+  expect(await held()).toEqual([10, null, 20]);
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+
+  // From the keyboard the focus stays on Redo, and when the last step is
+  // redone and Redo is disabled, the focus moves to Undo instead of being lost.
+  await redo.focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(redo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  expect(await held()).toEqual([20, 5, 40]);
+  await expect(redo).toBeDisabled();
+  await expect(undo).toBeFocused();
+
+  // A new edit after an undo clears what could be redone.
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(redo).toBeEnabled();
+  await typeInto(page, 'A3', '1');
+  await expect(redo).toBeDisabled();
+  await expect(undo).toBeEnabled();
+
+  // A fresh workbook has nothing to undo, and Ctrl+Z still says so.
+  await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  await page.locator('#new').click();
+  await expect(page.locator('#status')).toHaveText('New workbook · All changes calculated · Version 0');
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await page.waitForFunction(() => (window as any).__spike.then((s: any) => s.adapter.docUnitIds().length === 2), null, { timeout: 15_000 });
+  await focusGrid(page);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await expect(page.locator('#notices')).toHaveText('Nothing to undo.');
+});
+
 // Formula issues lists Forge's calculation diagnostics, e.g. an XLOOKUP mode
 // outside the supported subset or a function Forge does not implement. The
 // app bar button shows only while there are some; its panel lists each one,
