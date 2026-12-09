@@ -247,8 +247,12 @@ the block above, are the older toolkit form (generate and preservation-aware
 patch). `intake` prints the canonical model. `--summary`, `--markdown`, `--map`,
 and `--paired` are views of that same model. `calculate` prints the shared
 report for a canonical JSON file or an `.xlsx` file. `--model` and `--xlsx`
-write new files and do not replace the input. A failure on stderr is one JSON
-object with `error` and, when the failure has a stable name, `code`. Duplicate
+write new files and do not replace the input. `workbook-forge --help` lists the
+commands with examples, `workbook-forge COMMAND --help` describes each option, and
+`workbook-forge --version` prints the installed version. A failure on stderr is one JSON
+object with `error` and, when the failure has a stable name, `code`; the message
+names the argument at fault (`source`, `--bindings file`, `--inputs`, `--xlsx file`)
+but never its path. Duplicate
 keys in a canonical document or in an agent request are refused. A document
 nested deeper than 128 containers is refused with `resource_limit`.
 

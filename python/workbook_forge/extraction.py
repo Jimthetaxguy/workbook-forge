@@ -228,9 +228,12 @@ def extract_xlsx(path: str | Path, *, patterns: list[str] | None = None,
         patterns = all_patterns
     elif (not isinstance(patterns, list) or not patterns
           or any(not isinstance(pattern, str) for pattern in patterns)
-          or len(set(patterns)) != len(patterns)
-          or any(pattern not in all_patterns for pattern in patterns)):
+          or len(set(patterns)) != len(patterns)):
         raise ValueError("patterns must be a nonempty unique list of known pattern IDs")
+    elif unknown := [pattern for pattern in patterns if pattern not in all_patterns]:
+        raise ValueError(
+            f"unknown pattern ID {', '.join(map(repr, unknown))}; known IDs: {', '.join(all_patterns)}"
+        )
     selected = set(patterns)
     compiled: dict[tuple[str, tuple[str, ...]], list[str]] = {}
     for spec in specs:
