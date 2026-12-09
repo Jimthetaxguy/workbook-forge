@@ -22,8 +22,48 @@ from . import (
 )
 
 _REFERENCE = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]*)\Z")
+_A1_PARTS = re.compile(r"\$?([A-Za-z]*)\$?([0-9]*)\Z")
 _BINARY_OPERATORS = frozenset({"+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">="})
 _ERROR_CODES = frozenset({"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!"})
+
+
+def a1_hint(address: Any) -> str:
+    """What is wrong with a rejected one-cell A1 address, as `` (...)`` text.
+
+    The text joins refusal messages whose code may be read from the message
+    by the phrase table in ``catalog/refusal-codes.json``, so it uses none of
+    those phrases (no "missing", "invalid", "out of bounds" and so on).
+    """
+    if not isinstance(address, str):
+        return " (expected text such as B9)"
+    if ":" in address:
+        return " (expected one cell such as B9, not a range)"
+    if "!" in address:
+        return " (expected one cell such as B9; give the sheet name separately)"
+    general = " (expected column letters then a row number, as in B9)"
+    if address != address.strip():
+        return " (remove the spaces around the address)"
+    match = _A1_PARTS.fullmatch(address)
+    if match is None or not address:
+        return general
+    letters, digits = match.groups()
+    if not digits:
+        return f" (a cell needs a row number after its column, as in {letters[:3].upper()}1)"
+    if not letters:
+        return f" (a cell needs column letters before its row, as in A{digits[:7]})"
+    column = 0
+    for letter in letters[:4].upper():
+        column = column * 26 + ord(letter) - ord("A") + 1
+    if column > 16_384:
+        return " (the last column is XFD)"
+    row = digits.lstrip("0")
+    if not row:
+        return " (rows start at 1)"
+    if len(row) > 7 or int(row) > 1_048_576:
+        return " (the last row is 1048576)"
+    if row != digits:
+        return f" (write the row without leading zeros, as in {letters.upper()}{row})"
+    return general
 
 
 @dataclass(frozen=True)

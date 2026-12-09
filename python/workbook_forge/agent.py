@@ -476,7 +476,7 @@ class AgentWorkbook:
                 reference = _text(arguments["range"], "range")
                 endpoints = reference.split(":")
                 if len(endpoints) not in (1, 2):
-                    _fail("invalid_reference", "range must be an A1 cell or rectangle")
+                    _fail("invalid_reference", "range must be an A1 cell or rectangle, as in B9 or A1:C10")
                 first, last = _canonical(endpoints[0]), _canonical(endpoints[-1])
                 c1, r1 = _cell_position(first)
                 c2, r2 = _cell_position(last)
