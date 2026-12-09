@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "0976277ff24bb313852781f2b8eaeb3e12979c7610f4c2a514ccbec4a3e5b024",
+  "formula_fixture_sha256": "c0a824a69cfa0c1065e9bd582be46b0501b058931625c073db299e74fe51bb24",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -15140,7 +15140,9 @@
         "switch-array-match-key-scalar-boundary-profile",
         "switch-selected-array-preserves-shape-profile",
         "textjoin-delimiter-array-cycles",
-        "vlookup-sequence-exact"
+        "vlookup-sequence-exact",
+        "xlookup-sequence-exact",
+        "xmatch-sequence-exact"
       ],
       "languages": {
         "python": {
@@ -16118,6 +16120,7 @@
         "sum-reference-numeric-text-vs-expression",
         "sum-switch-default-reference-profile",
         "sum-switch-selected-reference-profile",
+        "sum-xlookup-array-constant-true",
         "sum-xlookup-found-reference-profile",
         "sum-xlookup-not-found-direct-text-profile",
         "sum-xlookup-one-cell-return-is-a-reference",
@@ -18707,10 +18710,18 @@
         "average-xlookup-not-found-direct-text-profile",
         "average-xlookup-not-found-reference-profile",
         "average-xlookup-one-cell-text-is-a-reference",
+        "sum-xlookup-array-constant-true",
         "sum-xlookup-found-reference-profile",
         "sum-xlookup-not-found-direct-text-profile",
         "sum-xlookup-one-cell-return-is-a-reference",
         "sum-xlookup-typed-return-stays-typed",
+        "xlookup-array-constant-column",
+        "xlookup-array-constant-exact",
+        "xlookup-array-constant-if-not-found",
+        "xlookup-array-constant-not-found",
+        "xlookup-array-constant-reverse",
+        "xlookup-array-constant-two-dimensional",
+        "xlookup-array-constant-unequal",
         "xlookup-case-insensitive-text",
         "xlookup-default-na",
         "xlookup-exact",
@@ -18721,6 +18732,7 @@
         "xlookup-one-cell-arrays-not-found",
         "xlookup-one-cell-lookup-two-cell-return",
         "xlookup-reverse-duplicate",
+        "xlookup-sequence-exact",
         "xlookup-typed-value-arrays"
       ],
       "languages": {
@@ -18753,10 +18765,12 @@
       "availability": "unknown",
       "introduced_version_marker": "2021",
       "shared_case_ids": [
+        "xmatch-array-constant-exact",
         "xmatch-exact",
         "xmatch-lookup-error",
         "xmatch-na",
-        "xmatch-reverse-duplicate"
+        "xmatch-reverse-duplicate",
+        "xmatch-sequence-exact"
       ],
       "languages": {
         "python": {

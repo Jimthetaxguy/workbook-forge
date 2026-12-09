@@ -3835,6 +3835,22 @@ def _wildcard_lookup_match(
     return _is_lookup_match(candidate, lookup_value)
 
 
+def _as_lookup_range(value: object, function_name: str, role: str) -> object:
+    """A one-dimensional computed array is the same vector as a cell range.
+
+    Microsoft's XLOOKUP page calls lookup_array and return_array "the array or
+    range". A two-dimensional computed array stays #VALUE!, the same limit this
+    evaluator already applies to a two-dimensional range.
+    """
+    if not isinstance(value, ArrayValue):
+        return value
+    height, width = value.shape
+    if height != 1 and width != 1:
+        return ErrorValue("#VALUE!", f"{function_name} {role} must be one-dimensional")
+    flat = tuple(item for row in value.rows for item in row)
+    return _Range(flat, height, width)
+
+
 def _exact_match(
     lookup_value: object,
     lookup_array: object,
@@ -3845,8 +3861,11 @@ def _exact_match(
     """Return a one-based position for supported exact vector lookups."""
     if isinstance(lookup_value, ErrorValue):
         return lookup_value
-    if isinstance(lookup_value, _Range):
+    if isinstance(lookup_value, (_Range, ArrayValue)):
         return ErrorValue("#VALUE!", f"{function_name} lookup_value must be scalar")
+    if isinstance(lookup_array, ErrorValue):
+        return lookup_array
+    lookup_array = _as_lookup_range(lookup_array, function_name, "lookup_array")
     if isinstance(lookup_array, ErrorValue):
         return lookup_array
     if not isinstance(lookup_array, _Range):
@@ -3889,10 +3908,16 @@ def _exact_lookup(
 ) -> tuple[bool, object]:
     if isinstance(return_array, ErrorValue):
         return False, return_array
+    return_array = _as_lookup_range(return_array, function_name, "return_array")
+    if isinstance(return_array, ErrorValue):
+        return False, return_array
     if not isinstance(return_array, _Range):
         return False, ErrorValue("#VALUE!", f"{function_name} return_array must be a cell range")
     if return_array.rows != 1 and return_array.columns != 1:
         return False, ErrorValue("#VALUE!", f"{function_name} return_array must be one-dimensional")
+    lookup_array = _as_lookup_range(lookup_array, function_name, "lookup_array")
+    if isinstance(lookup_array, ErrorValue):
+        return False, lookup_array
     if not isinstance(lookup_array, _Range):
         return False, ErrorValue("#VALUE!", f"{function_name} lookup_array must be a cell range")
     if lookup_array.rows != 1 and lookup_array.columns != 1:
@@ -5619,6 +5644,9 @@ def _function(
         "INDEX",
         "MATCH",
         "VLOOKUP",
+        # XMATCH accepts a computed array only as lookup_array. _exact_match
+        # keeps a computed lookup_value, match_mode or search_mode at #VALUE!.
+        "XMATCH",
     }:
         return ErrorValue(
             "#VALUE!", f"{name} does not accept a computed array argument in this evaluator"

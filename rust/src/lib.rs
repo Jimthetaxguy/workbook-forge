@@ -6542,15 +6542,23 @@ fn xlookup_family(
 }
 
 fn as_vector(value: CalcValue) -> Result<Vec<Value>, FormulaError> {
-    match value {
-        CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(vec![value]),
-        CalcValue::Range(rows) if rows.len() == 1 => Ok(rows.into_iter().next().unwrap()),
-        CalcValue::Range(rows) if rows.iter().all(|row| row.len() == 1) => Ok(rows
+    // Microsoft's XLOOKUP page calls lookup_array and return_array "the array
+    // or range". A computed array is that array when it is one row or one
+    // column, the same shape this evaluator already requires of a range.
+    let rows = match value {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => return Ok(vec![value]),
+        CalcValue::Range(rows) | CalcValue::Array(ArrayValue { rows, .. }) => rows,
+    };
+    if rows.len() == 1 {
+        return Ok(rows.into_iter().next().unwrap());
+    }
+    if rows.iter().all(|row| row.len() == 1) {
+        return Ok(rows
             .into_iter()
             .map(|row| row.into_iter().next().unwrap())
-            .collect()),
-        CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
+            .collect());
     }
+    Err(FormulaError::Value)
 }
 
 fn mode_argument(
