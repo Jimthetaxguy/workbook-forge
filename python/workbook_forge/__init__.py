@@ -164,6 +164,10 @@ _UNSET_WILDCARD = object()
 
 
 _OPTIONAL_OMITTED = object()
+# A blank row_num, column_num or area_num in INDEX. Microsoft's INDEX page
+# makes row_num optional for a one-row reference and column_num optional for
+# a one-column reference, and returns the area when both are omitted.
+_INDEX_OMITTED = object()
 _MAX_EXACT_INTEGER = 1 << 53
 _MAX_EXACT_EXPRESSION_BITS = 65_536
 _MAX_FINITE_BINARY64_INTEGER_BITS = 1024
@@ -3131,7 +3135,9 @@ def _eval(
                 return _with_reference(fallback, fallback_value)
             return ErrorValue("#N/A", "XLOOKUP value not found")
         args = tuple(
-            _OPTIONAL_OMITTED
+            _INDEX_OMITTED
+            if name == "INDEX" and index in {1, 2, 3} and child.kind == "missing"
+            else _OPTIONAL_OMITTED
             if name == "VDB" and index in {5, 6} and child.kind == "missing"
             else ErrorValue(
                 "#VALUE!", "an optional depreciation argument cannot be explicitly omitted"
@@ -6315,17 +6321,28 @@ def _function(
         # array of one element. A range stays a range, so a whole row or
         # column selected from it is still a reference.
         from_array = isinstance(array, ArrayValue)
+        source_is_range = isinstance(array, _Range)
         if from_array:
             values = tuple(item for row in array.rows for item in row)
             height, width = len(array.rows), len(array.rows[0])
         else:
-            if not isinstance(array, _Range):
+            if not source_is_range:
                 array = _Range((array,), 1, 1)
             values = array.values
             height, width = array.rows, array.columns
-        row = _number(args[1])
-        column = 1 if len(args) < 3 else _number(args[2])
-        area = 1 if len(args) < 4 else _whole_number(args[3])
+        row_omitted = args[1] is _INDEX_OMITTED
+        column_absent = len(args) < 3
+        column_omitted = not column_absent and args[2] is _INDEX_OMITTED
+        area_omitted = len(args) < 4 or args[3] is _INDEX_OMITTED
+        if not row_omitted and isinstance(args[1], ErrorValue):
+            return args[1]
+        if not column_absent and not column_omitted and isinstance(args[2], ErrorValue):
+            return args[2]
+        if not area_omitted and isinstance(args[3], ErrorValue):
+            return args[3]
+        row = None if row_omitted else _number(args[1])
+        column = None if column_absent or column_omitted else _number(args[2])
+        area = 1 if area_omitted else _whole_number(args[3])
         if isinstance(row, ErrorValue):
             return row
         if isinstance(column, ErrorValue):
@@ -6338,6 +6355,24 @@ def _function(
             return ErrorValue(
                 "#REF!", "INDEX supports only area_num=1 for a single rectangular reference"
             )
+        # Microsoft: row_num is optional for a one-row reference, written
+        # INDEX(reference,,column_num). column_num is optional for a one-column
+        # reference. Omitting both returns the area. A supplied row_num stays
+        # the row, including INDEX(A1:C1,2), which is outside that one row.
+        if row_omitted and (column_absent or column_omitted):
+            if from_array:
+                return args[0]
+            return array if source_is_range else args[0]
+        if row_omitted:
+            if height != 1:
+                return ErrorValue("#VALUE!", "required argument was omitted")
+            row = 1
+        if column_absent:
+            column = 1
+        elif column_omitted:
+            if width != 1:
+                return ErrorValue("#VALUE!", "required argument was omitted")
+            column = 1
         # Excel truncates fractional positions, so INDEX(r,1.9,1) is row 1 and
         # INDEX(r,0.5,1) is the whole column. Negative positions are #VALUE!.
         if not math.isfinite(row) or not math.isfinite(column) or row < 0 or column < 0:

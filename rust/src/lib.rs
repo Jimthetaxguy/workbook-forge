@@ -3712,7 +3712,14 @@ fn eval_index_arguments(
     env: &Environment<'_>,
 ) -> Result<Vec<CalcValue>, FormulaError> {
     let mut values = Vec::with_capacity(args.len());
-    for argument in args {
+    for (index, argument) in args.iter().enumerate() {
+        // A blank row_num, column_num or area_num is the omission Microsoft's
+        // INDEX page describes. It is not an argument error; index_fn decides
+        // whether that position may be blank.
+        if index >= 1 && matches!(argument, Expr::Missing) {
+            values.push(CalcValue::Scalar(Value::Blank));
+            continue;
+        }
         values.push(match eval(argument, env) {
             Ok(value) => value,
             Err(error) if error.excel_code().is_some() => CalcValue::Scalar(Value::Error(error)),
@@ -3728,7 +3735,10 @@ fn eval_index_arguments(
     {
         return Err(error.clone());
     }
-    for value in values.iter().skip(1) {
+    for (index, value) in values.iter().enumerate().skip(1) {
+        if matches!(args.get(index), Some(Expr::Missing)) {
+            continue;
+        }
         if let CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) =
             value
         {
@@ -7244,7 +7254,7 @@ fn match_fn(
 
 fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue, FormulaError> {
     arity(name, args, 2, 4)?;
-    if values.len() == 4 {
+    if values.len() == 4 && !matches!(args.get(3), Some(Expr::Missing)) {
         let area = to_number(&flatten(values[3].clone())[0])?;
         if !area.is_finite() || area.fract() != 0.0 || area < 0.0 {
             return Err(FormulaError::Value);
@@ -7270,14 +7280,39 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
         }
         Ok(number.trunc() as usize)
     };
-    let row = position(&values[1])?;
-    let col = if values.len() >= 3 {
-        position(&values[2])?
-    } else {
-        1
-    };
     let height = rows.len();
     let width = rows.first().map_or(0, Vec::len);
+    // Microsoft: row_num is optional for a one-row reference, written
+    // INDEX(reference,,column_num). column_num is optional for a one-column
+    // reference. Omitting both returns the area. A supplied row_num stays the
+    // row, so INDEX of a one-row range with row_num 2 is outside it.
+    let row_omitted = matches!(args.get(1), Some(Expr::Missing));
+    let col_absent = values.len() < 3;
+    let col_omitted = !col_absent && matches!(args.get(2), Some(Expr::Missing));
+    if row_omitted && (col_absent || col_omitted) {
+        return Ok(match &values[0] {
+            CalcValue::Range(_) => CalcValue::Range(rows),
+            other => other.clone(),
+        });
+    }
+    let row = if row_omitted {
+        if height != 1 {
+            return Err(FormulaError::Value);
+        }
+        1
+    } else {
+        position(&values[1])?
+    };
+    let col = if col_absent {
+        1
+    } else if col_omitted {
+        if width != 1 {
+            return Err(FormulaError::Value);
+        }
+        1
+    } else {
+        position(&values[2])?
+    };
     if row > height || col > width {
         return Err(FormulaError::Ref);
     }
