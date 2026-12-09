@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f52a3827a2d4f354d1ea30792efb30c6dcc831be1ec4dd1185a2634e8bdecb8b",
+  "formula_fixture_sha256": "9f10124ac6d18a8f9e433775ad6e974bb1b9f5e29a6e7d79d898c1d26613e41f",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -813,6 +813,7 @@
         "average-xlookup-found-reference-profile",
         "average-xlookup-not-found-direct-text-profile",
         "average-xlookup-not-found-reference-profile",
+        "average-xlookup-one-cell-text-is-a-reference",
         "choose-direct-value-stays-direct-average-logical-profile",
         "choose-direct-value-stays-direct-average-numeric-text-profile",
         "choose-reference-stays-reference-average-empty-profile",
@@ -8843,6 +8844,8 @@
         "index",
         "index-area-computed-whole-number",
         "index-area-number-out-of-reference",
+        "index-array-constant-error-cell-row",
+        "index-array-constant-row-error-first",
         "index-computed-error-array-before-row-error",
         "index-error-row-before-computed-column",
         "index-one-cell-holding-error-is-selected",
@@ -16049,6 +16052,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "array-constant-product-sum-microsoft-example",
+        "array-constant-then-cell-reference",
         "array-constant-times-range-microsoft-example",
         "choose-direct-value-stays-direct-sum-logical-profile",
         "choose-direct-value-stays-direct-sum-numeric-text-profile",
@@ -16099,7 +16103,9 @@
         "sum-switch-default-reference-profile",
         "sum-switch-selected-reference-profile",
         "sum-xlookup-found-reference-profile",
-        "sum-xlookup-not-found-direct-text-profile"
+        "sum-xlookup-not-found-direct-text-profile",
+        "sum-xlookup-one-cell-return-is-a-reference",
+        "sum-xlookup-typed-return-stays-typed"
       ],
       "languages": {
         "python": {
@@ -18680,14 +18686,22 @@
         "average-xlookup-found-reference-profile",
         "average-xlookup-not-found-direct-text-profile",
         "average-xlookup-not-found-reference-profile",
+        "average-xlookup-one-cell-text-is-a-reference",
         "sum-xlookup-found-reference-profile",
         "sum-xlookup-not-found-direct-text-profile",
+        "sum-xlookup-one-cell-return-is-a-reference",
+        "sum-xlookup-typed-return-stays-typed",
         "xlookup-case-insensitive-text",
         "xlookup-default-na",
         "xlookup-exact",
         "xlookup-lookup-error",
         "xlookup-not-found-lazy",
-        "xlookup-reverse-duplicate"
+        "xlookup-one-cell-arrays-found",
+        "xlookup-one-cell-arrays-if-not-found",
+        "xlookup-one-cell-arrays-not-found",
+        "xlookup-one-cell-lookup-two-cell-return",
+        "xlookup-reverse-duplicate",
+        "xlookup-typed-value-arrays"
       ],
       "languages": {
         "python": {

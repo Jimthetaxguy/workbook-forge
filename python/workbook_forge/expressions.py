@@ -249,12 +249,14 @@ def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
                 else _render_constant(item)
                 for item in node.children
             ]
-            columns = int(node.value)
+            # Not `columns`: that name is the copy offset every later
+            # reference in the formula is shifted by.
+            width = int(node.value)
             pending.append(
                 "{"
                 + ";".join(
-                    ",".join(items[offset : offset + columns])
-                    for offset in range(0, len(items), columns)
+                    ",".join(items[offset : offset + width])
+                    for offset in range(0, len(items), width)
                 )
                 + "}"
             )

@@ -375,15 +375,6 @@ CASES = [
 # until it is examined and added here with the observed renderings and one
 # classification. Columns absent from an installation are not compared.
 DIVERGENCES = {
-    ("XLOOKUP", "single_cell_arrays"): Divergence(
-        "semantic difference",
-        {"python_engine": "#VALUE!", "python_session": "#VALUE!", "rust_engine": "10.0",
-         "generated_python": "10.0", "generated_rust": "10.0"},
-        "The Python engine dereferences a single-cell lookup_array to a scalar and reports "
-        "'XLOOKUP lookup_array must be a cell range' (#VALUE!); the Rust engine and both "
-        "generated runtimes accept a single cell as a one-cell vector, as "
-        "docs/source-graph-v6.md documents for the source dialect.",
-    ),
     ("XLOOKUP", "match_mode_fractional_is_invalid"): Divergence(
         "semantic difference",
         {"python_engine": "#VALUE!", "python_session": "refused:unsupported_formula",
