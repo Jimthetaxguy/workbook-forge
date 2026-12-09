@@ -5445,8 +5445,17 @@ def _function(
     if name == "COUNTA":
         # Microsoft: COUNTA counts any type of information, including error values.
         return sum(value is not None for value in flat)
-    if any(isinstance(value, ErrorValue) for value in flat):
-        return next(value for value in flat if isinstance(value, ErrorValue))
+    # INDEX, MATCH and VLOOKUP read only some cells of a range, so an error in
+    # a cell they never read is not their result; they check those cells
+    # themselves.
+    checked = (
+        [value for value in args if not isinstance(value, (_Range, ArrayValue))]
+        if name in {"INDEX", "MATCH", "VLOOKUP"}
+        else flat
+    )
+    first_error = next((value for value in checked if isinstance(value, ErrorValue)), None)
+    if first_error is not None:
+        return first_error
     if name == "NPER":
         return _nper_call(args)
     if name in {"SLN", "SYD", "DB", "DDB", "VDB"}:
@@ -5893,6 +5902,8 @@ def _function(
         if match_type == 0:
             pattern_cache = [_UNSET_WILDCARD]
             for index, value in enumerate(vector, 1):
+                if isinstance(value, ErrorValue):
+                    return value
                 matched = _wildcard_lookup_match(value, lookup, budget, pattern_cache)
                 if isinstance(matched, ErrorValue):
                     return matched
@@ -5901,6 +5912,8 @@ def _function(
         else:
             candidate = None
             for index, value in enumerate(vector, 1):
+                if isinstance(value, ErrorValue):
+                    continue
                 try:
                     valid = value <= lookup if match_type == 1 else value >= lookup
                 except TypeError:
@@ -5938,6 +5951,10 @@ def _function(
         candidate: int | None = None
         pattern_cache = [_UNSET_WILDCARD]
         for index, value in enumerate(first_column):
+            if isinstance(value, ErrorValue):
+                if exact:
+                    return value
+                continue
             matched = (
                 _wildcard_lookup_match(value, lookup, budget, pattern_cache)
                 if exact
