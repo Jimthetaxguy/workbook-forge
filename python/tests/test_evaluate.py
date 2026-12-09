@@ -709,3 +709,31 @@ def test_dimension_functions_apply_the_range_evaluation_limit(name):
     over_limit = evaluate_result(f"={name}(A1:J10001)")
     assert isinstance(over_limit, ErrorValue)
     assert over_limit.code == "#NUM!"
+
+
+# Excel has no negative zero (Microsoft, "Floating-point arithmetic may give
+# inaccurate results in Excel"), so every zero result carries a positive sign.
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=-0",
+        "=0*-1",
+        "=0/-1",
+        "=-1E-300*1E-300",
+        "=-A1",
+        "=MIN(-0,0)",
+        "=MOD(-0,1)",
+        '=--"-0"',
+        "=IF(TRUE,-0)",
+        "=PV(0,1,0,0)",
+    ],
+)
+def test_zero_results_are_never_negative(formula):
+    value = evaluate_result(formula, {})
+    assert value == 0 and math.copysign(1.0, value) == 1.0, formula
+
+
+def test_zero_array_cells_are_never_negative():
+    value = evaluate_result("=SEQUENCE(2)*-0", {})
+    assert isinstance(value, ArrayValue)
+    assert [math.copysign(1.0, cell) for row in value.rows for cell in row] == [1.0, 1.0]

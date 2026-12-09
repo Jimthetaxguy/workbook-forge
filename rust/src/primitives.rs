@@ -722,7 +722,7 @@ fn compile(
 fn normalized_scalar(value: Value) -> Value {
     match value {
         Value::Number(n) if !n.is_finite() => Value::Error(FormulaError::Num),
-        value => value,
+        value => crate::unsigned_zero(value),
     }
 }
 fn evaluate_ast(expression: &Expr) -> Result<FormulaResult> {
@@ -1021,6 +1021,23 @@ mod tests {
     }
     fn call_node(function: &str, args: Vec<Json>) -> Json {
         json!({"kind":"call","function":function,"arguments":args})
+    }
+    #[test]
+    fn zero_results_are_never_negative() {
+        let product = Expression::binary(
+            "*",
+            Expression::literal(0.0).unwrap(),
+            Expression::literal(-1.0).unwrap(),
+        )
+        .unwrap()
+        .evaluate(&BTreeMap::new());
+        for result in [
+            min(&[(-0.0).into()]),
+            if_(&[true.into(), (-0.0).into()]),
+            product,
+        ] {
+            assert!(number(result).is_sign_positive());
+        }
     }
     #[test]
     fn all_nine_direct_functions_use_native_values_and_legacy_coercion() {

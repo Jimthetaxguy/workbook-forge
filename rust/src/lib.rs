@@ -209,22 +209,44 @@ pub fn evaluate_result_with_names(
             validate_text_value(&value)?;
             match value {
                 Value::Error(error) => Err(error),
-                value => Ok(FormulaResult::Scalar(value)),
+                value => Ok(FormulaResult::Scalar(unsigned_zero(value))),
             }
         }
         CalcValue::Range(rows) => {
             for value in rows.iter().flatten() {
                 validate_text_value(value)?;
             }
-            Ok(FormulaResult::Array(ArrayValue::new(rows)?))
+            Ok(FormulaResult::Array(ArrayValue::new(unsigned_zero_rows(
+                rows,
+            ))?))
         }
         CalcValue::Array(value) => {
             for item in value.rows().iter().flatten() {
                 validate_text_value(item)?;
             }
-            Ok(FormulaResult::Array(value))
+            Ok(FormulaResult::Array(ArrayValue {
+                rows: unsigned_zero_rows(value.rows),
+                columns: value.columns,
+            }))
         }
     }
+}
+
+/// Excel has no negative zero, so a result never carries one: binary64
+/// gives -0 for `=0*-1`, `=-A1` over a blank cell and similar formulas.
+pub(crate) fn unsigned_zero(value: Value) -> Value {
+    if let Value::Number(number) = value
+        && number == 0.0
+    {
+        return Value::Number(0.0);
+    }
+    value
+}
+
+fn unsigned_zero_rows(rows: Vec<Vec<Value>>) -> Vec<Vec<Value>> {
+    rows.into_iter()
+        .map(|row| row.into_iter().map(unsigned_zero).collect())
+        .collect()
 }
 
 /// Evaluate a scalar formula; use [`evaluate_result`] to preserve array shape.
@@ -9374,5 +9396,41 @@ mod tests {
             evaluate("=COLUMNS(A1:J10001)", &empty, "Sheet1"),
             Err(FormulaError::Num)
         );
+    }
+
+    // Excel has no negative zero (Microsoft, "Floating-point arithmetic may
+    // give inaccurate results in Excel"), so every zero result is positive.
+    #[test]
+    fn zero_results_are_never_negative() {
+        let empty = HashMap::new();
+        for formula in [
+            "=-0",
+            "=0*-1",
+            "=0/-1",
+            "=-1E-300*1E-300",
+            "=-A1",
+            "=MIN(-0,0)",
+            "=MOD(-0,1)",
+            "=--\"-0\"",
+            "=IF(TRUE,-0)",
+            "=PV(0,1,0,0)",
+        ] {
+            match evaluate(formula, &empty, "Sheet1") {
+                Ok(Value::Number(value)) => {
+                    assert!(value == 0.0 && value.is_sign_positive(), "{formula}")
+                }
+                result => panic!("{formula}: {result:?}"),
+            }
+        }
+        match evaluate_result("=SEQUENCE(2)*-0", &empty, "Sheet1") {
+            Ok(FormulaResult::Array(array)) => {
+                assert!(
+                    array.rows().iter().flatten().all(
+                        |cell| matches!(cell, Value::Number(value) if value.is_sign_positive())
+                    )
+                )
+            }
+            result => panic!("{result:?}"),
+        }
     }
 }

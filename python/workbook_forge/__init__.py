@@ -1867,6 +1867,21 @@ def _join_text_bounded(
     return "".join(output)
 
 
+def _unsigned_zero(value: object) -> object:
+    """Drop the sign of a zero result, in an array as well.
+
+    Excel has no negative zero, so a result never carries one: binary64
+    gives -0.0 for =0/-1, =-A1 over a blank cell and similar formulas.
+    """
+    if type(value) is float and value == 0:
+        return 0.0
+    if isinstance(value, ArrayValue) and any(
+        type(item) is float and item == 0 for row in value.rows for item in row
+    ):
+        return ArrayValue(tuple(tuple(_unsigned_zero(item) for item in row) for row in value.rows))
+    return value
+
+
 def _check_text_result(value: object) -> FormulaResult:
     """Reject an over-limit scalar or array string at the evaluator boundary."""
     if isinstance(value, str):
@@ -7133,18 +7148,14 @@ def evaluate_result(
         budget = _WildcardBudget(context=context, cell_key=cell_key)
         _number_random_sites(tree, budget.random_sites)
         value = _dereference(_eval(tree, normalized, sheet_name, budget))
-        if isinstance(value, ArrayValue):
-            return _check_text_result(value)
         if isinstance(value, _Range):
-            return _check_text_result(
-                ArrayValue(
-                    tuple(
-                        value.values[offset : offset + value.columns]
-                        for offset in range(0, value.rows * value.columns, value.columns)
-                    )
+            value = ArrayValue(
+                tuple(
+                    value.values[offset : offset + value.columns]
+                    for offset in range(0, value.rows * value.columns, value.columns)
                 )
             )
-        return _check_text_result(value)
+        return _check_text_result(_unsigned_zero(value))
     except _FormulaRefusal as refusal:
         return refusal.error
     except _FormulaSyntaxError as error:
