@@ -28,7 +28,7 @@ from . import (
     evaluate_result,
 )
 from .catalog import _catalog_file
-from .expressions import analyze_formula as _analyze_formula, copy_formula
+from .expressions import a1_hint, analyze_formula as _analyze_formula, copy_formula
 from .suggest import unknown_name_hint
 from .volatile import VOLATILE_FUNCTIONS, CalcContext, check_offset
 
@@ -143,17 +143,17 @@ def _style(value: Any) -> dict:
 def _coordinates(address: Any) -> tuple[int, int]:
     match = _CELL.fullmatch(address) if isinstance(address, str) else None
     if match is None:
-        _fail("invalid_reference", f"invalid A1 reference: {address}")
+        _fail("invalid_reference", f"invalid A1 reference: {address}" + a1_hint(address))
     column = 0
     for letter in match[1].upper():
         column = column * 26 + ord(letter) - 64
         if column > 16_384:
-            _fail("invalid_reference", f"reference outside Excel grid: {address}")
+            _fail("invalid_reference", f"reference outside Excel grid: {address}" + a1_hint(address))
     if len(match[2]) > 7:
-        _fail("invalid_reference", f"reference outside Excel grid: {address}")
+        _fail("invalid_reference", f"reference outside Excel grid: {address}" + a1_hint(address))
     row = int(match[2])
     if row > 1_048_576:
-        _fail("invalid_reference", f"reference outside Excel grid: {address}")
+        _fail("invalid_reference", f"reference outside Excel grid: {address}" + a1_hint(address))
     return row, column
 
 
