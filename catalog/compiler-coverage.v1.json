@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "dd17aedcb9566f694e5f4b81125e5277988d631c28f3f585c1ff7858ae20b0a7",
+  "formula_fixture_sha256": "f614b1ebbcfe4fa91dd0dee08a3cf4d618f72293df1811dc083964eaa6183912",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3029,6 +3029,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "counta",
+        "counta-counts-computed-error-arguments",
         "counting-err-counta-direct-error-argument",
         "counting-err-counta-ms-example",
         "sequence-counta-array-consumer-profile"
@@ -4408,7 +4409,8 @@
         "days-invalid-serial",
         "days-locale-text-date-outside-profile",
         "days-preserves-time-fraction",
-        "days-reversed-order"
+        "days-reversed-order",
+        "scalar-range-days-end-refused"
       ],
       "languages": {
         "python": {
@@ -5417,7 +5419,8 @@
         "edate-neg-twelve-months-before-serial-one",
         "edate-shifts-compatibility-serial-60",
         "edate-target-after-supported-range",
-        "edate-truncates-negative-fractional-months"
+        "edate-truncates-negative-fractional-months",
+        "scalar-range-edate-start-refused"
       ],
       "languages": {
         "python": {
@@ -9883,6 +9886,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "left",
+        "scalar-range-left-text-refused",
         "textfn-err-left-cell"
       ],
       "languages": {
@@ -9951,6 +9955,7 @@
         "len",
         "rept-at-length-limit",
         "rept-two-characters-under-limit",
+        "scalar-range-len-refused",
         "textfn-err-len-div0",
         "textfn-err-len-na",
         "textfn-err-len-value-cell"
@@ -11042,7 +11047,10 @@
         "mod-positive-number-negative-divisor",
         "mod-rejects-nonnumeric-input",
         "mod-whitespace-numeric-text",
-        "mod-zero-divisor"
+        "mod-zero-divisor",
+        "scalar-error-value-before-text-conversion",
+        "scalar-range-before-error-value",
+        "scalar-range-mod-number-refused"
       ],
       "languages": {
         "python": {
@@ -11368,6 +11376,8 @@
         "na-zero-arity",
         "rank-eq-error-function-as-ref-profile",
         "rank-error-function-as-ref-profile",
+        "scalar-first-error-in-argument-order",
+        "scalar-range-before-error-value",
         "textfn-err-len-na"
       ],
       "languages": {
@@ -11855,7 +11865,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "not"
+        "not",
+        "scalar-range-not-refused"
       ],
       "languages": {
         "python": {
@@ -14458,6 +14469,8 @@
         "round-truncates-fractional-num-digits",
         "round-written-half-cent-goes-up",
         "round-written-half-goes-up-0-285",
+        "scalar-first-error-in-argument-order",
+        "scalar-range-round-one-cell-digits-refused",
         "sqrt-two-rounded",
         "stdev-p-microsoft-example",
         "stdev-s-microsoft-example",
@@ -15546,6 +15559,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "counta-counts-computed-error-arguments",
         "sqrt-blank-reference-profile",
         "sqrt-error-propagates",
         "sqrt-logical-profile",
