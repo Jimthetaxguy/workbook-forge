@@ -1164,6 +1164,18 @@ def _number(value: object) -> float | int | ErrorValue:
     return ErrorValue("#VALUE!", "value cannot be converted to a number")
 
 
+def _whole_number(value: object) -> object:
+    """_number, with a whole binary64 result typed as int.
+
+    Operators return float, so 4/2 and SUM(1,1) reach a position or count
+    argument as 2.0; that is the same number as the literal 2.
+    """
+    number = _number(value)
+    if isinstance(number, float) and number.is_integer():
+        return int(number)
+    return number
+
+
 def _worksheet_comparison(op, left, right):
     """Explicit typed worksheet profile; never Python bool/number equality."""
 
@@ -5853,7 +5865,7 @@ def _function(
         text = _text(args[0])
         if isinstance(text, ErrorValue):
             return text
-        count = 1 if len(args) == 1 else _number(args[1])
+        count = 1 if len(args) == 1 else _whole_number(args[1])
         if isinstance(count, ErrorValue):
             return count
         if not isinstance(count, int) or count < 0:
@@ -5863,7 +5875,7 @@ def _function(
         text = _text(args[0])
         if isinstance(text, ErrorValue):
             return text
-        start, count = _number(args[1]), _number(args[2])
+        start, count = _whole_number(args[1]), _whole_number(args[2])
         if isinstance(start, ErrorValue):
             return start
         if isinstance(count, ErrorValue):
@@ -5892,7 +5904,7 @@ def _function(
                 return value
         if len(args) == 3:
             return _substitute_bounded(text, old, new)
-        instance = _number(args[3])
+        instance = _whole_number(args[3])
         if isinstance(instance, ErrorValue):
             return instance
         if not isinstance(instance, int) or instance < 1:
@@ -5904,7 +5916,7 @@ def _function(
             return needle
         if isinstance(haystack, ErrorValue):
             return haystack
-        start = 1 if len(args) < 3 else _number(args[2])
+        start = 1 if len(args) < 3 else _whole_number(args[2])
         if isinstance(start, ErrorValue):
             return start
         if not isinstance(start, int) or start < 1 or start > len(haystack) + 1:
@@ -6039,7 +6051,7 @@ def _function(
         table = args[1]
         if not isinstance(table, _Range):
             return ErrorValue("#VALUE!", "VLOOKUP table_array must be a cell range")
-        column = _number(args[2])
+        column = _whole_number(args[2])
         if isinstance(column, ErrorValue):
             return column
         if not isinstance(column, int) or column < 1 or column > table.columns:
@@ -6085,7 +6097,7 @@ def _function(
             return ErrorValue("#VALUE!", "INDEX array must be a cell range")
         row = _number(args[1])
         column = 1 if len(args) < 3 else _number(args[2])
-        area = 1 if len(args) < 4 else _number(args[3])
+        area = 1 if len(args) < 4 else _whole_number(args[3])
         if isinstance(row, ErrorValue):
             return row
         if isinstance(column, ErrorValue):
