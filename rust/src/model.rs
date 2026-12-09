@@ -17,6 +17,8 @@ use std::fmt;
 const MAX_ROW: u64 = 1_048_576;
 const MAX_COLUMN: u64 = 16_384;
 const MAX_RANGE_CELLS: u64 = 100_000;
+/// Excel's documented cell text limit, counted in UTF-16 code units.
+const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
 const ERROR_CODES: &[&str] = &[
     "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!",
 ];
@@ -1002,6 +1004,10 @@ fn parse_formula(data: &JsonValue, path: &str) -> Result<Formula, ModelError> {
     })
 }
 
+fn utf16_text_units(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
 fn parse_value(data: &JsonValue, path: &str) -> Result<Scalar, ModelError> {
     match data {
         JsonValue::Null => Ok(Scalar::Blank),
@@ -1015,7 +1021,15 @@ fn parse_value(data: &JsonValue, path: &str) -> Result<Scalar, ModelError> {
             }
             Ok(Scalar::Number(number.clone()))
         }
-        JsonValue::String(value) => Ok(Scalar::Text(value.clone())),
+        JsonValue::String(value) => {
+            if utf16_text_units(value) > MAX_TEXT_LENGTH_UNITS {
+                return Err(ModelError::new(
+                    "resource_limit",
+                    format!("{path} exceeds {MAX_TEXT_LENGTH_UNITS} UTF-16 code units"),
+                ));
+            }
+            Ok(Scalar::Text(value.clone()))
+        }
         JsonValue::Array(_) => Err(ModelError::new(
             "invalid_model",
             format!("{path} must be null, a number, a string, a boolean, or an error"),
@@ -2290,6 +2304,31 @@ mod tests {
         document.push('}');
         let error = hydrate(document.as_bytes()).unwrap_err();
         assert_eq!(error.code, "resource_limit");
+    }
+
+    #[test]
+    fn text_cell_at_utf16_limit_loads() {
+        let body = format!("{}{}", "x".repeat(MAX_TEXT_LENGTH_UNITS - 2), "\u{1F680}");
+        assert_eq!(utf16_text_units(&body), MAX_TEXT_LENGTH_UNITS);
+        let document = format!(
+            r#"{{"schema_version":1,"model_version":1,"metadata":{{}},"sheets":[{{"name":"S","cells":{{"A1":{{"address":"A1","value":{body:?},"data_type":"text"}}}}}}]}}"#
+        );
+        let workbook = hydrate(document.as_bytes()).unwrap();
+        assert_eq!(
+            workbook.sheets[0].cells.get("A1").unwrap().value,
+            Scalar::Text(body)
+        );
+    }
+
+    #[test]
+    fn text_cell_over_utf16_limit_is_resource_limit() {
+        let body = "x".repeat(MAX_TEXT_LENGTH_UNITS + 1);
+        let document = format!(
+            r#"{{"schema_version":1,"model_version":1,"metadata":{{}},"sheets":[{{"name":"S","cells":{{"A1":{{"address":"A1","value":{body:?},"data_type":"text"}}}}}}]}}"#
+        );
+        let error = hydrate(document.as_bytes()).unwrap_err();
+        assert_eq!(error.code, "resource_limit");
+        assert!(error.message.contains("UTF-16"));
     }
 
     #[test]

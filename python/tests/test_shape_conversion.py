@@ -22,7 +22,7 @@ from workbook_forge import python_engine
 from workbook_forge.canonical_xlsx import CanonicalPackageError
 from workbook_forge.convert import ConversionError, to_canonical, to_toolkit
 from workbook_forge.intake import intake_workbook_model
-from workbook_forge.model import Workbook, hydrate
+from workbook_forge.model import ModelError, Workbook, hydrate
 from workbook_forge.workbook import WorkbookError
 from workbook_forge.xlsx import import_xlsx
 
@@ -88,9 +88,9 @@ def test_to_toolkit_refusals(case):
     assert str(info.value) == f"{info.value.code}: {info.value.message}"
 
 
-def test_to_toolkit_refuses_text_the_toolkit_cannot_hold():
-    # The toolkit caps cell text at 32767 UTF-16 units; the canonical reader
-    # has no such cap, so the conversion must hand the refusal on unchanged.
+def test_hydrate_refuses_text_past_the_cell_text_limit():
+    # Spec 03: the canonical hydrator refuses oversize text before conversion
+    # or toolkit evaluation can see it (Excel's 32,767 UTF-16-unit cell limit).
     document = {
         "schema_version": 1,
         "model_version": 1,
@@ -102,8 +102,8 @@ def test_to_toolkit_refuses_text_the_toolkit_cannot_hold():
             }
         ],
     }
-    with pytest.raises(ConversionError) as info:
-        to_toolkit(hydrate(json.dumps(document)))
+    with pytest.raises(ModelError) as info:
+        hydrate(json.dumps(document))
     assert info.value.code == "resource_limit"
 
 
