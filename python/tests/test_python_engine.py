@@ -77,6 +77,15 @@ def test_preserved_error_codes_and_blocked_cell_diagnostics():
     assert "#SPILL!" in before and "#N/A!" in before
 
 
+def test_sum_of_an_array_constant_and_a_following_cell():
+    result = report(engine.Session(model(
+        {"A1": {"value": 10}, "B1": {"formula": "=SUM({1,2},A1)"}},
+        {"total": "B1"},
+    )))
+    assert result["diagnostics"] == []
+    assert result["outputs"]["total"] == 13
+
+
 def test_array_results_are_explicit_and_array_dependencies_refused():
     source = model({"A1": {"formula": "=SEQUENCE(2,2)"}, "B1": {"formula": "=A1+1"}}, {"array": "A1"})
     assert json.loads(engine.calculate(source))["outputs"]["array"] == {"rows": [[1, 2], [3, 4]]}
