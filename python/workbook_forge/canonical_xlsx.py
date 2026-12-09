@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -96,6 +97,8 @@ def export_canonical(
     catalog and repository root.
     """
     workbook.require_supported_versions()
+    for sheet in workbook.sheets:
+        _require_excel_sheet_name(sheet.name)
     if strict_evidence:
         _require_excel_evidence(workbook, evidence, evidence_root)
     calculated = calculate(workbook)
@@ -113,7 +116,10 @@ def export_canonical(
     if target.exists():
         raise FileExistsError(OUTPUT_EXISTS_MESSAGE)
     target.parent.mkdir(parents=True, exist_ok=True)
-    parts = _fresh_parts(_ooxml_buffer(workbook))
+    try:
+        parts = _fresh_parts(_ooxml_buffer(workbook))
+    except ValueError as error:
+        raise CanonicalPackageError("invalid_value", str(error)) from None
     _write_defined_names(parts, workbook)
     caches = _scalar_caches(calculated)
     with tempfile.TemporaryDirectory(prefix=".workbook-forge-", dir=target.parent) as folder:
@@ -234,7 +240,9 @@ def read_package(path: str | Path) -> dict[str, Any]:
                 if stored.formula is None or stored.value is not None:
                     value, data_type = _stored_value(stored.value)
                 number_format = None
-                if stored.style_id is not None and 0 <= stored.style_id < len(styles):
+                if stored.style_id is not None:
+                    if not 0 <= stored.style_id < len(styles):
+                        raise CanonicalPackageError("package_damaged", f"invalid style index: {sheet}!{address}")
                     number_format = styles[stored.style_id].get("number_format")
                 if number_format in _GENERAL_FORMATS:
                     number_format = None
@@ -252,6 +260,8 @@ def read_package(path: str | Path) -> dict[str, Any]:
                     }
                 )
         sheet_names = list(package.sheet_names)
+        for name in sheet_names:
+            _require_excel_sheet_name(name)
         sheet_parts = dict(package._sheet_parts)
         workbook_part = package._workbook_part
         defined_names = _read_defined_names(package, sheet_names)
@@ -266,6 +276,21 @@ def read_package(path: str | Path) -> dict[str, Any]:
         "cells": cells,
         "defined_names": defined_names,
     }
+
+
+def _require_excel_sheet_name(name: str) -> None:
+    """Refuse a worksheet name Excel does not accept, as the toolkit and Rust do."""
+    problem = None
+    if not name:
+        problem = "is empty"
+    elif sum(2 if ord(char) > 0xFFFF else 1 for char in name) > 31:
+        problem = "is longer than 31 characters"
+    elif any(char in "[]:*?/\\" or unicodedata.category(char) == "Cc" for char in name):
+        problem = "contains a character Excel does not allow ([ ] : * ? / \\ or a control character)"
+    elif name.startswith("'") or name.endswith("'"):
+        problem = "begins or ends with an apostrophe"
+    if problem is not None:
+        raise CanonicalPackageError("invalid_sheet", f"worksheet name {name!r} {problem}")
 
 
 def _read_defined_names(package: Package, sheet_names: list[str]) -> list[dict[str, Any]]:
