@@ -55,6 +55,20 @@ function decodeDataUrl(url: string): Uint8Array {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
+/**
+ * Write text only when it changed. The status line is refreshed four times a
+ * second and is a live region; rewriting the same words makes some screen
+ * readers announce them again.
+ */
+function setText(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** What went wrong, without the `Error: ` that `String(error)` puts first. */
+function reason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** A total as a status bar shows it: grouped, without binary-float noise. */
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US', { maximumSignificantDigits: 12 });
@@ -68,6 +82,9 @@ let noticeTimer: number | undefined;
 /** Show one message. Information fades after a while; errors stay until dismissed. */
 function showNotice(text: string, kind: NoticeKind = 'error') {
   clearTimeout(noticeTimer);
+  // Set before the text so a screen reader interrupts for an error and waits
+  // for the end of what it is reading otherwise.
+  notices.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
   notices.textContent = text;
   notice.dataset.kind = kind;
   notice.hidden = text === '';
@@ -151,8 +168,14 @@ async function boot() {
     issues: { section: $('formula-issues'), title: 'Formula issues', toggle: $('issues-toggle') },
     array: { section: $('array-result'), title: 'Array result' },
   };
+  /** Give the keyboard back to the grid: Univer reads cell keys from its hidden cell editor. */
+  const focusGrid = () => document.getElementById('__editor___INTERNAL_EDITOR__DOCS_NORMAL')?.focus({ preventScroll: true });
   let panelView: PanelView | null = null;
+  // The control that opened the panel; focus goes back to it when the panel
+  // closes from inside, so a keyboard user is not left on a hidden element.
+  let panelOpener: HTMLElement | null = null;
   const showPanel = (view: PanelView | null) => {
+    const hadFocus = panel.contains(document.activeElement);
     panelView = view;
     panel.hidden = view === null;
     for (const [name, { section, toggle }] of Object.entries(views)) {
@@ -160,14 +183,32 @@ async function boot() {
       toggle?.setAttribute('aria-expanded', String(name === view));
     }
     if (view) panelTitle.textContent = views[view].title;
+    if (view === null && hadFocus) {
+      const opener = panelOpener && !panelOpener.hidden && panelOpener.isConnected ? panelOpener : null;
+      if (opener) opener.focus();
+      else focusGrid();
+    }
+    if (view === null) panelOpener = null;
   };
-  const togglePanel = (view: PanelView) => showPanel(panelView === view ? null : view);
-  $('functions-toggle').onclick = () => {
-    togglePanel('functions');
+  const togglePanel = (view: PanelView, opener: HTMLElement) => {
+    panelOpener = opener;
+    showPanel(panelView === view ? null : view);
+  };
+  $('functions-toggle').onclick = (event) => {
+    togglePanel('functions', event.currentTarget as HTMLElement);
     if (panelView === 'functions' && matchMedia('(min-width: 721px)').matches) functionSearch.focus();
   };
-  $('issues-toggle').onclick = () => togglePanel('issues');
+  $('issues-toggle').onclick = (event) => {
+    togglePanel('issues', event.currentTarget as HTMLElement);
+    if (panelView === 'issues') issueList.querySelector<HTMLElement>('.issue')?.focus();
+  };
   $('panel-close').onclick = () => showPanel(null);
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showPanel(null);
+  });
 
   const fixture = decodeDataUrl(fixtureDataUrl);
   // What the status line names, and the Developer strip's source state.
@@ -294,7 +335,10 @@ async function boot() {
     );
     if (panelView === null) showPanel('array');
   };
-  arrayChip.onclick = () => showPanel('array');
+  arrayChip.onclick = () => {
+    panelOpener = arrayChip;
+    showPanel('array');
+  };
   // Read from the active sheet each time rather than from Univer's selection
   // events: those stay bound to the first workbook, and every New or Open
   // makes a fresh one.
@@ -341,19 +385,19 @@ async function boot() {
     const stopped = engine.kind === 'failed' || engine.kind === 'closed';
     const state =
       engine.kind === 'failed' ? `Engine stopped: ${engine.error.message}` : engine.kind === 'closed' ? 'Engine closed' : adapter.pending > 0 ? 'Calculating…' : 'All changes calculated';
-    docName.textContent = source.name;
-    calcState.textContent = state;
+    setText(docName, source.name);
+    setText(calcState, state);
     calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
-    version.textContent = `Version ${adapter.revision}`;
+    setText(version, `Version ${adapter.revision}`);
     if (unsaved() !== (saveState.childElementCount > 0)) {
       saveState.replaceChildren(...(unsaved() ? [el('span', { className: 'dot', textContent: ' · ' }), 'Not downloaded'] : []));
       saveState.title = unsaved() ? 'This version has not been downloaded. Closing the page loses it.' : '';
     }
     document.title = `${unsaved() ? '• ' : ''}${source.name} · Workbook Forge`;
     if (devMode) {
-      devRevision.textContent = `Forge r${adapter.revision} · mode ${mode}`;
-      devSource.textContent = `${source.kind}: ${source.name}`;
-      devBlocked.textContent = adapter.audit.blocked.at(-1) ?? 'none';
+      setText(devRevision, `Forge r${adapter.revision} · mode ${mode}`);
+      setText(devSource, `${source.kind}: ${source.name}`);
+      setText(devBlocked, adapter.audit.blocked.at(-1) ?? 'none');
     }
     readSelection();
     // Lifecycle failures already show in the status line.
@@ -378,7 +422,7 @@ async function boot() {
       if (panelView !== 'functions') showPanel(null);
       showStatus();
     } catch (error) {
-      showNotice(`${failure}: ${String(error)}`);
+      showNotice(`${failure}: ${reason(error)}`);
     }
   };
   $('new').onclick = () => replace({ name: 'New workbook', kind: 'new blank workbook' }, () => adapter.newWorkbook('Sheet1'), 'Could not create workbook');
@@ -441,7 +485,7 @@ async function boot() {
       keptRevision = exported;
       showStatus();
     } catch (error) {
-      showNotice(`Could not download: ${String(error)}`);
+      showNotice(`Could not download: ${reason(error)}`);
     }
   };
   return { adapter, host, client, fixture, mode, startForgeWorker, touch };
