@@ -913,6 +913,22 @@ select:focus-visible {
     width: 100%;
     border-left: 0;
   }
+
+  /* A phone has no room for the whole line, and the version and the
+     `Not downloaded` mark matter more than the words for the usual state:
+     calculated is shown by its green dot alone, and screen readers still
+     read the words. Calculating and a stopped engine keep their words. */
+  .calc-state[data-state='ready'] {
+    font-size: 0;
+  }
+
+  .calc-state[data-state='ready']::before {
+    margin-right: 5px;
+  }
+
+  .calc-state[data-state='ready'] + .dot {
+    display: none;
+  }
 }
 
 @media (max-width: 420px) {
