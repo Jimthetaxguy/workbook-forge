@@ -1155,7 +1155,9 @@ Added with the product shell (default `not-execute` view):
 15. Functions. The panel lists exactly the catalog's implemented functions,
     search narrows it, and the in-cell suggestion list offers XLOOKUP in
     Forge's words and offers nothing for `=bessel` (functions Univer knows and
-    Forge does not implement).
+    Forge does not implement). At 375 px, Enter on Functions moves the focus
+    to the search box; a click or a tap at that width opens the panel and
+    leaves the focus on the button.
 16. Array result. `=SEQUENCE(3,2)` leaves the cell blank, raises the notice,
     and selecting the cell previews 1 to 6 in three rows of two (Microsoft's
     SEQUENCE definition).
