@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "0492055a5e6876bf55cc1a503a1f7ac35e3e1cae27498ec3dec499512a18330f",
+  "formula_fixture_sha256": "558c4697146ec4e2ba50f8978c8ac9950a12d95cf9d97fc7c521d1da8f25f311",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -110,27 +110,42 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "acos-blank-reference-profile",
+        "acos-error-propagates",
+        "acos-logical-profile",
+        "acos-microsoft-degrees",
+        "acos-microsoft-degrees-function",
+        "acos-microsoft-neg-half",
+        "acos-negative-one",
+        "acos-no-arguments-profile",
+        "acos-nonnumeric-text-profile",
+        "acos-numeric-text-profile",
+        "acos-one",
+        "acos-outside-domain-profile",
+        "acos-range-argument-profile",
+        "acos-too-many-arguments-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -572,27 +587,44 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "asin-above-domain-profile",
+        "asin-below-domain-profile",
+        "asin-blank-reference-profile",
+        "asin-error-propagates",
+        "asin-logical-profile",
+        "asin-microsoft-degrees",
+        "asin-microsoft-degrees-function",
+        "asin-microsoft-neg-half",
+        "asin-negative-one",
+        "asin-no-arguments-profile",
+        "asin-nonnumeric-text-profile",
+        "asin-numeric-text-profile",
+        "asin-one",
+        "asin-range-argument-profile",
+        "asin-too-many-arguments-profile",
+        "asin-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -632,27 +664,40 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "atan-blank-reference-profile",
+        "atan-error-propagates",
+        "atan-logical-profile",
+        "atan-microsoft-degrees",
+        "atan-microsoft-degrees-function",
+        "atan-microsoft-one",
+        "atan-no-arguments-profile",
+        "atan-nonnumeric-text-profile",
+        "atan-numeric-text-profile",
+        "atan-range-argument-profile",
+        "atan-too-many-arguments-profile",
+        "atan-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -662,27 +707,47 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "atan2-blank-origin-profile",
+        "atan2-first-error-propagates",
+        "atan2-logical-profile",
+        "atan2-microsoft-degrees",
+        "atan2-microsoft-degrees-function",
+        "atan2-microsoft-neg-neg",
+        "atan2-microsoft-one-one",
+        "atan2-negative-x-axis",
+        "atan2-nonnumeric-text-profile",
+        "atan2-numeric-text-profile",
+        "atan2-origin",
+        "atan2-positive-x-axis",
+        "atan2-positive-y-axis",
+        "atan2-range-argument-profile",
+        "atan2-second-error-propagates",
+        "atan2-signed-zero-y",
+        "atan2-too-few-arguments-profile",
+        "atan2-too-many-arguments-profile",
+        "atan2-unary-negative-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -2869,27 +2934,40 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "cos-blank-reference-profile",
+        "cos-error-propagates",
+        "cos-logical-profile",
+        "cos-microsoft-1-047",
+        "cos-microsoft-60-degrees",
+        "cos-microsoft-radians-60",
+        "cos-no-arguments-profile",
+        "cos-nonnumeric-text-profile",
+        "cos-numeric-text-profile",
+        "cos-range-argument-profile",
+        "cos-too-many-arguments-profile",
+        "cos-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -4857,27 +4935,44 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "acos-microsoft-degrees-function",
+        "asin-microsoft-degrees-function",
+        "atan-microsoft-degrees-function",
+        "atan2-microsoft-degrees-function",
+        "degrees-blank-reference-profile",
+        "degrees-error-propagates",
+        "degrees-half-pi",
+        "degrees-large-finite",
+        "degrees-logical-profile",
+        "degrees-microsoft-pi",
+        "degrees-no-arguments-profile",
+        "degrees-nonnumeric-text-profile",
+        "degrees-numeric-text-profile",
+        "degrees-range-argument-profile",
+        "degrees-too-many-arguments-profile",
+        "degrees-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -12938,11 +13033,22 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "acos-microsoft-degrees",
+        "asin-microsoft-degrees",
+        "atan-microsoft-degrees",
+        "atan2-microsoft-degrees",
+        "cos-microsoft-60-degrees",
+        "degrees-half-pi",
+        "degrees-microsoft-pi",
         "pi-argument-profile",
         "pi-microsoft-example",
         "pi-microsoft-example-area",
         "pi-microsoft-example-half",
-        "pi-microsoft-fifteen-digits"
+        "pi-microsoft-fifteen-digits",
+        "sin-microsoft-30-degrees",
+        "sin-microsoft-half-pi",
+        "sin-microsoft-pi",
+        "tan-microsoft-45-degrees"
       ],
       "languages": {
         "python": {
@@ -13598,27 +13704,43 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "cos-microsoft-radians-60",
+        "radians-180",
+        "radians-blank-reference-profile",
+        "radians-error-propagates",
+        "radians-large-finite",
+        "radians-logical-profile",
+        "radians-microsoft-270",
+        "radians-no-arguments-profile",
+        "radians-nonnumeric-text-profile",
+        "radians-numeric-text-profile",
+        "radians-range-argument-profile",
+        "radians-too-many-arguments-profile",
+        "radians-zero",
+        "sin-microsoft-radians-30",
+        "tan-microsoft-radians-45"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -14364,6 +14486,30 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "acos-blank-reference-profile",
+        "acos-microsoft-degrees",
+        "acos-microsoft-degrees-function",
+        "acos-microsoft-neg-half",
+        "acos-negative-one",
+        "asin-microsoft-degrees",
+        "asin-microsoft-degrees-function",
+        "asin-microsoft-neg-half",
+        "asin-negative-one",
+        "asin-one",
+        "atan-microsoft-degrees",
+        "atan-microsoft-degrees-function",
+        "atan-microsoft-one",
+        "atan2-microsoft-degrees",
+        "atan2-microsoft-degrees-function",
+        "atan2-microsoft-neg-neg",
+        "atan2-microsoft-one-one",
+        "atan2-negative-x-axis",
+        "atan2-positive-y-axis",
+        "atan2-signed-zero-y",
+        "atan2-unary-negative-zero",
+        "cos-microsoft-1-047",
+        "cos-microsoft-60-degrees",
+        "cos-microsoft-radians-60",
         "cum-payment-boolean-type-coercion-profile",
         "cum-payment-fractional-endpoints-select-enclosed-periods",
         "cum-payment-fractional-nper-profile-identity",
@@ -14404,6 +14550,8 @@
         "ddb-ms-daily-rounding",
         "ddb-ms-final-period-rounded",
         "ddb-subnormal-factor-representable-amount-profile",
+        "degrees-half-pi",
+        "degrees-microsoft-pi",
         "exp-inverse-of-ln",
         "exp-microsoft-example-1",
         "exp-microsoft-example-2",
@@ -14504,6 +14652,8 @@
         "pv-microsoft-monthly-payout",
         "pv-payment-at-period-end-profile",
         "pv-payment-at-period-start-profile",
+        "radians-180",
+        "radians-microsoft-270",
         "rate-empty-fv-and-type-profile",
         "rate-empty-payment-with-future-value",
         "rate-guess-near-the-root",
@@ -14543,6 +14693,10 @@
         "round-written-half-goes-up-0-285",
         "scalar-first-error-in-argument-order",
         "scalar-range-round-one-cell-digits-refused",
+        "sin-microsoft-30-degrees",
+        "sin-microsoft-half-pi",
+        "sin-microsoft-pi",
+        "sin-microsoft-radians-30",
         "sqrt-two-rounded",
         "stdev-p-microsoft-example",
         "stdev-s-microsoft-example",
@@ -14556,6 +14710,9 @@
         "syd-microsoft-final-period-example",
         "syd-microsoft-first-period-example",
         "syd-tiny-life-scaled-before-weight-profile",
+        "tan-microsoft-0-785",
+        "tan-microsoft-45-degrees",
+        "tan-microsoft-radians-45",
         "tvm-fractional-period-equation-profile",
         "tvm-negative-rate-profile",
         "tvm-pv-fv-roundtrip-profile",
@@ -15313,27 +15470,41 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "sin-blank-reference-profile",
+        "sin-error-propagates",
+        "sin-logical-profile",
+        "sin-microsoft-30-degrees",
+        "sin-microsoft-half-pi",
+        "sin-microsoft-pi",
+        "sin-microsoft-radians-30",
+        "sin-no-arguments-profile",
+        "sin-nonnumeric-text-profile",
+        "sin-numeric-text-profile",
+        "sin-range-argument-profile",
+        "sin-too-many-arguments-profile",
+        "sin-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -16769,27 +16940,40 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "tan-blank-reference-profile",
+        "tan-error-propagates",
+        "tan-logical-profile",
+        "tan-microsoft-0-785",
+        "tan-microsoft-45-degrees",
+        "tan-microsoft-radians-45",
+        "tan-no-arguments-profile",
+        "tan-nonnumeric-text-profile",
+        "tan-numeric-text-profile",
+        "tan-range-argument-profile",
+        "tan-too-many-arguments-profile",
+        "tan-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"

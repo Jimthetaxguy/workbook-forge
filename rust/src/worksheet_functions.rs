@@ -155,7 +155,8 @@ pub(super) fn scalar_math_call(
 ) -> Result<Value, FormulaError> {
     let (min, max) = match name {
         "PI" | "TRUE" | "FALSE" => (0, 0),
-        "SQRT" | "EXP" | "LN" | "LOG10" | "SIGN" => (1, 1),
+        "SQRT" | "EXP" | "LN" | "LOG10" | "SIGN" | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS"
+        | "ATAN" | "DEGREES" | "RADIANS" => (1, 1),
         "LOG" => (1, 2),
         "CEILING.MATH" | "FLOOR.MATH" => (1, 3),
         _ => (2, 2),
@@ -201,6 +202,9 @@ pub(super) fn scalar_math_call(
                 number.ln() / base.ln()
             })
         }
+        "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "ATAN2" | "DEGREES" | "RADIANS" => {
+            trig_call(name, &numbers)
+        }
         "SIGN" => Ok(Value::Number(if numbers[0] > 0.0 {
             1.0
         } else if numbers[0] < 0.0 {
@@ -210,6 +214,43 @@ pub(super) fn scalar_math_call(
         })),
         _ => rounded_multiple(name, &numbers),
     }
+}
+
+/// Circular trigonometry and degree/radian conversion.
+///
+/// `ASIN` and `ACOS` reject an argument outside -1 to 1 with `#NUM!`. Microsoft
+/// states that domain and does not name the error. `ATAN2(0, 0)` is `#DIV/0!`,
+/// which Microsoft documents. `DEGREES` and `RADIANS` use the same pi as `PI()`.
+/// `ATAN2` takes Excel's order, x then y.
+fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
+    if matches!(name, "ASIN" | "ACOS") && !(-1.0..=1.0).contains(&numbers[0]) {
+        return Err(FormulaError::Num);
+    }
+    if name == "ATAN2" && numbers[0] == 0.0 && numbers[1] == 0.0 {
+        return Err(FormulaError::Div0);
+    }
+    let result = match name {
+        "SIN" => numbers[0].sin(),
+        "COS" => numbers[0].cos(),
+        "TAN" => numbers[0].tan(),
+        "ASIN" => numbers[0].asin(),
+        "ACOS" => numbers[0].acos(),
+        "ATAN" => numbers[0].atan(),
+        // Excel ATAN2(x_num, y_num); f64::atan2 takes y, then x.
+        // A signed zero is the same coordinate as zero. Leaving the sign on
+        // would make atan2 return -pi, which Microsoft's range excludes.
+        "ATAN2" => {
+            let x = if numbers[0] == 0.0 { 0.0 } else { numbers[0] };
+            let y = if numbers[1] == 0.0 { 0.0 } else { numbers[1] };
+            y.atan2(x)
+        }
+        // Form the factor first. angle * 180, or angle * pi, can overflow
+        // when the converted value still fits in binary64.
+        "DEGREES" => numbers[0] * (180.0 / std::f64::consts::PI),
+        "RADIANS" => numbers[0] * (std::f64::consts::PI / 180.0),
+        _ => unreachable!("trig_call name is one of the nine circular functions"),
+    };
+    finite_number(result)
 }
 
 /// XOR: TRUE when an odd number of logical values are TRUE.
