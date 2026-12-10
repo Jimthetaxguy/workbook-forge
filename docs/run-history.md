@@ -22,6 +22,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-10 — grok — Rust INDEX positions and two-dimensional MATCH ranges
+- Changed: Rust `INDEX` returns `#VALUE!` when `row_num`, `column_num` or `area_num` is a computed array, and an error value in those arguments is still returned first, so `=INDEX(A1,1/0,1,2)` stays `#DIV/0!`. Rust `MATCH` returns `#VALUE!` when `lookup_array` is a range with more than one row and more than one column, the same limit already applied to a computed array. Eleven shared fixture cases were added, 2,881 to 2,892. Nothing here was checked in Excel.
+
 ### 2026-12-10 — cursor/Grok 4.7 — Formula Lab shell design system
 - Changed: `web/univer-spike/src/shell.css` only. The shell now has tokens for type, space, color (light and dark), elevation, radii, focus and motion. The app bar and the status bar are an ink frame; the panel and the grid keep the canvas neutrals that match `forgeTheme`. Control borders are darker than the grid lines. A stopped calculation and the status dots use light colors on the ink, because the canvas green and red do not read there. An empty function search is a centered card. Focus rings sit outside the control. `prefers-reduced-motion` still turns animation and transitions off, and `forced-colors` replaces the ink frame with the system colors.
 - Why: the frame was already usable and already cleared 4.5:1, and it still looked like a plain toolbar around the grid.
