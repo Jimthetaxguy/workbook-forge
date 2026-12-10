@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-10 — cursor/Grok 4.7 — Formula Lab shell design system
+- Changed: `web/univer-spike/src/shell.css` only. The shell now has tokens for type, space, color (light and dark), elevation, radii, focus and motion. The app bar and the status bar are an ink frame; the panel and the grid keep the canvas neutrals that match `forgeTheme`. Control borders are darker than the grid lines. A stopped calculation and the status dots use light colors on the ink, because the canvas green and red do not read there. An empty function search is a centered card. Focus rings sit outside the control. `prefers-reduced-motion` still turns animation and transitions off, and `forced-colors` replaces the ink frame with the system colors.
+- Why: the frame was already usable and already cleared 4.5:1, and it still looked like a plain toolbar around the grid.
+- Evidence: branch-local. No Playwright test was edited. `CHROMIUM_PATH` set, `npm run test:e2e` in `web/univer-spike` — 70 passed, including the tablet status line, the phone status line, the 44px touch targets and the function-search focus tests. Screenshots at 375, 768 and 1280 in light and dark, before and after, are in the pull request. Text pairs used by the shell were measured above 4.5:1, and the control borders above 3:1.
+- Boundaries: headless Chromium only; no physical phone. The grid's own colors are unchanged. GitHub Actions is blocked by billing, so the local checks in the pull request are the evidence.
+- Next/remaining: none for this pass.
+
 ### 2026-12-09 — cursor/Grok 4.7 — circular trigonometry in both evaluators
 - Changed: `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `DEGREES` and `RADIANS` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 122 shared fixture cases. `ATAN2` keeps Excel's argument order, x then y. `ASIN` and `ACOS` return `#NUM!` outside -1 to 1. `ATAN2(0, 0)` returns `#DIV/0!`. No `schema_version` or `model_version` change, and no new error code.
 - Why: these nine functions are the circular-trigonometry family still missing from the 521-entry inventory, and their Microsoft pages publish numeric examples that do not need an Excel session.

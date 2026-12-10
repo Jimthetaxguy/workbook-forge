@@ -3,8 +3,14 @@
  * System fonts only. Nothing here is fetched from another site, which is what
  * the privacy line in the status bar promises.
  *
- * The accent and the grays are the same values as `forgeTheme` in
- * src/univer-host.ts, so the frame and the grid inside it agree.
+ * Canvas neutrals and the accent match `forgeTheme` in src/univer-host.ts, so
+ * the panel and the grid agree. The app bar and the status bar are an ink
+ * frame, with their own text and status colors: the canvas green and red are
+ * too dark to read on that ink. Control borders are darker than the grid's
+ * gray lines so a field edge clears 3:1.
+ *
+ * Type, space, elevation, radii, focus and motion are tokens. Motion stays
+ * short, and the reduced-motion rule at the bottom of this file turns it off.
  */
 
 :root {
@@ -12,11 +18,35 @@
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
 
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-xl: 15px;
+  --text-lg: 14px;
+  --leading-tight: 1.35;
+  --leading: 1.45;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius: var(--radius-sm);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 200ms;
+
   --bg: #faf9f7;
   --surface: #ffffff;
   --surface-2: #f2f0ec;
   --border: #e7e4df;
-  --border-strong: #b5afa6;
+  --border-strong: #6e675f;
   --text: #211e1b;
   --muted: #5e5850;
   --accent: #c4501a;
@@ -31,12 +61,29 @@
   --error-bg: #fdecea;
   --error-text: #8f2416;
   --error-border: #f1c2ba;
-  --shadow: 0 8px 28px rgb(33 30 27 / 14%), 0 1px 3px rgb(33 30 27 / 10%);
 
-  --bar-h: 48px;
-  --status-h: 28px;
+  --bar-bg: #231f1c;
+  --bar-text: #f6f1ea;
+  --bar-muted: #d4c9bc;
+  --bar-hover: rgb(255 255 255 / 10%);
+  --bar-active: rgb(255 255 255 / 16%);
+  --bar-line: rgb(255 255 255 / 14%);
+  --bar-ok: #8ed4aa;
+  --bar-busy: #f0a06c;
+  --bar-danger: #ffc7be;
+  --bar-focus: #ffffff;
+
+  --focus: #1c1916;
+  --focus-ring: rgb(196 80 26 / 28%);
+
+  --elev-1: 0 1px 2px rgb(28 25 22 / 8%);
+  --elev-2: 0 12px 32px rgb(28 25 22 / 12%), 0 1px 3px rgb(28 25 22 / 8%);
+  --elev-3: 0 24px 64px rgb(28 25 22 / 20%), 0 2px 8px rgb(28 25 22 / 12%);
+  --shadow: var(--elev-2);
+
+  --bar-h: 52px;
+  --status-h: 32px;
   --panel-w: 320px;
-  --radius: 6px;
 }
 
 :root[data-theme='dark'] {
@@ -45,7 +92,7 @@
   --surface: #211e1b;
   --surface-2: #2b2724;
   --border: #3a3530;
-  --border-strong: #5e5850;
+  --border-strong: #9a9186;
   --text: #f2f0ec;
   --muted: #b5afa6;
   --accent: #ee8548;
@@ -60,7 +107,16 @@
   --error-bg: #3f1d18;
   --error-text: #f6b5aa;
   --error-border: #74332a;
-  --shadow: 0 8px 28px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 40%);
+
+  --bar-bg: #322b26;
+  --bar-line: rgb(255 255 255 / 12%);
+  --focus: #f6f1ea;
+  --focus-ring: rgb(238 133 72 / 32%);
+
+  --elev-1: 0 1px 2px rgb(0 0 0 / 45%);
+  --elev-2: 0 14px 36px rgb(0 0 0 / 50%), 0 1px 3px rgb(0 0 0 / 42%);
+  --elev-3: 0 28px 70px rgb(0 0 0 / 58%), 0 2px 8px rgb(0 0 0 / 46%);
+  --shadow: var(--elev-2);
 }
 
 *,
@@ -85,8 +141,11 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 var(--font);
+  font: var(--text-md) / var(--leading) var(--font);
   -webkit-font-smoothing: antialiased;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 [hidden] {
@@ -129,9 +188,10 @@ svg {
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
 .btn:hover {
@@ -156,8 +216,8 @@ svg {
 .chip:focus-visible,
 summary:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .btn.icon {
@@ -169,6 +229,7 @@ select:focus-visible {
 .btn.primary {
   background: var(--accent);
   color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%);
 }
 
 .btn.primary:hover,
@@ -244,8 +305,13 @@ select:focus-visible {
   gap: 16px;
   min-height: var(--bar-h);
   padding: 0 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--bar-bg);
+  color: var(--bar-text);
+  border-bottom: 1px solid var(--bar-line);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 28%), 0 10px 24px rgb(0 0 0 / 10%);
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 .brand {
@@ -256,9 +322,9 @@ select:focus-visible {
 }
 
 .brand strong {
-  font-size: 14px;
+  font-size: var(--text-lg);
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
@@ -268,7 +334,7 @@ select:focus-visible {
   align-items: baseline;
   min-width: 0;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--bar-muted);
   white-space: nowrap;
 }
 
@@ -278,7 +344,7 @@ select:focus-visible {
   min-width: 4ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--text);
+  color: var(--bar-text);
   font-weight: 550;
 }
 
@@ -306,21 +372,24 @@ select:focus-visible {
   height: 7px;
   margin-right: 6px;
   border-radius: 50%;
-  background: var(--ok);
+  background: var(--bar-ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar-ok) 32%, transparent);
   vertical-align: 1px;
 }
 
 .calc-state[data-state='busy']::before {
-  background: var(--accent);
+  background: var(--bar-busy);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar-busy) 34%, transparent);
   animation: pulse 900ms ease-in-out infinite;
 }
 
 .calc-state[data-state='stopped'] {
-  color: var(--error-text);
+  color: var(--bar-danger);
 }
 
 .calc-state[data-state='stopped']::before {
-  background: var(--error-text);
+  background: var(--bar-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar-danger) 30%, transparent);
 }
 
 .version {
@@ -329,13 +398,37 @@ select:focus-visible {
 
 .save-state {
   flex: none;
-  color: var(--text);
+  color: var(--bar-text);
   font-weight: 550;
 }
 
 @keyframes pulse {
   50% {
     opacity: 0.35;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -354,7 +447,58 @@ select:focus-visible {
 .sep {
   width: 1px;
   height: 20px;
-  background: var(--border);
+  background: var(--bar-line);
+}
+
+/* Ghost buttons inherit the canvas text color. On the ink frame they take
+   the frame colors, and the focus ring is white: the canvas ring is nearly
+   the same color as the ink. */
+.appbar .btn {
+  color: var(--bar-text);
+}
+
+.appbar .btn:hover {
+  background: var(--bar-hover);
+}
+
+.appbar .btn:active {
+  background: var(--bar-active);
+}
+
+.appbar .btn:disabled {
+  background: transparent;
+  color: var(--bar-muted);
+}
+
+.appbar .btn.primary,
+.appbar .btn.primary:disabled {
+  color: var(--accent-ink);
+}
+
+.appbar .btn.primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.appbar .btn.primary:hover,
+.appbar .btn.primary:active {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.appbar .btn.warn,
+.appbar .btn.warn:hover,
+.appbar .btn.warn:active {
+  color: var(--warn-text);
+}
+
+.appbar .btn[aria-expanded='true']:not(.warn) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.appbar :focus-visible,
+.appbar .btn.file:focus-within {
+  outline-color: var(--bar-focus);
 }
 
 .sun,
@@ -435,6 +579,11 @@ select:focus-visible {
   min-height: 0;
   background: var(--surface);
   border-left: 1px solid var(--border);
+  box-shadow: -16px 0 40px rgb(28 25 22 / 6%);
+}
+
+.panel:not([hidden]) {
+  animation: panel-in var(--dur) var(--ease);
 }
 
 .panel-head {
@@ -445,12 +594,14 @@ select:focus-visible {
   height: 44px;
   padding: 0 6px 0 14px;
   border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 86%, var(--accent-soft));
 }
 
 .panel-head h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-lg);
   font-weight: 650;
+  letter-spacing: -0.015em;
 }
 
 .panel-body {
@@ -478,12 +629,20 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
   color: var(--muted);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.search:hover {
+  border-color: var(--border-strong);
 }
 
 .search input {
@@ -500,25 +659,38 @@ select:focus-visible {
   color: var(--muted);
 }
 
+.search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 .fn-group h3 {
   position: sticky;
   top: -12px;
   z-index: 1;
-  margin: 12px -14px 0;
-  padding: 6px 14px;
-  background: var(--surface);
+  margin: 14px -14px 0;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--surface) 78%, var(--surface-2));
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 650;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .fn-group h3 span {
-  margin-left: 6px;
-  font-weight: 500;
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
   letter-spacing: 0;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -530,8 +702,15 @@ select:focus-visible {
 }
 
 .fn {
-  padding: 9px 0;
+  margin: 0 -8px;
+  padding: 10px 8px;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.fn:hover {
+  background: var(--surface-2);
 }
 
 .fn:last-child {
@@ -560,8 +739,35 @@ select:focus-visible {
 }
 
 .empty {
-  margin: 20px 0;
-  color: var(--muted);
+  margin: 28px 0 8px;
+  padding: 22px 16px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120px 48px at 50% 0, var(--accent-soft), transparent 72%),
+    var(--surface-2);
+  color: var(--text);
+  text-align: center;
+  line-height: var(--leading);
+}
+
+.empty::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a13f15' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.2'/%3E%3Cpath d='m10.2 10.2 3.2 3.2'/%3E%3C/svg%3E") center / 18px no-repeat,
+    var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+:root[data-theme='dark'] .empty::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f7ae7e' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.2'/%3E%3Cpath d='m10.2 10.2 3.2 3.2'/%3E%3C/svg%3E") center / 18px no-repeat,
+    var(--accent-soft);
 }
 
 .issue-list li + li {
@@ -584,6 +790,16 @@ select:focus-visible {
 .issue b {
   display: block;
   font: 600 12px/1.4 var(--mono);
+}
+
+.issue {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.issue:hover {
+  border-color: color-mix(in srgb, var(--warn-text) 45%, var(--warn-border));
 }
 
 .array-scroll {
@@ -638,11 +854,16 @@ select:focus-visible {
   gap: 12px;
   height: var(--status-h);
   padding: 0 12px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 12px;
+  background: var(--bar-bg);
+  border-top: 1px solid var(--bar-line);
+  color: var(--bar-muted);
+  font-size: var(--text-sm);
   white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.statusbar :focus-visible {
+  outline-color: var(--bar-focus);
 }
 
 .privacy {
@@ -665,15 +886,23 @@ select:focus-visible {
 
 .chip {
   flex: none;
-  height: 20px;
+  height: 22px;
   padding: 0 8px;
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-text);
   font: inherit;
-  font-weight: 550;
+  font-size: var(--text-sm);
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.chip:hover {
+  border-color: var(--accent-hover);
 }
 
 .stats {
@@ -685,7 +914,7 @@ select:focus-visible {
 }
 
 .stats b {
-  color: var(--text);
+  color: var(--bar-text);
   font-weight: 550;
 }
 
@@ -714,11 +943,12 @@ select:focus-visible {
   gap: 10px;
   padding: 18px 22px;
   border: 2px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font-weight: 550;
-  box-shadow: var(--shadow);
+  box-shadow: var(--elev-3);
+  animation: rise var(--dur) var(--ease);
 }
 
 .drop-card svg {
@@ -733,22 +963,24 @@ select:focus-visible {
 
 .dialog {
   width: min(440px, calc(100vw - 24px));
-  padding: 18px 20px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  padding: 20px 20px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 3px 0 var(--accent), var(--elev-3);
+  animation: rise var(--dur) var(--ease);
 }
 
 .dialog::backdrop {
-  background: rgb(33 30 27 / 36%);
+  background: rgb(20 16 12 / 48%);
 }
 
 .dialog h2 {
   margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 .dialog p {
@@ -795,11 +1027,12 @@ select:focus-visible {
   max-width: min(560px, calc(100vw - 24px));
   padding: 10px 8px 10px 14px;
   transform: translateX(-50%);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow);
+  box-shadow: var(--elev-3);
+  animation: notice-in var(--dur) var(--ease);
 }
 
 .notice[data-kind='error'] {
@@ -1008,6 +1241,7 @@ select:focus-visible {
 
   .search {
     height: 44px;
+    border-radius: var(--radius-md);
   }
 
   .search input,
@@ -1144,8 +1378,8 @@ select:focus-visible {
   }
 
   .touch-edit:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   /* The formula text keeps its 28px line, centered in a row that takes a tap anywhere. */
@@ -1310,6 +1544,53 @@ select:focus-visible {
 
   #app footer button[aria-label='Zoom in'] {
     order: 2;
+  }
+}
+
+
+/* System high-contrast themes replace the ink frame. The browser's own
+   colors keep text and the focus ring readable when forced-colors is on. */
+@media (forced-colors: active) {
+  .appbar,
+  .statusbar {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .appbar .btn,
+  .appbar .doc,
+  .appbar .doc-name,
+  .appbar .save-state,
+  .statusbar,
+  .statusbar .stats b,
+  .calc-state[data-state='stopped'] {
+    color: CanvasText;
+  }
+
+  .appbar .btn.primary {
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  .calc-state::before,
+  .calc-state[data-state='busy']::before,
+  .calc-state[data-state='stopped']::before {
+    background: CanvasText;
+    box-shadow: none;
+  }
+
+  .btn:focus-visible,
+  .btn.file:focus-within,
+  .search:focus-within,
+  .issue:focus-visible,
+  .chip:focus-visible,
+  summary:focus-visible,
+  select:focus-visible,
+  .touch-edit:focus-visible {
+    outline: 2px solid Highlight;
   }
 }
 
