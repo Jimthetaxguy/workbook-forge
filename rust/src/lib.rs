@@ -7207,8 +7207,23 @@ fn match_fn(
         .next()
         .ok_or(FormulaError::Value)?;
     propagate_value_error(&lookup)?;
+    // lookup_array is a vector: one row or one column. A computed array
+    // already had that limit. A range has it too. An error value in
+    // match_type is returned before the range is refused for its shape, as
+    // an error in lookup_value already is.
     let list = match &values[1] {
         CalcValue::Array(array) if array.row_count() != 1 && array.column_count() != 1 => {
+            return Err(FormulaError::Value);
+        }
+        CalcValue::Range(rows)
+            if rows.len() != 1 && rows.first().is_none_or(|row| row.len() != 1) =>
+        {
+            if let Some(
+                CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)),
+            ) = values.get(2)
+            {
+                return Err(error.clone());
+            }
             return Err(FormulaError::Value);
         }
         other => flatten(other.clone()),
@@ -7255,6 +7270,27 @@ fn match_fn(
 
 fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue, FormulaError> {
     arity(name, args, 2, 4)?;
+    // row_num, column_num and area_num are single values. A computed array
+    // in any of them is #VALUE!. An error value in those arguments is
+    // returned first, in argument order, including when another of them is
+    // a computed array. A range used as a position is left for the numeric
+    // read below.
+    let mut computed_array_position = false;
+    for (index, value) in values.iter().enumerate().skip(1) {
+        if matches!(args.get(index), Some(Expr::Missing)) {
+            continue;
+        }
+        match value {
+            CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+                return Err(error.clone());
+            }
+            CalcValue::Array(_) => computed_array_position = true,
+            _ => {}
+        }
+    }
+    if computed_array_position {
+        return Err(FormulaError::Value);
+    }
     if values.len() == 4 && !matches!(args.get(3), Some(Expr::Missing)) {
         let area = to_number(&flatten(values[3].clone())[0])?;
         if !area.is_finite() || area.fract() != 0.0 || area < 0.0 {
@@ -8943,6 +8979,54 @@ mod tests {
         assert_eq!(
             evaluate("=INDEX(A1:B2,2,2,1.5)", &c, "S"),
             Err(FormulaError::Value)
+        );
+    }
+
+    /// The shared cases in `fixtures/formula-cases.jsonl` are the contract.
+    /// This test reports every shape case at once, because the golden runner
+    /// stops at the first mismatch.
+    #[test]
+    fn index_and_match_refuse_computed_positions_and_two_dimensional_ranges() {
+        let column = cells(&[
+            ("A1", Value::Number(1.0)),
+            ("A2", Value::Number(3.0)),
+            ("A3", Value::Number(30.0)),
+        ]);
+        let one = cells(&[("A1", Value::Number(10.0))]);
+        let area = cells(&[("A1", Value::Number(10.0)), ("A2", Value::Number(20.0))]);
+        let grid = cells(&[
+            ("A1", Value::Number(1.0)),
+            ("B1", Value::Number(2.0)),
+            ("A2", Value::Number(3.0)),
+            ("B2", Value::Number(4.0)),
+        ]);
+        let row = cells(&[("A1", Value::Number(1.0)), ("B1", Value::Number(2.0))]);
+        let empty = HashMap::new();
+        let cases = [
+            ("=INDEX({10;20;30},{2})", &empty, Err(FormulaError::Value)),
+            ("=INDEX(A1:A3,{2})", &column, Err(FormulaError::Value)),
+            ("=INDEX({10,20,30},1,{2})", &empty, Err(FormulaError::Value)),
+            ("=INDEX(A1:A2,2,1,{1})", &area, Err(FormulaError::Value)),
+            ("=INDEX(A1,{2},1,2)", &one, Err(FormulaError::Value)),
+            ("=INDEX(A1,1,1,{2})", &one, Err(FormulaError::Value)),
+            ("=INDEX(A1,1/0,1,2)", &one, Err(FormulaError::Div0)),
+            ("=INDEX(A1:A3,{2},1/0)", &column, Err(FormulaError::Div0)),
+            ("=MATCH(2,A1:B2,0)", &grid, Err(FormulaError::Value)),
+            ("=MATCH(2,A1:B2,1/0)", &grid, Err(FormulaError::Div0)),
+            ("=MATCH(2,A1:B1,0)", &row, Ok(Value::Number(2.0))),
+        ];
+        let mut mismatches = Vec::new();
+        for (formula, cells, expected) in cases {
+            let actual = evaluate(formula, cells, "S");
+            if actual != expected {
+                mismatches.push(format!("{formula}: expected {expected:?}, got {actual:?}"));
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "{} formula(s) disagreed:\n{}",
+            mismatches.len(),
+            mismatches.join("\n")
         );
     }
 
