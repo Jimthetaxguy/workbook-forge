@@ -846,6 +846,23 @@ select:focus-visible {
   }
 }
 
+/* 721px to 1279px used to put the status on the button row, which clipped the
+   version and `Not downloaded` on a tablet. The status takes the next row
+   until 1280px, where one row has room for both. A phone at 720px and below
+   keeps its own rules. */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .appbar {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .doc {
+    order: 3;
+    flex: 1 0 100%;
+    padding: 1px 2px 3px;
+  }
+}
+
 @media (max-width: 720px) {
   .appbar {
     flex-wrap: wrap;
@@ -1055,8 +1072,14 @@ select:focus-visible {
   }
 
   #app [data-u-comp='defined-name'] input {
+    min-height: 44px;
     padding-right: 44px;
     font-size: 16px;
+  }
+
+  /* Issue rows are buttons. The 6px gap above is for a mouse; a finger needs 8px. */
+  .issue-list li + li {
+    margin-top: 8px;
   }
 
   #app [data-u-comp='defined-name'] > a {
