@@ -237,9 +237,17 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
         "ACOS" => numbers[0].acos(),
         "ATAN" => numbers[0].atan(),
         // Excel ATAN2(x_num, y_num); f64::atan2 takes y, then x.
-        "ATAN2" => numbers[1].atan2(numbers[0]),
-        "DEGREES" => numbers[0] * 180.0 / std::f64::consts::PI,
-        "RADIANS" => numbers[0] * std::f64::consts::PI / 180.0,
+        // A signed zero is the same coordinate as zero. Leaving the sign on
+        // would make atan2 return -pi, which Microsoft's range excludes.
+        "ATAN2" => {
+            let x = if numbers[0] == 0.0 { 0.0 } else { numbers[0] };
+            let y = if numbers[1] == 0.0 { 0.0 } else { numbers[1] };
+            y.atan2(x)
+        }
+        // Form the factor first. angle * 180, or angle * pi, can overflow
+        // when the converted value still fits in binary64.
+        "DEGREES" => numbers[0] * (180.0 / std::f64::consts::PI),
+        "RADIANS" => numbers[0] * (std::f64::consts::PI / 180.0),
         _ => unreachable!("trig_call name is one of the nine circular functions"),
     };
     finite_number(result)

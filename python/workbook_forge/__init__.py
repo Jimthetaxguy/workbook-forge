@@ -4335,11 +4335,16 @@ def _trig_call(name: str, numbers: list[float]) -> object:
             result = math.atan(numbers[0])
         elif name == "ATAN2":
             # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
-            result = math.atan2(numbers[1], numbers[0])
+            # A signed zero is the same coordinate as zero. Leaving the sign on
+            # would make atan2 return -pi, which Microsoft's range excludes.
+            x = 0.0 if numbers[0] == 0.0 else numbers[0]
+            y = 0.0 if numbers[1] == 0.0 else numbers[1]
+            result = math.atan2(y, x)
         elif name == "DEGREES":
-            result = numbers[0] * 180.0 / math.pi
+            # Form 180/pi first. angle * 180 can overflow when the conversion fits.
+            result = numbers[0] * (180.0 / math.pi)
         else:
-            result = numbers[0] * math.pi / 180.0
+            result = numbers[0] * (math.pi / 180.0)
     except (OverflowError, ValueError):
         return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
     return _finite_number(result)
