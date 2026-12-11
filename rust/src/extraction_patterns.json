@@ -338,8 +338,8 @@
       "name": "BASE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BESSELI": {
       "name": "BESSELI",
@@ -450,36 +450,36 @@
       "name": "BITAND",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BITLSHIFT": {
       "name": "BITLSHIFT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BITOR": {
       "name": "BITOR",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BITRSHIFT": {
       "name": "BITRSHIFT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BITXOR": {
       "name": "BITXOR",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BYCOL": {
       "name": "BYCOL",
@@ -1031,8 +1031,8 @@
       "name": "DECIMAL",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DEGREES": {
       "name": "DEGREES",

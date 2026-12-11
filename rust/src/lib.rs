@@ -3971,6 +3971,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH" | "MROUND" | "TRUE" | "FALSE" => {
             return worksheet_functions::scalar_math_call(name, args, env);
         }
+        "BITAND" | "BITOR" | "BITXOR" | "BITLSHIFT" | "BITRSHIFT" | "BASE" | "DECIMAL" => {
+            return worksheet_functions::bit_base_call(name, args, env);
+        }
         "XOR" => return worksheet_functions::xor_call(args, env),
         "PRODUCT" | "SUMSQ" | "MEDIAN" | "MODE.SNGL" | "STDEV.S" | "STDEV.P" | "VAR.S"
         | "VAR.P" => {

@@ -1298,3 +1298,166 @@ pub(super) fn cash_flow_call(
         }
     }
 }
+
+const BIT_MAX: u64 = (1u64 << 48) - 1;
+const BASE_NUM_MAX: u64 = 1u64 << 53;
+const SHIFT_ABS_MAX: i64 = 53;
+const BASE_DIGITS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+fn bit_integer(value: &Value, allow_negative: bool, truncate: bool) -> Result<i64, FormulaError> {
+    let numeric = to_number(value)?;
+    if !numeric.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let whole = if truncate {
+        numeric.trunc() as i64
+    } else {
+        if numeric != numeric.floor() {
+            return Err(FormulaError::Num);
+        }
+        numeric as i64
+    };
+    if !allow_negative && whole < 0 {
+        return Err(FormulaError::Num);
+    }
+    Ok(whole)
+}
+
+fn bit_operand(value: &Value) -> Result<u64, FormulaError> {
+    let whole = bit_integer(value, false, false)?;
+    if whole as u64 > BIT_MAX {
+        return Err(FormulaError::Num);
+    }
+    Ok(whole as u64)
+}
+
+/// Bitwise operators and BASE/DECIMAL conversions from Microsoft's pages.
+#[inline(never)]
+pub(super) fn bit_base_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "BASE" => (2, 3),
+        _ => (2, 2),
+    };
+    arity(name, args, min, max)?;
+    let values = scalar_arguments(args, env)?;
+    match name {
+        "BITAND" | "BITOR" | "BITXOR" => {
+            let left = bit_operand(&values[0])?;
+            let right = bit_operand(&values[1])?;
+            let result = match name {
+                "BITAND" => left & right,
+                "BITOR" => left | right,
+                _ => left ^ right,
+            };
+            Ok(Value::Number(result as f64))
+        }
+        "BITLSHIFT" | "BITRSHIFT" => {
+            let number = bit_operand(&values[0])?;
+            let mut shift = bit_integer(&values[1], true, false)?;
+            if shift.unsigned_abs() > SHIFT_ABS_MAX as u64 {
+                return Err(FormulaError::Num);
+            }
+            if name == "BITRSHIFT" {
+                shift = -shift;
+            }
+            let result = if shift >= 0 {
+                let shift = shift as u32;
+                if shift > 0 && number > (BIT_MAX >> shift) {
+                    return Err(FormulaError::Num);
+                }
+                number << shift
+            } else {
+                number >> ((-shift) as u32)
+            };
+            Ok(Value::Number(result as f64))
+        }
+        "BASE" => {
+            let number = bit_integer(&values[0], false, true)?;
+            if number as u64 >= BASE_NUM_MAX {
+                return Err(FormulaError::Num);
+            }
+            let radix = bit_integer(&values[1], false, true)?;
+            if !(2..=36).contains(&radix) {
+                return Err(FormulaError::Num);
+            }
+            let min_length = if values.len() == 3 {
+                let length = bit_integer(&values[2], false, true)?;
+                if length > 255 {
+                    return Err(FormulaError::Num);
+                }
+                length as usize
+            } else {
+                0
+            };
+            let mut digits = if number == 0 {
+                String::from("0")
+            } else {
+                let mut chars = Vec::new();
+                let mut value = number as u64;
+                let radix = radix as u64;
+                while value > 0 {
+                    let rem = (value % radix) as usize;
+                    chars.push(BASE_DIGITS[rem] as char);
+                    value /= radix;
+                }
+                chars.iter().rev().collect()
+            };
+            if digits.len() < min_length {
+                digits = format!("{:0>width$}", digits, width = min_length);
+            }
+            Ok(Value::Text(digits))
+        }
+        "DECIMAL" => {
+            let text = match &values[0] {
+                Value::Bool(flag) => {
+                    if *flag {
+                        "TRUE".to_string()
+                    } else {
+                        "FALSE".to_string()
+                    }
+                }
+                Value::Number(number) => {
+                    if !number.is_finite() || *number != number.floor() {
+                        return Err(FormulaError::Num);
+                    }
+                    format!("{}", *number as i64)
+                }
+                Value::Blank => String::new(),
+                Value::Text(text) => text.clone(),
+                Value::Error(error) => return Err(error.clone()),
+            };
+            if text.encode_utf16().count() > 255 {
+                return Err(FormulaError::Value);
+            }
+            let radix = bit_integer(&values[1], false, true)?;
+            if !(2..=36).contains(&radix) {
+                return Err(FormulaError::Num);
+            }
+            if text.is_empty() {
+                return Err(FormulaError::Num);
+            }
+            let digits = &BASE_DIGITS[..radix as usize];
+            let mut total: u64 = 0;
+            for ch in text.chars() {
+                let upper = ch.to_ascii_uppercase() as u8;
+                let index = match digits.iter().position(|&digit| digit == upper) {
+                    Some(index) => index as u64,
+                    None => return Err(FormulaError::Num),
+                };
+                total = total
+                    .checked_mul(radix as u64)
+                    .and_then(|value| value.checked_add(index))
+                    .ok_or(FormulaError::Num)?;
+                if total >= BASE_NUM_MAX {
+                    return Err(FormulaError::Num);
+                }
+            }
+            Ok(Value::Number(total as f64))
+        }
+        _ => unreachable!("bit_base_call name is one of the seven bitwise/base functions"),
+    }
+}
