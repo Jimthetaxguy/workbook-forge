@@ -46,14 +46,14 @@ and `inventory_refresh_required` remains true. The map records generic parse
 probes separately from valid argument domains, executable semantics, shared
 expected fixtures, preservation and generated-source translation.
 
-The 180 implemented names in each language are declared implementation-profile
+The 185 implemented names in each language are declared implementation-profile
 statuses in the existing function catalog, cross-checked against Rust's explicit
-180-name runtime registry. All 180 have associated cases in the shared
+185-name runtime registry. All 185 have associated cases in the shared
 fixture file. The available project suite executes those fixtures, but association
 or registry membership is not a complete argument-domain proof and is not a
 count of independently Excel-observed functions. Numeric source profile 1 has no
 function-call code generation; source profile 2 now compiles SUM as one explicitly
-bounded source function, separately from the 180 runtime profiles.
+bounded source function, separately from the 185 runtime profiles.
 
 The [Microsoft alphabetical index](https://support.microsoft.com/en-us/excel/excel-functions-alphabetical)
 applies across Microsoft 365 and several older releases; version markers do not

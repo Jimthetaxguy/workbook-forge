@@ -1227,8 +1227,8 @@
       "name": "ERROR.TYPE",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EUROCONVERT": {
       "name": "EUROCONVERT",
@@ -1983,8 +1983,8 @@
       "name": "ISNONTEXT",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISNUMBER": {
       "name": "ISNUMBER",
@@ -2375,8 +2375,8 @@
       "name": "N",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NA": {
       "name": "NA",
@@ -3299,8 +3299,8 @@
       "name": "T",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.DIST": {
       "name": "T.DIST",
@@ -3537,8 +3537,8 @@
       "name": "TYPE",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "UNICHAR": {
       "name": "UNICHAR",

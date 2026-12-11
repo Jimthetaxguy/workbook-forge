@@ -4308,6 +4308,56 @@ def _number_arguments(
     return numbers
 
 
+def _type_code(value: object) -> int:
+    """Microsoft TYPE codes: number 1, text 2, logical 4, error 16, array 64.
+
+    A blank value returns 1. Microsoft's TYPE table does not list blank; that
+    choice is a Workbook Forge profile until Excel-observed.
+    """
+    if isinstance(value, ErrorValue):
+        return 16
+    if isinstance(value, bool):
+        return 4
+    if isinstance(value, str):
+        return 2
+    # Blank and number share code 1; blank is the profile above.
+    return 1
+
+
+def _error_type_code(value: object) -> int | ErrorValue:
+    """Microsoft ERROR.TYPE codes for the seven classic error values.
+
+    ``#CALC!`` and ``#SPILL!`` are not on Microsoft's table, so they return
+    ``#N/A`` with the documented "anything else" row. ``#GETTING_DATA`` is not
+    produced by this evaluator.
+    """
+    if not isinstance(value, ErrorValue):
+        return ErrorValue("#N/A", "ERROR.TYPE of a non-error value")
+    codes = {
+        "#NULL!": 1,
+        "#DIV/0!": 2,
+        "#VALUE!": 3,
+        "#REF!": 4,
+        "#NAME?": 5,
+        "#NUM!": 6,
+        "#N/A": 7,
+        "#N/A!": 7,
+    }
+    code = codes.get(value.code)
+    if code is None:
+        return ErrorValue("#N/A", f"ERROR.TYPE has no code for {value.code}")
+    return code
+
+
+def _n_value(value: object) -> int | float:
+    """Microsoft N: number unchanged, TRUE→1, FALSE→0, anything else→0."""
+    if isinstance(value, bool):
+        return 1 if value else 0
+    if isinstance(value, (int, float)):
+        return value
+    return 0
+
+
 def _trig_call(name: str, numbers: list[float]) -> object:
     """Circular trigonometry and degree/radian conversion.
 
@@ -5584,6 +5634,7 @@ def _function(
         "XMATCH": (2, 4),
         "ISBLANK": (1, 1),
         "ISNUMBER": (1, 1),
+        "ISNONTEXT": (1, 1),
         "ISTEXT": (1, 1),
         "ISLOGICAL": (1, 1),
         "UPPER": (1, 1),
@@ -5602,6 +5653,10 @@ def _function(
         "ISERROR": (1, 1),
         "ISNA": (1, 1),
         "NA": (0, 0),
+        "N": (1, 1),
+        "T": (1, 1),
+        "TYPE": (1, 1),
+        "ERROR.TYPE": (1, 1),
     }
     if name not in {
         "SUM",
@@ -5649,14 +5704,32 @@ def _function(
         return _arity(name, "3 through 255 arguments in range/criteria pairs", len(args))
     if name == "XMATCH" and isinstance(args[0], ErrorValue):
         return args[0]
-    # Excel's type and error predicates report a Boolean instead of
-    # propagating a scalar error. Ranges remain outside this evaluator slice.
-    if name in {"ISBLANK", "ISNUMBER", "ISTEXT", "ISLOGICAL", "ISERR", "ISERROR", "ISNA"}:
+    # Excel's type and error predicates report a Boolean or type code instead of
+    # propagating a scalar error. Ranges remain outside this evaluator slice,
+    # except TYPE of an array constant, which Microsoft documents as 64.
+    if name in {
+        "ISBLANK",
+        "ISNUMBER",
+        "ISNONTEXT",
+        "ISTEXT",
+        "ISLOGICAL",
+        "ISERR",
+        "ISERROR",
+        "ISNA",
+        "TYPE",
+        "ERROR.TYPE",
+    }:
+        if name == "TYPE" and isinstance(args[0], ArrayValue):
+            return 64
         if isinstance(args[0], (_Range, ArrayValue)):
             return ErrorValue(
                 "#VALUE!", f"{name} does not accept a range argument in this evaluator"
             )
         value = args[0]
+        if name == "TYPE":
+            return _type_code(value)
+        if name == "ERROR.TYPE":
+            return _error_type_code(value)
         if name in {"ISERR", "ISERROR", "ISNA"}:
             if not isinstance(value, ErrorValue):
                 return False
@@ -5670,7 +5743,20 @@ def _function(
             return isinstance(value, (int, float)) and not isinstance(value, bool)
         if name == "ISTEXT":
             return isinstance(value, str)
+        if name == "ISNONTEXT":
+            return not isinstance(value, str)
         return isinstance(value, bool)
+    if name in {"N", "T"}:
+        if isinstance(args[0], (_Range, ArrayValue)):
+            return ErrorValue(
+                "#VALUE!", f"{name} does not accept a range argument in this evaluator"
+            )
+        value = args[0]
+        if isinstance(value, ErrorValue):
+            return value
+        if name == "N":
+            return _n_value(value)
+        return value if isinstance(value, str) else ""
     if name in {"ISEVEN", "ISODD"}:
         if isinstance(args[0], (_Range, ArrayValue)):
             return ErrorValue(

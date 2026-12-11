@@ -76,6 +76,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "community-ms-answers-zero-power-zero",
+      "url": "https://learn.microsoft.com/en-us/answers/questions/4850441/excel-formula-bug-00-gives-num",
+      "kind": "third-party-report",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "microsoft-formula-precedence",
       "url": "https://support.microsoft.com/en-us/excel/calculation-operators-and-precedence-in-excel",
       "kind": "operator-semantics",
@@ -92,6 +98,12 @@
       "url": "https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year",
       "kind": "compatibility-behavior",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-acos",
+      "url": "https://support.microsoft.com/en-us/excel/functions/acos-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
     },
     {
       "id": "ms-amordegrc",
@@ -112,6 +124,60 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-and",
+      "url": "https://support.microsoft.com/en-us/excel/functions/and-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-13"
+    },
+    {
+      "id": "ms-array-constants",
+      "url": "https://support.microsoft.com/en-us/excel/use-array-constants-in-array-formulas",
+      "kind": "official-array-formula-behavior",
+      "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-array-formula-examples",
+      "url": "https://support.microsoft.com/en-us/excel/guidelines-and-examples-of-array-formulas",
+      "kind": "official-array-formula-behavior",
+      "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-asin",
+      "url": "https://support.microsoft.com/en-us/excel/functions/asin-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-atan",
+      "url": "https://support.microsoft.com/en-us/excel/functions/atan-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-atan2",
+      "url": "https://support.microsoft.com/en-us/excel/functions/atan2-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-average",
+      "url": "https://support.microsoft.com/en-us/excel/functions/average-function",
+      "kind": "documented-behavior",
+      "retrieved": "2026-10-23"
+    },
+    {
+      "id": "ms-average-worksheetfunction",
+      "url": "https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.average",
+      "kind": "documented-behavior",
+      "retrieved": "2026-10-23"
+    },
+    {
+      "id": "ms-averagea",
+      "url": "https://support.microsoft.com/en-us/excel/functions/averagea-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-averageif",
       "url": "https://support.microsoft.com/en-us/excel/functions/averageif-function",
       "kind": "function-semantics",
@@ -124,6 +190,42 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-ceiling",
+      "url": "https://support.microsoft.com/en-us/excel/functions/ceiling-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-ceiling-math",
+      "url": "https://support.microsoft.com/en-us/excel/functions/ceiling-math-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-char",
+      "url": "https://support.microsoft.com/en-us/excel/functions/char-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-choose",
+      "url": "https://support.microsoft.com/en-us/excel/functions/choose-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-code",
+      "url": "https://support.microsoft.com/en-us/excel/functions/code-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-columns",
+      "url": "https://support.microsoft.com/en-us/excel/functions/columns-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-combin",
       "url": "https://support.microsoft.com/en-us/excel/functions/combin-function",
       "kind": "function-reference",
@@ -134,6 +236,42 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/combina-function",
       "kind": "function-reference",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-combine-text-numbers",
+      "url": "https://support.microsoft.com/en-us/excel/combine-text-and-numbers",
+      "kind": "function-behavior",
+      "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-comparison-precedence",
+      "url": "https://support.microsoft.com/en-us/excel/calculation-operators-and-precedence-in-excel",
+      "kind": "documented-behavior",
+      "retrieved": "2026-10-23"
+    },
+    {
+      "id": "ms-concat",
+      "url": "https://support.microsoft.com/en-us/excel/functions/concat-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-concat-error-compat",
+      "url": "https://support.microsoft.com/en-us/excel/how-to-correct-a-value-error-in-the-concatenate-function",
+      "kind": "legacy-function-compatibility",
+      "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-concatenate",
+      "url": "https://support.microsoft.com/en-us/excel/functions/concatenate-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-cos",
+      "url": "https://support.microsoft.com/en-us/excel/functions/cos-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
     },
     {
       "id": "ms-count-criteria",
@@ -208,6 +346,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-datevalue",
+      "url": "https://support.microsoft.com/en-us/excel/functions/datevalue-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-dax-amorlinc-contrast",
       "url": "https://learn.microsoft.com/en-us/dax/amorlinc-function-dax",
       "kind": "cross-product-semantics-contrast",
@@ -236,6 +380,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/ddb-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-degrees",
+      "url": "https://support.microsoft.com/en-us/excel/functions/degrees-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
     },
     {
       "id": "ms-dynamic-array-spill",
@@ -267,10 +417,22 @@
       ]
     },
     {
+      "id": "ms-error-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/error-type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
       "id": "ms-even",
       "url": "https://support.microsoft.com/en-us/excel/functions/even-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-exact",
+      "url": "https://support.microsoft.com/en-us/excel/functions/exact-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-excel-precision-limits",
@@ -285,6 +447,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-exp",
+      "url": "https://support.microsoft.com/en-us/excel/functions/exp-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-fact",
       "url": "https://support.microsoft.com/en-us/excel/functions/fact-function",
       "kind": "function-reference",
@@ -295,6 +463,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/factdouble-function",
       "kind": "function-reference",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-false",
+      "url": "https://support.microsoft.com/en-us/excel/functions/false-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-filter",
@@ -309,6 +483,18 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-floor",
+      "url": "https://support.microsoft.com/en-us/excel/functions/floor-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-floor-math",
+      "url": "https://support.microsoft.com/en-us/excel/functions/floor-math-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-fv",
       "url": "https://support.microsoft.com/en-us/excel/functions/fv-function",
       "kind": "function-semantics",
@@ -319,6 +505,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/gcd-function",
       "kind": "function-reference",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-hlookup",
+      "url": "https://support.microsoft.com/en-us/excel/functions/hlookup-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-hour",
@@ -337,6 +529,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/iferror-function",
       "kind": "function-behavior",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-iferror-scalar-empty",
+      "url": "https://support.microsoft.com/en-us/excel/functions/iferror-function",
+      "kind": "documented-behavior",
+      "retrieved": "2026-10-23"
     },
     {
       "id": "ms-ifna",
@@ -363,6 +561,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-irr",
+      "url": "https://support.microsoft.com/en-us/excel/functions/irr-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-is-functions",
       "url": "https://support.microsoft.com/en-us/excel/functions/is-functions",
       "kind": "function-semantics",
@@ -373,6 +577,15 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/iseven-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-isnontext",
+      "url": "https://support.microsoft.com/en-us/excel/functions/is-functions",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11",
+      "functions": [
+        "ISNONTEXT"
+      ]
     },
     {
       "id": "ms-isodd",
@@ -387,16 +600,52 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-large",
+      "url": "https://support.microsoft.com/en-us/excel/functions/large-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-lcm",
       "url": "https://support.microsoft.com/en-us/excel/functions/lcm-function",
       "kind": "function-reference",
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-ln",
+      "url": "https://support.microsoft.com/en-us/excel/functions/ln-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-log",
+      "url": "https://support.microsoft.com/en-us/excel/functions/log-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-log10",
+      "url": "https://support.microsoft.com/en-us/excel/functions/log10-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-match-type-order",
+      "url": "https://support.microsoft.com/en-us/excel/functions/match-function",
+      "kind": "documented-behavior",
+      "retrieved": "2026-10-23"
+    },
+    {
       "id": "ms-maxifs",
       "url": "https://support.microsoft.com/en-us/excel/functions/maxifs-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-median",
+      "url": "https://support.microsoft.com/en-us/excel/functions/median-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-minifs",
@@ -411,16 +660,40 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-mirr",
+      "url": "https://support.microsoft.com/en-us/excel/functions/mirr-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-mod",
       "url": "https://support.microsoft.com/en-us/excel/functions/mod-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-mode-sngl",
+      "url": "https://support.microsoft.com/en-us/excel/functions/mode-sngl-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-month",
       "url": "https://support.microsoft.com/en-us/excel/functions/month-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-mround",
+      "url": "https://support.microsoft.com/en-us/excel/functions/mround-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-n",
+      "url": "https://support.microsoft.com/en-us/excel/functions/n-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
     },
     {
       "id": "ms-na-function",
@@ -447,6 +720,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-npv",
+      "url": "https://support.microsoft.com/en-us/excel/functions/npv-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-odd",
       "url": "https://support.microsoft.com/en-us/excel/functions/odd-function",
       "kind": "function-semantics",
@@ -471,16 +750,40 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-pi",
+      "url": "https://support.microsoft.com/en-us/excel/functions/pi-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-pmt",
       "url": "https://support.microsoft.com/en-us/excel/functions/pmt-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-power",
+      "url": "https://support.microsoft.com/en-us/excel/functions/power-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-ppmt",
       "url": "https://support.microsoft.com/en-us/excel/functions/ppmt-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-product",
+      "url": "https://support.microsoft.com/en-us/excel/functions/product-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-proper",
+      "url": "https://support.microsoft.com/en-us/excel/functions/proper-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-pv",
@@ -493,6 +796,42 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/quotient-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-radians",
+      "url": "https://support.microsoft.com/en-us/excel/functions/radians-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-rank",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rank-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-rank-eq",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rank-eq-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-rate",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rate-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-replace",
+      "url": "https://support.microsoft.com/en-us/excel/functions/replace-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-rept",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rept-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-round",
@@ -513,6 +852,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-rows",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rows-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-second",
       "url": "https://support.microsoft.com/en-us/excel/functions/second-function",
       "kind": "function-semantics",
@@ -525,16 +870,52 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-sign",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sign-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-sin",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sin-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
+    },
+    {
       "id": "ms-sln",
       "url": "https://support.microsoft.com/en-us/excel/functions/sln-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-small",
+      "url": "https://support.microsoft.com/en-us/excel/functions/small-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-sort",
       "url": "https://support.microsoft.com/en-us/excel/functions/sort-function",
       "kind": "function-behavior",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-sqrt",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sqrt-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-stdev-p",
+      "url": "https://support.microsoft.com/en-us/excel/functions/stdev-p-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-stdev-s",
+      "url": "https://support.microsoft.com/en-us/excel/functions/stdev-s-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-sum-coercion",
@@ -555,6 +936,18 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-sumproduct",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sumproduct-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-sumsq",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sumsq-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-switch",
       "url": "https://support.microsoft.com/en-us/excel/functions/switch-function",
       "kind": "function-semantics",
@@ -565,6 +958,18 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/syd-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-t",
+      "url": "https://support.microsoft.com/en-us/excel/functions/t-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-tan",
+      "url": "https://support.microsoft.com/en-us/excel/functions/tan-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-09"
     },
     {
       "id": "ms-textbefore-textafter",
@@ -589,16 +994,52 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-timevalue",
+      "url": "https://support.microsoft.com/en-us/excel/functions/timevalue-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-true",
+      "url": "https://support.microsoft.com/en-us/excel/functions/true-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-trunc",
       "url": "https://support.microsoft.com/en-us/excel/functions/trunc-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
       "id": "ms-unique",
       "url": "https://support.microsoft.com/en-us/excel/functions/unique-function",
       "kind": "function-behavior",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-value",
+      "url": "https://support.microsoft.com/en-us/excel/functions/value-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-var-p",
+      "url": "https://support.microsoft.com/en-us/excel/functions/var-p-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-var-s",
+      "url": "https://support.microsoft.com/en-us/excel/functions/var-s-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
     },
     {
       "id": "ms-vdb",
@@ -637,6 +1078,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-xirr",
+      "url": "https://support.microsoft.com/en-us/excel/functions/xirr-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-11-12"
+    },
+    {
       "id": "ms-xlookup-xmatch",
       "url": "https://support.microsoft.com/en-us/excel/lookup-and-reference-functions-reference",
       "kind": "function-semantics",
@@ -649,158 +1096,8 @@
       "retrieved": "2026-09-24"
     },
     {
-      "id": "ms-yearfrac",
-      "url": "https://support.microsoft.com/en-us/excel/functions/yearfrac-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-09-24"
-    },
-    {
-      "id": "ms-array-formula-examples",
-      "url": "https://support.microsoft.com/en-us/excel/guidelines-and-examples-of-array-formulas",
-      "kind": "official-array-formula-behavior",
-      "retrieved": "2026-09-24"
-    },
-    {
-      "id": "ms-array-constants",
-      "url": "https://support.microsoft.com/en-us/excel/use-array-constants-in-array-formulas",
-      "kind": "official-array-formula-behavior",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-concat",
-      "url": "https://support.microsoft.com/en-us/excel/functions/concat-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-09-24"
-    },
-    {
-      "id": "ms-combine-text-numbers",
-      "url": "https://support.microsoft.com/en-us/excel/combine-text-and-numbers",
-      "kind": "function-behavior",
-      "retrieved": "2026-09-24"
-    },
-    {
-      "id": "ms-concat-error-compat",
-      "url": "https://support.microsoft.com/en-us/excel/how-to-correct-a-value-error-in-the-concatenate-function",
-      "kind": "legacy-function-compatibility",
-      "retrieved": "2026-09-24"
-    },
-    {
-      "id": "ms-iferror-scalar-empty",
-      "url": "https://support.microsoft.com/en-us/excel/functions/iferror-function",
-      "kind": "documented-behavior",
-      "retrieved": "2026-10-23"
-    },
-    {
-      "id": "ms-comparison-precedence",
-      "url": "https://support.microsoft.com/en-us/excel/calculation-operators-and-precedence-in-excel",
-      "kind": "documented-behavior",
-      "retrieved": "2026-10-23"
-    },
-    {
-      "id": "ms-match-type-order",
-      "url": "https://support.microsoft.com/en-us/excel/functions/match-function",
-      "kind": "documented-behavior",
-      "retrieved": "2026-10-23"
-    },
-    {
-      "id": "ms-average",
-      "url": "https://support.microsoft.com/en-us/excel/functions/average-function",
-      "kind": "documented-behavior",
-      "retrieved": "2026-10-23"
-    },
-    {
-      "id": "ms-average-worksheetfunction",
-      "url": "https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.average",
-      "kind": "documented-behavior",
-      "retrieved": "2026-10-23"
-    },
-    {
-      "id": "ms-sqrt",
-      "url": "https://support.microsoft.com/en-us/excel/functions/sqrt-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-power",
-      "url": "https://support.microsoft.com/en-us/excel/functions/power-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-exp",
-      "url": "https://support.microsoft.com/en-us/excel/functions/exp-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-ln",
-      "url": "https://support.microsoft.com/en-us/excel/functions/ln-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-log",
-      "url": "https://support.microsoft.com/en-us/excel/functions/log-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-log10",
-      "url": "https://support.microsoft.com/en-us/excel/functions/log10-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-pi",
-      "url": "https://support.microsoft.com/en-us/excel/functions/pi-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-sign",
-      "url": "https://support.microsoft.com/en-us/excel/functions/sign-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-ceiling",
-      "url": "https://support.microsoft.com/en-us/excel/functions/ceiling-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-floor",
-      "url": "https://support.microsoft.com/en-us/excel/functions/floor-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-ceiling-math",
-      "url": "https://support.microsoft.com/en-us/excel/functions/ceiling-math-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-floor-math",
-      "url": "https://support.microsoft.com/en-us/excel/functions/floor-math-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-mround",
-      "url": "https://support.microsoft.com/en-us/excel/functions/mround-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-true",
-      "url": "https://support.microsoft.com/en-us/excel/functions/true-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-false",
-      "url": "https://support.microsoft.com/en-us/excel/functions/false-function",
+      "id": "ms-xnpv",
+      "url": "https://support.microsoft.com/en-us/excel/functions/xnpv-function",
       "kind": "function-semantics",
       "retrieved": "2026-11-12"
     },
@@ -811,226 +1108,10 @@
       "retrieved": "2026-11-12"
     },
     {
-      "id": "ms-and",
-      "url": "https://support.microsoft.com/en-us/excel/functions/and-function",
+      "id": "ms-yearfrac",
+      "url": "https://support.microsoft.com/en-us/excel/functions/yearfrac-function",
       "kind": "function-semantics",
-      "retrieved": "2026-11-13"
-    },
-    {
-      "id": "ms-product",
-      "url": "https://support.microsoft.com/en-us/excel/functions/product-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-sumsq",
-      "url": "https://support.microsoft.com/en-us/excel/functions/sumsq-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-median",
-      "url": "https://support.microsoft.com/en-us/excel/functions/median-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-mode-sngl",
-      "url": "https://support.microsoft.com/en-us/excel/functions/mode-sngl-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-stdev-s",
-      "url": "https://support.microsoft.com/en-us/excel/functions/stdev-s-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-stdev-p",
-      "url": "https://support.microsoft.com/en-us/excel/functions/stdev-p-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-var-s",
-      "url": "https://support.microsoft.com/en-us/excel/functions/var-s-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-var-p",
-      "url": "https://support.microsoft.com/en-us/excel/functions/var-p-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-large",
-      "url": "https://support.microsoft.com/en-us/excel/functions/large-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-small",
-      "url": "https://support.microsoft.com/en-us/excel/functions/small-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-rank-eq",
-      "url": "https://support.microsoft.com/en-us/excel/functions/rank-eq-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-rank",
-      "url": "https://support.microsoft.com/en-us/excel/functions/rank-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-averagea",
-      "url": "https://support.microsoft.com/en-us/excel/functions/averagea-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-sumproduct",
-      "url": "https://support.microsoft.com/en-us/excel/functions/sumproduct-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-datevalue",
-      "url": "https://support.microsoft.com/en-us/excel/functions/datevalue-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-timevalue",
-      "url": "https://support.microsoft.com/en-us/excel/functions/timevalue-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-concatenate",
-      "url": "https://support.microsoft.com/en-us/excel/functions/concatenate-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-exact",
-      "url": "https://support.microsoft.com/en-us/excel/functions/exact-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-proper",
-      "url": "https://support.microsoft.com/en-us/excel/functions/proper-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-rept",
-      "url": "https://support.microsoft.com/en-us/excel/functions/rept-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-replace",
-      "url": "https://support.microsoft.com/en-us/excel/functions/replace-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-value",
-      "url": "https://support.microsoft.com/en-us/excel/functions/value-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-char",
-      "url": "https://support.microsoft.com/en-us/excel/functions/char-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-code",
-      "url": "https://support.microsoft.com/en-us/excel/functions/code-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-choose",
-      "url": "https://support.microsoft.com/en-us/excel/functions/choose-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-hlookup",
-      "url": "https://support.microsoft.com/en-us/excel/functions/hlookup-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-rows",
-      "url": "https://support.microsoft.com/en-us/excel/functions/rows-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-columns",
-      "url": "https://support.microsoft.com/en-us/excel/functions/columns-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-npv",
-      "url": "https://support.microsoft.com/en-us/excel/functions/npv-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-irr",
-      "url": "https://support.microsoft.com/en-us/excel/functions/irr-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-xnpv",
-      "url": "https://support.microsoft.com/en-us/excel/functions/xnpv-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-xirr",
-      "url": "https://support.microsoft.com/en-us/excel/functions/xirr-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-rate",
-      "url": "https://support.microsoft.com/en-us/excel/functions/rate-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "ms-mirr",
-      "url": "https://support.microsoft.com/en-us/excel/functions/mirr-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "community-ms-answers-zero-power-zero",
-      "url": "https://learn.microsoft.com/en-us/answers/questions/4850441/excel-formula-bug-00-gives-num",
-      "kind": "third-party-report",
-      "retrieved": "2026-11-12"
-    },
-    {
-      "id": "third-party-trumpexcel-power",
-      "url": "https://trumpexcel.com/excel-functions/power/",
-      "kind": "third-party-report",
-      "retrieved": "2026-11-12"
+      "retrieved": "2026-09-24"
     },
     {
       "id": "third-party-bettersolutions-power",
@@ -1039,58 +1120,10 @@
       "retrieved": "2026-11-12"
     },
     {
-      "id": "ms-sin",
-      "url": "https://support.microsoft.com/en-us/excel/functions/sin-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-cos",
-      "url": "https://support.microsoft.com/en-us/excel/functions/cos-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-tan",
-      "url": "https://support.microsoft.com/en-us/excel/functions/tan-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-asin",
-      "url": "https://support.microsoft.com/en-us/excel/functions/asin-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-acos",
-      "url": "https://support.microsoft.com/en-us/excel/functions/acos-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-atan",
-      "url": "https://support.microsoft.com/en-us/excel/functions/atan-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-atan2",
-      "url": "https://support.microsoft.com/en-us/excel/functions/atan2-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-degrees",
-      "url": "https://support.microsoft.com/en-us/excel/functions/degrees-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
-    },
-    {
-      "id": "ms-radians",
-      "url": "https://support.microsoft.com/en-us/excel/functions/radians-function",
-      "kind": "function-semantics",
-      "retrieved": "2026-12-09"
+      "id": "third-party-trumpexcel-power",
+      "url": "https://trumpexcel.com/excel-functions/power/",
+      "kind": "third-party-report",
+      "retrieved": "2026-11-12"
     }
   ],
   "categories": [
@@ -2016,6 +2049,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "ERROR.TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "EVEN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -2467,6 +2516,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "ISNONTEXT",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "ISNUMBER",
       "category": "information",
       "aliases": [],
@@ -2857,6 +2922,22 @@
       "arity": {
         "min": 2,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "N",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -3702,6 +3783,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "T",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "TAN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -3852,6 +3949,22 @@
       "arity": {
         "min": 1,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -4152,8 +4265,8 @@
   ],
   "coverage": {
     "catalog_completeness": "seeded-not-complete",
-    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry",
-    "note": "The Microsoft function inventory contains 521 entries. One hundred eighty functions are conformance-tested with shared Python/Rust fixtures; the remaining 341 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft’s 4×5 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added."
+    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-type-and-info-predicates",
+    "note": "The Microsoft function inventory contains 521 entries. One hundred eighty-five functions are conformance-tested with shared Python/Rust fixtures; the remaining 336 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft’s 4×5 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. TYPE, N, T, ERROR.TYPE and ISNONTEXT complete the scalar type and information predicates that pair with the existing IS* family. Expected values are Microsoft's printed examples and table codes; blank TYPE=1 and T over an error are Workbook Forge profiles. No direct Excel Desktop checks were run.\n"
   },
   "semantic_specs": {
     "ACOS": {
@@ -9812,6 +9925,129 @@
       },
       "source_refs": [
         "ms-mirr",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "TYPE": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number that identifies the type of value.",
+        "documented_behavior": "Microsoft's TYPE table returns 1 for a number, 2 for text, 4 for a logical value, 16 for an error value, 64 for an array and 128 for compound data. The examples TYPE of text \"Smith\" = 2, TYPE(\"Mr. \"&A2) = 2, TYPE(2+A2) when that sum is #VALUE! = 16, and TYPE({1,2;3,4}) = 64.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_inspection": "TYPE does not propagate an error argument; it returns 16. That matches Microsoft's table and the TYPE(2+A2) example.",
+        "array_behavior": "TYPE of an array constant returns 64, as Microsoft documents. A worksheet range argument remains outside this evaluator slice and returns #VALUE! as a local scalar boundary.",
+        "blank_profile": "A blank cell returns 1 (number). Microsoft's TYPE table does not list blank; this is a Workbook Forge profile until Excel-observed.",
+        "compound_data": "Compound data (128) is not produced by this evaluator."
+      },
+      "source_refs": [
+        "ms-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "N": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a value converted to a number.",
+        "documented_behavior": "Microsoft's N table returns the number unchanged, the serial of a date, 1 for TRUE, 0 for FALSE, the error value for an error, and 0 for anything else. The examples N(7)=7, N(\"Even\")=0, N(TRUE)=1, N of 4/17/2011 = 40650, and N(\"7\")=0.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_propagation": "An error argument is returned unchanged, as Microsoft documents.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result.",
+        "blank_behavior": "A blank cell is \"anything else\" and returns 0."
+      },
+      "source_refs": [
+        "ms-n",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "T": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the text referred to by value, or empty text when value is not text.",
+        "documented_behavior": "Microsoft: if value is or refers to text, T returns value; otherwise T returns empty text. The examples T(\"Rainfall\")=\"Rainfall\", T(19)=\"\" and T(TRUE)=\"\".",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_profile": "An error argument is propagated rather than converted to empty text. Microsoft's remark lists only the text vs non-text split and does not name error arguments; propagating the error is a Workbook Forge profile until Excel-observed.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-t",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ERROR.TYPE": {
+      "arguments": [
+        {
+          "name": "error_val",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the identifying number of an Excel error value, or #N/A when the argument is not an error.",
+        "documented_behavior": "Microsoft's ERROR.TYPE table returns 1 for #NULL!, 2 for #DIV/0!, 3 for #VALUE!, 4 for #REF!, 5 for #NAME?, 6 for #NUM!, 7 for #N/A, 8 for #GETTING_DATA, and #N/A for anything else. The example ERROR.TYPE(#NULL!)=1.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "unsupported_codes": "#GETTING_DATA is not produced by this evaluator. #CALC! and #SPILL! are not on Microsoft's table, so they follow the documented \"anything else\" row and return #N/A.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-error-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ISNONTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is not text.",
+        "documented_behavior": "Microsoft's IS functions page: ISNONTEXT returns TRUE if value refers to any item that is not text, and notes that a blank cell returns TRUE. Arguments are not coerced: numeric text stays text.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other. ISNONTEXT is the complement of ISTEXT for scalar values this evaluator produces.",
+        "error_inspection": "An error argument returns TRUE (it is not text) and is not propagated, matching the other IS* predicates.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-isnontext",
         "ms-ooxml-formula-evaluation"
       ]
     }
