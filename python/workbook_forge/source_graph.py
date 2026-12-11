@@ -2,6 +2,11 @@
 
 Only the bounded constructor dialect is importable. Formula source lives in
 executable expressions, never in an opaque workbook/manifest restoration field.
+
+Profile templates are stored as ``source_runtime_v2`` plus successive unified
+diffs (``source_runtime_v{N}.{py,rs}.udiff``). :func:`template` applies those
+diffs so each profile still embeds one self-contained stdlib program; the
+assembled text is byte-identical to the former full ``v3``–``v6`` files.
 """
 from __future__ import annotations
 
@@ -12,6 +17,7 @@ import heapq
 import io
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 import re
 import subprocess
@@ -396,12 +402,84 @@ def render(node, language):
     return f"{node.kind}({arguments})"
 
 
+_UDIFF_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def _apply_udiff(base: str, udiff: str) -> str:
+    """Apply one unified diff produced for these runtime templates.
+
+    Only context (`` ``), deletion (``-``), and insertion (``+``) lines are
+    accepted. Hunks must be in order and match the base text exactly; there is
+    no fuzz factor, so a stale diff fails loudly instead of corrupting a
+    profile.
+    """
+    if not udiff.strip():
+        return base
+    base_lines = base.splitlines(True)
+    lines = udiff.splitlines(True)
+    index = 0
+    while index < len(lines) and (lines[index].startswith("---") or lines[index].startswith("+++")):
+        index += 1
+    output: list[str] = []
+    cursor = 0
+    while index < len(lines):
+        match = _UDIFF_HUNK.match(lines[index])
+        if match is None:
+            raise ValueError(f"source runtime diff: expected hunk header, got {lines[index]!r}")
+        old_start = int(match.group(1))
+        old_pos = 0 if old_start == 0 else old_start - 1
+        index += 1
+        if old_pos < cursor:
+            raise ValueError("source runtime diff: hunks out of order or overlapping")
+        output.extend(base_lines[cursor:old_pos])
+        cursor = old_pos
+        while index < len(lines) and not lines[index].startswith("@@"):
+            line = lines[index]
+            if line.startswith(" "):
+                expected = line[1:]
+                if cursor >= len(base_lines) or base_lines[cursor] != expected:
+                    raise ValueError(f"source runtime diff: context mismatch at line {cursor + 1}")
+                output.append(base_lines[cursor])
+                cursor += 1
+            elif line.startswith("-"):
+                expected = line[1:]
+                if cursor >= len(base_lines) or base_lines[cursor] != expected:
+                    raise ValueError(f"source runtime diff: deletion mismatch at line {cursor + 1}")
+                cursor += 1
+            elif line.startswith("+"):
+                output.append(line[1:])
+            elif line.startswith("\\"):
+                pass
+            else:
+                raise ValueError(f"source runtime diff: unexpected line {line!r}")
+            index += 1
+    output.extend(base_lines[cursor:])
+    return "".join(output)
+
+
+@lru_cache(maxsize=16)
 def template(language, version=2):
+    """Return the embedded runtime text for one language and profile version.
+
+    The returned string is the full self-contained program header that
+    generated scaffolds start with. Callers may rely on exact bytes for
+    ``startswith`` version detection and regeneration checks.
+    """
     if language not in {"python", "rust"}:
         fail("unsupported_language", "source profile requires Rust or Python")
-    if type(version) is not int or version not in {2,3,4,5,6}:
+    if type(version) is not int or version not in {2, 3, 4, 5, 6}:
         fail("unsupported_version", "unknown source runtime profile")
-    return Path(__file__).with_name(f"source_runtime_v{version}.py" if language == "python" else f"source_runtime_v{version}.rs").read_text()
+    extension = "py" if language == "python" else "rs"
+    here = Path(__file__).resolve().parent
+    text = (here / f"source_runtime_v2.{extension}").read_text(encoding="utf-8")
+    for step in range(3, version + 1):
+        diff_path = here / f"source_runtime_v{step}.{extension}.udiff"
+        try:
+            text = _apply_udiff(text, diff_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            fail("unsupported_version", f"source runtime profile {step} is incomplete: {error}")
+    return text
+
 
 
 def generate(program, language):

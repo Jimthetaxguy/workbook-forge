@@ -189,13 +189,17 @@ def test_tracked_files_are_portable():
 
 
 def test_every_rust_source_runtime_ships_as_package_data():
-    # source_graph.template() reads source_runtime_v{n}.rs next to the module,
-    # so an installed wheel needs every one of them listed as package data.
+    # template() reads source_runtime_v2.rs plus v3..v6 *.udiff layers next to
+    # the module, so an installed wheel needs every one of them as package data.
     configuration = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     declared = set(configuration["tool"]["setuptools"]["package-data"]["workbook_forge"])
-    runtimes = {path.name for path in (ROOT / "python" / "workbook_forge").glob("source_runtime_v*.rs")}
-    assert runtimes, "no Rust source runtimes found"
-    assert runtimes <= declared, f"missing from package-data: {sorted(runtimes - declared)}"
+    package = ROOT / "python" / "workbook_forge"
+    required = {"source_runtime_v2.rs"} | {
+        path.name for path in package.glob("source_runtime_v*.udiff")
+    }
+    assert "source_runtime_v2.rs" in required
+    assert any(name.endswith(".rs.udiff") for name in required), "Rust profile diffs missing"
+    assert required <= declared, f"missing from package-data: {sorted(required - declared)}"
 
 
 def test_crate_license_review_reports_clean_tree():

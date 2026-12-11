@@ -1,0 +1,87 @@
+--- source_runtime_v5.rs
++++ source_runtime_v6.rs
+@@ -1,12 +1,13 @@
+-// Embedded independent Rust runtime for generated source profile v5.
++// Embedded independent Rust runtime for generated source profile v6.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+-enum V { N(f64), T(String), B(bool), Z, E(String), Ref(Box<V>), Range(Vec<V>) }
++enum V { N(f64), T(String), B(bool), Z, M, E(String), Ref(Box<V>), Range(Vec<V>) }
+ fn error(code: &str) -> V { V::E(code.to_string()) }
+ fn num(value: f64) -> V { if value.is_finite() { V::N(if value == 0.0 { 0.0 } else { value }) } else { error("#NUM!") } }
+ fn boolean(value: bool) -> V { V::B(value) }
+ fn blank() -> V { V::Z }
++fn missing() -> V { V::M }
+ fn unref(mut value: V) -> V {
+     while let V::Ref(inner) = value { value = *inner; }
+     value
+@@ -129,6 +130,58 @@
+         }
+     }
+     V::Range(values)
++}
++fn lookup_vector(value:V)->Result<Vec<V>,V> {
++    match value {
++        V::Range(values)=>Ok(values),
++        V::Ref(value)=>Ok(vec![unref(*value)]),
++        V::E(value)=>Err(V::E(value)),
++        _=>Err(error("#VALUE!")),
++    }
++}
++fn lookup_equal(candidate:&V,lookup:&V)->bool {
++    match (candidate,lookup) {
++        (V::N(a),V::N(b))=>a==b,
++        (V::T(a),V::T(b))=>a.to_lowercase()==b.to_lowercase(),
++        (V::B(a),V::B(b))=>a==b,
++        (V::Z,V::Z)=>true,
++        _=>false,
++    }
++}
++fn lookup_mode(value:V,default:i32)->Result<i32,V> {
++    if matches!(value,V::M) { return Ok(default); }
++    match number(value) {
++        V::N(number) if number.fract()==0.0 && number>=i32::MIN as f64 && number<=i32::MAX as f64=>Ok(number as i32),
++        value @ V::E(_)=>Err(value),
++        _=>Err(error("#VALUE!")),
++    }
++}
++fn xlookup<F>(lookup:V,lookup_array:V,return_array:V,engine:&mut Engine,if_not_found:F,match_mode:V,search_mode:V)->V
++where F:FnOnce(&mut Engine)->V {
++    let lookup=match lookup {V::M=>V::Z,value=>unref(value)};
++    if matches!(lookup,V::E(_)) {return lookup;}
++    let lookup_values=match lookup_vector(lookup_array) {Ok(values)=>values,Err(error)=>return error};
++    let return_values=match lookup_vector(return_array) {Ok(values)=>values,Err(error)=>return error};
++    if lookup_values.len()!=return_values.len() {return error("#VALUE!");}
++    let match_mode=match lookup_mode(match_mode,0) {Ok(value)=>value,Err(error)=>return error};
++    let search_mode=match lookup_mode(search_mode,1) {Ok(value)=>value,Err(error)=>return error};
++    if match_mode!=0 {panic!("unsupported_formula: XLOOKUP supports exact match_mode=0 only");}
++    if !matches!(search_mode,1 | -1) {panic!("unsupported_formula: XLOOKUP supports search_mode=1 or -1 only");}
++    let indices:Box<dyn Iterator<Item=usize>>=if search_mode==1 {
++        Box::new(0..lookup_values.len())
++    } else {
++        Box::new((0..lookup_values.len()).rev())
++    };
++    for index in indices {
++        let candidate=unref(lookup_values[index].clone());
++        if matches!(candidate,V::E(_)) {return candidate;}
++        if lookup_equal(&candidate,&lookup) {return unref(return_values[index].clone());}
++    }
++    match unref(if_not_found(engine)) {
++        V::M=>error("#N/A"),
++        V::Range(_)=>error("#VALUE!"),
++        value=>value,
++    }
+ }
+ fn sum_values(arguments: Vec<V>) -> V {
+     if !(1..=255).contains(&arguments.len()) { return error("#VALUE!"); }
+@@ -219,7 +272,8 @@
+         let (tag,payload)=match unref(engine.get(&key)) {
+             V::N(value) => ("n",value.to_string()), V::B(value) => ("b",if value{"1".into()}else{"0".into()}),
+             V::T(value) => ("t",value.bytes().map(|b|format!("{b:02x}")).collect()),
+-            V::Z => ("z",String::new()), V::E(value) => ("e",value), _ => unreachable!(),
++            V::Z => ("z",String::new()), V::E(value) => ("e",value),
++            V::M => panic!("invalid_result: omitted argument escaped XLOOKUP"), _ => unreachable!(),
+         };
+         let encoded_key:String=key.bytes().map(|b|format!("{b:02x}")).collect();
+         let line=format!("{encoded_key}\t{tag}\t{payload}");

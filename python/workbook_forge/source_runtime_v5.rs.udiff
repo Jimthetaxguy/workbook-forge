@@ -1,0 +1,34 @@
+--- source_runtime_v4.rs
++++ source_runtime_v5.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v4.
++// Embedded independent Rust runtime for generated source profile v5.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -145,6 +145,25 @@
+     }
+     // Same ordered +0.0 left fold as the independent Python runtime.
+     num(numbers.iter().fold(0.0, |total, value| total + value))
++}
++fn average_values(arguments:Vec<V>)->V {
++    if !(1..=255).contains(&arguments.len()) {return error("#VALUE!");}
++    let mut total=0.0; let mut count=0usize;
++    for argument in arguments {
++        let referenced=matches!(argument,V::Ref(_) | V::Range(_));
++        let values=if let V::Range(values)=argument {values} else {vec![argument]};
++        for item in values {
++            let item=unref(item);
++            if matches!(item,V::E(_)) {return item;}
++            if referenced && !matches!(item,V::N(_)) {continue;}
++            if let V::T(text)=&item {
++                let text=text.trim_matches([' ', '\t', '\r', '\n']);
++                if text.is_empty() || !text.bytes().all(|c|c.is_ascii_digit() || b".+-eE".contains(&c)) {return error("#VALUE!");}
++            }
++            match number(item) {V::N(value)=>{total+=value;count+=1;},error=>return error}
++        }
++    }
++    if count==0 {error("#DIV/0!")} else {num(total/count as f64)}
+ }
+ struct Engine { sheets:BTreeMap<String,String>, context:String, defaults: BTreeMap<String,V>, cache: BTreeMap<String,V>, active: BTreeSet<String>, cache_bytes: usize, materialized_bytes: usize }
+ impl Engine {
