@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "00c10d2902487d857c27e2a4ce91845a5835073b0614a47c034de0fa0e083b06",
+  "formula_fixture_sha256": "625444e1f61dcb567106fc971a086ba8a186acf6a1ce093af151a08c0151d850",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -4136,6 +4136,7 @@
         "isoweeknum-microsoft-example",
         "isoweeknum-requires-one-argument",
         "minute-date-time-high-boundary",
+        "n-microsoft-date-serial",
         "networkdays-array-constant-holidays",
         "networkdays-floors-date-time-fractions-profile",
         "networkdays-floors-holiday-time-fraction-profile",
@@ -5786,27 +5787,37 @@
       "category": "Information",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "error-type-microsoft-div0",
+        "error-type-microsoft-na",
+        "error-type-microsoft-name",
+        "error-type-microsoft-non-error",
+        "error-type-microsoft-null",
+        "error-type-microsoft-num",
+        "error-type-microsoft-ref",
+        "error-type-microsoft-value",
+        "error-type-rejects-range-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -9539,27 +9550,35 @@
       "category": "Information",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "isnontext-blank",
+        "isnontext-error",
+        "isnontext-logical",
+        "isnontext-number",
+        "isnontext-numeric-text",
+        "isnontext-rejects-range-profile",
+        "isnontext-text"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -11504,27 +11523,37 @@
       "category": "Information",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "n-blank-cell",
+        "n-microsoft-date-serial",
+        "n-microsoft-error-propagates",
+        "n-microsoft-false",
+        "n-microsoft-number-cell",
+        "n-microsoft-numeric-text",
+        "n-microsoft-text-cell",
+        "n-microsoft-true-cell",
+        "n-rejects-range-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -11540,6 +11569,7 @@
         "counting-err-counta-direct-error-argument",
         "counting-err-countif-error-value-criterion-profile",
         "datevalue-error-propagates",
+        "error-type-microsoft-na",
         "index-computed-error-array-before-row-error",
         "iserr-na-function",
         "iserror-na-function",
@@ -11553,6 +11583,7 @@
         "sumif-one-error-cell-criteria-range",
         "textfn-err-len-na",
         "textjoin-error-flag-before-computed-error",
+        "type-microsoft-na",
         "vlookup-error-column-before-computed-range-lookup"
       ],
       "languages": {
@@ -16711,27 +16742,34 @@
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "t-error-propagates-profile",
+        "t-microsoft-literal-text",
+        "t-microsoft-logical-cell",
+        "t-microsoft-number-cell",
+        "t-microsoft-text-cell",
+        "t-rejects-range-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -17856,27 +17894,39 @@
       "category": "Information",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "type-blank-cell-profile",
+        "type-microsoft-array-constant",
+        "type-microsoft-concat-text",
+        "type-microsoft-div0",
+        "type-microsoft-logical-false",
+        "type-microsoft-logical-true",
+        "type-microsoft-na",
+        "type-microsoft-number",
+        "type-microsoft-text-cell",
+        "type-microsoft-value-error",
+        "type-rejects-range-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"

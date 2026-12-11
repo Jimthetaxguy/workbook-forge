@@ -4046,33 +4046,63 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             return Ok(Value::Bool(test_integer_parity(number, name == "ISODD")?));
         }
         "TEXTBEFORE" | "TEXTAFTER" => return text_extract(name, args, env),
-        "ISBLANK" | "ISNUMBER" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR" | "ISNA" => {
+        "ISBLANK" | "ISNUMBER" | "ISNONTEXT" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR"
+        | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => {
             arity(name, args, 1, 1)?;
             let evaluated = match eval(&args[0], env) {
                 Ok(value) => value,
-                Err(error) if is_excel_value_error(&error) => {
-                    return Ok(Value::Bool(error_predicate_matches(name, &error)));
+                Err(error) if error.excel_code().is_some() => {
+                    // TYPE, ERROR.TYPE and IS* inspect error values. N and T
+                    // propagate them. is_excel_value_error omits #NULL!,
+                    // #CALC! and #SPILL!, so this path uses excel_code.
+                    return match name {
+                        "TYPE" => Ok(Value::Number(16.0)),
+                        "ERROR.TYPE" => Ok(error_type_code(&error)?),
+                        "ISNONTEXT" => Ok(Value::Bool(true)),
+                        "N" | "T" => Err(error),
+                        "ISERR" | "ISERROR" | "ISNA" => {
+                            Ok(Value::Bool(error_predicate_matches(name, &error)))
+                        }
+                        _ => Ok(Value::Bool(false)),
+                    };
                 }
                 Err(error) => return Err(error),
             };
+            if name == "TYPE" {
+                if let CalcValue::Array(_) = evaluated {
+                    return Ok(Value::Number(64.0));
+                }
+            }
             let value = match evaluated {
                 CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
                 CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
             };
-            if matches!(name, "ISERR" | "ISERROR" | "ISNA") {
-                return Ok(Value::Bool(match value {
+            return match name {
+                "TYPE" => Ok(Value::Number(type_code(&value))),
+                "ERROR.TYPE" => match value {
+                    Value::Error(error) => Ok(error_type_code(&error)?),
+                    _ => Err(FormulaError::NA),
+                },
+                "N" => match value {
+                    Value::Error(error) => Err(error),
+                    other => Ok(Value::Number(n_value(&other))),
+                },
+                "T" => match value {
+                    Value::Error(error) => Err(error),
+                    Value::Text(text) => Ok(Value::Text(text)),
+                    _ => Ok(Value::Text(String::new())),
+                },
+                "ISERR" | "ISERROR" | "ISNA" => Ok(Value::Bool(match value {
                     Value::Error(error) => error_predicate_matches(name, &error),
                     _ => false,
-                }));
-            }
-            let result = match name {
-                "ISBLANK" => matches!(value, Value::Blank),
-                "ISNUMBER" => matches!(value, Value::Number(_)),
-                "ISTEXT" => matches!(value, Value::Text(_)),
-                "ISLOGICAL" => matches!(value, Value::Bool(_)),
+                })),
+                "ISBLANK" => Ok(Value::Bool(matches!(value, Value::Blank))),
+                "ISNUMBER" => Ok(Value::Bool(matches!(value, Value::Number(_)))),
+                "ISTEXT" => Ok(Value::Bool(matches!(value, Value::Text(_)))),
+                "ISNONTEXT" => Ok(Value::Bool(!matches!(value, Value::Text(_)))),
+                "ISLOGICAL" => Ok(Value::Bool(matches!(value, Value::Bool(_)))),
                 _ => unreachable!(),
             };
-            return Ok(Value::Bool(result));
         }
         "COUNTBLANK" => {
             arity(name, args, 1, 1)?;
@@ -4327,7 +4357,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 to_text(&one(name, &flat)?)?.chars().count() as f64
             ));
         }
-        "ISBLANK" | "ISNUMBER" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR" | "ISNA" => {
+        "ISBLANK" | "ISNUMBER" | "ISNONTEXT" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR"
+        | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => {
             unreachable!("type predicates are handled before eager argument evaluation: {name}");
         }
         "UPPER" | "LOWER" => {
@@ -6618,6 +6649,43 @@ fn error_predicate_matches(name: &str, error: &FormulaError) -> bool {
         "ISERR" => error.excel_code().is_some() && !matches!(error, FormulaError::NA),
         "ISNA" => matches!(error, FormulaError::NA),
         _ => false,
+    }
+}
+
+fn type_code(value: &Value) -> f64 {
+    // Microsoft TYPE: number 1, text 2, logical 4, error 16, array 64.
+    // Blank returns 1 as a Workbook Forge profile; Microsoft's table omits blank.
+    match value {
+        Value::Error(_) => 16.0,
+        Value::Bool(_) => 4.0,
+        Value::Text(_) => 2.0,
+        Value::Number(_) | Value::Blank => 1.0,
+    }
+}
+
+fn error_type_code(error: &FormulaError) -> Result<Value, FormulaError> {
+    // Microsoft ERROR.TYPE codes. #CALC! and #SPILL! are not on that table, so
+    // they follow the documented "anything else" row and return #N/A.
+    let code = match error {
+        FormulaError::Null => 1.0,
+        FormulaError::Div0 => 2.0,
+        FormulaError::Value => 3.0,
+        FormulaError::Ref => 4.0,
+        FormulaError::Name => 5.0,
+        FormulaError::Num => 6.0,
+        FormulaError::NA => 7.0,
+        _ => return Err(FormulaError::NA),
+    };
+    Ok(Value::Number(code))
+}
+
+fn n_value(value: &Value) -> f64 {
+    // Microsoft N: number unchanged, TRUE→1, FALSE→0, anything else→0.
+    match value {
+        Value::Bool(true) => 1.0,
+        Value::Bool(false) => 0.0,
+        Value::Number(number) => *number,
+        _ => 0.0,
     }
 }
 fn excel_casefold(text: &str) -> String {
