@@ -1193,6 +1193,78 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/xmatch-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-or",
+      "url": "https://support.microsoft.com/en-us/excel/functions/or-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-not",
+      "url": "https://support.microsoft.com/en-us/excel/functions/not-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-count",
+      "url": "https://support.microsoft.com/en-us/excel/functions/count-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-counta",
+      "url": "https://support.microsoft.com/en-us/excel/functions/counta-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-max",
+      "url": "https://support.microsoft.com/en-us/excel/functions/max-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-min",
+      "url": "https://support.microsoft.com/en-us/excel/functions/min-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-datedif",
+      "url": "https://support.microsoft.com/en-us/excel/functions/datedif-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-now",
+      "url": "https://support.microsoft.com/en-us/excel/functions/now-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-today",
+      "url": "https://support.microsoft.com/en-us/excel/functions/today-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-rand",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rand-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-randbetween",
+      "url": "https://support.microsoft.com/en-us/excel/functions/randbetween-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-randarray",
+      "url": "https://support.microsoft.com/en-us/excel/functions/randarray-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
     }
   ],
   "categories": [
@@ -4490,6 +4562,36 @@
         "apache-eff-amorlinc-tests"
       ]
     },
+    "AND": {
+      "arguments": [
+        {
+          "name": "logical1",
+          "kind": "logical-value-array-or-reference",
+          "required": true
+        },
+        {
+          "name": "logical_n",
+          "kind": "logical-value-array-or-reference",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when every logical argument is TRUE.",
+        "documented_behavior": "Microsoft documents AND(logical1, [logical2], ...) with up to 255 conditions that can be logical values, arrays, or references; the result is TRUE only when all arguments are TRUE; text and empty cells in a reference are ignored; a range with no logical values returns #VALUE!.",
+        "reference_profile": "A single-cell reference is a reference, so text or an empty cell reached through it is ignored for AND and OR in this evaluator, matching the XOR reference profile. INDEX results are still read as references here, including INDEX over a typed value: AND(INDEX(\"x\",1),TRUE) is TRUE while AND(\"x\",TRUE) is #VALUE!. These reference rules are Workbook Forge profiles and have not been checked in Excel.",
+        "coercion_profile": "Numbers are read as logical values, nonzero as TRUE. Text typed directly as an argument returns #VALUE!, except empty text, which is FALSE. Arguments are evaluated in order and the first error value met is returned. An argument count outside the documented syntax and an explicitly empty argument return #VALUE!. Microsoft does not specify these mixed rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-and",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
     "ASIN": {
       "arguments": [
         {
@@ -5095,6 +5197,67 @@
         "ms-cos",
         "ms-ooxml-formula-evaluation",
         "ms-excel-precision-limits"
+      ]
+    },
+    "COUNT": {
+      "arguments": [
+        {
+          "name": "value1",
+          "kind": "scalar-reference-or-range",
+          "required": true
+        },
+        {
+          "name": "value_n",
+          "kind": "scalar-reference-or-range",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Counts how many of the arguments contain numbers.",
+        "documented_behavior": "Microsoft documents COUNT(value1, [value2], ...) with up to 255 arguments. Numbers typed directly are counted. In a range or array, numbers are counted while text, logical values, and empty cells are not; error values in a range are not counted. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 3 for COUNT.",
+        "value_profile": "Directly typed numbers count. Logical values and numeric text typed directly are not counted as numbers in this evaluator (unlike SUM's direct-argument coercion); that choice follows the COUNT examples' range rule and has not been spot-checked as a direct-argument Excel rule. Inside a reference, range, or computed array only numbers count; text, logical values, empty cells, and error values are skipped.",
+        "error_profile": "Neither COUNT nor COUNTA returns an error found in its arguments; error cells are skipped for COUNT. COUNTA(1/0,SQRT(-1),1) is 3. This follows Microsoft's COUNT/COUNTA examples and is recorded in docs/behavior-profiles.md.",
+        "reference_profile": "INDEX results are still read as references here, including INDEX over a typed value: COUNT(INDEX(TRUE,1)) is 0 while COUNT(TRUE) is 1. That INDEX-as-reference rule is a Workbook Forge profile.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-count",
+        "ms-count-criteria"
+      ]
+    },
+    "COUNTA": {
+      "arguments": [
+        {
+          "name": "value1",
+          "kind": "scalar-reference-or-range",
+          "required": true
+        },
+        {
+          "name": "value_n",
+          "kind": "scalar-reference-or-range",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Counts non-empty values among its arguments.",
+        "documented_behavior": "Microsoft documents COUNTA(value1, [value2], ...) with up to 255 arguments and counts every non-empty cell, including text, logical values, and error values. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 5 for COUNTA.",
+        "value_profile": "Typed values that are not blank count, including numbers, text, logical values, and error values. Empty cells and empty text in a reference are not counted. An error argument, whether typed, read from a cell, or computed, is counted: COUNTA(1/0,SQRT(-1),1) is 3.",
+        "error_profile": "COUNTA does not return an error found in its arguments; it counts those error values instead.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-counta",
+        "ms-count-criteria"
       ]
     },
     "COUNTBLANK": {
@@ -5711,6 +5874,70 @@
       },
       "source_refs": [
         "ms-date-function",
+        "ms-date-systems",
+        "ms-1900-leap-compatibility"
+      ]
+    },
+    "DATEDIF": {
+      "arguments": [
+        {
+          "name": "start_date",
+          "kind": "date-serial-or-unambiguous-date-text",
+          "required": true
+        },
+        {
+          "name": "end_date",
+          "kind": "date-serial-or-unambiguous-date-text",
+          "required": true
+        },
+        {
+          "name": "unit",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the count of complete years, months, or days between two dates for a requested unit.",
+        "documented_behavior": "Microsoft documents DATEDIF(start_date, end_date, unit) with units Y, M, D, MD, YM, and YD; #NUM! when the start date is after the end date; and that MD can give a negative, zero, or inaccurate result.",
+        "date_profile": "Dates may be serials (the time fraction is dropped) or the unambiguous date text forms accepted by DATEVALUE. The 1900 date system is assumed, including serial 60 as the fictitious 1900-02-29. Serials outside 0 through 2958465 return #NUM!. See docs/date-text-functions.md.",
+        "unit_profile": "Units are Y, M, D, MD, YM, YD in any case; anything else is #NUM!. Y and M count complete years and months; D is the day difference of whole-day serials; YM is months left after whole years; YD is days from the most recent anniversary of the start date (built with DATE, so a 29 February start rolls to 1 March in a common year).",
+        "md_profile": "When the end's day is before the start's day, Workbook Forge counts from DATE(end year, end month − 1, start day) and lets DATE roll an impossible day forward. That roll can make the count negative: DATEDIF(DATE(2015,1,31),DATE(2015,3,1),\"MD\") is -2. This MD/YD anchoring is a Workbook Forge profile, not an Excel observation.",
+        "argument_profile": "Errors and ranges are checked in argument order first; a range or array argument returns #VALUE! as a local scalar boundary.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-datedif",
+        "ms-date-function",
+        "ms-date-systems",
+        "ms-1900-leap-compatibility"
+      ]
+    },
+    "DATEVALUE": {
+      "arguments": [
+        {
+          "name": "date_text",
+          "kind": "unambiguous-date-text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "date-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Converts unambiguous date text to a 1900-system whole-day serial.",
+        "documented_behavior": "Microsoft documents DATEVALUE(date_text) as returning the serial number of a date represented as text. Locale-dependent forms are outside Workbook Forge's accepted set.",
+        "accepted_forms": "Only unambiguous forms: ISO year-month-day; month/day/year when the day is above 12 or equals the month; day month-name year; month-name day year. English month names (full, three-letter, or Sept), years 1900–9999, optional trailing time. Leading/trailing spaces and tabs are trimmed. See docs/date-text-functions.md.",
+        "refusal_profile": "Two-digit years, missing years, day/month dates with two readings, impossible dates, years before 1900, unknown month names, non-text arguments, empty text, and text over 255 characters return #VALUE! rather than being guessed. These refusals are Workbook Forge profiles.",
+        "result_profile": "Returns the whole-day serial and ignores a time part; time-only text is #VALUE!. Serial 60 remains the fictitious 1900-02-29.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-datevalue",
         "ms-date-systems",
         "ms-1900-leap-compatibility"
       ]
@@ -6825,6 +7052,31 @@
         "ms-ooxml-formula-evaluation"
       ]
     },
+    "ISBLANK": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value refers to an empty cell.",
+        "documented_behavior": "Microsoft's IS functions page documents ISBLANK(value) as TRUE if value refers to an empty cell.",
+        "blank_profile": "TRUE only for an empty cell/reference blank. Empty text \"\" is not blank. IFERROR returns empty text for an empty selected cell, so ISBLANK(IFERROR(A1,1)) with A1 empty is FALSE, while IFNA keeps an empty reference and ISBLANK(IFNA(A1,1)) is TRUE. Those IFERROR/IFNA interactions are Workbook Forge profiles recorded in docs/behavior-profiles.md and have not been checked in Excel.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
     "ISERR": {
       "arguments": [
         {
@@ -6902,6 +7154,31 @@
         "ms-ooxml-formula-evaluation"
       ]
     },
+    "ISLOGICAL": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is a logical TRUE or FALSE.",
+        "documented_behavior": "Microsoft's IS functions page documents ISLOGICAL(value) as TRUE if value is a logical value.",
+        "type_profile": "TRUE only for Boolean values. Numbers, text, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
     "ISNA": {
       "arguments": [
         {
@@ -6923,6 +7200,31 @@
       },
       "source_refs": [
         "ms-error-predicates"
+      ]
+    },
+    "ISNUMBER": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is a number.",
+        "documented_behavior": "Microsoft's IS functions page documents ISNUMBER(value) as TRUE if value is a number.",
+        "type_profile": "TRUE only for numeric values, including date/time serials. Numeric text, logical values, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
       ]
     },
     "ISODD": {
@@ -6979,6 +7281,31 @@
         "ms-weeknum",
         "ms-date-systems",
         "ms-1900-leap-compatibility"
+      ]
+    },
+    "ISTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is text.",
+        "documented_behavior": "Microsoft's IS functions page documents ISTEXT(value) as TRUE if value is text.",
+        "type_profile": "TRUE only for text values, including empty text. Numbers, logical values, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
       ]
     },
     "LARGE": {
@@ -7248,6 +7575,36 @@
         "ms-array-constants"
       ]
     },
+    "MAX": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "number_n",
+          "kind": "number-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the largest number among its arguments.",
+        "documented_behavior": "Microsoft documents MAX(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MAX returns 0.",
+        "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+        "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+        "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-max"
+      ]
+    },
     "MAXIFS": {
       "arguments": [
         {
@@ -7389,6 +7746,36 @@
       "source_refs": [
         "ms-mid",
         "ms-excel-worksheet-limits"
+      ]
+    },
+    "MIN": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "number_n",
+          "kind": "number-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the smallest number among its arguments.",
+        "documented_behavior": "Microsoft documents MIN(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MIN returns 0.",
+        "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+        "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+        "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-min"
       ]
     },
     "MINIFS": {
@@ -7759,6 +8146,47 @@
         "ms-1900-leap-compatibility"
       ]
     },
+    "NOT": {
+      "arguments": [
+        {
+          "name": "logical",
+          "kind": "logical",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Reverses the logical value of its argument.",
+        "documented_behavior": "Microsoft documents NOT(logical) and examples such as NOT(TRUE)=FALSE and NOT(FALSE)=TRUE.",
+        "coercion_profile": "Workbook Forge applies its shared scalar logical coercer for this one-value argument: blank and empty text are FALSE, nonzero numbers are TRUE, and nonempty non-logical text returns #VALUE!. Range or array arguments return #VALUE! as a local scalar boundary. Range rejection takes precedence, then the first error value, then coercion. Microsoft does not specify these mixed-error rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-not",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "NOW": {
+      "arguments": [],
+      "returns": {
+        "kind": "date-time-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the current date and time as a 1900-system serial with a time fraction.",
+        "documented_behavior": "Microsoft documents NOW() with no arguments as returning the current date and time; the value changes when the workbook recalculates.",
+        "pass_context_profile": "NOW() = 25569 + (now_ms + utc_offset_minutes·60000) / 86400000. A result outside serial 0 through 9999-12-31 is #NUM!. The 1904 date system remains refused at intake. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-now",
+        "ms-date-systems"
+      ]
+    },
     "NPER": {
       "arguments": [
         {
@@ -7904,6 +8332,36 @@
         "ms-odd",
         "ms-ooxml-formula-evaluation",
         "ms-excel-precision-limits"
+      ]
+    },
+    "OR": {
+      "arguments": [
+        {
+          "name": "logical1",
+          "kind": "logical-value-array-or-reference",
+          "required": true
+        },
+        {
+          "name": "logical_n",
+          "kind": "logical-value-array-or-reference",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when any logical argument is TRUE.",
+        "documented_behavior": "Microsoft documents OR(logical1, [logical2], ...) with up to 255 conditions that can be logical values, arrays, or references; the result is TRUE when at least one argument is TRUE; text and empty cells in a reference are ignored; a range with no logical values returns #VALUE!.",
+        "reference_profile": "A single-cell reference is a reference, so text or an empty cell reached through it is ignored for AND and OR in this evaluator, matching the XOR reference profile. INDEX results are still read as references here, including INDEX over a typed value: AND(INDEX(\"x\",1),TRUE) is TRUE while AND(\"x\",TRUE) is #VALUE!. These reference rules are Workbook Forge profiles and have not been checked in Excel.",
+        "coercion_profile": "Numbers are read as logical values, nonzero as TRUE. Text typed directly as an argument returns #VALUE!, except empty text, which is FALSE. Arguments are evaluated in order and the first error value met is returned. An argument count outside the documented syntax and an explicitly empty argument return #VALUE!. Microsoft does not specify these mixed rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-or",
+        "ms-ooxml-formula-evaluation"
       ]
     },
     "PERMUT": {
@@ -8300,6 +8758,103 @@
         "ms-radians",
         "ms-ooxml-formula-evaluation",
         "ms-excel-precision-limits"
+      ]
+    },
+    "RAND": {
+      "arguments": [],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a uniformly distributed random number greater than or equal to 0 and less than 1.",
+        "documented_behavior": "Microsoft documents RAND() with no arguments as returning a new random real number whenever the worksheet recalculates.",
+        "pass_context_profile": "RAND() is the call's first deterministic draw from the pass context seed (docs/volatile-functions.md). It is not Excel's PRNG. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The seeded stream is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-rand"
+      ]
+    },
+    "RANDARRAY": {
+      "arguments": [
+        {
+          "name": "rows",
+          "kind": "positive-dimension",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "columns",
+          "kind": "positive-dimension",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "min",
+          "kind": "number",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "max",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "whole_number",
+          "kind": "logical",
+          "required": false,
+          "default": false
+        }
+      ],
+      "returns": {
+        "kind": "random-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns an array of random numbers with optional dimensions and bounds.",
+        "documented_behavior": "Microsoft documents RANDARRAY([rows],[columns],[min],[max],[whole_number]) with defaults that produce a 1×1 random real in [0,1); the final dynamic-array result spills into the worksheet grid.",
+        "dimension_profile": "Defaults are rows=1, columns=1, min=0, max=1, whole_number=FALSE. Dimensions truncate toward zero and must be positive (#NUM! otherwise, the SEQUENCE profile), within the 100,000-cell array cap. Microsoft does not specify all of these coercions and error codes; they are Workbook Forge profiles.",
+        "bound_profile": "min > max is #VALUE!, and so is a fractional bound with whole_number TRUE. Whole numbers are min + floor(u·(max − min + 1)); others are min + u·(max − min). These error codes and formulas are Workbook Forge profiles and have not been spot-checked in Excel.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG. Draws fill the array in row-major order using successive draw indices.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. Spill placement is explicitly out of the implemented subset."
+      },
+      "source_refs": [
+        "ms-randarray",
+        "ms-sequence",
+        "ms-dynamic-array-spill"
+      ]
+    },
+    "RANDBETWEEN": {
+      "arguments": [
+        {
+          "name": "bottom",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "top",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a random integer between bottom and top, inclusive.",
+        "documented_behavior": "Microsoft documents RANDBETWEEN(bottom, top) as returning an integer between the bounds; if bottom is greater than top, RANDBETWEEN returns #NUM!.",
+        "bound_profile": "Workbook Forge rounds bottom up and top down to integers, then returns bottom + floor(u·(top − bottom + 1)). No integer between the rounded bounds is #NUM!; non-numeric text is #VALUE!; errors propagate. The rounding of the bounds and the exact error codes are Workbook Forge profiles from Microsoft's documentation and have not been spot-checked in Excel.",
+        "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-randbetween"
       ]
     },
     "RANK": {
@@ -9689,6 +10244,47 @@
       },
       "source_refs": [
         "ms-time"
+      ]
+    },
+    "TIMEVALUE": {
+      "arguments": [
+        {
+          "name": "time_text",
+          "kind": "unambiguous-time-text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "time-fraction",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Converts unambiguous time text to a fraction of a day.",
+        "documented_behavior": "Microsoft documents TIMEVALUE(time_text) as returning the decimal number of the time represented by a text string. Locale-dependent forms are outside Workbook Forge's accepted set.",
+        "accepted_forms": "H:MM, H:MM:SS, H:MM:SS.fff, or an hour with AM/PM; an optional preceding unambiguous date is ignored. Hours are 0–23 (1–12 with AM/PM); minutes and seconds are two digits, 0–59. See docs/date-text-functions.md.",
+        "refusal_profile": "Forms that depend on regional settings, empty text, non-text arguments, and text over 255 characters return #VALUE! rather than being guessed. Date-only text returns 0. These rules are Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-timevalue"
+      ]
+    },
+    "TODAY": {
+      "arguments": [],
+      "returns": {
+        "kind": "date-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the current date as a 1900-system whole-day serial.",
+        "documented_behavior": "Microsoft documents TODAY() with no arguments as returning the current date; the value changes when the workbook recalculates.",
+        "pass_context_profile": "TODAY() = 25569 + floor((now_ms + utc_offset_minutes·60000) / 86400000), computed on integers so the last millisecond before local midnight stays on its own day. A result outside serial 0 through 9999-12-31 is #NUM!. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-today",
+        "ms-date-systems"
       ]
     },
     "TRIM": {
