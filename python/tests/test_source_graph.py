@@ -282,3 +282,36 @@ def test_execution_pins_validated_bytes_before_a_source_path_change(tmp_path,mon
     else:
         assert g.execute(path,language,{},tmp_path/"program")["B1"]==4
     assert changed
+
+
+def test_layered_runtime_templates_keep_profile_bytes():
+    """v3..v6 are stored as udiffs; assembled text must stay pinned."""
+    import hashlib
+
+    expected = {
+        ("python", 2): "2e9bd46722137f05748e8e79b007dafb76d9421da28e9310d50eae739bd4349c",
+        ("python", 3): "55c74f60634e9ff324421108efb2eb27617bd51a5f05d3f7719e51fcfaf5dd5b",
+        ("python", 4): "93bfc9200bede46f77dfb928f262aa3d5c65ac7a6038bd4a81ad46bf8f48db5e",
+        ("python", 5): "f894243fdc4f1f7861d82237ee95ea8b704e390d9258a3158aee9c660ea92cf3",
+        ("python", 6): "efea585230832510bb680a9b001fc28167f6e39c008569620671163941d1175a",
+        ("rust", 2): "18477e0a8809b54ad52ccb7a265fa00647f444b354696e573d8fce63cd540ce6",
+        ("rust", 3): "d045a72b7c88b60ab5a50a107c1985b8320189097b052f0c259fec9f5dd4feb7",
+        ("rust", 4): "4fc6f959020b6a9bd2f096e8c5dc4d015e10860db5be5698d382049f1d1516ae",
+        ("rust", 5): "c21b550b32d0889d052397036d3a045ed01743f2d9a6221abfd90a8348a245b5",
+        ("rust", 6): "c598f86afeae01716767dc26bf9614bec9191191d1ff0e571bd58000a3776303",
+    }
+    package = Path(__file__).resolve().parents[1] / "workbook_forge"
+    assert (package / "source_runtime_v2.py").is_file()
+    assert (package / "source_runtime_v2.rs").is_file()
+    for version in (3, 4, 5, 6):
+        assert (package / f"source_runtime_v{version}.py.udiff").is_file()
+        assert (package / f"source_runtime_v{version}.rs.udiff").is_file()
+        assert not (package / f"source_runtime_v{version}.py").exists()
+        assert not (package / f"source_runtime_v{version}.rs").exists()
+    for (language, version), digest in expected.items():
+        text = g.template(language, version)
+        assert hashlib.sha256(text.encode("utf-8")).hexdigest() == digest
+        # Generated scaffolds must remain self-contained stdlib programs.
+        if language == "python":
+            assert "import workbook_forge" not in text
+            assert text.lstrip().startswith('"""') or text.lstrip().startswith("import")

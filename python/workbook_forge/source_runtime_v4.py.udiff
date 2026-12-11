@@ -1,0 +1,66 @@
+--- source_runtime_v3.py
++++ source_runtime_v4.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v3."""
++"""Embedded independent Python runtime for generated source profile v4."""
+ import math
+ import re
+ import sys
+@@ -53,6 +53,57 @@
+             return error("#VALUE!")
+         return num(parsed) if math.isfinite(parsed) else error("#VALUE!")
+     return error("#VALUE!")
++
++
++def comparison(left, right, operator):
++    left,right=unref(left),unref(right)
++    if left[0]=="e":
++        return left
++    if right[0]=="e":
++        return right
++    def empty(other):
++        return ("t","") if other[0]=="t" else ("b",False) if other[0]=="b" else ("n",0.0)
++    if left[0]=="z":
++        left=empty(right)
++    if right[0]=="z":
++        right=empty(left)
++    rank={"n":0,"t":1,"b":2}
++    if left[0] not in rank or right[0] not in rank:
++        return error("#VALUE!")
++    if left[0]!=right[0]:
++        order=-1 if rank[left[0]]<rank[right[0]] else 1
++    else:
++        a,b=left[1],right[1]
++        if left[0]=="t":
++            if a.isascii() and b.isascii():
++                a,b=a.lower(),b.lower()
++            a,b=a.encode("utf-8"),b.encode("utf-8")
++        order=-1 if a<b else 1 if a>b else 0
++    return boolean({"=":order==0,"<>":order!=0,"<":order<0,"<=":order<=0,">":order>0,">=":order>=0}[operator])
++
++
++def equal(a,b):
++    return comparison(a,b,"=")
++
++
++def not_equal(a,b):
++    return comparison(a,b,"<>")
++
++
++def less(a,b):
++    return comparison(a,b,"<")
++
++
++def less_equal(a,b):
++    return comparison(a,b,"<=")
++
++
++def greater(a,b):
++    return comparison(a,b,">")
++
++
++def greater_equal(a,b):
++    return comparison(a,b,">=")
+ 
+ 
+ def binary(left, right, operator):
