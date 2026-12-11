@@ -32,6 +32,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - Boundaries: headless Chromium only; no physical phone. The grid's own colors are unchanged. GitHub Actions is blocked by billing, so the local checks in the pull request are the evidence.
 - Next/remaining: none for this pass.
 
+### 2026-12-11 — cursor/Composer — bitwise operators and base conversion in both evaluators
+- Changed: `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `BASE` and `DECIMAL` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 18 shared fixture cases. No `schema_version` or `model_version` change, and no new error code.
+- Why: ranked insight #5 from the codebase-gap insights list: engineering bitwise operators and base conversion that agents need for bit masks and radix work.
+- Evidence: the catalog went from 185 to 192 implemented functions (329 of 521 remain catalog-only), from 148 to 155 semantic specs, from 185 to 192 source records and from 2,934 to 2,952 fixture cases. Expected values are Microsoft's printed examples and independent binary arithmetic. A left-shift result above `(2^48)-1` returns `#NUM!` as a documented Workbook Forge profile. None of those expected values was taken from either engine.
+- Boundaries: nothing was observed in Excel. The source compiler's function table was not extended.
+- Next/remaining: Excel observation of the left-shift result bound and of fractional bitwise arguments.
+
 ### 2026-12-11 — cursor/Composer — type and information predicates in both evaluators
 - Changed: `TYPE`, `N`, `T`, `ERROR.TYPE` and `ISNONTEXT` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 42 shared fixture cases. No `schema_version` or `model_version` change, and no new error code.
 - Why: ranked insight #1 from the codebase-gap insights list: tiny scalar kernels that complete `IS*` introspection for agents.

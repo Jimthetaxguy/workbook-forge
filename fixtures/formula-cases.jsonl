@@ -2932,3 +2932,21 @@
 {"id":"isnontext-error","formula":"=ISNONTEXT(1/0)","cells":{},"expected":{"bool":true},"source_refs":["ms-isnontext"],"note":"An error is not text; IS* predicates inspect rather than propagate."}
 {"id":"isnontext-numeric-text","formula":"=ISNONTEXT(\"19\")","cells":{},"expected":{"bool":false},"source_refs":["ms-isnontext"],"note":"Microsoft: IS arguments are not coerced; numeric text remains text."}
 {"id":"isnontext-rejects-range-profile","formula":"=ISNONTEXT(A1:A2)","cells":{"A1":1,"A2":"x"},"expected":{"error":"#VALUE!"},"note":"Workbook Forge scalar boundary: a multi-cell range is not accepted."}
+{"id":"bitand-microsoft-1-5","formula":"=BITAND(1,5)","cells":{},"expected":{"number":1},"source_refs":["ms-bitand"],"note":"Microsoft example: BITAND(1,5)=1."}
+{"id":"bitand-microsoft-13-25","formula":"=BITAND(13,25)","cells":{},"expected":{"number":9},"source_refs":["ms-bitand"],"note":"Microsoft example: BITAND(13,25)=9."}
+{"id":"bitand-rejects-fraction","formula":"=BITAND(1.5,1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-bitand"],"note":"Microsoft: a non-integer argument returns #NUM!."}
+{"id":"bitand-rejects-negative","formula":"=BITAND(-1,1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-bitand"],"note":"Microsoft: an argument less than 0 returns #NUM!."}
+{"id":"bitor-microsoft-23-10","formula":"=BITOR(23,10)","cells":{},"expected":{"number":31},"source_refs":["ms-bitor"],"note":"Microsoft example: BITOR(23,10)=31."}
+{"id":"bitxor-independent-5-3","formula":"=BITXOR(5,3)","cells":{},"expected":{"number":6},"source_refs":["ms-bitxor"],"note":"Independent binary arithmetic: 101 xor 011 = 110 = 6."}
+{"id":"bitlshift-microsoft-4-2","formula":"=BITLSHIFT(4,2)","cells":{},"expected":{"number":16},"source_refs":["ms-bitlshift"],"note":"Microsoft example: BITLSHIFT(4,2)=16."}
+{"id":"bitlshift-negative-shift-equals-right","formula":"=BITLSHIFT(16,-2)","cells":{},"expected":{"number":4},"source_refs":["ms-bitlshift"],"note":"Microsoft: a negative shift_amount shifts right, the same as BITRSHIFT with a positive amount."}
+{"id":"bitrshift-independent-13-2","formula":"=BITRSHIFT(13,2)","cells":{},"expected":{"number":3},"source_refs":["ms-bitrshift"],"note":"Independent binary arithmetic: 1101 >> 2 = 11 = 3."}
+{"id":"bitrshift-rejects-large-shift","formula":"=BITRSHIFT(1,54)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-bitlshift"],"note":"Microsoft BITLSHIFT: |shift_amount| greater than 53 returns #NUM!; BITRSHIFT uses the same bound."}
+{"id":"base-microsoft-7-2","formula":"=BASE(7,2)","cells":{},"expected":{"text":"111"},"source_refs":["ms-base"],"note":"Microsoft example: BASE(7,2)=111."}
+{"id":"base-microsoft-100-16","formula":"=BASE(100,16)","cells":{},"expected":{"text":"64"},"source_refs":["ms-base"],"note":"Microsoft example: BASE(100,16)=64."}
+{"id":"base-microsoft-15-2-10","formula":"=BASE(15,2,10)","cells":{},"expected":{"text":"0000001111"},"source_refs":["ms-base"],"note":"Microsoft example: BASE(15,2,10)=0000001111."}
+{"id":"base-truncates-fraction","formula":"=BASE(7.9,2)","cells":{},"expected":{"text":"111"},"source_refs":["ms-base"],"note":"Microsoft: a non-integer number argument is truncated."}
+{"id":"decimal-microsoft-ff-16","formula":"=DECIMAL(\"FF\",16)","cells":{},"expected":{"number":255},"source_refs":["ms-decimal"],"note":"Microsoft example: DECIMAL(\"FF\",16)=255."}
+{"id":"decimal-microsoft-111-2","formula":"=DECIMAL(111,2)","cells":{},"expected":{"number":7},"source_refs":["ms-decimal"],"note":"Microsoft example: DECIMAL(111,2)=7."}
+{"id":"decimal-microsoft-zap-36","formula":"=DECIMAL(\"zap\",36)","cells":{},"expected":{"number":45745},"source_refs":["ms-decimal"],"note":"Microsoft example: DECIMAL(\"zap\",36)=45745."}
+{"id":"decimal-rejects-bad-digit","formula":"=DECIMAL(\"G\",16)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-decimal"],"note":"A character outside the radix alphabet returns #NUM!."}
