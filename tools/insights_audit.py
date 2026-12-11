@@ -33,8 +33,6 @@ APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
     "hyperbolic": ("SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH"),
     "reciprocal_trig": ("COT", "CSC", "SEC", "ACOT", "COTH", "CSCH", "SECH", "ACOTH"),
-    "base_decimal": ("BASE", "DECIMAL"),
-    "bitwise": ("BITAND", "BITOR", "BITXOR", "BITLSHIFT", "BITRSHIFT"),
 }
 
 # Independent twins that should stay in step; line counts detect silent drift.

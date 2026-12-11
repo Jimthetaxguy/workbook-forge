@@ -1298,6 +1298,48 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/type-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-base",
+      "url": "https://support.microsoft.com/en-us/excel/functions/base-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitand",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitand-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitlshift",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitlshift-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitor",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitor-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitrshift",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitrshift-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitxor",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitxor-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-decimal",
+      "url": "https://support.microsoft.com/en-us/excel/functions/decimal-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
     }
   ],
   "categories": [
@@ -1655,6 +1697,102 @@
         "max": 255
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BASE",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 3
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITAND",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITLSHIFT",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITOR",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITRSHIFT",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITXOR",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -2167,6 +2305,22 @@
         "max": 5
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "DECIMAL",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -11398,6 +11552,206 @@
       },
       "source_refs": [
         "ms-isnontext",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITAND": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise AND of two numbers.",
+        "documented_behavior": "Microsoft: both arguments must be >= 0 and at most (2^48)-1; a non-integer or out-of-range argument returns #NUM!; a non-numeric argument returns #VALUE!. Examples BITAND(1,5)=1 and BITAND(13,25)=9.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, as Microsoft documents for BITAND. This differs from BASE, which truncates."
+      },
+      "source_refs": [
+        "ms-bitand",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITOR": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise OR of two numbers.",
+        "documented_behavior": "Microsoft: both arguments must be >= 0 and at most (2^48)-1; out-of-range returns #NUM!; non-numeric returns #VALUE!. Example BITOR(23,10)=31.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, matching the BITAND page's non-integer rule applied consistently to the bitwise family."
+      },
+      "source_refs": [
+        "ms-bitor",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITXOR": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise XOR of two numbers.",
+        "documented_behavior": "Same argument bounds as BITAND/BITOR: >= 0 and at most (2^48)-1. Shared fixture BITXOR(5,3)=6 is independent binary arithmetic (101 xor 011 = 110).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, matching the bitwise family."
+      },
+      "source_refs": [
+        "ms-bitxor",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITLSHIFT": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "shift_amount",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number shifted left by shift_amount bits.",
+        "documented_behavior": "Microsoft: number >= 0 and at most (2^48)-1; |shift_amount| at most 53; a negative shift_amount shifts right. Example BITLSHIFT(4,2)=16.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "result_bound": "A left shift whose result would exceed (2^48)-1 returns #NUM!. Microsoft constrains the input number to that bound; applying the same bound to the result is a Workbook Forge profile until Excel-observed."
+      },
+      "source_refs": [
+        "ms-bitlshift",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITRSHIFT": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "shift_amount",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number shifted right by shift_amount bits.",
+        "documented_behavior": "Same bounds as BITLSHIFT. A negative shift_amount shifts left. Shared fixture BITRSHIFT(13,2)=3 is independent binary arithmetic (1101 >> 2 = 11).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "result_bound": "A leftward reverse shift whose result would exceed (2^48)-1 returns #NUM!, matching the BITLSHIFT result-bound profile."
+      },
+      "source_refs": [
+        "ms-bitrshift",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BASE": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "radix",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "min_length",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts a number into text in the given radix (base).",
+        "documented_behavior": "Microsoft: number >= 0 and < 2^53; radix from 2 to 36; optional min_length from 0 to 255 pads with leading zeros. Non-integers are truncated. Examples BASE(7,2)=\"111\", BASE(100,16)=\"64\", BASE(15,2,10)=\"0000001111\". Digits above 9 use A-Z.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other."
+      },
+      "source_refs": [
+        "ms-base",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "DECIMAL": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "radix",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts text in a given radix into a decimal number.",
+        "documented_behavior": "Microsoft: text length at most 255; radix from 2 to 36; case-insensitive letters. Examples DECIMAL(\"FF\",16)=255, DECIMAL(111,2)=7, DECIMAL(\"zap\",36)=45745. A result that would be >= 2^53 returns #NUM!.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "numeric_text": "A whole number typed as the text argument is accepted as its decimal spelling, matching Microsoft's DECIMAL(111,2) example."
+      },
+      "source_refs": [
+        "ms-decimal",
         "ms-ooxml-formula-evaluation"
       ]
     }

@@ -72,8 +72,16 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   ATAN2: { args: 'x_num, y_num', summary: 'The angle, in radians, from the x-axis to a point.' },
   DEGREES: { args: 'angle', summary: 'Converts radians to degrees.' },
   RADIANS: { args: 'angle', summary: 'Converts degrees to radians.' },
+  BASE: { args: 'number, radix, [min_length]', summary: 'Converts a number to text in another base, with optional zero padding.' },
+  DECIMAL: { args: 'text, radix', summary: 'Converts text written in another base into a decimal number.' },
   SUMPRODUCT: { args: 'array1, [array2], ...', summary: 'Multiplies matching cells in its ranges and adds up the results.', limit: SAME_SIZE_ALL },
   SUMSQ: { args: 'number1, [number2], ...', summary: 'Adds up the squares of its numbers.' },
+  // Engineering
+  BITAND: { args: 'number1, number2', summary: 'A bitwise AND of two whole numbers.' },
+  BITLSHIFT: { args: 'number, shift_amount', summary: 'Shifts a whole number left by a number of bits.' },
+  BITOR: { args: 'number1, number2', summary: 'A bitwise OR of two whole numbers.' },
+  BITRSHIFT: { args: 'number, shift_amount', summary: 'Shifts a whole number right by a number of bits.' },
+  BITXOR: { args: 'number1, number2', summary: 'A bitwise XOR of two whole numbers.' },
   // Financial
   AMORDEGRC: { args: 'cost, date_purchased, first_period, salvage, period, rate, [basis]', summary: 'Depreciation for a period under the French declining method.' },
   AMORLINC: { args: 'cost, date_purchased, first_period, salvage, period, rate, [basis]', summary: 'Depreciation for a period under the French straight-line method.' },
