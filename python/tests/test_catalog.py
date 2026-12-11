@@ -395,6 +395,45 @@ def test_range_statistics_glossary_separates_documented_rules_from_profiles():
     assert "departs from that sentence" in rank_ref
 
 
+def test_core_text_lookup_semantic_spec_backfill_records_contracts_and_profiles():
+    expected = {
+        "ABS": (1, 1, "ms-abs"),
+        "SUM": (1, 255, "ms-sum"),
+        "LEFT": (1, 2, "ms-left"),
+        "RIGHT": (1, 2, "ms-right"),
+        "MID": (3, 3, "ms-mid"),
+        "FIND": (2, 3, "ms-find"),
+        "SEARCH": (2, 3, "ms-search"),
+        "SUBSTITUTE": (3, 4, "ms-substitute"),
+        "TEXTJOIN": (3, 254, "ms-textjoin"),
+        "LEN": (1, 1, "ms-len"),
+        "UPPER": (1, 1, "ms-upper"),
+        "LOWER": (1, 1, "ms-lower"),
+        "TRIM": (1, 1, "ms-trim"),
+        "INDEX": (2, 4, "ms-index"),
+        "MATCH": (2, 3, "ms-match"),
+        "VLOOKUP": (3, 4, "ms-vlookup"),
+        "XLOOKUP": (3, 6, "ms-xlookup"),
+        "XMATCH": (2, 4, "ms-xmatch"),
+    }
+    for name, (minimum, maximum, source_id) in expected.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert source_id in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft" in json.dumps(semantics)
+        assert any("profile" in key or "Profile" in str(value) or "unverified" in str(value) or "not been" in str(value)
+                   for key, value in semantics.items())
+
+    assert "selected_reference_profile" in lookup_function("SUM")["semantic_spec"]["semantics"]
+    assert "implemented_subset" in lookup_function("XLOOKUP")["semantic_spec"]["semantics"]
+    assert "approximate" in lookup_function("XLOOKUP")["semantic_spec"]["semantics"]["implemented_subset"].lower()
+    assert "error_profile" in lookup_function("VLOOKUP")["semantic_spec"]["semantics"]
+    assert "delimiter_profile" in lookup_function("TEXTJOIN")["semantic_spec"]["semantics"]
+
+
 def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "CONCATENATE": (1, 255), "EXACT": (2, 2), "PROPER": (1, 1), "REPT": (2, 2),
