@@ -434,6 +434,45 @@ def test_core_text_lookup_semantic_spec_backfill_records_contracts_and_profiles(
     assert "delimiter_profile" in lookup_function("TEXTJOIN")["semantic_spec"]["semantics"]
 
 
+def test_remaining_implemented_functions_have_semantic_specs_with_profiles():
+    expected = {
+        "AND": (1, 255, "ms-and"),
+        "OR": (1, 255, "ms-or"),
+        "NOT": (1, 1, "ms-not"),
+        "COUNT": (1, 255, "ms-count"),
+        "COUNTA": (1, 255, "ms-counta"),
+        "MIN": (1, 255, "ms-min"),
+        "MAX": (1, 255, "ms-max"),
+        "ISBLANK": (1, 1, "ms-is-functions"),
+        "ISLOGICAL": (1, 1, "ms-is-functions"),
+        "ISNUMBER": (1, 1, "ms-is-functions"),
+        "ISTEXT": (1, 1, "ms-is-functions"),
+        "DATEDIF": (3, 3, "ms-datedif"),
+        "DATEVALUE": (1, 1, "ms-datevalue"),
+        "TIMEVALUE": (1, 1, "ms-timevalue"),
+        "NOW": (0, 0, "ms-now"),
+        "TODAY": (0, 0, "ms-today"),
+        "RAND": (0, 0, "ms-rand"),
+        "RANDBETWEEN": (2, 2, "ms-randbetween"),
+        "RANDARRAY": (0, 5, "ms-randarray"),
+    }
+    for name, (minimum, maximum, source_id) in expected.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["semantic_spec"] is not None
+        assert source_id in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        blob = json.dumps(semantics)
+        assert "profile" in blob.lower() or "unverified" in blob.lower() or "not been" in blob.lower()
+
+    assert "md_profile" in lookup_function("DATEDIF")["semantic_spec"]["semantics"]
+    assert "pass_context_profile" in lookup_function("NOW")["semantic_spec"]["semantics"]
+    assert "spill_profile" in lookup_function("RANDARRAY")["semantic_spec"]["semantics"]
+    assert "older gap" in lookup_function("MIN")["semantic_spec"]["semantics"]["value_profile"]
+
+
 def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "CONCATENATE": (1, 255), "EXACT": (2, 2), "PROPER": (1, 1), "REPT": (2, 2),
