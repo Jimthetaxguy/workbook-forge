@@ -7320,9 +7320,11 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     let height = rows.len();
     let width = rows.first().map_or(0, Vec::len);
     // Microsoft: row_num is optional for a one-row reference, written
-    // INDEX(reference,,column_num). column_num is optional for a one-column
-    // reference. Omitting both returns the area. A supplied row_num stays the
-    // row, so INDEX of a one-row range with row_num 2 is outside it.
+    // INDEX(reference,,column_num) or INDEX(reference,column_num), and
+    // column_num is optional for a one-column reference. Omitting both
+    // returns the area. With one row and no column_num, the single position
+    // is the column, so INDEX(A1:C1,2) is B1 and INDEX({1,2},2) is 2, as in
+    // Excel.
     let row_omitted = matches!(args.get(1), Some(Expr::Missing));
     let col_absent = values.len() < 3;
     let col_omitted = !col_absent && matches!(args.get(2), Some(Expr::Missing));
@@ -7340,15 +7342,17 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     } else {
         position(&values[1])?
     };
-    let col = if col_absent {
-        1
+    let (row, col) = if col_absent && height == 1 {
+        (1, row)
+    } else if col_absent {
+        (row, 1)
     } else if col_omitted {
         if width != 1 {
             return Err(FormulaError::Value);
         }
-        1
+        (row, 1)
     } else {
-        position(&values[2])?
+        (row, position(&values[2])?)
     };
     if row > height || col > width {
         return Err(FormulaError::Ref);
