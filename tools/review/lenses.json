@@ -62,7 +62,7 @@
       "stage1": ["docs/extraction-patterns.md", "docs/agent-protocol.md", "docs/behavior-profiles.md"],
       "stage2": [
         "python/workbook_forge/*.py",
-        "rust/src/xlsx.rs",
+        "rust/src/xlsx/",
         "rust/src/xml_patterns.rs",
         "rust/src/extraction.rs",
         "rust/src/agent.rs",

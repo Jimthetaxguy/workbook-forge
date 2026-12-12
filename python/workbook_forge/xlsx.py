@@ -57,7 +57,7 @@ from .workbook import (
 STYLES_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
 # The built-in number formats that are the same in every language (ECMA-376
 # part 1, 18.8.30). Ids 5 to 8, 23 to 36 and 41 to 44 depend on the locale and
-# are left out. rust/src/xlsx.rs holds the same table.
+# are left out. rust/src/xlsx/ holds the same table.
 _BUILTIN_FORMATS = {
     0: "General",
     1: "0",
