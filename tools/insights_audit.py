@@ -52,27 +52,40 @@ PAIRED_MODULES: tuple[tuple[str, str], ...] = (
     ("python/workbook_forge/canonical_xlsx.py", "rust/src/xlsx.rs"),
 )
 
-LARGE_PATH_GLOBS: tuple[tuple[str, str], ...] = (
-    ("python", "python/workbook_forge/*.py"),
-    ("rust", "rust/src/*.rs"),
-    ("web", "web/**/*.{ts,tsx,js,md}"),
-    ("tools", "tools/**/*.{py,sh}"),
+# pathlib globs have no brace expansion, so each area lists its patterns.
+LARGE_PATH_GLOBS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("python", ("python/workbook_forge/*.py",)),
+    ("rust", ("rust/src/*.rs",)),
+    ("web", ("web/**/*.ts", "web/**/*.tsx", "web/**/*.js", "web/**/*.md")),
+    ("tools", ("tools/**/*.py", "tools/**/*.sh")),
 )
+
+# Installed or built output is not source; skip it so the counts do not depend
+# on whether npm, cargo or Python has run in this checkout.
+_NOT_SOURCE_DIRS = frozenset({"node_modules", "dist", "build", "target", "__pycache__"})
 
 
 def _line_count(path: Path) -> int:
     return sum(1 for _ in path.open(encoding="utf-8", errors="replace"))
 
 
-def _expand_glob(pattern: str) -> list[Path]:
-    return sorted(p for p in ROOT.glob(pattern) if p.is_file())
+def _expand_glob(patterns: tuple[str, ...]) -> list[Path]:
+    found: set[Path] = set()
+    for pattern in patterns:
+        for path in ROOT.glob(pattern):
+            parts = path.relative_to(ROOT).parts[:-1]
+            if any(part in _NOT_SOURCE_DIRS or part.startswith(".") for part in parts):
+                continue
+            if path.is_file():
+                found.add(path)
+    return sorted(found)
 
 
 def module_sizes(limit: int = 25) -> dict[str, list[dict[str, object]]]:
     out: dict[str, list[dict[str, object]]] = {}
-    for label, pattern in LARGE_PATH_GLOBS:
+    for label, patterns in LARGE_PATH_GLOBS:
         rows = []
-        for path in _expand_glob(pattern):
+        for path in _expand_glob(patterns):
             rows.append(
                 {
                     "path": path.relative_to(ROOT).as_posix(),
@@ -259,7 +272,7 @@ def render_markdown(data: dict[str, object]) -> str:
         "## Catalog coverage",
         "",
         f"- Inventory functions: **{catalog['inventory_count']}**",
-        f"- Implemented / conformance-tested: **{catalog['implemented_count']}**",
+        f"- Implemented (entries in `catalog/formulas.json`): **{catalog['implemented_count']}**",
         f"- Catalog-only: **{catalog['catalog_only_count']}**",
         f"- Semantic specs: **{catalog['semantic_spec_count']}**",
         f"- Shared fixture cases: **{fixtures['fixture_case_count']}**",

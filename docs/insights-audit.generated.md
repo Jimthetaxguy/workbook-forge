@@ -8,10 +8,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented / conformance-tested: **180**
+- Implemented (entries in `catalog/formulas.json`): **180**
 - Catalog-only: **341**
 - Semantic specs: **143**
-- Shared fixture cases: **2892**
+- Shared fixture cases: **2897**
 - Evidence grades: `{'dual_engine': 180}`
 - Profile classes: `{'unclassified': 180}`
 
@@ -50,7 +50,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7517 | `rust/src/lib.rs` | 9720 | 0.773 |
+| `python/workbook_forge/__init__.py` | 7521 | `rust/src/lib.rs` | 9724 | 0.773 |
 | `python/workbook_forge/model.py` | 1261 | `rust/src/model.rs` | 2342 | 0.538 |
 | `python/workbook_forge/xlsx.py` | 1275 | `rust/src/xlsx.rs` | 3768 | 0.338 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -67,27 +67,27 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7517 | `python/workbook_forge/__init__.py` |
-| 2115 | `python/workbook_forge/workbook.py` |
+| 7521 | `python/workbook_forge/__init__.py` |
+| 2272 | `python/workbook_forge/workbook.py` |
 | 1275 | `python/workbook_forge/xlsx.py` |
 | 1261 | `python/workbook_forge/model.py` |
 | 973 | `python/workbook_forge/python_engine.py` |
-| 812 | `python/workbook_forge/source_graph.py` |
+| 890 | `python/workbook_forge/source_graph.py` |
 | 774 | `python/workbook_forge/xlsx_features.py` |
 | 636 | `python/workbook_forge/canonical_xlsx.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 510 | `python/workbook_forge/agent.py` |
-| 437 | `python/workbook_forge/source_runtime_v6.py` |
 | 423 | `python/workbook_forge/expressions.py` |
 | 395 | `python/workbook_forge/canonical_roundtrip.py` |
 | 395 | `python/workbook_forge/evidence.py` |
 | 382 | `python/workbook_forge/convert.py` |
+| 377 | `python/workbook_forge/cli.py` |
 
 ### rust
 
 | Lines | Path |
 | ---: | --- |
-| 9720 | `rust/src/lib.rs` |
+| 9724 | `rust/src/lib.rs` |
 | 3768 | `rust/src/xlsx.rs` |
 | 3743 | `rust/src/toolkit.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -107,21 +107,47 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
+| 3707 | `web/univer-spike/tests/acceptance.spec.ts` |
+| 1369 | `web/univer-spike/src/adapter.ts` |
+| 661 | `web/univer-spike/src/main.ts` |
+| 626 | `web/univer-spike/src/touch.ts` |
+| 571 | `web/forge-engine/src/engine.ts` |
+| 490 | `web/forge-engine/src/protocol.ts` |
+| 322 | `web/univer-spike/src/range-edits.ts` |
+| 267 | `web/forge-engine/src/client.ts` |
+| 266 | `web/univer-spike/src/function-notes.ts` |
+| 159 | `web/univer-spike/src/general-number.ts` |
+| 149 | `web/forge-engine/src/worker-host.ts` |
+| 137 | `web/univer-spike/src/univer-host.ts` |
+| 120 | `web/univer-spike/src/general-display.ts` |
+| 114 | `web/univer-spike/FLOWS.md` |
+| 89 | `web/forge-engine/src/reference-shift.ts` |
 
 ### tools
 
 | Lines | Path |
 | ---: | --- |
+| 1572 | `tools/excel_oracle.py` |
+| 817 | `tools/corpus/shapes.py` |
+| 706 | `tools/corpus_check.py` |
+| 684 | `tools/corpus/handbuilt.py` |
+| 643 | `tools/source_equivalence_probe.py` |
+| 627 | `tools/corpus/generate_corpus.py` |
+| 591 | `tools/sanitize_receipt.py` |
+| 489 | `tools/jev_critic.py` |
+| 424 | `tools/capability_matrix.py` |
+| 421 | `tools/insights_audit.py` |
+| 298 | `tools/corpus/capabilities.py` |
+| 270 | `tools/review/build_packet.py` |
+| 243 | `tools/compiler_phase_benchmark.py` |
+| 242 | `tools/review/run_repro.py` |
+| 233 | `tools/compiler_benchmark.py` |
 
 ## Source-compiler runtime modules
 
 | Lines | Path |
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
-| 281 | `python/workbook_forge/source_runtime_v3.py` |
-| 332 | `python/workbook_forge/source_runtime_v4.py` |
-| 360 | `python/workbook_forge/source_runtime_v5.py` |
-| 437 | `python/workbook_forge/source_runtime_v6.py` |
 
 ## Implemented functions with fewer than 5 fixture mentions (26)
 
@@ -158,8 +184,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 Python modules with no mention under `README.md` / `docs/` (excluding `docs/history/`):
 
-- `source_runtime_v3`
-- `source_runtime_v4`
+- (none)
 
 `workbook_forge.__all__` exports not mentioned in that docs corpus:
 

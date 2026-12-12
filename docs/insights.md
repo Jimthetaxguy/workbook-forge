@@ -195,6 +195,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | | |
 | --- | --- |
 | **Evidence** | `source_runtime_v2.py` … `v6.py` total **1,645** lines beside `source_graph.py` (**812**). Appendix: `source_runtime_v3` / `v4` unmentioned in human docs. |
+| **Status** | Since #204, profiles 3–6 are stored as udiff layers (`source_runtime_v{3..6}.{py,rs}.udiff`) over `source_runtime_v2.{py,rs}`; only v2 remains a full module, so the counts above describe the tree before #204. |
 | **Impact** | Profile fixes must be repeated; dead narrative surface. |
 | **Effort** | `M`. |
 | **PR slice** | Document the version matrix in `docs/source-graph-v6.md` (pointer table); later PR collapses shared lowering helpers. Do not delete a profile runtime without compiler tests. |
@@ -243,7 +244,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: `__all__` exports `FormulaAnalysis`, `FormulaReference`, `DefinedName`, `DefinedNames` absent from README/docs prose; modules `source_runtime_v3` / `v4` undocumented. |
+| **Evidence** | Appendix: `__all__` exports `FormulaAnalysis`, `FormulaReference`, `DefinedName`, `DefinedNames` absent from README/docs prose; modules `source_runtime_v3` / `v4` undocumented (those modules no longer exist after #204; the appendix now lists no unmentioned modules). |
 | **Impact** | Agents and humans discover APIs only by reading source. |
 | **Effort** | `S`. |
 | **PR slice** | Cross-link those exports from `docs/defined-names.md` / `docs/primitives.md`; add a one-line runtime-version pointer in the source-graph docs. |
