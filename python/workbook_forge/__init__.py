@@ -6419,9 +6419,11 @@ def _function(
                 "#REF!", "INDEX supports only area_num=1 for a single rectangular reference"
             )
         # Microsoft: row_num is optional for a one-row reference, written
-        # INDEX(reference,,column_num). column_num is optional for a one-column
-        # reference. Omitting both returns the area. A supplied row_num stays
-        # the row, including INDEX(A1:C1,2), which is outside that one row.
+        # INDEX(reference,,column_num) or INDEX(reference,column_num), and
+        # column_num is optional for a one-column reference. Omitting both
+        # returns the area. With one row and no column_num, the single
+        # position is the column, so INDEX(A1:C1,2) is B1 and INDEX({1,2},2)
+        # is 2, as in Excel.
         if row_omitted and (column_absent or column_omitted):
             if from_array:
                 return args[0]
@@ -6430,7 +6432,9 @@ def _function(
             if height != 1:
                 return ErrorValue("#VALUE!", "required argument was omitted")
             row = 1
-        if column_absent:
+        if column_absent and height == 1:
+            row, column = 1, row
+        elif column_absent:
             column = 1
         elif column_omitted:
             if width != 1:

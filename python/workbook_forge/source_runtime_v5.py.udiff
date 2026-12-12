@@ -1,0 +1,43 @@
+--- source_runtime_v4.py
++++ source_runtime_v5.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v4."""
++"""Embedded independent Python runtime for generated source profile v5."""
+ import math
+ import re
+ import sys
+@@ -241,6 +241,34 @@
+     for value in numbers:
+         total += value
+     return num(total)
++
++
++def average_values(arguments):
++    if not 1 <= len(arguments) <= 255:
++        return error("#VALUE!")
++    total, count = 0.0, 0
++    for argument in arguments:
++        referenced = argument[0] in {"ref","range"}
++        values = argument[1] if argument[0] == "range" else [argument]
++        for item in values:
++            item = unref(item)
++            if item[0] == "e":
++                return item
++            if referenced and item[0] != "n":
++                continue
++            if item[0] == "t":
++                text=item[1].strip(" \t\r\n")
++                if not re.fullmatch(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",text):
++                    return error("#VALUE!")
++                item=("t",text)
++            item = number(item)
++            if item[0] == "e":
++                return item
++            total += item[1]
++            count += 1
++    if not count:
++        return error("#DIV/0!")
++    return num(total/count)
+ 
+ 
+ class Engine:

@@ -12,7 +12,10 @@ workbook-forge-compile translate bundle/program.rs second.py --origin rust --des
 workbook-forge-compile emit second.py bundle/manifest.json output.xlsx --language python --inputs "{}"
 ```
 
-The generated Rust and Python runtimes are independent stdlib programs. The
+The generated Rust and Python runtimes are independent stdlib programs. On
+disk they are stored as `source_runtime_v2` plus successive unified diffs for
+profiles 3–6; `source_graph.template` applies those diffs so each scaffold
+still starts with one self-contained program whose bytes stay pinned. The
 compiler driver, parser, source validator, intake, and lowering remain Python;
 Rust export still requires the separately built `compiler_roundtrip` adapter.
 Source profile versions are distinct from workbook schema/model versions.
