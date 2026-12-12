@@ -10723,7 +10723,7 @@
       "semantics": {
         "definition": "Counts non-empty values among its arguments.",
         "documented_behavior": "Microsoft documents COUNTA(value1, [value2], ...) with up to 255 arguments and counts every non-empty cell, including text, logical values, and error values. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 5 for COUNTA.",
-        "value_profile": "Typed values that are not blank count, including numbers, text, logical values, and error values. Empty cells and empty text in a reference are not counted. An error argument, whether typed, read from a cell, or computed, is counted: COUNTA(1/0,SQRT(-1),1) is 3.",
+        "value_profile": "Typed values that are not blank count, including numbers, text, logical values, and error values. Empty cells in a reference are not counted; empty text (\"\") is counted, as Microsoft documents. An error argument, whether typed, read from a cell, or computed, is counted: COUNTA(1/0,SQRT(-1),1) is 3.",
         "error_profile": "COUNTA does not return an error found in its arguments; it counts those error values instead.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
