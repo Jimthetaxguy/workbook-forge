@@ -61,12 +61,12 @@ def intake_workbook_model(path: str | Path) -> Workbook:
         raise WorkbookError(f"intake reads .xlsx files, not {source.suffix or 'a file with no suffix'}")
     if not source.is_file():
         # Same sentence as Workbook.open: the operating system's reason, and no path.
+        # stat() checks the path without opening it, so a FIFO or device cannot block.
         try:
-            with source.open("rb"):
-                pass
+            source.stat()
         except OSError as error:
             raise WorkbookError(f"cannot open workbook: {os_error_message(error)}") from None
-        raise WorkbookError("cannot open workbook: No such file or directory")
+        raise WorkbookError("cannot open workbook: not a regular file")
     try:
         workbook = import_canonical(source)
         not_carried = _not_carried(source, workbook.metadata)

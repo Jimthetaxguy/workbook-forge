@@ -6,9 +6,11 @@ this file put into the workbook, not one the reader produced.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import zipfile
 
 import jsonschema
@@ -236,6 +238,40 @@ def test_a_missing_file_is_refused(tmp_path):
             continue
         assert part not in rendered, rendered
 
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="named pipes need os.mkfifo")
+def test_a_named_pipe_is_refused_without_being_opened(tmp_path):
+    # Opening a FIFO for reading blocks until a writer appears; intake must not open it.
+    fifo = tmp_path / "pipe.xlsx"
+    os.mkfifo(fifo)
+    outcome: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            intake_workbook_model(fifo)
+        except BaseException as error:  # noqa: BLE001 - handed back to the test thread
+            outcome.append(error)
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    if worker.is_alive():
+        with open(fifo, "wb"):  # release the blocked reader so the thread can finish
+            pass
+        pytest.fail("intake opened the named pipe and blocked")
+    assert len(outcome) == 1 and isinstance(outcome[0], WorkbookError), outcome
+    message = str(outcome[0])
+    assert message == "cannot open workbook: not a regular file"
+    assert str(tmp_path) not in message
+
+
+def test_a_directory_is_refused_without_its_path(tmp_path):
+    folder = tmp_path / "folder.xlsx"
+    folder.mkdir()
+    with pytest.raises(WorkbookError) as caught:
+        intake_workbook_model(folder)
+    assert str(caught.value) == "cannot open workbook: not a regular file"
 
 def _cli(*arguments):
     return subprocess.run(
