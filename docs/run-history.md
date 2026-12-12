@@ -22,6 +22,14 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-10 — claude-code/Claude Opus 5.5 — INDEX with one position on a one-row array or reference
+- Changed: in both engines, `INDEX` with no `column_num` over a source of one row reads the single position as the column. `=INDEX({1,2},2)` is 2 and `=INDEX(A1:C1,2)` is `B1`; before, both engines returned `#REF!`. A one-column source still reads the position as the row, and a two-dimensional source is unchanged. Two fixtures that asserted `#REF!` (`index-array-constant-supplied-row`, `index-supplied-row-on-one-row-reference`) now expect the element and are renamed; five cases were added (2,892 to 2,897).
+- Why: Excel selects the element. Microsoft's `WorksheetFunction.Index` page (learn.microsoft.com/office/vba/api/excel.worksheetfunction.index) says to use `INDEX(reference,column_num)` for a single row reference; the earlier profile followed the `INDEX(reference,,column_num)` wording on another Microsoft page and read the supplied position as the row.
+- Evidence: the new cases failed in Python before the change. `bash tools/gate.sh` passed on the working tree: pytest 6,153 passed, ruff clean, `cargo fmt --check` and `cargo clippy -D warnings` clean, every Rust test passed, the wasm build and Node tests passed. An INDEX parity probe over 793 forms (13 sources of every shape, crossed with positions 0 to 4, fractional, text, logical, negative, error and blank, plain and inside `SUM`) agreed between the Python engine and the rebuilt Rust bridge on 791.
+- Pre-existing difference, not changed here: `=INDEX(A1,,)` with both positions blank on a one-cell reference is a one-by-one range in Python and a scalar in Rust; main already behaves this way.
+- Boundaries: the array-constant result was reported from Excel by James, not captured in a committed receipt, so the grade stays `dual_engine`. `INDEX` with one position on a source of several rows and columns (`=INDEX({1,2;3,4},2)`) still returns the first column of that row in both engines; whether Excel returns the whole row there was not checked.
+- Next/remaining: an Excel observation for `=INDEX({1,2},2)`, `=INDEX(A1:C1,2)` and `=INDEX({1,2;3,4},2)`.
+
 ### 2026-12-10 — grok — Rust INDEX positions and two-dimensional MATCH ranges
 - Changed: Rust `INDEX` returns `#VALUE!` when `row_num`, `column_num` or `area_num` is a computed array, and an error value in those arguments is still returned first, so `=INDEX(A1,1/0,1,2)` stays `#DIV/0!`. Rust `MATCH` returns `#VALUE!` when `lookup_array` is a range with more than one row and more than one column, the same limit already applied to a computed array. Eleven shared fixture cases were added, 2,881 to 2,892. Nothing here was checked in Excel.
 
@@ -35,7 +43,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 ### 2026-12-11 — cursor/Composer — type and information predicates in both evaluators
 - Changed: `TYPE`, `N`, `T`, `ERROR.TYPE` and `ISNONTEXT` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 42 shared fixture cases. No `schema_version` or `model_version` change, and no new error code.
 - Why: ranked insight #1 from the codebase-gap insights list: tiny scalar kernels that complete `IS*` introspection for agents.
-- Evidence: the catalog went from 180 to 185 implemented functions (336 of 521 remain catalog-only), from 143 to 148 semantic specs, from 180 to 185 source records and from 2,892 to 2,934 fixture cases. Expected values are Microsoft's printed examples and table codes. Blank `TYPE`=1 and `T` over an error are documented Workbook Forge profiles. None of those expected values was taken from either engine.
+- Evidence: the catalog went from 180 to 185 implemented functions (336 of 521 remain catalog-only), from 143 to 148 semantic specs, from 180 to 185 source records and from 2,897 to 2,939 fixture cases. Expected values are Microsoft's printed examples and table codes. Blank `TYPE`=1 and `T` over an error are documented Workbook Forge profiles. None of those expected values was taken from either engine.
 - Boundaries: nothing was observed in Excel. `#GETTING_DATA` is not produced. `#CALC!` and `#SPILL!` follow ERROR.TYPE's "anything else" row. The source compiler's function table was not extended.
 - Next/remaining: Excel observation of blank `TYPE` and of `T` over an error.
 

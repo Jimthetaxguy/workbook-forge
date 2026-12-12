@@ -20,7 +20,7 @@
     },
     {
       "path": "python/workbook_forge/source_graph.py",
-      "sha256": "9a480218396ffb00192351edbcb76d63f94cb4f569911d7fe5e1e0f37497c100"
+      "sha256": "4f83a86e4b196a5e6034badeabbfcca9f885262e1baa292bcf79c68443ebd3f5"
     },
     {
       "path": "tools/corpus/capabilities.py",

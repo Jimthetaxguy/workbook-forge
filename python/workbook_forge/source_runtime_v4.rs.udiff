@@ -1,0 +1,39 @@
+--- source_runtime_v3.rs
++++ source_runtime_v4.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v3.
++// Embedded independent Rust runtime for generated source profile v4.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -34,6 +34,30 @@
+         _ => error("#VALUE!"),
+     }
+ }
++fn comparison(left:V,right:V,operator:&str)->V {
++    use std::cmp::Ordering;
++    let mut left=unref(left); let mut right=unref(right);
++    if matches!(left,V::E(_)) {return left;}
++    if matches!(right,V::E(_)) {return right;}
++    fn empty(other:&V)->V {match other {V::T(_)=>V::T(String::new()),V::B(_)=>V::B(false),_=>V::N(0.0)}}
++    if matches!(left,V::Z) {left=empty(&right);}
++    if matches!(right,V::Z) {right=empty(&left);}
++    fn rank(value:&V)->Option<u8> {match value {V::N(_)=>Some(0),V::T(_)=>Some(1),V::B(_)=>Some(2),_=>None}}
++    let (Some(a),Some(b))=(rank(&left),rank(&right)) else{return error("#VALUE!");};
++    let order=match (&left,&right) {
++        (V::N(a),V::N(b))=>a.partial_cmp(b).expect("finite numbers"),
++        (V::B(a),V::B(b))=>a.cmp(b),
++        (V::T(a),V::T(b))=>if a.is_ascii() && b.is_ascii(){a.to_ascii_lowercase().cmp(&b.to_ascii_lowercase())}else{a.as_bytes().cmp(b.as_bytes())},
++        _=>a.cmp(&b),
++    };
++    boolean(match operator {"="=>order==Ordering::Equal,"<>"=>order!=Ordering::Equal,"<"=>order==Ordering::Less,"<="=>order!=Ordering::Greater,">"=>order==Ordering::Greater,">="=>order!=Ordering::Less,_=>unreachable!()})
++}
++fn equal(a:V,b:V)->V {comparison(a,b,"=")}
++fn not_equal(a:V,b:V)->V {comparison(a,b,"<>")}
++fn less(a:V,b:V)->V {comparison(a,b,"<")}
++fn less_equal(a:V,b:V)->V {comparison(a,b,"<=")}
++fn greater(a:V,b:V)->V {comparison(a,b,">")}
++fn greater_equal(a:V,b:V)->V {comparison(a,b,">=")}
+ fn binary(left: V, right: V, operator: char) -> V {
+     let left = number(left);
+     let right = number(right);
