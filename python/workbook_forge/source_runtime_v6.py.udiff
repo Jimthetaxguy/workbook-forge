@@ -1,0 +1,99 @@
+--- source_runtime_v5.py
++++ source_runtime_v6.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v5."""
++"""Embedded independent Python runtime for generated source profile v6."""
+ import math
+ import re
+ import sys
+@@ -25,6 +25,10 @@
+ 
+ def error(code):
+     return ("e", code)
++
++
++def missing():
++    return ("m", None)
+ 
+ 
+ def unref(value):
+@@ -218,6 +222,79 @@
+                 raise ValueError("resource_limit: range payload exceeds 1 MiB")
+             values.append(item)
+     return ("range", values)
++
++
++def lookup_vector(value):
++    if value[0] == "range":
++        return value[1]
++    if value[0] == "ref":
++        return [unref(value[1])]
++    return error("#VALUE!")
++
++
++def lookup_equal(candidate, lookup):
++    candidate, lookup = unref(candidate), unref(lookup)
++    if candidate[0] != lookup[0]:
++        return False
++    if candidate[0] == "n":
++        return candidate[1] == lookup[1]
++    if candidate[0] == "t":
++        return candidate[1].lower() == lookup[1].lower()
++    if candidate[0] == "b":
++        return candidate[1] == lookup[1]
++    return candidate[0] == "z"
++
++
++def lookup_mode(value, default):
++    if value[0] == "m":
++        return default
++    value = number(value)
++    if value[0] == "e":
++        return value
++    numeric = value[1]
++    if not numeric.is_integer() or not -(2**31) <= numeric < 2**31:
++        return error("#VALUE!")
++    return int(numeric)
++
++
++def xlookup(lookup, lookup_array, return_array, engine, if_not_found, match_mode, search_mode):
++    lookup = blank() if lookup[0] == "m" else unref(lookup)
++    if lookup[0] == "e":
++        return lookup
++    lookup_values = lookup_vector(lookup_array)
++    return_values = lookup_vector(return_array)
++    if not isinstance(lookup_values, list):
++        return lookup_values
++    if not isinstance(return_values, list):
++        return return_values
++    if len(lookup_values) != len(return_values):
++        return error("#VALUE!")
++
++    match_mode = lookup_mode(match_mode, 0)
++    search_mode = lookup_mode(search_mode, 1)
++    if isinstance(match_mode, tuple):
++        return match_mode
++    if isinstance(search_mode, tuple):
++        return search_mode
++    if match_mode != 0:
++        raise ValueError("unsupported_formula: XLOOKUP supports exact match_mode=0 only")
++    if search_mode not in {1, -1}:
++        raise ValueError("unsupported_formula: XLOOKUP supports search_mode=1 or -1 only")
++
++    indices = range(len(lookup_values)) if search_mode == 1 else range(len(lookup_values) - 1, -1, -1)
++    for index in indices:
++        candidate = unref(lookup_values[index])
++        if candidate[0] == "e":
++            return candidate
++        if lookup_equal(candidate, lookup):
++            return unref(return_values[index])
++
++    fallback = unref(if_not_found(engine))
++    if fallback[0] == "m":
++        return error("#N/A")
++    if fallback[0] == "range":
++        return error("#VALUE!")
++    return fallback
+ 
+ 
+ def sum_values(arguments):

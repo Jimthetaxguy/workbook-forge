@@ -20,7 +20,7 @@ import tempfile
 import threading
 import zipfile
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import unquote
@@ -117,6 +117,11 @@ COMPAT_V3_EDIT = "formula edits in a Compatibility Version 3 workbook are unsupp
 
 
 def in_cell_array_message(sheet: str, address: str) -> str:
+    """Refusal text when a cell stores an Excel rich-array (list/array) value.
+
+    Shared with Rust (``rust/src/xlsx.rs``). The workbook is refused rather than
+    substituting the cell's fallback value, which would silently lose the array.
+    """
     return (
         f"cell {address} on sheet '{sheet}' holds an Excel array in a cell (a list, an "
         "array or a nested array stored as a rich array value); in-cell arrays are not "
@@ -269,6 +274,18 @@ class Cell:
     style_id: int | None = None
     cell_type: str | None = None
     formula_attributes: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass
+class _CalculationBudget:
+    """Mutable counters and reference map for one :meth:`Workbook.calculate_cells_to` pass."""
+
+    range_checks: int = 0
+    expanded_reference_cells: int = 0
+    reference_expansion_cells: int = 0
+    references_by_formula: dict[tuple[str, int, int], set[tuple[str, int, int]]] = field(
+        default_factory=dict
+    )
 
 
 def _q(name: str) -> str:
@@ -737,6 +754,13 @@ class Workbook:
 
     @classmethod
     def open(cls, path: str | Path) -> Workbook:
+        """Open a transitional ``.xlsx`` package into a bounded in-memory workbook.
+
+        Reads the archive once, fingerprints those bytes, and refuses macros,
+        Strict OOXML, and packages that exceed the size or entry limits. The
+        returned workbook owns the open streams; call :meth:`close` or use it
+        as a context manager.
+        """
         source = Path(path).resolve()
         if source.suffix.lower() != ".xlsx":
             raise UnsupportedWorkbook(
@@ -870,6 +894,7 @@ class Workbook:
                         source_stream.close()
 
     def close(self) -> None:
+        """Release the package archive and the source byte stream."""
         try:
             self._archive.close()
         finally:
@@ -929,26 +954,87 @@ class Workbook:
             raise UnsupportedWorkbook(COMPAT_V3_CALCULATION, code="compat_version_3")
 
         sheet_by_fold = {name.casefold(): name for name in self._sheet_parts}
+        formula_cells, grouped_formula_ranges_by_sheet = self._index_formula_cells()
+        targets_normalized = tuple(
+            dict.fromkeys(
+                self._normalize_calculation_target(item, sheet_by_fold) for item in target_items
+            )
+        )
+        root_targets: list[tuple[str, int, int]] = []
+        for sheet, address in targets_normalized:
+            column, row = _cell_position(address)
+            key = (sheet.casefold(), row, column)
+            if key not in formula_cells:
+                raise ValueError(f"calculation target is not a formula cell: {sheet}!{address}")
+            root_targets.append(key)
 
-        def normalize_target(item: str | tuple[str, str]) -> tuple[str, str]:
-            if isinstance(item, tuple) and len(item) == 2:
-                sheet, address = item
-                if not isinstance(sheet, str) or not isinstance(address, str):
-                    raise TypeError("target pairs must contain a sheet name and A1 address")
-            elif isinstance(item, str):
-                if "!" in item:
-                    sheet, address = item.rsplit("!", 1)
-                    if sheet.startswith("'") and sheet.endswith("'"):
-                        sheet = sheet[1:-1].replace("''", "'")
-                else:
-                    sheet, address = self.sheet_names[0], item
+        budget = _CalculationBudget()
+        references_by_formula, order = self._formula_dependency_order(
+            root_targets,
+            formula_cells=formula_cells,
+            grouped_formula_ranges_by_sheet=grouped_formula_ranges_by_sheet,
+            sheet_by_fold=sheet_by_fold,
+            budget=budget,
+        )
+        input_values = self._calculation_input_values(
+            order, formula_cells=formula_cells, references_by_formula=references_by_formula
+        )
+        staged = self._evaluate_calculation_closure(
+            order,
+            formula_cells=formula_cells,
+            references_by_formula=references_by_formula,
+            sheet_by_fold=sheet_by_fold,
+            input_values=input_values,
+        )
+        # Only now is it safe to mutate worksheet XML or workbook calculation metadata.
+        for key in staged:
+            sheet, address, *_ = formula_cells[key]
+            self._formula_cache_cell(sheet, address)
+        self._request_recalculation()
+        for key, value in staged.items():
+            sheet, address, *_ = formula_cells[key]
+            self._write_formula_cache(sheet, address, value)
+        return self.save_as(destination)
+
+    def _normalize_calculation_target(
+        self,
+        item: str | tuple[str, str],
+        sheet_by_fold: dict[str, str],
+    ) -> tuple[str, str]:
+        """Resolve one calculation target to a canonical ``(sheet, A1)`` pair."""
+        if isinstance(item, tuple) and len(item) == 2:
+            sheet, address = item
+            if not isinstance(sheet, str) or not isinstance(address, str):
+                raise TypeError("target pairs must contain a sheet name and A1 address")
+        elif isinstance(item, str):
+            if "!" in item:
+                sheet, address = item.rsplit("!", 1)
+                if sheet.startswith("'") and sheet.endswith("'"):
+                    sheet = sheet[1:-1].replace("''", "'")
             else:
-                raise TypeError("targets must be A1 strings or (sheet, address) pairs")
-            canonical = sheet_by_fold.get(sheet.casefold())
-            if canonical is None:
-                raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
-            return canonical, _normal_address(address)
+                sheet, address = self.sheet_names[0], item
+        else:
+            raise TypeError("targets must be A1 strings or (sheet, address) pairs")
+        canonical = sheet_by_fold.get(sheet.casefold())
+        if canonical is None:
+            raise KeyError(
+                f"unknown worksheet: {sheet}"
+                + unknown_name_hint(sheet, self.sheet_names, "worksheets")
+            )
+        return canonical, _normal_address(address)
 
+    def _index_formula_cells(
+        self,
+    ) -> tuple[
+        dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]],
+        dict[str, list[tuple[int, int, int, int, str]]],
+    ]:
+        """Index formula cells and grouped result ranges for dependency analysis.
+
+        Keys are ``(casefolded sheet, row, column)``. Grouped ranges cover
+        array, data-table, and shared formulas that declare a ``ref`` result
+        area; calculation refuses dependencies that intersect those areas.
+        """
         formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]] = {}
         grouped_formula_ranges_by_sheet: dict[str, list[tuple[int, int, int, int, str]]] = {}
         for sheet, cells in self._cells.items():
@@ -994,167 +1080,193 @@ class Workbook:
                     formula_node,
                     formula_node.text or "",
                 )
+        return formula_cells, grouped_formula_ranges_by_sheet
 
-        targets_normalized = tuple(dict.fromkeys(normalize_target(item) for item in target_items))
-        root_targets: list[tuple[str, int, int]] = []
-        for sheet, address in targets_normalized:
-            column, row = _cell_position(address)
-            key = (sheet.casefold(), row, column)
-            if key not in formula_cells:
-                raise ValueError(f"calculation target is not a formula cell: {sheet}!{address}")
-            root_targets.append(key)
+    def _reject_special_calculation_range(
+        self,
+        sheet_key: str,
+        first_row: int,
+        last_row: int,
+        first_column: int,
+        last_column: int,
+        context: str,
+        *,
+        grouped_formula_ranges_by_sheet: dict[str, list[tuple[int, int, int, int, str]]],
+        budget: _CalculationBudget,
+    ) -> None:
+        """Refuse a cell or reference that intersects a grouped or table formula range."""
+        candidates = (
+            (
+                grouped_formula_ranges_by_sheet.get(sheet_key, ()),
+                "grouped formula result range",
+            ),
+            (self._table_formula_ranges.get(sheet_key, ()), "table formula column"),
+        )
+        for ranges, kind in candidates:
+            for (
+                range_first_row,
+                range_last_row,
+                range_first_column,
+                range_last_column,
+                owner,
+            ) in ranges:
+                budget.range_checks += 1
+                if budget.range_checks > MAX_CALCULATION_RANGE_CHECKS:
+                    raise UnsupportedWorkbook(
+                        "grouped/table range analysis exceeds the "
+                        f"{MAX_CALCULATION_RANGE_CHECKS}-check calculation limit"
+                    )
+                if (
+                    first_row <= range_last_row
+                    and last_row >= range_first_row
+                    and first_column <= range_last_column
+                    and last_column >= range_first_column
+                ):
+                    raise UnsupportedWorkbook(f"{context} intersects {kind} {owner}")
 
-        references_by_formula: dict[tuple[str, int, int], set[tuple[str, int, int]]] = {}
+    def _prepare_calculation_formula(
+        self,
+        key: tuple[str, int, int],
+        *,
+        formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]],
+        grouped_formula_ranges_by_sheet: dict[str, list[tuple[int, int, int, int, str]]],
+        sheet_by_fold: dict[str, str],
+        budget: _CalculationBudget,
+    ) -> set[tuple[str, int, int]]:
+        """Validate one formula and return the formula-cell keys it depends on.
+
+        Every referenced cell (formula or value) is recorded on
+        ``budget.references_by_formula``; the return value is only the subset
+        that are themselves formulas, so the traversal can walk them.
+        """
+        sheet, address, _cell, formula_node, formula = formula_cells[key]
+        sheet_key, row, column = key
+        self._reject_special_calculation_range(
+            sheet_key,
+            row,
+            row,
+            column,
+            column,
+            f"formula cell {sheet}!{address}",
+            grouped_formula_ranges_by_sheet=grouped_formula_ranges_by_sheet,
+            budget=budget,
+        )
+        formula_type = formula_node.attrib.get("t")
+        if formula_type not in (None, "normal"):
+            raise UnsupportedWorkbook(
+                f"grouped formula type {formula_type!r} is unsupported at {sheet}!{address}"
+            )
+        if not formula:
+            raise UnsupportedWorkbook(f"formula text is missing at {sheet}!{address}")
+        if len(formula) > MAX_CALCULATION_FORMULA_CHARS:
+            raise UnsupportedWorkbook(
+                f"formula exceeds the {MAX_CALCULATION_FORMULA_CHARS}-character calculation limit at {sheet}!{address}"
+            )
+        try:
+            analysis = analyze_formula(formula)
+        except (RecursionError, TypeError, ValueError) as error:
+            raise UnsupportedWorkbook(
+                f"unsupported formula syntax at {sheet}!{address}: {error}"
+            ) from error
+        for function in analysis.functions:
+            try:
+                status = function_status(function, "python")
+            except KeyError as error:
+                message = f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
+                suggestion = closest_function(function)
+                # The suggested name is read by the phrase table too; keep the code of the message without it.
+                raise UnsupportedWorkbook(
+                    message + ("" if suggestion is None else f" (did you mean {suggestion}?)"),
+                    code=UnsupportedWorkbook(message).code,
+                ) from error
+            if status != "conformance-tested":
+                raise UnsupportedWorkbook(
+                    f"function {function} is not conformance-tested in Python at {sheet}!{address}"
+                )
+
+        formula_refs: set[tuple[str, int, int]] = set()
+        formula_dependencies: set[tuple[str, int, int]] = set()
+        for reference in analysis.references:
+            referenced_sheet = reference.sheet or sheet
+            canonical = sheet_by_fold.get(referenced_sheet.casefold())
+            if canonical is None:
+                message = f"formula references unknown worksheet {referenced_sheet!r} at {sheet}!{address}"
+                # The hint names other sheets; the code is read from the message without it.
+                raise UnsupportedWorkbook(
+                    message + unknown_name_hint(referenced_sheet, self.sheet_names, "worksheets"),
+                    code=UnsupportedWorkbook(message).code,
+                )
+            first_column, first_row = _cell_position(reference.start)
+            last_column, last_row = (
+                _cell_position(reference.end)
+                if reference.end is not None
+                else (first_column, first_row)
+            )
+            if first_column > last_column or first_row > last_row:
+                raise UnsupportedWorkbook(
+                    f"reversed ranges are outside workbook calculation at {sheet}!{address}"
+                )
+            self._reject_special_calculation_range(
+                canonical.casefold(),
+                first_row,
+                last_row,
+                first_column,
+                last_column,
+                f"dependency from {sheet}!{address}",
+                grouped_formula_ranges_by_sheet=grouped_formula_ranges_by_sheet,
+                budget=budget,
+            )
+            area = (last_column - first_column + 1) * (last_row - first_row + 1)
+            if area > MAX_CALCULATION_REFERENCE_CELLS:
+                raise UnsupportedWorkbook(
+                    f"reference exceeds the {MAX_CALCULATION_REFERENCE_CELLS}-cell calculation limit at {sheet}!{address}"
+                )
+            if budget.reference_expansion_cells + area > MAX_CALCULATION_REFERENCE_EXPANSION_CELLS:
+                raise UnsupportedWorkbook(
+                    "reference expansion exceeds the "
+                    f"{MAX_CALCULATION_REFERENCE_EXPANSION_CELLS}-cell calculation work limit at {sheet}!{address}"
+                )
+            budget.reference_expansion_cells += area
+            old_ref_count = len(formula_refs)
+            for row in range(first_row, last_row + 1):
+                for column in range(first_column, last_column + 1):
+                    formula_refs.add((canonical.casefold(), row, column))
+            budget.expanded_reference_cells += len(formula_refs) - old_ref_count
+            if budget.expanded_reference_cells > MAX_CALCULATION_REFERENCE_CELLS:
+                raise UnsupportedWorkbook(
+                    f"dependency closure exceeds the {MAX_CALCULATION_REFERENCE_CELLS}-cell calculation limit"
+                )
+
+        for ref_key in formula_refs:
+            if ref_key in formula_cells:
+                formula_dependencies.add(ref_key)
+        budget.references_by_formula[key] = formula_refs
+        return formula_dependencies
+
+    def _formula_dependency_order(
+        self,
+        root_targets: list[tuple[str, int, int]],
+        *,
+        formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]],
+        grouped_formula_ranges_by_sheet: dict[str, list[tuple[int, int, int, int, str]]],
+        sheet_by_fold: dict[str, str],
+        budget: _CalculationBudget,
+    ) -> tuple[dict[tuple[str, int, int], set[tuple[str, int, int]]], list[tuple[str, int, int]]]:
+        """Walk formula dependencies in postorder and detect cycles.
+
+        An explicit enter/exit stack keeps dependency depth independent of
+        Python's recursion limit while preserving postorder evaluation.
+        """
         colors: dict[tuple[str, int, int], int] = {}
         active_path: list[tuple[str, int, int]] = []
         active_positions: dict[tuple[str, int, int], int] = {}
         order: list[tuple[str, int, int]] = []
-        expanded_reference_cells = 0
-        reference_expansion_cells = 0
-        range_checks = 0
 
         def label(key: tuple[str, int, int]) -> str:
             sheet, address, *_ = formula_cells[key]
             return f"{sheet}!{address}"
 
-        def reject_special_range(
-            sheet_key: str,
-            first_row: int,
-            last_row: int,
-            first_column: int,
-            last_column: int,
-            context: str,
-        ) -> None:
-            nonlocal range_checks
-            candidates = (
-                (
-                    grouped_formula_ranges_by_sheet.get(sheet_key, ()),
-                    "grouped formula result range",
-                ),
-                (self._table_formula_ranges.get(sheet_key, ()), "table formula column"),
-            )
-            for ranges, kind in candidates:
-                for (
-                    range_first_row,
-                    range_last_row,
-                    range_first_column,
-                    range_last_column,
-                    owner,
-                ) in ranges:
-                    range_checks += 1
-                    if range_checks > MAX_CALCULATION_RANGE_CHECKS:
-                        raise UnsupportedWorkbook(
-                            "grouped/table range analysis exceeds the "
-                            f"{MAX_CALCULATION_RANGE_CHECKS}-check calculation limit"
-                        )
-                    if (
-                        first_row <= range_last_row
-                        and last_row >= range_first_row
-                        and first_column <= range_last_column
-                        and last_column >= range_first_column
-                    ):
-                        raise UnsupportedWorkbook(f"{context} intersects {kind} {owner}")
-
-        def prepare_formula(key: tuple[str, int, int]) -> set[tuple[str, int, int]]:
-            nonlocal expanded_reference_cells, reference_expansion_cells
-            sheet, address, _cell, formula_node, formula = formula_cells[key]
-            sheet_key, row, column = key
-            reject_special_range(
-                sheet_key, row, row, column, column, f"formula cell {sheet}!{address}"
-            )
-            formula_type = formula_node.attrib.get("t")
-            if formula_type not in (None, "normal"):
-                raise UnsupportedWorkbook(
-                    f"grouped formula type {formula_type!r} is unsupported at {sheet}!{address}"
-                )
-            if not formula:
-                raise UnsupportedWorkbook(f"formula text is missing at {sheet}!{address}")
-            if len(formula) > MAX_CALCULATION_FORMULA_CHARS:
-                raise UnsupportedWorkbook(
-                    f"formula exceeds the {MAX_CALCULATION_FORMULA_CHARS}-character calculation limit at {sheet}!{address}"
-                )
-            try:
-                analysis = analyze_formula(formula)
-            except (RecursionError, TypeError, ValueError) as error:
-                raise UnsupportedWorkbook(
-                    f"unsupported formula syntax at {sheet}!{address}: {error}"
-                ) from error
-            for function in analysis.functions:
-                try:
-                    status = function_status(function, "python")
-                except KeyError as error:
-                    message = f"function {function} is not in the Workbook Forge catalog at {sheet}!{address}"
-                    suggestion = closest_function(function)
-                    # The suggested name is read by the phrase table too; keep the code of the message without it.
-                    raise UnsupportedWorkbook(
-                        message + ("" if suggestion is None else f" (did you mean {suggestion}?)"),
-                        code=UnsupportedWorkbook(message).code,
-                    ) from error
-                if status != "conformance-tested":
-                    raise UnsupportedWorkbook(
-                        f"function {function} is not conformance-tested in Python at {sheet}!{address}"
-                    )
-
-            formula_refs: set[tuple[str, int, int]] = set()
-            formula_dependencies: set[tuple[str, int, int]] = set()
-            for reference in analysis.references:
-                referenced_sheet = reference.sheet or sheet
-                canonical = sheet_by_fold.get(referenced_sheet.casefold())
-                if canonical is None:
-                    message = f"formula references unknown worksheet {referenced_sheet!r} at {sheet}!{address}"
-                    # The hint names other sheets; the code is read from the message without it.
-                    raise UnsupportedWorkbook(
-                        message + unknown_name_hint(referenced_sheet, self.sheet_names, "worksheets"),
-                        code=UnsupportedWorkbook(message).code,
-                    )
-                first_column, first_row = _cell_position(reference.start)
-                last_column, last_row = (
-                    _cell_position(reference.end)
-                    if reference.end is not None
-                    else (first_column, first_row)
-                )
-                if first_column > last_column or first_row > last_row:
-                    raise UnsupportedWorkbook(
-                        f"reversed ranges are outside workbook calculation at {sheet}!{address}"
-                    )
-                reject_special_range(
-                    canonical.casefold(),
-                    first_row,
-                    last_row,
-                    first_column,
-                    last_column,
-                    f"dependency from {sheet}!{address}",
-                )
-                area = (last_column - first_column + 1) * (last_row - first_row + 1)
-                if area > MAX_CALCULATION_REFERENCE_CELLS:
-                    raise UnsupportedWorkbook(
-                        f"reference exceeds the {MAX_CALCULATION_REFERENCE_CELLS}-cell calculation limit at {sheet}!{address}"
-                    )
-                if reference_expansion_cells + area > MAX_CALCULATION_REFERENCE_EXPANSION_CELLS:
-                    raise UnsupportedWorkbook(
-                        "reference expansion exceeds the "
-                        f"{MAX_CALCULATION_REFERENCE_EXPANSION_CELLS}-cell calculation work limit at {sheet}!{address}"
-                    )
-                reference_expansion_cells += area
-                old_ref_count = len(formula_refs)
-                for row in range(first_row, last_row + 1):
-                    for column in range(first_column, last_column + 1):
-                        formula_refs.add((canonical.casefold(), row, column))
-                expanded_reference_cells += len(formula_refs) - old_ref_count
-                if expanded_reference_cells > MAX_CALCULATION_REFERENCE_CELLS:
-                    raise UnsupportedWorkbook(
-                        f"dependency closure exceeds the {MAX_CALCULATION_REFERENCE_CELLS}-cell calculation limit"
-                    )
-
-            for ref_key in formula_refs:
-                if ref_key in formula_cells:
-                    formula_dependencies.add(ref_key)
-            references_by_formula[key] = formula_refs
-            return formula_dependencies
-
         for target in root_targets:
-            # An explicit enter/exit stack keeps dependency depth independent
-            # of Python's recursion limit while preserving postorder evaluation.
             stack: list[tuple[tuple[str, int, int], bool]] = [(target, False)]
             while stack:
                 key, exiting = stack.pop()
@@ -1177,12 +1289,26 @@ class Workbook:
                 colors[key] = 1
                 active_positions[key] = len(active_path)
                 active_path.append(key)
-                formula_dependencies = prepare_formula(key)
+                formula_dependencies = self._prepare_calculation_formula(
+                    key,
+                    formula_cells=formula_cells,
+                    grouped_formula_ranges_by_sheet=grouped_formula_ranges_by_sheet,
+                    sheet_by_fold=sheet_by_fold,
+                    budget=budget,
+                )
                 stack.append((key, True))
                 for dependency in sorted(formula_dependencies, reverse=True):
                     stack.append((dependency, False))
+        return budget.references_by_formula, order
 
-        # Read only populated, non-formula cells in the requested closure.
+    def _calculation_input_values(
+        self,
+        order: list[tuple[str, int, int]],
+        *,
+        formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]],
+        references_by_formula: dict[tuple[str, int, int], set[tuple[str, int, int]]],
+    ) -> dict[str, Any]:
+        """Read populated non-formula cells that the closure references."""
         input_values: dict[str, Any] = {}
         all_referenced = set().union(*(references_by_formula[key] for key in order))
         for sheet, cells in self._cells.items():
@@ -1202,7 +1328,22 @@ class Workbook:
                     )
                 if cell.value is not None:
                     input_values[f"{sheet}!{address}"] = cell.value
+        return input_values
 
+    def _evaluate_calculation_closure(
+        self,
+        order: list[tuple[str, int, int]],
+        *,
+        formula_cells: dict[tuple[str, int, int], tuple[str, str, ET.Element, ET.Element, str]],
+        references_by_formula: dict[tuple[str, int, int], set[tuple[str, int, int]]],
+        sheet_by_fold: dict[str, str],
+        input_values: dict[str, Any],
+    ) -> dict[tuple[str, int, int], Any]:
+        """Evaluate the ordered closure and return staged cache values.
+
+        Does not mutate worksheet XML; the caller writes caches only after
+        every formula has produced a supported scalar result.
+        """
         calculated: dict[tuple[str, int, int], Any] = {}
         staged: dict[tuple[str, int, int], Any] = {}
         for key in order:
@@ -1236,16 +1377,7 @@ class Workbook:
             cache_value = self._normalize_formula_cache(result, sheet, address)
             calculated[key] = cache_value
             staged[key] = cache_value
-
-        # Only now is it safe to mutate worksheet XML or workbook calculation metadata.
-        for key in staged:
-            sheet, address, *_ = formula_cells[key]
-            self._formula_cache_cell(sheet, address)
-        self._request_recalculation()
-        for key, value in staged.items():
-            sheet, address, *_ = formula_cells[key]
-            self._write_formula_cache(sheet, address, value)
-        return self.save_as(destination)
+        return staged
 
     @staticmethod
     def _normalize_formula_cache(value: Any, sheet: str, address: str) -> Any:
@@ -1710,6 +1842,13 @@ class Workbook:
         return result
 
     def get(self, sheet: str, address: str) -> Cell:
+        """Return the stored cell at ``sheet!address``, or an empty cell if absent.
+
+        Shared-string indexes, inline strings, Booleans, numbers, and the
+        supported Excel error codes are decoded into :class:`Cell` values.
+        Unsupported stored types (for example ISO date cells used as formula
+        inputs elsewhere) stay typed until a later operation refuses them.
+        """
         if sheet not in self._cells:
             raise KeyError(f"unknown worksheet: {sheet}" + unknown_name_hint(sheet, self.sheet_names, "worksheets"))
         element = self._cells[sheet].get(_normal_address(address))
@@ -1784,6 +1923,12 @@ class Workbook:
         return rich_text(inline, MAIN)
 
     def set_value(self, sheet: str, address: str, value: str | float | int | bool | None) -> None:
+        """Replace a cell with a plain value (or clear it with ``None``).
+
+        Removes any formula and cached result at that address and marks the
+        workbook for full recalculation on the next Excel open. Non-finite
+        numbers are refused; text is bounded to Excel's UTF-16 cell limit.
+        """
         if value is not None and not isinstance(value, (str, int, float, bool)):
             raise TypeError(f"unsupported cell value type: {type(value).__name__}")
         if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
@@ -1816,6 +1961,12 @@ class Workbook:
             self._insert_cell_child(cell, inline, "is")
 
     def set_formula(self, sheet: str, address: str, formula: str) -> None:
+        """Author a scalar formula that begins with ``=``.
+
+        Clears the previous value or formula at that address, stores the
+        expression as OOXML ``<f>`` text (without the leading ``=``), and
+        leaves an empty cache for Excel or :meth:`calculate_cells_to` to fill.
+        """
         if not isinstance(formula, str) or not formula.startswith("=") or len(formula) == 1:
             raise ValueError("formula must begin with '=' and contain an expression")
         _validate_xml_text(formula[1:], "formula", 8_192)
@@ -2076,6 +2227,12 @@ class Workbook:
         calc.set("calcMode", "auto")
 
     def save_as(self, output: str | Path) -> Path:
+        """Write an edited package to a new path without overwriting the source.
+
+        Unchanged parts are copied byte-for-byte; only edited worksheet and
+        workbook metadata parts are regenerated. The target must not already
+        exist.
+        """
         target = Path(output).resolve()
         if target == self.source:
             raise WorkbookError("refusing to overwrite the source workbook")

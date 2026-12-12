@@ -11,15 +11,16 @@ still selects graph-v2 unless `version=6` is supplied.
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
 template. Human docs for v3 and v4 are thin beside v2/v5/v6 — use this matrix
-when choosing a template.
+when choosing a template. Profiles 3–6 are stored as unified diffs layered on
+profile 2 and assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
 | --- | --- | --- | --- | --- |
 | 2 | `source_runtime_v2.py` | `source_runtime_v2.rs` | [source-graph-v2.md](source-graph-v2.md) | SUM, scalar arithmetic, references |
-| 3 | `source_runtime_v3.py` | `source_runtime_v3.rs` | [source-graph-v3.md](source-graph-v3.md) | Multi-sheet, lazy IF/IFERROR |
-| 4 | `source_runtime_v4.py` | `source_runtime_v4.rs` | [source-graph-v4.md](source-graph-v4.md) | Comparisons |
-| 5 | `source_runtime_v5.py` | `source_runtime_v5.rs` | [source-graph-v5.md](source-graph-v5.md) | AVERAGE |
-| 6 | `source_runtime_v6.py` | `source_runtime_v6.rs` | this page | Bounded XLOOKUP |
+| 3 | `source_runtime_v3.py.udiff` | `source_runtime_v3.rs.udiff` | [source-graph-v3.md](source-graph-v3.md) | Multi-sheet, lazy IF/IFERROR |
+| 4 | `source_runtime_v4.py.udiff` | `source_runtime_v4.rs.udiff` | [source-graph-v4.md](source-graph-v4.md) | Comparisons |
+| 5 | `source_runtime_v5.py.udiff` | `source_runtime_v5.rs.udiff` | [source-graph-v5.md](source-graph-v5.md) | AVERAGE |
+| 6 | `source_runtime_v6.py.udiff` | `source_runtime_v6.rs.udiff` | this page | Bounded XLOOKUP |
 
 The cumulative review brief through profile 5 is [compiler-review-brief.md](compiler-review-brief.md);
 it notes that profile 6 landed later.
@@ -30,7 +31,10 @@ workbook-forge-compile translate bundle/program.rs second.py --origin rust --des
 workbook-forge-compile emit second.py bundle/manifest.json output.xlsx --language python --inputs "{}"
 ```
 
-The generated Rust and Python runtimes are independent stdlib programs. The
+The generated Rust and Python runtimes are independent stdlib programs. On
+disk they are stored as `source_runtime_v2` plus successive unified diffs for
+profiles 3–6; `source_graph.template` applies those diffs so each scaffold
+still starts with one self-contained program whose bytes stay pinned. The
 compiler driver, parser, source validator, intake, and lowering remain Python;
 Rust export still requires the separately built `compiler_roundtrip` adapter.
 Source profile versions are distinct from workbook schema/model versions.

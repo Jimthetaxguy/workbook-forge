@@ -34,6 +34,42 @@
         "Behavior inherits the existing independent evaluator profile; function identity does not claim complete Excel equivalence.",
         "The primitive API ignores Boolean and text values in scalar arguments as well as ranges. This limit describes the primitive API only and does not describe formula evaluation. Direct scalar Excel coercion is not established by this mapping."
       ],
+      "reference_semantic_spec": {
+        "arguments": [
+          {
+            "name": "number1",
+            "kind": "scalar-reference-or-range",
+            "required": true
+          },
+          {
+            "name": "number2",
+            "kind": "scalar-reference-or-range",
+            "required": false,
+            "repeatable": true,
+            "max_additional": 254
+          }
+        ],
+        "returns": {
+          "kind": "number",
+          "shape": "scalar"
+        },
+        "semantics": {
+          "definition": "Adds individual values, cell references, ranges, or a mix of all three; one through 255 arguments.",
+          "documented_behavior": "Microsoft's SUM function page documents SUM(number1,[number2],...) with up to 255 numbers and shows range and multi-range forms. The coercion article Use the SUM function to sum numbers in a range gives SUM(\"5\", 15, TRUE)=21 because the text value \"5\" is translated into a number and TRUE into 1, and SUM(A5,A6,2)=2 when A5 holds the text '5 and A6 holds TRUE because \"non-numeric values in references are not translated\" and \"the values in those cells are ignored\".",
+          "value_profile": "Values typed directly as arguments count when they are numbers, logical values (TRUE is 1, FALSE is 0), or text holding a plain decimal number; other directly typed text returns #VALUE!. Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. A single-cell reference is a reference. An explicitly empty argument returns #VALUE!. Which directly typed text counts as a number is a Workbook Forge profile.",
+          "selected_reference_profile": "A one-cell reference that IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP selects, and the cell that INDEX returns from a range, is still a reference when SUM receives it. Text and logical values reached that way are ignored, as they are for the same cell named directly, so with A1 = TRUE, SUM(A1), SUM(IF(TRUE,A1)) and SUM(CHOOSE(1,A1)) are all 0. A value typed directly and selected the same way stays a typed value: SUM(IF(TRUE,TRUE)) is 1 and SUM(IF(TRUE,\"5\")) is 5. INDEX counts only when its first argument is a range. No Microsoft sentence says what SUM does with a one-cell reference selected by IF or the other functions. Treating it as a reference is a Workbook Forge profile that has not been checked in Excel.",
+          "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order, row by row, wins. Returning referenced errors is an unverified Workbook Forge profile chosen so that a broken input never yields a number.",
+          "numeric_profile": "Finite binary64 left-fold accumulation. Accumulation overflow returns #NUM! even if a mathematically stable algorithm could avoid overflow. Excel precision and rounding for SUM are unobserved.",
+          "empty_profile": "With no counted numbers the result is 0.",
+          "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        },
+        "source_refs": [
+          "ms-sum",
+          "ms-sum-coercion",
+          "ms-excel-precision-limits"
+        ]
+      },
+      "reference_scope": "Inherited formula documentation; native input/error/resource restrictions in this descriptor take precedence.",
       "documented_difference": {
         "source": "https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.sum",
         "basis": "documented, not independently observed in Excel",
@@ -427,7 +463,35 @@
       "evidence": "Existing shared formula fixtures plus dedicated native primitive contract tests; this descriptor is not an Excel observation.",
       "limitations": [
         "Behavior inherits the existing independent evaluator profile; function identity does not claim complete Excel equivalence."
-      ]
+      ],
+      "reference_semantic_spec": {
+        "arguments": [
+          {
+            "name": "number",
+            "kind": "number",
+            "required": true
+          }
+        ],
+        "returns": {
+          "kind": "number",
+          "shape": "scalar"
+        },
+        "semantics": {
+          "definition": "Returns the absolute value of a number (the number without its sign).",
+          "documented_behavior": "Microsoft documents one required argument and the examples ABS(2)=2, ABS(-2)=2 and ABS(A2)=4 when A2 holds -4.",
+          "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+          "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+          "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
+          "numeric_profile": "Inputs and results are finite binary64 numbers. A zero result carries no sign. A result that is not finite returns #NUM!. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel.",
+          "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        },
+        "source_refs": [
+          "ms-abs",
+          "ms-ooxml-formula-evaluation",
+          "ms-excel-precision-limits"
+        ]
+      },
+      "reference_scope": "Inherited formula documentation; native input/error/resource restrictions in this descriptor take precedence."
     }
   ],
   "operators": [
