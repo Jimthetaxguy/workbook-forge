@@ -17,7 +17,7 @@ import pytest
 from workbook_forge.intake import intake_workbook, intake_workbook_model, summarize
 from workbook_forge.model import calculate, calculation_report, content_fingerprint, hydrate
 from workbook_forge.views import paired_views
-from workbook_forge.workbook import WorkbookError
+from workbook_forge.workbook import Workbook, WorkbookError
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = json.loads((ROOT / "schemas" / "workbook-model.v1.schema.json").read_text(encoding="utf-8"))
@@ -215,8 +215,26 @@ def test_escapes_in_string_parts_are_decoded(tmp_path):
 
 
 def test_a_missing_file_is_refused(tmp_path):
-    with pytest.raises(WorkbookError, match="not found"):
-        intake_workbook_model(tmp_path / "absent.xlsx")
+    private = tmp_path / "secret-home-dir-do-not-leak"
+    private.mkdir()
+    missing = private / "absent.xlsx"
+    with pytest.raises(WorkbookError) as caught:
+        intake_workbook_model(missing)
+    message = str(caught.value)
+    with pytest.raises(WorkbookError) as opened:
+        Workbook.open(missing)
+    for part in private.parts:
+        if part == private.root:
+            continue
+        assert part not in message, message
+    assert message == str(opened.value)
+    finished = _cli(missing)
+    rendered = finished.stdout + finished.stderr
+    assert finished.returncode == 1 and finished.stdout == ""
+    for part in private.parts:
+        if part == private.root:
+            continue
+        assert part not in rendered, rendered
 
 
 def _cli(*arguments):

@@ -30,7 +30,7 @@ import zlib
 
 from .canonical_xlsx import import_canonical
 from .model import ModelError, Workbook, hydrate, require_fingerprint
-from .workbook import MAIN, Workbook as Package, WorkbookError, _safe_xml
+from .workbook import MAIN, Workbook as Package, WorkbookError, _safe_xml, os_error_message
 from .xlsx import _BUILTIN_FORMATS, STYLES_CONTENT_TYPE
 
 _MAIN = f"{{{MAIN}}}"
@@ -60,7 +60,13 @@ def intake_workbook_model(path: str | Path) -> Workbook:
     if source.suffix.lower() != ".xlsx":
         raise WorkbookError(f"intake reads .xlsx files, not {source.suffix or 'a file with no suffix'}")
     if not source.is_file():
-        raise WorkbookError(f"workbook not found: {source}")
+        # Same sentence as Workbook.open: the operating system's reason, and no path.
+        try:
+            with source.open("rb"):
+                pass
+        except OSError as error:
+            raise WorkbookError(f"cannot open workbook: {os_error_message(error)}") from None
+        raise WorkbookError("cannot open workbook: No such file or directory")
     try:
         workbook = import_canonical(source)
         not_carried = _not_carried(source, workbook.metadata)
