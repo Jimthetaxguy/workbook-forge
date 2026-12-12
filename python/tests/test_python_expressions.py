@@ -134,3 +134,13 @@ def test_cell_shaped_sheet_and_function_names_use_their_syntactic_context():
     assert copy_formula("=S1!A1", 1, 1) == "='S1'!B2"
     assert analyze_formula("=LOG10(100)")["functions"] == ["LOG10"]
     assert evaluate(copy_formula("=S1!A1"), {"S1!A1": 3}) == 3
+
+
+def test_array_constant_expression_round_trips_at_offset_zero():
+    # Rendering at offset 0 must keep a reference that follows an array constant.
+    assert Expression("={1,2}+A1").formula == "=({1,2}+A1)"
+    assert copy_formula("={1,2}+A1") == "=({1,2}+A1)"
+
+
+def test_copy_after_array_constant_shifts_only_the_reference():
+    assert copy_formula("={1,2}+A1", 0, 1) == "=({1,2}+B1)"
