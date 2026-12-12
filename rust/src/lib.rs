@@ -4068,10 +4068,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 }
                 Err(error) => return Err(error),
             };
-            if name == "TYPE" {
-                if let CalcValue::Array(_) = evaluated {
-                    return Ok(Value::Number(64.0));
-                }
+            if name == "TYPE" && matches!(evaluated, CalcValue::Array(_)) {
+                return Ok(Value::Number(64.0));
             }
             let value = match evaluated {
                 CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
