@@ -102,7 +102,7 @@ POSITIONAL_CELLS_MESSAGE = (
 # Structure, Rich Value Array: a structure with t="_array", items in a rich
 # array part, rdarray.xml). Guessed: the cell's fallback value and how vm is
 # wired. Shared with Rust (``in_cell_array_message`` and ``COMPAT_V3_*`` in
-# rust/src/xlsx.rs).
+# rust/src/xlsx/).
 RICH_DATA_NS = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"
 RICH_ARRAY_CONTENT_TYPE = "application/vnd.ms-excel.rdarray+xml"
 RICH_STRUCTURE_CONTENT_TYPE = "application/vnd.ms-excel.rdrichvaluestructure+xml"
@@ -119,7 +119,7 @@ COMPAT_V3_EDIT = "formula edits in a Compatibility Version 3 workbook are unsupp
 def in_cell_array_message(sheet: str, address: str) -> str:
     """Refusal text when a cell stores an Excel rich-array (list/array) value.
 
-    Shared with Rust (``rust/src/xlsx.rs``). The workbook is refused rather than
+    Shared with Rust (``rust/src/xlsx/``). The workbook is refused rather than
     substituting the cell's fallback value, which would silently lose the array.
     """
     return (

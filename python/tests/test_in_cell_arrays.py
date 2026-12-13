@@ -123,7 +123,7 @@ def test_in_cell_array_syntax_matches_the_shared_cases(case):
 
 def test_rust_carries_the_same_messages():
     lib = (ROOT / "rust/src/lib.rs").read_text(encoding="utf-8")
-    xlsx = (ROOT / "rust/src/xlsx.rs").read_text(encoding="utf-8")
+    xlsx = (ROOT / "rust/src/xlsx/mod.rs").read_text(encoding="utf-8")
     assert (
         "braces around a formula or an array keep an array in one cell (Excel arrays in cells), "
         "which is not calculated"
