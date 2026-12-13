@@ -169,7 +169,10 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   UPPER: { args: 'text', summary: 'Text in upper case.' },
 
   CHAR: { args: 'number', summary: 'The character for a code number.', limit: 'Codes 1 to 127 only.' },
+  CLEAN: { args: 'text', summary: 'Text with ASCII codes 0 through 31 removed.', limit: 'Unicode 127 and the C1 controls stay; Microsoft documents that CLEAN does not remove them.' },
   CODE: { args: 'text', summary: 'The code number of the first character.', limit: 'Characters with codes 1 to 127 only.' },
+  UNICHAR: { args: 'number', summary: 'The Unicode character for a code point.', limit: 'Surrogates return #N/A; 0 and numbers outside 1..1,114,111 return #VALUE!.' },
+  UNICODE: { args: 'text', summary: 'The Unicode code point of the first character.' },
   CONCATENATE: { args: 'text1, [text2], ...', summary: 'Joins pieces of text into one.' },
   EXACT: { args: 'text1, text2', summary: 'TRUE when two pieces of text match exactly, capitals included.' },
   PROPER: { args: 'text', summary: 'Capitalizes the first letter of each word.' },

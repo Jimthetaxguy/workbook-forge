@@ -4001,7 +4001,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "RANK.EQ" | "RANK" => return worksheet_functions::rank_call(name, args, env),
         "AVERAGEA" => return worksheet_functions::averagea_call(args, env),
         "SUMPRODUCT" => return worksheet_functions::sumproduct_call(args, env),
-        "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CODE" => {
+        "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
+        | "CODE" | "UNICHAR" | "UNICODE" => {
             return worksheet_functions::text_call(name, args, env);
         }
         "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),

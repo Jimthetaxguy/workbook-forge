@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — CLEAN, UNICHAR and UNICODE
+- Changed: implemented `CLEAN`, `UNICHAR` and `UNICODE` in both engines. Catalog entries, semantic specs and Microsoft source records for all three. Twenty-five shared fixtures on top of main's 3,039 (→ 3,064), including C1 keep, `U+DFFF`, and an astral round-trip. README/CONTEXT/status counts updated (197 → 200 implemented; 324 → 321 catalog-only). Catalog `coverage.note` counts match 200/321. Insights audit continues to skip gitignored `pkg/`.
+- Why: insights rank 3 first slice after `T` already shipped with TYPE; `TEXT`/`FIXED`/`NUMBERVALUE` stay catalog-only because format parsing is a larger profile.
+- Evidence: expected values from Microsoft's CLEAN, UNICHAR and UNICODE pages (CLEAN of CHAR(9)&"Monthly report"&CHAR(10) is Monthly report; UNICHAR(66)=B, UNICHAR(32) is a space, UNICHAR(0)=#VALUE!; UNICODE(" ")=32, UNICODE("B")=66), Microsoft's 0-through-31 and partial-surrogate remarks, and independent Unicode (UNICHAR(169)=©, UNICODE("BA")=66, UNICHAR(128512) round-trip). Never from either engine.
+- Boundaries: CLEAN keeps character 127 and the named C1 controls, as Microsoft documents. UNICHAR surrogates are `#N/A`; empty UNICODE is `#VALUE!` as a Workbook Forge profile. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: `TEXT`/`FIXED`/`NUMBERVALUE`; P0-6/P0-7; INDIRECT.
+
 ### 2026-12-13 — cursor/Composer — AREAS and OFFSET
 - Changed: implemented `AREAS` and `OFFSET` in both engines. Catalog entries, semantic specs and Microsoft source records for both. Thirty shared fixtures on top of main's 3,009 (→ 3,039), including `AREAS(OFFSET(...))` and zero/negative width cases. Defined-name `Dynamic=OFFSET(Inputs!$A$1,1,0)` now calculates as 1000 (`Inputs!A2`); `INDIRECT` names stay refused. Compiler coverage treats `OFFSET` as deterministic Excel semantics, not a planned provider binding. README/CONTEXT/status counts updated (195 → 197 implemented; 326 → 324 catalog-only). Formula analysis follows literal OFFSET targets so workbook graphs include the computed range. Catalog `coverage.note` counts match 197/324. Insights audit skips gitignored `pkg/` so regenerating with a local wasm build does not pollute the appendix.
 - Why: insights rank 2 leftover `AREAS` plus an INDEX-style reference helper used in authored workbooks and defined names, after ROW/COLUMN/ADDRESS landed in #213.
