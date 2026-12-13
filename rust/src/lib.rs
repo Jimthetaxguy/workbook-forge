@@ -4004,6 +4004,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             return worksheet_functions::text_call(name, args, env);
         }
         "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),
+        "ROW" | "COLUMN" => return worksheet_functions::row_column_call(name, args, env),
+        "ADDRESS" => return worksheet_functions::address_call(args, env),
         "HLOOKUP" => return worksheet_functions::hlookup_call(args, env),
         "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
             return worksheet_functions::cash_flow_call(name, args, env);

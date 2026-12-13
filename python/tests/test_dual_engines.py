@@ -466,7 +466,7 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
     seen_refusals = set()
     cases = [json.loads(line) for line in (ROOT / "fixtures/formula-cases.jsonl").read_text().splitlines()]
     context_ids = [case["id"] for case in cases if "context" in case]
-    assert len(context_ids) == 44
+    assert len(context_ids) == 46
     suite_pin = {name: os.environ.get(name) for name in _CALC_ENV}
     ran_context = []
     for case in cases:
