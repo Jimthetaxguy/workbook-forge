@@ -10,7 +10,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Inventory functions: **521**
 - Implemented (entries in `catalog/formulas.json`): **180**
 - Catalog-only: **341**
-- Semantic specs: **161**
+- Semantic specs: **180**
 - Shared fixture cases: **2897**
 - Evidence grades: `{'dual_engine': 180}`
 - Profile classes: `{'unclassified': 180}`
@@ -42,9 +42,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - **bitwise:** `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`
 - **type_info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT`
 
-### Implemented without a semantic_spec (19)
+### Implemented without a semantic_spec (0)
 
-`AND`, `COUNT`, `COUNTA`, `DATEDIF`, `DATEVALUE`, `ISBLANK`, `ISLOGICAL`, `ISNUMBER`, `ISTEXT`, `MAX`, `MIN`, `NOT`, `NOW`, `OR`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `TIMEVALUE`, `TODAY`
+(none)
 
 ## Paired Python / Rust module sizes
 

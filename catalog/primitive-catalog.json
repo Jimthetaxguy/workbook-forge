@@ -171,7 +171,38 @@
       "limitations": [
         "Behavior inherits the existing independent evaluator profile; function identity does not claim complete Excel equivalence.",
         "The primitive API ignores Boolean and text values in scalar arguments as well as ranges. This limit describes the primitive API only and does not describe formula evaluation. Direct scalar Excel coercion is not established by this mapping."
-      ]
+      ],
+      "reference_semantic_spec": {
+        "arguments": [
+          {
+            "name": "number1",
+            "kind": "number-reference-range-or-array",
+            "required": true
+          },
+          {
+            "name": "number_n",
+            "kind": "number-reference-range-or-array",
+            "required": false,
+            "max_additional": 254
+          }
+        ],
+        "returns": {
+          "kind": "number",
+          "shape": "scalar"
+        },
+        "semantics": {
+          "definition": "Returns the smallest number among its arguments.",
+          "documented_behavior": "Microsoft documents MIN(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MIN returns 0.",
+          "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+          "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+          "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+          "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        },
+        "source_refs": [
+          "ms-min"
+        ]
+      },
+      "reference_scope": "Inherited formula documentation; native input/error/resource restrictions in this descriptor take precedence."
     },
     {
       "id": "excel.MAX",
@@ -202,7 +233,38 @@
       "limitations": [
         "Behavior inherits the existing independent evaluator profile; function identity does not claim complete Excel equivalence.",
         "The primitive API ignores Boolean and text values in scalar arguments as well as ranges. This limit describes the primitive API only and does not describe formula evaluation. Direct scalar Excel coercion is not established by this mapping."
-      ]
+      ],
+      "reference_semantic_spec": {
+        "arguments": [
+          {
+            "name": "number1",
+            "kind": "number-reference-range-or-array",
+            "required": true
+          },
+          {
+            "name": "number_n",
+            "kind": "number-reference-range-or-array",
+            "required": false,
+            "max_additional": 254
+          }
+        ],
+        "returns": {
+          "kind": "number",
+          "shape": "scalar"
+        },
+        "semantics": {
+          "definition": "Returns the largest number among its arguments.",
+          "documented_behavior": "Microsoft documents MAX(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MAX returns 0.",
+          "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+          "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+          "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+          "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        },
+        "source_refs": [
+          "ms-max"
+        ]
+      },
+      "reference_scope": "Inherited formula documentation; native input/error/resource restrictions in this descriptor take precedence."
     },
     {
       "id": "excel.COUNT",
@@ -233,7 +295,39 @@
       "limitations": [
         "Behavior inherits the existing independent evaluator profile; function identity does not claim complete Excel equivalence.",
         "The primitive API ignores Boolean and text values in scalar arguments as well as ranges. This limit describes the primitive API only and does not describe formula evaluation. Direct scalar Excel coercion is not established by this mapping."
-      ]
+      ],
+      "reference_semantic_spec": {
+        "arguments": [
+          {
+            "name": "value1",
+            "kind": "scalar-reference-or-range",
+            "required": true
+          },
+          {
+            "name": "value_n",
+            "kind": "scalar-reference-or-range",
+            "required": false,
+            "max_additional": 254
+          }
+        ],
+        "returns": {
+          "kind": "number",
+          "shape": "scalar"
+        },
+        "semantics": {
+          "definition": "Counts how many of the arguments contain numbers.",
+          "documented_behavior": "Microsoft documents COUNT(value1, [value2], ...) with up to 255 arguments. Numbers typed directly are counted. In a range or array, numbers are counted while text, logical values, and empty cells are not; error values in a range are not counted. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 3 for COUNT.",
+          "value_profile": "Directly typed numbers count, as do logical values and numeric text typed directly: COUNT(TRUE) and COUNT(\"7\") are each 1. Inside a reference, range, or computed array only numbers count; text, logical values, empty cells, and error values are skipped. That direct-versus-reference distinction matches both engines and the nearby reference_profile; Microsoft's COUNT examples emphasize the range rule, and the direct-argument coercion has not been spot-checked in Excel.",
+          "error_profile": "Neither COUNT nor COUNTA returns an error found in its arguments; error cells are skipped for COUNT. COUNTA(1/0,SQRT(-1),1) is 3. This follows Microsoft's COUNT/COUNTA examples and is recorded in docs/behavior-profiles.md.",
+          "reference_profile": "INDEX results are still read as references here, including INDEX over a typed value: COUNT(INDEX(TRUE,1)) is 0 while COUNT(TRUE) is 1. That INDEX-as-reference rule is a Workbook Forge profile.",
+          "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        },
+        "source_refs": [
+          "ms-count",
+          "ms-count-criteria"
+        ]
+      },
+      "reference_scope": "Inherited formula documentation; native input/error/resource restrictions in this descriptor take precedence."
     },
     {
       "id": "excel.IF",
