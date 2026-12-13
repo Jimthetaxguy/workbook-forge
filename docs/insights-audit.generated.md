@@ -104,10 +104,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 1945 | `web/univer-spike/tests/edit-export.spec.ts` |
+| 1970 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
-| 667 | `web/univer-spike/src/main.ts` |
+| 688 | `web/univer-spike/src/main.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
