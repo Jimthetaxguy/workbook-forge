@@ -1,4 +1,5 @@
 import { arityText } from '../function-notes.ts';
+import { mountEmpty, mountGroup, mountItem, type El } from './dom.ts';
 import type {
   FunctionCatalog,
   FunctionReferenceEntry,
@@ -55,12 +56,6 @@ export function buildFunctionReferenceModel(
   return { title, coverage: coverageText(catalog), groups };
 }
 
-type El = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props?: Partial<HTMLElementTagNameMap[K]>,
-  children?: (Node | string)[],
-) => HTMLElementTagNameMap[K];
-
 /** Paint the Functions panel body. Ids and classes match index.html / Playwright. */
 export function mountFunctionReference(
   host: { coverage: { textContent: string | null }; list: Pick<HTMLElement, 'append'> },
@@ -70,18 +65,16 @@ export function mountFunctionReference(
   host.coverage.textContent = model.coverage;
   const entries: FunctionReferenceEntry[] = [];
   for (const group of model.groups) {
-    const items = el('ul');
-    const heading = el('h3', {}, [group.label, el('span', { textContent: String(group.items.length) })]);
-    const section = el('section', { className: 'fn-group' }, [heading, items]);
+    const { section, list } = mountGroup(el, group.label, group.items.length);
     for (const fn of group.items) {
       const signature = el('code', {}, [el('b', { textContent: fn.name }), `(${fn.args})`]);
-      const item = el('li', { className: 'fn' }, [signature, el('p', { textContent: fn.summary })]);
+      const item = mountItem(el, [signature, el('p', { textContent: fn.summary })]);
       if (fn.limit) item.append(el('p', { className: 'limit', textContent: fn.limit }));
-      items.append(item);
+      list.append(item);
       entries.push({ item, group: section, text: fn.searchText });
     }
     host.list.append(section);
   }
-  host.list.append(el('p', { id: 'function-empty', className: 'empty', hidden: true }));
+  host.list.append(mountEmpty(el, { id: 'function-empty', hidden: true }));
   return { entries };
 }

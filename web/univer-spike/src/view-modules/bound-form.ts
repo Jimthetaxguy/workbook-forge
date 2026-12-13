@@ -1,6 +1,15 @@
+import { mountEmpty, mountGroup, mountItem, mountMetaLine, type El } from './dom.ts';
+import {
+  BOUND_FORM_CELL_LABEL,
+  BOUND_FORM_EMPTY,
+  BOUND_FORM_INPUTS_LABEL,
+  BOUND_FORM_NOTE,
+  BOUND_FORM_OUTPUTS_LABEL,
+  BOUND_FORM_VALUE_LABEL,
+  BOUND_FORM_VALUE_MISSING,
+} from './labels.ts';
 import {
   BOUND_FORM_KIND,
-  BOUND_FORM_NOTE,
   MANIFEST_VERSION,
   ViewModuleError,
   type BoundFormField,
@@ -134,12 +143,6 @@ export function buildBoundFormModel(manifest: ModuleManifest, context: ViewConte
   return { title: manifest.title, note: BOUND_FORM_NOTE, inputs, outputs };
 }
 
-type El = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props?: Partial<HTMLElementTagNameMap[K]>,
-  children?: (Node | string)[],
-) => HTMLElementTagNameMap[K];
-
 function displayObservation(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'object' && value !== null && 'error' in value) {
@@ -150,7 +153,17 @@ function displayObservation(value: unknown): string {
   return String(value);
 }
 
-/** Paint a bound form. Reuses panel-note; does not add shared shell classes. */
+function paintField(el: El, field: BoundFormField): HTMLElement {
+  const missing = field.status !== 'observed';
+  const valueText = missing ? BOUND_FORM_VALUE_MISSING : displayObservation(field.value);
+  return mountItem(el, [
+    el('code', {}, [el('b', { textContent: field.name })]),
+    mountMetaLine(el, BOUND_FORM_CELL_LABEL, `${field.sheet}!${field.address}`),
+    mountMetaLine(el, BOUND_FORM_VALUE_LABEL, valueText, missing),
+  ]);
+}
+
+/** Paint a bound form with the same panel list pattern as Functions. */
 export function mountBoundForm(
   host: { note: { textContent: string | null }; list: Pick<HTMLElement, 'append'> },
   model: BoundFormModel,
@@ -158,21 +171,14 @@ export function mountBoundForm(
 ): void {
   host.note.textContent = model.note;
   const paint = (label: string, fields: BoundFormField[]) => {
-    const items = el('ul');
-    host.list.append(el('section', {}, [el('h3', {}, [label]), items]));
-    for (const field of fields) {
-      const valueText = field.status === 'observed' ? displayObservation(field.value) : '';
-      items.append(
-        el('li', {}, [
-          el('code', {}, [field.name]),
-          el('p', { textContent: `Cell ${field.sheet}!${field.address}` }),
-          el('p', {
-            textContent: field.status === 'observed' ? `Value ${valueText}` : 'Value missing',
-          }),
-        ]),
-      );
-    }
+    if (fields.length === 0) return;
+    const { section, list } = mountGroup(el, label, fields.length);
+    for (const field of fields) list.append(paintField(el, field));
+    host.list.append(section);
   };
-  paint('Inputs', model.inputs);
-  paint('Outputs', model.outputs);
+  paint(BOUND_FORM_INPUTS_LABEL, model.inputs);
+  paint(BOUND_FORM_OUTPUTS_LABEL, model.outputs);
+  if (model.inputs.length === 0 && model.outputs.length === 0) {
+    host.list.append(mountEmpty(el, { text: BOUND_FORM_EMPTY, hidden: false }));
+  }
 }

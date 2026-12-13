@@ -107,7 +107,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1970 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
-| 679 | `web/univer-spike/src/main.ts` |
+| 682 | `web/univer-spike/src/main.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
@@ -117,7 +117,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 287 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
 | 222 | `web/univer-spike/src/view-modules/validate.ts` |
-| 178 | `web/univer-spike/src/view-modules/bound-form.ts` |
+| 184 | `web/univer-spike/src/view-modules/bound-form.ts` |
 | 176 | `web/univer-spike/src/view-modules/types.ts` |
 
 ### tools

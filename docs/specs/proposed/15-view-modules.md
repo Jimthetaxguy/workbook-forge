@@ -48,10 +48,12 @@ cells, or calculation behaviour the engines do not have.
 - `python/workbook_forge/ui_modules.py`: deterministic `generate_bound_form`
   from a v1 workbook; correspondence checks that named bindings are declared.
 - TypeScript in `web/univer-spike/src/view-modules/`: parse, kind-specific
-  correspondence, `function-reference` and `bound-form` models, DOM mount into
-  the existing Functions panel body (`#function-coverage`, `#function-list`,
-  `#function-empty`) and a bound-form mount that reuses `panel-note` without
-  new shared styles. Bound-form is not wired into the page chrome.
+  correspondence, `function-reference` and `bound-form` models, shared
+  `dom.ts` / `labels.ts` mount helpers, DOM mount into the existing Functions
+  panel body (`#function-coverage`, `#function-list`, `#function-empty`) and a
+  bound-form mount that reuses `panel-note` and the shared `vm-*` / `fn-*`
+  list, empty and labeled meta styles. Bound-form is not wired into the page
+  chrome. Authoring contract: `web/univer-spike/VIEW_MODULES.md`.
 - Tests: schema + fixtures + generator in Python
   (`python/tests/test_ui_module_manifest.py`); renderer refusals, Functions
   panel, bound-form observations in Node
@@ -66,9 +68,10 @@ cells, or calculation behaviour the engines do not have.
   browser command API.
 - A public host contract, tagged release, or MCP view tool (**G-D**; this
   stays a Formula Lab prototype companion until James says otherwise).
-- New panel visuals, CSS tokens, or Playwright copy. Shared styles stay with
-  the UI/UX consistency work; `function-reference` reuses the Functions panel's
-  current classes and ids; `bound-form` does not restyle the shell.
+- New Playwright copy for chrome that is not mounted. Shared `vm-*` list,
+  empty and labeled meta styles are the Formula Lab panel pattern;
+  `function-reference` keeps its ids and also emits `vm-*`; `bound-form`
+  uses the same pattern and does not invent a second visual language.
 - Kinds not implemented here (`formula-issues`, `array-preview`) and a
   multi-module view composition document. Those are later additive members of
   this companion, not workbook fields.
@@ -203,6 +206,8 @@ test('missing catalog context is missing_context, not an invented list')
 test('the generator matches the committed operating-scenario bound-form fixture')
 test('the generator names only declared workbook bindings, not cell labels')
 test('the committed bound-form renders observations and does not invent missing values')
+test('a bound-form with no slots mounts the shared empty state')
+test('viewModuleErrorText keeps the typed code and message')
 test('missing workbook context is missing_context, not an invented form')
 test('a bound-form that names an undeclared binding is refused')
 ```

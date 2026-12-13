@@ -1044,10 +1044,10 @@ fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
                 pending.push(left);
             }
             Expr::Call(name, args) => {
-                if crate::canonical_function_name(name) == "OFFSET" {
-                    if let Some(target) = offset_static_target(args) {
-                        result.push(target);
-                    }
+                if crate::canonical_function_name(name) == "OFFSET"
+                    && let Some(target) = offset_static_target(args)
+                {
+                    result.push(target);
                 }
                 pending.extend(args.iter().rev());
             }

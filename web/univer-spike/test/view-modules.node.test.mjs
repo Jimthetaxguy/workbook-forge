@@ -6,8 +6,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { generateBoundForm, mountBoundForm } from '../src/view-modules/bound-form.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
+import {
+  BOUND_FORM_EMPTY,
+  BOUND_FORM_NOTE,
+  BOUND_FORM_VALUE_MISSING,
+  viewModuleErrorText,
+} from '../src/view-modules/labels.ts';
 import { renderModule } from '../src/view-modules/render.ts';
-import { BOUND_FORM_NOTE, ViewModuleError } from '../src/view-modules/types.ts';
+import { ViewModuleError } from '../src/view-modules/types.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-functions.v1.json', import.meta.url), 'utf8'),
@@ -83,9 +89,10 @@ test('the committed Functions manifest renders the catalog, grouped as today', (
   assert.equal(coverage.textContent, rendered.model.coverage);
   assert.equal(entries.length, 3);
   assert.equal(list.children.at(-1).id, 'function-empty');
-  assert.equal(list.children[0].className, 'fn-group');
+  assert.equal(list.children.at(-1).className, 'vm-empty empty');
+  assert.equal(list.children[0].className, 'vm-group fn-group');
   const firstItem = list.children[0].children[1].children[0];
-  assert.equal(firstItem.className, 'fn');
+  assert.equal(firstItem.className, 'vm-item fn');
   assert.equal(firstItem.children[0].children[0].textContent, 'SUM');
 });
 
@@ -203,16 +210,51 @@ test('the committed bound-form renders observations and does not invent missing 
   mountBoundForm({ note, list }, rendered.model, el);
   assert.equal(note.textContent, BOUND_FORM_NOTE);
   assert.equal(list.children.length, 2);
+  assert.equal(list.children[0].className, 'vm-group fn-group');
   assert.equal(list.children[0].children[0].children[0], 'Inputs');
+  assert.equal(list.children[0].children[0].children[1].textContent, '3');
   const firstInput = list.children[0].children[1].children[0];
-  assert.equal(firstInput.children[0].children[0], 'fixed_cost');
-  assert.equal(firstInput.children[1].textContent, 'Cell Assumptions!B3');
-  assert.equal(firstInput.children[2].textContent, 'Value missing');
+  assert.equal(firstInput.className, 'vm-item fn');
+  assert.equal(firstInput.children[0].children[0].textContent, 'fixed_cost');
+  assert.equal(firstInput.children[1].className, 'vm-meta');
+  assert.equal(firstInput.children[1].children[0].className, 'vm-label');
+  assert.equal(firstInput.children[1].children[0].textContent, 'Cell ');
+  assert.equal(firstInput.children[1].children[1], 'Assumptions!B3');
+  assert.equal(firstInput.children[2].className, 'vm-meta vm-missing');
+  assert.equal(firstInput.children[2].children[0].textContent, 'Value ');
+  assert.equal(firstInput.children[2].children[1], BOUND_FORM_VALUE_MISSING);
   const priceItem = list.children[0].children[1].children.find(
-    (item) => item.children[0].children[0] === 'unit_price',
+    (item) => item.children[0].children[0].textContent === 'unit_price',
   );
-  assert.equal(priceItem.children[1].textContent, 'Cell Assumptions!B1');
-  assert.equal(priceItem.children[2].textContent, 'Value 20');
+  assert.equal(priceItem.children[1].children[1], 'Assumptions!B1');
+  assert.equal(priceItem.children[2].className, 'vm-meta');
+  assert.equal(priceItem.children[2].children[1], '20');
+});
+
+test('a bound-form with no slots mounts the shared empty state', () => {
+  const document = {
+    manifest_version: 1,
+    id: 'empty-bound-form',
+    kind: 'bound-form',
+    title: 'empty',
+    slots: { inputs: {}, outputs: {} },
+    bindings: {},
+  };
+  const rendered = renderModule(document, {
+    workbook: { bindings: { inputs: {}, outputs: {} } },
+  });
+  const note = { textContent: null };
+  const list = { children: [], append(...nodes) { this.children.push(...nodes); } };
+  mountBoundForm({ note, list }, rendered.model, el);
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].className, 'vm-empty empty');
+  assert.equal(list.children[0].textContent, BOUND_FORM_EMPTY);
+  assert.equal(list.children[0].hidden, false);
+});
+
+test('viewModuleErrorText keeps the typed code and message', () => {
+  const error = new ViewModuleError('missing_context', 'bindings', 'bound-form needs context.workbook.bindings');
+  assert.equal(viewModuleErrorText(error), 'missing_context: bound-form needs context.workbook.bindings');
 });
 
 test('empty observations do not treat Object.prototype names as observed', () => {
