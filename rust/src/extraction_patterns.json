@@ -198,8 +198,8 @@
       "name": "ADDRESS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "AGGREGATE": {
       "name": "AGGREGATE",
@@ -632,8 +632,8 @@
       "name": "COLUMN",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COLUMNS": {
       "name": "COLUMNS",
@@ -2963,8 +2963,8 @@
       "name": "ROW",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ROWS": {
       "name": "ROWS",

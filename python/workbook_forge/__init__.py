@@ -2994,6 +2994,10 @@ def _eval(
             return _choose_call(node.children, cells, sheet_name, budget)
         if name in {"ROWS", "COLUMNS"}:
             return _dimension_call(name, node.children, cells, sheet_name, budget)
+        if name in {"ROW", "COLUMN"}:
+            return _row_column_call(name, node.children, cells, sheet_name, budget)
+        if name == "ADDRESS":
+            return _address_call(node.children, cells, sheet_name, budget)
         if name == "HLOOKUP":
             return _hlookup_call(node.children, cells, sheet_name, budget)
         if name in _CASH_FLOW_ARITY:
@@ -5286,6 +5290,178 @@ def _dimension_call(
     return float(rows if name == "ROWS" else columns)
 
 
+_EXCEL_MAX_ROW = 1_048_576
+_EXCEL_MAX_COLUMN = 16_384
+
+
+def _formula_cell_row_column(cell_key: str) -> tuple[int, int] | ErrorValue:
+    """Row and column of the formula cell from its canonical ``Sheet!A1`` key.
+
+    When no formula cell is supplied, the evaluator treats the formula as if it
+    sat on ``A1`` (row 1, column 1). That is a Workbook Forge profile;
+    Microsoft always has a worksheet cell.
+    """
+    if not cell_key:
+        return 1, 1
+    address = cell_key.rsplit("!", 1)[-1]
+    try:
+        return _coordinate(address)
+    except ValueError as error:
+        return ErrorValue("#REF!", str(error))
+
+
+def _row_column_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ROW and COLUMN. A reference is read from its address, not its value.
+
+    Microsoft: an omitted reference is the cell that holds the formula. A range
+    that is not entered as an array returns the first row (ROW) or the leftmost
+    column (COLUMN), matching Microsoft's COLUMN non-array rule. Cells are not
+    read, so an error value in the reference does not matter. A non-reference
+    argument returns ``#VALUE!``. Vertical or horizontal array results for a
+    multi-cell reference are outside this slice.
+    """
+    arity_error = _arity_range(name, 0, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    if not children or children[0].kind == "missing":
+        if children and children[0].kind == "missing":
+            return ErrorValue("#VALUE!", f"{name} reference cannot be an empty argument")
+        position = _formula_cell_row_column(budget.cell_key)
+        if isinstance(position, ErrorValue):
+            return position
+        row, column = position
+        return float(row if name == "ROW" else column)
+    child = children[0]
+    if child.kind == "cell":
+        address, _sheet = child.value  # type: ignore[misc]
+        try:
+            row, column = _coordinate(address)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        return float(row if name == "ROW" else column)
+    if child.kind == "range":
+        start, end, _sheet = child.value  # type: ignore[misc]
+        try:
+            first_row, first_column = _coordinate(start)
+            last_row, last_column = _coordinate(end)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        row = min(first_row, last_row)
+        column = min(first_column, last_column)
+        return float(row if name == "ROW" else column)
+    value = _dereference(_eval(child, cells, sheet_name, budget))
+    if isinstance(value, ErrorValue):
+        return value
+    return ErrorValue("#VALUE!", f"{name} needs a cell or range reference")
+
+
+def _address_sheet_prefix(sheet_text: str) -> str:
+    """Sheet name for ADDRESS: quote when Excel would, leave simple names bare."""
+    if sheet_text and all(
+        ("A" <= character <= "Z")
+        or ("a" <= character <= "z")
+        or ("0" <= character <= "9")
+        or character == "_"
+        for character in sheet_text
+    ) and not sheet_text[0].isdigit() and _CELL_RE.fullmatch(sheet_text) is None:
+        return f"{sheet_text}!"
+    return "'" + sheet_text.replace("'", "''") + "'!"
+
+
+def _address_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ADDRESS from Microsoft's abs_num / A1 / sheet_text table."""
+    arity_error = _arity_range("ADDRESS", 2, 5, len(children))
+    if arity_error is not None:
+        return arity_error
+    if any(child.kind == "missing" for child in children[:2]):
+        return ErrorValue("#VALUE!", "ADDRESS row_num and column_num are required")
+
+    def optional(index: int) -> _Node | None:
+        if len(children) <= index or children[index].kind == "missing":
+            return None
+        return children[index]
+
+    row_value = _eval_value(children[0], cells, sheet_name, budget)
+    column_value = _eval_value(children[1], cells, sheet_name, budget)
+    abs_node = optional(2)
+    a1_node = optional(3)
+    sheet_node = optional(4)
+    for value in (row_value, column_value):
+        if isinstance(value, ErrorValue):
+            return value
+    abs_num = 1.0
+    if abs_node is not None:
+        abs_value = _eval_value(abs_node, cells, sheet_name, budget)
+        if isinstance(abs_value, ErrorValue):
+            return abs_value
+        abs_number = _binary64(abs_value)
+        if isinstance(abs_number, ErrorValue):
+            return abs_number
+        abs_num = abs_number
+    a1_style = True
+    if a1_node is not None:
+        a1_value = _eval_value(a1_node, cells, sheet_name, budget)
+        if isinstance(a1_value, ErrorValue):
+            return a1_value
+        flag = _truth(a1_value)
+        if isinstance(flag, ErrorValue):
+            return flag
+        a1_style = flag
+    sheet_text: str | None = None
+    if sheet_node is not None:
+        sheet_value = _eval_value(sheet_node, cells, sheet_name, budget)
+        if isinstance(sheet_value, ErrorValue):
+            return sheet_value
+        text = _text(sheet_value)
+        if isinstance(text, ErrorValue):
+            return text
+        sheet_text = text
+
+    row_number = _binary64(row_value)
+    column_number = _binary64(column_value)
+    for value in (row_number, column_number):
+        if isinstance(value, ErrorValue):
+            return value
+    # Fractional row/column/abs_num are truncated toward zero as a Workbook
+    # Forge profile; Microsoft's ADDRESS page does not define fractions.
+    row = math.trunc(row_number)
+    column = math.trunc(column_number)
+    abs_code = math.trunc(abs_num)
+    if row < 1 or row > _EXCEL_MAX_ROW or column < 1 or column > _EXCEL_MAX_COLUMN:
+        return ErrorValue("#VALUE!", "ADDRESS row_num or column_num is outside the worksheet")
+    if abs_code not in {1, 2, 3, 4}:
+        return ErrorValue("#VALUE!", "ADDRESS abs_num must be 1 through 4")
+
+    if a1_style:
+        letters = _column_name(column)
+        absolute_column = abs_code in {1, 3}
+        absolute_row = abs_code in {1, 2}
+        cell = (
+            ("$" if absolute_column else "")
+            + letters
+            + ("$" if absolute_row else "")
+            + str(row)
+        )
+    else:
+        row_part = f"R{row}" if abs_code in {1, 2} else f"R[{row}]"
+        column_part = f"C{column}" if abs_code in {1, 3} else f"C[{column}]"
+        cell = row_part + column_part
+    if sheet_text is None:
+        return cell
+    return _address_sheet_prefix(sheet_text) + cell
+
+
 def _lookup_key(value: object) -> tuple[int, object] | None:
     """What a lookup compares: a number, text without case, or a logical value.
 
@@ -5321,7 +5497,11 @@ def _approximate_position(keys: list[object], lookup: object) -> int | None:
 def _exact_position(
     keys: list[object], lookup: object, budget: _WildcardBudget
 ) -> int | None | ErrorValue:
-    """The first key equal to the lookup; text lookups may hold wildcards."""
+    """The first key equal to the lookup; text lookups may hold wildcards.
+
+    An error cell reached before a match is returned, matching exact MATCH and
+    VLOOKUP. Approximate HLOOKUP still skips error cells via ``_lookup_key``.
+    """
     wanted = _lookup_key(lookup)
     if wanted is None:
         return None
@@ -5329,6 +5509,8 @@ def _exact_position(
     if isinstance(pattern, ErrorValue):
         return pattern
     for index, value in enumerate(keys):
+        if isinstance(value, ErrorValue):
+            return value
         if pattern is not None:
             if not isinstance(value, str):
                 continue
@@ -6568,7 +6750,10 @@ def _function(
                 try:
                     valid = value <= lookup if match_type == 1 else value >= lookup
                 except TypeError:
-                    return ErrorValue("#VALUE!", "MATCH values are not comparable")
+                    # Same-type approximate profile as HLOOKUP: skip other types
+                    # rather than invent a cross-type order. Microsoft does not
+                    # specify mixed-type approximate MATCH; Excel unchecked.
+                    continue
                 if valid:
                     candidate = index
                 else:
@@ -6603,7 +6788,11 @@ def _function(
         column = _whole_number(args[2])
         if isinstance(column, ErrorValue):
             return column
-        if not isinstance(column, int) or column < 1 or column > table.columns:
+        if not isinstance(column, int):
+            # Fractional col_index_num: Microsoft documents an integer and does
+            # not define a fraction, so refuse with #VALUE! rather than guess.
+            return ErrorValue("#VALUE!", "VLOOKUP column index must be a positive integer")
+        if column < 1 or column > table.columns:
             return ErrorValue("#REF!", "VLOOKUP column index is outside table_array")
         exact = False  # Excel defaults VLOOKUP to approximate matching.
         if len(args) == 4:
@@ -6636,7 +6825,10 @@ def _function(
                     elif value > lookup:
                         break
                 except TypeError:
-                    return ErrorValue("#VALUE!", "VLOOKUP values are not comparable")
+                    # Same-type approximate profile as HLOOKUP: skip other types
+                    # rather than invent a cross-type order. Microsoft does not
+                    # specify mixed-type approximate VLOOKUP; Excel unchecked.
+                    continue
         if candidate is None:
             return ErrorValue("#N/A", "VLOOKUP value not found")
         return table.values[candidate * table.columns + column - 1]

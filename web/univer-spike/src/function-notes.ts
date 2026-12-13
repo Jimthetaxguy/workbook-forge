@@ -214,7 +214,10 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   XMATCH: { args: 'lookup_value, lookup_array, [match_mode], [search_mode]', summary: 'The position of a value in a row or column.', limit: EXACT_ONLY },
 
   CHOOSE: { args: 'index_num, value1, [value2], ...', summary: 'Picks one of its values by position.', limit: 'The position must be a single value, not a range.' },
+  ADDRESS: { args: 'row_num, column_num, [abs_num], [a1], [sheet_text]', summary: 'A cell address as text from row and column numbers.' },
+  COLUMN: { args: '[reference]', summary: 'The column number of a reference, or of the formula cell when omitted.' },
   COLUMNS: { args: 'array', summary: 'How many columns a range has.' },
+  ROW: { args: '[reference]', summary: 'The row number of a reference, or of the formula cell when omitted.' },
   HLOOKUP: { args: 'lookup_value, table_array, row_index_num, [range_lookup]', summary: 'Finds a value in the top row of a table and returns the value below it.' },
   ROWS: { args: 'array', summary: 'How many rows a range has.' },
   // Information

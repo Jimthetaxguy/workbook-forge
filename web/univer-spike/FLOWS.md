@@ -1,8 +1,10 @@
 # Formula Lab user flows
 
 What a person can do in the default view (`not-execute`), and the Playwright
-test in `tests/acceptance.spec.ts` that covers each flow. Update this file
-when a flow changes. Run the suite with `npm run test:e2e`.
+test that covers each flow. Specs are split by FLOWS group:
+`tests/edit-export.spec.ts`, `tests/fill-clipboard.spec.ts`, and
+`tests/touch.spec.ts` (shared helpers in `tests/acceptance-helpers.ts`).
+Update this file when a flow changes. Run the suite with `npm run test:e2e`.
 
 | Flow | What happens | Test |
 |---|---|---|

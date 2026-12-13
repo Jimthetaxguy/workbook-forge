@@ -22,6 +22,21 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — P0 Python/Rust parity gaps
+- Changed: closed insights P0-1…P0-5. Both engines refuse fractional character/position/occurrence/`VLOOKUP` column args with `#VALUE!`; Rust `DATE(1900,0,256)` matches independent serial arithmetic (`225`); omitted/empty `TEXTAFTER`/`TEXTBEFORE` text is empty text; exact `HLOOKUP` returns a leading error cell like exact `MATCH`/`VLOOKUP`; approximate `MATCH`/`VLOOKUP` skip mixed types like `HLOOKUP`. Nineteen shared fixtures (2,960 → 2,979). Semantic specs, `docs/behavior-profiles.md` and `docs/insights.md` updated; derived catalogs regenerated.
+- Why: dual-engine disagreement or self-inconsistent lookup profiles blocked Formula Lab / Python SDK parity.
+- Evidence: expected values from Microsoft docs (DATE serial 1 = 1900-01-01; month &lt; 1 rolls), independent arithmetic for month-zero day overflow with the 1900 leap-day offset, or explicit Workbook Forge refuse/same-type profiles where Microsoft is silent. Never from either engine.
+- Boundaries: Excel Desktop not observed for these cases; grades stay `dual_engine` / profile. P0-6 and P0-7 remain open. ROW/COLUMN/ADDRESS left to a separate worker.
+- Next/remaining: Excel spot-check of the closed profiles; P0-6/P0-7; grid identity functions.
+
+
+### 2026-12-13 — cursor/Composer — ROW, COLUMN and ADDRESS in both evaluators
+- Changed: `ROW`, `COLUMN` and `ADDRESS` are implemented by hand in the Python and Rust evaluators, with a catalog entry, a semantic spec, a Microsoft source record and a Formula Lab note for each, and 25 shared fixture cases. `ROWS` and `COLUMNS` were already on main. No `schema_version` or `model_version` change, and no new error code.
+- Why: ranked insight #2 from the codebase-gap insights list: grid identity functions that authored workbooks and Formula Lab hit often as unsupported.
+- Evidence: the catalog went from 192 to 195 implemented functions (326 of 521 remain catalog-only), from 192 to 195 semantic specs, from 221 to 224 source records and from 2,979 to 3,004 fixture cases. Expected values are Microsoft's printed examples and independent worksheet-bound arithmetic. Scalar first-row/leftmost-column results for multi-cell ranges and toward-zero truncation of fractional ADDRESS arguments are documented Workbook Forge profiles. None of those expected values was taken from either engine.
+- Boundaries: nothing was observed in Excel. Vertical/horizontal array returns for multi-cell `ROW`/`COLUMN`, multi-area references and `AREAS` remain outside this slice. The source compiler's function table was not extended.
+- Next/remaining: Excel observation of fractional ADDRESS arguments and of `ROW`/`COLUMN` over a multi-cell range in array context; `AREAS` as a follow-up.
+
 ### 2026-12-10 — claude-code/Claude Opus 5.5 — INDEX with one position on a one-row array or reference
 - Changed: in both engines, `INDEX` with no `column_num` over a source of one row reads the single position as the column. `=INDEX({1,2},2)` is 2 and `=INDEX(A1:C1,2)` is `B1`; before, both engines returned `#REF!`. A one-column source still reads the position as the row, and a two-dimensional source is unchanged. Two fixtures that asserted `#REF!` (`index-array-constant-supplied-row`, `index-supplied-row-on-one-row-reference`) now expect the element and are renamed; five cases were added (2,892 to 2,897).
 - Why: Excel selects the element. Microsoft's `WorksheetFunction.Index` page (learn.microsoft.com/office/vba/api/excel.worksheetfunction.index) says to use `INDEX(reference,column_num)` for a single row reference; the earlier profile followed the `INDEX(reference,,column_num)` wording on another Microsoft page and read the supplied position as the row.

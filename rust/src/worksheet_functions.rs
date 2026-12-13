@@ -840,6 +840,156 @@ pub(super) fn dimension_call(
     Ok(Value::Number(count as f64))
 }
 
+const EXCEL_MAX_ROW: usize = 1_048_576;
+const EXCEL_MAX_COLUMN: usize = 16_384;
+
+/// Row and column of the formula cell from its canonical `Sheet!A1` key.
+///
+/// When no formula cell is supplied, the evaluator treats the formula as if it
+/// sat on `A1` (row 1, column 1). That is a Workbook Forge profile; Microsoft
+/// always has a worksheet cell.
+fn formula_cell_row_column(cell_key: &str) -> Result<(usize, usize), FormulaError> {
+    if cell_key.is_empty() {
+        return Ok((1, 1));
+    }
+    let address = cell_key
+        .rsplit_once('!')
+        .map_or(cell_key, |(_, address)| address);
+    let (column, row) = decode_ref(address)?;
+    Ok((row, column))
+}
+
+/// ROW and COLUMN. A reference is read from its address, not its value.
+///
+/// Microsoft: an omitted reference is the cell that holds the formula. A range
+/// that is not entered as an array returns the first row (ROW) or the leftmost
+/// column (COLUMN), matching Microsoft's COLUMN non-array rule. Cells are not
+/// read. A non-reference argument returns `#VALUE!`. Vertical or horizontal
+/// array results for a multi-cell reference are outside this slice.
+#[inline(never)]
+pub(super) fn row_column_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 0, 1)?;
+    let (row, column) = match args.first() {
+        None => formula_cell_row_column(env.cell_key)?,
+        Some(Expr::Missing) => return Err(FormulaError::Value),
+        Some(Expr::Ref(_, address)) => {
+            let (column, row) = decode_ref(address)?;
+            (row, column)
+        }
+        Some(Expr::Range(_, start, end)) => {
+            let (first_column, first_row) = decode_ref(start)?;
+            let (last_column, last_row) = decode_ref(end)?;
+            (first_row.min(last_row), first_column.min(last_column))
+        }
+        Some(expression) => match eval(expression, env)? {
+            CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+                return Err(error);
+            }
+            _ => return Err(FormulaError::Value),
+        },
+    };
+    let value = if name == "ROW" { row } else { column };
+    Ok(Value::Number(value as f64))
+}
+
+/// Sheet name for ADDRESS: quote when Excel would, leave simple names bare.
+fn address_sheet_prefix(sheet_text: &str) -> String {
+    let looks_like_cell = validate_cell_ref(sheet_text).is_ok();
+    let simple = !sheet_text.is_empty()
+        && sheet_text
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_')
+        && !sheet_text.as_bytes()[0].is_ascii_digit()
+        && !looks_like_cell;
+    if simple {
+        format!("{sheet_text}!")
+    } else {
+        format!("'{}'!", sheet_text.replace('\'', "''"))
+    }
+}
+
+fn column_letters(mut column: usize) -> String {
+    let mut letters = String::new();
+    while column > 0 {
+        let rem = (column - 1) % 26;
+        letters.insert(0, (b'A' + rem as u8) as char);
+        column = (column - 1) / 26;
+    }
+    letters
+}
+
+/// ADDRESS from Microsoft's abs_num / A1 / sheet_text table.
+#[inline(never)]
+pub(super) fn address_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("ADDRESS", args, 2, 5)?;
+    if matches!(args[0], Expr::Missing) || matches!(args[1], Expr::Missing) {
+        return Err(FormulaError::Value);
+    }
+    let row_value = scalar_argument(&args[0], env)?;
+    let column_value = scalar_argument(&args[1], env)?;
+    let abs_num = if args.len() <= 2 || matches!(args[2], Expr::Missing) {
+        1.0
+    } else {
+        number_argument(&args[2], env)?
+    };
+    let a1_style = if args.len() <= 3 || matches!(args[3], Expr::Missing) {
+        true
+    } else {
+        truthy(&scalar_argument(&args[3], env)?)?
+    };
+    let sheet_text = if args.len() <= 4 || matches!(args[4], Expr::Missing) {
+        None
+    } else {
+        Some(to_text(&scalar_argument(&args[4], env)?)?)
+    };
+    // Fractional row/column/abs_num are truncated toward zero as a Workbook
+    // Forge profile; Microsoft's ADDRESS page does not define fractions.
+    let row = to_number(&row_value)?.trunc() as i64;
+    let column = to_number(&column_value)?.trunc() as i64;
+    let abs_code = abs_num.trunc() as i64;
+    if row < 1 || row as usize > EXCEL_MAX_ROW || column < 1 || column as usize > EXCEL_MAX_COLUMN {
+        return Err(FormulaError::Value);
+    }
+    if !(1..=4).contains(&abs_code) {
+        return Err(FormulaError::Value);
+    }
+    let row = row as usize;
+    let column = column as usize;
+    let cell = if a1_style {
+        let letters = column_letters(column);
+        let absolute_column = matches!(abs_code, 1 | 3);
+        let absolute_row = matches!(abs_code, 1 | 2);
+        format!(
+            "{}{}{}{}",
+            if absolute_column { "$" } else { "" },
+            letters,
+            if absolute_row { "$" } else { "" },
+            row
+        )
+    } else {
+        let row_part = if matches!(abs_code, 1 | 2) {
+            format!("R{row}")
+        } else {
+            format!("R[{row}]")
+        };
+        let column_part = if matches!(abs_code, 1 | 3) {
+            format!("C{column}")
+        } else {
+            format!("C[{column}]")
+        };
+        format!("{row_part}{column_part}")
+    };
+    let address = match sheet_text {
+        None => cell,
+        Some(sheet) => format!("{}{cell}", address_sheet_prefix(&sheet)),
+    };
+    Ok(Value::Text(address))
+}
+
 /// What a lookup compares: a number, text without case, or a logical value.
 /// An empty cell and an error value have no key and never match.
 #[derive(PartialEq, PartialOrd)]
@@ -909,6 +1059,12 @@ fn exact_position(
         _ => None,
     };
     for (index, value) in keys.iter().enumerate() {
+        // Exact HLOOKUP reads first-row cells left to right, the same rule as
+        // exact MATCH/VLOOKUP: an error cell reached before a match is the
+        // result. Approximate search still skips error cells.
+        if let Value::Error(error) = value {
+            return Err(error.clone());
+        }
         let matched = match (&pattern, value) {
             (Some(pattern), Value::Text(text)) => {
                 wildcard_match(pattern, text, &env.wildcard_work_remaining)?
@@ -1412,7 +1568,7 @@ pub(super) fn bit_base_call(
                 chars.iter().rev().collect()
             };
             if digits.len() < min_length {
-                digits = format!("{:0>width$}", digits, width = min_length);
+                digits = format!("{digits:0>min_length$}");
             }
             Ok(Value::Text(digits))
         }
@@ -1431,7 +1587,7 @@ pub(super) fn bit_base_call(
                     }
                     // Keep the full decimal spelling; casting through i64 saturates
                     // above i64::MAX (for example 1E20) and changes the digit string.
-                    format!("{:.0}", number)
+                    format!("{number:.0}")
                 }
                 Value::Blank => String::new(),
                 Value::Text(text) => text.clone(),
