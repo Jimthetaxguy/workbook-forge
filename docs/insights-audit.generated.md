@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **200**
 - Catalog-only: **321**
 - Semantic specs: **200**
-- Shared fixture cases: **3060**
+- Shared fixture cases: **3064**
 - Evidence grades: `{'dual_engine': 200}`
 - Profile classes: `{'unclassified': 200}`
 
