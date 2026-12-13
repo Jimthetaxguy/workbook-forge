@@ -115,6 +115,9 @@ function buildFunctionReference() {
     notes: FUNCTION_NOTES,
     categoryLabels: CATEGORY_LABELS,
   });
+  if (rendered.kind !== 'function-reference') {
+    throw new Error(`expected function-reference, got ${rendered.kind}`);
+  }
   const mounted = mountFunctionReference(
     { coverage: $('function-coverage'), list: $('function-list') },
     rendered.model,

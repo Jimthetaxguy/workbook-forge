@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Grok — Formula Lab view-module UI consistency
+- Changed: shared `vm-*` panel list, empty and labeled meta styles for view modules; `dom.ts` / `labels.ts` helpers used by `function-reference` and `bound-form`; accessibility labels on bound-form Cell/Value lines; empty-state for a form with no slots; authoring contract `web/univer-spike/VIEW_MODULES.md`; Python `view_module_error_text` for notice wording. No `schema_version` or `model_version` change. Bound-form still not mounted in page chrome. Did not touch `rust/src/lib.rs` or Python formula evaluators.
+- Why: bound-form and Functions painted with different markup and no shared empty/error copy; review asked for labeled fields and a documented authoring path.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype only; not a host API (G-D).
+- Next/remaining: James on G-D; whether bound-form is mounted in Formula Lab chrome.
+
 ### 2026-12-13 — cursor/Composer — CLEAN, UNICHAR and UNICODE
 - Changed: implemented `CLEAN`, `UNICHAR` and `UNICODE` in both engines. Catalog entries, semantic specs and Microsoft source records for all three. Twenty-five shared fixtures on top of main's 3,039 (→ 3,064), including C1 keep, `U+DFFF`, and an astral round-trip. README/CONTEXT/status counts updated (197 → 200 implemented; 324 → 321 catalog-only). Catalog `coverage.note` counts match 200/321. Insights audit continues to skip gitignored `pkg/`.
 - Why: insights rank 3 first slice after `T` already shipped with TYPE; `TEXT`/`FIXED`/`NUMBERVALUE` stay catalog-only because format parsing is a larger profile.

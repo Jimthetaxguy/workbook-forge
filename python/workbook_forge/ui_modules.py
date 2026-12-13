@@ -31,6 +31,11 @@ class ViewModuleError(ValueError):
         super().__init__(f"{code}: {message}")
 
 
+def view_module_error_text(error: ViewModuleError) -> str:
+    """Panel/notice wording: typed code then message. No leading ``Error:``."""
+    return f"{error.code}: {error.message}"
+
+
 def _refuse(code: str, path: str, message: str) -> None:
     raise ViewModuleError(code, path, message)
 

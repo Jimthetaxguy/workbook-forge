@@ -1,11 +1,11 @@
 // Companion types for proposed spec 15 (UI module manifests).
 // Formula Lab prototype only; not a host API and not the workbook contract.
 
+export { BOUND_FORM_NOTE } from './labels.ts';
+
 export const MANIFEST_VERSION = 1;
 export const FUNCTION_REFERENCE_KIND = 'function-reference';
 export const BOUND_FORM_KIND = 'bound-form';
-export const BOUND_FORM_NOTE =
-  "This form lists the workbook's declared input and output bindings. Values come from the session; the view does not calculate.";
 
 export type ModuleKind = typeof FUNCTION_REFERENCE_KIND | typeof BOUND_FORM_KIND;
 

@@ -21,6 +21,7 @@ from workbook_forge.ui_modules import (
     check_manifest_bindings_declared,
     declared_binding_names,
     generate_bound_form,
+    view_module_error_text,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -234,3 +235,23 @@ def test_bound_form_cannot_bind_a_slot_to_the_catalog():
 def test_generated_bound_form_passes_kind_correspondence():
     generated = generate_bound_form(WORKBOOK)
     check_bound_form(generated)
+
+
+def test_view_module_error_text_matches_notice_wording():
+    error = ViewModuleError(
+        "missing_context",
+        "bindings",
+        "bound-form needs context.workbook.bindings",
+    )
+    assert view_module_error_text(error) == (
+        "missing_context: bound-form needs context.workbook.bindings"
+    )
+    assert not view_module_error_text(error).startswith("Error:")
+
+
+def test_authoring_contract_doc_exists():
+    path = ROOT / "web" / "univer-spike" / "VIEW_MODULES.md"
+    text = path.read_text(encoding="utf-8")
+    assert "Authoring checklist" in text
+    assert "vm-group" in text
+    assert "schema_version" in text
