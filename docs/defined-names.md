@@ -8,6 +8,16 @@ Names are **read-only**. No edit, agent operation or browser command adds,
 changes or removes a name, and the agent and browser protocols carry no name
 operations. A formula you write may use a name the workbook already has.
 
+## Public Python types
+
+The package exports `DefinedName` and `DefinedNames` from
+`workbook_forge` (see `__all__` in `python/workbook_forge/__init__.py`).
+`DefinedNames` is the in-memory name table: load it from JSON or from an
+imported package, look up a name with workbook or sheet scope, and pass it into
+toolkit evaluation or `analyze_formula`. Rust mirrors the table as
+`DefinedNames` in `rust/src/lib.rs`. The shared cases live in
+`fixtures/defined-names.v1.json`.
+
 The rules below are Workbook Forge's. Expected values in the shared fixture are
 independent arithmetic over its cells, not an Excel observation.
 

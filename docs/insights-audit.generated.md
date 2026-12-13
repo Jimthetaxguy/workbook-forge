@@ -10,7 +10,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Inventory functions: **521**
 - Implemented (entries in `catalog/formulas.json`): **180**
 - Catalog-only: **341**
-- Semantic specs: **143**
+- Semantic specs: **161**
 - Shared fixture cases: **2897**
 - Evidence grades: `{'dual_engine': 180}`
 - Profile classes: `{'unclassified': 180}`
@@ -42,9 +42,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - **bitwise:** `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`
 - **type_info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT`
 
-### Implemented without a semantic_spec (37)
+### Implemented without a semantic_spec (19)
 
-`ABS`, `AND`, `COUNT`, `COUNTA`, `DATEDIF`, `DATEVALUE`, `FIND`, `INDEX`, `ISBLANK`, `ISLOGICAL`, `ISNUMBER`, `ISTEXT`, `LEFT`, `LEN`, `LOWER`, `MATCH`, `MAX`, `MID`, `MIN`, `NOT`, `NOW`, `OR`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `SUM`, `TEXTJOIN`, `TIMEVALUE`, `TODAY`, `TRIM`, `UPPER`, `VLOOKUP`, `XLOOKUP`, `XMATCH`
+`AND`, `COUNT`, `COUNTA`, `DATEDIF`, `DATEVALUE`, `ISBLANK`, `ISLOGICAL`, `ISNUMBER`, `ISTEXT`, `MAX`, `MIN`, `NOT`, `NOW`, `OR`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `TIMEVALUE`, `TODAY`
 
 ## Paired Python / Rust module sizes
 
@@ -110,18 +110,18 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3707 | `web/univer-spike/tests/acceptance.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 661 | `web/univer-spike/src/main.ts` |
+| 637 | `web/forge-engine/pkg/workbook_forge.js` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
 | 266 | `web/univer-spike/src/function-notes.ts` |
+| 193 | `web/forge-engine/pkg/workbook_forge.d.ts` |
 | 159 | `web/univer-spike/src/general-number.ts` |
 | 149 | `web/forge-engine/src/worker-host.ts` |
 | 137 | `web/univer-spike/src/univer-host.ts` |
 | 120 | `web/univer-spike/src/general-display.ts` |
-| 114 | `web/univer-spike/FLOWS.md` |
-| 89 | `web/forge-engine/src/reference-shift.ts` |
 
 ### tools
 
@@ -188,7 +188,4 @@ Python modules with no mention under `README.md` / `docs/` (excluding `docs/hist
 
 `workbook_forge.__all__` exports not mentioned in that docs corpus:
 
-- `FormulaAnalysis`
-- `FormulaReference`
-- `DefinedName`
-- `DefinedNames`
+- (none)
