@@ -72,8 +72,16 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   ATAN2: { args: 'x_num, y_num', summary: 'The angle, in radians, from the x-axis to a point.' },
   DEGREES: { args: 'angle', summary: 'Converts radians to degrees.' },
   RADIANS: { args: 'angle', summary: 'Converts degrees to radians.' },
+  BASE: { args: 'number, radix, [min_length]', summary: 'Converts a number to text in another base, with optional zero padding.' },
+  DECIMAL: { args: 'text, radix', summary: 'Converts text written in another base into a decimal number.' },
   SUMPRODUCT: { args: 'array1, [array2], ...', summary: 'Multiplies matching cells in its ranges and adds up the results.', limit: SAME_SIZE_ALL },
   SUMSQ: { args: 'number1, [number2], ...', summary: 'Adds up the squares of its numbers.' },
+  // Engineering
+  BITAND: { args: 'number1, number2', summary: 'A bitwise AND of two whole numbers.' },
+  BITLSHIFT: { args: 'number, shift_amount', summary: 'Shifts a whole number left by a number of bits.' },
+  BITOR: { args: 'number1, number2', summary: 'A bitwise OR of two whole numbers.' },
+  BITRSHIFT: { args: 'number, shift_amount', summary: 'Shifts a whole number right by a number of bits.' },
+  BITXOR: { args: 'number1, number2', summary: 'A bitwise XOR of two whole numbers.' },
   // Financial
   AMORDEGRC: { args: 'cost, date_purchased, first_period, salvage, period, rate, [basis]', summary: 'Depreciation for a period under the French declining method.' },
   AMORLINC: { args: 'cost, date_purchased, first_period, salvage, period, rate, [basis]', summary: 'Depreciation for a period under the French straight-line method.' },
@@ -153,6 +161,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   RIGHT: { args: 'text, [num_chars]', summary: 'The last characters of a text.' },
   SEARCH: { args: 'find_text, within_text, [start_num]', summary: 'Where one text starts inside another. Case does not matter.' },
   SUBSTITUTE: { args: 'text, old_text, new_text, [instance_num]', summary: 'Replaces one piece of text with another.' },
+  T: { args: 'value', summary: 'Returns the text when the value is text; otherwise empty text.' },
   TEXTAFTER: { args: 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', summary: 'The text after a delimiter.' },
   TEXTBEFORE: { args: 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', summary: 'The text before a delimiter.' },
   TEXTJOIN: { args: 'delimiter, ignore_empty, text1, ...', summary: 'Joins text with a separator between each piece.' },
@@ -209,16 +218,20 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   HLOOKUP: { args: 'lookup_value, table_array, row_index_num, [range_lookup]', summary: 'Finds a value in the top row of a table and returns the value below it.' },
   ROWS: { args: 'array', summary: 'How many rows a range has.' },
   // Information
+  'ERROR.TYPE': { args: 'error_val', summary: 'The number that identifies an error value, or #N/A when there is no error.' },
   ISBLANK: { args: 'value', summary: 'TRUE when a cell is empty.' },
   ISERR: { args: 'value', summary: 'TRUE for any error except #N/A.' },
   ISERROR: { args: 'value', summary: 'TRUE for any error.' },
   ISEVEN: { args: 'number', summary: 'TRUE when a number is even.' },
   ISLOGICAL: { args: 'value', summary: 'TRUE for TRUE or FALSE.' },
   ISNA: { args: 'value', summary: 'TRUE for the #N/A error.' },
+  ISNONTEXT: { args: 'value', summary: 'TRUE when a value is not text, including blank cells.' },
   ISNUMBER: { args: 'value', summary: 'TRUE for a number.' },
   ISODD: { args: 'number', summary: 'TRUE when a number is odd.' },
   ISTEXT: { args: 'value', summary: 'TRUE for text.' },
+  N: { args: 'value', summary: 'Converts a value to a number: TRUE is 1, FALSE is 0, text is 0.' },
   NA: { args: '', summary: 'The #N/A error, meaning no value is available.' },
+  TYPE: { args: 'value', summary: 'A number for the type of a value: 1 number, 2 text, 4 logical, 16 error, 64 array.' },
 };
 
 /** Catalog category ids -> the headings the reference shows, in display order. */

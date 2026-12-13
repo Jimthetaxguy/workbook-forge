@@ -130,6 +130,15 @@ primitive's actual accepted error types and limits. A future strict numeric
 application profile must have its own explicit contract; changing a mode must
 never silently change existing calculations.
 
+## Formula string inspection
+
+Workbook formulas are still authored as strings on the cell-based APIs. The
+package also exports `FormulaAnalysis` and `FormulaReference` from
+`workbook_forge`: `analyze_formula(...)` returns the references and function
+names found in one formula string, optionally resolving `DefinedNames` on a
+sheet. That inspection does not calculate the formula and does not replace the
+native `primitives.Expression` tree above.
+
 ## Discovery and interchange
 
 `primitive_catalog()` returns detached metadata, including stable operation IDs,

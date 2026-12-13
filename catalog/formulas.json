@@ -1091,6 +1091,255 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/radians-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-09"
+    },
+    {
+      "id": "ms-abs",
+      "url": "https://support.microsoft.com/en-us/excel/functions/abs-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-sum",
+      "url": "https://support.microsoft.com/en-us/excel/functions/sum-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-left",
+      "url": "https://support.microsoft.com/en-us/excel/functions/left-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-right",
+      "url": "https://support.microsoft.com/en-us/excel/functions/right-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-mid",
+      "url": "https://support.microsoft.com/en-us/excel/functions/mid-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-find",
+      "url": "https://support.microsoft.com/en-us/topic/c7912941-af2a-4bdf-a553-d0d89b0a0628",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-search",
+      "url": "https://support.microsoft.com/en-us/excel/functions/search-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-substitute",
+      "url": "https://support.microsoft.com/en-us/excel/functions/substitute-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-len",
+      "url": "https://support.microsoft.com/en-us/excel/functions/len-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-upper",
+      "url": "https://support.microsoft.com/en-us/excel/functions/upper-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-lower",
+      "url": "https://support.microsoft.com/en-us/excel/functions/lower-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-trim",
+      "url": "https://support.microsoft.com/en-us/excel/functions/trim-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-index",
+      "url": "https://support.microsoft.com/en-us/excel/functions/index-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-match",
+      "url": "https://support.microsoft.com/en-us/excel/functions/match-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-vlookup",
+      "url": "https://support.microsoft.com/en-us/excel/functions/vlookup-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-xlookup",
+      "url": "https://support.microsoft.com/en-us/excel/functions/xlookup-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-xmatch",
+      "url": "https://support.microsoft.com/en-us/excel/functions/xmatch-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-or",
+      "url": "https://support.microsoft.com/en-us/excel/functions/or-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-not",
+      "url": "https://support.microsoft.com/en-us/excel/functions/not-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-count",
+      "url": "https://support.microsoft.com/en-us/excel/functions/count-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-counta",
+      "url": "https://support.microsoft.com/en-us/excel/functions/counta-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-max",
+      "url": "https://support.microsoft.com/en-us/excel/functions/max-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-min",
+      "url": "https://support.microsoft.com/en-us/excel/functions/min-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-datedif",
+      "url": "https://support.microsoft.com/en-us/excel/functions/datedif-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-now",
+      "url": "https://support.microsoft.com/en-us/excel/functions/now-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-today",
+      "url": "https://support.microsoft.com/en-us/excel/functions/today-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-rand",
+      "url": "https://support.microsoft.com/en-us/excel/functions/rand-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-randbetween",
+      "url": "https://support.microsoft.com/en-us/excel/functions/randbetween-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-randarray",
+      "url": "https://support.microsoft.com/en-us/excel/functions/randarray-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-error-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/error-type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-isnontext",
+      "url": "https://support.microsoft.com/en-us/excel/functions/is-functions",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11",
+      "functions": [
+        "ISNONTEXT"
+      ]
+    },
+    {
+      "id": "ms-n",
+      "url": "https://support.microsoft.com/en-us/excel/functions/n-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-t",
+      "url": "https://support.microsoft.com/en-us/excel/functions/t-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-base",
+      "url": "https://support.microsoft.com/en-us/excel/functions/base-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitand",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitand-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitlshift",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitlshift-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitor",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitor-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitrshift",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitrshift-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-bitxor",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bitxor-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-decimal",
+      "url": "https://support.microsoft.com/en-us/excel/functions/decimal-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
     }
   ],
   "categories": [
@@ -1448,6 +1697,102 @@
         "max": 255
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BASE",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 3
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITAND",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITLSHIFT",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITOR",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITRSHIFT",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BITXOR",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -1968,6 +2313,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "DECIMAL",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "excel-2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "DEGREES",
       "category": "math-trigonometry",
       "aliases": [],
@@ -2006,6 +2367,22 @@
       "arity": {
         "min": 2,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "ERROR.TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -2467,6 +2844,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "ISNONTEXT",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "ISNUMBER",
       "category": "information",
       "aliases": [],
@@ -2857,6 +3250,22 @@
       "arity": {
         "min": 2,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "N",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -3702,6 +4111,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "T",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "TAN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -3852,6 +4277,22 @@
       "arity": {
         "min": 1,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -9812,6 +10253,1505 @@
       },
       "source_refs": [
         "ms-mirr",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ABS": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the absolute value of a number (the number without its sign).",
+        "documented_behavior": "Microsoft documents one required argument and the examples ABS(2)=2, ABS(-2)=2 and ABS(A2)=4 when A2 holds -4.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
+        "numeric_profile": "Inputs and results are finite binary64 numbers. A zero result carries no sign. A result that is not finite returns #NUM!. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-abs",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "FIND": {
+      "arguments": [
+        {
+          "name": "find_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "within_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "start_num",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the one-based starting position of find_text inside within_text; case-sensitive and without wildcards.",
+        "documented_behavior": "Microsoft documents FIND(find_text, within_text, [start_num]) with start_num defaulting to 1; FIND is case-sensitive and does not support wildcards; a miss or an invalid start_num returns #VALUE!. Examples include FIND(\"e\",A2,6)=7 for Statements and FIND(\" \",A3)=7 for Profit Margin.",
+        "match_profile": "Comparison is exact code-point equality after text conversion; no case folding and no wildcards.",
+        "start_profile": "An omitted start_num is 1. A start_num below 1 returns #VALUE!. Searching begins at start_num; the returned position counts from the start of within_text. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "not_found": "#VALUE!",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-find",
+        "ms-find-search"
+      ]
+    },
+    "INDEX": {
+      "arguments": [
+        {
+          "name": "array_or_reference",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "row_num",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "column_num",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "area_num",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "selected-value-or-reference",
+        "shape": "scalar-or-rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns a value or reference from a table, range, or array at the given row and column.",
+        "documented_behavior": "Microsoft documents an array form INDEX(array, row_num, [column_num]) and a reference form INDEX(reference, row_num, [column_num], [area_num]). row_num and column_num must point inside the array/reference or INDEX returns #REF!; 0 returns an entire row or column; omitting both returns the area. Examples include INDEX(A2:B3,2,2)=Pears and INDEX({1,2;3,4},0,2) returning 2 and 4.",
+        "source_profile": "The first argument may be a range, a one-cell reference, a typed scalar (treated as a 1x1 array), an array constant, or a computed array. A one-cell reference is a reference of one row and one column, as on Microsoft's INDEX page. A typed value stays typed when selected. The typed-value half has not been observed in Excel.",
+        "position_profile": "A supplied row_num or column_num outside the source returns #REF!. An omitted row on a one-row source, or an omitted column on a one-column source, is allowed; INDEX(A1:C1,,2) and INDEX({1,2},,2) select column 2. area_num selects among non-adjacent reference areas and defaults to 1; areas on different sheets return #VALUE! per Microsoft. Excel truncates fractional row_num and column_num toward zero (INDEX(A1:A2,1.9) selects A1); both engines match that. A fractional area_num is #VALUE! in both engines (profile: Microsoft is silent on fractional area_num, and Excel has not been checked for area).",
+        "error_profile": "INDEX returns an error only from a cell, row, or column it selects, or from an error in row_num, column_num or area_num. INDEX(A1:A3,2) is the value of A2 whatever A1 holds. An error in a position argument is returned first: INDEX({1,2},1/0) is #DIV/0!.",
+        "reference_result_profile": "When the first argument is a range, the selected cell stays a reference for SUM and AVERAGE: SUM(INDEX(A1:A2,1),2) with A1 holding TRUE is 2. An array-constant or typed-value selection is a value: SUM(INDEX({TRUE},1,1)) is 1. Worksheet spill projection of a whole-row or whole-column INDEX result is unsupported.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-index",
+        "ms-array-constants"
+      ]
+    },
+    "LEFT": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "num_chars",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the first character or characters in a text string.",
+        "documented_behavior": "Microsoft documents LEFT(text,[num_chars]); num_chars is optional and defaults to 1; num_chars must be greater than or equal to zero; if num_chars is greater than the length of text, LEFT returns all of text; LEFT(A2,4)=Sale and LEFT(A3)=S in the page examples. LEFTB is deprecated; LEFT supports Unicode surrogates via Compatibility Version 2.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "count_profile": "An omitted num_chars is 1. A negative num_chars returns #VALUE!. A num_chars larger than the text length returns the whole text. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-left",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "LEN": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the number of characters in text; spaces count.",
+        "documented_behavior": "Microsoft documents LEN(text) and examples such as LEN(B1)=11 for Phoenix, AZ, LEN of empty text = 0, and spaces counting as characters. Compatibility Version 2 counts a surrogate pair as one character.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-len"
+      ]
+    },
+    "LOWER": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts uppercase letters in text to lowercase; non-letters are unchanged.",
+        "documented_behavior": "Microsoft documents LOWER(text) and examples LOWER(A2)=e. e. cummings. and LOWER(A3)=apt. 2b.",
+        "case_profile": "Letters are mapped with the full Unicode lowercase mapping of the runtime, without locale-specific Excel collation. Python and Rust carry their own Unicode tables; a letter added or changed between their Unicode versions can differ. Microsoft does not define the letter classes; this is an unverified Workbook Forge profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-lower",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "MATCH": {
+      "arguments": [
+        {
+          "name": "lookup_value",
+          "kind": "scalar",
+          "required": true
+        },
+        {
+          "name": "lookup_array",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "match_type",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the relative position of a matched item in a one-row or one-column lookup array.",
+        "documented_behavior": "Microsoft documents MATCH(lookup_value, lookup_array, [match_type]) with match_type defaulting to 1; a miss returns #N/A; match_type 1 finds the largest value less than or equal to lookup_value in ascending order; 0 finds the first exact match and allows wildcards for text; -1 finds the smallest value greater than or equal to lookup_value in descending order; text matching is not case-sensitive. Examples include MATCH(39,B2:B5,1)=2, MATCH(41,B2:B5,0)=4 and MATCH(\"b\",{\"a\",\"b\",\"c\"},0)=2.",
+        "shape_profile": "lookup_array must be one row or one column, whether a range or a computed/array-constant vector. A two-dimensional MATCH range or array returns #VALUE! as a Workbook Forge boundary.",
+        "match_type_profile": "An omitted match_type is 1. Exact match (0) uses wildcards ? and * with ~ escapes for text. Approximate modes require the documented sort order; results on unsorted arrays are not asserted as Excel results.",
+        "comparison_profile": "Exact text comparison is case-insensitive using Unicode case folding for ASCII and non-ASCII under the local profile; type-aware matching does not coerce across number/text/logical kinds. These collation and coercion details are unverified Workbook Forge profiles.",
+        "error_profile": "MATCH returns an error only from a cell it reads while searching up to the match. An exact MATCH that reaches an error cell before a match returns that error. An approximate MATCH skips error cells, as HLOOKUP does; that skip is a Workbook Forge profile and Excel has not been checked.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-match",
+        "ms-match-type-order",
+        "ms-wildcard-criteria",
+        "ms-array-constants"
+      ]
+    },
+    "MID": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "start_num",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "num_chars",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns characters from the middle of a text string, starting at a one-based position.",
+        "documented_behavior": "Microsoft documents MID(text, start_num, num_chars) with all three arguments required; the first character is position 1; if start_num is greater than the text length, MID returns empty text; if the requested span runs past the end, MID returns through the end; start_num less than 1 or a negative num_chars returns #VALUE!. Examples: MID(A2,1,5)=Fluid, MID(A2,7,20)=Flow, MID(A2,20,5)=empty when A2 is Fluid Flow.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "count_profile": "start_num below 1 or a negative num_chars returns #VALUE!. A start_num past the end returns empty text. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-mid",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "RIGHT": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "num_chars",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the last character or characters in a text string.",
+        "documented_behavior": "Microsoft documents RIGHT(text,[num_chars]); num_chars is optional and defaults to 1; num_chars must be greater than or equal to zero; if num_chars is greater than the length of text, RIGHT returns all of text. RIGHTB is deprecated; RIGHT supports Unicode surrogates via Compatibility Version 2.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "count_profile": "An omitted num_chars is 1. A negative num_chars returns #VALUE!. A num_chars larger than the text length returns the whole text. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-right",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "SEARCH": {
+      "arguments": [
+        {
+          "name": "find_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "within_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "start_num",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the one-based starting position of find_text inside within_text; not case-sensitive and with wildcards.",
+        "documented_behavior": "Microsoft documents SEARCH(find_text, within_text, [start_num]) with start_num defaulting to 1; SEARCH is not case-sensitive; ? matches one character and * matches any sequence; ~ escapes a literal ? or *; a miss, a start_num of 0 or less, or a start_num greater than within_text length returns #VALUE!. Examples include SEARCH(\"n\",\"printer\")=4 and SEARCH(\"base\",\"database\")=5.",
+        "match_profile": "Case-insensitive matching uses Unicode case folding, not Excel locale-specific collation; that collation choice is an unverified Workbook Forge profile. Wildcards follow Microsoft's documented ? / * / ~ rules.",
+        "start_profile": "An omitted start_num is 1. A start_num below 1 or past within_text returns #VALUE!. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "character_profile": "Character positions and lengths count Unicode scalar values, so a character outside the Basic Multilingual Plane is one character. This matches Microsoft's Compatibility Version 2 description; the earlier surrogate-pair counting is not modelled.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "not_found": "#VALUE!",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-search",
+        "ms-find-search",
+        "ms-wildcard-criteria"
+      ]
+    },
+    "SUBSTITUTE": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "old_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "new_text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "instance_num",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Replaces occurrences of old_text with new_text inside text.",
+        "documented_behavior": "Microsoft documents SUBSTITUTE(text, old_text, new_text, [instance_num]); when instance_num is supplied only that occurrence is replaced; when omitted every occurrence is replaced. Examples: SUBSTITUTE(A2,\"Sales\",\"Cost\")=Cost Data; SUBSTITUTE(A3,\"1\",\"2\",1)=Quarter 2, 2008; SUBSTITUTE(A4,\"1\",\"2\",3)=Quarter 1, 2012.",
+        "occurrence_profile": "An omitted instance_num replaces every non-overlapping left-to-right occurrence. A supplied instance_num selects the nth occurrence; a non-positive or fractional instance_num is refused under the shared count profile. A character-count, position or occurrence argument that holds a whole number is that number however it was produced. A fractional value differs between the engines: Python returns #VALUE!, and Rust truncates toward zero for LEFT, RIGHT and MID and returns #VALUE! for FIND, SEARCH and SUBSTITUTE. Microsoft does not say what a fractional value does there; this engine split is an unverified Workbook Forge profile.",
+        "match_profile": "old_text matching is exact and case-sensitive after text conversion; wildcards are not used.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit. SUBSTITUTE preflights result size before building the replaced string.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-substitute",
+        "ms-excel-worksheet-limits",
+        "ms-combine-text-numbers"
+      ]
+    },
+    "SUM": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "scalar-reference-or-range",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "scalar-reference-or-range",
+          "required": false,
+          "repeatable": true,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Adds individual values, cell references, ranges, or a mix of all three; one through 255 arguments.",
+        "documented_behavior": "Microsoft's SUM function page documents SUM(number1,[number2],...) with up to 255 numbers and shows range and multi-range forms. The coercion article Use the SUM function to sum numbers in a range gives SUM(\"5\", 15, TRUE)=21 because the text value \"5\" is translated into a number and TRUE into 1, and SUM(A5,A6,2)=2 when A5 holds the text '5 and A6 holds TRUE because \"non-numeric values in references are not translated\" and \"the values in those cells are ignored\".",
+        "value_profile": "Values typed directly as arguments count when they are numbers, logical values (TRUE is 1, FALSE is 0), or text holding a plain decimal number; other directly typed text returns #VALUE!. Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. A single-cell reference is a reference. An explicitly empty argument returns #VALUE!. Which directly typed text counts as a number is a Workbook Forge profile.",
+        "selected_reference_profile": "A one-cell reference that IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP selects, and the cell that INDEX returns from a range, is still a reference when SUM receives it. Text and logical values reached that way are ignored, as they are for the same cell named directly, so with A1 = TRUE, SUM(A1), SUM(IF(TRUE,A1)) and SUM(CHOOSE(1,A1)) are all 0. A value typed directly and selected the same way stays a typed value: SUM(IF(TRUE,TRUE)) is 1 and SUM(IF(TRUE,\"5\")) is 5. INDEX counts only when its first argument is a range. No Microsoft sentence says what SUM does with a one-cell reference selected by IF or the other functions. Treating it as a reference is a Workbook Forge profile that has not been checked in Excel.",
+        "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order, row by row, wins. Returning referenced errors is an unverified Workbook Forge profile chosen so that a broken input never yields a number.",
+        "numeric_profile": "Finite binary64 left-fold accumulation. Accumulation overflow returns #NUM! even if a mathematically stable algorithm could avoid overflow. Excel precision and rounding for SUM are unobserved.",
+        "empty_profile": "With no counted numbers the result is 0.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-sum",
+        "ms-sum-coercion",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "TEXTJOIN": {
+      "arguments": [
+        {
+          "name": "delimiter",
+          "kind": "text-item-or-range",
+          "required": true
+        },
+        {
+          "name": "ignore_empty",
+          "kind": "logical",
+          "required": true
+        },
+        {
+          "name": "text1",
+          "kind": "text-item-or-range",
+          "required": true
+        },
+        {
+          "name": "text2",
+          "kind": "text-item-or-range",
+          "required": false,
+          "repeatable": true,
+          "max_additional": 251
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Joins text values with a delimiter between items, optionally skipping empty items.",
+        "documented_behavior": "Microsoft documents TEXTJOIN(delimiter, ignore_empty, text1, [text2], ...) with up to 252 text arguments; delimiter may be empty, a quoted string, or a reference; ignore_empty TRUE ignores empty cells and FALSE keeps them; a result over 32,767 characters returns #VALUE!. Example 3 uses a range of delimiters that are consumed one per gap and then restart.",
+        "delimiter_profile": "A range or array delimiter is read in row-major order and used one delimiter per gap between joined items, restarting at the first when the list runs out, as in Microsoft's TEXTJOIN example 3. With ignore_empty TRUE, a skipped empty item does not use up a delimiter; Microsoft's examples do not show this either way, so that skip rule is a Workbook Forge profile not yet checked in Excel. ignore_empty must be one value; a range there returns #VALUE!.",
+        "flattening_profile": "Text arguments that are ranges or arrays are flattened in row-major order into the joined sequence.",
+        "error_profile": "An error value anywhere in the arguments, including among the delimiters, is returned first.",
+        "numeric_to_text_profile": "Shared shortest round-tripping decimal text is used for numbers; logical values become TRUE or FALSE. The exact spelling is a Workbook Forge profile and has not been checked directly in Excel.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit. TEXTJOIN preflights result size before building the joined string.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-textjoin",
+        "ms-combine-text-numbers",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "TRIM": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Removes leading and trailing ASCII spaces and collapses internal runs of ASCII spaces to a single space.",
+        "documented_behavior": "Microsoft documents TRIM(text) for removing spaces except single spaces between words, including leading and trailing ASCII spaces (decimal 32); by itself it does not remove nonbreaking space (decimal 160). Examples include TRIM(\" Sales report \")=Sales report.",
+        "space_profile": "Only U+0020 ASCII spaces are trimmed and collapsed. Other Unicode whitespace, including nonbreaking space, is left in place. This follows Microsoft's ASCII-space note and has not been spot-checked in Excel beyond that prose.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-trim",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "UPPER": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts text to uppercase.",
+        "documented_behavior": "Microsoft documents UPPER(text) and examples UPPER(A2)=TOTAL and UPPER(A3)=YIELD.",
+        "case_profile": "Letters are mapped with the full Unicode uppercase mapping of the runtime, without locale-specific Excel collation. Python and Rust carry their own Unicode tables; a letter added or changed between their Unicode versions can differ. Microsoft does not define the letter classes; this is an unverified Workbook Forge profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-upper",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "VLOOKUP": {
+      "arguments": [
+        {
+          "name": "lookup_value",
+          "kind": "scalar",
+          "required": true
+        },
+        {
+          "name": "table_array",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "col_index_num",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "range_lookup",
+          "kind": "logical",
+          "required": false,
+          "default": true
+        }
+      ],
+      "returns": {
+        "kind": "table-value",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Looks up a value in the first column of a table and returns a value from the same row in col_index_num.",
+        "documented_behavior": "Microsoft documents VLOOKUP(lookup_value, table_array, col_index_num, [range_lookup]); range_lookup TRUE or omitted is approximate and expects the first column sorted; FALSE is exact and allows ?/*/~ wildcards for text; col_index_num beyond the table returns #REF!; a miss returns #N/A; col_index_num less than 1 returns #VALUE!.",
+        "table_profile": "table_array is a range, a computed array, or an array constant. VLOOKUP reads the first column and returns the requested column. A value typed directly is not a table and returns #VALUE!.",
+        "column_profile": "col_index_num is 1-based within table_array. A fractional col_index_num differs between the engines (Python #VALUE!, Rust truncates); Microsoft is silent and Excel has not been checked.",
+        "comparison_profile": "Exact text matching is case-insensitive under the local profile. Approximate matching compares values of the same type and returns the largest first-column value that is not above lookup_value; mixed-type approximate matches are a Workbook Forge profile. Results on unsorted first columns for approximate mode are not asserted as Excel results.",
+        "error_profile": "VLOOKUP returns an error from a first-column cell it reads while searching up to the match, or from the returned cell. An exact search that reaches an error before a match returns that error. An approximate search skips error cells, as HLOOKUP does; that skip is a Workbook Forge profile and Excel has not been checked.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-vlookup",
+        "ms-wildcard-criteria",
+        "ms-array-constants"
+      ]
+    },
+    "XLOOKUP": {
+      "arguments": [
+        {
+          "name": "lookup_value",
+          "kind": "scalar",
+          "required": true
+        },
+        {
+          "name": "lookup_array",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "return_array",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "if_not_found",
+          "kind": "scalar",
+          "required": false,
+          "default": "#N/A"
+        },
+        {
+          "name": "match_mode",
+          "kind": "number",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "search_mode",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "lookup-result",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Searches lookup_array for lookup_value and returns the corresponding item from return_array.",
+        "documented_behavior": "Microsoft documents XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]) with exact match (match_mode 0) and forward search (search_mode 1) as defaults; an omitted lookup_value searches for blanks; a miss without if_not_found returns #N/A; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and ±2 binary search.",
+        "implemented_subset": "Workbook Forge implements blank/scalar lookup values, equal-length one-dimensional ranges or computed arrays, exact match (match_mode omitted or 0), forward and reverse linear search (search_mode omitted, 1, or -1), optional if_not_found, and one-cell lookup/return ranges. Approximate, wildcard and binary modes, two-dimensional returns, and worksheet spill projection remain unsupported and are refused with unsupported_formula or #VALUE! rather than silently treated as exact search.",
+        "array_profile": "A one-cell lookup_array or return_array is accepted as a one-cell range. A typed value as return_array stays typed. A one-dimensional computed array is accepted: XLOOKUP(2,{1,2,3},{10,20,30})=20. Two-dimensional computed arrays and unequal lengths return #VALUE!.",
+        "reference_result_profile": "A cell found in a return range stays a reference for SUM and AVERAGE. An array-constant or typed return item is a value. These reference rules are Workbook Forge profiles where Excel has not been observed.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. Approximate/wildcard/binary modes and spill placement are explicitly out of the implemented subset."
+      },
+      "source_refs": [
+        "ms-xlookup",
+        "ms-xlookup-xmatch"
+      ]
+    },
+    "XMATCH": {
+      "arguments": [
+        {
+          "name": "lookup_value",
+          "kind": "scalar",
+          "required": true
+        },
+        {
+          "name": "lookup_array",
+          "kind": "reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "match_mode",
+          "kind": "number",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "search_mode",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the relative position of an item in lookup_array.",
+        "documented_behavior": "Microsoft documents XMATCH(lookup_value, lookup_array, [match_mode], [search_mode]) with exact match (0) and forward search (1) as defaults; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and ±2 binary search. Examples include XMATCH(4,{5,4,3,2,1})=2.",
+        "implemented_subset": "Workbook Forge implements exact match with forward/reverse linear search over equal one-dimensional ranges or computed arrays, matching the XLOOKUP lookup-array subset. Approximate, wildcard and binary modes remain unsupported.",
+        "array_profile": "A one-dimensional computed array is accepted: XMATCH(2,{1,2,3})=2. A two-dimensional array returns #VALUE!.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-xmatch",
+        "ms-xlookup-xmatch"
+      ]
+    },
+    "AND": {
+      "arguments": [
+        {
+          "name": "logical1",
+          "kind": "logical-value-array-or-reference",
+          "required": true
+        },
+        {
+          "name": "logical_n",
+          "kind": "logical-value-array-or-reference",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when every logical argument is TRUE.",
+        "documented_behavior": "Microsoft documents AND(logical1, [logical2], ...) with up to 255 conditions that can be logical values, arrays, or references; the result is TRUE only when all arguments are TRUE; text and empty cells in a reference are ignored; a range with no logical values returns #VALUE!.",
+        "reference_profile": "A single-cell reference is a reference, so text or an empty cell reached through it is ignored for AND and OR in this evaluator, matching the XOR reference profile. INDEX results are still read as references here, including INDEX over a typed value: AND(INDEX(\"x\",1),TRUE) is TRUE while AND(\"x\",TRUE) is #VALUE!. These reference rules are Workbook Forge profiles and have not been checked in Excel.",
+        "coercion_profile": "Numbers are read as logical values, nonzero as TRUE. Text typed directly as an argument returns #VALUE!, except empty text, which is FALSE. Arguments are evaluated in order and the first error value met is returned. An argument count outside the documented syntax and an explicitly empty argument return #VALUE!. Microsoft does not specify these mixed rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-and",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "COUNT": {
+      "arguments": [
+        {
+          "name": "value1",
+          "kind": "scalar-reference-or-range",
+          "required": true
+        },
+        {
+          "name": "value_n",
+          "kind": "scalar-reference-or-range",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Counts how many of the arguments contain numbers.",
+        "documented_behavior": "Microsoft documents COUNT(value1, [value2], ...) with up to 255 arguments. Numbers typed directly are counted. In a range or array, numbers are counted while text, logical values, and empty cells are not; error values in a range are not counted. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 3 for COUNT.",
+        "value_profile": "Directly typed numbers count, as do logical values and numeric text typed directly: COUNT(TRUE) and COUNT(\"7\") are each 1. Inside a reference, range, or computed array only numbers count; text, logical values, empty cells, and error values are skipped. That direct-versus-reference distinction matches both engines and the nearby reference_profile; Microsoft's COUNT examples emphasize the range rule, and the direct-argument coercion has not been spot-checked in Excel.",
+        "error_profile": "Neither COUNT nor COUNTA returns an error found in its arguments; error cells are skipped for COUNT. COUNTA(1/0,SQRT(-1),1) is 3. This follows Microsoft's COUNT/COUNTA examples and is recorded in docs/behavior-profiles.md.",
+        "reference_profile": "INDEX results are still read as references here, including INDEX over a typed value: COUNT(INDEX(TRUE,1)) is 0 while COUNT(TRUE) is 1. That INDEX-as-reference rule is a Workbook Forge profile.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-count",
+        "ms-count-criteria"
+      ]
+    },
+    "COUNTA": {
+      "arguments": [
+        {
+          "name": "value1",
+          "kind": "scalar-reference-or-range",
+          "required": true
+        },
+        {
+          "name": "value_n",
+          "kind": "scalar-reference-or-range",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Counts non-empty values among its arguments.",
+        "documented_behavior": "Microsoft documents COUNTA(value1, [value2], ...) with up to 255 arguments and counts every non-empty cell, including text, logical values, and error values. Microsoft's COUNT and COUNTA examples over a range holding a date, two numbers, TRUE and #DIV/0! count as 5 for COUNTA.",
+        "value_profile": "Typed values that are not blank count, including numbers, text, logical values, and error values. Empty cells in a reference are not counted; empty text (\"\") is counted, as Microsoft documents. An error argument, whether typed, read from a cell, or computed, is counted: COUNTA(1/0,SQRT(-1),1) is 3.",
+        "error_profile": "COUNTA does not return an error found in its arguments; it counts those error values instead.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-counta",
+        "ms-count-criteria"
+      ]
+    },
+    "DATEDIF": {
+      "arguments": [
+        {
+          "name": "start_date",
+          "kind": "date-serial-or-unambiguous-date-text",
+          "required": true
+        },
+        {
+          "name": "end_date",
+          "kind": "date-serial-or-unambiguous-date-text",
+          "required": true
+        },
+        {
+          "name": "unit",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the count of complete years, months, or days between two dates for a requested unit.",
+        "documented_behavior": "Microsoft documents DATEDIF(start_date, end_date, unit) with units Y, M, D, MD, YM, and YD; #NUM! when the start date is after the end date; and that MD can give a negative, zero, or inaccurate result.",
+        "date_profile": "Dates may be serials (the time fraction is dropped) or the unambiguous date text forms accepted by DATEVALUE. The 1900 date system is assumed, including serial 60 as the fictitious 1900-02-29. Serials outside 0 through 2958465 return #NUM!. See docs/date-text-functions.md.",
+        "unit_profile": "Units are Y, M, D, MD, YM, YD in any case; anything else is #NUM!. Y and M count complete years and months; D is the day difference of whole-day serials; YM is months left after whole years; YD is days from the most recent anniversary of the start date (built with DATE, so a 29 February start rolls to 1 March in a common year).",
+        "md_profile": "When the end's day is before the start's day, Workbook Forge counts from DATE(end year, end month − 1, start day) and lets DATE roll an impossible day forward. That roll can make the count negative: DATEDIF(DATE(2015,1,31),DATE(2015,3,1),\"MD\") is -2. This MD/YD anchoring is a Workbook Forge profile, not an Excel observation.",
+        "argument_profile": "Errors and ranges are checked in argument order first; a range or array argument returns #VALUE! as a local scalar boundary.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-datedif",
+        "ms-date-function",
+        "ms-date-systems",
+        "ms-1900-leap-compatibility"
+      ]
+    },
+    "DATEVALUE": {
+      "arguments": [
+        {
+          "name": "date_text",
+          "kind": "unambiguous-date-text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "date-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Converts unambiguous date text to a 1900-system whole-day serial.",
+        "documented_behavior": "Microsoft documents DATEVALUE(date_text) as returning the serial number of a date represented as text. Locale-dependent forms are outside Workbook Forge's accepted set.",
+        "accepted_forms": "Only unambiguous forms: ISO year-month-day; month/day/year when the day is above 12 or equals the month; day month-name year; month-name day year. English month names (full, three-letter, or Sept), years 1900–9999, optional trailing time. Leading/trailing spaces and tabs are trimmed. See docs/date-text-functions.md.",
+        "refusal_profile": "Two-digit years, missing years, day/month dates with two readings, impossible dates, years before 1900, unknown month names, non-text arguments, empty text, and text over 255 characters return #VALUE! rather than being guessed. These refusals are Workbook Forge profiles.",
+        "result_profile": "Returns the whole-day serial and ignores a time part; time-only text is #VALUE!. Serial 60 remains the fictitious 1900-02-29.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-datevalue",
+        "ms-date-systems",
+        "ms-1900-leap-compatibility"
+      ]
+    },
+    "ISBLANK": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value refers to an empty cell.",
+        "documented_behavior": "Microsoft's IS functions page documents ISBLANK(value) as TRUE if value refers to an empty cell.",
+        "blank_profile": "TRUE only for an empty cell/reference blank. Empty text \"\" is not blank. IFERROR returns empty text for an empty selected cell, so ISBLANK(IFERROR(A1,1)) with A1 empty is FALSE, while IFNA keeps an empty reference and ISBLANK(IFNA(A1,1)) is TRUE. Those IFERROR/IFNA interactions are Workbook Forge profiles recorded in docs/behavior-profiles.md and have not been checked in Excel.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
+    "ISLOGICAL": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is a logical TRUE or FALSE.",
+        "documented_behavior": "Microsoft's IS functions page documents ISLOGICAL(value) as TRUE if value is a logical value.",
+        "type_profile": "TRUE only for Boolean values. Numbers, text, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
+    "ISNUMBER": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is a number.",
+        "documented_behavior": "Microsoft's IS functions page documents ISNUMBER(value) as TRUE if value is a number.",
+        "type_profile": "TRUE only for numeric values, including date/time serials. Numeric text, logical values, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
+    "ISTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "formula-value",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is text.",
+        "documented_behavior": "Microsoft's IS functions page documents ISTEXT(value) as TRUE if value is text.",
+        "type_profile": "TRUE only for text values, including empty text. Numbers, logical values, blanks, and errors return FALSE rather than propagating the error.",
+        "engine_limits": [
+          "Scalar arguments only; array predicates are unsupported and return #VALUE! as a local scalar boundary. That array refusal is a Workbook Forge profile."
+        ],
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-is-functions"
+      ]
+    },
+    "MAX": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "number_n",
+          "kind": "number-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the largest number among its arguments.",
+        "documented_behavior": "Microsoft documents MAX(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MAX returns 0.",
+        "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+        "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+        "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-max"
+      ]
+    },
+    "MIN": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "number_n",
+          "kind": "number-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the smallest number among its arguments.",
+        "documented_behavior": "Microsoft documents MIN(number1, [number2], ...) with up to 255 arguments; empty cells, logical values, and text in a reference are ignored while numbers are considered; if the arguments contain no numbers, MIN returns 0.",
+        "value_profile": "Inside a cell reference, range, or computed array only numbers count; text, logical values, and empty cells are ignored. Directly typed non-numbers are also ignored in this evaluator. Microsoft's MIN/MAX pages say logical values and text representations of numbers typed directly into the list of arguments are counted. Workbook Forge instead ignores every non-number value, typed or referenced, so MIN(TRUE,5) and MAX(\"7\",5) are 5. That departure is a known older gap recorded in docs/behavior-profiles.md and has not been checked in Excel.",
+        "error_profile": "An error value anywhere in the arguments, including inside a reference or array, is returned; the first one in argument order wins. Returning referenced errors is an unverified Workbook Forge profile.",
+        "empty_profile": "With no counted numbers the result is 0, as Microsoft documents.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-min"
+      ]
+    },
+    "NOT": {
+      "arguments": [
+        {
+          "name": "logical",
+          "kind": "logical",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Reverses the logical value of its argument.",
+        "documented_behavior": "Microsoft documents NOT(logical) and examples such as NOT(TRUE)=FALSE and NOT(FALSE)=TRUE.",
+        "coercion_profile": "Workbook Forge applies its shared scalar logical coercer for this one-value argument: blank and empty text are FALSE, nonzero numbers are TRUE, and nonempty non-logical text returns #VALUE!. Range or array arguments return #VALUE! as a local scalar boundary. Range rejection takes precedence, then the first error value, then coercion. Microsoft does not specify these mixed-error rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-not",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "NOW": {
+      "arguments": [],
+      "returns": {
+        "kind": "date-time-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the current date and time as a 1900-system serial with a time fraction.",
+        "documented_behavior": "Microsoft documents NOW() with no arguments as returning the current date and time; the value changes when the workbook recalculates.",
+        "pass_context_profile": "NOW() = 25569 + (now_ms + utc_offset_minutes·60000) / 86400000. A result outside serial 0 through 9999-12-31 is #NUM!. The 1904 date system remains refused at intake. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-now",
+        "ms-date-systems"
+      ]
+    },
+    "OR": {
+      "arguments": [
+        {
+          "name": "logical1",
+          "kind": "logical-value-array-or-reference",
+          "required": true
+        },
+        {
+          "name": "logical_n",
+          "kind": "logical-value-array-or-reference",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "logical",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when any logical argument is TRUE.",
+        "documented_behavior": "Microsoft documents OR(logical1, [logical2], ...) with up to 255 conditions that can be logical values, arrays, or references; the result is TRUE when at least one argument is TRUE; text and empty cells in a reference are ignored; a range with no logical values returns #VALUE!.",
+        "reference_profile": "A single-cell reference is a reference, so text or an empty cell reached through it is ignored for AND and OR in this evaluator, matching the XOR reference profile. INDEX results are still read as references here, including INDEX over a typed value: AND(INDEX(\"x\",1),TRUE) is TRUE while AND(\"x\",TRUE) is #VALUE!. These reference rules are Workbook Forge profiles and have not been checked in Excel.",
+        "coercion_profile": "Numbers are read as logical values, nonzero as TRUE. Text typed directly as an argument returns #VALUE!, except empty text, which is FALSE. Arguments are evaluated in order and the first error value met is returned. An argument count outside the documented syntax and an explicitly empty argument return #VALUE!. Microsoft does not specify these mixed rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-or",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "RAND": {
+      "arguments": [],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a uniformly distributed random number greater than or equal to 0 and less than 1.",
+        "documented_behavior": "Microsoft documents RAND() with no arguments as returning a new random real number whenever the worksheet recalculates.",
+        "pass_context_profile": "RAND() is the call's first deterministic draw from the pass context seed (docs/volatile-functions.md). It is not Excel's PRNG. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The seeded stream is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-rand"
+      ]
+    },
+    "RANDARRAY": {
+      "arguments": [
+        {
+          "name": "rows",
+          "kind": "positive-dimension",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "columns",
+          "kind": "positive-dimension",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "min",
+          "kind": "number",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "max",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "whole_number",
+          "kind": "logical",
+          "required": false,
+          "default": false
+        }
+      ],
+      "returns": {
+        "kind": "random-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns an array of random numbers with optional dimensions and bounds.",
+        "documented_behavior": "Microsoft documents RANDARRAY([rows],[columns],[min],[max],[whole_number]) with defaults that produce a 1×1 random real in [0,1); the final dynamic-array result spills into the worksheet grid.",
+        "dimension_profile": "Defaults are rows=1, columns=1, min=0, max=1, whole_number=FALSE. Dimensions truncate toward zero and must be positive (#NUM! otherwise, the SEQUENCE profile), within the 100,000-cell array cap. Microsoft does not specify all of these coercions and error codes; they are Workbook Forge profiles.",
+        "bound_profile": "min > max is #VALUE!, and so is a fractional bound with whole_number TRUE. Whole numbers are min + floor(u·(max − min + 1)); others are min + u·(max − min). These error codes and formulas are Workbook Forge profiles and have not been spot-checked in Excel.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG. Draws fill the array in row-major order using successive draw indices.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. Spill placement is explicitly out of the implemented subset."
+      },
+      "source_refs": [
+        "ms-randarray",
+        "ms-sequence",
+        "ms-dynamic-array-spill"
+      ]
+    },
+    "RANDBETWEEN": {
+      "arguments": [
+        {
+          "name": "bottom",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "top",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a random integer between bottom and top, inclusive.",
+        "documented_behavior": "Microsoft documents RANDBETWEEN(bottom, top) as returning an integer between the bounds; if bottom is greater than top, RANDBETWEEN returns #NUM!.",
+        "bound_profile": "Workbook Forge rounds bottom up and top down to integers, then returns bottom + floor(u·(top − bottom + 1)). No integer between the rounded bounds is #NUM!; non-numeric text is #VALUE!; errors propagate. The rounding of the bounds and the exact error codes are Workbook Forge profiles from Microsoft's documentation and have not been spot-checked in Excel.",
+        "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-randbetween"
+      ]
+    },
+    "TIMEVALUE": {
+      "arguments": [
+        {
+          "name": "time_text",
+          "kind": "unambiguous-time-text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "time-fraction",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Converts unambiguous time text to a fraction of a day.",
+        "documented_behavior": "Microsoft documents TIMEVALUE(time_text) as returning the decimal number of the time represented by a text string. Locale-dependent forms are outside Workbook Forge's accepted set.",
+        "accepted_forms": "H:MM, H:MM:SS, H:MM:SS.fff, or an hour with AM/PM; an optional preceding unambiguous date is ignored. Hours are 0–23 (1–12 with AM/PM); minutes and seconds are two digits, 0–59. See docs/date-text-functions.md.",
+        "refusal_profile": "Forms that depend on regional settings, empty text, non-text arguments, and text over 255 characters return #VALUE! rather than being guessed. Date-only text returns 0. These rules are Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-timevalue"
+      ]
+    },
+    "TODAY": {
+      "arguments": [],
+      "returns": {
+        "kind": "date-serial",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the current date as a 1900-system whole-day serial.",
+        "documented_behavior": "Microsoft documents TODAY() with no arguments as returning the current date; the value changes when the workbook recalculates.",
+        "pass_context_profile": "TODAY() = 25569 + floor((now_ms + utc_offset_minutes·60000) / 86400000), computed on integers so the last millisecond before local midnight stays on its own day. A result outside serial 0 through 9999-12-31 is #NUM!. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
+      },
+      "source_refs": [
+        "ms-today",
+        "ms-date-systems"
+      ]
+    },
+    "TYPE": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number that identifies the type of value.",
+        "documented_behavior": "Microsoft's TYPE table returns 1 for a number, 2 for text, 4 for a logical value, 16 for an error value, 64 for an array and 128 for compound data. The examples TYPE of text \"Smith\" = 2, TYPE(\"Mr. \"&A2) = 2, TYPE(2+A2) when that sum is #VALUE! = 16, and TYPE({1,2;3,4}) = 64.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_inspection": "TYPE does not propagate an error argument; it returns 16. That matches Microsoft's table and the TYPE(2+A2) example.",
+        "array_behavior": "TYPE of an array constant returns 64, as Microsoft documents. A worksheet range argument remains outside this evaluator slice and returns #VALUE! as a local scalar boundary.",
+        "blank_profile": "A blank cell returns 1 (number). Microsoft's TYPE table does not list blank; this is a Workbook Forge profile until Excel-observed.",
+        "compound_data": "Compound data (128) is not produced by this evaluator."
+      },
+      "source_refs": [
+        "ms-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "N": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a value converted to a number.",
+        "documented_behavior": "Microsoft's N table returns the number unchanged, the serial of a date, 1 for TRUE, 0 for FALSE, the error value for an error, and 0 for anything else. The examples N(7)=7, N(\"Even\")=0, N(TRUE)=1, N of 4/17/2011 = 40650, and N(\"7\")=0.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_propagation": "An error argument is returned unchanged, as Microsoft documents.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result.",
+        "blank_behavior": "A blank cell is \"anything else\" and returns 0."
+      },
+      "source_refs": [
+        "ms-n",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "T": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the text referred to by value, or empty text when value is not text.",
+        "documented_behavior": "Microsoft: if value is or refers to text, T returns value; otherwise T returns empty text. The examples T(\"Rainfall\")=\"Rainfall\", T(19)=\"\" and T(TRUE)=\"\".",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_profile": "An error argument is propagated rather than converted to empty text. Microsoft's remark lists only the text vs non-text split and does not name error arguments; propagating the error is a Workbook Forge profile until Excel-observed.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-t",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ERROR.TYPE": {
+      "arguments": [
+        {
+          "name": "error_val",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the identifying number of an Excel error value, or #N/A when the argument is not an error.",
+        "documented_behavior": "Microsoft's ERROR.TYPE table returns 1 for #NULL!, 2 for #DIV/0!, 3 for #VALUE!, 4 for #REF!, 5 for #NAME?, 6 for #NUM!, 7 for #N/A, 8 for #GETTING_DATA, and #N/A for anything else. The example ERROR.TYPE(#NULL!)=1.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "unsupported_codes": "#GETTING_DATA is not produced by this evaluator. #CALC! and #SPILL! are not on Microsoft's table, so they follow the documented \"anything else\" row and return #N/A.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-error-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ISNONTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is not text.",
+        "documented_behavior": "Microsoft's IS functions page: ISNONTEXT returns TRUE if value refers to any item that is not text, and notes that a blank cell returns TRUE. Arguments are not coerced: numeric text stays text.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other. ISNONTEXT is the complement of ISTEXT for scalar values this evaluator produces.",
+        "error_inspection": "An error argument returns TRUE (it is not text) and is not propagated, matching the other IS* predicates.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-isnontext",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITAND": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise AND of two numbers.",
+        "documented_behavior": "Microsoft: both arguments must be >= 0 and at most (2^48)-1; a non-integer or out-of-range argument returns #NUM!; a non-numeric argument returns #VALUE!. Examples BITAND(1,5)=1 and BITAND(13,25)=9.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, as Microsoft documents for BITAND. This differs from BASE, which truncates."
+      },
+      "source_refs": [
+        "ms-bitand",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITOR": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise OR of two numbers.",
+        "documented_behavior": "Microsoft: both arguments must be >= 0 and at most (2^48)-1; out-of-range returns #NUM!; non-numeric returns #VALUE!. Example BITOR(23,10)=31.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, matching the BITAND page's non-integer rule applied consistently to the bitwise family."
+      },
+      "source_refs": [
+        "ms-bitor",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITXOR": {
+      "arguments": [
+        {
+          "name": "number1",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number2",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a bitwise XOR of two numbers.",
+        "documented_behavior": "Same argument bounds as BITAND/BITOR: >= 0 and at most (2^48)-1. Shared fixture BITXOR(5,3)=6 is independent binary arithmetic (101 xor 011 = 110).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "integer_rule": "A fractional argument returns #NUM!, matching the bitwise family."
+      },
+      "source_refs": [
+        "ms-bitxor",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITLSHIFT": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "shift_amount",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number shifted left by shift_amount bits.",
+        "documented_behavior": "Microsoft: number >= 0 and at most (2^48)-1; |shift_amount| at most 53; a negative shift_amount shifts right. Example BITLSHIFT(4,2)=16.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "result_bound": "A left shift whose result would exceed (2^48)-1 returns #NUM!. Microsoft constrains the input number to that bound; applying the same bound to the result is a Workbook Forge profile until Excel-observed."
+      },
+      "source_refs": [
+        "ms-bitlshift",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BITRSHIFT": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "shift_amount",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number shifted right by shift_amount bits.",
+        "documented_behavior": "Same bounds as BITLSHIFT. A negative shift_amount shifts left. Shared fixture BITRSHIFT(13,2)=3 is independent binary arithmetic (1101 >> 2 = 11).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "result_bound": "A leftward reverse shift whose result would exceed (2^48)-1 returns #NUM!, matching the BITLSHIFT result-bound profile."
+      },
+      "source_refs": [
+        "ms-bitrshift",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "BASE": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "radix",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "min_length",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts a number into text in the given radix (base).",
+        "documented_behavior": "Microsoft: number >= 0 and < 2^53; radix from 2 to 36; optional min_length from 0 to 255 pads with leading zeros. Non-integers are truncated. Examples BASE(7,2)=\"111\", BASE(100,16)=\"64\", BASE(15,2,10)=\"0000001111\". Digits above 9 use A-Z.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other."
+      },
+      "source_refs": [
+        "ms-base",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "DECIMAL": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "radix",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts text in a given radix into a decimal number.",
+        "documented_behavior": "Microsoft: text length at most 255; radix from 2 to 36; case-insensitive letters. Examples DECIMAL(\"FF\",16)=255, DECIMAL(111,2)=7, DECIMAL(\"zap\",36)=45745. A result that would be >= 2^53 returns #NUM!.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "numeric_text": "A whole number typed as the text argument is accepted as its decimal spelling, matching Microsoft's DECIMAL(111,2) example."
+      },
+      "source_refs": [
+        "ms-decimal",
         "ms-ooxml-formula-evaluation"
       ]
     }

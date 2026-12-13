@@ -10,6 +10,20 @@ still declare that base. Re-base a spec when it is next edited. This index
 was corrected on 2026-11-07 against `main` `c506165`; the 2026-11-06 recheck
 was against `580aacd`.
 
+## Shipped on `main` vs still proposed
+
+Proposals below are not accepted contracts. Several companions they name already
+ship on `main`; use this table so a proposal is not mistaken for unfinished
+work that has already landed.
+
+| Capability | On `main` today | Still proposed |
+| --- | --- | --- |
+| Calculation session over the owner model | `CalculationSession` in Python and Rust; session report `schemas/calculation-report.v2.schema.json`; fixture `fixtures/session-input-change.v1.json` (spec 09 step 1; contract section at the end of [05](05-canonical-calculation-session.md)) | Spec 09 steps 2+ (typed bindings, version bump, later companions) |
+| Shape conversion edges | `python/workbook_forge/convert.py` and `rust/src/convert.rs`; shared cases in `fixtures/shape-conversion-cases.v1.json` (spec 09 step 0 / PR #119) | Growing the owner model fields and moving `schema_version` / `model_version` (needs James) |
+| Preservation envelope (in-memory) | `python/workbook_forge/envelope.py` and `rust/src/envelope.rs` assemble `PreservationEnvelope` on import (spec 10 Design 1) | Full invalidation, text-layout and writeback rules in [10](10-preservation-envelope.md) / [13](13-export-and-writeback.md) |
+| Typed bindings on `workbook-forge calculate --bindings` | Refused today (`unknown_field` for `kind` and related input fields); README documents the refusal | [06](06-typed-bindings-model-v2.md) at spec 09 steps 2 and 6 |
+| Spill / result-range placement | Bounded `ArrayValue` results exist; worksheet spill projection is unsupported | [14](14-result-range-contract.md) (spill field takes the version after v2) |
+
 Recommended order:
 
 | # | Spec | One line | Needs Excel Mac | James decision |
