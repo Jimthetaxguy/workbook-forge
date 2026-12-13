@@ -26,6 +26,7 @@ pub const MAX_RESULT_CELLS: usize = 100_000;
 pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ABS",
     "ACOS",
+    "ADDRESS",
     "AMORDEGRC",
     "AMORLINC",
     "AND",
@@ -47,6 +48,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "CHAR",
     "CHOOSE",
     "CODE",
+    "COLUMN",
     "COLUMNS",
     "COMBIN",
     "COMBINA",
@@ -166,6 +168,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ROUND",
     "ROUNDDOWN",
     "ROUNDUP",
+    "ROW",
     "ROWS",
     "SEARCH",
     "SECOND",

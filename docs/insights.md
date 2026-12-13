@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 192 implemented / 329 catalog-only of
-521 inventory functions; 2,979 shared fixture cases; 192 semantic specs; every
+**Scope snapshot (from the appendix).** 195 implemented / 326 catalog-only of
+521 inventory functions; 3,004 shared fixture cases; 195 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -146,7 +146,7 @@ Database 12, Logical 8, Cube 7, …
 | Rank | Batch | Why | Effort | PR slice |
 | ---: | --- | --- | --- | --- |
 | 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | One dual-engine PR + Microsoft-example fixtures + semantic specs. |
-| 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks; Formula Lab and source compiler hit them often as unsupported. | `M` | `ROW`/`COLUMN` first (reference and omitted-arg forms); `ADDRESS` second. |
+| 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks; Formula Lab and source compiler hit them often as unsupported. | `M` | `ROW`/`COLUMN`/`ADDRESS` landed (reference and omitted-arg forms); `AREAS` remains. |
 | 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Start with `CLEAN`/`UNICHAR`/`UNICODE`/`T`; isolate `TEXT` formats in a follow-up. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK` (if inventoried), `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | One shaping primitive per PR; shared shape fixtures; still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. |
