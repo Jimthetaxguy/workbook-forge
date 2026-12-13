@@ -67,7 +67,7 @@ def build(binary: Path) -> dict:
         if name in {"NOW", "TODAY", "RAND", "RANDBETWEEN", "RANDARRAY"}:
             # Calculated from the pass context. Not Excel's clock or generator.
             runtime_contract = "pass_context_profile"
-        elif entry["category"] in {"Add-in and Automation", "Cube", "Web"} or name in {"RTD", "INDIRECT", "OFFSET"}:
+        elif entry["category"] in {"Add-in and Automation", "Cube", "Web"} or name in {"RTD", "INDIRECT"}:
             runtime_contract = "explicit_provider_binding_planned"
         else:
             runtime_contract = "deterministic_excel_semantics_target"

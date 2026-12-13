@@ -28,6 +28,9 @@ of what it refers to, as if that text stood there in parentheses. So:
 
 - a cell that uses a name depends on every cell the name refers to, through any
   chain of names, and editing one of those cells recalculates the cell;
+- `OFFSET` with a written cell or range and numeric literal rows, cols,
+  height and width also depends on the computed range (`OFFSET(Inputs!$A$1,1,0)`
+  depends on `Inputs!A2`);
 - functions inside a name count as the cell's functions (an unsupported
   function inside a name refuses the cell, a volatile one makes it volatile);
 - the stored formula text never changes, and export writes the formula as it
@@ -61,7 +64,8 @@ of what it refers to, as if that text stood there in parentheses. So:
 | a cycle (`A` -> `B` -> `A`, or a name naming itself) | `name_cycle`: `defined names form a cycle: A -> B -> A` |
 | a hidden name, or a built-in `_xlnm.` name (`Print_Area`, `_FilterDatabase`, `Print_Titles`) | `unsupported_formula`: `defined name X is hidden or built-in and is not calculated` |
 | another workbook (`[1]Rates!$B$2`, `'[1]My Sheet'!$A$1`) or a structured reference (any `[` outside a string) | `unsupported_formula`: `defined name X refers to another workbook or a table, which is not calculated` |
-| `OFFSET` or `INDIRECT` (dynamic names) | `unsupported_formula`: `unsupported function OFFSET` |
+| `OFFSET` (dynamic names) | calculated: `OFFSET(Inputs!$A$1,1,0)` is the cell one row below `Inputs!$A$1` |
+| `INDIRECT` (dynamic names) | `unsupported_formula`: `unsupported function INDIRECT` |
 | a relative reference (`Inputs!A1`, `Inputs!$A1`) | `unsupported_formula`: `defined name X uses a relative reference, which is not calculated` |
 | a cell without a sheet (`$A$1`) | `unsupported_formula`: `defined name X refers to a cell without a sheet, which is not calculated` |
 | a 3D span (`Jan:Mar!$B$2`) | `unsupported_formula`, the shared 3D message |

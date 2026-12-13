@@ -30,6 +30,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "AMORDEGRC",
     "AMORLINC",
     "AND",
+    "AREAS",
     "ASIN",
     "ATAN",
     "ATAN2",
@@ -144,6 +145,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "NPER",
     "NPV",
     "ODD",
+    "OFFSET",
     "OR",
     "PERMUT",
     "PERMUTATIONA",
@@ -913,6 +915,92 @@ fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
         }
     })
 }
+fn static_trunc_int(expr: &Expr) -> Option<i64> {
+    match expr {
+        Expr::Number(value, _) if value.is_finite() => Some(*value as i64),
+        Expr::Unary('-', inner) => Some(-static_trunc_int(inner)?),
+        Expr::Unary('+', inner) => static_trunc_int(inner),
+        _ => None,
+    }
+}
+
+fn offset_static_target(args: &[Expr]) -> Option<FormulaReference> {
+    if !(3..=5).contains(&args.len()) {
+        return None;
+    }
+    let (sheet, row, column, mut height, mut width) = match &args[0] {
+        Expr::Ref(sheet, address) => {
+            let (c, r) = crate::decode_ref(address).ok()?;
+            (sheet.clone(), r as i64, c as i64, 1_i64, 1_i64)
+        }
+        Expr::Range(sheet, start, end) => {
+            let (c1, r1) = crate::decode_ref(start).ok()?;
+            let (c2, r2) = crate::decode_ref(end).ok()?;
+            (
+                sheet.clone(),
+                r1.min(r2) as i64,
+                c1.min(c2) as i64,
+                r1.abs_diff(r2) as i64 + 1,
+                c1.abs_diff(c2) as i64 + 1,
+            )
+        }
+        _ => return None,
+    };
+    if matches!(args[1], Expr::Missing) || matches!(args[2], Expr::Missing) {
+        return None;
+    }
+    let rows = static_trunc_int(&args[1])?;
+    let cols = static_trunc_int(&args[2])?;
+    if let Some(argument) = args.get(3)
+        && !matches!(argument, Expr::Missing)
+    {
+        let size = static_trunc_int(argument)?;
+        if size < 1 {
+            return None;
+        }
+        height = size;
+    }
+    if let Some(argument) = args.get(4)
+        && !matches!(argument, Expr::Missing)
+    {
+        let size = static_trunc_int(argument)?;
+        if size < 1 {
+            return None;
+        }
+        width = size;
+    }
+    let start_row = row + rows;
+    let start_column = column + cols;
+    let end_row = start_row.saturating_add(height).saturating_sub(1);
+    let end_column = start_column.saturating_add(width).saturating_sub(1);
+    if !(1..=1_048_576).contains(&start_row)
+        || !(1..=16_384).contains(&start_column)
+        || end_row > 1_048_576
+        || end_column > 16_384
+    {
+        return None;
+    }
+    let sheet = if sheet.is_empty() { None } else { Some(sheet) };
+    let start = CellReference::parse(
+        sheet.clone(),
+        &crate::encode_ref(start_column as usize, start_row as usize),
+    )
+    .ok()?;
+    if height == 1 && width == 1 {
+        Some(FormulaReference { start, end: None })
+    } else {
+        let end = CellReference::parse(
+            sheet,
+            &crate::encode_ref(end_column as usize, end_row as usize),
+        )
+        .ok()?;
+        Some(FormulaReference {
+            start,
+            end: Some(end),
+        })
+    }
+}
+
 fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
     let mut pending = vec![expr];
     let mut result = Vec::new();
@@ -952,7 +1040,14 @@ fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
                 pending.push(right);
                 pending.push(left);
             }
-            Expr::Call(_, args) => pending.extend(args.iter().rev()),
+            Expr::Call(name, args) => {
+                if crate::canonical_function_name(name) == "OFFSET" {
+                    if let Some(target) = offset_static_target(args) {
+                        result.push(target);
+                    }
+                }
+                pending.extend(args.iter().rev());
+            }
             _ => {}
         }
     }

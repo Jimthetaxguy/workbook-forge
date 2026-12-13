@@ -990,6 +990,124 @@ pub(super) fn address_call(args: &[Expr], env: &Environment<'_>) -> Result<Value
     Ok(Value::Text(address))
 }
 
+/// AREAS: how many contiguous blocks a reference names.
+///
+/// A cell or range written in the formula is one area and is not read. Union
+/// references are not parsed. A successful INDEX or OFFSET result counts as
+/// one area. A typed value or computed array is `#VALUE!`.
+#[inline(never)]
+pub(super) fn areas_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("AREAS", args, 1, 1)?;
+    match &args[0] {
+        Expr::Ref(_, _) | Expr::Range(_, _, _) => Ok(Value::Number(1.0)),
+        expression => match eval(expression, env) {
+            Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Number(1.0)),
+            Ok(CalcValue::Array(_)) => Err(FormulaError::Value),
+            Ok(CalcValue::Scalar(Value::Error(error))) => Err(error),
+            Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
+            Ok(CalcValue::Scalar(_)) => Err(FormulaError::Value),
+            Err(error) => Err(error),
+        },
+    }
+}
+
+fn trunc_grid_offset(value: f64) -> Result<i64, FormulaError> {
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let truncated = value.trunc();
+    if !(i64::MIN as f64..=i64::MAX as f64).contains(&truncated) {
+        return Err(FormulaError::Ref);
+    }
+    Ok(truncated as i64)
+}
+
+fn trunc_positive_size(value: f64) -> Result<i64, FormulaError> {
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let truncated = value.trunc();
+    if truncated < 1.0 {
+        return Err(FormulaError::Value);
+    }
+    if truncated > i64::MAX as f64 {
+        return Err(FormulaError::Ref);
+    }
+    Ok(truncated as i64)
+}
+
+/// OFFSET: a reference shifted by rows and columns.
+///
+/// The first argument must be a cell or range written in the formula. Height
+/// and width omitted keep the reference size; after truncating toward zero
+/// they must be at least 1. A result that leaves Excel's grid is `#REF!`. A
+/// one-cell result is a selected cell; several cells are a range.
+#[inline(never)]
+pub(super) fn offset_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+    arity("OFFSET", args, 3, 5)?;
+    let (sheet, origin_row, origin_column, mut height, mut width) = match &args[0] {
+        Expr::Ref(sheet, address) => {
+            let (column, row) = decode_ref(address)?;
+            (sheet.as_str(), row as i64, column as i64, 1_i64, 1_i64)
+        }
+        Expr::Range(sheet, start, end) => {
+            let (c1, r1) = decode_ref(start)?;
+            let (c2, r2) = decode_ref(end)?;
+            let row = r1.min(r2) as i64;
+            let column = c1.min(c2) as i64;
+            (
+                sheet.as_str(),
+                row,
+                column,
+                r1.abs_diff(r2) as i64 + 1,
+                c1.abs_diff(c2) as i64 + 1,
+            )
+        }
+        other => {
+            eval(other, env)?;
+            return Err(FormulaError::Value);
+        }
+    };
+    if matches!(args[1], Expr::Missing) || matches!(args[2], Expr::Missing) {
+        return Err(FormulaError::Value);
+    }
+    let rows = trunc_grid_offset(number_argument(&args[1], env)?)?;
+    let cols = trunc_grid_offset(number_argument(&args[2], env)?)?;
+    if let Some(argument) = args.get(3)
+        && !matches!(argument, Expr::Missing)
+    {
+        height = trunc_positive_size(number_argument(argument, env)?)?;
+    }
+    if let Some(argument) = args.get(4)
+        && !matches!(argument, Expr::Missing)
+    {
+        width = trunc_positive_size(number_argument(argument, env)?)?;
+    }
+    let start_row = origin_row + rows;
+    let start_column = origin_column + cols;
+    let end_row = start_row.saturating_add(height).saturating_sub(1);
+    let end_column = start_column.saturating_add(width).saturating_sub(1);
+    if start_row < 1
+        || start_column < 1
+        || end_row > EXCEL_MAX_ROW as i64
+        || end_column > EXCEL_MAX_COLUMN as i64
+    {
+        return Err(FormulaError::Ref);
+    }
+    let start = encode_ref(start_column as usize, start_row as usize);
+    let end = encode_ref(end_column as usize, end_row as usize);
+    let values = read_range(env, sheet, &start, &end)?;
+    if height == 1 && width == 1 {
+        let value = values
+            .into_iter()
+            .next()
+            .and_then(|row| row.into_iter().next())
+            .unwrap_or(Value::Blank);
+        return Ok(CalcValue::Scalar(value));
+    }
+    Ok(CalcValue::Range(values))
+}
+
 /// What a lookup compares: a number, text without case, or a logical value.
 /// An empty cell and an error value have no key and never match.
 #[derive(PartialEq, PartialOrd)]

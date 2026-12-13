@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "b28e6a348d6ecd3851094b697c83c1b7f8cdbf401fe646b3db11eb12610930e0",
+  "formula_fixture_sha256": "491db0a01994e94da7742948b4f8d841ef5aa3c1a03eec27009ea303def949b2",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -509,27 +509,40 @@
       "category": "Lookup and reference",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "areas-choose-range",
+        "areas-computed-array-profile",
+        "areas-computed-error-profile",
+        "areas-direct-number-profile",
+        "areas-error-cells-not-read-profile",
+        "areas-index-one-cell",
+        "areas-index-whole-column",
+        "areas-microsoft-range",
+        "areas-no-arguments-profile",
+        "areas-offset-one-area",
+        "areas-single-cell",
+        "areas-two-arguments-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -2262,6 +2275,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "areas-choose-range",
         "choose-254-values-microsoft",
         "choose-255-values-profile",
         "choose-direct-value-stays-direct-average-logical-profile",
@@ -9004,6 +9018,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "areas-index-one-cell",
+        "areas-index-whole-column",
         "average-index-one-cell-text-is-a-reference",
         "average-index-selected-reference-profile",
         "columns-index-single-cell",
@@ -9053,6 +9069,7 @@
         "index-typed-value-row-outside",
         "index-unselected-error-cell-not-read",
         "index-whole-column-skips-other-column-errors",
+        "offset-index-first-arg-profile",
         "rows-index-single-cell",
         "sum-index-one-cell-is-a-reference",
         "sum-index-selected-reference-profile",
@@ -12626,30 +12643,50 @@
       "category": "Lookup and reference",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "areas-offset-one-area",
+        "offset-blank-rows-cell-profile",
+        "offset-computed-reference-error-profile",
+        "offset-fractional-height-profile",
+        "offset-fractional-rows-profile",
+        "offset-index-first-arg-profile",
+        "offset-microsoft-off-sheet",
+        "offset-microsoft-single-cell",
+        "offset-microsoft-sum-from-c2",
+        "offset-microsoft-sum-range",
+        "offset-negative-height-profile",
+        "offset-negative-width-profile",
+        "offset-non-reference-profile",
+        "offset-off-grid-column-profile",
+        "offset-omitted-height-width",
+        "offset-rows-error-profile",
+        "offset-sum-selected-reference-profile",
+        "offset-zero-height-profile",
+        "offset-zero-width-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "explicit_provider_binding_planned"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "OR",
@@ -15359,6 +15396,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2021",
       "shared_case_ids": [
+        "areas-computed-array-profile",
         "array-add-equal-shapes-profile",
         "array-add-scalar-broadcast-profile",
         "array-concatenation-scalar-broadcast-profile",
@@ -16385,6 +16423,10 @@
         "index-one-row-reference-single-position-in-sum",
         "index-whole-column-skips-other-column-errors",
         "mid-start-and-count-computed-whole-numbers",
+        "offset-microsoft-sum-from-c2",
+        "offset-microsoft-sum-range",
+        "offset-omitted-height-width",
+        "offset-sum-selected-reference-profile",
         "quoted-sheet-qualified-range",
         "randarray-equal-whole-bounds-sum",
         "right-count-computed-whole-number",

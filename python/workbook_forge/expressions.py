@@ -19,6 +19,7 @@ from . import (
     _Node,
     _Parser,
     _canonical_function_name,
+    _offset_static_target,
 )
 
 _REFERENCE = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]*)\Z")
@@ -207,6 +208,17 @@ def expression_references(root: _Node) -> list[dict[str, Any]]:
                 "start": CellReference.parse(start, sheet).to_dict(),
                 "end": CellReference.parse(end, sheet).to_dict(),
             })
+        elif node.kind == "call":
+            target = _offset_static_target(node)
+            if target is not None:
+                start = CellReference.parse(target.start, target.sheet)
+                if target.end is None:
+                    references.append({"start": start.to_dict()})
+                else:
+                    references.append({
+                        "start": start.to_dict(),
+                        "end": CellReference.parse(target.end, target.sheet).to_dict(),
+                    })
         pending.extend(reversed(node.children))
     return references
 

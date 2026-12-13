@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import zipfile
 from xml.etree import ElementTree as ET
 
@@ -593,11 +594,15 @@ def test_open_closes_source_stream_when_file_stat_fails(monkeypatch, tmp_path):
         streams.append(stream)
         return stream
 
-    def fail_fstat(_file_descriptor):
-        raise OSError("injected stat failure")
+    class OsProxy:
+        def __getattr__(self, name: str):
+            return getattr(os, name)
+
+        def fstat(self, _file_descriptor):
+            raise OSError("injected stat failure")
 
     monkeypatch.setattr(type(source), "open", tracked_open)
-    monkeypatch.setattr("workbook_forge.workbook.os.fstat", fail_fstat)
+    monkeypatch.setattr("workbook_forge.workbook.os", OsProxy())
 
     with pytest.raises(WorkbookError, match="injected stat failure"):
         Workbook.open(source)
@@ -644,6 +649,13 @@ def test_analyze_formula_reports_ast_references_without_reading_string_text():
         ("C1", "C3", None),
     ]
     assert analysis.functions == ("SUM",)
+
+
+def test_analyze_formula_follows_offset_literal_targets():
+    analysis = analyze_formula("=OFFSET(Inputs!$A$1,1,0)")
+    assert ("$A$1", None, "Inputs") in [(ref.start, ref.end, ref.sheet) for ref in analysis.references]
+    assert ("A2", None, "Inputs") in [(ref.start, ref.end, ref.sheet) for ref in analysis.references]
+    assert analysis.functions == ("OFFSET",)
 
 
 def test_analyze_formula_handles_long_flat_operator_chains_iteratively():

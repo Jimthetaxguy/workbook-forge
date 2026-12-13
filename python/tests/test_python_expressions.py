@@ -134,3 +134,18 @@ def test_cell_shaped_sheet_and_function_names_use_their_syntactic_context():
     assert copy_formula("=S1!A1", 1, 1) == "='S1'!B2"
     assert analyze_formula("=LOG10(100)")["functions"] == ["LOG10"]
     assert evaluate(copy_formula("=S1!A1"), {"S1!A1": 3}) == 3
+
+
+def test_offset_with_literal_offsets_includes_the_computed_range():
+    analysis = analyze_formula("=SUM(OFFSET(A1,1,0))")
+    starts = {(item["start"]["row"], item["start"]["column"]) for item in analysis["references"]}
+    assert starts == {(1, 1), (2, 1)}
+    ranged = analyze_formula("=OFFSET(A1:B2,1,0)")
+    ends = [item for item in ranged["references"] if item.get("end")]
+    assert any(
+        item["start"]["row"] == 2
+        and item["start"]["column"] == 1
+        and item["end"]["row"] == 3
+        and item["end"]["column"] == 2
+        for item in ends
+    )

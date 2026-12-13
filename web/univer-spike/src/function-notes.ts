@@ -213,12 +213,14 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   XLOOKUP: { args: 'lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]', summary: 'Finds a value in one range and returns the matching item from another.', limit: EXACT_ONLY },
   XMATCH: { args: 'lookup_value, lookup_array, [match_mode], [search_mode]', summary: 'The position of a value in a row or column.', limit: EXACT_ONLY },
 
+  AREAS: { args: 'reference', summary: 'How many blocks of cells a reference names.', limit: 'Union references are not parsed, so a comma-separated list of areas cannot be entered.' },
   CHOOSE: { args: 'index_num, value1, [value2], ...', summary: 'Picks one of its values by position.', limit: 'The position must be a single value, not a range.' },
   ADDRESS: { args: 'row_num, column_num, [abs_num], [a1], [sheet_text]', summary: 'A cell address as text from row and column numbers.' },
   COLUMN: { args: '[reference]', summary: 'The column number of a reference, or of the formula cell when omitted.' },
   COLUMNS: { args: 'array', summary: 'How many columns a range has.' },
   ROW: { args: '[reference]', summary: 'The row number of a reference, or of the formula cell when omitted.' },
   HLOOKUP: { args: 'lookup_value, table_array, row_index_num, [range_lookup]', summary: 'Finds a value in the top row of a table and returns the value below it.' },
+  OFFSET: { args: 'reference, rows, cols, [height], [width]', summary: 'A range a number of rows and columns away from a starting cell or range.', limit: 'The starting reference must be written in the formula; INDEX and CHOOSE results are not accepted.' },
   ROWS: { args: 'array', summary: 'How many rows a range has.' },
   // Information
   'ERROR.TYPE': { args: 'error_val', summary: 'The number that identifies an error value, or #N/A when there is no error.' },
