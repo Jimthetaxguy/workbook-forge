@@ -665,6 +665,27 @@ test('text columns: a cell typed where none existed inherits its Text (@) row or
 // The default URL is the user view: plain labels, no engine names, no raw
 // revision, no mode selector. `?dev=1` (or any non-default `?mode=`) adds the
 // Developer panel with those controls.
+test('status: Opening workbook… until the sample is ready', async ({ page }) => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  expect(html, 'the markup shows Opening workbook… before script runs').toMatch(
+    /id="calc-state"[^>]*data-state="busy"[^>]*>Opening workbook…/,
+  );
+  expect(html).toContain('aria-busy="true"');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const calc = page.locator('#calc-state');
+  const opening = (await calc.textContent()) === 'Opening workbook…';
+  if (opening) {
+    await expect(calc).toHaveAttribute('data-state', 'busy');
+    await expect(page.locator('#status')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#status')).not.toHaveAttribute('data-ready');
+  }
+  await page.evaluate(() => (window as any).__spike.then(() => undefined));
+  await expect(page.locator('#status')).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 0');
+  await expect(page.locator('#status')).toHaveAttribute('data-ready', '');
+  await expect(page.locator('#status')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#calc-state')).toHaveAttribute('data-state', 'ready');
+});
+
 test('toolbar: the default view hides developer controls and ?dev=1 shows them', async ({ page }) => {
   const userView = async () => {
     const bar = (await page.locator('#bar').innerText()) + '\n' + (await page.locator('#privacy').innerText());
@@ -689,9 +710,21 @@ test('toolbar: the default view hides developer controls and ?dev=1 shows them',
   expect(plain.bar).not.toMatch(/\br\d+\b/);
   expect(plain.bar).not.toContain('not-execute');
   expect(plain.title).toBe('univer-spike-chain.xlsx · Workbook Forge');
-  for (const label of ['Workbook Forge', 'New workbook', 'Download .xlsx', 'Undo', 'Redo', 'Your workbook stays on this device. Use Download to save a copy.']) {
+  for (const label of ['Workbook Forge', 'New workbook', 'Open .xlsx', 'Download .xlsx', 'Undo', 'Redo', 'Your workbook stays on this device. Use Download to save a copy.']) {
     expect(plain.bar).toContain(label);
   }
+  expect(plain.bar).not.toContain('Open .xlsx…');
+  await expect(page.locator('#undo')).toHaveAttribute('title', 'Undo (Ctrl+Z or Cmd+Z)');
+  await expect(page.locator('#undo')).toHaveAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
+  await expect(page.locator('#redo')).toHaveAttribute('title', 'Redo (Ctrl+Y or Cmd+Y)');
+  await expect(page.locator('#redo')).toHaveAttribute('aria-keyshortcuts', 'Control+Y Meta+Y');
+  await expect(page.locator('#export')).toHaveAttribute('title', 'Save a copy to this device (Ctrl+S or Cmd+S)');
+  await expect(page.locator('#file')).toHaveAttribute('aria-keyshortcuts', 'Control+O Meta+O');
+  await expect(page.locator('label.file')).toHaveAttribute('title', 'Open an .xlsx file from this device, or drop one on the page (Ctrl+O or Cmd+O)');
+  await expect(page.locator('#functions-toggle')).toHaveAttribute('title', 'Functions Workbook Forge calculates');
+  const themeLabel = await page.locator('#theme-toggle').getAttribute('aria-label');
+  expect(themeLabel).toMatch(/^Switch to (light|dark) theme$/);
+  await expect(page.locator('#theme-toggle')).toHaveAttribute('title', themeLabel ?? '');
   expect(await page.evaluate(() => (window as any).__spike.then((s: any) => s.mode))).toBe('not-execute');
 
   // ?mode=not-execute is the same user view.
@@ -1027,6 +1060,8 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   await page.locator('#issues-toggle').click();
   await expect(page.locator('#formula-issues')).toBeVisible();
   await expect(page.locator('#panel-title')).toHaveText('Formula issues');
+  await expect(page.locator('#issues-toggle')).toHaveAttribute('aria-label', '1 formula could not be calculated');
+  await expect(page.locator('#panel-close')).toHaveAttribute('aria-label', 'Close Formula issues');
   await expect(page.locator('#formula-issue-list')).toContainText('Sheet1!E1');
   await expect(page.locator('#formula-issue-list')).toContainText('match_mode');
 
@@ -1034,6 +1069,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   // not implement) is refused the same way, and its cell stays blank.
   await typeInto(page, 'F1', '=BESSELJ(D1,1)');
   await expect(page.locator('#formula-issue-count')).toHaveText('2');
+  await expect(page.locator('#issues-toggle')).toHaveAttribute('aria-label', '2 formulas could not be calculated');
   await expect(page.locator('#formula-issue-list')).toContainText('Sheet1!F1');
   await expect(page.locator('#formula-issue-list')).toContainText('unsupported function BESSELJ');
   expect(await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.cell('Sheet1', 'F1')))).toEqual({
@@ -1217,6 +1253,9 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   await page.locator('#function-search').fill('no such function');
   await expect(page.locator('#function-count')).toHaveText(`0 of ${total} functions`);
   await expect(page.locator('#function-empty')).toBeVisible();
+  await expect(page.locator('#function-empty')).toHaveText(
+    'No function Workbook Forge calculates matches "no such function".',
+  );
   await page.locator('#panel-close').click();
   await expect(page.locator('#panel')).toBeHidden();
   await expect(page.locator('#functions-toggle')).toHaveAttribute('aria-expanded', 'false');
@@ -1255,6 +1294,7 @@ test('keyboard and screen reader: Escape closes the panel and returns focus, err
 
   await page.locator('#functions-toggle').click();
   await expect(page.locator('#functions')).toBeVisible();
+  await expect(page.locator('#panel-close')).toHaveAttribute('aria-label', 'Close Functions');
   expect(await focused(), 'the search box takes the focus').toBe('function-search');
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toBeHidden();
@@ -1432,6 +1472,7 @@ test('theme: the toggle switches the frame and the grid together and stores noth
   const theme = () => page.evaluate(() => ({ frame: document.documentElement.dataset.theme, grid: document.documentElement.classList.contains('univer-dark') }));
   expect(await theme()).toEqual({ frame: 'dark', grid: true });
   await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Switch to light theme');
+  await expect(page.locator('#theme-toggle')).toHaveAttribute('title', 'Switch to light theme');
   await page.locator('#theme-toggle').click();
   expect(await theme()).toEqual({ frame: 'light', grid: false });
   await page.locator('#theme-toggle').click();
@@ -1608,7 +1649,7 @@ test.describe('general numbers', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('2683.3114976');
     await copyCells(page, 'A1', 'A2');
     await selectCells(page, 'C1');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['C1', 'C2'])).toEqual({ C1: [null, 0.08663094803653162], C2: [null, -2683.3114976001525] });
 
@@ -1826,7 +1867,7 @@ test('editing a cell in place keeps the entry: double click or F2, then add char
   await selectCells(page, 'A3');
   await page.keyboard.press('F2');
   await page.waitForTimeout(200);
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Enter');
   await settle(page);
@@ -1882,6 +1923,10 @@ test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging
   await page.dispatchEvent('#app', 'dragenter', { dataTransfer: transfer });
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveText('Drop an .xlsx file to open it on this device');
+  await expect(overlay).toHaveAttribute('role', 'status');
+  expect(await overlay.locator('svg path').getAttribute('d')).toBe(
+    'M2 12.5v-8A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.8h4.9A1.5 1.5 0 0 1 14 6.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5Z',
+  );
   await page.dispatchEvent('#app', 'dragleave', { dataTransfer: transfer });
   await expect(overlay).toBeHidden();
 

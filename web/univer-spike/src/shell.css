@@ -338,6 +338,15 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+/* Until the sample (or a replacement) is on screen, only the busy
+   calculation state is shown, so the line is not " ·  · ". */
+.doc:not([data-ready]) .doc-name,
+.doc:not([data-ready]) .dot,
+.doc:not([data-ready]) .version,
+.doc:not([data-ready]) .save-state {
+  display: none;
+}
+
 /* A long file name gives way first; the calculation state stays readable. */
 .doc-name {
   flex: 0 1 auto;

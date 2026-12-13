@@ -37,6 +37,10 @@ web/univer-spike/   Univer adapter and demo, using only the command API
                     format is drawn when it is too long for its cell
   src/main.ts, index.html, src/shell.css    the page around the grid (app bar,
                     side panel, status bar, notices)
+  src/view-modules/                         companion manifest renderer; the
+                    Functions panel is built from
+                    fixtures/ui-modules/formula-lab-functions.v1.json
+                    (proposed spec 15). Not a host API.
   src/function-notes.ts                     argument lists and one-line
                     descriptions for the Functions panel and suggestions
   tests/edit-export.spec.ts                 Playwright: edit / export / open
@@ -1094,9 +1098,9 @@ placeholder cells, and the UI has no special path for it.
 `web/univer-spike/tests/{edit-export,fill-clipboard,touch}.spec.ts`, headless Chromium (Playwright
 1.64.1 driving system Chromium 156), production build served statically:
 **15 passed** on 2026-10-27. That figure is the snapshot from that day's run.
-The three files define 64 tests: 31 in `edit-export.spec.ts`, 14 in
+The three files define 65 tests: 32 in `edit-export.spec.ts`, 14 in
 `fill-clipboard.spec.ts` and 19 in `touch.spec.ts`. `npx playwright test --list`
-lists 70, because six definitions sit in mode loops and are listed twice:
+lists 71, because six definitions sit in mode loops and are listed twice:
 five under `not-execute` and `load-only`, and one under `engine-only` and
 `no-formula-plugins`. The six added with the product shell are listed after
 item 12, the ten added with clear, paste and fill and the one added with
@@ -1501,11 +1505,13 @@ npm run dev                              # interactive demo; always not-execute 
 
 The default URL is the user view and always runs `not-execute`.
 
-- **App bar.** The name, a status line such as `univer-spike-chain.xlsx · All
+- **App bar.** Until the sample is ready the status line is `Opening workbook…`
+  with the busy mark. Then it is a line such as `univer-spike-chain.xlsx · All
   changes calculated · Version 0` (the version is the Forge revision), Undo,
   Redo, New workbook, Open .xlsx, Download .xlsx, Functions and the theme
-  toggle. **Issues** appears with a count only while Forge reports
-  calculation diagnostics.
+  toggle. Undo, Redo, Open and Download tooltips name Ctrl and Cmd. **Issues**
+  appears with a count only while Forge reports calculation diagnostics; its
+  accessible name gives the number of formulas that could not be calculated.
 - **Grid.** Univer's formula bar and canvas, themed to match the page.
   Delete, Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+R and the fill handle work on values
   and formulas. Univer's own toolbar and context menu are off: nearly every

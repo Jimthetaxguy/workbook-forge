@@ -214,13 +214,13 @@ export async function dragFillHandle(page: Page, corner: string, to: string) {
 export async function pasteText(page: Page, address: string, text: string) {
   await page.evaluate((value) => navigator.clipboard.writeText(value), text);
   await selectCells(page, address);
-  await page.keyboard.press('Control+V');
+  await page.keyboard.press('ControlOrMeta+v');
   await settle(page);
 }
 
 export async function copyCells(page: Page, from: string, to = from) {
   await selectCells(page, from, to);
-  await page.keyboard.press('Control+C');
+  await page.keyboard.press('ControlOrMeta+c');
   await page.waitForTimeout(250);
 }
 

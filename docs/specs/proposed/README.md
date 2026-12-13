@@ -23,6 +23,7 @@ work that has already landed.
 | Preservation envelope (in-memory) | `python/workbook_forge/envelope.py` and `rust/src/envelope.rs` assemble `PreservationEnvelope` on import (spec 10 Design 1) | Full invalidation, text-layout and writeback rules in [10](10-preservation-envelope.md) / [13](13-export-and-writeback.md) |
 | Typed bindings on `workbook-forge calculate --bindings` | Refused today (`unknown_field` for `kind` and related input fields); README documents the refusal | [06](06-typed-bindings-model-v2.md) at spec 09 steps 2 and 6 |
 | Spill / result-range placement | Bounded `ArrayValue` results exist; worksheet spill projection is unsupported | [14](14-result-range-contract.md) (spill field takes the version after v2) |
+| Formula Lab view modules | Companion schema and Functions-panel renderer land with [15](15-view-modules.md); Formula Lab prototype only, not a host API | Bound-form generation, other panel kinds, view composition; **G-D** before any public promise |
 
 Recommended order:
 
@@ -42,6 +43,7 @@ Recommended order:
 | 12 | [composition-transformations](12-composition-transformations.md) | Extraction of a dependency closure into a named-input composition and placement back into cells, with provenance and reference rules (proposal in progress) | No | None expected |
 | 13 | [export-and-writeback](13-export-and-writeback.md) | Five destination intentions, export planning, and the original-file update contract with compatibility check, staging, conflict protection and recovery (proposal in progress) | No | **G-C: writeback semantics** |
 | 14 | [result-range-contract](14-result-range-contract.md) | The spill placement capability chain: array semantics, anchor and ownership, collisions and growth, dependency effects, atomic publication, projection and OOXML emission, Excel evidence (proposal in progress) | Yes, for its evidence | The spill field takes the version after v2 (G-A, 09 §3); whether the first release includes spill |
+| 15 | [view-modules](15-view-modules.md) | Declarative UI module manifests and a Formula Lab renderer; generated views must validate and must not invent engine behaviour | No | **G-D:** public host contract or Formula Lab-internal (recommend internal); whether `bound-form` is the next kind |
 
 03 and 04 do not depend on Excel and can run while 01 waits for a Mac
 session. 02 also needs no Excel, but product-specifications.md holds Rust views
@@ -55,7 +57,8 @@ the three remaining gates, also listed in `CONTEXT.md` `open_questions`:
 now or after the contracts settle); **G-C** writeback semantics for the
 original file (conflict rule, staging, recovery, what the same baseline means);
 **G-D** public contract commitments (anything tagged, published or promised to
-a host). The smaller questions collected from PR #8 still stand: duplicate-key
+a host), including whether spec 15's view-module companion is a host API.
+The smaller questions collected from PR #8 still stand: duplicate-key
 refusal policy and gate scope (07), red-flag Spec 2 before the joined command
 (01, 07), `source_path` held in memory but not serialized, Rust views (02),
 ruff 0.17 and the crate license field
@@ -63,8 +66,10 @@ ruff 0.17 and the crate license field
 
 ## Notes
 
-Specs 09–14 were written against `main` `41f28d3`. The result-range contract
-is [spec 14](14-result-range-contract.md). The working order is the table above.
+Specs 09–14 were written against `main` `41f28d3`. Spec 15 was written against
+`main` `f162723`. The result-range contract is
+[spec 14](14-result-range-contract.md). The view-module companion is
+[spec 15](15-view-modules.md). The working order is the table above.
 
 The vision doc holds observers, diffusion, repeated-formula collapse and
 formula recovery until the spine is green, so none of those are specced here.

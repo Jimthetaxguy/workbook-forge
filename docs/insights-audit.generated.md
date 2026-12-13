@@ -104,10 +104,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 1925 | `web/univer-spike/tests/edit-export.spec.ts` |
+| 1970 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
-| 661 | `web/univer-spike/src/main.ts` |
+| 679 | `web/univer-spike/src/main.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
@@ -116,9 +116,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 282 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
+| 184 | `web/univer-spike/src/view-modules/validate.ts` |
 | 159 | `web/univer-spike/src/general-number.ts` |
 | 149 | `web/forge-engine/src/worker-host.ts` |
-| 137 | `web/univer-spike/src/univer-host.ts` |
 
 ### tools
 
@@ -133,7 +133,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 591 | `tools/sanitize_receipt.py` |
 | 489 | `tools/jev_critic.py` |
 | 424 | `tools/capability_matrix.py` |
-| 418 | `tools/insights_audit.py` |
+| 420 | `tools/insights_audit.py` |
 | 298 | `tools/corpus/capabilities.py` |
 | 270 | `tools/review/build_packet.py` |
 | 243 | `tools/compiler_phase_benchmark.py` |
