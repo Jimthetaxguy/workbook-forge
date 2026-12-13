@@ -665,6 +665,27 @@ test('text columns: a cell typed where none existed inherits its Text (@) row or
 // The default URL is the user view: plain labels, no engine names, no raw
 // revision, no mode selector. `?dev=1` (or any non-default `?mode=`) adds the
 // Developer panel with those controls.
+test('status: Opening workbook… until the sample is ready', async ({ page }) => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  expect(html, 'the markup shows Opening workbook… before script runs').toMatch(
+    /id="calc-state"[^>]*data-state="busy"[^>]*>Opening workbook…/,
+  );
+  expect(html).toContain('aria-busy="true"');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const calc = page.locator('#calc-state');
+  const opening = (await calc.textContent()) === 'Opening workbook…';
+  if (opening) {
+    await expect(calc).toHaveAttribute('data-state', 'busy');
+    await expect(page.locator('#status')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#status')).not.toHaveAttribute('data-ready');
+  }
+  await page.evaluate(() => (window as any).__spike.then(() => undefined));
+  await expect(page.locator('#status')).toHaveText('univer-spike-chain.xlsx · All changes calculated · Version 0');
+  await expect(page.locator('#status')).toHaveAttribute('data-ready', '');
+  await expect(page.locator('#status')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#calc-state')).toHaveAttribute('data-state', 'ready');
+});
+
 test('toolbar: the default view hides developer controls and ?dev=1 shows them', async ({ page }) => {
   const userView = async () => {
     const bar = (await page.locator('#bar').innerText()) + '\n' + (await page.locator('#privacy').innerText());
@@ -1232,6 +1253,9 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   await page.locator('#function-search').fill('no such function');
   await expect(page.locator('#function-count')).toHaveText(`0 of ${total} functions`);
   await expect(page.locator('#function-empty')).toBeVisible();
+  await expect(page.locator('#function-empty')).toHaveText(
+    'No function Workbook Forge calculates matches "no such function".',
+  );
   await page.locator('#panel-close').click();
   await expect(page.locator('#panel')).toBeHidden();
   await expect(page.locator('#functions-toggle')).toHaveAttribute('aria-expanded', 'false');
@@ -1899,6 +1923,7 @@ test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging
   await page.dispatchEvent('#app', 'dragenter', { dataTransfer: transfer });
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveText('Drop an .xlsx file to open it on this device');
+  await expect(overlay).toHaveAttribute('role', 'status');
   expect(await overlay.locator('svg path').getAttribute('d')).toBe(
     'M2 12.5v-8A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.8h4.9A1.5 1.5 0 0 1 14 6.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5Z',
   );

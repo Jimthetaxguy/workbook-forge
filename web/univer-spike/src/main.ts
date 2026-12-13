@@ -84,13 +84,18 @@ let noticeTimer: number | undefined;
 /** Show one message. Information fades after a while; errors stay until dismissed. */
 function showNotice(text: string, kind: NoticeKind = 'error') {
   clearTimeout(noticeTimer);
-  // Set before the text so a screen reader interrupts for an error and waits
-  // for the end of what it is reading otherwise.
+  if (text === '') {
+    notices.textContent = '';
+    notice.hidden = true;
+    return;
+  }
+  notice.dataset.kind = kind;
+  // Unhide first: a live region inside [hidden] is not in the tree, so a
+  // screen reader can miss the words if they are set while it is still hidden.
+  notice.hidden = false;
   notices.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
   notices.textContent = text;
-  notice.dataset.kind = kind;
-  notice.hidden = text === '';
-  if (text !== '' && kind === 'info') noticeTimer = window.setTimeout(() => showNotice(''), 9000);
+  if (kind === 'info') noticeTimer = window.setTimeout(() => showNotice(''), 9000);
 }
 $('notice-close').onclick = () => showNotice('');
 
@@ -462,16 +467,32 @@ async function boot() {
   window.addEventListener('beforeunload', (event) => {
     if (unsaved()) event.preventDefault();
   });
+  const statusLine = $('status');
   const showStatus = () => {
     // A failed or closed engine is terminal: say so rather than "Calculating…"
-    // or a calculated state that no longer holds.
+    // or a calculated state that no longer holds. initializing is the
+    // CONTEXT.md client lifecycle before the worker is ready.
     const engine = client.state;
     const stopped = engine.kind === 'failed' || engine.kind === 'closed';
+    const opening = engine.kind === 'initializing';
+    const busy = opening || adapter.pending > 0;
     const state =
-      engine.kind === 'failed' ? `Engine stopped: ${engine.error.message}` : engine.kind === 'closed' ? 'Engine closed' : adapter.pending > 0 ? 'Calculating…' : 'All changes calculated';
+      engine.kind === 'failed'
+        ? `Engine stopped: ${engine.error.message}`
+        : engine.kind === 'closed'
+          ? 'Engine closed'
+          : opening
+            ? 'Opening workbook…'
+            : adapter.pending > 0
+              ? 'Calculating…'
+              : 'All changes calculated';
     setText(docName, source.name);
     setText(calcState, state);
-    calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
+    const mark = stopped ? 'stopped' : busy ? 'busy' : 'ready';
+    if (calcState.dataset.state !== mark) calcState.dataset.state = mark;
+    if (statusLine.hasAttribute('data-ready') === opening) statusLine.toggleAttribute('data-ready', !opening);
+    const busyText = busy ? 'true' : 'false';
+    if (statusLine.getAttribute('aria-busy') !== busyText) statusLine.setAttribute('aria-busy', busyText);
     setText(version, `Version ${adapter.revision}`);
     paintHistory();
     if (unsaved() !== (saveState.childElementCount > 0)) {

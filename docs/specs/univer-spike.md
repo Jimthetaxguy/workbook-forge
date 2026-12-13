@@ -1497,7 +1497,8 @@ npm run dev                              # interactive demo; always not-execute 
 
 The default URL is the user view and always runs `not-execute`.
 
-- **App bar.** The name, a status line such as `univer-spike-chain.xlsx · All
+- **App bar.** Until the sample is ready the status line is `Opening workbook…`
+  with the busy mark. Then it is a line such as `univer-spike-chain.xlsx · All
   changes calculated · Version 0` (the version is the Forge revision), Undo,
   Redo, New workbook, Open .xlsx, Download .xlsx, Functions and the theme
   toggle. Undo, Redo, Open and Download tooltips name Ctrl and Cmd. **Issues**
