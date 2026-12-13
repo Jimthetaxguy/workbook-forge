@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "c2eb61527692855e9fd8a8accfb8bf7e12be29f67ebabe66bbe1b70890d272f3",
+  "formula_fixture_sha256": "ae0b117f0c88b8bd416f6e3b3989284ee013e3a767942844d4373caeb9fba433",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1066,6 +1066,7 @@
         "base-microsoft-100-16",
         "base-microsoft-15-2-10",
         "base-microsoft-7-2",
+        "base-negative-fraction-rejected",
         "base-truncates-fraction"
       ],
       "languages": {
@@ -4928,12 +4929,16 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "decimal-large-number-as-text-spelling",
+        "decimal-length-counts-utf16-units",
         "decimal-microsoft-111-2",
         "decimal-microsoft-ff-16",
         "decimal-microsoft-zap-36",
         "decimal-rejects-bad-digit",
         "decimal-rejects-non-ascii-L-with-stroke",
-        "decimal-rejects-non-ascii-dotless-i"
+        "decimal-rejects-non-ascii-dotless-i",
+        "decimal-rejects-non-ascii-dotless-i-radix-36",
+        "decimal-rejects-non-ascii-dotted-capital-i",
+        "decimal-rejects-non-ascii-long-s"
       ],
       "languages": {
         "python": {
