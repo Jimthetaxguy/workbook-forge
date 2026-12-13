@@ -1500,8 +1500,9 @@ The default URL is the user view and always runs `not-execute`.
 - **App bar.** The name, a status line such as `univer-spike-chain.xlsx · All
   changes calculated · Version 0` (the version is the Forge revision), Undo,
   Redo, New workbook, Open .xlsx, Download .xlsx, Functions and the theme
-  toggle. **Issues** appears with a count only while Forge reports
-  calculation diagnostics.
+  toggle. Undo, Redo, Open and Download tooltips name Ctrl and Cmd. **Issues**
+  appears with a count only while Forge reports calculation diagnostics; its
+  accessible name is **Formula issues**, matching the side panel.
 - **Grid.** Univer's formula bar and canvas, themed to match the page.
   Delete, Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+R and the fill handle work on values
   and formulas. Univer's own toolbar and context menu are off: nearly every

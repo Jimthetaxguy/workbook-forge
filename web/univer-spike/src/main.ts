@@ -42,7 +42,9 @@ let dark = matchMedia('(prefers-color-scheme: dark)').matches;
 const themeToggle = $<HTMLButtonElement>('theme-toggle');
 function paintTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  themeToggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  const next = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  themeToggle.setAttribute('aria-label', next);
+  themeToggle.title = next;
 }
 paintTheme();
 
@@ -183,6 +185,7 @@ async function boot() {
       toggle?.setAttribute('aria-expanded', String(name === view));
     }
     if (view) panelTitle.textContent = views[view].title;
+    $('panel-close').setAttribute('aria-label', view ? `Close ${views[view].title}` : 'Close panel');
     if (view === null && hadFocus) {
       const opener = panelOpener && !panelOpener.hidden && panelOpener.isConnected ? panelOpener : null;
       if (opener) opener.focus();
@@ -333,7 +336,10 @@ async function boot() {
         }),
       );
       issuesToggle.hidden = found.length === 0;
-      issuesToggle.title = found.length === 1 ? '1 formula could not be calculated' : `${found.length} formulas could not be calculated`;
+      const issuesName =
+        found.length === 1 ? '1 formula could not be calculated' : `${found.length} formulas could not be calculated`;
+      issuesToggle.title = issuesName;
+      issuesToggle.setAttribute('aria-label', found.length === 0 ? 'Formula issues' : issuesName);
       if (found.length === 0 && panelView === 'issues') showPanel(null);
     } finally {
       issuesBusy = false;

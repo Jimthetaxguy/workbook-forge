@@ -689,9 +689,21 @@ test('toolbar: the default view hides developer controls and ?dev=1 shows them',
   expect(plain.bar).not.toMatch(/\br\d+\b/);
   expect(plain.bar).not.toContain('not-execute');
   expect(plain.title).toBe('univer-spike-chain.xlsx · Workbook Forge');
-  for (const label of ['Workbook Forge', 'New workbook', 'Download .xlsx', 'Undo', 'Redo', 'Your workbook stays on this device. Use Download to save a copy.']) {
+  for (const label of ['Workbook Forge', 'New workbook', 'Open .xlsx', 'Download .xlsx', 'Undo', 'Redo', 'Your workbook stays on this device. Use Download to save a copy.']) {
     expect(plain.bar).toContain(label);
   }
+  expect(plain.bar).not.toContain('Open .xlsx…');
+  await expect(page.locator('#undo')).toHaveAttribute('title', 'Undo (Ctrl+Z or Cmd+Z)');
+  await expect(page.locator('#undo')).toHaveAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
+  await expect(page.locator('#redo')).toHaveAttribute('title', 'Redo (Ctrl+Y or Cmd+Y)');
+  await expect(page.locator('#redo')).toHaveAttribute('aria-keyshortcuts', 'Control+Y Meta+Y');
+  await expect(page.locator('#export')).toHaveAttribute('title', 'Save a copy to this device (Ctrl+S or Cmd+S)');
+  await expect(page.locator('#file')).toHaveAttribute('aria-keyshortcuts', 'Control+O Meta+O');
+  await expect(page.locator('label.file')).toHaveAttribute('title', 'Open an .xlsx file from this device, or drop one on the page (Ctrl+O or Cmd+O)');
+  await expect(page.locator('#functions-toggle')).toHaveAttribute('title', 'Functions Workbook Forge calculates');
+  const themeLabel = await page.locator('#theme-toggle').getAttribute('aria-label');
+  expect(themeLabel).toMatch(/^Switch to (light|dark) theme$/);
+  await expect(page.locator('#theme-toggle')).toHaveAttribute('title', themeLabel ?? '');
   expect(await page.evaluate(() => (window as any).__spike.then((s: any) => s.mode))).toBe('not-execute');
 
   // ?mode=not-execute is the same user view.
@@ -1027,6 +1039,8 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   await page.locator('#issues-toggle').click();
   await expect(page.locator('#formula-issues')).toBeVisible();
   await expect(page.locator('#panel-title')).toHaveText('Formula issues');
+  await expect(page.locator('#issues-toggle')).toHaveAttribute('aria-label', '1 formula could not be calculated');
+  await expect(page.locator('#panel-close')).toHaveAttribute('aria-label', 'Close Formula issues');
   await expect(page.locator('#formula-issue-list')).toContainText('Sheet1!E1');
   await expect(page.locator('#formula-issue-list')).toContainText('match_mode');
 
@@ -1034,6 +1048,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   // not implement) is refused the same way, and its cell stays blank.
   await typeInto(page, 'F1', '=BESSELJ(D1,1)');
   await expect(page.locator('#formula-issue-count')).toHaveText('2');
+  await expect(page.locator('#issues-toggle')).toHaveAttribute('aria-label', '2 formulas could not be calculated');
   await expect(page.locator('#formula-issue-list')).toContainText('Sheet1!F1');
   await expect(page.locator('#formula-issue-list')).toContainText('unsupported function BESSELJ');
   expect(await page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.cell('Sheet1', 'F1')))).toEqual({
@@ -1255,6 +1270,7 @@ test('keyboard and screen reader: Escape closes the panel and returns focus, err
 
   await page.locator('#functions-toggle').click();
   await expect(page.locator('#functions')).toBeVisible();
+  await expect(page.locator('#panel-close')).toHaveAttribute('aria-label', 'Close Functions');
   expect(await focused(), 'the search box takes the focus').toBe('function-search');
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toBeHidden();
@@ -1432,6 +1448,7 @@ test('theme: the toggle switches the frame and the grid together and stores noth
   const theme = () => page.evaluate(() => ({ frame: document.documentElement.dataset.theme, grid: document.documentElement.classList.contains('univer-dark') }));
   expect(await theme()).toEqual({ frame: 'dark', grid: true });
   await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Switch to light theme');
+  await expect(page.locator('#theme-toggle')).toHaveAttribute('title', 'Switch to light theme');
   await page.locator('#theme-toggle').click();
   expect(await theme()).toEqual({ frame: 'light', grid: false });
   await page.locator('#theme-toggle').click();
@@ -1882,6 +1899,9 @@ test('drop to open: a dragged .xlsx opens, the overlay shows only while dragging
   await page.dispatchEvent('#app', 'dragenter', { dataTransfer: transfer });
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveText('Drop an .xlsx file to open it on this device');
+  expect(await overlay.locator('svg path').getAttribute('d')).toBe(
+    'M2 12.5v-8A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.8h4.9A1.5 1.5 0 0 1 14 6.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5Z',
+  );
   await page.dispatchEvent('#app', 'dragleave', { dataTransfer: transfer });
   await expect(overlay).toBeHidden();
 
