@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **195**
 - Catalog-only: **326**
 - Semantic specs: **195**
-- Shared fixture cases: **3004**
+- Shared fixture cases: **3009**
 - Evidence grades: `{'dual_engine': 195}`
 - Profile classes: `{'unclassified': 195}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7967 | `rust/src/lib.rs` | 9824 | 0.811 |
+| `python/workbook_forge/__init__.py` | 7975 | `rust/src/lib.rs` | 9824 | 0.812 |
 | `python/workbook_forge/model.py` | 1261 | `rust/src/model.rs` | 2342 | 0.538 |
 | `python/workbook_forge/xlsx.py` | 1275 | `rust/src/xlsx/mod.rs` | 2811 | 0.454 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -64,7 +64,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7967 | `python/workbook_forge/__init__.py` |
+| 7975 | `python/workbook_forge/__init__.py` |
 | 2272 | `python/workbook_forge/workbook.py` |
 | 1275 | `python/workbook_forge/xlsx.py` |
 | 1261 | `python/workbook_forge/model.py` |
@@ -88,7 +88,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3758 | `rust/src/toolkit.rs` |
 | 2811 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
-| 1625 | `rust/src/worksheet_functions.rs` |
+| 1630 | `rust/src/worksheet_functions.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1316 | `rust/src/browser_contract.rs` |
 | 1311 | `rust/src/agent.rs` |
@@ -108,7 +108,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
 | 661 | `web/univer-spike/src/main.ts` |
-| 637 | `web/forge-engine/pkg/workbook_forge.js` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
@@ -117,8 +116,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 282 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
-| 193 | `web/forge-engine/pkg/workbook_forge.d.ts` |
 | 159 | `web/univer-spike/src/general-number.ts` |
+| 149 | `web/forge-engine/src/worker-host.ts` |
+| 137 | `web/univer-spike/src/univer-host.ts` |
 
 ### tools
 
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (30)
+## Implemented functions with fewer than 5 fixture mentions (29)
 
 | Mentions | Function |
 | ---: | --- |
@@ -174,7 +174,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `MIN` |
 | 3 | `SUBSTITUTE` |
 | 3 | `SUMIFS` |
-| 4 | `BASE` |
 | 4 | `BITAND` |
 | 4 | `DAY` |
 | 4 | `FALSE` |

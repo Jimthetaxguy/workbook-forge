@@ -1465,6 +1465,11 @@ fn bit_integer(value: &Value, allow_negative: bool, truncate: bool) -> Result<i6
     if !numeric.is_finite() {
         return Err(FormulaError::Num);
     }
+    // Microsoft requires these arguments to be at least 0, so a negative
+    // fraction such as -0.5 is refused before truncation can turn it into 0.
+    if !allow_negative && numeric < 0.0 {
+        return Err(FormulaError::Num);
+    }
     let whole = if truncate {
         numeric.trunc() as i64
     } else {

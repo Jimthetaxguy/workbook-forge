@@ -4395,6 +4395,10 @@ def _bit_integer(
     numeric = _coerce_finite_number(value)
     if isinstance(numeric, ErrorValue):
         return numeric
+    # Microsoft requires these arguments to be at least 0, so a negative
+    # fraction such as -0.5 is refused before truncation can turn it into 0.
+    if not allow_negative and numeric < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
     if truncate:
         whole = int(math.trunc(numeric))
     else:
@@ -4499,7 +4503,7 @@ def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
         text = text_arg
     else:
         return ErrorValue("#VALUE!", "DECIMAL text must be text or a number")
-    if len(text) > 255:
+    if _excel_text_length_units(text) > 255:
         return ErrorValue("#VALUE!", "DECIMAL text exceeds 255 characters")
     radix = _bit_integer(radix_arg, truncate=True)
     if isinstance(radix, ErrorValue):
@@ -4511,6 +4515,10 @@ def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
     total = 0
     digits = _BASE_DIGITS[:radix]
     for char in text:
+        # Only ASCII letters and digits can be digits. Unicode case mapping
+        # would otherwise turn characters such as "ı" or "ſ" into "I" or "S".
+        if not (char.isascii() and char.isalnum()):
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
         upper = char.upper()
         index = digits.find(upper)
         if index < 0:
