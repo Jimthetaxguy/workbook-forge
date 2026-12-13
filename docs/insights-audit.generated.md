@@ -40,7 +40,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - **reciprocal_trig:** `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH`, `ACOTH`
 - **base_decimal:** `BASE`, `DECIMAL`
 - **bitwise:** `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`
-- **type_info:** (none)
 
 ### Implemented without a semantic_spec (0)
 
@@ -136,7 +135,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 591 | `tools/sanitize_receipt.py` |
 | 489 | `tools/jev_critic.py` |
 | 424 | `tools/capability_matrix.py` |
-| 421 | `tools/insights_audit.py` |
+| 420 | `tools/insights_audit.py` |
 | 298 | `tools/corpus/capabilities.py` |
 | 270 | `tools/review/build_packet.py` |
 | 243 | `tools/compiler_phase_benchmark.py` |

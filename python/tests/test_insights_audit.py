@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -37,16 +38,24 @@ def test_catalog_counts_match_readme_shape() -> None:
     catalog = data["catalog"]
     assert catalog["inventory_count"] == 521
     assert catalog["implemented_count"] + catalog["catalog_only_count"] == 521
-    assert catalog["catalog_only_count"] == 341
+    assert catalog["catalog_only_count"] == 336
     assert set(catalog["evidence_grades"]) <= {
         "profile",
         "dual_engine",
         "expected_value",
         "excel_observed",
     }
+    implemented = {
+        entry["name"].upper()
+        for entry in json.loads(
+            (ROOT / "catalog" / "formulas.json").read_text(encoding="utf-8")
+        )["functions"]
+    }
     for family, names in insights_audit.SKIPPED_FAMILIES.items():
         assert family in catalog["skipped_families"]
-        assert catalog["skipped_families"][family] == list(names)
+        assert catalog["skipped_families"][family] == [
+            name for name in names if name.upper() not in implemented
+        ]
 
 
 def test_paired_modules_exist() -> None:
