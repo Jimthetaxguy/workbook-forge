@@ -384,7 +384,7 @@ archives are ignored; they are not part of the distributed source.
 |---|---|
 | Functions implemented and conformance-tested in both engines | 197 |
 | Inventory functions that are still catalog-only | 324 of 521 |
-| Shared fixture cases | 3,036 |
+| Shared fixture cases | 3,039 |
 | Native primitive interface | 9 functions and 10 binary operators in each language |
 | Agent workbook operations | 9 |
 | XML extraction patterns | 10 |

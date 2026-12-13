@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "609f3b2a54a925fb359e5d075dbb64c9e1487272a0649e67f2642cbfc6ed7701",
+  "formula_fixture_sha256": "491db0a01994e94da7742948b4f8d841ef5aa3c1a03eec27009ea303def949b2",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -519,6 +519,7 @@
         "areas-index-whole-column",
         "areas-microsoft-range",
         "areas-no-arguments-profile",
+        "areas-offset-one-area",
         "areas-single-cell",
         "areas-two-arguments-profile"
       ],
@@ -12643,6 +12644,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "areas-offset-one-area",
         "offset-blank-rows-cell-profile",
         "offset-computed-reference-error-profile",
         "offset-fractional-height-profile",
@@ -12653,12 +12655,14 @@
         "offset-microsoft-sum-from-c2",
         "offset-microsoft-sum-range",
         "offset-negative-height-profile",
+        "offset-negative-width-profile",
         "offset-non-reference-profile",
         "offset-off-grid-column-profile",
         "offset-omitted-height-width",
         "offset-rows-error-profile",
         "offset-sum-selected-reference-profile",
-        "offset-zero-height-profile"
+        "offset-zero-height-profile",
+        "offset-zero-width-profile"
       ],
       "languages": {
         "python": {

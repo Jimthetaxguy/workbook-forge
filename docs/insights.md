@@ -15,7 +15,7 @@ dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
 **Scope snapshot (from the appendix).** 197 implemented / 324 catalog-only of
-521 inventory functions; 3,036 shared fixture cases; 197 semantic specs; every
+521 inventory functions; 3,039 shared fixture cases; 197 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -137,8 +137,8 @@ trigonometry) from the appendix:
 | Bitwise | `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT` |
 | Type / info | `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` |
 
-Catalog-only by category (appendix): Statistical 87, Engineering 54,
-Compatibility 37, Math 34, Financial 28, Text 28, Lookup 25, Information 12,
+Catalog-only by category (appendix): Statistical 87, Engineering 49,
+Compatibility 37, Math 32, Financial 28, Text 27, Lookup 20, Information 8,
 Database 12, Logical 8, Cube 7, …
 
 ### Ranked implementation batches
