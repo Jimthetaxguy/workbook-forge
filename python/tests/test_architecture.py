@@ -162,16 +162,28 @@ def _python_imports(path: Path, modules: set[str]) -> tuple[set[str], set[str]]:
 
 
 def _rust_modules() -> dict[str, Path]:
-    return {path.stem: path for path in sorted(RUST_SOURCE.glob("*.rs"))}
+    modules = {path.stem: path for path in sorted(RUST_SOURCE.glob("*.rs"))}
+    for path in sorted(RUST_SOURCE.glob("*/mod.rs")):
+        modules[path.parent.name] = path
+    return modules
 
 
-def _rust_code(path: Path) -> str:
-    """The file without its in-crate tests and without line comments."""
+def _rust_file_body(path: Path) -> str:
+    """One Rust file without its in-crate tests and without line comments."""
     text = path.read_text(encoding="utf-8")
     cut = text.find("#[cfg(test)]\nmod tests")
     if cut >= 0:
         text = text[:cut]
     return re.sub(r"//[^\n]*", "", text)
+
+
+def _rust_code(path: Path) -> str:
+    """Module source for layering checks; directory modules include child files."""
+    if path.name == "mod.rs":
+        return "\n".join(
+            _rust_file_body(child) for child in sorted(path.parent.glob("*.rs"))
+        )
+    return _rust_file_body(path)
 
 
 def _rust_uses(name: str, code: str, modules: set[str]) -> set[str]:
@@ -274,7 +286,7 @@ def test_rust_evaluator_modules_do_no_file_or_process_work(name):
     assert not found, (
         f"\nrust/src/{name}.rs uses {found}.\n"
         "  The evaluator works on values it is handed. Do the reading or writing in "
-        "xlsx.rs, agent.rs or an example, and pass the result in."
+        "xlsx, agent.rs or an example, and pass the result in."
     )
 
 

@@ -39,20 +39,20 @@ SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
 PAIRED_MODULES: tuple[tuple[str, str], ...] = (
     ("python/workbook_forge/__init__.py", "rust/src/lib.rs"),
     ("python/workbook_forge/model.py", "rust/src/model.rs"),
-    ("python/workbook_forge/xlsx.py", "rust/src/xlsx.rs"),
+    ("python/workbook_forge/xlsx.py", "rust/src/xlsx/mod.rs"),
     ("python/workbook_forge/session.py", "rust/src/session.rs"),
     ("python/workbook_forge/agent.py", "rust/src/agent.rs"),
     ("python/workbook_forge/convert.py", "rust/src/convert.rs"),
     ("python/workbook_forge/primitives.py", "rust/src/primitives.rs"),
     ("python/workbook_forge/evidence.py", "rust/src/evidence.rs"),
     ("python/workbook_forge/python_engine.py", "rust/src/toolkit.rs"),
-    ("python/workbook_forge/canonical_xlsx.py", "rust/src/xlsx.rs"),
+    ("python/workbook_forge/canonical_xlsx.py", "rust/src/xlsx/mod.rs"),
 )
 
 # pathlib globs have no brace expansion, so each area lists its patterns.
 LARGE_PATH_GLOBS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("python", ("python/workbook_forge/*.py",)),
-    ("rust", ("rust/src/*.rs",)),
+    ("rust", ("rust/src/*.rs", "rust/src/xlsx/*.rs")),
     ("web", ("web/**/*.ts", "web/**/*.tsx", "web/**/*.js", "web/**/*.md")),
     ("tools", ("tools/**/*.py", "tools/**/*.sh")),
 )
