@@ -218,7 +218,7 @@ test.describe('touch and phone use (emulated touch in headless Chromium; a real 
     await expect(actions.nth(1)).toBeVisible();
 
     // The editor opens with the formula already in the cell; replace it.
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('=B1+100', { delay: 15 });
     await actions.nth(1).tap();
     await settle(page);

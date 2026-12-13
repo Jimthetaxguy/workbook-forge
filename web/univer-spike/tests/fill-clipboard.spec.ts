@@ -77,7 +77,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(snapshot.B1?.formula ?? null).toBeNull();
     expect(snapshot.C1?.formula ?? null).toBeNull();
 
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     const v = await view(page);
     expectDisplayed(v, INITIAL);
@@ -111,9 +111,9 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(await cellsOf(page, ['A6', 'B6', 'A7'])).toEqual({ A6: [null, 'two\nlines'], B6: [null, 3], A7: BLANK });
     expect((await editState(page)).revision).toBe(2);
 
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['A2', 'B2', 'A3', 'B3', 'A4', 'A6', 'B6'])).toEqual({
       A2: BLANK, B2: BLANK, A3: BLANK, B3: BLANK, A4: BLANK, A6: BLANK, B6: BLANK,
@@ -160,7 +160,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(await cellsOf(page, ['D3'])).toEqual({ D3: ['=$A$1+A$1+$A1+A1', 40] }); // 10+10+10+10
     await copyCells(page, 'D3');
     await selectCells(page, 'F5');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     // $A$1=10, C$1=25, $A3 and C3 are empty: 10+25+0+0 = 35.
     expect(await cellsOf(page, ['F5'])).toEqual({ F5: ['=$A$1+C$1+$A3+C3', 35] });
@@ -174,7 +174,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await typeInto(page, 'E4', '=$B$4*$C$4');
     await copyCells(page, 'D4', 'E4');
     await selectCells(page, 'D5');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['D4', 'E4', 'D5', 'E5'])).toEqual({
       D4: ['=B4*C4', 12], E4: ['=$B$4*$C$4', 12], D5: ['=B5*C5', 0], E5: ['=$B$4*$C$4', 12],
@@ -187,12 +187,12 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await copyCells(page, 'B1');
     await typeInto(page, 'B1', '99');
     await selectCells(page, 'B8');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['B1', 'B8'])).toEqual({ B1: [null, 99], B8: ['=A8*2', 0] });
 
     // One step of undo takes the whole paste back.
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['B8'])).toEqual({ B8: BLANK });
     state = await editState(page);
@@ -206,18 +206,18 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await page.evaluate(() => {
       (window as any).__shortcuts = [];
       window.addEventListener('keydown', (event) => {
-        if (event.ctrlKey && /^[dr]$/i.test(event.key)) (window as any).__shortcuts.push([event.key.toLowerCase(), event.defaultPrevented]);
+        if ((event.ctrlKey || event.metaKey) && /^[dr]$/i.test(event.key)) (window as any).__shortcuts.push([event.key.toLowerCase(), event.defaultPrevented]);
       });
     });
     await selectCells(page, 'F1', 'G1');
-    await page.keyboard.press('Control+R');
+    await page.keyboard.press('ControlOrMeta+r');
     await settle(page);
     // G1 = SUM(B1:F1) = 20+25+75+55+185 = 360.
     expect(await cellsOf(page, ['G1'])).toEqual({ G1: ['=SUM(B1:F1)', 360] });
     expect((await editState(page)).revision).toBe(1);
 
     await selectCells(page, 'A1', 'F3');
-    await page.keyboard.press('Control+D');
+    await page.keyboard.press('ControlOrMeta+d');
     await settle(page);
     // Rows 2 and 3 repeat row 1: 10, 20, 25, 75, 55, 185.
     for (const row of [2, 3]) {
@@ -234,7 +234,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(state.revision).toBe(2);
     expect(state.selection).toBe('A1:F3');
 
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['A2', 'F2', 'A3', 'F3', 'G1'])).toEqual({ A2: BLANK, F2: BLANK, A3: BLANK, F3: BLANK, G1: ['=SUM(B1:F1)', 360] });
     state = await editState(page);
@@ -297,7 +297,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     // H2 = SUM(C2:G2); those cells are empty.
     expect(await cellsOf(page, ['H2'])).toEqual({ H2: ['=SUM(C2:G2)', 0] });
     expect((await editState(page)).revision).toBe(9);
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['H1', 'H2'])).toEqual({ H1: ['=SUM(C1:G1)', 700], H2: BLANK });
     expect((await editState(page)).revision).toBe(10);
@@ -342,10 +342,10 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(state.selection).toBe('C1');
     expect(state.blocked).toEqual([]);
 
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['B3', 'B4'])).toEqual({ B3: ['=A3*2', 8], B4: ['=A4*2', 10] });
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['B2', 'B3', 'B4'])).toEqual({ B2: BLANK, B3: BLANK, B4: BLANK });
     expect((await editState(page)).revision).toBe(5);
@@ -404,7 +404,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect(state.selection).toBe('H1:H5');
     expect(state.blocked).toEqual([]);
     // The series is one edit: one undo takes all of it back.
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['H2', 'H3', 'H4', 'H5'])).toEqual({ H2: [null, 3], H3: BLANK, H4: BLANK, H5: BLANK });
     expect((await editState(page)).revision).toBe(3);
@@ -464,7 +464,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
 
     // Ctrl+D copies the top cell down whatever it holds.
     await selectCells(page, 'H1', 'H3');
-    await page.keyboard.press('Control+D');
+    await page.keyboard.press('ControlOrMeta+d');
     await settle(page);
     expect(await cellsOf(page, ['H1', 'H2', 'H3', 'H4'])).toEqual({ H1: [null, 1], H2: [null, 1], H3: [null, 1], H4: BLANK });
     expect((await editState(page)).revision).toBe(14);
@@ -536,7 +536,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
 
     await selectCells(page, 'B1', 'C1');
     await page.keyboard.press('Delete');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press('ControlOrMeta+c');
     await page.waitForTimeout(250);
     // Forge has cleared B1 and C1, but its reply is held, so the view still shows them.
     expect(await cellsOf(page, ['B1', 'C1'])).toEqual({ B1: ['=A1*2', 20], C1: ['=B1+5', 25] });
@@ -554,7 +554,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     // The clipboard is as it was before the refused copy: the text 1 and 2,
     // not the formulas Delete removed (which would arrive as =A5*2 and =B5+5).
     await selectCells(page, 'B5');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['B5', 'C5'])).toEqual({ B5: [null, 1], C5: [null, 2] });
     expect((await editState(page)).revision).toBe(3);
@@ -563,7 +563,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await copyCells(page, 'B1', 'C1');
     expect(await writes()).toBeGreaterThan(0);
     await selectCells(page, 'B3');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['B3', 'C3'])).toEqual({ B3: BLANK, C3: BLANK });
     state = await editState(page);
@@ -586,14 +586,14 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await page.keyboard.press('End');
     await page.keyboard.press('Shift+ArrowLeft');
     await page.keyboard.press('Shift+ArrowLeft');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press('ControlOrMeta+c');
     await page.waitForTimeout(250);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     // The paste is the two letters. A copy of the cell would have written
     // hello, and a copy that did not happen would have written EARLIER.
     await selectCells(page, 'A5');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['A3', 'A5'])).toEqual({ A3: [null, 'hello'], A5: [null, 'lo'] });
     expect((await editState(page)).revision).toBe(2);
@@ -619,8 +619,8 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await page.waitForTimeout(550);
     await page.mouse.dblclick(a3.x, a3.y);
     await page.waitForTimeout(300);
-    await page.keyboard.press('Control+A');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+c');
     await page.waitForTimeout(250);
     let state = await editState(page);
     expect(state.notice).not.toContain('nothing was copied');
@@ -632,7 +632,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     expect((await editState(page)).revision).toBe(3);
     // The clipboard holds the editor's text, not the EARLIER a refused copy would have left.
     await selectCells(page, 'A6');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['A6'])).toEqual({ A6: [null, 'hello'] });
     state = await editState(page);
@@ -651,8 +651,8 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await selectCells(page, 'A3');
     await page.locator('[data-u-comp="formula-bar"] [contenteditable="true"], [data-u-comp="formula-bar"] canvas').last().click();
     await page.waitForTimeout(300);
-    await page.keyboard.press('Control+A');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+c');
     await page.waitForTimeout(250);
     state = await editState(page);
     expect(state.notice).not.toContain('nothing was copied');
@@ -662,7 +662,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     await settle(page);
     expect(await cellsOf(page, ['A3', 'B3'])).toEqual({ A3: [null, 'hello'], B3: [null, 8] });
     await selectCells(page, 'A7');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['A7'])).toEqual({ A7: [null, 'hello'] });
     state = await editState(page);
@@ -673,7 +673,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
   test('cut is refused, and a paste whose formula would leave the sheet changes nothing', async ({ page }) => {
     const errors = await boot(page, 'not-execute');
     await selectCells(page, 'B1');
-    await page.keyboard.press('Control+X');
+    await page.keyboard.press('ControlOrMeta+x');
     await settle(page);
     let state = await editState(page);
     expect(state.notice).toBe('Cut is not available yet. Copy and paste, then clear the original with Delete.');
@@ -684,7 +684,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     // =A1*2 one column to the left would point before column A.
     await copyCells(page, 'B1');
     await selectCells(page, 'A3');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     state = await editState(page);
     expect(state.notice).toBe('Change not applied. The formula in B1 cannot be copied: at A3 it would point outside the sheet.');
@@ -699,7 +699,7 @@ test.describe('everyday editing: clear, paste and fill', () => {
     // A1:B1 (10 and =A1*2) into A3:D4: two across and two down.
     await copyCells(page, 'A1', 'B1');
     await selectCells(page, 'A3', 'D4');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     for (const row of [3, 4]) {
       expect(await cellsOf(page, [`A${row}`, `B${row}`, `C${row}`, `D${row}`, `E${row}`])).toEqual({
@@ -709,14 +709,14 @@ test.describe('everyday editing: clear, paste and fill', () => {
     let state = await editState(page);
     expect(state.revision).toBe(1);
     expect(state.selection).toBe('A3:D4');
-    await page.keyboard.press('Control+Z');
+    await page.keyboard.press('ControlOrMeta+z');
     await settle(page);
     expect(await cellsOf(page, ['A3', 'B3', 'C3', 'D3', 'A4', 'D4'])).toEqual({ A3: BLANK, B3: BLANK, C3: BLANK, D3: BLANK, A4: BLANK, D4: BLANK });
     expect((await editState(page)).revision).toBe(2);
 
     // Three columns is not a whole number of two-column copies: one copy at the top left.
     await selectCells(page, 'A6', 'C6');
-    await page.keyboard.press('Control+V');
+    await page.keyboard.press('ControlOrMeta+v');
     await settle(page);
     expect(await cellsOf(page, ['A6', 'B6', 'C6'])).toEqual({ A6: [null, 10], B6: ['=A6*2', 20], C6: BLANK });
     state = await editState(page);

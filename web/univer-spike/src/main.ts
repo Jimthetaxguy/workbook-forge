@@ -7,12 +7,16 @@
 // the mode selector, the raw revision and the source state.
 import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
+import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
 import { toA1 } from './a1';
 import { ForgeUniverAdapter, type NoticeKind } from './adapter';
 import { CATEGORY_LABELS, FUNCTION_NOTES, arityText, parseArguments } from './function-notes';
 import { installTouch } from './touch';
 import { MODES, createUniverHost, type Mode } from './univer-host';
+import { mountFunctionReference } from './view-modules/function-reference';
+import { renderModule } from './view-modules/render';
+import type { FunctionReferenceEntry } from './view-modules/types';
 import './shell.css';
 
 const DEFAULT_MODE: Mode = 'not-execute';
@@ -42,7 +46,9 @@ let dark = matchMedia('(prefers-color-scheme: dark)').matches;
 const themeToggle = $<HTMLButtonElement>('theme-toggle');
 function paintTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  themeToggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  const next = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  themeToggle.setAttribute('aria-label', next);
+  themeToggle.title = next;
 }
 paintTheme();
 
@@ -82,13 +88,18 @@ let noticeTimer: number | undefined;
 /** Show one message. Information fades after a while; errors stay until dismissed. */
 function showNotice(text: string, kind: NoticeKind = 'error') {
   clearTimeout(noticeTimer);
-  // Set before the text so a screen reader interrupts for an error and waits
-  // for the end of what it is reading otherwise.
+  if (text === '') {
+    notices.textContent = '';
+    notice.hidden = true;
+    return;
+  }
+  notice.dataset.kind = kind;
+  // Unhide first: a live region inside [hidden] is not in the tree, so a
+  // screen reader can miss the words if they are set while it is still hidden.
+  notice.hidden = false;
   notices.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
   notices.textContent = text;
-  notice.dataset.kind = kind;
-  notice.hidden = text === '';
-  if (text !== '' && kind === 'info') noticeTimer = window.setTimeout(() => showNotice(''), 9000);
+  if (kind === 'info') noticeTimer = window.setTimeout(() => showNotice(''), 9000);
 }
 $('notice-close').onclick = () => showNotice('');
 
@@ -96,33 +107,20 @@ $('notice-close').onclick = () => showNotice('');
 
 const functionSearch = $<HTMLInputElement>('function-search');
 const functionCount = $('function-count');
-const functionEntries: { item: HTMLElement; group: HTMLElement; text: string }[] = [];
+const functionEntries: FunctionReferenceEntry[] = [];
 
 function buildFunctionReference() {
-  const total = catalog.functions.length;
-  $('function-coverage').textContent =
-    `Workbook Forge calculates ${total} of the ${catalog.inventoried} functions in Microsoft's Excel function list. ` +
-    'A formula that uses any other function stays blank and is listed under Formula issues.';
-  const known = new Map(CATEGORY_LABELS);
-  const categories = [...CATEGORY_LABELS.map(([id]) => id), ...new Set(catalog.functions.map((f) => f.category).filter((c) => !known.has(c)))];
-  const list = $('function-list');
-  for (const category of categories) {
-    const functions = catalog.functions.filter((f) => f.category === category).sort((a, b) => a.name.localeCompare(b.name));
-    if (functions.length === 0) continue;
-    const label = known.get(category) ?? category;
-    const items = el('ul');
-    const group = el('section', { className: 'fn-group' }, [el('h3', {}, [label, el('span', { textContent: String(functions.length) })]), items]);
-    for (const fn of functions) {
-      const note = FUNCTION_NOTES[fn.name];
-      const signature = el('code', {}, [el('b', { textContent: fn.name }), `(${note?.args ?? ''})`]);
-      const item = el('li', { className: 'fn' }, [signature, el('p', { textContent: note?.summary ?? arityText(fn.min, fn.max) })]);
-      if (note?.limit) item.append(el('p', { className: 'limit', textContent: note.limit }));
-      items.append(item);
-      functionEntries.push({ item, group, text: `${fn.name} ${note?.summary ?? ''}`.toLowerCase() });
-    }
-    list.append(group);
-  }
-  list.append(el('p', { id: 'function-empty', className: 'empty', hidden: true }));
+  const rendered = renderModule(functionsManifest, {
+    catalog,
+    notes: FUNCTION_NOTES,
+    categoryLabels: CATEGORY_LABELS,
+  });
+  const mounted = mountFunctionReference(
+    { coverage: $('function-coverage'), list: $('function-list') },
+    rendered.model,
+    el,
+  );
+  functionEntries.push(...mounted.entries);
   filterFunctions();
 }
 
@@ -164,7 +162,7 @@ async function boot() {
   const panel = $('panel');
   const panelTitle = $('panel-title');
   const views: Record<PanelView, { section: HTMLElement; title: string; toggle?: HTMLElement }> = {
-    functions: { section: $('functions'), title: 'Functions', toggle: $('functions-toggle') },
+    functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
     issues: { section: $('formula-issues'), title: 'Formula issues', toggle: $('issues-toggle') },
     array: { section: $('array-result'), title: 'Array result' },
   };
@@ -183,6 +181,7 @@ async function boot() {
       toggle?.setAttribute('aria-expanded', String(name === view));
     }
     if (view) panelTitle.textContent = views[view].title;
+    $('panel-close').setAttribute('aria-label', view ? `Close ${views[view].title}` : 'Close panel');
     if (view === null && hadFocus) {
       const opener = panelOpener && !panelOpener.hidden && panelOpener.isConnected ? panelOpener : null;
       if (opener) opener.focus();
@@ -333,7 +332,10 @@ async function boot() {
         }),
       );
       issuesToggle.hidden = found.length === 0;
-      issuesToggle.title = found.length === 1 ? '1 formula could not be calculated' : `${found.length} formulas could not be calculated`;
+      const issuesName =
+        found.length === 1 ? '1 formula could not be calculated' : `${found.length} formulas could not be calculated`;
+      issuesToggle.title = issuesName;
+      issuesToggle.setAttribute('aria-label', found.length === 0 ? 'Formula issues' : issuesName);
       if (found.length === 0 && panelView === 'issues') showPanel(null);
     } finally {
       issuesBusy = false;
@@ -456,16 +458,32 @@ async function boot() {
   window.addEventListener('beforeunload', (event) => {
     if (unsaved()) event.preventDefault();
   });
+  const statusLine = $('status');
   const showStatus = () => {
     // A failed or closed engine is terminal: say so rather than "Calculating…"
-    // or a calculated state that no longer holds.
+    // or a calculated state that no longer holds. initializing is the
+    // CONTEXT.md client lifecycle before the worker is ready.
     const engine = client.state;
     const stopped = engine.kind === 'failed' || engine.kind === 'closed';
+    const opening = engine.kind === 'initializing';
+    const busy = opening || adapter.pending > 0;
     const state =
-      engine.kind === 'failed' ? `Engine stopped: ${engine.error.message}` : engine.kind === 'closed' ? 'Engine closed' : adapter.pending > 0 ? 'Calculating…' : 'All changes calculated';
+      engine.kind === 'failed'
+        ? `Engine stopped: ${engine.error.message}`
+        : engine.kind === 'closed'
+          ? 'Engine closed'
+          : opening
+            ? 'Opening workbook…'
+            : adapter.pending > 0
+              ? 'Calculating…'
+              : 'All changes calculated';
     setText(docName, source.name);
     setText(calcState, state);
-    calcState.dataset.state = stopped ? 'stopped' : adapter.pending > 0 ? 'busy' : 'ready';
+    const mark = stopped ? 'stopped' : busy ? 'busy' : 'ready';
+    if (calcState.dataset.state !== mark) calcState.dataset.state = mark;
+    if (statusLine.hasAttribute('data-ready') === opening) statusLine.toggleAttribute('data-ready', !opening);
+    const busyText = busy ? 'true' : 'false';
+    if (statusLine.getAttribute('aria-busy') !== busyText) statusLine.setAttribute('aria-busy', busyText);
     setText(version, `Version ${adapter.revision}`);
     paintHistory();
     if (unsaved() !== (saveState.childElementCount > 0)) {

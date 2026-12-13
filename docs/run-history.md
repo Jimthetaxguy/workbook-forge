@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Grok — Formula Lab view-module companion (proposed spec 15)
+- Changed: proposed spec 15 (`docs/specs/proposed/15-view-modules.md`) for a declarative UI module manifest (slots and bindings onto existing catalog / workbook-binding / session surfaces). Companion schema `schemas/ui-module-manifest.v1.schema.json` with `manifest_version` 1; `schema_version` and `model_version` do not appear and do not move. Formula Lab's Functions panel is built from `fixtures/ui-modules/formula-lab-functions.v1.json` by a fail-closed renderer (`web/univer-spike/src/view-modules/`). Shared shell styles were not changed. `tools/insights_audit.py` skips `pkg/` so wasm output is not counted as source.
+- Why: a host or an AI can compose a UI from a validated document instead of bespoke panel code, without inventing engine behaviour.
+- Evidence: `bash tools/gate.sh` passed on the working tree (see the pull request). Schema and renderer tests refuse unknown kinds, extra properties, and a function-reference bound to a workbook input.
+- Boundaries: Formula Lab prototype only; not a public host contract (G-D). Kinds other than `function-reference`, bound-form generation, and view composition are not built.
+- Next/remaining: James on G-D; whether `bound-form` is the next additive kind.
+
 ### 2026-12-13 — cursor/Composer — P0 Python/Rust parity gaps
 - Changed: closed insights P0-1…P0-5. Both engines refuse fractional character/position/occurrence/`VLOOKUP` column args with `#VALUE!`; Rust `DATE(1900,0,256)` matches independent serial arithmetic (`225`); omitted/empty `TEXTAFTER`/`TEXTBEFORE` text is empty text; exact `HLOOKUP` returns a leading error cell like exact `MATCH`/`VLOOKUP`; approximate `MATCH`/`VLOOKUP` skip mixed types like `HLOOKUP`. Nineteen shared fixtures (2,960 → 2,979). Semantic specs, `docs/behavior-profiles.md` and `docs/insights.md` updated; derived catalogs regenerated.
 - Why: dual-engine disagreement or self-inconsistent lookup profiles blocked Formula Lab / Python SDK parity.

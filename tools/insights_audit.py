@@ -59,7 +59,9 @@ LARGE_PATH_GLOBS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # Installed or built output is not source; skip it so the counts do not depend
 # on whether npm, cargo or Python has run in this checkout.
-_NOT_SOURCE_DIRS = frozenset({"node_modules", "dist", "build", "target", "pkg", "__pycache__"})
+_NOT_SOURCE_DIRS = frozenset(
+    {"node_modules", "dist", "build", "target", "pkg", "__pycache__", "test-results", "playwright-report"}
+)
 
 
 def _line_count(path: Path) -> int:

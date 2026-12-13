@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "id": "formula-lab-functions",
+  "kind": "function-reference",
+  "title": "Functions",
+  "slots": {
+    "inputs": {
+      "functions": {
+        "value_type": "catalog_functions"
+      }
+    },
+    "outputs": {}
+  },
+  "bindings": {
+    "functions": {
+      "source": {
+        "kind": "catalog.functions"
+      }
+    }
+  }
+}
