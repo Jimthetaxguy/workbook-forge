@@ -33,7 +33,7 @@ The export/reimport acceptance exposed a pre-existing imported-package patch bug
 Python dictionary equality conflated Boolean/number changes, and both writers'
 numeric equality conflated positive/negative zero. `python/workbook_forge/xlsx.py`
 now uses existing typed serialized digests to detect imported scalar changes;
-`rust/src/xlsx.rs` compares numeric bits while retaining enum type distinctions.
+`rust/src/xlsx/preserve.rs` compares numeric bits while retaining enum type distinctions.
 No tolerance was added. Six backend-independent Python regressions cover both
 zero-sign directions and Boolean/number changes; the actual TS backend lanes
 also exercise false→0 and +0→-0 through imported export and reimport. This touches

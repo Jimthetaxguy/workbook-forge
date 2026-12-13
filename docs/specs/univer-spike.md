@@ -154,12 +154,12 @@ These are additive. The existing methods are unchanged.
 
 - `BrowserWorkbook.usesDate1904(): boolean` is true when an imported workbook
   uses the 1904 date system. A workbook made in the browser answers false.
-  It reads `ImportedWorkbook::uses_date1904` in `rust/src/xlsx.rs`, which
+  It reads `ImportedWorkbook::uses_date1904` in `rust/src/xlsx/mod.rs`, which
   has a native test; the engine test in `web/forge-engine` reads it through
   the built WASM.
 
 The logic lives in `rust/src/browser_contract.rs`, which is compiled for every
-target. It is covered natively by `rust/tests/browser_contract.rs` (5 tests)
+target. It is covered natively by `rust/tests/browser_contract.rs` (6 tests)
 and by a `wasm_bindgen_test` in `wasm.rs`. No Cargo dependencies were added.
 
 ## Formula Lab and XLOOKUP boundary
@@ -422,7 +422,7 @@ text) are in `src/range-edits.ts` with unit tests in
   or left, and keeping the source's capitals.
 - **All or nothing.** If any formula in a paste or fill cannot be copied, or
   would point outside the sheet, nothing is written and the notice names the
-  cell. Excel would write `#REF!` in that cell instead.
+  cell.
 - **Limits.** 20,000 cells per paste or fill. The view's grid grows to hold a
   paste or fill that runs past it (to the last row + 100 and last column + 10,
   capped at Excel's 1,048,576 by 16,384). Pasted text is measured as its
@@ -1094,12 +1094,17 @@ placeholder cells, and the UI has no special path for it.
 `web/univer-spike/tests/{edit-export,fill-clipboard,touch}.spec.ts`, headless Chromium (Playwright
 1.64.1 driving system Chromium 156), production build served statically:
 **15 passed** on 2026-10-27. That figure is the snapshot from that day's run.
-The suite in this file now defines 51 tests. The six added with the product
-shell are listed after item 12, the ten added with clear, paste and fill and
-the one added with series fill after item 18, the three added with General
-numbers after item 28, the one added with editing in place after item 31,
-and the eleven added with touch and phone use after item 32; a run of all 51
-is recorded in `docs/run-history.md` (Run 32) as branch-local evidence.
+The three files define 64 tests: 31 in `edit-export.spec.ts`, 14 in
+`fill-clipboard.spec.ts` and 19 in `touch.spec.ts`. `npx playwright test --list`
+lists 70, because six definitions sit in mode loops and are listed twice:
+five under `not-execute` and `load-only`, and one under `engine-only` and
+`no-formula-plugins`. The six added with the product shell are listed after
+item 12, the ten added with clear, paste and fill and the one added with
+series fill after item 18, the three added with General numbers after item 28,
+the one added with editing in place after item 31, and the eleven added with
+touch and phone use after item 32. A run of all 51, the total recorded for
+that earlier suite, is in `docs/run-history.md` (Run 32) as branch-local
+evidence.
 
 For `not-execute` and `load-only`:
 
@@ -1430,7 +1435,7 @@ tools. Vite 7.3.7 (esbuild/rollup) is used instead.
 - Pasted text is read as if typed, so text such as `1,234`, `12%` or a date
   stays text, exactly as typing it does today.
 - A formula that would point outside the sheet refuses the whole paste or
-  fill; Excel writes `#REF!` in that cell. Formulas the toolkit's copy does
+  fill. Formulas the toolkit's copy does
   not cover (whole-column or whole-row references, defined names, table
   references, `A1#`) cannot be copied and refuse the action the same way.
 - Copied formulas keep the function-name case as typed. When the typed
@@ -1456,8 +1461,7 @@ tools. Vite 7.3.7 (esbuild/rollup) is used instead.
   heights, merged-cell drawing, conditional formats and theme colors are not.
   Formatting commands are refused.
 - A formula that uses a function outside the catalog leaves its cell blank and
-  is listed under Formula issues. Excel would show `#NAME?` for a name it does
-  not know; this view does not imitate that.
+  is listed under Formula issues.
 - Univer's suggestion list stays open for 300 ms after the last keystroke, and
   Enter picks the highlighted suggestion while it is open. Typing a whole
   formula and pressing Enter within that window after a function-name prefix

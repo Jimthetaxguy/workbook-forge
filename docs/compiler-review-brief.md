@@ -22,7 +22,7 @@ See [source profile 6](source-graph-v6.md).
 | Existing workbook models | `python/workbook_forge/toolkit.py`, `python_engine.py`; `rust/src/toolkit.rs` | Source lowering uses existing toolkit interchange, not a third workbook format |
 | Separate canonical path | `python/workbook_forge/model.py`, `canonical_xlsx.py`, `canonical_roundtrip.py`; `rust/src/model.rs` | Canonical export calculates/writes in Python; Rust is optional comparison. Receipt directory must be new, with no recursive cleanup |
 | Fresh export / adapter | `source_graph.py:verified_export`; `rust/examples/compiler_roundtrip.rs:emit-fresh` | Writer output staged; reimported formulas, declarations and typed values/errors checked before exclusive publication |
-| Preservation-aware export | `python/workbook_forge/xlsx.py:export_snapshot`; `rust/src/xlsx.rs` | Imported immutable baseline required; distinct from fresh source-generation contract |
+| Preservation-aware export | `python/workbook_forge/xlsx.py:export_snapshot`; `rust/src/xlsx/mod.rs:export_snapshot` | Imported immutable baseline required; distinct from fresh source-generation contract |
 | Coverage/evidence | `tools/compiler_coverage.py`, `tools/compiler_evidence.py`; `catalog/compiler-comparison-evidence.v1.json`, `average-evidence.v1.json` | Registry, source functions, grammar and independent evidence are separate counts |
 
 ## Review-critical invariants
