@@ -1358,6 +1358,18 @@
       "url": "https://trumpexcel.com/excel-functions/power/",
       "kind": "third-party-report",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-areas",
+      "url": "https://support.microsoft.com/en-us/excel/functions/areas-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-13"
+    },
+    {
+      "id": "ms-offset",
+      "url": "https://support.microsoft.com/en-us/excel/functions/offset-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-13"
     }
   ],
   "categories": [
@@ -1617,6 +1629,22 @@
       "arity": {
         "min": 1,
         "max": 255
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "AREAS",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -3444,6 +3472,22 @@
       "arity": {
         "min": 1,
         "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "OFFSET",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 5
       },
       "availability": "legacy",
       "status": {
@@ -11917,6 +11961,75 @@
       },
       "source_refs": [
         "ms-row",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "AREAS": {
+      "arguments": [
+        {
+          "name": "reference",
+          "kind": "reference",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the number of areas in a reference. An area is a range of contiguous cells or a single cell.",
+        "documented_behavior": "Microsoft documents one required argument that is a reference to a cell or range of cells and can refer to multiple areas; extra parentheses are required so a comma is not read as a field separator. Examples: AREAS(B2:D4)=1, AREAS((B2:D4,E5,F6:I9))=3, AREAS(B2:D4 B2)=1.",
+        "reference_profile": "A cell or range written in the formula is one area and is measured from its addresses without reading its cells, so an error value in one of them does not matter. A successful INDEX or OFFSET result, including a one-cell selection, counts as one area. An error produced while evaluating the argument, including INDEX selecting an error cell or a bad position, is returned. A typed value or computed array returns #VALUE!. Union references and space intersection are not parsed, so Microsoft's multi-area and intersection examples cannot be entered.",
+        "argument_profile": "An explicitly empty argument and an argument count other than one return #VALUE!. Microsoft does not specify these mixed-error rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-areas",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "OFFSET": {
+      "arguments": [
+        {
+          "name": "reference",
+          "kind": "reference",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "cols",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "selected-value-or-reference",
+        "shape": "scalar-or-rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns a reference to a range that is a specified number of rows and columns from a cell or range of cells.",
+        "documented_behavior": "Microsoft documents OFFSET(reference, rows, cols, [height], [width]). Reference must refer to a cell or range of adjacent cells; otherwise OFFSET returns #VALUE!. Rows and cols may be positive or negative. If rows and cols offset the reference over the edge of the worksheet, OFFSET returns #REF!. If height or width is omitted, it is the same height or width as reference. Height and width must be positive numbers. OFFSET can be used with any function expecting a reference argument. Examples: OFFSET(D3,3,-2,1,1) is the value in B6 (4); SUM(OFFSET(D3:F5,3,-2,3,3)) sums B6:D8 (34); OFFSET(D3,-3,-3) is #REF!. The remark SUM(OFFSET(C2,1,2,3,1)) sums the 3-row by 1-column range one row below and two columns to the right of C2.",
+        "reference_profile": "The first argument must be a cell or range written in the formula, so new addresses can be computed. A reference returned by INDEX or CHOOSE has no addresses in this evaluator and returns #VALUE!. A computed error in that argument is returned first. The result that is one cell is a selected cell, so SUM and AVERAGE ignore text and logicals in it the same way they ignore a cell named directly. Several cells are a range. Worksheet spill of a multi-cell OFFSET result is unsupported; use SUM or evaluate_result.",
+        "offset_profile": "rows, cols, height and width use the shared numeric coercer and truncate toward zero, matching INDEX positions. Height or width less than 1 after truncation returns #VALUE!, following Microsoft's positive-number sentence; negative height or width that Excel is reported to flip is not modelled. A result whose upper-left or lower-right cell is outside Excel's 1,048,576-row by 16,384-column grid returns #REF!. A range of more than 100,000 cells returns #NUM!, the evaluator's limit for every range.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "volatility_profile": "OFFSET is not treated as volatile; the result is determined by the reference and the numeric arguments. Excel treats OFFSET as volatile; that has not been modelled."
+      },
+      "source_refs": [
+        "ms-offset",
         "ms-ooxml-formula-evaluation"
       ]
     }

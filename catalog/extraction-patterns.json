@@ -240,8 +240,8 @@
       "name": "AREAS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ARRAYTOTEXT": {
       "name": "ARRAYTOTEXT",
@@ -2571,8 +2571,8 @@
       "name": "OFFSET",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OR": {
       "name": "OR",

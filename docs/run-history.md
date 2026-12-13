@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — AREAS and OFFSET
+- Changed: implemented `AREAS` and `OFFSET` in both engines. Catalog entries, semantic specs and Microsoft source records for both. Twenty-seven shared fixtures on top of main's 3,009 (→ 3,036). Defined-name `Dynamic=OFFSET(Inputs!$A$1,1,0)` now calculates as 1000 (`Inputs!A2`); `INDIRECT` names stay refused. Compiler coverage treats `OFFSET` as deterministic Excel semantics, not a planned provider binding. README/CONTEXT/status counts updated (195 → 197 implemented; 326 → 324 catalog-only). Formula analysis follows literal OFFSET targets so workbook graphs include the computed range.
+- Why: insights rank 2 leftover `AREAS` plus an INDEX-style reference helper used in authored workbooks and defined names, after ROW/COLUMN/ADDRESS landed in #213.
+- Evidence: expected values from Microsoft's AREAS and OFFSET pages (AREAS(B2:D4)=1; OFFSET(D3,3,-2,1,1) is B6=4; SUM(OFFSET(D3:F5,3,-2,3,3)) is B6:D8=34 reconstructed as 4+10+8+3+6+1+0+2+0; OFFSET(D3,-3,-3)=#REF!) and independent arithmetic. Never from either engine.
+- Boundaries: union references and space intersection are not parsed; OFFSET of INDEX/CHOOSE is `#VALUE!` because this evaluator does not keep addresses on selected ranges; negative height/width refused as `#VALUE!` per Microsoft's positive-number sentence; OFFSET is not volatile. Excel Desktop not observed; grades stay `dual_engine`. INDIRECT is deferred.
+- Next/remaining: INDIRECT; union parsing if AREAS multi-area is needed.
+
 ### 2026-12-13 — cursor/Grok — Bound-form view module (proposed spec 15)
 - Changed: additive `bound-form` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `workbook_binding` slots; deterministic generator (`python/workbook_forge/ui_modules.py` and `generateBoundForm`) from a workbook's declared v1 `bindings.inputs` / `outputs`; fixture `fixtures/ui-modules/operating-scenario-bound-form.v1.json`; TypeScript renderer that paints observations and refuses undeclared names. No `schema_version` or `model_version` change. Shared `shell.css` unchanged; bound-form is not mounted in the page chrome.
 - Why: vision "Model → software" needs a validated layout over named bindings without a second calculator or a workbook version bump.

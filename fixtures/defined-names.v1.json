@@ -463,8 +463,7 @@
       "sheet": "Calc",
       "formula": "=SUM(Dynamic)",
       "expected": {
-        "code": "unsupported_formula",
-        "message": "unsupported function OFFSET"
+        "value": 1000
       }
     },
     {

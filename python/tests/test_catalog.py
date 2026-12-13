@@ -478,6 +478,7 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
         "CONCATENATE": (1, 255), "EXACT": (2, 2), "PROPER": (1, 1), "REPT": (2, 2),
         "REPLACE": (4, 4), "VALUE": (1, 1), "CHAR": (1, 1), "CODE": (1, 1),
         "CHOOSE": (2, 255), "HLOOKUP": (3, 4), "ROWS": (1, 1), "COLUMNS": (1, 1),
+        "AREAS": (1, 1), "OFFSET": (3, 5),
     }
     for name, (minimum, maximum) in expected_arity.items():
         entry = lookup_function(name)
@@ -511,6 +512,11 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     for name in ("ROWS", "COLUMNS"):
         semantics = lookup_function(name)["semantic_spec"]["semantics"]
         assert "without reading its cells" in semantics["reference_profile"]
+    areas = lookup_function("AREAS")["semantic_spec"]["semantics"]
+    assert "Union references and space intersection are not parsed" in areas["reference_profile"]
+    offset = lookup_function("OFFSET")["semantic_spec"]["semantics"]
+    assert "must be a cell or range written in the formula" in offset["reference_profile"]
+    assert "not treated as volatile" in offset["volatility_profile"]
 
 
 def test_cash_flow_glossary_separates_documented_rules_from_profiles():

@@ -936,6 +936,9 @@ def analyze_formula(formula: str, *, names: DefinedNames | None = None, sheet_na
             references.append(FormulaReference(start, end, sheet))
         elif node.kind == "call":
             functions.append(_canonical_function_name(str(node.value)))
+            target = _offset_static_target(node)
+            if target is not None:
+                references.append(target)
         pending.extend(reversed(node.children))
     return FormulaAnalysis(tuple(references), tuple(functions))
 
@@ -2998,6 +3001,10 @@ def _eval(
             return _row_column_call(name, node.children, cells, sheet_name, budget)
         if name == "ADDRESS":
             return _address_call(node.children, cells, sheet_name, budget)
+        if name == "AREAS":
+            return _areas_call(node.children, cells, sheet_name, budget)
+        if name == "OFFSET":
+            return _offset_call(node.children, cells, sheet_name, budget)
         if name == "HLOOKUP":
             return _hlookup_call(node.children, cells, sheet_name, budget)
         if name in _CASH_FLOW_ARITY:
@@ -3544,7 +3551,8 @@ def _returns_reference(node: _Node) -> bool:
     Nothing there was observed in Excel.
     """
     return node.kind == "cell" or (
-        node.kind == "call" and _canonical_function_name(str(node.value)) == "INDEX"
+        node.kind == "call"
+        and _canonical_function_name(str(node.value)) in {"INDEX", "OFFSET"}
     )
 
 
@@ -5460,6 +5468,198 @@ def _address_call(
     if sheet_text is None:
         return cell
     return _address_sheet_prefix(sheet_text) + cell
+
+
+def _areas_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """AREAS: how many contiguous blocks a reference names.
+
+    A cell or range written in the formula is one area and is not read. Union
+    references and space intersection are not parsed, so Microsoft's
+    AREAS((B2:D4,E5,F6:I9))=3 example cannot be entered. A successful INDEX or
+    OFFSET result counts as one area. A computed error that is not a selected
+    cell is returned. A typed value or computed array is #VALUE!.
+    """
+    arity_error = _arity_range("AREAS", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind in {"cell", "range"}:
+        return 1.0
+    value = _eval(child, cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, ArrayValue):
+        return ErrorValue("#VALUE!", "AREAS requires a reference")
+    if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+        return 1.0
+    return ErrorValue("#VALUE!", "AREAS requires a reference")
+
+
+def _static_trunc_int(node: _Node) -> int | None:
+    """A number written in the formula, truncated toward zero; otherwise None."""
+    if node.kind == "number":
+        try:
+            value = float(str(node.value))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(value):
+            return None
+        return int(value)
+    if node.kind == "literal" and type(node.value) in (int, float):
+        value = float(node.value)
+        if not math.isfinite(value):
+            return None
+        return int(value)
+    if node.kind == "unary" and node.children:
+        inner = _static_trunc_int(node.children[0])
+        if inner is None:
+            return None
+        if node.value == "-":
+            return -inner
+        if node.value == "+":
+            return inner
+    return None
+
+
+def _offset_static_target(node: _Node) -> FormulaReference | None:
+    """The range OFFSET selects when its origin and offsets are written numbers.
+
+    Workbook graphs only include written cell/range nodes, so without this
+    OFFSET(A1,1,0) would depend on A1 and miss A2. Off-grid or computed
+    offsets leave the origin as the only reference; evaluation still runs.
+    """
+    if node.kind != "call" or _canonical_function_name(str(node.value)) != "OFFSET":
+        return None
+    children = node.children
+    if not 3 <= len(children) <= 5:
+        return None
+    origin = _offset_origin(children[0])
+    if isinstance(origin, ErrorValue):
+        return None
+    sheet, row, column, height, width = origin
+    if children[1].kind == "missing" or children[2].kind == "missing":
+        return None
+    rows = _static_trunc_int(children[1])
+    cols = _static_trunc_int(children[2])
+    if rows is None or cols is None:
+        return None
+    if len(children) >= 4 and children[3].kind != "missing":
+        height = _static_trunc_int(children[3])
+        if height is None or height < 1:
+            return None
+    if len(children) >= 5 and children[4].kind != "missing":
+        width = _static_trunc_int(children[4])
+        if width is None or width < 1:
+            return None
+    start_row = row + rows
+    start_column = column + cols
+    end_row = start_row + height - 1
+    end_column = start_column + width - 1
+    if (
+        start_row < 1
+        or start_column < 1
+        or end_row > _EXCEL_MAX_ROW
+        or end_column > _EXCEL_MAX_COLUMN
+    ):
+        return None
+    start = f"{_column_name(start_column)}{start_row}"
+    if height == 1 and width == 1:
+        return FormulaReference(start, None, sheet)
+    end = f"{_column_name(end_column)}{end_row}"
+    return FormulaReference(start, end, sheet)
+
+
+def _offset_origin(child: _Node) -> tuple[str | None, int, int, int, int] | ErrorValue:
+    """Sheet, origin row/column, height and width of a written cell or range."""
+    if child.kind == "cell":
+        address, sheet = child.value  # type: ignore[misc]
+        try:
+            row, column = _coordinate(address)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        return sheet, row, column, 1, 1
+    if child.kind == "range":
+        start, end, sheet = child.value  # type: ignore[misc]
+        try:
+            first_row, first_column = _coordinate(start)
+            last_row, last_column = _coordinate(end)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        row = min(first_row, last_row)
+        column = min(first_column, last_column)
+        return sheet, row, column, abs(first_row - last_row) + 1, abs(first_column - last_column) + 1
+    return ErrorValue("#VALUE!", "OFFSET reference must be a cell or range")
+
+
+def _offset_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """OFFSET: a reference shifted by rows and columns.
+
+    The first argument must be a cell or range written in the formula, so new
+    addresses can be computed. INDEX and CHOOSE results have no addresses here
+    and return #VALUE!. Height and width omitted keep the reference size;
+    after truncating toward zero they must be at least 1. A result that leaves
+    Excel's grid is #REF!. A one-cell result is a selected cell so SUM treats
+    it as a reference; several cells are a range.
+    """
+    arity_error = _arity_range("OFFSET", 3, 5, len(children))
+    if arity_error is not None:
+        return arity_error
+    origin = _offset_origin(children[0])
+    if isinstance(origin, ErrorValue):
+        if origin.code == "#VALUE!":
+            computed = _eval(children[0], cells, sheet_name, budget)
+            if isinstance(computed, ErrorValue):
+                return computed
+        return origin
+    sheet, row, column, height, width = origin
+    if children[1].kind == "missing" or children[2].kind == "missing":
+        return ErrorValue("#VALUE!", "OFFSET rows and cols are required")
+    rows = _number_argument(children[1], cells, sheet_name, budget)
+    if isinstance(rows, ErrorValue):
+        return rows
+    cols = _number_argument(children[2], cells, sheet_name, budget)
+    if isinstance(cols, ErrorValue):
+        return cols
+    if len(children) >= 4 and children[3].kind != "missing":
+        height_arg = _number_argument(children[3], cells, sheet_name, budget)
+        if isinstance(height_arg, ErrorValue):
+            return height_arg
+        height = int(height_arg)
+        if height < 1:
+            return ErrorValue("#VALUE!", "OFFSET height must be a positive number")
+    if len(children) >= 5 and children[4].kind != "missing":
+        width_arg = _number_argument(children[4], cells, sheet_name, budget)
+        if isinstance(width_arg, ErrorValue):
+            return width_arg
+        width = int(width_arg)
+        if width < 1:
+            return ErrorValue("#VALUE!", "OFFSET width must be a positive number")
+    start_row = row + int(rows)
+    start_column = column + int(cols)
+    end_row = start_row + height - 1
+    end_column = start_column + width - 1
+    if (
+        start_row < 1
+        or start_column < 1
+        or end_row > _EXCEL_MAX_ROW
+        or end_column > _EXCEL_MAX_COLUMN
+    ):
+        return ErrorValue("#REF!", "OFFSET reference is outside the worksheet")
+    start = f"{_column_name(start_column)}{start_row}"
+    end = f"{_column_name(end_column)}{end_row}"
+    if height == 1 and width == 1:
+        return _cell_value(start, cells, sheet, sheet_name)
+    return _range_value(start, end, cells, sheet, sheet_name)
 
 
 def _lookup_key(value: object) -> tuple[int, object] | None:
