@@ -26,8 +26,11 @@
   [`univer-spike/FLOWS.md`](univer-spike/FLOWS.md) lists the user flows and
   a check list to run on a phone. The Functions panel is built from the
   validated module manifest
-  `fixtures/ui-modules/formula-lab-functions.v1.json` (proposed spec 15);
-  that companion is not a host API.
+  `fixtures/ui-modules/formula-lab-functions.v1.json` (proposed spec 15).
+  `bound-form` is generated from a workbook's declared v1 bindings
+  (`python/workbook_forge/ui_modules.py`); values come from session
+  observations and the renderer does not calculate. That companion is not a
+  host API.
 
 Findings, configuration matrix, contract and results:
 [`docs/specs/univer-spike.md`](../docs/specs/univer-spike.md).

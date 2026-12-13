@@ -1,15 +1,22 @@
 // Unit tests for the Formula Lab view-module companion (proposed spec 15).
-// The Functions panel model is built from the committed manifest and a catalog
-// the test supplies; no engine is consulted.
+// Models are built from committed manifests and host context the test supplies;
+// no engine is consulted and the renderer does not calculate.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { generateBoundForm, mountBoundForm } from '../src/view-modules/bound-form.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
 import { renderModule } from '../src/view-modules/render.ts';
-import { ViewModuleError } from '../src/view-modules/types.ts';
+import { BOUND_FORM_NOTE, ViewModuleError } from '../src/view-modules/types.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-functions.v1.json', import.meta.url), 'utf8'),
+);
+const boundForm = JSON.parse(
+  readFileSync(new URL('../../../fixtures/ui-modules/operating-scenario-bound-form.v1.json', import.meta.url), 'utf8'),
+);
+const workbook = JSON.parse(
+  readFileSync(new URL('../../../fixtures/operating-scenario.workbook.json', import.meta.url), 'utf8'),
 );
 
 const CATALOG = {
@@ -83,7 +90,7 @@ test('the committed Functions manifest renders the catalog, grouped as today', (
 });
 
 test('an unknown kind is refused and does not render', () => {
-  const document = { ...manifest, kind: 'bound-form' };
+  const document = { ...manifest, kind: 'formula-issues' };
   assert.throws(() => renderModule(document, context), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'unknown_kind');
@@ -133,4 +140,211 @@ test('binding names must match declared slots even for object property names', (
       path: `bindings.${name}`,
     });
   }
+});
+
+const boundContext = {
+  workbook: { bindings: workbook.bindings },
+  observations: {
+    inputs: { unit_price: { value: 20, origin: 'authored' } },
+    outputs: {
+      revenue: { result: 4000, origin: 'calculated' },
+      division_error: { result: { error: '#DIV/0!' }, origin: 'calculated' },
+    },
+  },
+};
+
+test('the generator matches the committed operating-scenario bound-form fixture', () => {
+  const generated = generateBoundForm(workbook);
+  assert.deepEqual(generated, boundForm);
+  assert.equal(generated.kind, 'bound-form');
+  assert.equal(generated.manifest_version, 1);
+  assert.ok(!('schema_version' in generated));
+  assert.ok(!('model_version' in generated));
+});
+
+test('the generator names only declared workbook bindings, not cell labels', () => {
+  const generated = generateBoundForm(workbook);
+  assert.deepEqual(Object.keys(generated.slots.inputs), ['fixed_cost', 'unit_cost', 'unit_price']);
+  assert.deepEqual(Object.keys(workbook.bindings.inputs).sort(), Object.keys(generated.slots.inputs));
+  assert.deepEqual(Object.keys(workbook.bindings.outputs).sort(), Object.keys(generated.slots.outputs));
+  const labels = workbook.sheets.flatMap((sheet) =>
+    Object.values(sheet.cells)
+      .filter((cell) => cell.data_type === 'text')
+      .map((cell) => cell.value),
+  );
+  assert.ok(labels.includes('Unit price'));
+  assert.equal(Object.hasOwn(generated.bindings, 'Unit price'), false);
+});
+
+test('the committed bound-form renders observations and does not invent missing values', () => {
+  const rendered = renderModule(boundForm, boundContext);
+  assert.equal(rendered.kind, 'bound-form');
+  assert.equal(rendered.model.note, BOUND_FORM_NOTE);
+  const price = rendered.model.inputs.find((field) => field.name === 'unit_price');
+  assert.deepEqual(price, {
+    name: 'unit_price',
+    role: 'input',
+    sheet: 'Assumptions',
+    address: 'B1',
+    status: 'observed',
+    origin: 'authored',
+    value: 20,
+  });
+  const cost = rendered.model.inputs.find((field) => field.name === 'unit_cost');
+  assert.equal(cost.status, 'missing');
+  assert.equal('value' in cost, false);
+  const revenue = rendered.model.outputs.find((field) => field.name === 'revenue');
+  assert.equal(revenue.value, 4000);
+  const division = rendered.model.outputs.find((field) => field.name === 'division_error');
+  assert.deepEqual(division.value, { error: '#DIV/0!' });
+
+  const note = { textContent: null };
+  const list = { children: [], append(...nodes) { this.children.push(...nodes); } };
+  mountBoundForm({ note, list }, rendered.model, el);
+  assert.equal(note.textContent, BOUND_FORM_NOTE);
+  assert.equal(list.children.length, 2);
+  assert.equal(list.children[0].children[0].children[0], 'Inputs');
+  const firstInput = list.children[0].children[1].children[0];
+  assert.equal(firstInput.children[0].children[0], 'fixed_cost');
+  assert.equal(firstInput.children[1].textContent, 'Cell Assumptions!B3');
+  assert.equal(firstInput.children[2].textContent, 'Value missing');
+  const priceItem = list.children[0].children[1].children.find(
+    (item) => item.children[0].children[0] === 'unit_price',
+  );
+  assert.equal(priceItem.children[1].textContent, 'Cell Assumptions!B1');
+  assert.equal(priceItem.children[2].textContent, 'Value 20');
+});
+
+test('empty observations do not treat Object.prototype names as observed', () => {
+  const document = {
+    manifest_version: 1,
+    id: 'proto-bound-form',
+    kind: 'bound-form',
+    title: 'proto',
+    slots: {
+      inputs: {
+        constructor: { value_type: 'workbook_binding' },
+        toString: { value_type: 'workbook_binding' },
+        valueOf: { value_type: 'workbook_binding' },
+      },
+      outputs: {},
+    },
+    bindings: {
+      constructor: { source: { kind: 'workbook.bindings.input', name: 'constructor' } },
+      toString: { source: { kind: 'workbook.bindings.input', name: 'toString' } },
+      valueOf: { source: { kind: 'workbook.bindings.input', name: 'valueOf' } },
+    },
+  };
+  const context = {
+    workbook: {
+      bindings: {
+        inputs: {
+          constructor: { sheet: 'S', address: 'A1' },
+          toString: { sheet: 'S', address: 'A2' },
+          valueOf: { sheet: 'S', address: 'A3' },
+        },
+        outputs: {},
+      },
+    },
+    observations: { inputs: {}, outputs: {} },
+  };
+  const rendered = renderModule(document, context);
+  assert.deepEqual(
+    rendered.model.inputs.map((field) => [field.name, field.status]),
+    [
+      ['constructor', 'missing'],
+      ['toString', 'missing'],
+      ['valueOf', 'missing'],
+    ],
+  );
+});
+
+test('bound-form field order is sorted even when the manifest keys are not', () => {
+  const document = {
+    manifest_version: 1,
+    id: 'unsorted-bound-form',
+    kind: 'bound-form',
+    title: 'unsorted',
+    slots: {
+      inputs: {
+        zebra: { value_type: 'workbook_binding' },
+        alpha: { value_type: 'workbook_binding' },
+      },
+      outputs: {
+        omega: { value_type: 'workbook_binding' },
+        beta: { value_type: 'workbook_binding' },
+      },
+    },
+    bindings: {
+      zebra: { source: { kind: 'workbook.bindings.input', name: 'zebra' } },
+      alpha: { source: { kind: 'workbook.bindings.input', name: 'alpha' } },
+      omega: { source: { kind: 'workbook.bindings.output', name: 'omega' } },
+      beta: { source: { kind: 'workbook.bindings.output', name: 'beta' } },
+    },
+  };
+  const rendered = renderModule(document, {
+    workbook: {
+      bindings: {
+        inputs: {
+          zebra: { sheet: 'S', address: 'A1' },
+          alpha: { sheet: 'S', address: 'A2' },
+        },
+        outputs: {
+          omega: { sheet: 'S', address: 'B1' },
+          beta: { sheet: 'S', address: 'B2' },
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    rendered.model.inputs.map((field) => field.name),
+    ['alpha', 'zebra'],
+  );
+  assert.deepEqual(
+    rendered.model.outputs.map((field) => field.name),
+    ['beta', 'omega'],
+  );
+});
+
+test('missing workbook context is missing_context, not an invented form', () => {
+  assert.throws(() => renderModule(boundForm, {}), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'missing_context');
+    return true;
+  });
+});
+
+test('a bound-form that names an undeclared binding is refused', () => {
+  const document = structuredClone(boundForm);
+  document.slots.inputs.ghost = { value_type: 'workbook_binding' };
+  document.bindings.ghost = { source: { kind: 'workbook.bindings.input', name: 'ghost' } };
+  assert.throws(() => renderModule(document, boundContext), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'unknown_binding');
+    assert.equal(error.path, 'bindings.ghost');
+    return true;
+  });
+});
+
+test('a bound-form input bound to a catalog source is refused', () => {
+  const document = structuredClone(boundForm);
+  document.bindings.unit_price.source = { kind: 'catalog.functions' };
+  assert.throws(() => renderModule(document, boundContext), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'incompatible_binding');
+    return true;
+  });
+});
+
+test('the generator refuses a name that is both an input and an output', () => {
+  assert.throws(
+    () =>
+      generateBoundForm({
+        bindings: {
+          inputs: { shared: { sheet: 'S', address: 'A1' } },
+          outputs: { shared: { sheet: 'S', address: 'B1' } },
+        },
+      }),
+    { code: 'duplicate_slot' },
+  );
 });

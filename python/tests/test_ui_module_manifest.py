@@ -2,7 +2,7 @@
 
 Not the workbook contract: schema_version and model_version are absent and
 must stay absent. Expected refusals are schema and correspondence rules, not
-engine results.
+engine results. A generated bound-form names only declared v1 bindings.
 """
 
 from __future__ import annotations
@@ -14,11 +14,24 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from workbook_forge.model import hydrate
+from workbook_forge.ui_modules import (
+    ViewModuleError,
+    check_bound_form,
+    check_manifest_bindings_declared,
+    declared_binding_names,
+    generate_bound_form,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "ui-module-manifest.v1.schema.json"
-FIXTURE_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-functions.v1.json"
+FUNCTIONS_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-functions.v1.json"
+BOUND_FORM_PATH = ROOT / "fixtures" / "ui-modules" / "operating-scenario-bound-form.v1.json"
+WORKBOOK_PATH = ROOT / "fixtures" / "operating-scenario.workbook.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-FIXTURE = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+FUNCTIONS = json.loads(FUNCTIONS_PATH.read_text(encoding="utf-8"))
+BOUND_FORM = json.loads(BOUND_FORM_PATH.read_text(encoding="utf-8"))
+WORKBOOK = json.loads(WORKBOOK_PATH.read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
 
 
@@ -40,36 +53,36 @@ def test_schema_is_draft_2020_12_and_closed():
     assert SCHEMA["properties"]["manifest_version"]["const"] == 1
     assert "schema_version" not in SCHEMA["properties"]
     assert "model_version" not in SCHEMA["properties"]
-    assert SCHEMA["properties"]["kind"]["enum"] == ["function-reference"]
+    assert SCHEMA["properties"]["kind"]["enum"] == ["function-reference", "bound-form"]
 
 
 def test_functions_panel_manifest_validates():
-    VALIDATOR.validate(FIXTURE)
-    assert FIXTURE["id"] == "formula-lab-functions"
-    assert FIXTURE["kind"] == "function-reference"
-    assert FIXTURE["title"] == "Functions"
-    assert FIXTURE["slots"]["inputs"]["functions"]["value_type"] == "catalog_functions"
-    assert FIXTURE["bindings"]["functions"]["source"]["kind"] == "catalog.functions"
-    assert FIXTURE["slots"]["outputs"] == {}
+    VALIDATOR.validate(FUNCTIONS)
+    assert FUNCTIONS["id"] == "formula-lab-functions"
+    assert FUNCTIONS["kind"] == "function-reference"
+    assert FUNCTIONS["title"] == "Functions"
+    assert FUNCTIONS["slots"]["inputs"]["functions"]["value_type"] == "catalog_functions"
+    assert FUNCTIONS["bindings"]["functions"]["source"]["kind"] == "catalog.functions"
+    assert FUNCTIONS["slots"]["outputs"] == {}
 
 
 def test_unknown_kind_is_refused():
-    document = copy.deepcopy(FIXTURE)
-    document["kind"] = "bound-form"
+    document = copy.deepcopy(FUNCTIONS)
+    document["kind"] = "formula-issues"
     with pytest.raises(jsonschema.ValidationError) as raised:
         VALIDATOR.validate(document)
-    assert "bound-form" in raised.value.message or "kind" in list(raised.value.schema_path)
+    assert "formula-issues" in raised.value.message or "kind" in list(raised.value.schema_path)
 
 
 def test_additional_property_is_refused():
-    document = copy.deepcopy(FIXTURE)
+    document = copy.deepcopy(FUNCTIONS)
     document["engine"] = "python"
     with pytest.raises(jsonschema.ValidationError):
         VALIDATOR.validate(document)
 
 
 def test_function_reference_requires_catalog_binding():
-    document = copy.deepcopy(FIXTURE)
+    document = copy.deepcopy(FUNCTIONS)
     document["bindings"]["functions"]["source"] = {
         "kind": "workbook.bindings.input",
         "name": "unit_price",
@@ -81,7 +94,7 @@ def test_function_reference_requires_catalog_binding():
 def test_incompatible_source_for_slot_type_is_refused():
     # A catalog_functions slot bound to a session observation is invalid even
     # before kind-specific if/then: the Functions then-branch also refuses it.
-    document = copy.deepcopy(FIXTURE)
+    document = copy.deepcopy(FUNCTIONS)
     document["bindings"]["functions"]["source"] = {"kind": "session.diagnostics"}
     with pytest.raises(jsonschema.ValidationError):
         VALIDATOR.validate(document)
@@ -89,11 +102,11 @@ def test_incompatible_source_for_slot_type_is_refused():
 
 def test_required_manifest_fields_are_enforced():
     for field in SCHEMA["required"]:
-        _invalid(FIXTURE, field)
+        _invalid(FUNCTIONS, field)
 
 
 def test_unknown_slot_on_function_reference_is_refused():
-    document = copy.deepcopy(FIXTURE)
+    document = copy.deepcopy(FUNCTIONS)
     document["slots"]["inputs"]["extra"] = {"value_type": "text"}
     with pytest.raises(jsonschema.ValidationError):
         VALIDATOR.validate(document)
@@ -101,7 +114,123 @@ def test_unknown_slot_on_function_reference_is_refused():
 
 def test_workbook_versions_must_not_appear():
     for field in ("schema_version", "model_version"):
-        document = copy.deepcopy(FIXTURE)
-        document[field] = 1
-        with pytest.raises(jsonschema.ValidationError):
-            VALIDATOR.validate(document)
+        for fixture in (FUNCTIONS, BOUND_FORM):
+            document = copy.deepcopy(fixture)
+            document[field] = 1
+            with pytest.raises(jsonschema.ValidationError):
+                VALIDATOR.validate(document)
+
+
+def test_bound_form_fixture_validates():
+    VALIDATOR.validate(BOUND_FORM)
+    assert BOUND_FORM["kind"] == "bound-form"
+    assert BOUND_FORM["id"] == "operating-scenario-bound-form"
+    assert "schema_version" not in BOUND_FORM
+    assert "model_version" not in BOUND_FORM
+    assert BOUND_FORM["slots"]["inputs"]["unit_price"]["value_type"] == "workbook_binding"
+    assert BOUND_FORM["bindings"]["unit_price"]["source"] == {
+        "kind": "workbook.bindings.input",
+        "name": "unit_price",
+    }
+    assert BOUND_FORM["bindings"]["revenue"]["source"] == {
+        "kind": "workbook.bindings.output",
+        "name": "revenue",
+    }
+
+
+def test_generator_matches_operating_scenario_fixture():
+    generated = generate_bound_form(hydrate(WORKBOOK_PATH.read_bytes()))
+    assert generated == BOUND_FORM
+    VALIDATOR.validate(generated)
+
+
+def test_generator_from_workbook_dict_matches_hydrated():
+    assert generate_bound_form(WORKBOOK) == generate_bound_form(hydrate(WORKBOOK_PATH.read_bytes()))
+
+
+def test_generator_names_only_declared_bindings():
+    generated = generate_bound_form(WORKBOOK)
+    declared_inputs, declared_outputs = declared_binding_names(WORKBOOK)
+    assert set(generated["slots"]["inputs"]) == set(declared_inputs)
+    assert set(generated["slots"]["outputs"]) == set(declared_outputs)
+    assert set(generated["slots"]["inputs"]) | set(generated["slots"]["outputs"]) == set(
+        generated["bindings"]
+    )
+    labels = {
+        cell["value"]
+        for sheet in WORKBOOK["sheets"]
+        for cell in sheet["cells"].values()
+        if cell.get("data_type") == "text"
+    }
+    assert "Unit price" in labels
+    assert "Unit price" not in generated["slots"]["inputs"]
+    assert "Unit price" not in generated["bindings"]
+    check_manifest_bindings_declared(generated, WORKBOOK)
+    check_manifest_bindings_declared(generated, hydrate(WORKBOOK_PATH.read_bytes()))
+
+
+def test_undeclared_binding_name_is_refused():
+    document = copy.deepcopy(BOUND_FORM)
+    document["slots"]["inputs"]["ghost"] = {"value_type": "workbook_binding"}
+    document["bindings"]["ghost"] = {
+        "source": {"kind": "workbook.bindings.input", "name": "ghost"}
+    }
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_manifest_bindings_declared(document, WORKBOOK)
+    assert raised.value.code == "unknown_binding"
+    assert raised.value.path == "bindings.ghost"
+
+
+def test_generator_refuses_duplicate_input_and_output_name():
+    document = {
+        "bindings": {
+            "inputs": {"shared": {"sheet": "S", "address": "A1"}},
+            "outputs": {"shared": {"sheet": "S", "address": "B1"}},
+        }
+    }
+    with pytest.raises(ViewModuleError) as raised:
+        generate_bound_form(document)
+    assert raised.value.code == "duplicate_slot"
+
+
+def test_generator_refuses_non_identifier_binding_name():
+    document = {
+        "bindings": {
+            "inputs": {"unit-price": {"sheet": "S", "address": "A1"}},
+            "outputs": {},
+        }
+    }
+    with pytest.raises(ViewModuleError) as raised:
+        generate_bound_form(document)
+    assert raised.value.code == "invalid_manifest"
+
+
+def test_empty_bindings_generate_an_empty_bound_form():
+    generated = generate_bound_form({"metadata": {"name": "blank"}, "bindings": {"inputs": {}, "outputs": {}}})
+    VALIDATOR.validate(generated)
+    assert generated["id"] == "blank-bound-form"
+    assert generated["slots"]["inputs"] == {}
+    assert generated["slots"]["outputs"] == {}
+    assert generated["bindings"] == {}
+
+
+def test_bound_form_slot_must_be_workbook_binding():
+    document = copy.deepcopy(BOUND_FORM)
+    document["slots"]["inputs"]["functions"] = {"value_type": "catalog_functions"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+
+
+def test_bound_form_cannot_bind_a_slot_to_the_catalog():
+    document = copy.deepcopy(BOUND_FORM)
+    document["bindings"]["unit_price"]["source"] = {"kind": "catalog.functions"}
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_bound_form(document)
+    assert raised.value.code == "incompatible_binding"
+
+
+def test_generated_bound_form_passes_kind_correspondence():
+    generated = generate_bound_form(WORKBOOK)
+    check_bound_form(generated)
