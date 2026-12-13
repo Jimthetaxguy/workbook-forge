@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 180 implemented / 341 catalog-only of
-521 inventory functions; 2,892 shared fixture cases; 143 semantic specs; every
+**Scope snapshot (from the appendix).** 192 implemented / 329 catalog-only of
+521 inventory functions; 2,979 shared fixture cases; 192 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -42,50 +42,40 @@ These include the open Excel-observation items left after the December 2026
 calculation-engine audits (see project notes on PRs #160–#169 and #178–#186).
 Nothing here invents an Excel result.
 
-### P0-1 — Fractional character / position arguments disagree
+### P0-1 — Fractional character / position arguments ~~disagree~~ (closed)
 
 | | |
 | --- | --- |
-| **Evidence** | `docs/behavior-profiles.md` (character-count rule): Python returns `#VALUE!` for a fractional count/position on `LEFT`, `RIGHT`, `MID`, `SUBSTITUTE`, `FIND`, `SEARCH` (and related whole-number slots); Rust truncates `LEFT` / `RIGHT` / `MID` / `VLOOKUP` column via `as isize` after `to_number` (`rust/src/lib.rs`) and returns `#VALUE!` on the others. Whole binary64 values already agree after PR #178. Python probe: `=LEFT("abcd",2.7)` → `#VALUE!`. Microsoft says the argument is an integer and does not define a fraction. |
-| **Impact** | Live Formula Lab (Rust/WASM) and Python SDK can disagree on the same formula string. Blocks any claim of dual-engine conformance for these text helpers. |
-| **Effort** | `S` once Excel (or an explicit profile decision) picks truncate-vs-refuse. |
-| **PR slice** | Excel Mac observation of the six functions with `.7` args; then one PR that aligns both engines + shared fixtures. Do not guess. |
+| **Status** | Closed: both engines return `#VALUE!` for a fractional character count, position, occurrence, or `VLOOKUP` column. Shared fixtures `*-fractional-*-refused-profile`. Profile: Microsoft documents an integer and does not define a fraction, so refuse rather than truncate (`REPT`/`REPLACE`/`INDEX` positions still truncate where already settled). |
+| **Evidence** | Was: Rust truncated `LEFT`/`RIGHT`/`MID`/`VLOOKUP` column. Now: Rust `to_whole_number`; Python already refused. |
 
-### P0-2 — `DATE(1900,0,256)` Python 225 / Rust 226
+### P0-2 — `DATE(1900,0,256)` ~~Python 225 / Rust 226~~ (closed)
 
 | | |
 | --- | --- |
-| **Evidence** | Prior dual-engine audit; Python probe returns `225`. ECMA-376 Part 1 §18.17.7.74 vs MS-OI29500 disagree about the 1900 leap day; the rolled day lands in December 1899, outside the usual compatibility path. Fractional `DATE` truncation already aligned (PR #180). |
-| **Impact** | Rare but hard correctness bug at the date-system boundary; any workbook that rolls through month 0 near the epoch can diverge. |
-| **Effort** | `S`–`M` (observation + one kernel fix in the losing engine). |
-| **PR slice** | Observe Excel for `DATE(1900,0,256)` and nearby month-zero rolls; fix the engine that disagrees; add fixtures. Keep serial-0 profile separate. |
+| **Status** | Closed: both engines return `225`. Independent arithmetic from Microsoft serial 1 = 1900-01-01 with month-0 → December 1899 and the 1900 leap-day offset in serial space (`DATE(1900,0,31)=0`, `DATE(1900,0,32)=1`). Rust `date_value` now applies the pre-March-1900 serial adjustment for year &lt; 1900 as well. |
+| **Evidence** | Fixtures `date-month-zero-day-*`. |
 
-### P0-3 — `TEXTAFTER(,"x")` empty-text argument
+### P0-3 — `TEXTAFTER(,"x")` empty-text argument ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Python returns `''`; Rust returns `#VALUE!` (audit). Catalog `semantic_specs.TEXTAFTER.semantics.empty_text` says "returns empty text". Behavior profiles do not call out the engine split. |
-| **Impact** | Written catalog profile conflicts with Rust; agents reading the catalog get the wrong expectation for the browser engine. |
-| **Effort** | `S`. |
-| **PR slice** | Excel observation of `TEXTAFTER(,"x")` / `TEXTBEFORE(,"x")`; align the losing engine; if Excel matches neither, amend the semantic spec and both engines together. |
+| **Status** | Closed: omitted or empty text returns empty text in both engines (catalog `empty_text` profile). Rust treated `Expr::Missing` as `#VALUE!`; it now coerces omitted text/delimiter to blank empty text. |
+| **Evidence** | Fixtures `textafter-omitted-text-empty-profile`, `textafter-empty-text-literal-profile`, `textbefore-omitted-text-empty-profile`. |
 
-### P0-4 — Error cells before a match: `MATCH` / `VLOOKUP` vs `HLOOKUP`
+### P0-4 — Error cells before a match: `MATCH` / `VLOOKUP` vs `HLOOKUP` ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `docs/behavior-profiles.md` lookup section: exact `MATCH` / `VLOOKUP` return an error cell reached before a match; `HLOOKUP` skips error cells even on an exact search. Python probes: `=MATCH(2,A1:A3,0)` / `=VLOOKUP(2,A1:B3,2,FALSE)` with `#N/A` in the first lookup cell → `#N/A`; `=HLOOKUP(2,A1:C2,2,FALSE)` with `#N/A` in `A1` → `20`. |
-| **Impact** | Same table oriented vertically vs horizontally can produce different error behavior; Microsoft does not document the difference. |
-| **Effort** | `S` observation; `M` if Excel forces a behavior change in one family. |
-| **PR slice** | Excel matrix for exact/approximate × MATCH/VLOOKUP/HLOOKUP × leading error cell; one PR to unify under the observed rule and update the profile note. |
+| **Status** | Closed: exact `MATCH`, `VLOOKUP` and `HLOOKUP` all return a leading error cell; approximate modes still skip errors. |
+| **Evidence** | Fixtures `*-exact-leading-error-cell-profile`. Approximate skip fixture `hlookup-error-in-first-row-skipped-profile` unchanged. |
 
-### P0-5 — Mixed-type approximate `MATCH` / `VLOOKUP`
+### P0-5 — Mixed-type approximate `MATCH` / `VLOOKUP` ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Python `=MATCH(2,A1:A4,1)` with `{1,"x",2,3}` → `#VALUE!` ("not comparable"); Rust skips other-type values (HLOOKUP same-type profile). Homogeneous numeric approximate MATCH agrees (`3`). |
-| **Impact** | Common dirty lookup columns diverge between engines. |
-| **Effort** | `S` after observation. |
-| **PR slice** | Excel observation; align Python or Rust; fixtures for same-type skip vs `#VALUE!`. |
+| **Status** | Closed: both engines skip other-type values in approximate `MATCH`/`VLOOKUP`, matching the HLOOKUP same-type profile. |
+| **Evidence** | Fixtures `match-approximate-mixed-type-skips-profile`, `vlookup-approximate-mixed-type-skips-profile`. |
 
 ### P0-6 — Financial / coupon / date error precedence
 
@@ -127,7 +117,7 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Evidence** | `CONTEXT.md`, `docs/specs/univer-spike.md`, `web/univer-spike/FLOWS.md`: array results preview in a side panel only; cut / Paste Special / date fill / structural edits refused; no MCP host bridge. `acceptance.spec.ts` is 3,707 lines and is the de-facto product spec for the UI. |
+| **Evidence** | `CONTEXT.md`, `docs/specs/univer-spike.md`, `web/univer-spike/FLOWS.md`: array results preview in a side panel only; cut / Paste Special / date fill / structural edits refused; no MCP host bridge. Acceptance Playwright coverage is split by FLOWS.md groups (`edit-export`, `fill-clipboard`, `touch`, helpers). |
 | **Impact** | Blocks red-flag Spec 2 (export parity with spill) and any agent-in-browser story. |
 | **Effort** | Spill `L` (spec 14); MCP companion separate `L`. |
 | **PR slice** | Keep Formula Lab honest: document remaining refusals in `FLOWS.md` / README entry; next code PR only after spec 14 link 1–3 decisions. Do not imply general spreadsheet completeness. |
@@ -176,19 +166,17 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Evidence** | `python/workbook_forge/__init__.py` **7,517** lines; `rust/src/lib.rs` **9,720** lines. Rust batch-1 math lives in `rust/src/worksheet_functions.rs` (**1,300**); Python has no twin module (paired audit lists `worksheet_functions.py` missing). |
+| **Evidence** | Appendix: `python/workbook_forge/__init__.py` **7,791** lines; `rust/src/lib.rs` **9,822** lines. Rust batch math lives in `rust/src/worksheet_functions.rs` (**1,475**); Python has no twin module (paired audit lists `worksheet_functions.py` missing). |
 | **Impact** | Review cost, merge conflicts, and asymmetric refactors (Rust splits, Python does not). |
 | **Effort** | `L` as a program; first move `S`–`M`. |
 | **PR slice** | Extract Python text + lookup helpers to `python/workbook_forge/worksheet_functions.py` mirroring Rust; no behavior change; keep public imports stable. |
 
-### P1-B2 — Toolkit / XLSX twins oversized and skewed
+### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Paired sizes: `xlsx.py` 1,275 vs `xlsx.rs` 3,768 (ratio 0.34); `python_engine.py` 973 vs `toolkit.rs` 3,743 (0.26); `agent.py` 510 vs `agent.rs` 1,311 (0.39). Rust carries browser/event-log concerns beside toolkit code (`event_log.rs` 1,234, `browser_contract.rs` 1,316, `wasm.rs` 429). |
-| **Impact** | Drift risk on import/export refusal codes and agent parity; hard to see which lane owns a rule. |
-| **Effort** | `M` per vertical slice. |
-| **PR slice** | Split Rust `xlsx.rs` along already-named seams (generate / preserve-patch / bytes API) without changing behavior; mirror any shared refusal table in a single documented list. |
+| **Status** | Rust `xlsx.rs` seam split is on `main` (`rust/src/xlsx/mod.rs` plus generate/preserve/bytes modules). Remaining skew: appendix `xlsx.py` 1,275 vs `xlsx/mod.rs` 2,811; `python_engine.py` 973 vs `toolkit.rs` 3,755; `agent.py` 510 vs `agent.rs` 1,311. Browser/event-log still beside toolkit (`event_log.rs`, `browser_contract.rs`, `wasm.rs`). |
+| **PR slice** | Mirror any shared refusal table in a single documented list; further toolkit splits only when a vertical needs it. |
 
 ### P2-B3 — Source-compiler runtime copies
 
@@ -200,23 +188,18 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | **Effort** | `M`. |
 | **PR slice** | Document the version matrix in `docs/source-graph-v6.md` (pointer table); later PR collapses shared lowering helpers. Do not delete a profile runtime without compiler tests. |
 
-### P2-B4 — Formula Lab acceptance spec as mega-module
+### P2-B4 — Formula Lab acceptance spec as mega-module ~~(split landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `web/univer-spike/tests/acceptance.spec.ts` **3,707** lines; `adapter.ts` **1,369**. |
-| **Impact** | Slow UI reviews; FLOWS.md ↔ test mapping is the only index. |
-| **Effort** | `M`. |
-| **PR slice** | Split Playwright file by flow group matching `FLOWS.md` sections (edit/export, touch, fill/clipboard). |
+| **Status** | Acceptance Playwright file split by FLOWS.md groups on `main`. Appendix largest web tests: `edit-export.spec.ts` 1,925; `fill-clipboard.spec.ts` 743; `touch.spec.ts` 579; `adapter.ts` still 1,369. |
 
 ### P2-B5 — Duplicated coercion / whole-number helpers
 
 | | |
 | --- | --- |
-| **Evidence** | Python `_whole_number` / `_number` in `__init__.py`; Rust mixes `to_number` + `as isize` truncation with separate exact-integer helpers. Financial and scalar-math precedence rules are re-stated per family in prose and code. |
-| **Impact** | Root cause of P0-1 and P0-6. |
-| **Effort** | `M`. |
-| **PR slice** | After Excel decides P0-1, introduce one shared "Excel integer argument" helper per language used by text, lookup, and INDEX area. |
+| **Status** | P0-1 closed with Rust `to_whole_number` beside Python `_whole_number` for the refused character-count family. Truncating helpers remain for `REPT`/`REPLACE`/`INDEX` positions. Financial precedence (P0-6) still re-stated per family. |
+| **PR slice** | After P0-6 settles, share one precedence helper per language across financial/coupon/date families. |
 
 ---
 
@@ -249,14 +232,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | **Effort** | `S`. |
 | **PR slice** | Cross-link those exports from `docs/defined-names.md` / `docs/primitives.md`; add a one-line runtime-version pointer in the source-graph docs. |
 
-### P2-D4 — CONTEXT / README count drift risk
+### P2-D4 — CONTEXT / README count drift risk ~~(guard landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Historical audits already found CONTEXT fixture counts lagging merges. Counts now match 180 / 341 / 2,892 / 143, but nothing fails a PR when they drift. |
-| **Impact** | Agents read stale coverage claims. |
-| **Effort** | `S`. |
-| **PR slice** | Extend `tools/insights_audit.py` (or a tiny `test_context_counts.py`) to assert README status table numbers against the catalog/fixtures. |
+| **Status** | `python/tests/test_context_counts.py` asserts README Status table and CONTEXT catalog/fixture sentences against `catalog/formulas.json` and `fixtures/formula-cases.jsonl`. Keep those sentences current when fixtures or catalog entries change. |
 
 ### P2-D5 — Proposed-spec vs shipped behavior
 
@@ -271,14 +251,12 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 ## Suggested PR sequence (actionable roadmap)
 
-1. **Excel observation pack** for P0-1…P0-5 and P1-8 (Mac session; sanitize receipts).
-2. **Parity fix PRs** — one concern each: fractional integers; DATE epoch roll; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match.
-3. **Type/info function batch** (rank 1 unimplemented).
-4. **Semantic-spec backfill** for text/lookup cores (docs-only).
+1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
+2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
+3. **P0-6 / P0-7** financial precedence and scalar/`INDEX` criteria / scalar-array lookups.
+4. **ROW/COLUMN/ADDRESS** batch (separate worker / follow-up).
 5. **Python `worksheet_functions` extract** (behavior-neutral).
-6. **ROW/COLUMN/ADDRESS** batch.
-7. **Insights count guard** wired to README/CONTEXT figures.
-8. **Array shaping** only after observation capacity and spec 14 decisions.
+6. **Array shaping** only after observation capacity and spec 14 decisions.
 
 ---
 

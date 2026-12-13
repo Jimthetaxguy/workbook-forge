@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "c2eb61527692855e9fd8a8accfb8bf7e12be29f67ebabe66bbe1b70890d272f3",
+  "formula_fixture_sha256": "123a481cf786e1f22fd84a321287ea1a7e9e686d2b47436f807fd0230b725d0a",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -4096,6 +4096,9 @@
         "date",
         "date-beyond-excel-range",
         "date-computed-whole-number-arguments",
+        "date-month-zero-day-256-serial",
+        "date-month-zero-day-thirty-one-serial-zero",
+        "date-month-zero-day-thirty-two-serial-one",
         "date-negative-year",
         "date-truncates-fractional-month-and-day",
         "date-truncates-fractional-year",
@@ -6516,6 +6519,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "find",
+        "find-fractional-start-refused-profile",
         "find-start-computed-whole-number",
         "textfn-err-find-cell"
       ],
@@ -7761,6 +7765,7 @@
         "hlookup-error-in-first-row-skipped-profile",
         "hlookup-error-in-result-cell-profile",
         "hlookup-exact-duplicate-first-profile",
+        "hlookup-exact-leading-error-cell-profile",
         "hlookup-exact-number",
         "hlookup-five-arguments-profile",
         "hlookup-if-selected-empty-reference-profile",
@@ -10098,6 +10103,7 @@
       "shared_case_ids": [
         "left",
         "left-count-computed-whole-number",
+        "left-fractional-num-chars-refused-profile",
         "scalar-range-left-text-refused",
         "textfn-err-left-cell"
       ],
@@ -10694,6 +10700,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "match-approximate-mixed-type-skips-profile",
         "match-approximate-skips-error-cell-profile",
         "match-array-constant-exact",
         "match-case-insensitive-text",
@@ -10701,6 +10708,7 @@
         "match-error-after-match-not-read",
         "match-error-lookup-before-computed-match-type",
         "match-exact",
+        "match-exact-leading-error-cell-profile",
         "match-exact-wildcard",
         "match-one-row-range",
         "match-sequence-exact",
@@ -10943,6 +10951,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "mid",
+        "mid-fractional-num-chars-refused-profile",
+        "mid-fractional-start-refused-profile",
         "mid-function",
         "mid-start-and-count-computed-whole-numbers",
         "textfn-err-mid-cell",
@@ -14468,6 +14478,7 @@
       "shared_case_ids": [
         "right",
         "right-count-computed-whole-number",
+        "right-fractional-num-chars-refused-profile",
         "right-function",
         "textfn-err-right-cell"
       ],
@@ -15155,6 +15166,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "search-case-insensitive",
+        "search-fractional-start-refused-profile",
         "search-start-computed-whole-number",
         "textfn-err-search-cell"
       ],
@@ -16261,6 +16273,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "substitute-fractional-instance-refused-profile",
         "substitute-instance",
         "substitute-instance-computed-whole-number"
       ],
@@ -17249,12 +17262,14 @@
       "shared_case_ids": [
         "textafter-empty-delimiter-from-end",
         "textafter-empty-delimiter-from-front",
+        "textafter-empty-text-literal-profile",
         "textafter-fallback-evaluated-when-not-found",
         "textafter-first-delimiter",
         "textafter-if-not-found-literal",
         "textafter-invalid-match-mode",
         "textafter-match-end-omitted-arguments",
-        "textafter-negative-instance"
+        "textafter-negative-instance",
+        "textafter-omitted-text-empty-profile"
       ],
       "languages": {
         "python": {
@@ -17296,6 +17311,7 @@
         "textbefore-match-end-omitted-arguments",
         "textbefore-negative-instance",
         "textbefore-not-found-default-na",
+        "textbefore-omitted-text-empty-profile",
         "textbefore-zero-instance-value-error"
       ],
       "languages": {
@@ -18492,13 +18508,16 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "vlookup-approximate-mixed-type-skips-profile",
         "vlookup-array-constant-exact",
         "vlookup-case-insensitive-text",
         "vlookup-column-computed-whole-number",
         "vlookup-error-column-before-computed-range-lookup",
         "vlookup-error-in-other-row-not-read",
         "vlookup-exact",
+        "vlookup-exact-leading-error-cell-profile",
         "vlookup-exact-wildcard",
+        "vlookup-fractional-column-refused-profile",
         "vlookup-sequence-exact"
       ],
       "languages": {

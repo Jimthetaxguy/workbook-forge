@@ -2434,6 +2434,23 @@ fn to_number(v: &Value) -> Result<f64, FormulaError> {
     }
 }
 
+/// Character-count, position and occurrence arguments that expect a whole
+/// number. A whole binary64 value is that integer; a fraction is `#VALUE!`.
+/// Microsoft documents an integer for these slots and does not define a
+/// fraction, so the engines refuse rather than guess (same profile as
+/// `LARGE`/`SMALL` k). `REPT`, `REPLACE` and `INDEX` truncate where Microsoft
+/// or an Excel observation already settles that rule.
+fn to_whole_number(v: &Value) -> Result<i64, FormulaError> {
+    let number = to_number(v)?;
+    if !number.is_finite() || number.fract() != 0.0 {
+        return Err(FormulaError::Value);
+    }
+    if number < i64::MIN as f64 || number > i64::MAX as f64 {
+        return Err(FormulaError::Value);
+    }
+    Ok(number as i64)
+}
+
 const MAX_BINOMIAL_STEPS: u64 = 1024;
 const MAX_EXACT_EXPRESSION_BITS: usize = 65_536;
 const MAX_FINITE_BINARY64_INTEGER_BITS: usize = 1024;
@@ -4326,7 +4343,7 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             let count = if flat.len() == 1 {
                 1
             } else {
-                to_number(&flat[1])? as isize
+                to_whole_number(&flat[1])?
             };
             if count < 0 {
                 return Err(FormulaError::Value);
@@ -4343,8 +4360,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "MID" => {
             arity(name, args, 3, 3)?;
             let chars: Vec<char> = to_text(&flat[0])?.chars().collect();
-            let start = to_number(&flat[1])? as isize;
-            let count = to_number(&flat[2])? as isize;
+            let start = to_whole_number(&flat[1])?;
+            let count = to_whole_number(&flat[2])?;
             if start < 1 || count < 0 {
                 return Err(FormulaError::Value);
             }
@@ -6312,8 +6329,17 @@ fn switch_equal(left: &Value, right: &Value) -> Result<bool, FormulaError> {
 
 fn text_extract(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity(name, args, 2, 6)?;
-    let text_value = eval_scalar(&args[0], env)?;
-    let delimiter_value = eval_scalar(&args[1], env)?;
+    // An omitted text or delimiter argument is blank, which converts to empty
+    // text (catalog empty_text / empty_delimiter profiles). A missing optional
+    // later argument stays optional; only these two required slots use blank.
+    let text_value = match &args[0] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
+    let delimiter_value = match &args[1] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
     propagate_value_error(&text_value)?;
     propagate_value_error(&delimiter_value)?;
     let text = to_text(&text_value)?;
@@ -7478,10 +7504,11 @@ fn vlookup_fn(
         CalcValue::Array(array) => array.rows.clone(),
         CalcValue::Scalar(v) | CalcValue::Referenced(v) => vec![vec![v.clone()]],
     };
-    let col = to_number(&flatten(values[2].clone())[0])? as usize;
-    if col == 0 {
+    let col_number = to_whole_number(&flatten(values[2].clone())[0])?;
+    if col_number < 1 {
         return Err(FormulaError::Value);
     }
+    let col = col_number as usize;
     let exact = values.len() == 4 && !truthy(&flatten(values[3].clone())[0])?;
     let found = if exact {
         let mut found = None;
@@ -7568,11 +7595,13 @@ fn date_value(mut year: i32, month: i32, day: i32) -> Result<Value, FormulaError
     if !(1..=9999).contains(&year) {
         return Err(FormulaError::Num);
     }
+    // Serial 0 is 1899-12-31 (the day before Microsoft's serial 1 =
+    // 1900-01-01). The Dec-30 epoch difference is one high for every date
+    // before March 1900, including month-zero rolls into December 1899;
+    // from March 1900 the fictitious leap day has been inserted.
     let mut serial_month_first =
         days_from_civil(year, month as u32, 1) - days_from_civil(1899, 12, 30);
-    // Excel's 1900 date system omits a real day before March 1900, then
-    // reserves serial 60 for its historical fictitious February 29.
-    if year == 1900 && month <= 2 {
+    if (year, month) < (1900, 3) {
         serial_month_first -= 1;
     }
     let serial = serial_month_first + day as i64 - 1;
