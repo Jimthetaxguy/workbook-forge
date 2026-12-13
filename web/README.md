@@ -24,7 +24,10 @@
   typing, and a swipe scrolls the grid; this is tested with emulated touch
   only.
   [`univer-spike/FLOWS.md`](univer-spike/FLOWS.md) lists the user flows and
-  a check list to run on a phone.
+  a check list to run on a phone. The Functions panel is built from the
+  validated module manifest
+  `fixtures/ui-modules/formula-lab-functions.v1.json` (proposed spec 15);
+  that companion is not a host API.
 
 Findings, configuration matrix, contract and results:
 [`docs/specs/univer-spike.md`](../docs/specs/univer-spike.md).

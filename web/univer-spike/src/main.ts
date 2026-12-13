@@ -7,12 +7,15 @@
 // the mode selector, the raw revision and the source state.
 import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
+import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
 import { toA1 } from './a1';
 import { ForgeUniverAdapter, type NoticeKind } from './adapter';
 import { CATEGORY_LABELS, FUNCTION_NOTES, arityText, parseArguments } from './function-notes';
 import { installTouch } from './touch';
 import { MODES, createUniverHost, type Mode } from './univer-host';
+import { mountFunctionReference } from './view-modules/function-reference';
+import { renderModule } from './view-modules/render';
 import './shell.css';
 
 const DEFAULT_MODE: Mode = 'not-execute';
@@ -96,33 +99,20 @@ $('notice-close').onclick = () => showNotice('');
 
 const functionSearch = $<HTMLInputElement>('function-search');
 const functionCount = $('function-count');
-const functionEntries: { item: HTMLElement; group: HTMLElement; text: string }[] = [];
+const functionEntries: { item: { hidden: boolean }; group: { hidden: boolean }; text: string }[] = [];
 
 function buildFunctionReference() {
-  const total = catalog.functions.length;
-  $('function-coverage').textContent =
-    `Workbook Forge calculates ${total} of the ${catalog.inventoried} functions in Microsoft's Excel function list. ` +
-    'A formula that uses any other function stays blank and is listed under Formula issues.';
-  const known = new Map(CATEGORY_LABELS);
-  const categories = [...CATEGORY_LABELS.map(([id]) => id), ...new Set(catalog.functions.map((f) => f.category).filter((c) => !known.has(c)))];
-  const list = $('function-list');
-  for (const category of categories) {
-    const functions = catalog.functions.filter((f) => f.category === category).sort((a, b) => a.name.localeCompare(b.name));
-    if (functions.length === 0) continue;
-    const label = known.get(category) ?? category;
-    const items = el('ul');
-    const group = el('section', { className: 'fn-group' }, [el('h3', {}, [label, el('span', { textContent: String(functions.length) })]), items]);
-    for (const fn of functions) {
-      const note = FUNCTION_NOTES[fn.name];
-      const signature = el('code', {}, [el('b', { textContent: fn.name }), `(${note?.args ?? ''})`]);
-      const item = el('li', { className: 'fn' }, [signature, el('p', { textContent: note?.summary ?? arityText(fn.min, fn.max) })]);
-      if (note?.limit) item.append(el('p', { className: 'limit', textContent: note.limit }));
-      items.append(item);
-      functionEntries.push({ item, group, text: `${fn.name} ${note?.summary ?? ''}`.toLowerCase() });
-    }
-    list.append(group);
-  }
-  list.append(el('p', { id: 'function-empty', className: 'empty', hidden: true }));
+  const rendered = renderModule(functionsManifest, {
+    catalog,
+    notes: FUNCTION_NOTES,
+    categoryLabels: CATEGORY_LABELS,
+  });
+  const mounted = mountFunctionReference(
+    { coverage: $('function-coverage'), list: $('function-list') },
+    rendered.model,
+    el as (tag: string, props?: Record<string, unknown>, children?: unknown[]) => HTMLElement,
+  );
+  functionEntries.push(...mounted.entries);
   filterFunctions();
 }
 
@@ -164,7 +154,7 @@ async function boot() {
   const panel = $('panel');
   const panelTitle = $('panel-title');
   const views: Record<PanelView, { section: HTMLElement; title: string; toggle?: HTMLElement }> = {
-    functions: { section: $('functions'), title: 'Functions', toggle: $('functions-toggle') },
+    functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
     issues: { section: $('formula-issues'), title: 'Formula issues', toggle: $('issues-toggle') },
     array: { section: $('array-result'), title: 'Array result' },
   };

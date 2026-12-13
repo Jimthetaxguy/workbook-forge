@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbook-forge.dev/schemas/ui-module-manifest.v1.schema.json",
+  "title": "Workbook Forge UI module manifest v1",
+  "description": "Companion document for a Formula Lab view module (proposed spec 15). Not the workbook contract: schema_version and model_version do not appear and do not move. Not a public host API. A generated document must pass this schema; unknown keys and unknown kinds are refused. The renderer must not calculate or invent engine behaviour.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "id", "kind", "title", "slots", "bindings"],
+  "properties": {
+    "manifest_version": {"const": 1},
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "kind": {
+      "enum": ["function-reference"]
+    },
+    "title": {"type": "string", "minLength": 1},
+    "slots": {"$ref": "#/$defs/slots"},
+    "bindings": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/binding"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"kind": {"const": "function-reference"}},
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["inputs", "outputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["functions"],
+                "properties": {
+                  "functions": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["value_type"],
+                    "properties": {
+                      "value_type": {"const": "catalog_functions"},
+                      "required": {"type": "boolean"}
+                    }
+                  }
+                }
+              },
+              "outputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["functions"],
+            "properties": {
+              "functions": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source"],
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind"],
+                    "properties": {
+                      "kind": {"const": "catalog.functions"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "outputs"],
+      "properties": {
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/slot"}
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/slot"}
+        }
+      }
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value_type"],
+      "properties": {
+        "value_type": {
+          "enum": [
+            "catalog_functions",
+            "workbook_binding",
+            "diagnostics",
+            "array_preview",
+            "text",
+            "number",
+            "boolean"
+          ]
+        },
+        "required": {"type": "boolean"}
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {"$ref": "#/$defs/source"}
+      }
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {"const": "catalog.functions"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": {
+              "enum": ["workbook.bindings.input", "workbook.bindings.output"]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "enum": ["session.diagnostics", "session.array_result"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

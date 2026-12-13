@@ -37,6 +37,10 @@ web/univer-spike/   Univer adapter and demo, using only the command API
                     format is drawn when it is too long for its cell
   src/main.ts, index.html, src/shell.css    the page around the grid (app bar,
                     side panel, status bar, notices)
+  src/view-modules/                         companion manifest renderer; the
+                    Functions panel is built from
+                    fixtures/ui-modules/formula-lab-functions.v1.json
+                    (proposed spec 15). Not a host API.
   src/function-notes.ts                     argument lists and one-line
                     descriptions for the Functions panel and suggestions
   tests/edit-export.spec.ts                 Playwright: edit / export / open

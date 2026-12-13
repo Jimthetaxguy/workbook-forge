@@ -140,8 +140,8 @@ The Excel round-trip harness is `tools/excel_oracle.py`, with `tools/canonical_e
 - `docs/review-protocol.md`: how to review this project so that the reviewer does not inherit the builder's view; `tools/review/` enforces it.
 - `tools/gate.sh`: the gate.
 - `docs/vision.md`: the North Star and the v1 spine order.
-- `docs/specs/`: the specs in force: compiler pipeline, red-flag contracts, model versioning rules and the model changelog. `schemas/workbook-model.v1.schema.json` is the canonical schema.
-- `docs/specs/proposed/`: proposed specs 01–14, not accepted contracts. Its README gives the working order and the decisions waiting on James; the three gates in `open_questions` above group them, and decision G-A (2026-11-09) is recorded in spec 09 section 3 with its memo under `docs/history/`.
+- `docs/specs/`: the specs in force: compiler pipeline, red-flag contracts, model versioning rules and the model changelog. `schemas/workbook-model.v1.schema.json` is the canonical schema. `schemas/ui-module-manifest.v1.schema.json` is the Formula Lab view-module companion (proposed spec 15), not a workbook version and not a public host API.
+- `docs/specs/proposed/`: proposed specs 01–15, not accepted contracts. Its README gives the working order and the decisions waiting on James; the three gates in `open_questions` above group them, and decision G-A (2026-11-09) is recorded in spec 09 section 3 with its memo under `docs/history/`. Spec 15 is the Formula Lab view-module companion (`schemas/ui-module-manifest.v1.schema.json`); it is not the workbook contract and not a public host API.
 - `receipts/`: preflight packages for the Excel round-trip harness. They record that Excel was not invoked and that red-flag Spec 2 is not passed; no Excel observation receipt is committed. `tools/review/findings.schema.json`: the shape of a review finding.
 - `docs/history/`: superseded branch briefs, dated notes and Jev advisory receipts, kept for the record and not current guidance.
 - `.autoresearch/state.json`: the authoritative accepted-run ledger. `.autoresearch/config.json` holds the loop criteria; its `eval_command` is `tools/gate.sh`.
