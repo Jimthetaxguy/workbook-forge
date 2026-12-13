@@ -3,11 +3,18 @@
 The legacy adapter remains the bounded OOXML package reader and patch writer.
 Imported bytes form an immutable baseline; export never reloads a mutable input
 file and never lets stored formula caches become calculation inputs.
+
+Import, fresh generation and preservation-aware patch stay in this module.
+``import_xlsx`` is the orchestrator; sheet reading, inspect metadata and the
+preservation envelope live in named helpers below it. ``_fresh_parts`` is
+generation; ``_patch_import`` is the imported rewrite. The same seams exist in
+``rust/src/xlsx/``.
 """
 
 from __future__ import annotations
 
 import copy
+import json
 import math
 import tempfile
 import zipfile
@@ -308,16 +315,206 @@ def _text_layout(root: ET.Element, styles: list[dict[str, Any]]) -> TextLayout |
     return TextLayout(rows, columns)
 
 
-def import_xlsx(
-    path: str | Path, *, inputs=None, outputs=None, backend: str = "python"
-) -> WorkbookModel:
-    """Extract an XLSX with explicit optional application input/output bindings.
+def _import_metadata_shell(workbook: Workbook, style_metadata: dict[str, Any]) -> dict[str, Any]:
+    """Inspect metadata filled as sheets are read. Lists are the starting claims."""
+    return {
+        "date_system": "1904" if workbook._uses_1904_date_system else "1900",
+        "styles": style_metadata,
+        "defined_names": [],
+        "tables": [],
+        "sheets": [],
+        "supported": [
+            "scalar cells",
+            "normal formulas",
+            "defined names, read-only and calculated",
+            "basic style inspection",
+            "column widths",
+            "absent-cell value/formula insertion within the session grid bound",
+        ],
+        "preserved_only": [
+            "unmodeled package parts",
+            "imported styles and validation",
+            "table metadata",
+        ],
+        "rejected": [
+            "macros",
+            "insertion into merged non-anchor cells or outside the session grid bound",
+            "imported style or validation edits",
+            "calculation through blocked cells",
+        ],
+        "package_parts": list(workbook._parts),
+    }
 
-    Styles, names, tables, validation, and opaque package content are preserved.
-    Formula groups and table formula regions remain inspectable but cannot be
-    calculated or edited. Excessively large unsupported regions are rejected.
+
+def _record_defined_names_and_tables(
+    workbook: Workbook, metadata: dict[str, Any], wb_root: ET.Element
+) -> None:
+    """Copy defined-name and table XML into inspect metadata (read-only)."""
+    for node in wb_root.findall("m:definedNames/m:definedName", NS):
+        metadata["defined_names"].append(
+            {"attributes": dict(node.attrib), "expression": node.text or ""}
+        )
+    for part, data in workbook._parts.items():
+        if workbook._content_type_for(part) == TABLE_CONTENT_TYPE:
+            table = _safe_xml(data, part)
+            metadata["tables"].append(
+                {
+                    "part": part,
+                    "attributes": dict(table.attrib),
+                    "columns": [
+                        dict(column.attrib)
+                        for column in table.findall("m:tableColumns/m:tableColumn", NS)
+                    ],
+                }
+            )
+
+
+def _import_sheet_cells(
+    workbook: Workbook, sheet: str, styles: list[dict[str, Any]]
+) -> tuple[dict[str, Any], list[tuple[tuple[int, int, int, int], str]]]:
+    """Model cells for one sheet, plus grouped-formula ranges to block.
+
+    Shared followers still need a bounded master; a cache alone does not
+    establish either their formula or their result footprint.
     """
-    import json
+    cells: dict[str, Any] = {}
+    groups: list[tuple[tuple[int, int, int, int], str]] = []
+    for address, element in workbook._cells[sheet].items():
+        source = workbook.get(sheet, address)
+        node = element.find(_q("f"))
+        cell: dict[str, Any] = {
+            "value": None if node is not None else _scalar(source.value)
+        }
+        if node is not None:
+            cell["formula"] = _rewrite_ooxml_function_markers(
+                node.text or "", add_markers=False
+            )
+            cell["cached_value"] = _scalar(source.value)
+            if not node.text or source.formula_kind not in {None, "normal"}:
+                cell["blocked_reason"] = f"unsupported formula kind {source.formula_kind!r}"
+            if workbook._uses_1904_date_system:
+                cell["blocked_reason"] = (
+                    "1904 date-system formula calculation is unsupported"
+                )
+            if workbook._compatibility_version >= 3:
+                cell["blocked_reason"] = COMPAT_V3_CALCULATION
+            if source.formula_kind in {"shared", "array", "dataTable"}:
+                reference = node.attrib.get("ref")
+                if reference:
+                    match = RANGE_RE.fullmatch(reference)
+                    if not match:
+                        raise UnsupportedWorkbook(
+                            f"invalid grouped result range: {sheet}!{address}"
+                        )
+                    first_column, first_row = _cell_position(match[1] + match[2])
+                    last_column, last_row = _cell_position(
+                        (match[3] or match[1]) + (match[4] or match[2])
+                    )
+                    if first_column > last_column or first_row > last_row:
+                        raise UnsupportedWorkbook("reversed grouped result range")
+                    groups.append(
+                        (
+                            (first_row, last_row, first_column, last_column),
+                            f"grouped formula region {sheet}!{reference}",
+                        )
+                    )
+                elif source.formula_kind != "shared" or not node.attrib.get("si"):
+                    raise UnsupportedWorkbook(
+                        "unbounded grouped formula cannot be imported safely"
+                    )
+        if source.cell_type not in {None, "n", "b", "e", "s", "str", "inlineStr"}:
+            cell["blocked_reason"] = f"unsupported stored cell type {source.cell_type!r}"
+        if source.style_id is not None:
+            if not 0 <= source.style_id < len(styles):
+                raise WorkbookError(f"invalid style index: {sheet}!{address}")
+            cell["style"] = styles[source.style_id]
+        cells[address] = cell
+    shared_masters = {
+        node.attrib.get("si")
+        for element in workbook._cells[sheet].values()
+        if (node := element.find(_q("f"))) is not None
+        and node.attrib.get("t") == "shared"
+        and node.attrib.get("ref")
+    }
+    for address, element in workbook._cells[sheet].items():
+        node = element.find(_q("f"))
+        if (
+            node is not None
+            and node.attrib.get("t") == "shared"
+            and not node.attrib.get("ref")
+        ):
+            index_value = node.attrib.get("si")
+            if index_value not in shared_masters:
+                raise UnsupportedWorkbook("shared formula follower has no bounded master")
+    return cells, groups
+
+
+def _import_column_widths(root: ET.Element, width_work: int) -> tuple[dict[str, float], int]:
+    """Column widths for one sheet. ``width_work`` is the running expansion count."""
+    widths: dict[str, float] = {}
+    for col in root.findall("m:cols/m:col", NS):
+        # A column record without usable bounds was skipped here while
+        # Rust refused it; both refuse it now.
+        bounds = [col.attrib.get("min"), col.attrib.get("max")]
+        if any(text is None or not (text.isascii() and text.isdigit()) for text in bounds):
+            raise WorkbookError("invalid column-width range", code="package_damaged")
+        first, last = int(bounds[0]), int(bounds[1])
+        if not 1 <= first <= last <= 16384:
+            raise WorkbookError("invalid column-width range")
+        width_work += last - first + 1
+        if width_work > MAX_CALCULATION_REFERENCE_CELLS:
+            raise UnsupportedWorkbook(
+                "column-width expansion exceeds the 100000-cell import work limit"
+            )
+        if "width" in col.attrib:
+            # The same number shape a cell value has: float() alone
+            # also reads 1_0, padded text, nan and inf.
+            if _STORED_NUMBER.fullmatch(col.attrib["width"]) is None:
+                raise WorkbookError("invalid column width", code="package_damaged")
+            width = float(col.attrib["width"])
+            if not math.isfinite(width):
+                raise WorkbookError(
+                    "invalid column width: outside the binary64 range",
+                    code="package_damaged",
+                )
+            if not 0 <= width <= 255:
+                raise UnsupportedWorkbook("column width outside supported range")
+            if width == 0:
+                continue  # Hidden zero-width columns stay in the preserved baseline.
+            for column in range(first, last + 1):
+                widths[_cell_address(column, 1)[:-1]] = width
+    return widths, width_work
+
+
+def _imported_cell_value(
+    cells_by_sheet: dict[str, dict[str, Any]], sheet_name: str, address: str
+) -> Any:
+    """Cached formula result or authored value; None when the cell is absent."""
+    cell = cells_by_sheet.get(sheet_name.casefold(), {}).get(address)
+    if cell is None:
+        return None
+    if cell.get("formula") is not None:
+        return cell.get("cached_value", cell.get("value"))
+    return cell.get("value")
+
+
+def _attach_imported_companions(
+    model: WorkbookModel,
+    workbook: Workbook,
+    document: dict[str, Any],
+    metadata: dict[str, Any],
+    merged: list[tuple[str, tuple[tuple[int, int, int, int], ...]]],
+    text_layouts: dict[str, TextLayout],
+    validations: list[dict[str, Any]],
+    pivots: list[dict[str, Any]],
+    charts: list[dict[str, Any]],
+    sheet_parts: dict[str, str],
+) -> None:
+    """Attach baseline, inspect metadata, guards, text layout and the envelope.
+
+    Envelope types are imported here to keep the envelope/xlsx load cycle at
+    runtime (``PYTHON_UPWARD`` records it).
+    """
     from types import MappingProxyType
 
     from .envelope import (
@@ -328,6 +525,75 @@ def import_xlsx(
         TextPreservation,
     )
 
+    model._feature_guard = features.FeatureGuard(validations, pivots, charts)
+    model._text_cells = frozenset(
+        (item["name"].casefold(), address)
+        for item in document["sheets"]
+        for address, cell in item["cells"].items()
+        if (cell.get("style") or {}).get("number_format") == "@"
+    )
+    if text_layouts:
+        # Workbook Forge rule for imported workbooks; not checked against
+        # Excel. An inserted cell takes its row style when customFormat is
+        # set, otherwise its column style; an inherited @ keeps numeric
+        # writes as text.
+        model._text_layouts = text_layouts
+        model._imported_addresses = frozenset(
+            (item["name"].casefold(), address)
+            for item in document["sheets"]
+            if item["name"].casefold() in text_layouts
+            for address in item["cells"]
+        )
+    snapshot_json = json.dumps(model.to_dict(), allow_nan=False)
+    infos = tuple(copy.copy(info) for info in workbook._archive.infolist())
+    model._source_baseline = _Baseline(
+        workbook.source,
+        tuple(workbook._parts.items()),
+        infos,
+        workbook._archive.comment,
+        snapshot_json,
+        workbook._uses_1904_date_system,
+        tuple(merged),
+        workbook._compatibility_version,
+    )
+    model._import_metadata = metadata
+    # The same state, named (spec 10 Design 1), read-only below the field.
+    # The handle stays in memory for the overwrite refusal and is never
+    # described.
+    model._envelope = PreservationEnvelope(
+        SourceIdentity(
+            workbook.source_fingerprint,
+            tuple(sorted(workbook._parts)),
+            workbook._workbook_part,
+            MappingProxyType(dict(sheet_parts)),
+            tuple(workbook.sheet_entry_names),
+            MappingProxyType(workbook.chartsheets),
+            workbook.source,
+        ),
+        Baseline(
+            MappingProxyType(dict(workbook._parts)),
+            ContainerMetadata(infos, workbook._archive.comment),
+            snapshot_json,
+        ),
+        tuple(copy.deepcopy(metadata["tables"])),
+        MappingProxyType(dict(merged)),
+        metadata["date_system"],
+        workbook._compatibility_version,
+        copy.deepcopy(model._feature_guard),
+        TextPreservation(model._text_cells, MappingProxyType(dict(text_layouts))),
+        (_EXCEL_MAX_ROWS, _EXCEL_MAX_COLUMNS),
+    )
+
+
+def import_xlsx(
+    path: str | Path, *, inputs=None, outputs=None, backend: str = "python"
+) -> WorkbookModel:
+    """Extract an XLSX with explicit optional application input/output bindings.
+
+    Styles, names, tables, validation, and opaque package content are preserved.
+    Formula groups and table formula regions remain inspectable but cannot be
+    calculated or edited. Excessively large unsupported regions are rejected.
+    """
     with Workbook.open(path) as workbook:
         styles, style_metadata = _styles(workbook)
         document: dict[str, Any] = {
@@ -336,131 +602,19 @@ def import_xlsx(
             "inputs": inputs or {},
             "outputs": outputs or {},
         }
-        metadata: dict[str, Any] = {
-            "date_system": "1904" if workbook._uses_1904_date_system else "1900",
-            "styles": style_metadata,
-            "defined_names": [],
-            "tables": [],
-            "sheets": [],
-            "supported": [
-                "scalar cells",
-                "normal formulas",
-                "defined names, read-only and calculated",
-                "basic style inspection",
-                "column widths",
-                "absent-cell value/formula insertion within the session grid bound",
-            ],
-            "preserved_only": [
-                "unmodeled package parts",
-                "imported styles and validation",
-                "table metadata",
-            ],
-            "rejected": [
-                "macros",
-                "insertion into merged non-anchor cells or outside the session grid bound",
-                "imported style or validation edits",
-                "calculation through blocked cells",
-            ],
-            "package_parts": list(workbook._parts),
-        }
+        metadata = _import_metadata_shell(workbook, style_metadata)
         wb_root = _safe_xml(workbook._parts[workbook._workbook_part], workbook._workbook_part)
         names = features.defined_names(wb_root, list(workbook.sheet_entry_names))
-        validations: list[dict[str, Any]] = []
-        for node in wb_root.findall("m:definedNames/m:definedName", NS):
-            metadata["defined_names"].append(
-                {"attributes": dict(node.attrib), "expression": node.text or ""}
-            )
-        for part, data in workbook._parts.items():
-            if workbook._content_type_for(part) == TABLE_CONTENT_TYPE:
-                table = _safe_xml(data, part)
-                metadata["tables"].append(
-                    {
-                        "part": part,
-                        "attributes": dict(table.attrib),
-                        "columns": [
-                            dict(column.attrib)
-                            for column in table.findall("m:tableColumns/m:tableColumn", NS)
-                        ],
-                    }
-                )
+        _record_defined_names_and_tables(workbook, metadata, wb_root)
         budget = [0]
         width_work = 0
         merged: list[tuple[str, tuple[tuple[int, int, int, int], ...]]] = []
         text_layouts: dict[str, TextLayout] = {}
+        validations: list[dict[str, Any]] = []
         for index, sheet in enumerate(workbook.sheet_names, 1):
-            cells: dict[str, Any] = {}
             part = workbook._sheet_parts[sheet]
             root = _safe_xml(workbook._parts[part], part)
-            groups = []
-            for address, element in workbook._cells[sheet].items():
-                source = workbook.get(sheet, address)
-                node = element.find(_q("f"))
-                cell: dict[str, Any] = {
-                    "value": None if node is not None else _scalar(source.value)
-                }
-                if node is not None:
-                    cell["formula"] = _rewrite_ooxml_function_markers(
-                        node.text or "", add_markers=False
-                    )
-                    cell["cached_value"] = _scalar(source.value)
-                    if not node.text or source.formula_kind not in {None, "normal"}:
-                        cell["blocked_reason"] = f"unsupported formula kind {source.formula_kind!r}"
-                    if workbook._uses_1904_date_system:
-                        cell["blocked_reason"] = (
-                            "1904 date-system formula calculation is unsupported"
-                        )
-                    if workbook._compatibility_version >= 3:
-                        cell["blocked_reason"] = COMPAT_V3_CALCULATION
-                    if source.formula_kind in {"shared", "array", "dataTable"}:
-                        reference = node.attrib.get("ref")
-                        if reference:
-                            match = RANGE_RE.fullmatch(reference)
-                            if not match:
-                                raise UnsupportedWorkbook(
-                                    f"invalid grouped result range: {sheet}!{address}"
-                                )
-                            first_column, first_row = _cell_position(match[1] + match[2])
-                            last_column, last_row = _cell_position(
-                                (match[3] or match[1]) + (match[4] or match[2])
-                            )
-                            if first_column > last_column or first_row > last_row:
-                                raise UnsupportedWorkbook("reversed grouped result range")
-                            groups.append(
-                                (
-                                    (first_row, last_row, first_column, last_column),
-                                    f"grouped formula region {sheet}!{reference}",
-                                )
-                            )
-                        elif source.formula_kind != "shared" or not node.attrib.get("si"):
-                            raise UnsupportedWorkbook(
-                                "unbounded grouped formula cannot be imported safely"
-                            )
-                if source.cell_type not in {None, "n", "b", "e", "s", "str", "inlineStr"}:
-                    cell["blocked_reason"] = f"unsupported stored cell type {source.cell_type!r}"
-                if source.style_id is not None:
-                    if not 0 <= source.style_id < len(styles):
-                        raise WorkbookError(f"invalid style index: {sheet}!{address}")
-                    cell["style"] = styles[source.style_id]
-                cells[address] = cell
-            # Shared followers must have a real master range. A cache alone
-            # cannot establish either their formula or their result footprint.
-            shared_masters = {
-                node.attrib.get("si")
-                for element in workbook._cells[sheet].values()
-                if (node := element.find(_q("f"))) is not None
-                and node.attrib.get("t") == "shared"
-                and node.attrib.get("ref")
-            }
-            for address, element in workbook._cells[sheet].items():
-                node = element.find(_q("f"))
-                if (
-                    node is not None
-                    and node.attrib.get("t") == "shared"
-                    and not node.attrib.get("ref")
-                ):
-                    index_value = node.attrib.get("si")
-                    if index_value not in shared_masters:
-                        raise UnsupportedWorkbook("shared formula follower has no bounded master")
+            cells, groups = _import_sheet_cells(workbook, sheet, styles)
             for bounds, reason in groups:
                 _block_range(cells, bounds, reason, budget)
             for (
@@ -476,38 +630,7 @@ def import_xlsx(
                     f"table formula result region {owner}",
                     budget,
                 )
-            widths = {}
-            for col in root.findall("m:cols/m:col", NS):
-                # A column record without usable bounds was skipped here while
-                # Rust refused it; both refuse it now.
-                bounds = [col.attrib.get("min"), col.attrib.get("max")]
-                if any(text is None or not (text.isascii() and text.isdigit()) for text in bounds):
-                    raise WorkbookError("invalid column-width range", code="package_damaged")
-                first, last = int(bounds[0]), int(bounds[1])
-                if not 1 <= first <= last <= 16384:
-                    raise WorkbookError("invalid column-width range")
-                width_work += last - first + 1
-                if width_work > MAX_CALCULATION_REFERENCE_CELLS:
-                    raise UnsupportedWorkbook(
-                        "column-width expansion exceeds the 100000-cell import work limit"
-                    )
-                if "width" in col.attrib:
-                    # The same number shape a cell value has: float() alone
-                    # also reads 1_0, padded text, nan and inf.
-                    if _STORED_NUMBER.fullmatch(col.attrib["width"]) is None:
-                        raise WorkbookError("invalid column width", code="package_damaged")
-                    width = float(col.attrib["width"])
-                    if not math.isfinite(width):
-                        raise WorkbookError(
-                            "invalid column width: outside the binary64 range",
-                            code="package_damaged",
-                        )
-                    if not 0 <= width <= 255:
-                        raise UnsupportedWorkbook("column width outside supported range")
-                    if width == 0:
-                        continue  # Hidden zero-width columns stay in the preserved baseline.
-                    for column in range(first, last + 1):
-                        widths[_cell_address(column, 1)[:-1]] = width
+            widths, width_work = _import_column_widths(root, width_work)
             document["sheets"].append(
                 {"id": f"sheet-{index}", "name": sheet, "cells": cells, "column_widths": widths}
             )
@@ -534,18 +657,14 @@ def import_xlsx(
         pivots = features.read_pivots(workbook._parts, sheet_parts)
         charts = features.read_charts(workbook._parts, sheet_parts, workbook.chartsheets)
         imported_cells = {item["name"].casefold(): item["cells"] for item in document["sheets"]}
-
-        def imported_value(sheet_name: str, address: str) -> Any:
-            cell = imported_cells.get(sheet_name.casefold(), {}).get(address)
-            if cell is None:
-                return None
-            if cell.get("formula") is not None:
-                return cell.get("cached_value", cell.get("value"))
-            return cell.get("value")
-
         for rule in validations:
             if rule["source"] and "range" in rule["source"] and "values" not in rule["source"]:
-                rule["allowed_values"] = features.resolve_list_values(rule, imported_value)
+                rule["allowed_values"] = features.resolve_list_values(
+                    rule,
+                    lambda sheet_name, address, cells=imported_cells: _imported_cell_value(
+                        cells, sheet_name, address
+                    ),
+                )
         metadata["data_validations"] = features.public(validations)
         metadata["text_layouts"] = {
             item["name"]: text_layouts[item["name"].casefold()].public()
@@ -575,63 +694,17 @@ def import_xlsx(
             backend=backend,
             _names=json.dumps(defined.to_json(), ensure_ascii=False),
         )
-        model._feature_guard = features.FeatureGuard(validations, pivots, charts)
-        model._text_cells = frozenset(
-            (item["name"].casefold(), address)
-            for item in document["sheets"]
-            for address, cell in item["cells"].items()
-            if (cell.get("style") or {}).get("number_format") == "@"
-        )
-        if text_layouts:
-            # Workbook Forge rule for imported workbooks; not checked against
-            # Excel. An inserted cell takes its row style when customFormat is
-            # set, otherwise its column style; an inherited @ keeps numeric
-            # writes as text.
-            model._text_layouts = text_layouts
-            model._imported_addresses = frozenset(
-                (item["name"].casefold(), address)
-                for item in document["sheets"]
-                if item["name"].casefold() in text_layouts
-                for address in item["cells"]
-            )
-        snapshot_json = json.dumps(model.to_dict(), allow_nan=False)
-        infos = tuple(copy.copy(info) for info in workbook._archive.infolist())
-        model._source_baseline = _Baseline(
-            workbook.source,
-            tuple(workbook._parts.items()),
-            infos,
-            workbook._archive.comment,
-            snapshot_json,
-            workbook._uses_1904_date_system,
-            tuple(merged),
-            workbook._compatibility_version,
-        )
-        model._import_metadata = metadata
-        # The same state, named (spec 10 Design 1), read-only below the field.
-        # The handle stays in memory for the overwrite refusal and is never
-        # described.
-        model._envelope = PreservationEnvelope(
-            SourceIdentity(
-                workbook.source_fingerprint,
-                tuple(sorted(workbook._parts)),
-                workbook._workbook_part,
-                MappingProxyType(dict(sheet_parts)),
-                tuple(workbook.sheet_entry_names),
-                MappingProxyType(workbook.chartsheets),
-                workbook.source,
-            ),
-            Baseline(
-                MappingProxyType(dict(workbook._parts)),
-                ContainerMetadata(infos, workbook._archive.comment),
-                snapshot_json,
-            ),
-            tuple(copy.deepcopy(metadata["tables"])),
-            MappingProxyType(dict(merged)),
-            metadata["date_system"],
-            workbook._compatibility_version,
-            copy.deepcopy(model._feature_guard),
-            TextPreservation(model._text_cells, MappingProxyType(dict(text_layouts))),
-            (_EXCEL_MAX_ROWS, _EXCEL_MAX_COLUMNS),
+        _attach_imported_companions(
+            model,
+            workbook,
+            document,
+            metadata,
+            merged,
+            text_layouts,
+            validations,
+            pivots,
+            charts,
+            sheet_parts,
         )
         return model
 
@@ -647,8 +720,6 @@ def _xml(root: ET.Element) -> bytes:
 
 
 def _style_table(sheets) -> tuple[bytes, dict[str, int]]:
-    import json
-
     root = ET.Element(_q("styleSheet"))
     formats = ET.SubElement(root, _q("numFmts"))
     fonts = ET.SubElement(root, _q("fonts"))
@@ -798,8 +869,6 @@ def _write_cell_content(element: ET.Element, cell: dict[str, Any]) -> None:
 
 
 def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
-    import json
-
     types = ET.Element(f"{{{CONTENT_TYPES}}}Types")
     ET.SubElement(
         types,

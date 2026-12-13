@@ -22,6 +22,9 @@ agree on.
 - Charts: type, anchor and series references are reported. Value writes keep
   references valid. Structural changes to a sheet a chart reads refuse with
   ``chart_reference_protected``.
+
+A1 column letters (``column_name``) are ``workbook._column_name``, the same
+encoder CSV import uses.
 """
 from __future__ import annotations
 
@@ -31,7 +34,7 @@ import re
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from .workbook import UnsupportedWorkbook, WorkbookError
+from .workbook import UnsupportedWorkbook, WorkbookError, _column_name as column_name
 from .xml_patterns import XMLLimitError, XMLPatternError, parse_xml
 
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -81,14 +84,6 @@ def column_number(letters: str) -> int:
     for char in letters.upper():
         number = number * 26 + ord(char) - 64
     return number
-
-
-def column_name(number: int) -> str:
-    name = ""
-    while number:
-        number, rem = divmod(number - 1, 26)
-        name = chr(65 + rem) + name
-    return name
 
 
 def _row_number(digits: str) -> int | None:

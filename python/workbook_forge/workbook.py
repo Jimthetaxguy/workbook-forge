@@ -32,6 +32,7 @@ from .catalog import _catalog_file, closest_function, function_status
 from .expressions import a1_hint
 from .suggest import unknown_name_hint
 from .xml_patterns import (
+    MAX_XML_PART_BYTES,
     XMLLimitError,
     XMLPatternError,
     decode_ooxml_escapes,
@@ -142,7 +143,6 @@ MAX_PACKAGE_BYTES = 128 * 1024 * 1024
 MAX_COMPRESSED_PACKAGE_BYTES = 130 * 1024 * 1024
 MAX_PACKAGE_ENTRIES = 10_000
 MAX_CENTRAL_DIRECTORY_BYTES = 32 * 1024 * 1024
-MAX_XML_PART_BYTES = 32 * 1024 * 1024
 MAX_ARCHIVE_READ_CHUNK_BYTES = 64 * 1024
 MAX_CALCULATION_FORMULA_CHARS = 100_000
 MAX_CALCULATION_REFERENCE_CELLS = 100_000
@@ -629,6 +629,12 @@ def _cell_position(address: str) -> tuple[int, int]:
 
 
 def _column_name(column: int) -> str:
+    """A1 column letters for a 1-based index (``1`` -> ``A``, ``27`` -> ``AA``).
+
+    Shared with CSV import and XLSX feature guards so every Python module that
+    writes a cell address uses the same encoder. ``0`` yields empty text; the
+    caller is responsible for a positive Excel column.
+    """
     result = ""
     while column:
         column, remainder = divmod(column - 1, 26)
