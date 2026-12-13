@@ -1087,7 +1087,10 @@ pub(super) fn offset_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcVa
     let start_column = origin_column + cols;
     let end_row = start_row.saturating_add(height).saturating_sub(1);
     let end_column = start_column.saturating_add(width).saturating_sub(1);
-    if start_row < 1 || start_column < 1 || end_row > EXCEL_MAX_ROW as i64 || end_column > EXCEL_MAX_COLUMN as i64
+    if start_row < 1
+        || start_column < 1
+        || end_row > EXCEL_MAX_ROW as i64
+        || end_column > EXCEL_MAX_COLUMN as i64
     {
         return Err(FormulaError::Ref);
     }
