@@ -14,7 +14,7 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "kind": {
-      "enum": ["function-reference"]
+      "enum": ["function-reference", "bound-form"]
     },
     "title": {"type": "string", "minLength": 1},
     "slots": {"$ref": "#/$defs/slots"},
@@ -83,6 +83,31 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {"kind": {"const": "bound-form"}},
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["inputs", "outputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": {"$ref": "#/$defs/boundFormSlot"}
+              },
+              "outputs": {
+                "type": "object",
+                "additionalProperties": {"$ref": "#/$defs/boundFormSlot"}
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -99,6 +124,15 @@
           "type": "object",
           "additionalProperties": {"$ref": "#/$defs/slot"}
         }
+      }
+    },
+    "boundFormSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value_type"],
+      "properties": {
+        "value_type": {"const": "workbook_binding"},
+        "required": {"type": "boolean"}
       }
     },
     "slot": {

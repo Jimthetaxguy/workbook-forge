@@ -116,9 +116,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 282 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
-| 184 | `web/univer-spike/src/view-modules/validate.ts` |
-| 159 | `web/univer-spike/src/general-number.ts` |
-| 149 | `web/forge-engine/src/worker-host.ts` |
+| 222 | `web/univer-spike/src/view-modules/validate.ts` |
+| 176 | `web/univer-spike/src/view-modules/types.ts` |
+| 163 | `web/univer-spike/src/view-modules/bound-form.ts` |
 
 ### tools
 

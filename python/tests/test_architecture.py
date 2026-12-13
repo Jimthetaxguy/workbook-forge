@@ -43,6 +43,7 @@ PYTHON_ORDER = [
     "xlsx_features",
     "toolkit",
     "model",
+    "ui_modules",
     "envelope",
     "xlsx",
     "convert",

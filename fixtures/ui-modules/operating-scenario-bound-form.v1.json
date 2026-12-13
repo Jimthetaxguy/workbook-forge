@@ -1,0 +1,95 @@
+{
+  "manifest_version": 1,
+  "id": "operating-scenario-bound-form",
+  "kind": "bound-form",
+  "title": "operating-scenario",
+  "slots": {
+    "inputs": {
+      "fixed_cost": {
+        "value_type": "workbook_binding"
+      },
+      "unit_cost": {
+        "value_type": "workbook_binding"
+      },
+      "unit_price": {
+        "value_type": "workbook_binding"
+      }
+    },
+    "outputs": {
+      "break_even_units": {
+        "value_type": "workbook_binding"
+      },
+      "division_error": {
+        "value_type": "workbook_binding"
+      },
+      "parse_probe": {
+        "value_type": "workbook_binding"
+      },
+      "profit": {
+        "value_type": "workbook_binding"
+      },
+      "revenue": {
+        "value_type": "workbook_binding"
+      },
+      "unsupported_probe": {
+        "value_type": "workbook_binding"
+      }
+    }
+  },
+  "bindings": {
+    "fixed_cost": {
+      "source": {
+        "kind": "workbook.bindings.input",
+        "name": "fixed_cost"
+      }
+    },
+    "unit_cost": {
+      "source": {
+        "kind": "workbook.bindings.input",
+        "name": "unit_cost"
+      }
+    },
+    "unit_price": {
+      "source": {
+        "kind": "workbook.bindings.input",
+        "name": "unit_price"
+      }
+    },
+    "break_even_units": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "break_even_units"
+      }
+    },
+    "division_error": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "division_error"
+      }
+    },
+    "parse_probe": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "parse_probe"
+      }
+    },
+    "profit": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "profit"
+      }
+    },
+    "revenue": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "revenue"
+      }
+    },
+    "unsupported_probe": {
+      "source": {
+        "kind": "workbook.bindings.output",
+        "name": "unsupported_probe"
+      }
+    }
+  }
+}

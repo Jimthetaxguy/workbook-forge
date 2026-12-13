@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Grok — Bound-form view module (proposed spec 15)
+- Changed: additive `bound-form` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `workbook_binding` slots; deterministic generator (`python/workbook_forge/ui_modules.py` and `generateBoundForm`) from a workbook's declared v1 `bindings.inputs` / `outputs`; fixture `fixtures/ui-modules/operating-scenario-bound-form.v1.json`; TypeScript renderer that paints observations and refuses undeclared names. No `schema_version` or `model_version` change. Shared `shell.css` unchanged; bound-form is not mounted in the page chrome.
+- Why: vision "Model → software" needs a validated layout over named bindings without a second calculator or a workbook version bump.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request). Generator output matches the fixture; generated names are exactly the declared bindings; a ghost name and missing workbook context are refused; missing observations stay `missing`.
+- Boundaries: Formula Lab prototype only; not a public host contract (G-D). Renderer does not calculate or write cells. `formula-issues`, `array-preview`, and view composition are not built.
+- Next/remaining: James on G-D; whether bound-form is mounted in Formula Lab chrome.
+
 ### 2026-12-13 — cursor/Grok — Formula Lab view-module companion (proposed spec 15)
 - Changed: proposed spec 15 (`docs/specs/proposed/15-view-modules.md`) for a declarative UI module manifest (slots and bindings onto existing catalog / workbook-binding / session surfaces). Companion schema `schemas/ui-module-manifest.v1.schema.json` with `manifest_version` 1; `schema_version` and `model_version` do not appear and do not move. Formula Lab's Functions panel is built from `fixtures/ui-modules/formula-lab-functions.v1.json` by a fail-closed renderer (`web/univer-spike/src/view-modules/`). Shared shell styles were not changed. `tools/insights_audit.py` skips `pkg/` so wasm output is not counted as source.
 - Why: a host or an AI can compose a UI from a validated document instead of bespoke panel code, without inventing engine behaviour.

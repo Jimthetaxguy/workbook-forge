@@ -1,7 +1,7 @@
 ---
 type: technical-specification
 status: proposed
-base: main f162723
+base: main eba939f
 summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds. Generated documents must pass the same schema and correspondence checks as hand-written ones, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
 ---
 
@@ -25,28 +25,39 @@ cells, or calculation behaviour the engines do not have.
   view module: identity, closed `kind`, typed input/output slots, and bindings
   from those slots onto surfaces that already exist (the formula catalog, v1
   workbook bindings, session diagnostics, in-memory array preview).
-- A Formula Lab renderer materialises only registered kinds. The first kind,
-  `function-reference`, rebuilds the existing Functions panel from a committed
-  manifest so the page's DOM ids, classes and copy stay as they are.
+- A Formula Lab renderer materialises only registered kinds. `function-reference`
+  rebuilds the existing Functions panel from a committed manifest so the page's
+  DOM ids, classes and copy stay as they are. `bound-form` is a layout over
+  declared v1 `bindings.inputs` / `outputs`; a deterministic generator emits
+  that layout from a workbook. Writes still go through the existing session.
 - Every manifest, including one an AI emitted, is valid only when it passes
   the JSON Schema **and** the correspondence rules below. Unknown kinds,
   unknown properties, unbound required slots and incompatible sources are
   refused. The renderer never calculates, never writes cells, never invents a
-  function or a diagnostic, and never claims Excel behaviour.
+  function, a binding, a diagnostic, or a value, and never claims Excel
+  behaviour.
 
 ## Scope
 
-- `schemas/ui-module-manifest.v1.schema.json` (new companion; Draft 2020-12,
-  `additionalProperties: false` at every object).
+- `schemas/ui-module-manifest.v1.schema.json` (companion; Draft 2020-12,
+  `additionalProperties: false` at every object). `kind` enum:
+  `function-reference`, `bound-form`.
 - `fixtures/ui-modules/formula-lab-functions.v1.json` (the Functions panel).
+- `fixtures/ui-modules/operating-scenario-bound-form.v1.json` (bound form of
+  the operating-scenario workbook's declared bindings).
+- `python/workbook_forge/ui_modules.py`: deterministic `generate_bound_form`
+  from a v1 workbook; correspondence checks that named bindings are declared.
 - TypeScript in `web/univer-spike/src/view-modules/`: parse, kind-specific
-  correspondence, `function-reference` model, DOM mount into the existing
-  panel body (`#function-coverage`, `#function-list`, `#function-empty`).
-- Tests: schema + fixture in Python (`python/tests/test_ui_module_manifest.py`);
-  renderer refusals and Functions-panel model in Node
+  correspondence, `function-reference` and `bound-form` models, DOM mount into
+  the existing Functions panel body (`#function-coverage`, `#function-list`,
+  `#function-empty`) and a bound-form mount that reuses `panel-note` without
+  new shared styles. Bound-form is not wired into the page chrome.
+- Tests: schema + fixtures + generator in Python
+  (`python/tests/test_ui_module_manifest.py`); renderer refusals, Functions
+  panel, bound-form observations in Node
   (`web/univer-spike/test/view-modules.node.test.mjs`).
 - Index this proposal as spec 15. `docs/specs/univer-spike.md` layout names
-  the new files.
+  the files.
 
 ## Non-goals
 
@@ -56,14 +67,14 @@ cells, or calculation behaviour the engines do not have.
 - A public host contract, tagged release, or MCP view tool (**G-D**; this
   stays a Formula Lab prototype companion until James says otherwise).
 - New panel visuals, CSS tokens, or Playwright copy. Shared styles stay with
-  the UI/UX consistency work; this slice reuses the Functions panel's current
-  classes and ids.
-- Kinds not implemented here (`formula-issues`, `array-preview`, `bound-form`)
-  and a multi-module view composition document. Those are later additive
-  members of this companion, not workbook fields.
+  the UI/UX consistency work; `function-reference` reuses the Functions panel's
+  current classes and ids; `bound-form` does not restyle the shell.
+- Kinds not implemented here (`formula-issues`, `array-preview`) and a
+  multi-module view composition document. Those are later additive members of
+  this companion, not workbook fields.
 - The renderer calling `calculate`, `applyEdits`, or inventing spill
   placement, typed-binding constraints (spec 06 / 09 steps 2 and 6), or Excel
-  results.
+  results. Bound-form values are session observations, not a second calculator.
 
 ## Design
 
@@ -77,7 +88,8 @@ key is invalid, not ignored.
 
 ### D2. Vocabulary
 
-*Module kind*: a registered renderer, closed enum. v1: `function-reference`.
+*Module kind*: a registered renderer, closed enum. v1: `function-reference`,
+`bound-form`.
 *Slot*: a named input or output on the module, with a `value_type`.
 *Binding*: the slot's source, one of `catalog.functions`,
 `workbook.bindings.input` / `output` plus the binding **name** (not an ad-hoc
@@ -104,7 +116,13 @@ declared source is `missing_context`, not a guess.
    `catalog_functions` bound to `catalog.functions`, and no other required
    slots. The schema pins this with `if`/`then`; the renderer repeats it.
 5. A `workbook.bindings.*` name must exist on the supplied workbook when the
-   kind consumes it. The Functions slice does not consume workbook bindings.
+   kind consumes it. `bound-form` consumes those names; `function-reference`
+   does not.
+6. `bound-form` slots are all `workbook_binding`. Each input slot name binds
+   to `workbook.bindings.input` with that same name; each output slot name
+   binds to `workbook.bindings.output` with that same name. A name may not be
+   both an input and an output. The schema pins slot types with `if`/`then`;
+   the renderer repeats the name rule.
 
 ### D4. Renderer
 
@@ -115,8 +133,15 @@ mount function paints with the same DOM as `buildFunctionReference` on
 `main` `f162723` (`web/univer-spike/src/main.ts`). Search filtering stays an
 interaction on that model; it does not go back to an engine.
 
-The mount writes only into the Functions panel body. It does not restyle the
-app bar, grid, or shared tokens.
+`bound-form` reads `context.workbook.bindings` for sheet and address, and
+`context.observations` for values. An observation that is absent is
+`missing`, not a guessed number or blank cell. An error object in an
+observation is shown as its error code. The mount writes a read-only list;
+it does not call `calculate` or `applyEdits`.
+
+The Functions mount writes only into the Functions panel body. It does not
+restyle the app bar, grid, or shared tokens. Bound-form is not mounted in
+the page chrome in this slice.
 
 ### D5. Generation
 
@@ -124,26 +149,34 @@ A host or an AI may emit a manifest. Acceptance is the same schema and
 correspondence, in CI and at render time. Generation rules:
 
 - Bind only to names already on `workbook.bindings` or to the catalog /
-  session sources above. Do not invent `Sheet!A1` targets.
+  session sources above. Do not invent `Sheet!A1` targets. Do not promote a
+  cell label (`Unit price`) into a slot.
 - Do not emit an unregistered `kind`.
 - Do not put calculated values, Excel claims, or function behaviour into the
   manifest; those stay in the catalog, the engines, and the session report.
-- A generated `bound-form` (later kind) is a layout over declared inputs and
-  outputs. Writes still go through the existing session / worker commands.
-  The view does not grow a second calculator.
+- A generated `bound-form` is a layout over declared inputs and outputs.
+  `generate_bound_form` (Python) and `generateBoundForm` (TypeScript) take the
+  workbook's `bindings.inputs` / `outputs` maps, sort the names, and emit one
+  required `workbook_binding` slot per name. Writes still go through the
+  existing session / worker commands. The view does not grow a second
+  calculator.
 
 Determinism: the same valid manifest, the same registered kinds, and the same
-host context produce the same model (coverage text, group order, item text).
-Category order is `CATEGORY_LABELS` then any remaining catalog categories
-sorted as today.
+host context produce the same model (coverage text, group order, item text,
+bound-form field order and observation status). Category order is
+`CATEGORY_LABELS` then any remaining catalog categories sorted as today.
+Bound-form field order is sorted input names then sorted output names.
+The generator's `id` is `{slug(metadata.name)}-bound-form` when the slug
+matches the manifest id pattern, else `bound-form`. Title is
+`metadata.name` when non-empty, else `Bound form`.
 
 ## Schema / model-version impact
 
 None to `schemas/workbook-model.v1.schema.json`. `schema_version` and
-`model_version` stay 1. The new file is `schemas/ui-module-manifest.v1.schema.json`
-with `manifest_version` const 1. Adding a kind later is an additive enum
-change on this companion; old readers refuse the new kind. That is not a
-workbook version bump and is not a public contract until G-D says so.
+`model_version` stay 1. The companion file is `schemas/ui-module-manifest.v1.schema.json`
+with `manifest_version` const 1. Adding a kind is an additive enum change on
+this companion; old readers refuse the new kind. That is not a workbook
+version bump and is not a public contract until G-D says so.
 
 ## Acceptance tests
 
@@ -155,6 +188,10 @@ def test_unknown_kind_is_refused(): ...
 def test_additional_property_is_refused(): ...
 def test_function_reference_requires_catalog_binding(): ...
 def test_incompatible_source_for_slot_type_is_refused(): ...
+def test_bound_form_fixture_validates(): ...
+def test_generator_matches_operating_scenario_fixture(): ...
+def test_generator_names_only_declared_bindings(): ...
+def test_undeclared_binding_name_is_refused(): ...
 ```
 
 ```javascript
@@ -163,6 +200,11 @@ test('the committed Functions manifest renders the catalog, grouped as today')
 test('an unknown kind is refused and does not render')
 test('a function-reference bound to a workbook input is refused')
 test('missing catalog context is missing_context, not an invented list')
+test('the generator matches the committed operating-scenario bound-form fixture')
+test('the generator names only declared workbook bindings, not cell labels')
+test('the committed bound-form renders observations and does not invent missing values')
+test('missing workbook context is missing_context, not an invented form')
+test('a bound-form that names an undeclared binding is refused')
 ```
 
 The Playwright Functions tests in `web/univer-spike/tests/edit-export.spec.ts`
@@ -175,7 +217,8 @@ and keeps its ids.
    promise), or Formula Lab-internal until a later decision? Default taken:
    internal prototype; the schema file is in-tree evidence, not a promise.
 2. Next kind: `bound-form` generated from v1 `bindings.inputs` / `outputs`,
-   still without a workbook version bump? Default taken: yes, as a later
-   additive enum member, writes through the existing session.
+   still without a workbook version bump? Default taken and implemented in
+   this slice: yes, as an additive enum member; writes through the existing
+   session; values are observations.
 3. May a generated manifest name a cell that is not a declared binding?
-   Default taken: no.
+   Default taken and enforced: no.

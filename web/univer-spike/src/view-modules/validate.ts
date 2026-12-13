@@ -1,9 +1,11 @@
 import {
+  BOUND_FORM_KIND,
   FUNCTION_REFERENCE_KIND,
   MANIFEST_VERSION,
   ViewModuleError,
   type Binding,
   type BindingSource,
+  type ModuleKind,
   type ModuleManifest,
   type Slot,
   type SlotValueType,
@@ -22,8 +24,9 @@ const SLOT_TYPES = new Set<SlotValueType>([
   'number',
   'boolean',
 ]);
+const KINDS = new Set<ModuleKind>([FUNCTION_REFERENCE_KIND, BOUND_FORM_KIND]);
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
-const BINDING_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+export const BINDING_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 const SOURCE_FOR_TYPE: Record<SlotValueType, ReadonlySet<SourceKind>> = {
   catalog_functions: new Set(['catalog.functions']),
@@ -142,6 +145,39 @@ function checkFunctionReference(manifest: ModuleManifest) {
   }
 }
 
+function checkBoundForm(manifest: ModuleManifest) {
+  const overlap = Object.keys(manifest.slots.inputs).filter((name) => Object.hasOwn(manifest.slots.outputs, name));
+  if (overlap.length > 0) {
+    refuse('duplicate_slot', `slots.outputs.${overlap[0]}`, `binding ${overlap[0]} is declared as both input and output`);
+  }
+  for (const [name, slot] of Object.entries(manifest.slots.inputs)) {
+    if (slot.value_type !== 'workbook_binding') {
+      refuse('invalid_manifest', `slots.inputs.${name}`, 'bound-form input slots must be workbook_binding');
+    }
+    const source = manifest.bindings[name]?.source;
+    if (source?.kind !== 'workbook.bindings.input' || source.name !== name) {
+      refuse(
+        'incompatible_binding',
+        `bindings.${name}`,
+        'bound-form input slots must bind to workbook.bindings.input with the same name',
+      );
+    }
+  }
+  for (const [name, slot] of Object.entries(manifest.slots.outputs)) {
+    if (slot.value_type !== 'workbook_binding') {
+      refuse('invalid_manifest', `slots.outputs.${name}`, 'bound-form output slots must be workbook_binding');
+    }
+    const source = manifest.bindings[name]?.source;
+    if (source?.kind !== 'workbook.bindings.output' || source.name !== name) {
+      refuse(
+        'incompatible_binding',
+        `bindings.${name}`,
+        'bound-form output slots must bind to workbook.bindings.output with the same name',
+      );
+    }
+  }
+}
+
 /** Fail-closed parse of a module manifest. Matches schemas/ui-module-manifest.v1.schema.json. */
 export function parseManifest(value: unknown): ModuleManifest {
   if (!isPlainObject(value)) refuse('invalid_manifest', '', 'manifest must be an object');
@@ -152,9 +188,10 @@ export function parseManifest(value: unknown): ModuleManifest {
   if (typeof value.id !== 'string' || !ID_PATTERN.test(value.id)) {
     refuse('invalid_manifest', 'id', 'id must be a kebab-case identifier');
   }
-  if (value.kind !== FUNCTION_REFERENCE_KIND) {
+  if (typeof value.kind !== 'string' || !KINDS.has(value.kind as ModuleKind)) {
     refuse('unknown_kind', 'kind', `unknown kind ${JSON.stringify(value.kind)}`);
   }
+  const kind = value.kind as ModuleKind;
   if (typeof value.title !== 'string' || value.title.length === 0) {
     refuse('invalid_manifest', 'title', 'title must be a non-empty string');
   }
@@ -170,7 +207,7 @@ export function parseManifest(value: unknown): ModuleManifest {
   const manifest: ModuleManifest = {
     manifest_version: MANIFEST_VERSION,
     id: value.id,
-    kind: FUNCTION_REFERENCE_KIND,
+    kind,
     title: value.title,
     slots: {
       inputs: parseSlotMap(value.slots.inputs, 'slots.inputs'),
@@ -179,6 +216,7 @@ export function parseManifest(value: unknown): ModuleManifest {
     bindings,
   };
   checkCorrespondence(manifest);
-  checkFunctionReference(manifest);
+  if (kind === FUNCTION_REFERENCE_KIND) checkFunctionReference(manifest);
+  if (kind === BOUND_FORM_KIND) checkBoundForm(manifest);
   return manifest;
 }
