@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import zipfile
 from xml.etree import ElementTree as ET
 
@@ -593,11 +594,15 @@ def test_open_closes_source_stream_when_file_stat_fails(monkeypatch, tmp_path):
         streams.append(stream)
         return stream
 
-    def fail_fstat(_file_descriptor):
-        raise OSError("injected stat failure")
+    class OsProxy:
+        def __getattr__(self, name: str):
+            return getattr(os, name)
+
+        def fstat(self, _file_descriptor):
+            raise OSError("injected stat failure")
 
     monkeypatch.setattr(type(source), "open", tracked_open)
-    monkeypatch.setattr("workbook_forge.workbook.os.fstat", fail_fstat)
+    monkeypatch.setattr("workbook_forge.workbook.os", OsProxy())
 
     with pytest.raises(WorkbookError, match="injected stat failure"):
         Workbook.open(source)
