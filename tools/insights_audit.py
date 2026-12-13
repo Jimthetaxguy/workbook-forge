@@ -35,7 +35,6 @@ SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
     "reciprocal_trig": ("COT", "CSC", "SEC", "ACOT", "COTH", "CSCH", "SECH", "ACOTH"),
     "base_decimal": ("BASE", "DECIMAL"),
     "bitwise": ("BITAND", "BITOR", "BITXOR", "BITLSHIFT", "BITRSHIFT"),
-    "type_info": ("TYPE", "N", "T", "ERROR.TYPE", "ISNONTEXT"),
 }
 
 # Independent twins that should stay in step; line counts detect silent drift.

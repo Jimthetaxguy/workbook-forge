@@ -1265,6 +1265,39 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/randarray-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-error-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/error-type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-isnontext",
+      "url": "https://support.microsoft.com/en-us/excel/functions/is-functions",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11",
+      "functions": [
+        "ISNONTEXT"
+      ]
+    },
+    {
+      "id": "ms-n",
+      "url": "https://support.microsoft.com/en-us/excel/functions/n-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-t",
+      "url": "https://support.microsoft.com/en-us/excel/functions/t-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-type",
+      "url": "https://support.microsoft.com/en-us/excel/functions/type-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-11"
     }
   ],
   "categories": [
@@ -2190,6 +2223,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "ERROR.TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "EVEN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -2641,6 +2690,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "ISNONTEXT",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "ISNUMBER",
       "category": "information",
       "aliases": [],
@@ -3031,6 +3096,22 @@
       "arity": {
         "min": 2,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "N",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -3876,6 +3957,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "T",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "TAN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -4026,6 +4123,22 @@
       "arity": {
         "min": 1,
         "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TYPE",
+      "category": "information",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -11163,6 +11276,129 @@
       "source_refs": [
         "ms-today",
         "ms-date-systems"
+      ]
+    },
+    "TYPE": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a number that identifies the type of value.",
+        "documented_behavior": "Microsoft's TYPE table returns 1 for a number, 2 for text, 4 for a logical value, 16 for an error value, 64 for an array and 128 for compound data. The examples TYPE of text \"Smith\" = 2, TYPE(\"Mr. \"&A2) = 2, TYPE(2+A2) when that sum is #VALUE! = 16, and TYPE({1,2;3,4}) = 64.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_inspection": "TYPE does not propagate an error argument; it returns 16. That matches Microsoft's table and the TYPE(2+A2) example.",
+        "array_behavior": "TYPE of an array constant returns 64, as Microsoft documents. A worksheet range argument remains outside this evaluator slice and returns #VALUE! as a local scalar boundary.",
+        "blank_profile": "A blank cell returns 1 (number). Microsoft's TYPE table does not list blank; this is a Workbook Forge profile until Excel-observed.",
+        "compound_data": "Compound data (128) is not produced by this evaluator."
+      },
+      "source_refs": [
+        "ms-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "N": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns a value converted to a number.",
+        "documented_behavior": "Microsoft's N table returns the number unchanged, the serial of a date, 1 for TRUE, 0 for FALSE, the error value for an error, and 0 for anything else. The examples N(7)=7, N(\"Even\")=0, N(TRUE)=1, N of 4/17/2011 = 40650, and N(\"7\")=0.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_propagation": "An error argument is returned unchanged, as Microsoft documents.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result.",
+        "blank_behavior": "A blank cell is \"anything else\" and returns 0."
+      },
+      "source_refs": [
+        "ms-n",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "T": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the text referred to by value, or empty text when value is not text.",
+        "documented_behavior": "Microsoft: if value is or refers to text, T returns value; otherwise T returns empty text. The examples T(\"Rainfall\")=\"Rainfall\", T(19)=\"\" and T(TRUE)=\"\".",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "error_profile": "An error argument is propagated rather than converted to empty text. Microsoft's remark lists only the text vs non-text split and does not name error arguments; propagating the error is a Workbook Forge profile until Excel-observed.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-t",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ERROR.TYPE": {
+      "arguments": [
+        {
+          "name": "error_val",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the identifying number of an Excel error value, or #N/A when the argument is not an error.",
+        "documented_behavior": "Microsoft's ERROR.TYPE table returns 1 for #NULL!, 2 for #DIV/0!, 3 for #VALUE!, 4 for #REF!, 5 for #NAME?, 6 for #NUM!, 7 for #N/A, 8 for #GETTING_DATA, and #N/A for anything else. The example ERROR.TYPE(#NULL!)=1.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "unsupported_codes": "#GETTING_DATA is not produced by this evaluator. #CALC! and #SPILL! are not on Microsoft's table, so they follow the documented \"anything else\" row and return #N/A.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-error-type",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "ISNONTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "boolean",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns TRUE when value is not text.",
+        "documented_behavior": "Microsoft's IS functions page: ISNONTEXT returns TRUE if value refers to any item that is not text, and notes that a blank cell returns TRUE. Arguments are not coerced: numeric text stays text.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other. ISNONTEXT is the complement of ISTEXT for scalar values this evaluator produces.",
+        "error_inspection": "An error argument returns TRUE (it is not text) and is not propagated, matching the other IS* predicates.",
+        "range_behavior": "A range or array argument returns #VALUE! as a local scalar boundary; that output is not asserted as an Excel result."
+      },
+      "source_refs": [
+        "ms-isnontext",
+        "ms-ooxml-formula-evaluation"
       ]
     }
   }

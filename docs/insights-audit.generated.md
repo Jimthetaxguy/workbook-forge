@@ -8,12 +8,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented (entries in `catalog/formulas.json`): **180**
-- Catalog-only: **341**
-- Semantic specs: **180**
-- Shared fixture cases: **2897**
-- Evidence grades: `{'dual_engine': 180}`
-- Profile classes: `{'unclassified': 180}`
+- Implemented (entries in `catalog/formulas.json`): **185**
+- Catalog-only: **336**
+- Semantic specs: **185**
+- Shared fixture cases: **2939**
+- Evidence grades: `{'dual_engine': 185}`
+- Profile classes: `{'unclassified': 185}`
 
 ### Catalog-only by category
 
@@ -24,11 +24,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 37 | Compatibility |
 | 34 | Math and trigonometry |
 | 28 | Financial |
-| 28 | Text |
+| 27 | Text |
 | 25 | Lookup and reference |
-| 12 | Information |
 | 12 | Database |
 | 8 | Logical |
+| 8 | Information |
 | 7 | Cube |
 | 3 | Add-in and Automation |
 | 3 | Web |
@@ -40,7 +40,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - **reciprocal_trig:** `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH`, `ACOTH`
 - **base_decimal:** `BASE`, `DECIMAL`
 - **bitwise:** `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`
-- **type_info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT`
 
 ### Implemented without a semantic_spec (0)
 
@@ -50,7 +49,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7521 | `rust/src/lib.rs` | 9724 | 0.773 |
+| `python/workbook_forge/__init__.py` | 7607 | `rust/src/lib.rs` | 9790 | 0.777 |
 | `python/workbook_forge/model.py` | 1261 | `rust/src/model.rs` | 2342 | 0.538 |
 | `python/workbook_forge/xlsx.py` | 1275 | `rust/src/xlsx.rs` | 3768 | 0.338 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -58,7 +57,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/convert.py` | 382 | `rust/src/convert.rs` | 566 | 0.675 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1406 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 973 | `rust/src/toolkit.rs` | 3743 | 0.26 |
+| `python/workbook_forge/python_engine.py` | 973 | `rust/src/toolkit.rs` | 3748 | 0.26 |
 | `python/workbook_forge/canonical_xlsx.py` | 636 | `rust/src/xlsx.rs` | 3768 | 0.169 |
 
 ## Largest modules by area
@@ -67,7 +66,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7521 | `python/workbook_forge/__init__.py` |
+| 7607 | `python/workbook_forge/__init__.py` |
 | 2272 | `python/workbook_forge/workbook.py` |
 | 1275 | `python/workbook_forge/xlsx.py` |
 | 1261 | `python/workbook_forge/model.py` |
@@ -87,9 +86,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 9724 | `rust/src/lib.rs` |
+| 9790 | `rust/src/lib.rs` |
 | 3768 | `rust/src/xlsx.rs` |
-| 3743 | `rust/src/toolkit.rs` |
+| 3748 | `rust/src/toolkit.rs` |
 | 2342 | `rust/src/model.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1316 | `rust/src/browser_contract.rs` |
@@ -115,8 +114,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 571 | `web/forge-engine/src/engine.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
+| 271 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
-| 266 | `web/univer-spike/src/function-notes.ts` |
 | 193 | `web/forge-engine/pkg/workbook_forge.d.ts` |
 | 159 | `web/univer-spike/src/general-number.ts` |
 | 149 | `web/forge-engine/src/worker-host.ts` |
@@ -136,7 +135,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 591 | `tools/sanitize_receipt.py` |
 | 489 | `tools/jev_critic.py` |
 | 424 | `tools/capability_matrix.py` |
-| 421 | `tools/insights_audit.py` |
+| 420 | `tools/insights_audit.py` |
 | 298 | `tools/corpus/capabilities.py` |
 | 270 | `tools/review/build_packet.py` |
 | 243 | `tools/compiler_phase_benchmark.py` |
