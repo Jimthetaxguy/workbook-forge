@@ -1,5 +1,8 @@
 """CSV and TSV import into a fresh workbook model (docs/csv-import.md).
 
+A1 column letters come from ``workbook._column_name`` so CSV cells and OOXML
+addresses use one encoder.
+
 Delimited text becomes one worksheet of plain values. Rust implements the same
 rules in ``rust/src/delimited.rs`` and both engines run the shared case table in
 ``tools/corpus/csv-cases.json``, so one file gives the same cells and the same
@@ -35,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from .toolkit import WorkbookModel
-from .workbook import WorkbookError
+from .workbook import WorkbookError, _column_name
 
 MAX_INPUT_BYTES = 128 * 1024 * 1024
 MAX_ROWS = 1_048_576
@@ -193,14 +196,6 @@ def field_value(text: str, *, as_text: bool = False) -> Any:
     if not math.isfinite(number):
         return text
     return 0.0 if number == 0 else number
-
-
-def _column_name(column: int) -> str:
-    name = ""
-    while column:
-        column, remainder = divmod(column - 1, 26)
-        name = chr(65 + remainder) + name
-    return name
 
 
 def to_document(

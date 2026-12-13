@@ -3,6 +3,10 @@
 The JSON boundary matches the optional Rust bridge, but model validation,
 calculation, dependency tracking, edit transactions and revision publication are
 implemented here. Formulas execute through the original Python evaluator.
+
+``_calculate_document`` is the pass orchestrator. Dirty-set expansion, chunked
+formula evaluation, ready-set advance and named-output collection live in the
+helpers around it so the wave loop stays readable.
 """
 from __future__ import annotations
 
@@ -529,6 +533,71 @@ def _workers(workers: int) -> int:
     return max(1, min(workers, MAX_WORKERS))
 
 
+def _invalidated_from_dirty(dirty: set[str], reverse: dict[str, set[str]]) -> set[str]:
+    """``dirty`` plus every dependent reachable through the reverse graph."""
+    invalidated, pending = set(dirty), list(dirty)
+    while pending:
+        for dependent in reverse.get(pending.pop(), ()):
+            if dependent not in invalidated:
+                invalidated.add(dependent)
+                pending.append(dependent)
+    return invalidated
+
+
+def _evaluate_formula_chunk(
+    chunk: list[str],
+    graph: _Graph,
+    values: dict,
+    context: CalcContext | None,
+    budget: _ResultBudget,
+) -> list[tuple[str, Any, ToolkitError | None]]:
+    """Evaluate one bounded chunk of formula cells against already-published values."""
+    results = []
+    for current in chunk:
+        if budget.exhausted:
+            break
+        try:
+            value = _evaluate_node(graph, current, values, context)
+            budget.reserve(value)
+            results.append((current, value, None))
+        except ToolkitError as error:
+            results.append((current, None, error))
+    return results
+
+
+def _advance_ready(
+    ready: list[str],
+    reverse: dict[str, set[str]],
+    remaining: dict[str, int],
+    finished: set[str],
+) -> list[str]:
+    """Mark ``ready`` finished and return dependents whose remaining count hit zero."""
+    next_ready = []
+    for current in ready:
+        finished.add(current)
+        for dependent in reverse.get(current, ()):
+            if dependent in remaining:
+                remaining[dependent] -= 1
+                if remaining[dependent] == 0:
+                    next_ready.append(dependent)
+    return sorted(next_ready)
+
+
+def _collect_named_outputs(model: dict, report: dict) -> None:
+    """Copy named outputs from the pass values; stop if the output budget is exhausted."""
+    output_budget = _ResultBudget()
+    for name, binding in model["outputs"].items():
+        current = _resolve(model, binding["sheet"], binding["address"])
+        if current in report["values"]:
+            value = report["values"][current]
+            try:
+                output_budget.reserve(value)
+            except ToolkitError as error:
+                report["diagnostics"].append(_diagnostic(error, current))
+                break
+            report["outputs"][name] = deepcopy(value)
+
+
 def _calculate_document(model: dict, workers: int = 1, previous: dict | None = None, dirty: set[str] | None = None, context: CalcContext | None = None, names: DefinedNames | None = None, *, revision: int = 0, trace: dict | None = None) -> dict:
     """Run one pass and return its legacy report.
 
@@ -558,12 +627,7 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
             context = CalcContext.capture(0)
         report["calc"] = context.to_dict()
     dirty = set(dirty or ()) | graph.volatile
-    invalidated, pending = set(dirty), list(dirty)
-    while pending:
-        for dependent in reverse.get(pending.pop(), ()):
-            if dependent not in invalidated:
-                invalidated.add(dependent)
-                pending.append(dependent)
+    invalidated = _invalidated_from_dirty(dirty, reverse)
     remaining = {current: len(graph.dependencies.get(current, ())) for current in selected}
     ready = sorted(current for current, count in remaining.items() if count == 0)
     finished, budget = set(), _ResultBudget()
@@ -593,17 +657,7 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
                             return report
 
             def run_chunk(chunk: list[str]) -> list[tuple[str, Any, ToolkitError | None]]:
-                results = []
-                for current in chunk:
-                    if budget.exhausted:
-                        break
-                    try:
-                        value = _evaluate_node(graph, current, report["values"], context)
-                        budget.reserve(value)
-                        results.append((current, value, None))
-                    except ToolkitError as error:
-                        results.append((current, None, error))
-                return results
+                return _evaluate_formula_chunk(chunk, graph, report["values"], context, budget)
 
             if executor is None or len(evaluate) < 2:
                 chunks = [run_chunk(evaluate)]
@@ -621,28 +675,10 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
                         report["diagnostics"].append(_diagnostic(error, current))
             if budget.exhausted:
                 return report
-            next_ready = []
-            for current in ready:
-                finished.add(current)
-                for dependent in reverse.get(current, ()):
-                    if dependent in remaining:
-                        remaining[dependent] -= 1
-                        if remaining[dependent] == 0:
-                            next_ready.append(dependent)
-            ready = sorted(next_ready)
+            ready = _advance_ready(ready, reverse, remaining, finished)
         for current in sorted(selected - finished):
             report["diagnostics"].append(_diagnostic(ToolkitError("dependency_cycle", "cell is part of, or depends on, a circular reference"), current))
-        output_budget = _ResultBudget()
-        for name, binding in model["outputs"].items():
-            current = _resolve(model, binding["sheet"], binding["address"])
-            if current in report["values"]:
-                value = report["values"][current]
-                try:
-                    output_budget.reserve(value)
-                except ToolkitError as error:
-                    report["diagnostics"].append(_diagnostic(error, current))
-                    break
-                report["outputs"][name] = deepcopy(value)
+        _collect_named_outputs(model, report)
         trace["ended_early"] = False
         return report
     finally:

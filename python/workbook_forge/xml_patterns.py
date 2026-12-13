@@ -11,6 +11,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from xml.etree import ElementTree as ET
 
+# Shared XML part size cap. ``workbook`` re-exports this for the OOXML adapter.
 MAX_XML_PART_BYTES = 32 * 1024 * 1024
 MAX_XML_DEPTH = 128
 MAX_XML_NODES = 1_000_000
