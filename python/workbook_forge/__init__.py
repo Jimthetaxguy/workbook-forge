@@ -5313,7 +5313,11 @@ def _approximate_position(keys: list[object], lookup: object) -> int | None:
 def _exact_position(
     keys: list[object], lookup: object, budget: _WildcardBudget
 ) -> int | None | ErrorValue:
-    """The first key equal to the lookup; text lookups may hold wildcards."""
+    """The first key equal to the lookup; text lookups may hold wildcards.
+
+    An error cell reached before a match is returned, matching exact MATCH and
+    VLOOKUP. Approximate HLOOKUP still skips error cells via ``_lookup_key``.
+    """
     wanted = _lookup_key(lookup)
     if wanted is None:
         return None
@@ -5321,6 +5325,8 @@ def _exact_position(
     if isinstance(pattern, ErrorValue):
         return pattern
     for index, value in enumerate(keys):
+        if isinstance(value, ErrorValue):
+            return value
         if pattern is not None:
             if not isinstance(value, str):
                 continue
@@ -6560,7 +6566,10 @@ def _function(
                 try:
                     valid = value <= lookup if match_type == 1 else value >= lookup
                 except TypeError:
-                    return ErrorValue("#VALUE!", "MATCH values are not comparable")
+                    # Same-type approximate profile as HLOOKUP: skip other types
+                    # rather than invent a cross-type order. Microsoft does not
+                    # specify mixed-type approximate MATCH; Excel unchecked.
+                    continue
                 if valid:
                     candidate = index
                 else:
@@ -6595,7 +6604,11 @@ def _function(
         column = _whole_number(args[2])
         if isinstance(column, ErrorValue):
             return column
-        if not isinstance(column, int) or column < 1 or column > table.columns:
+        if not isinstance(column, int):
+            # Fractional col_index_num: Microsoft documents an integer and does
+            # not define a fraction, so refuse with #VALUE! rather than guess.
+            return ErrorValue("#VALUE!", "VLOOKUP column index must be a positive integer")
+        if column < 1 or column > table.columns:
             return ErrorValue("#REF!", "VLOOKUP column index is outside table_array")
         exact = False  # Excel defaults VLOOKUP to approximate matching.
         if len(args) == 4:
@@ -6628,7 +6641,10 @@ def _function(
                     elif value > lookup:
                         break
                 except TypeError:
-                    return ErrorValue("#VALUE!", "VLOOKUP values are not comparable")
+                    # Same-type approximate profile as HLOOKUP: skip other types
+                    # rather than invent a cross-type order. Microsoft does not
+                    # specify mixed-type approximate VLOOKUP; Excel unchecked.
+                    continue
         if candidate is None:
             return ErrorValue("#N/A", "VLOOKUP value not found")
         return table.values[candidate * table.columns + column - 1]

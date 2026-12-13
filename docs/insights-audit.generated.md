@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **192**
 - Catalog-only: **329**
 - Semantic specs: **192**
-- Shared fixture cases: **2960**
+- Shared fixture cases: **2979**
 - Evidence grades: `{'dual_engine': 192}`
 - Profile classes: `{'unclassified': 192}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7775 | `rust/src/lib.rs` | 9793 | 0.794 |
+| `python/workbook_forge/__init__.py` | 7791 | `rust/src/lib.rs` | 9822 | 0.793 |
 | `python/workbook_forge/model.py` | 1261 | `rust/src/model.rs` | 2342 | 0.538 |
 | `python/workbook_forge/xlsx.py` | 1275 | `rust/src/xlsx/mod.rs` | 2811 | 0.454 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -64,7 +64,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7775 | `python/workbook_forge/__init__.py` |
+| 7791 | `python/workbook_forge/__init__.py` |
 | 2272 | `python/workbook_forge/workbook.py` |
 | 1275 | `python/workbook_forge/xlsx.py` |
 | 1261 | `python/workbook_forge/model.py` |
@@ -84,11 +84,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 9793 | `rust/src/lib.rs` |
+| 9822 | `rust/src/lib.rs` |
 | 3755 | `rust/src/toolkit.rs` |
 | 2811 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
-| 1469 | `rust/src/worksheet_functions.rs` |
+| 1475 | `rust/src/worksheet_functions.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1316 | `rust/src/browser_contract.rs` |
 | 1311 | `rust/src/agent.rs` |
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (32)
+## Implemented functions with fewer than 5 fixture mentions (30)
 
 | Mentions | Function |
 | ---: | --- |
@@ -164,24 +164,22 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `LOWER` |
 | 2 | `NOT` |
 | 2 | `OR` |
-| 2 | `SUBSTITUTE` |
 | 2 | `UPPER` |
 | 3 | `AVERAGEIF` |
 | 3 | `AVERAGEIFS` |
 | 3 | `COUNTBLANK` |
-| 3 | `FIND` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
 | 3 | `MAX` |
 | 3 | `MIN` |
-| 3 | `SEARCH` |
+| 3 | `SUBSTITUTE` |
 | 3 | `SUMIFS` |
 | 4 | `BASE` |
 | 4 | `BITAND` |
 | 4 | `DAY` |
 | 4 | `FALSE` |
-| 4 | `LEFT` |
-| 4 | `RIGHT` |
+| 4 | `FIND` |
+| 4 | `SEARCH` |
 
 ## Documentation mention gaps
 

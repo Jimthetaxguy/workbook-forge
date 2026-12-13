@@ -909,6 +909,12 @@ fn exact_position(
         _ => None,
     };
     for (index, value) in keys.iter().enumerate() {
+        // Exact HLOOKUP reads first-row cells left to right, the same rule as
+        // exact MATCH/VLOOKUP: an error cell reached before a match is the
+        // result. Approximate search still skips error cells.
+        if let Value::Error(error) = value {
+            return Err(error.clone());
+        }
         let matched = match (&pattern, value) {
             (Some(pattern), Value::Text(text)) => {
                 wildcard_match(pattern, text, &env.wildcard_work_remaining)?
@@ -1407,7 +1413,7 @@ pub(super) fn bit_base_call(
                 chars.iter().rev().collect()
             };
             if digits.len() < min_length {
-                digits = format!("{:0>width$}", digits, width = min_length);
+                digits = format!("{digits:0>min_length$}");
             }
             Ok(Value::Text(digits))
         }
@@ -1426,7 +1432,7 @@ pub(super) fn bit_base_call(
                     }
                     // Keep the full decimal spelling; casting through i64 saturates
                     // above i64::MAX (for example 1E20) and changes the digit string.
-                    format!("{:.0}", number)
+                    format!("{number:.0}")
                 }
                 Value::Blank => String::new(),
                 Value::Text(text) => text.clone(),
