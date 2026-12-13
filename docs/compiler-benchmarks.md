@@ -46,9 +46,9 @@ and `inventory_refresh_required` remains true. The map records generic parse
 probes separately from valid argument domains, executable semantics, shared
 expected fixtures, preservation and generated-source translation.
 
-The 197 implemented names in each language are declared implementation-profile
+The 200 implemented names in each language are declared implementation-profile
 statuses in the existing function catalog, cross-checked against Rust's explicit
-197-name runtime registry. All 197 have associated cases in the shared
+200-name runtime registry. All 200 have associated cases in the shared
 fixture file. The available project suite executes those fixtures, but association
 or registry membership is not a complete argument-domain proof and is not a
 count of independently Excel-observed functions. Numeric source profile 1 has no

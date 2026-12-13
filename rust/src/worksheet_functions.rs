@@ -731,7 +731,8 @@ fn replace_text(old: &str, start: f64, count: f64, new: &str) -> Result<Value, F
     bounded_text(output)
 }
 
-/// CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR and CODE.
+/// CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR
+/// and UNICODE.
 #[inline(never)]
 pub(super) fn text_call(
     name: &str,
@@ -783,6 +784,30 @@ pub(super) fn text_call(
             }
             Ok(Value::Text(char::from(code as u8).to_string()))
         }
+        "UNICHAR" => {
+            let code = to_number(&values[0])?.trunc();
+            if !(1.0..=1_114_111.0).contains(&code) {
+                return Err(FormulaError::Value);
+            }
+            let point = code as u32;
+            if (0xD800..=0xDFFF).contains(&point) {
+                return Err(FormulaError::NA);
+            }
+            char::from_u32(point)
+                .map(|character| Value::Text(character.to_string()))
+                .ok_or(FormulaError::Value)
+        }
+        "CLEAN" => {
+            let cleaned: String = to_text(&values[0])?
+                .chars()
+                .filter(|character| (*character as u32) >= 32)
+                .collect();
+            bounded_text(cleaned)
+        }
+        "UNICODE" => match to_text(&values[0])?.chars().next() {
+            Some(first) => Ok(Value::Number(f64::from(u32::from(first)))),
+            None => Err(FormulaError::Value),
+        },
         _ => match to_text(&values[0])?.chars().next() {
             Some(first) if first.is_ascii() && first != '\0' => {
                 Ok(Value::Number(f64::from(u32::from(first))))

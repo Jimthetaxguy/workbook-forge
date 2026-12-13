@@ -5093,8 +5093,14 @@ _TEXT_FUNCTION_ARITY = {
     "REPLACE": (4, 4),
     "VALUE": (1, 1),
     "CHAR": (1, 1),
+    "CLEAN": (1, 1),
     "CODE": (1, 1),
+    "UNICHAR": (1, 1),
+    "UNICODE": (1, 1),
 }
+_UNICODE_CODE_POINT_MAX = 0x10FFFF
+_UNICODE_SURROGATE_START = 0xD800
+_UNICODE_SURROGATE_END = 0xDFFF
 
 
 def _bounded_text(text: str, name: str) -> str | ErrorValue:
@@ -5181,7 +5187,7 @@ def _text_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR and CODE."""
+    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR and UNICODE."""
     low, high = _TEXT_FUNCTION_ARITY[name]
     arity_error = _arity_range(name, low, high, len(children))
     if arity_error is not None:
@@ -5191,10 +5197,10 @@ def _text_call(
         return values
     if name == "VALUE":
         return _value_of(values[0])
-    if name in {"CHAR", "REPT", "REPLACE"}:
+    if name in {"CHAR", "UNICHAR", "REPT", "REPLACE"}:
         # Text first, then numbers, in argument order.
         converted: list[object] = []
-        numeric = {"CHAR": {0}, "REPT": {1}, "REPLACE": {1, 2}}[name]
+        numeric = {"CHAR": {0}, "UNICHAR": {0}, "REPT": {1}, "REPLACE": {1, 2}}[name]
         for index, value in enumerate(values):
             item = _binary64(value) if index in numeric else _text(value)
             if isinstance(item, ErrorValue):
@@ -5205,6 +5211,13 @@ def _text_call(
             # Codes 128 to 255 depend on the computer's character set.
             if not 1 <= code <= 127:  # type: ignore[operator]
                 return ErrorValue("#VALUE!", "CHAR supports codes 1 through 127")
+            return chr(code)  # type: ignore[arg-type]
+        if name == "UNICHAR":
+            code = converted[0]
+            if not 1 <= code <= _UNICODE_CODE_POINT_MAX:  # type: ignore[operator]
+                return ErrorValue("#VALUE!", "UNICHAR number is out of range")
+            if _UNICODE_SURROGATE_START <= code <= _UNICODE_SURROGATE_END:  # type: ignore[operator]
+                return ErrorValue("#N/A", "UNICHAR does not encode a surrogate")
             return chr(code)  # type: ignore[arg-type]
         if name == "REPT":
             text, times = converted
@@ -5230,7 +5243,15 @@ def _text_call(
         return texts[0] == texts[1]
     if name == "PROPER":
         return _bounded_text(_proper_case(texts[0]), "PROPER")
+    if name == "CLEAN":
+        # Microsoft: the first 32 nonprinting ASCII characters (0 through 31).
+        cleaned = "".join(character for character in texts[0] if ord(character) >= 32)
+        return _bounded_text(cleaned, "CLEAN")
     first = texts[0][:1]
+    if name == "UNICODE":
+        if not first:
+            return ErrorValue("#VALUE!", "UNICODE requires a first character")
+        return float(ord(first))
     if not first or not first.isascii() or first == "\0":
         return ErrorValue("#VALUE!", "CODE supports ASCII first characters only")
     return float(ord(first))

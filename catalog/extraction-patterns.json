@@ -618,8 +618,8 @@
       "name": "CLEAN",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CODE": {
       "name": "CODE",
@@ -3544,15 +3544,15 @@
       "name": "UNICHAR",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "UNICODE": {
       "name": "UNICODE",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "UNIQUE": {
       "name": "UNIQUE",

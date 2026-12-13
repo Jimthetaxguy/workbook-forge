@@ -262,6 +262,12 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-clean",
+      "url": "https://support.microsoft.com/en-us/excel/functions/clean-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-13"
+    },
+    {
       "id": "ms-code",
       "url": "https://support.microsoft.com/en-us/excel/functions/code-function",
       "kind": "function-semantics",
@@ -1228,6 +1234,18 @@
       "retrieved": "2026-12-11"
     },
     {
+      "id": "ms-unichar",
+      "url": "https://support.microsoft.com/en-us/excel/functions/unichar-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-13"
+    },
+    {
+      "id": "ms-unicode",
+      "url": "https://support.microsoft.com/en-us/excel/functions/unicode-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-13"
+    },
+    {
       "id": "ms-unique",
       "url": "https://support.microsoft.com/en-us/excel/functions/unique-function",
       "kind": "function-behavior",
@@ -1917,6 +1935,22 @@
       "arity": {
         "min": 2,
         "max": 255
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "CLEAN",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -4405,6 +4439,38 @@
         "max": 1
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "UNICHAR",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "UNICODE",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
+      },
+      "availability": "2013",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -8219,6 +8285,56 @@
         "ms-trunc"
       ]
     },
+    "UNICHAR": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the Unicode character for a numeric code point.",
+        "documented_behavior": "Microsoft documents UNICHAR(number) as the Unicode character referenced by that number. UNICHAR(66) is B, UNICHAR(32) is a space, and UNICHAR(0) is #VALUE!. Partial surrogates and invalid data types return #N/A; numbers outside the allowable range return #VALUE!.",
+        "code_profile": "The number is truncated toward zero. Code points 1 through 1,114,111 that are not UTF-16 surrogates (U+D800 through U+DFFF) return that Unicode scalar as text, including values above 127 that CHAR refuses. Surrogates return #N/A, as Microsoft's partial-surrogate sentence. 0, a negative number, and a number above 1,114,111 return #VALUE!. Workbook Forge text is Unicode scalars, so a result is one scalar, not a UTF-16 surrogate pair as a two-character string.",
+        "text_profile": "Number arguments use the shared scalar numeric coercer: blank values, logical values, empty text, and ASCII numeric text convert to numbers and other text returns #VALUE!. This is an unverified Workbook Forge profile.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-unichar",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "UNICODE": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns the Unicode code point of the first character of a text.",
+        "documented_behavior": "Microsoft documents UNICODE(text) as the number corresponding to the first character. UNICODE(\" \") is 32 and UNICODE(\"B\") is 66. Partial surrogates or invalid data types return #VALUE!.",
+        "code_profile": "The first Unicode scalar's code point is returned as a number, including values above 127 that CODE refuses. Empty text has no first character and returns #VALUE!; Microsoft does not document that case. Workbook Forge text cannot hold an unpaired UTF-16 surrogate, so Microsoft's partial-surrogate #VALUE! case cannot be entered as a Python or Rust string.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-unicode",
+        "ms-ooxml-formula-evaluation"
+      ]
+    },
     "UNIQUE": {
       "arguments": [
         {
@@ -9970,6 +10086,33 @@
       "source_refs": [
         "ms-code",
         "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "CLEAN": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Removes nonprintable ASCII characters from text.",
+        "documented_behavior": "Microsoft documents CLEAN(text) as removing the first 32 nonprinting characters in 7-bit ASCII (values 0 through 31). The printed example CLEAN of CHAR(9)&\"Monthly report\"&CHAR(10) is Monthly report. Microsoft also lists Unicode values 127, 129, 141, 143, 144 and 157 as additional nonprinting characters that CLEAN does not remove by itself.",
+        "code_profile": "Every Unicode scalar value below 32 is dropped; every other scalar, including 127 and the named C1 controls, is kept. Workbook Forge has no unpaired UTF-16 surrogates in its text type. This follows Microsoft's 0-through-31 sentence and has not been spot-checked in Excel.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-clean",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-worksheet-limits"
       ]
     },
     "CHOOSE": {

@@ -476,7 +476,8 @@ def test_remaining_implemented_functions_have_semantic_specs_with_profiles():
 def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "CONCATENATE": (1, 255), "EXACT": (2, 2), "PROPER": (1, 1), "REPT": (2, 2),
-        "REPLACE": (4, 4), "VALUE": (1, 1), "CHAR": (1, 1), "CODE": (1, 1),
+        "REPLACE": (4, 4), "VALUE": (1, 1), "CHAR": (1, 1), "CLEAN": (1, 1),
+        "CODE": (1, 1), "UNICHAR": (1, 1), "UNICODE": (1, 1),
         "CHOOSE": (2, 255), "HLOOKUP": (3, 4), "ROWS": (1, 1), "COLUMNS": (1, 1),
         "AREAS": (1, 1), "OFFSET": (3, 5),
     }
@@ -498,6 +499,13 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
         semantics = lookup_function(name)["semantic_spec"]["semantics"]
         assert "refuses" in semantics["code_profile"]
         assert "Excel returns a" in semantics["code_profile"]
+    clean = lookup_function("CLEAN")["semantic_spec"]["semantics"]
+    assert "0 through 31" in clean["documented_behavior"]
+    assert "127" in clean["code_profile"]
+    unichar = lookup_function("UNICHAR")["semantic_spec"]["semantics"]
+    assert "Surrogates return #N/A" in unichar["code_profile"]
+    unicode_spec = lookup_function("UNICODE")["semantic_spec"]["semantics"]
+    assert "Empty text" in unicode_spec["code_profile"]
     value = lookup_function("VALUE")["semantic_spec"]["semantics"]
     assert "regional settings" in value["number_text_profile"]
     assert "refused with #VALUE! rather than guessed" in value["number_text_profile"]

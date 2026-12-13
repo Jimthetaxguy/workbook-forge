@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 197 implemented / 324 catalog-only of
-521 inventory functions; 3,039 shared fixture cases; 197 semantic specs; every
+**Scope snapshot (from the appendix).** 200 implemented / 321 catalog-only of
+521 inventory functions; 3,060 shared fixture cases; 200 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -138,7 +138,7 @@ trigonometry) from the appendix:
 | Type / info | `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` |
 
 Catalog-only by category (appendix): Statistical 87, Engineering 49,
-Compatibility 37, Math 32, Financial 28, Text 27, Lookup 20, Information 8,
+Compatibility 37, Math 32, Financial 28, Text 24, Lookup 20, Information 8,
 Database 12, Logical 8, Cube 7, …
 
 ### Ranked implementation batches
@@ -147,7 +147,7 @@ Database 12, Logical 8, Cube 7, …
 | ---: | --- | --- | --- | --- |
 | 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | One dual-engine PR + Microsoft-example fixtures + semantic specs. |
 | 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks. `ROW`/`COLUMN`/`ADDRESS` landed in #213; `AREAS` and `OFFSET` shipped 2026-12-13. | `M` | Closed for this slice. Remaining lookup/reference catalog-only names are a later batch. |
-| 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Start with `CLEAN`/`UNICHAR`/`UNICODE`/`T`; isolate `TEXT` formats in a follow-up. |
+| 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | `T` already shipped with TYPE. `CLEAN`/`UNICHAR`/`UNICODE` shipped 2026-12-13. Isolate `TEXT`/`FIXED`/`NUMBERVALUE` in a follow-up. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK` (if inventoried), `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | One shaping primitive per PR; shared shape fixtures; still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Two PRs (hyperbolic, then reciprocal); reuse circular-trig evidence pattern. |
