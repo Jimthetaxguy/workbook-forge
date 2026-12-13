@@ -290,7 +290,8 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
         "SQRT": (1, 1), "POWER": (2, 2), "EXP": (1, 1), "LN": (1, 1), "LOG": (1, 2),
         "LOG10": (1, 1), "PI": (0, 0), "SIGN": (1, 1),
         "SIN": (1, 1), "COS": (1, 1), "TAN": (1, 1), "ASIN": (1, 1), "ACOS": (1, 1),
-        "ATAN": (1, 1), "ATAN2": (2, 2), "DEGREES": (1, 1), "RADIANS": (1, 1),
+        "ATAN": (1, 1), "SINH": (1, 1), "COSH": (1, 1), "TANH": (1, 1), "ASINH": (1, 1),
+        "ACOSH": (1, 1), "ATANH": (1, 1), "ATAN2": (2, 2), "DEGREES": (1, 1), "RADIANS": (1, 1),
         "CEILING": (2, 2), "FLOOR": (2, 2),
         "CEILING.MATH": (1, 3), "FLOOR.MATH": (1, 3), "MROUND": (2, 2), "TRUE": (0, 0),
         "FALSE": (0, 0), "XOR": (1, 254),
@@ -333,6 +334,12 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
         "ACOS": "ACOS(-0.5)=2.094395102",
         "ATAN": "ATAN(1)=0.785398163",
         "ATAN2": "ATAN2(1, 1)=0.785398163",
+        "SINH": "2.868*SINH(0.0342*1.03)=0.1010491",
+        "COSH": "COSH(4)=27.308233",
+        "TANH": "TANH(-2)=-0.964028",
+        "ASINH": "ASINH(-2.5)=-1.647231146",
+        "ACOSH": "ACOSH(1)=0",
+        "ATANH": "ATANH(0.76159416)=1.00000001",
         "DEGREES": "DEGREES(PI())=180",
         "RADIANS": "RADIANS(270)=4.712389",
     }
@@ -342,6 +349,12 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
         domain = lookup_function(name)["semantic_spec"]["semantics"]["domain_profile"]
         assert "must be from -1 to 1" in domain
         assert "does not name the error" in domain
+    acosh_domain = lookup_function("ACOSH")["semantic_spec"]["semantics"]["domain_profile"]
+    assert "greater than or equal to 1" in acosh_domain
+    assert "does not name the error" in acosh_domain
+    atanh_domain = lookup_function("ATANH")["semantic_spec"]["semantics"]["domain_profile"]
+    assert "excluding the endpoints" in atanh_domain
+    assert "does not name the error" in atanh_domain
     atan2 = lookup_function("ATAN2")["semantic_spec"]["semantics"]
     assert "#DIV/0!" in atan2["documented_behavior"]
     assert "x_num, then y_num" in atan2["argument_order"]

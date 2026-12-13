@@ -156,7 +156,8 @@ pub(super) fn scalar_math_call(
     let (min, max) = match name {
         "PI" | "TRUE" | "FALSE" => (0, 0),
         "SQRT" | "EXP" | "LN" | "LOG10" | "SIGN" | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS"
-        | "ATAN" | "DEGREES" | "RADIANS" => (1, 1),
+        | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH" | "ACOSH" | "ATANH" | "DEGREES"
+        | "RADIANS" => (1, 1),
         "LOG" => (1, 2),
         "CEILING.MATH" | "FLOOR.MATH" => (1, 3),
         _ => (2, 2),
@@ -202,9 +203,8 @@ pub(super) fn scalar_math_call(
                 number.ln() / base.ln()
             })
         }
-        "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "ATAN2" | "DEGREES" | "RADIANS" => {
-            trig_call(name, &numbers)
-        }
+        "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH"
+        | "ACOSH" | "ATANH" | "ATAN2" | "DEGREES" | "RADIANS" => trig_call(name, &numbers),
         "SIGN" => Ok(Value::Number(if numbers[0] > 0.0 {
             1.0
         } else if numbers[0] < 0.0 {
@@ -216,14 +216,22 @@ pub(super) fn scalar_math_call(
     }
 }
 
-/// Circular trigonometry and degree/radian conversion.
+/// Circular and hyperbolic trigonometry and degree/radian conversion.
 ///
-/// `ASIN` and `ACOS` reject an argument outside -1 to 1 with `#NUM!`. Microsoft
-/// states that domain and does not name the error. `ATAN2(0, 0)` is `#DIV/0!`,
-/// which Microsoft documents. `DEGREES` and `RADIANS` use the same pi as `PI()`.
-/// `ATAN2` takes Excel's order, x then y.
+/// `ASIN` and `ACOS` reject an argument outside -1 to 1 with `#NUM!`. `ACOSH`
+/// rejects a number below 1, and `ATANH` rejects a number outside the open
+/// interval (-1, 1). Microsoft states those domains and does not name the
+/// errors. `ATAN2(0, 0)` is `#DIV/0!`, which Microsoft documents. `DEGREES`
+/// and `RADIANS` use the same pi as `PI()`. `ATAN2` takes Excel's order, x
+/// then y.
 fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
     if matches!(name, "ASIN" | "ACOS") && !(-1.0..=1.0).contains(&numbers[0]) {
+        return Err(FormulaError::Num);
+    }
+    if name == "ACOSH" && numbers[0] < 1.0 {
+        return Err(FormulaError::Num);
+    }
+    if name == "ATANH" && !(numbers[0] > -1.0 && numbers[0] < 1.0) {
         return Err(FormulaError::Num);
     }
     if name == "ATAN2" && numbers[0] == 0.0 && numbers[1] == 0.0 {
@@ -236,6 +244,12 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
         "ASIN" => numbers[0].asin(),
         "ACOS" => numbers[0].acos(),
         "ATAN" => numbers[0].atan(),
+        "SINH" => numbers[0].sinh(),
+        "COSH" => numbers[0].cosh(),
+        "TANH" => numbers[0].tanh(),
+        "ASINH" => numbers[0].asinh(),
+        "ACOSH" => numbers[0].acosh(),
+        "ATANH" => numbers[0].atanh(),
         // Excel ATAN2(x_num, y_num); f64::atan2 takes y, then x.
         // A signed zero is the same coordinate as zero. Leaving the sign on
         // would make atan2 return -pi, which Microsoft's range excludes.
@@ -248,7 +262,7 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
         // when the converted value still fits in binary64.
         "DEGREES" => numbers[0] * (180.0 / std::f64::consts::PI),
         "RADIANS" => numbers[0] * (std::f64::consts::PI / 180.0),
-        _ => unreachable!("trig_call name is one of the nine circular functions"),
+        _ => unreachable!("trig_call name is a circular or hyperbolic function"),
     };
     finite_number(result)
 }

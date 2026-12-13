@@ -177,8 +177,8 @@
       "name": "ACOSH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ACOT": {
       "name": "ACOT",
@@ -268,8 +268,8 @@
       "name": "ASINH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ATAN": {
       "name": "ATAN",
@@ -289,8 +289,8 @@
       "name": "ATANH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "AVEDEV": {
       "name": "AVEDEV",
@@ -723,8 +723,8 @@
       "name": "COSH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COT": {
       "name": "COT",
@@ -3082,8 +3082,8 @@
       "name": "SINH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SKEW": {
       "name": "SKEW",
@@ -3362,8 +3362,8 @@
       "name": "TANH",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TBILLEQ": {
       "name": "TBILLEQ",

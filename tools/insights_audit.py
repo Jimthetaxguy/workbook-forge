@@ -29,9 +29,8 @@ INVENTORY = ROOT / "catalog" / "function_inventory.json"
 FIXTURES = ROOT / "fixtures" / "formula-cases.jsonl"
 APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 
-# Families deliberately left catalog-only after circular trigonometry landed.
+# Families deliberately left catalog-only after hyperbolic trigonometry landed.
 SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
-    "hyperbolic": ("SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH"),
     "reciprocal_trig": ("COT", "CSC", "SEC", "ACOT", "COTH", "CSCH", "SECH", "ACOTH"),
 }
 
