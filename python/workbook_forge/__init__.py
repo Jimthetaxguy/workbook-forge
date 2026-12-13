@@ -4358,6 +4358,165 @@ def _n_value(value: object) -> int | float:
     return 0
 
 
+_BIT_MAX = (1 << 48) - 1
+_BASE_NUM_MAX = 1 << 53
+_SHIFT_ABS_MAX = 53
+_BASE_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _coerce_finite_number(value: object) -> float | ErrorValue:
+    """A finite scalar number, or the usual coercion error."""
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        numeric = float(number)
+    except (OverflowError, TypeError, ValueError):
+        return ErrorValue("#NUM!", "number is outside the supported numeric range")
+    if not math.isfinite(numeric):
+        return ErrorValue("#NUM!", "number must be finite")
+    return numeric
+
+
+def _bit_integer(
+    value: object, *, allow_negative: bool = False, truncate: bool = False
+) -> int | ErrorValue:
+    """A whole number for a bitwise or base argument.
+
+    Non-numeric values are ``#VALUE!``. Without ``truncate``, a non-integer is
+    ``#NUM!`` (bitwise). With ``truncate``, Microsoft's BASE rule applies.
+    """
+    numeric = _coerce_finite_number(value)
+    if isinstance(numeric, ErrorValue):
+        return numeric
+    if truncate:
+        whole = int(math.trunc(numeric))
+    else:
+        if numeric != math.floor(numeric):
+            return ErrorValue("#NUM!", "argument must be a whole number")
+        whole = int(numeric)
+    if not allow_negative and whole < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
+    return whole
+
+
+def _bit_operand(value: object) -> int | ErrorValue:
+    """A bitwise number: whole, >= 0, and at most (2^48)-1."""
+    whole = _bit_integer(value)
+    if isinstance(whole, ErrorValue):
+        return whole
+    if whole > _BIT_MAX:
+        return ErrorValue("#NUM!", "argument exceeds (2^48)-1")
+    return whole
+
+
+def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
+    """Bitwise operators and BASE/DECIMAL conversions from Microsoft's pages."""
+    if name in {"BITAND", "BITOR", "BITXOR"}:
+        left = _bit_operand(args[0])
+        if isinstance(left, ErrorValue):
+            return left
+        right = _bit_operand(args[1])
+        if isinstance(right, ErrorValue):
+            return right
+        if name == "BITAND":
+            return left & right
+        if name == "BITOR":
+            return left | right
+        return left ^ right
+    if name in {"BITLSHIFT", "BITRSHIFT"}:
+        number = _bit_operand(args[0])
+        if isinstance(number, ErrorValue):
+            return number
+        shift = _bit_integer(args[1], allow_negative=True)
+        if isinstance(shift, ErrorValue):
+            return shift
+        if abs(shift) > _SHIFT_ABS_MAX:
+            return ErrorValue("#NUM!", "shift_amount absolute value exceeds 53")
+        # A negative shift amount reverses direction (Microsoft BITLSHIFT/BITRSHIFT).
+        if name == "BITRSHIFT":
+            shift = -shift
+        if shift >= 0:
+            if shift and number > (_BIT_MAX >> shift):
+                return ErrorValue("#NUM!", "shifted result exceeds (2^48)-1")
+            return number << shift
+        return number >> (-shift)
+    if name == "BASE":
+        number = _bit_integer(args[0], truncate=True)
+        if isinstance(number, ErrorValue):
+            return number
+        if number >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "BASE number must be less than 2^53")
+        radix = _bit_integer(args[1], truncate=True)
+        if isinstance(radix, ErrorValue):
+            return radix
+        if radix < 2 or radix > 36:
+            return ErrorValue("#NUM!", "BASE radix must be from 2 to 36")
+        min_length = 0
+        if len(args) == 3:
+            min_length = _bit_integer(args[2], truncate=True)
+            if isinstance(min_length, ErrorValue):
+                return min_length
+            if min_length > 255:
+                return ErrorValue("#NUM!", "BASE min_length must be from 0 to 255")
+        if number == 0:
+            digits = "0"
+        else:
+            chars: list[str] = []
+            value = number
+            while value:
+                value, rem = divmod(value, radix)
+                chars.append(_BASE_DIGITS[rem])
+            digits = "".join(reversed(chars))
+        if len(digits) < min_length:
+            digits = ("0" * (min_length - len(digits))) + digits
+        return digits
+    # DECIMAL
+    text_arg, radix_arg = args[0], args[1]
+    if isinstance(text_arg, (_Range, ArrayValue)) or isinstance(radix_arg, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    if isinstance(radix_arg, ErrorValue):
+        return radix_arg
+    if isinstance(text_arg, bool):
+        text = "TRUE" if text_arg else "FALSE"
+    elif isinstance(text_arg, (int, float)):
+        if isinstance(text_arg, float) and not math.isfinite(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL text is outside the supported range")
+        if isinstance(text_arg, float) and text_arg != math.floor(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL numeric text must be a whole number")
+        text = str(int(text_arg))
+    elif text_arg is None:
+        text = ""
+    elif isinstance(text_arg, str):
+        text = text_arg
+    else:
+        return ErrorValue("#VALUE!", "DECIMAL text must be text or a number")
+    if len(text) > 255:
+        return ErrorValue("#VALUE!", "DECIMAL text exceeds 255 characters")
+    radix = _bit_integer(radix_arg, truncate=True)
+    if isinstance(radix, ErrorValue):
+        return radix
+    if radix < 2 or radix > 36:
+        return ErrorValue("#NUM!", "DECIMAL radix must be from 2 to 36")
+    if text == "":
+        return ErrorValue("#NUM!", "DECIMAL text is empty")
+    total = 0
+    digits = _BASE_DIGITS[:radix]
+    for char in text:
+        upper = char.upper()
+        index = digits.find(upper)
+        if index < 0:
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        total = total * radix + index
+        if total >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "DECIMAL result must be less than 2^53")
+    return total
+
+
 def _trig_call(name: str, numbers: list[float]) -> object:
     """Circular trigonometry and degree/radian conversion.
 
@@ -5560,6 +5719,13 @@ def _function(
     args = tuple(_dereference(arg) for arg in args)
     fixed = {
         "ABS": (1, 1),
+        "BASE": (2, 3),
+        "BITAND": (2, 2),
+        "BITLSHIFT": (2, 2),
+        "BITOR": (2, 2),
+        "BITRSHIFT": (2, 2),
+        "BITXOR": (2, 2),
+        "DECIMAL": (2, 2),
         "EVEN": (1, 1),
         "ODD": (1, 1),
         "ISEVEN": (1, 1),
@@ -5959,6 +6125,8 @@ def _function(
     if name == "ABS":
         value = _number(args[0])
         return value if isinstance(value, ErrorValue) else abs(value)
+    if name in {"BITAND", "BITOR", "BITXOR", "BITLSHIFT", "BITRSHIFT", "BASE", "DECIMAL"}:
+        return _bit_base_call(name, args)
     if name in _INTEGER_FORMULA_FUNCTIONS:
         return _integer_formula_call(name, args)
     if name in {"EVEN", "ODD"}:
