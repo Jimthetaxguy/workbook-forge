@@ -1,8 +1,8 @@
 //! Fresh workbook package generation (authored export, not preservation).
 use super::{
-    CT, MAIN, MAX_PACKAGE, MAX_XML, PKG, REL, Result, WB_TYPE, WS_TYPE, address, cell_xml,
-    checked_report, coordinate, encode_checked, err, formula_cache, publish, validation, xml_escape,
-    Package,
+    CT, MAIN, MAX_PACKAGE, MAX_XML, PKG, Package, REL, Result, WB_TYPE, WS_TYPE, address, cell_xml,
+    checked_report, coordinate, encode_checked, err, formula_cache, publish, validation,
+    xml_escape,
 };
 use crate::toolkit::{self, CalculationReport, Style, WorkbookModel};
 use std::collections::BTreeMap;

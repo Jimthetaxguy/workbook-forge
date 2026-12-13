@@ -1,7 +1,8 @@
 //! Preservation-aware surgical patch export against an imported baseline.
 use super::{
-    CT, MAIN, MAX_XML, PKG, REL, Result, address, attr, boolean, bounds, cell_xml, checked_report,
-    coordinate, err, formula_cache, integer, rel_part, resolve, validation, xml_escape, Package,
+    CT, MAIN, MAX_XML, PKG, Package, REL, Result, address, attr, boolean, bounds, cell_xml,
+    checked_report, coordinate, err, formula_cache, integer, rel_part, resolve, validation,
+    xml_escape,
 };
 use crate::toolkit::{CalculationReport, Cell, CellValue, WorkbookModel};
 use crate::xml_patterns::{Node, Xml};

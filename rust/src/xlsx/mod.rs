@@ -18,10 +18,10 @@ mod bytes;
 mod generate;
 mod preserve;
 pub use bytes::link_new;
-pub use generate::{export_xlsx, export_xlsx_bytes};
 use bytes::{Package, encode_checked, publish};
 #[cfg(test)]
 use generate::fresh;
+pub use generate::{export_xlsx, export_xlsx_bytes};
 use preserve::patch;
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -317,7 +317,6 @@ fn relationships(bytes: &[u8]) -> Result<BTreeMap<String, (String, String, bool)
     }
     Ok(result)
 }
-
 
 fn number(text: &str) -> Result<f64> {
     let value: f64 = text.parse().map_err(|_| err("invalid numeric value"))?;
