@@ -206,6 +206,104 @@ test('the committed bound-form renders observations and does not invent missing 
   assert.equal(list.children[0].children[0].children[0], 'Inputs');
   const firstInput = list.children[0].children[1].children[0];
   assert.equal(firstInput.children[0].children[0], 'fixed_cost');
+  assert.equal(firstInput.children[1].textContent, 'Cell Assumptions!B3');
+  assert.equal(firstInput.children[2].textContent, 'Value missing');
+  const priceItem = list.children[0].children[1].children.find(
+    (item) => item.children[0].children[0] === 'unit_price',
+  );
+  assert.equal(priceItem.children[1].textContent, 'Cell Assumptions!B1');
+  assert.equal(priceItem.children[2].textContent, 'Value 20');
+});
+
+test('empty observations do not treat Object.prototype names as observed', () => {
+  const document = {
+    manifest_version: 1,
+    id: 'proto-bound-form',
+    kind: 'bound-form',
+    title: 'proto',
+    slots: {
+      inputs: {
+        constructor: { value_type: 'workbook_binding' },
+        toString: { value_type: 'workbook_binding' },
+        valueOf: { value_type: 'workbook_binding' },
+      },
+      outputs: {},
+    },
+    bindings: {
+      constructor: { source: { kind: 'workbook.bindings.input', name: 'constructor' } },
+      toString: { source: { kind: 'workbook.bindings.input', name: 'toString' } },
+      valueOf: { source: { kind: 'workbook.bindings.input', name: 'valueOf' } },
+    },
+  };
+  const context = {
+    workbook: {
+      bindings: {
+        inputs: {
+          constructor: { sheet: 'S', address: 'A1' },
+          toString: { sheet: 'S', address: 'A2' },
+          valueOf: { sheet: 'S', address: 'A3' },
+        },
+        outputs: {},
+      },
+    },
+    observations: { inputs: {}, outputs: {} },
+  };
+  const rendered = renderModule(document, context);
+  assert.deepEqual(
+    rendered.model.inputs.map((field) => [field.name, field.status]),
+    [
+      ['constructor', 'missing'],
+      ['toString', 'missing'],
+      ['valueOf', 'missing'],
+    ],
+  );
+});
+
+test('bound-form field order is sorted even when the manifest keys are not', () => {
+  const document = {
+    manifest_version: 1,
+    id: 'unsorted-bound-form',
+    kind: 'bound-form',
+    title: 'unsorted',
+    slots: {
+      inputs: {
+        zebra: { value_type: 'workbook_binding' },
+        alpha: { value_type: 'workbook_binding' },
+      },
+      outputs: {
+        omega: { value_type: 'workbook_binding' },
+        beta: { value_type: 'workbook_binding' },
+      },
+    },
+    bindings: {
+      zebra: { source: { kind: 'workbook.bindings.input', name: 'zebra' } },
+      alpha: { source: { kind: 'workbook.bindings.input', name: 'alpha' } },
+      omega: { source: { kind: 'workbook.bindings.output', name: 'omega' } },
+      beta: { source: { kind: 'workbook.bindings.output', name: 'beta' } },
+    },
+  };
+  const rendered = renderModule(document, {
+    workbook: {
+      bindings: {
+        inputs: {
+          zebra: { sheet: 'S', address: 'A1' },
+          alpha: { sheet: 'S', address: 'A2' },
+        },
+        outputs: {
+          omega: { sheet: 'S', address: 'B1' },
+          beta: { sheet: 'S', address: 'B2' },
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    rendered.model.inputs.map((field) => field.name),
+    ['alpha', 'zebra'],
+  );
+  assert.deepEqual(
+    rendered.model.outputs.map((field) => field.name),
+    ['beta', 'omega'],
+  );
 });
 
 test('missing workbook context is missing_context, not an invented form', () => {

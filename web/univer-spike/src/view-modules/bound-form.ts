@@ -73,11 +73,24 @@ function requireTarget(
   name: string,
   role: 'input' | 'output',
 ): WorkbookBindingTarget {
+  if (!Object.hasOwn(map, name)) {
+    refuse('unknown_binding', `bindings.${name}`, `workbook has no ${role} binding ${name}`);
+  }
   const target = map[name];
   if (!target || typeof target.sheet !== 'string' || typeof target.address !== 'string') {
     refuse('unknown_binding', `bindings.${name}`, `workbook has no ${role} binding ${name}`);
   }
   return target;
+}
+
+function ownObservation(
+  map: Record<string, { value?: unknown; result?: unknown; origin?: string | null }> | undefined,
+  name: string,
+): { value?: unknown; result?: unknown; origin?: string | null } | undefined {
+  // Prefer Object.hasOwn so inherited Object.prototype members
+  // (constructor, toString, valueOf) are never treated as session values.
+  if (!map || !Object.hasOwn(map, name)) return undefined;
+  return map[name];
 }
 
 function fieldFromObservation(
@@ -94,7 +107,7 @@ function fieldFromObservation(
     status: observation ? 'observed' : 'missing',
   };
   if (observation) {
-    if ('origin' in observation) field.origin = observation.origin ?? null;
+    if (Object.hasOwn(observation, 'origin')) field.origin = observation.origin ?? null;
     field.value = role === 'output' ? observation.result : observation.value;
   }
   return field;
@@ -109,14 +122,14 @@ export function buildBoundFormModel(manifest: ModuleManifest, context: ViewConte
   const workbook: WorkbookBindings = declared;
   const observations = context.observations ?? {};
   const inputs: BoundFormField[] = [];
-  for (const name of Object.keys(manifest.slots.inputs)) {
+  for (const name of Object.keys(manifest.slots.inputs).sort()) {
     const target = requireTarget(workbook.inputs, name, 'input');
-    inputs.push(fieldFromObservation(name, 'input', target, observations.inputs?.[name]));
+    inputs.push(fieldFromObservation(name, 'input', target, ownObservation(observations.inputs, name)));
   }
   const outputs: BoundFormField[] = [];
-  for (const name of Object.keys(manifest.slots.outputs)) {
+  for (const name of Object.keys(manifest.slots.outputs).sort()) {
     const target = requireTarget(workbook.outputs, name, 'output');
-    outputs.push(fieldFromObservation(name, 'output', target, observations.outputs?.[name]));
+    outputs.push(fieldFromObservation(name, 'output', target, ownObservation(observations.outputs, name)));
   }
   return { title: manifest.title, note: BOUND_FORM_NOTE, inputs, outputs };
 }
@@ -152,8 +165,10 @@ export function mountBoundForm(
       items.append(
         el('li', {}, [
           el('code', {}, [field.name]),
-          el('p', { textContent: `${field.sheet}!${field.address}` }),
-          el('p', { textContent: valueText }),
+          el('p', { textContent: `Cell ${field.sheet}!${field.address}` }),
+          el('p', {
+            textContent: field.status === 'observed' ? `Value ${valueText}` : 'Value missing',
+          }),
         ]),
       );
     }
