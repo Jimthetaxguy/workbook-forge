@@ -39,7 +39,10 @@ web/univer-spike/   Univer adapter and demo, using only the command API
                     side panel, status bar, notices)
   src/function-notes.ts                     argument lists and one-line
                     descriptions for the Functions panel and suggestions
-  tests/acceptance.spec.ts                  Playwright acceptance suite
+  tests/edit-export.spec.ts                 Playwright: edit / export / open
+  tests/fill-clipboard.spec.ts              Playwright: clear / paste / fill
+  tests/touch.spec.ts                       Playwright: touch / phone / narrow
+  tests/acceptance-helpers.ts               Shared Playwright helpers
   FLOWS.md                                  the user flows the suite covers
 fixtures/univer-spike-chain.xlsx            A1 = 10 and five dependent formulas
 fixtures/realtime-chain.xlsx                event-log fixture: as above, but B1 = 0 literal
@@ -1088,7 +1091,7 @@ placeholder cells, and the UI has no special path for it.
 
 ## Acceptance results
 
-`web/univer-spike/tests/acceptance.spec.ts`, headless Chromium (Playwright
+`web/univer-spike/tests/{edit-export,fill-clipboard,touch}.spec.ts`, headless Chromium (Playwright
 1.64.1 driving system Chromium 156), production build served statically:
 **15 passed** on 2026-10-27. That figure is the snapshot from that day's run.
 The suite in this file now defines 51 tests. The six added with the product

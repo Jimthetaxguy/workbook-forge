@@ -104,21 +104,21 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 3707 | `web/univer-spike/tests/acceptance.spec.ts` |
+| 1925 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
+| 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
 | 661 | `web/univer-spike/src/main.ts` |
 | 637 | `web/forge-engine/pkg/workbook_forge.js` |
 | 626 | `web/univer-spike/src/touch.ts` |
+| 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
+| 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 279 | `web/univer-spike/src/function-notes.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
 | 193 | `web/forge-engine/pkg/workbook_forge.d.ts` |
 | 159 | `web/univer-spike/src/general-number.ts` |
-| 149 | `web/forge-engine/src/worker-host.ts` |
-| 137 | `web/univer-spike/src/univer-host.ts` |
-| 120 | `web/univer-spike/src/general-display.ts` |
 
 ### tools
 
