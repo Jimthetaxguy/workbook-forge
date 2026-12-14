@@ -139,11 +139,13 @@ For memory rows, the numeric “median” field is **MiB** of peak RSS (`unit: M
 
 ## Read-path note (Wave 2)
 
-On one Linux cloud host after the import optimizations, the seeded 100K grid
-reported about **2.2 s** Forge Python import (was ~3.1 s on the same host
-before the change), ~0.86 s Forge Rust import, and ~277 MiB Forge peak RSS for
-import+edit+export. Use `compare` against a baseline `results.json` from the
-same machine; cloud VM numbers are not comparable to M5.
+On one Linux cloud host after the import optimizations (rebased through PR
+#250 phase instrumentation), the seeded 100K grid reported about **2.0–2.2 s**
+Forge Python import (was ~2.7–3.1 s on the same host before the change), Rust
+import within noise, and ~277 MiB Forge peak RSS for import+edit+export. The
+`phases` suite still splits `import.cells` / `import.formulas` when profiling
+is on. Use `compare` against a baseline `results.json` from the same machine;
+cloud VM numbers are not comparable to M5.
 
 ## Smoke test
 
