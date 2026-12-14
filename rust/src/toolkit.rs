@@ -4390,4 +4390,184 @@ mod tests {
             (0, 1)
         );
     }
+
+    /// Deterministic generator so failures replay; no extra dev-dependency.
+    struct Lcg(u64);
+    impl Lcg {
+        fn below(&mut self, n: usize) -> usize {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((self.0 >> 33) as usize) % n
+        }
+    }
+    fn random_edit(rng: &mut Lcg) -> Edit {
+        let cell =
+            |rng: &mut Lcg| format!("{}{}", ["A", "B", "C", "D"][rng.below(4)], 1 + rng.below(6));
+        let (sheet, address) = if rng.below(5) == 0 {
+            ("Other", cell(rng))
+        } else {
+            ("Data", cell(rng))
+        };
+        let (x, y) = (cell(rng), cell(rng));
+        let formula = match rng.below(9) {
+            0 => format!("={x}+1"),
+            1 => format!("=SUM({x}:{y})"),
+            2 => format!("={x}*{y}"),
+            3 => format!("=other!{x}+{y}"),
+            4 => format!("=Data!{x}-1"),
+            5 => "=1/0".to_string(),
+            6 => format!("=NOPE({x})"),
+            7 => format!("=Missing!{x}"),
+            _ => format!("=IF({x}>2,{y},0)"),
+        };
+        match rng.below(3) {
+            0 => Edit::value(sheet, address, CellValue::Number(rng.below(10) as f64)),
+            _ => Edit::formula(sheet, address, formula),
+        }
+    }
+    fn assert_matches_full_rebuild(session: &Session) {
+        let state = session.state();
+        let graph = state.graph.as_ref().expect("session keeps its graph");
+        assert_eq!(
+            **graph,
+            Graph::build(&state.model, state.names.as_deref()).unwrap()
+        );
+    }
+    #[test]
+    fn persistent_graph_and_incremental_reports_match_full_rebuilds() {
+        let (mut accepted, mut cycles) = (0, 0);
+        for seed in 0..40u64 {
+            let mut rng = Lcg(seed);
+            let mut workbook = model(
+                &[("A1", number(1.0)), ("B1", Cell::formula("=A1+1"))],
+                if seed % 2 == 0 {
+                    &[("main", "B1")]
+                } else {
+                    &[]
+                },
+            );
+            let mut other = Sheet::new("Other");
+            other.cells.insert("A1".into(), number(5.0));
+            workbook.sheets.push(other);
+            let session = Session::new(workbook).unwrap();
+            // Main caches the graph on the first pass, not at construction.
+            session.calculate(1);
+            for step in 0..60 {
+                let edits = (0..1 + rng.below(3))
+                    .map(|_| random_edit(&mut rng))
+                    .collect::<Vec<_>>();
+                // Batches that edit one cell twice are refused; skip them.
+                accepted += usize::from(session.apply(edits, None).is_ok());
+                assert_matches_full_rebuild(&session);
+                if rng.below(3) > 0 {
+                    let incremental = session.calculate(1 + rng.below(3));
+                    let full = calculate(&session.snapshot(), 1);
+                    assert_eq!(incremental.values, full.values, "seed {seed} step {step}");
+                    assert_eq!(incremental.outputs, full.outputs, "seed {seed} step {step}");
+                    assert_eq!(
+                        incremental.diagnostics, full.diagnostics,
+                        "seed {seed} step {step}"
+                    );
+                    cycles += usize::from(
+                        full.diagnostics
+                            .iter()
+                            .any(|d| d.code == "dependency_cycle"),
+                    );
+                }
+            }
+        }
+        // Guard against a generator that only produces rejected edits.
+        assert!(
+            accepted > 1500 && cycles > 50,
+            "{accepted} accepted, {cycles} cyclic"
+        );
+    }
+    #[test]
+    fn rewriting_a_formula_releases_unreferenced_placeholders() {
+        let session = Session::new(model(&[("A1", Cell::formula("=SUM(B1:B3)"))], &[])).unwrap();
+        session.calculate(1);
+        assert!(
+            session
+                .state()
+                .graph
+                .as_ref()
+                .unwrap()
+                .dependencies
+                .contains_key("Data!B3")
+        );
+        session
+            .apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(1.0))],
+                None,
+            )
+            .unwrap();
+        let state = session.state();
+        let graph = state.graph.as_ref().unwrap();
+        assert_eq!(graph.dependencies.keys().collect::<Vec<_>>(), ["Data!A1"]);
+        assert!(graph.dependents.is_empty());
+        assert_eq!((graph.edge_total, graph.expanded_total), (0, 0));
+    }
+    #[test]
+    fn an_edit_over_the_reference_limit_leaves_the_graph_unchanged() {
+        let session =
+            Session::new(model(&[("A1", Cell::formula("=SUM(B1:B60000)"))], &[])).unwrap();
+        session.calculate(1);
+        let before = session.state().graph.as_ref().unwrap().as_ref().clone();
+        let error = session
+            .apply(vec![Edit::formula("Data", "C1", "=SUM(D1:D60000)")], None)
+            .unwrap_err();
+        assert_eq!(
+            error.message,
+            "expanded workbook references exceed 100000 cells"
+        );
+        assert_eq!(**session.state().graph.as_ref().unwrap(), before);
+        assert_eq!(session.revision(), 0);
+    }
+    #[test]
+    fn apply_and_calculate_evaluates_only_the_dirty_subgraph() {
+        let workbook = model(
+            &[
+                ("A1", number(1.0)),
+                ("A2", number(10.0)),
+                ("B1", Cell::formula("=A1+1")),
+                ("B2", Cell::formula("=A2+1")),
+            ],
+            &[],
+        );
+        let session = Session::new(workbook).unwrap();
+        session.calculate(1);
+        // Main has no Session::apply_and_calculate; apply then calculate.
+        session
+            .apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(5.0))],
+                None,
+            )
+            .unwrap();
+        let report = session.calculate(1);
+        assert_eq!(report.evaluated_cells, ["Data!B1"]);
+        assert_eq!(report.values["Data!B1"], scalar(6.0));
+        assert_eq!(report.values["Data!B2"], scalar(11.0));
+        assert_eq!(session.published(), Some(report));
+        session
+            .apply(vec![Edit::formula("Data", "A1", "=B1")], None)
+            .unwrap();
+        let cycle = session.calculate(1);
+        assert!(
+            cycle
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "dependency_cycle")
+        );
+        session
+            .apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(2.0))],
+                None,
+            )
+            .unwrap();
+        let broken = session.calculate(1);
+        assert!(broken.diagnostics.is_empty());
+        assert_eq!(broken.values["Data!B1"], scalar(3.0));
+    }
 }
