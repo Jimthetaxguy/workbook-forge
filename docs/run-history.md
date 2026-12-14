@@ -28,7 +28,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   engines shared: SUBTOTAL/AGGREGATE COUNT/COUNTA on error cells; ACCRINT basis 2
   NL=`360/frequency`; ACCRINT first_interest day-of-month anchor on multi-period
   walks. Coverage 257→267 implemented; catalog-only 264→254; fixtures
-  3420→3455; sources 286→297; semantic specs 257→267.
+  3420→3456; sources 286→297; semantic specs 257→267. Independent review
+  aligned Python `SERIESSUM` with `math.pow` / Rust so a negative base with a
+  non-integer exponent returns `#NUM!` (not `#VALUE!` from a complex leak).
 - **Deferred:** Odd first/last (`ODDF*`/`ODDL*`); WRAPCOLS/WRAPROWS/SORTBY/
   TRIMRANGE; Engineering BESSEL/complex/CONVERT and base-conversion families;
   Statistical distributions; LAMBDA/Cube/Web/host-dependent names. ROMAN concise
