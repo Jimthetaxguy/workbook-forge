@@ -9,6 +9,7 @@ from tools.bench.suites import (
     lookup,
     memory,
     phases,
+    scale,
     wasm_runtime,
     xml_parse,
     xlsx_read,
@@ -26,6 +27,7 @@ SUITE_RUNNERS = {
     "phases": phases.run,
     "agent-context": agent_context.run,
     "wasm": wasm_runtime.run,
+    "scale": scale.run,
 }
 
 __all__ = ["SUITE_RUNNERS"]

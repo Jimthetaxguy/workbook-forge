@@ -12,6 +12,9 @@ summary: "Independent reproduction of spike/persistent-graph latency claims agai
 
 # Persistent-graph spike — independent reproduction
 
+> Historical reproduction notes (2026-12-13). Current methodology, limits, and
+> scale numbers live in [performance.md](performance.md).
+
 Source report: `docs/specs/persistent-graph-spike.md` on
 `origin/spike/persistent-graph`. This document records a fresh measurement of
 **current main** versus that spike tip, correctness checks, and a graduation

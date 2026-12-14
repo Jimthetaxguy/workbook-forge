@@ -465,8 +465,8 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
     # limit is parenthesis nesting and evaluates the chain.
     model_refusals = {"text-literal-supplementary-utf16-limit"}
     graph_refusals = {
-        "sort-range-over-100000-cell-profile",
-        "unique-range-over-100000-cell-profile",
+        "sort-range-over-1000000-cell-profile",
+        "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
     seen_refusals = set()

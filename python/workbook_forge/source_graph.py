@@ -873,7 +873,17 @@ def emit(path, language, manifest, inputs, output, rust_binary=None):
         def result_key(address):
             sheet, ref = split_reference(address,program.sheet,program.sheets)
             return sheet+"!"+ref.render()
-        if report["diagnostics"] or any(typed(value) != typed(report["values"][result_key(address)]) for address,value in actual.items()):
+        # Compact-range calculation may omit pure literals from report["values"];
+        # compare those against the lowered model cell map instead.
+        report_values = dict(report["values"])
+        for sheet in model.get("sheets", []):
+            name = sheet["name"]
+            for address, cell in sheet.get("cells", {}).items():
+                key = f"{name}!{address}"
+                if key in report_values or "formula" in cell:
+                    continue
+                report_values[key] = cell.get("value")
+        if report["diagnostics"] or any(typed(value) != typed(report_values[result_key(address)]) for address,value in actual.items()):
             fail("execution_mismatch", "generated execution and lowered workbook disagree")
         candidate=Path(directory)/"candidate.xlsx"
         if language == "rust":

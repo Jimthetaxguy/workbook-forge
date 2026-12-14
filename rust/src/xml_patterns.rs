@@ -5,7 +5,7 @@ use quick_xml::{Reader, events::Event};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-const MAX_XML: usize = 32 * 1024 * 1024;
+const MAX_XML: usize = 256 * 1024 * 1024;
 type Result<T> = std::result::Result<T, XlsxError>;
 fn err(message: impl Into<String>) -> XlsxError {
     XlsxError(message.into())
@@ -52,8 +52,8 @@ impl Xml {
             let end = reader.buffer_position() as usize;
             match event {
                 Event::Start(ref e) | Event::Empty(ref e) => {
-                    if nodes.len() >= 1_000_000 {
-                        return Err(err("XML node count exceeds 1000000"));
+                    if nodes.len() >= 4_000_000 {
+                        return Err(err("XML node count exceeds 4000000"));
                     }
                     if stack.len() >= 128 {
                         return Err(err("XML nesting exceeds 128"));

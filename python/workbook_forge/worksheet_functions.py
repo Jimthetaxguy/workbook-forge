@@ -782,8 +782,8 @@ def _dimension_call(
             return ErrorValue("#REF!", str(error))
         rows = abs(first_row - last_row) + 1
         columns = abs(first_column - last_column) + 1
-        if rows * columns > 100_000:
-            return ErrorValue("#NUM!", "range exceeds the 100000-cell evaluation limit")
+        if rows * columns > 1_000_000:
+            return ErrorValue("#NUM!", "range exceeds the 1000000-cell evaluation limit")
     else:
         value = _dereference(_eval(child, cells, sheet_name, budget))
         if isinstance(value, ErrorValue):

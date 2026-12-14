@@ -74,7 +74,7 @@ def run(
             median_ms=float(payload["wasm"]),
             spread_ms=0.0,
             unit="bytes",
-            detail={"files": payload, "limit_note": "MAX_WORKBOOK_CELLS=100000; snapshotJson dumps all cells"},
+            detail={"files": payload, "limit_note": "MAX_WORKBOOK_CELLS=1000000; snapshotJson dumps all cells"},
         )
     )
 

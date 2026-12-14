@@ -101,7 +101,7 @@ fn compatibility_version(wb: &Xml, root: &Node) -> u32 {
 }
 const MAX_PACKAGE: usize = 128 * 1024 * 1024;
 const MAX_COMPRESSED: usize = 130 * 1024 * 1024;
-const MAX_XML: usize = 32 * 1024 * 1024;
+const MAX_XML: usize = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
 static TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -360,7 +360,10 @@ fn block_range(sheet: &mut Sheet, reference: &str, reason: &str, work: &mut usiz
     let (c1, r1, c2, r2) = bounds(reference)?;
     *work = work.saturating_add(((c2 - c1 + 1) as usize).saturating_mul((r2 - r1 + 1) as usize));
     if *work > toolkit::MAX_WORKBOOK_CELLS {
-        return Err(err("unsupported region expansion exceeds 100000 cells"));
+        return Err(err(format!(
+            "unsupported region expansion exceeds {} cells",
+            toolkit::MAX_WORKBOOK_CELLS
+        )));
     }
     for row in r1..=r2 {
         for col in c1..=c2 {
@@ -896,7 +899,10 @@ fn decode_mode(
             for source in xml.children(row, MAIN, "c") {
                 cell_work += 1;
                 if cell_work > toolkit::MAX_WORKBOOK_CELLS {
-                    return Err(err("import exceeds 100000 populated cells"));
+                    return Err(err(format!(
+                        "import exceeds {} populated cells",
+                        toolkit::MAX_WORKBOOK_CELLS
+                    )));
                 }
                 let reference = positioned(source)?;
                 let (col, r) = coordinate(reference)?;

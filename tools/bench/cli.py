@@ -26,6 +26,7 @@ SUITES = (
     "phases",
     "agent-context",
     "wasm",
+    "scale",
     "smoke",
 )
 
@@ -54,8 +55,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     memory = bool(args.memory_profile)
 
     selected = list(SUITE_RUNNERS) if args.suite in {"all", "smoke"} else [args.suite]
+    if args.suite == "all":
+        # Million-cell scale is opt-in: it generates large fixtures and may OOM.
+        selected = [name for name in SUITE_RUNNERS if name != "scale"]
     if args.suite == "smoke":
-        # Smoke exercises every runner with tiny fixtures.
+        # Smoke exercises every runner with tiny fixtures (scale uses 1k).
         selected = list(SUITE_RUNNERS)
 
     results = []

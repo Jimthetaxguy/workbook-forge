@@ -123,6 +123,51 @@ fn main() {
                 })
             );
         }
+        // Import → calculate → export without the journey Inputs!A1 edit (accounting corpus).
+        "scale" => {
+            let path = args
+                .next()
+                .unwrap_or_else(|| fail("usage: bench_xlsx scale PATH OUT"));
+            let out = args
+                .next()
+                .unwrap_or_else(|| fail("usage: bench_xlsx scale PATH OUT"));
+            let mut timings = serde_json::Map::new();
+
+            let start = Instant::now();
+            let imported = xlsx::import_xlsx(&path, BTreeMap::new(), BTreeMap::new())
+                .unwrap_or_else(|error| fail(error.to_string()));
+            timings.insert(
+                "import_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+
+            let start = Instant::now();
+            let report = imported.calculate(1);
+            timings.insert(
+                "calc_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+
+            let start = Instant::now();
+            imported
+                .export(&out)
+                .unwrap_or_else(|error| fail(error.to_string()));
+            timings.insert(
+                "export_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+            let total: f64 = timings.values().filter_map(Value::as_f64).sum();
+            timings.insert("total_ms".into(), json!(total));
+            let values = report.values.len();
+            println!(
+                "{}",
+                json!({
+                    "ok": report.diagnostics.is_empty(),
+                    "timings": timings,
+                    "calc_values": values,
+                })
+            );
+        }
         "journey" => {
             let path = args
                 .next()

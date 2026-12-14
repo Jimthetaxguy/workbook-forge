@@ -79,7 +79,7 @@ from a source checkout. The package name in either language is `workbook_forge`.
 | Inspect XML records and formula sources | [Extraction patterns](docs/extraction-patterns.md) | Match worksheet locations and namespace paths. |
 | Build a calculation without cells | [Native primitives](docs/primitives.md) | Bind inputs by name. |
 | Translate formulas into executable source | [Source compiler profile 6](docs/source-graph-v6.md) | Check the [compiler coverage map](catalog/compiler-coverage.v1.json) for your functions. |
-| Compare XLSX/XML/calc performance (dev-only) | [Benchmarking](docs/benchmarking.md) | Fixtures are generated on demand; comparison libraries stay out of runtime deps. |
+| Compare XLSX/XML/calc performance (dev-only) | [Performance](docs/performance.md), [Benchmarking](docs/benchmarking.md) | Methodology and current numbers in the performance guide; `tools/bench` fixtures are generated on demand. |
 | Observe synthetic workbooks in Excel Desktop (local) | [Excel Desktop harness](docs/excel-desktop-harness.md) | Generate → Jim runs Excel locally → compare sanitized receipts to independent expected values. |
 | Explore a workbook in the browser | [Formula Lab](web/README.md) | The browser runs Rust/WASM in a worker. The in-memory command log lasts for the session. |
 

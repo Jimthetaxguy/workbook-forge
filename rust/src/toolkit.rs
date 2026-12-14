@@ -1635,18 +1635,91 @@ impl Graph {
         for current in changed {
             if let Some(cell) = model.get_cell(current) {
                 let (sheet, _) = current.rsplit_once('!').unwrap();
-                self.set_cell(current.clone(), cell_precedents(model, sheet, cell, names));
+                let precedents = cell_precedents(model, sheet, cell, names);
+                // Literals are not graph nodes after a full rebuild; drop the
+                // empty entry clear_cell left behind instead of re-inserting.
+                if cell.formula.is_none()
+                    && cell.blocked_reason.is_none()
+                    && precedents.error.is_none()
+                {
+                    self.dependencies.remove(current);
+                    continue;
+                }
+                self.set_cell(current.clone(), precedents);
                 self.check_reference_limits()?;
+            } else {
+                self.dependencies.remove(current);
+            }
+        }
+        // Compact ranges only record formula cells inside the rectangle as
+        // single-cell edges. When a cell inside a range becomes / stops being
+        // a formula, rewire those edges so incremental graphs match rebuild.
+        for current in changed {
+            let is_formula = model
+                .get_cell(current)
+                .is_some_and(|cell| cell.formula.is_some());
+            for formula in self.formulas_covering(current) {
+                if formula == *current {
+                    continue;
+                }
+                if is_formula {
+                    let deps = self.dependencies.entry(formula.clone()).or_default();
+                    if deps.insert(current.clone()) {
+                        self.edge_total = self.edge_total.saturating_add(1);
+                        self.dependents
+                            .entry(current.clone())
+                            .or_default()
+                            .insert(formula);
+                    }
+                } else if let Some(deps) = self.dependencies.get_mut(&formula) {
+                    if deps.remove(current) {
+                        self.edge_total = self.edge_total.saturating_sub(1);
+                        if let Some(dependents) = self.dependents.get_mut(current) {
+                            dependents.remove(&formula);
+                            if dependents.is_empty() {
+                                self.dependents.remove(current);
+                            }
+                        }
+                    }
+                }
             }
         }
         for dep in &released {
             let referenced = self.dependents.contains_key(dep);
-            if !referenced
-                && model.get_cell(dep).is_none()
-                && self.dependencies.get(dep).is_some_and(BTreeSet::is_empty)
-            {
+            if referenced || !self.dependencies.get(dep).is_some_and(BTreeSet::is_empty) {
+                continue;
+            }
+            // Drop missing blanks and unreferenced literals so incremental
+            // graphs match a full rebuild (literals are not graph nodes).
+            // Formula / blocked cells keep their nodes via set_cell / build.
+            let keep = model
+                .get_cell(dep)
+                .is_some_and(|cell| cell.formula.is_some() || cell.blocked_reason.is_some());
+            if !keep {
                 self.dependencies.remove(dep);
             }
+        }
+        // Rebuild includes every formula / blocked cell even with no edges.
+        // Re-seed any that incremental removal dropped while dependents linger.
+        for sheet in &model.sheets {
+            for (address, cell) in &sheet.cells {
+                if cell.formula.is_none() && cell.blocked_reason.is_none() {
+                    continue;
+                }
+                let current = key(&sheet.name, address);
+                if !self.dependencies.contains_key(&current) {
+                    self.set_cell(current, cell_precedents(model, &sheet.name, cell, names));
+                    self.check_reference_limits()?;
+                }
+            }
+        }
+        for dep in self
+            .dependencies
+            .values()
+            .flat_map(|deps| deps.iter().cloned())
+            .collect::<BTreeSet<_>>()
+        {
+            self.dependencies.entry(dep).or_default();
         }
         self.check_cell_limit()
     }
@@ -1863,8 +1936,13 @@ fn seed_environment_value<'a>(
     if environment.contains_key(key) {
         return Ok(());
     }
-    if let Some(error) = graph.errors.get(key) {
-        return Err(error.clone());
+    // A dependency with its own graph error was never calculated for this
+    // caller; surface unsupported_dependency rather than the child's code.
+    if graph.errors.contains_key(key) {
+        return Err(ToolkitError::new(
+            "unsupported_dependency",
+            format!("dependency {key} could not be calculated"),
+        ));
     }
     match lookup(key) {
         Some(CalculatedValue::Scalar(value)) => {
@@ -4110,7 +4188,7 @@ mod tests {
             Expression::parse(&expression).unwrap_err().code,
             "resource_limit"
         );
-        let workbook = model(&[("A1", Cell::formula("=SUM(A2:A100002)"))], &[]);
+        let workbook = model(&[("A1", Cell::formula("=SUM(A2:A1000002)"))], &[]);
         assert!(
             calculate(&workbook, 1)
                 .diagnostics
@@ -4655,7 +4733,9 @@ mod tests {
             .unwrap();
         let state = session.state();
         let graph = state.graph.as_ref().unwrap();
-        assert_eq!(graph.dependencies.keys().collect::<Vec<_>>(), ["Data!A1"]);
+        // Literals are not graph nodes; rewriting the formula to a value clears
+        // the compact range and leaves an empty graph (same as a full rebuild).
+        assert!(graph.dependencies.is_empty());
         assert!(graph.range_precedents.is_empty());
         assert!(graph.dependents.is_empty());
         assert_eq!((graph.edge_total, graph.expanded_total), (0, 0));
