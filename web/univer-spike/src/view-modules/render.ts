@@ -11,12 +11,12 @@ import {
   type RenderedModule,
   type ViewContext,
 } from './types.ts';
-import { parseManifest } from './validate.ts';
+import { validateManifest } from './validate.ts';
 import { buildViewCompositionModel } from './view-composition.ts';
 
 /** Validate a manifest and build the registered kind's model. Does not calculate. */
 export function renderModule(manifest: unknown, context: ViewContext): RenderedModule {
-  const parsed = parseManifest(manifest);
+  const parsed = validateManifest(manifest);
   if (parsed.kind === BOUND_FORM_KIND) {
     return {
       kind: BOUND_FORM_KIND,

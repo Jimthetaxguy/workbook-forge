@@ -272,7 +272,11 @@ function checkViewComposition(manifest: ModuleManifest) {
   }
 }
 
-/** Fail-closed parse of a module manifest. Matches schemas/ui-module-manifest.v1.schema.json. */
+/**
+ * Fail-closed parse of a module manifest. Matches
+ * ``schemas/ui-module-manifest.v1.schema.json`` plus Spec 15 correspondence.
+ * Twin of Python ``validate_ui_module_manifest``.
+ */
 export function parseManifest(value: unknown): ModuleManifest {
   if (!isPlainObject(value)) refuse('invalid_manifest', '', 'manifest must be an object');
   if (value.manifest_version !== MANIFEST_VERSION) {
@@ -323,4 +327,9 @@ export function parseManifest(value: unknown): ModuleManifest {
   if (kind === ARRAY_PREVIEW_KIND) checkArrayPreview(manifest);
   if (kind === VIEW_COMPOSITION_KIND) checkViewComposition(manifest);
   return manifest;
+}
+
+/** Shared name with Python ``validate_ui_module_manifest``. */
+export function validateManifest(value: unknown): ModuleManifest {
+  return parseManifest(value);
 }

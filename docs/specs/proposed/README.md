@@ -23,7 +23,7 @@ work that has already landed.
 | Preservation envelope (in-memory) | `python/workbook_forge/envelope.py` and `rust/src/envelope.rs` assemble `PreservationEnvelope` on import (spec 10 Design 1) | Full invalidation, text-layout and writeback rules in [10](10-preservation-envelope.md) / [13](13-export-and-writeback.md) |
 | Typed bindings on `workbook-forge calculate --bindings` | Refused today (`unknown_field` for `kind` and related input fields); README documents the refusal | [06](06-typed-bindings-model-v2.md) at spec 09 steps 2 and 6 |
 | Spill / result-range placement | Bounded `ArrayValue` results exist; worksheet spill projection is unsupported | [14](14-result-range-contract.md) (spill field takes the version after v2) |
-| Formula Lab view modules | Companion schema, panel mounts through Array result, shared `vm-*` helpers / empty+aria consistency, Formula Lab-internal `view-composition` layout, and [authoring contract](../../../web/univer-spike/VIEW_MODULES.md) land with [15](15-view-modules.md); prototype only, not a host API | **G-D** before any public promise |
+| Formula Lab view modules | Companion schema, panel mounts through Array result, Formula Lab-internal `view-composition`, shared Python/TS validator (`validate_ui_module_manifest` / `validateManifest`) + [authoring contract](../../../web/univer-spike/VIEW_MODULES.md) land with [15](15-view-modules.md); prototype only, not a host API | **G-D** before any public promise |
 
 Recommended order:
 
@@ -43,7 +43,7 @@ Recommended order:
 | 12 | [composition-transformations](12-composition-transformations.md) | Extraction of a dependency closure into a named-input composition and placement back into cells, with provenance and reference rules (proposal in progress) | No | None expected |
 | 13 | [export-and-writeback](13-export-and-writeback.md) | Five destination intentions, export planning, and the original-file update contract with compatibility check, staging, conflict protection and recovery (proposal in progress) | No | **G-C: writeback semantics** |
 | 14 | [result-range-contract](14-result-range-contract.md) | The spill placement capability chain: array semantics, anchor and ownership, collisions and growth, dependency effects, atomic publication, projection and OOXML emission, Excel evidence (proposal in progress) | Yes, for its evidence | The spill field takes the version after v2 (G-A, 09 §3); whether the first release includes spill |
-| 15 | [view-modules](15-view-modules.md) | Declarative UI module manifests and a Formula Lab renderer; generated views must validate and must not invent engine behaviour | No | **G-D:** public host contract or Formula Lab-internal (recommend internal). Panel kinds through `array-preview` plus Formula Lab-internal `view-composition` are implemented |
+| 15 | [view-modules](15-view-modules.md) | Declarative UI module manifests and a Formula Lab renderer; generated views must validate and must not invent engine behaviour | No | **G-D:** public host contract or Formula Lab-internal (recommend internal). Panel kinds, view-composition, and shared Python/TS validator are implemented |
 
 03 and 04 do not depend on Excel and can run while 01 waits for a Mac
 session. 02 also needs no Excel, but product-specifications.md holds Rust views
@@ -67,11 +67,11 @@ ruff 0.17 and the crate license field
 ## Notes
 
 Specs 09–14 were written against `main` `41f28d3`. Spec 15 was re-based to
-`main` `c7b4466` when view-composition / panel UX consistency landed (earlier:
-`c267cc3` array-preview, `0161df4` formula-issues, `eba939f` bound-form). The
-result-range contract is [spec 14](14-result-range-contract.md). The
-view-module companion is [spec 15](15-view-modules.md). The working order is
-the table above.
+`main` `98b4d5b` when the shared validator twin landed (earlier: `c7b4466`
+view-composition, `c267cc3` array-preview, `0161df4` formula-issues,
+`eba939f` bound-form). The result-range contract is
+[spec 14](14-result-range-contract.md). The view-module companion is
+[spec 15](15-view-modules.md). The working order is the table above.
 
 The vision doc holds observers, diffusion, repeated-formula collapse and
 formula recovery until the spine is green, so none of those are specced here.

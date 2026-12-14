@@ -73,12 +73,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 890 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
+| 613 | `python/workbook_forge/ui_modules.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 510 | `python/workbook_forge/agent.py` |
 | 435 | `python/workbook_forge/expressions.py` |
 | 418 | `python/workbook_forge/cli.py` |
 | 395 | `python/workbook_forge/canonical_roundtrip.py` |
-| 395 | `python/workbook_forge/evidence.py` |
 
 ### rust
 
@@ -113,7 +113,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 571 | `web/forge-engine/src/engine.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
-| 326 | `web/univer-spike/src/view-modules/validate.ts` |
+| 335 | `web/univer-spike/src/view-modules/validate.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 309 | `web/univer-spike/src/function-notes.ts` |
 | 291 | `web/univer-spike/src/view-modules/types.ts` |
