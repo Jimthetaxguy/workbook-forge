@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Typed-literal criteria range parity (COUNTIF/SUMIF)
+
+- **Change:** Python criteria/sum range args refuse typed literals (`#VALUE!`),
+  matching Rust `criteria_grid` and Microsoft's range-of-cells wording. Cells,
+  INDEX/OFFSET, and IF-family selected references still wrap as one-cell
+  ranges before `_function` strips `_Referenced`. Sparse `IS*`/`TYPE`/`N`/`T`
+  unit coverage added without touching catalog fixtures. Docs: P0-7 closed;
+  stale bloat notes trimmed toward the generated appendix.
+- **Tests:** `test_criteria_literal_range.py`, dual-engine
+  `test_typed_literal_criteria_ranges_are_value_error`,
+  `test_type_info_sparse_coverage.py`. Expected values from Microsoft range /
+  type-info pages and independent cell arithmetic.
+- **Left:** P0-6 financial precedence (coupon/price helpers elsewhere);
+  HLOOKUP still refuses typed scalar / one-cell INDEX tables. No catalog /
+  worksheet_functions / version bump.
+
 ## 2026-12-14 — Coupon PRICE/YIELD/DURATION and SUBTOTAL/AGGREGATE batch
 
 - **Change:** Dual-engine `PRICE`, `YIELD`, `DURATION`, `MDURATION`, `ACCRINT`,
@@ -31,6 +47,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   16-19; SUBTOTAL/AGGREGATE hidden-row options are no-ops without row-hidden
   metadata. No `schema_version`/`model_version` bump.
 
+
 ## 2026-12-14 — Typed-scalar lookup parity (MATCH/XMATCH/VLOOKUP)
 
 - **Change:** Python accepts a typed scalar as a one-element lookup/table array
@@ -40,8 +57,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Tests:** `test_scalar_lookup_arrays.py`, dual-engine session case, Rust
   `typed_scalars_are_one_element_lookup_arrays`. Expected values are
   one-element identity arithmetic, not engine outputs.
-- **Left:** `COUNTIF(1,1)` Rust `#VALUE!` / Python wrap; HLOOKUP still refuses
-  typed scalar tables. No catalog/fixture edits; no version bump.
+- **Left at the time:** `COUNTIF(1,1)` Rust `#VALUE!` / Python wrap (closed in
+  the criteria-literal parity entry above); HLOOKUP still refuses typed scalar
+  tables. No catalog/fixture edits; no version bump.
 
 ## 2026-12-14 — Discount/maturity securities catalog batch
 

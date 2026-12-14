@@ -9015,8 +9015,8 @@ mod tests {
         // argument as an array or range. One typed value is a one-element
         // array: match position 1, VLOOKUP/XLOOKUP return that scalar.
         // Expected values are that identity, not engine outputs. HLOOKUP
-        // still refuses a typed scalar table; COUNTIF typed literals stay
-        // `#VALUE!` (criteria ranges need a reference expression).
+        // still refuses a typed scalar table. COUNTIF typed literals stay
+        // `#VALUE!` in both engines (criteria ranges need a reference).
         let empty = HashMap::new();
         assert_eq!(
             evaluate("=MATCH(1,1,0)", &empty, "Sheet1"),

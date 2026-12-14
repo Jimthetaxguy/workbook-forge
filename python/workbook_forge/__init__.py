@@ -2567,13 +2567,20 @@ def _excel_ymd_to_serial(year: int, month: int, day: int) -> int:
 
 
 def _as_range(value: object, name: str) -> _Range | ErrorValue:
+    """Require a criteria/sum range, not a typed literal.
+
+    Microsoft's COUNTIF/SUMIF pages ask for a range of cells. A worksheet
+    cell, INDEX/OFFSET, or IF-family selected reference is already wrapped as
+    :class:`_Range` (or still carries :class:`_Referenced`) before this helper
+    runs. A bare typed scalar stays ``#VALUE!``, matching Rust ``criteria_grid``.
+    """
     if isinstance(value, ErrorValue):
         return value
     if isinstance(value, _Range):
         return value
-    # A single-cell reference evaluates to its scalar value in the parser, so
-    # criterion functions treat that value as a one-cell rectangular range.
-    return _Range((value,), 1, 1)  # type: ignore[arg-type]
+    if isinstance(value, _Referenced):
+        return _Range((value.value,), 1, 1)
+    return ErrorValue("#VALUE!", f"{name} requires a range of cells")
 
 
 def _wildcard_pattern(pattern: str) -> _WildcardPattern | ErrorValue | None:
@@ -3301,17 +3308,32 @@ def _eval(
             if not isinstance(args[0], (_Range, ArrayValue)):
                 args = (_Range((args[0],), 1, 1), *args[1:])
         elif name in _CRITERIA_FUNCTIONS:
-            # A cell named where a range belongs is a range of one cell, so an
-            # error it holds is matched against the criterion like any other
-            # cell. A computed error in that position is still returned.
-            args = tuple(
-                _Range((value,), 1, 1)
-                if child.kind == "cell"
-                and _criteria_range_position(name, index)
-                and not isinstance(value, (_Range, ArrayValue))
-                else value
-                for index, (child, value) in enumerate(zip(node.children, args))
-            )
+            # Criteria/sum positions need a range before `_function` strips
+            # `_Referenced`. A direct cell (including one holding an error) is
+            # a one-cell range matched against the criterion. INDEX/OFFSET and
+            # IF-family selected references wrap the same way. INDEX/OFFSET of
+            # an error cell stays a computed error and propagates. Typed
+            # literals stay bare so `_as_range` returns `#VALUE!` (Rust
+            # criteria_grid profile; Microsoft asks for a range of cells).
+            converted: list[object] = []
+            for index, (child, value) in enumerate(zip(node.children, args)):
+                if not _criteria_range_position(name, index):
+                    converted.append(value)
+                    continue
+                if isinstance(value, (_Range, ArrayValue)):
+                    converted.append(value)
+                    continue
+                if isinstance(value, _Referenced):
+                    converted.append(_Range((value.value,), 1, 1))
+                    continue
+                if isinstance(value, ErrorValue) and child.kind != "cell":
+                    converted.append(value)
+                    continue
+                if child.kind == "cell" or _returns_reference(child):
+                    converted.append(_Range((value,), 1, 1))
+                    continue
+                converted.append(value)
+            args = tuple(converted)
         return _function(name, args, budget)
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")
 

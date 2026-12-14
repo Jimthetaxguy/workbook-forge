@@ -46,6 +46,8 @@ def test_hlookup_still_refuses_typed_scalar_table():
     assert result.code == "#VALUE!"
 
 
-def test_countif_typed_literal_criteria_range_unchanged():
-    """Criteria still wrap scalars in Python; Rust refuses typed literals."""
-    assert evaluate("=COUNTIF(1,1)") == 1
+def test_countif_typed_literal_criteria_range_refused():
+    """Criteria ranges require a reference; typed literals are ``#VALUE!``."""
+    result = evaluate("=COUNTIF(1,1)")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "#VALUE!"

@@ -183,6 +183,57 @@ def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):
     assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
 
 
+def test_typed_literal_criteria_ranges_are_value_error(engine):
+    """COUNTIF/SUMIF criteria (and sum) arguments require a cell range.
+
+    Microsoft's COUNTIF and SUMIF pages ask for a range of cells. A typed
+    scalar is not a range, so both engines return ``#VALUE!``. One-cell
+    references and IF-selected references still match. Expected values follow
+    that wording and independent arithmetic on A1/B1, not either engine.
+    """
+    cells = {
+        "A1": {"value": 1},
+        "B1": {"value": 10},
+        "C1": {"formula": "=COUNTIF(1,1)"},
+        "D1": {"formula": "=SUMIF(1,1)"},
+        "E1": {"formula": "=SUMIF(A1,1,2)"},
+        "F1": {"formula": "=COUNTIFS(1,1)"},
+        "G1": {"formula": "=SUMIFS(2,1,1)"},
+        "H1": {"formula": "=AVERAGEIF(1,1)"},
+        "I1": {"formula": "=COUNTIF(A1,1)"},
+        "J1": {"formula": "=SUMIF(A1,1,B1)"},
+        "K1": {"formula": "=COUNTIF(IF(TRUE,A1),1)"},
+        "L1": {"formula": "=COUNTIF(IF(TRUE,1),1)"},
+    }
+    outputs = {
+        "countif_lit": "C1",
+        "sumif_lit": "D1",
+        "sumif_sum_lit": "E1",
+        "countifs_lit": "F1",
+        "sumifs_lit": "G1",
+        "averageif_lit": "H1",
+        "countif_cell": "I1",
+        "sumif_cell": "J1",
+        "countif_if_ref": "K1",
+        "countif_if_lit": "L1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    for key in (
+        "countif_lit",
+        "sumif_lit",
+        "sumif_sum_lit",
+        "countifs_lit",
+        "sumifs_lit",
+        "averageif_lit",
+        "countif_if_lit",
+    ):
+        assert report["outputs"][key] == {"error": "#VALUE!"}, key
+    assert report["outputs"]["countif_cell"] == 1
+    assert report["outputs"]["sumif_cell"] == 10
+    assert report["outputs"]["countif_if_ref"] == 1
+
+
 @pytest.mark.parametrize("sheet_name", ["Q1", "A1", "XFD1048576"])
 def test_cell_shaped_sheet_names_resolve_and_invalidate(engine, sheet_name):
     source = f"={sheet_name}!A1+1"
