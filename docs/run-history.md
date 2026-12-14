@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-14 — cursor/Composer — TEXT month/weekday, mixed #/0, fractions, IFS blanks
+- Changed: deepened the Wave 5 `TEXT` subset in both engines with English `mmm`/`mmmm`/`mmmmm` and `ddd`/`dddd`, mixed `0`/`#` fractional digit trimming, and Microsoft `# ?/?` fraction codes (best-fraction independent arithmetic). Eighteen shared fixtures on top of main's 3,281 (→ 3,299), including Microsoft TEXT fraction/date examples, format-code table cases for `#.0#`, `SUMIFS`/`COUNTIFS`/`AVERAGEIFS` blank-criterion edges, and three large-magnitude `# ?/?` whole-part cases above signed 64-bit (Rust formats via `unsigned_integer_digits`, not `i64`). Semantic spec, behavior-profile and Formula Lab notes updated. No new catalog functions; no `schema_version` / `model_version` bump.
+- Why: PR #256 review residuals and Wave 5 remaining-gap notes; ledger labels and period headings need month names and mixed formats, and IFS blank criteria were thin.
+- Evidence: Microsoft TEXT page (`TEXT(4.34,"# ?/?")=4 1/3`, `TRIM(TEXT(0.34,"# ?/?"))=1/3`, `DDDD` weekday), Microsoft number-format codes (`#.0#`, `mmm`/`dddd`), civil-calendar Wednesday for `DATE(2012,3,14)`, and independent blank-criterion sums/averages. Never from either engine.
+- Boundaries: scientific notation, AM/PM times, multi-section `;` formats and colour/condition brackets still `#VALUE!`. English month/weekday names only. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: scientific/AM/PM TEXT; array shaping; P0-6/P0-7; SUBTOTAL/AGGREGATE.
+
 ### 2026-12-14 — cursor/Composer — Excel Desktop observation harness
 - Changed: added `tools/excel_desktop/` (generate / observe / compare), receipt and manifest schemas, VBA + Office Script macros, synthetic fixture receipts under `fixtures/excel_desktop/`, and docs (`docs/excel-desktop-harness.md`, cross-links). Reuses `tools/accounting_corpus` and `tools/bench` fixtures. No `schema_version` / `model_version` bump. No engine behavior change.
 - Why: Excel Desktop cannot run in the cloud; Jim needs a lean local observe loop with sanitized receipts and independent expected values.

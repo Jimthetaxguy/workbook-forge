@@ -2469,6 +2469,252 @@ fn text_format_forbidden(format_text: &str) -> bool {
         || upper.contains("A/P")
 }
 
+fn text_fraction_format_forbidden(format_text: &str) -> bool {
+    // Like the number forbidden set, but `?` is a fraction digit placeholder and
+    // `/` is required, so `.` / `%` stay refused here.
+    let upper = format_text.to_ascii_uppercase();
+    upper.contains('E')
+        || format_text.contains('.')
+        || format_text.contains('[')
+        || format_text.contains(']')
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || format_text.contains('%')
+        || upper.contains("AM/PM")
+        || upper.contains("A/P")
+}
+
+const MONTH_ABBREV: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const MONTH_FULL: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+const WEEKDAY_ABBREV: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_FULL: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+
+fn trim_fraction_digits(fraction: &str, pattern: &str) -> String {
+    let mut digits: Vec<char> = fraction.chars().collect();
+    let pattern_chars: Vec<char> = pattern.chars().collect();
+    while !digits.is_empty() {
+        let index = digits.len() - 1;
+        if digits[index] == '0' && pattern_chars.get(index) == Some(&'#') {
+            digits.pop();
+        } else {
+            break;
+        }
+    }
+    digits.into_iter().collect()
+}
+
+fn format_fraction_field(value: i64, pattern: &str) -> String {
+    let text = value.to_string();
+    let width = pattern.chars().count();
+    if text.len() >= width {
+        return text;
+    }
+    if pattern.contains('0') {
+        return format!("{text:0>width$}");
+    }
+    if pattern.contains('?') {
+        return format!("{text:>width$}");
+    }
+    text
+}
+
+fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
+    while b != 0 {
+        let rest = a % b;
+        a = b;
+        b = rest;
+    }
+    a.abs().max(1)
+}
+
+/// Best reduced fraction for `fractional` in `[0, 1)` with denominator ≤ `max_den`.
+///
+/// Independent arithmetic: minimize absolute error, then prefer the smaller
+/// denominator on ties — the same selection Microsoft's `# ?/?` examples use
+/// for 4.34 → 4 1/3.
+fn best_fraction(fractional: f64, max_den: i64) -> (i64, i64) {
+    if fractional == 0.0 || max_den < 1 {
+        return (0, 1);
+    }
+    let mut best_n = 0i64;
+    let mut best_d = 1i64;
+    let mut best_err = fractional;
+    for denominator in 1..=max_den {
+        let numerator = (fractional * denominator as f64).round() as i64;
+        if !(0..=denominator).contains(&numerator) {
+            continue;
+        }
+        let err = (fractional - (numerator as f64 / denominator as f64)).abs();
+        if err < best_err - 1e-15
+            || ((err - best_err).abs() <= 1e-15 && denominator < best_d)
+        {
+            best_err = err;
+            best_n = numerator;
+            best_d = denominator;
+        }
+    }
+    let divisor = gcd_i64(best_n, best_d);
+    (best_n / divisor, best_d / divisor)
+}
+
+fn date_token_len(lower: &str) -> usize {
+    if lower.starts_with("yyyy") {
+        4
+    } else if lower.starts_with("yyy") {
+        3
+    } else if lower.starts_with("yy") {
+        2
+    } else if lower.starts_with('y') {
+        1
+    } else if lower.starts_with("mmmmm") {
+        5
+    } else if lower.starts_with("mmmm") {
+        4
+    } else if lower.starts_with("mmm") {
+        3
+    } else if lower.starts_with("mm") {
+        2
+    } else if lower.starts_with('m') {
+        1
+    } else if lower.starts_with("dddd") {
+        4
+    } else if lower.starts_with("ddd") {
+        3
+    } else if lower.starts_with("dd") {
+        2
+    } else if lower.starts_with('d') {
+        1
+    } else {
+        0
+    }
+}
+
+fn text_fraction_format(number: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    if !format_text.contains('/') || text_fraction_format_forbidden(format_text) {
+        return None;
+    }
+    if format_text.matches('/').count() != 1 {
+        return None;
+    }
+    let (left, right) = format_text.split_once('/')?;
+    if right.is_empty() || right.chars().any(|c| !matches!(c, '0' | '#' | '?')) {
+        return None;
+    }
+    let mut num_start = left.len();
+    while num_start > 0 {
+        let previous = left[..num_start].chars().next_back().unwrap();
+        if matches!(previous, '0' | '#' | '?') {
+            num_start -= previous.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let numerator_pat = &left[num_start..];
+    if numerator_pat.is_empty() {
+        return None;
+    }
+    let mut head = &left[..num_start];
+    let mut spacer = "";
+    if let Some(rest) = head.strip_suffix(' ') {
+        spacer = " ";
+        head = rest;
+    }
+    let mut prefix = String::new();
+    let mut suffix = String::new();
+    if let Some(rest) = head.strip_prefix('$') {
+        prefix.push('$');
+        head = rest;
+    }
+    if let Some(rest) = head.strip_suffix('$') {
+        suffix.push('$');
+        head = rest;
+    }
+    let integer_pat_raw = head;
+    if integer_pat_raw
+        .chars()
+        .any(|c| !matches!(c, '0' | '#' | ','))
+    {
+        return None;
+    }
+    let use_commas = integer_pat_raw.contains(',');
+    let integer_pat = integer_pat_raw.replace(',', "");
+    if integer_pat
+        .chars()
+        .any(|c| !matches!(c, '0' | '#'))
+    {
+        return None;
+    }
+    let max_denominator = 10i64.pow(right.chars().count() as u32) - 1;
+    if max_denominator < 1 {
+        return Some(Err(FormulaError::Value));
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    let magnitude = number.abs();
+    // Keep the whole part as f64 text (unsigned_integer_digits), never i64 —
+    // magnitudes above signed 64-bit must not saturate (same rule as TEXT/FIXED).
+    let mut whole = magnitude.trunc();
+    let fractional = magnitude - whole;
+    let (mut numerator, mut denominator) = if fractional == 0.0 {
+        (0, 1)
+    } else {
+        best_fraction(fractional, max_denominator)
+    };
+    if numerator == denominator {
+        // Carry is only reachable when magnitude has a fractional part, so
+        // whole is below the binary64 integer-ulps boundary and +1 is exact.
+        whole += 1.0;
+        numerator = 0;
+        denominator = 1;
+    }
+    let (integer, spacer) = if integer_pat.is_empty() {
+        (String::new(), "")
+    } else {
+        let mut integer = unsigned_integer_digits(whole);
+        let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+        if integer.len() < min_digits {
+            integer = format!("{integer:0>min_digits$}");
+        }
+        if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+            integer.clear();
+        }
+        if use_commas && !integer.is_empty() {
+            integer = commas_integer(&integer);
+        }
+        (integer, spacer)
+    };
+    let body = if numerator == 0 && !integer.is_empty() {
+        integer
+    } else {
+        let num_text = format_fraction_field(numerator, numerator_pat);
+        let den_text = format_fraction_field(denominator, right);
+        format!("{integer}{spacer}{num_text}/{den_text}")
+    };
+    Some(Ok(format!("{sign}{prefix}{body}{suffix}")))
+}
+
 fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaError> {
     if text_format_forbidden(format_text) {
         return Err(FormulaError::Value);
@@ -2542,19 +2788,13 @@ fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaE
     if use_commas && !integer.is_empty() {
         integer = commas_integer(&integer);
     }
-    let mut formatted = if let Some(mut fraction) = fraction {
+    let mut formatted = if let Some(fraction) = fraction {
         if let Some(pattern) = fraction_pat {
-            if pattern.chars().all(|c| c == '#') {
-                while fraction.ends_with('0') {
-                    fraction.pop();
-                }
-                if fraction.is_empty() {
-                    integer
-                } else {
-                    format!("{integer}.{fraction}")
-                }
+            let trimmed = trim_fraction_digits(&fraction, pattern);
+            if trimmed.is_empty() {
+                integer
             } else {
-                format!("{integer}.{fraction}")
+                format!("{integer}.{trimmed}")
             }
         } else {
             integer
@@ -2573,31 +2813,14 @@ fn text_date_format(serial: f64, format_text: &str) -> Result<String, FormulaErr
         return Err(FormulaError::Value);
     }
     let (year, month, day) = excel_serial_ymd(serial)?;
+    let serial_day = serial.floor() as i64;
+    let weekday = excel_weekday_sunday_zero(serial_day) as usize;
     let mut output = String::new();
-    let bytes = format_text.as_bytes();
     let mut index = 0usize;
-    while index < bytes.len() {
+    while index < format_text.len() {
         let rest = &format_text[index..];
         let lower = rest.to_ascii_lowercase();
-        let (token, len) = if lower.starts_with("yyyy") {
-            ("yyyy", 4)
-        } else if lower.starts_with("yyy") {
-            ("yyy", 3)
-        } else if lower.starts_with("yy") {
-            ("yy", 2)
-        } else if lower.starts_with('y') {
-            ("y", 1)
-        } else if lower.starts_with("mm") {
-            ("mm", 2)
-        } else if lower.starts_with('m') {
-            ("m", 1)
-        } else if lower.starts_with("dd") {
-            ("dd", 2)
-        } else if lower.starts_with('d') {
-            ("d", 1)
-        } else {
-            ("", 0)
-        };
+        let len = date_token_len(&lower);
         if len == 0 {
             let character = rest.chars().next().unwrap();
             if character.is_ascii_alphabetic() {
@@ -2607,11 +2830,17 @@ fn text_date_format(serial: f64, format_text: &str) -> Result<String, FormulaErr
             index += character.len_utf8();
             continue;
         }
+        let token = &lower[..len];
         match token {
             "yyyy" | "yyy" => output.push_str(&format!("{year:04}")),
             "yy" | "y" => output.push_str(&format!("{year:04}")[2..]),
+            "mmmmm" => output.push_str(&MONTH_ABBREV[(month as usize) - 1][..1]),
+            "mmmm" => output.push_str(MONTH_FULL[(month as usize) - 1]),
+            "mmm" => output.push_str(MONTH_ABBREV[(month as usize) - 1]),
             "mm" => output.push_str(&format!("{month:02}")),
             "m" => output.push_str(&month.to_string()),
+            "dddd" => output.push_str(WEEKDAY_FULL[weekday]),
+            "ddd" => output.push_str(WEEKDAY_ABBREV[weekday]),
             "dd" => output.push_str(&format!("{day:02}")),
             _ => output.push_str(&day.to_string()),
         }
@@ -2642,21 +2871,7 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     let mut saw_date_token = false;
     while !cursor.is_empty() {
         let lower = cursor.to_ascii_lowercase();
-        let len = if lower.starts_with("yyyy") {
-            4
-        } else if lower.starts_with("yyy") {
-            3
-        } else if lower.starts_with("yy") {
-            2
-        } else if lower.starts_with('y') || lower.starts_with('m') || lower.starts_with('d') {
-            if lower.starts_with("mm") || lower.starts_with("dd") {
-                2
-            } else {
-                1
-            }
-        } else {
-            0
-        };
+        let len = date_token_len(&lower);
         if len > 0 {
             saw_date_token = true;
             cursor = &cursor[len..];
@@ -2668,6 +2883,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     }
     if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
         return text_date_format(number, format_text);
+    }
+    if let Some(fraction) = text_fraction_format(number, format_text) {
+        return fraction;
     }
     text_number_format(number, format_text)
 }

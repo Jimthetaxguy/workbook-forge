@@ -91,8 +91,49 @@ _TEXT_FORMAT_ARITY = {
     "NUMBERVALUE": (1, 3),
     "TEXT": (2, 2),
 }
-_DATE_FORMAT_TOKEN = re.compile(r"(?i)(yyyy|yyy|yy|y|mm|m|dd|d)")
+_DATE_FORMAT_TOKEN = re.compile(
+    r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
+)
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
+_FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
+_MONTH_ABBREV = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+_MONTH_FULL = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+_WEEKDAY_ABBREV = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+_WEEKDAY_FULL = (
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+)
 _UNICODE_CODE_POINT_MAX = 0x10FFFF
 _UNICODE_SURROGATE_START = 0xD800
 _UNICODE_SURROGATE_END = 0xDFFF
@@ -273,6 +314,124 @@ def _numbervalue_parse(text: str, decimal_sep: str, group_sep: str) -> float | E
     return value if value != 0 else 0.0
 
 
+def _trim_fraction_digits(fraction: str, pattern: str) -> str:
+    """Drop trailing zeros only where the pattern uses ``#`` (mixed ``0``/``#``)."""
+    digits = list(fraction)
+    index = len(digits) - 1
+    while index >= 0 and digits[index] == "0" and pattern[index] == "#":
+        digits.pop()
+        index -= 1
+    return "".join(digits)
+
+
+def _format_fraction_field(value: int, pattern: str) -> str:
+    """Render a numerator/denominator field under ``0``/``#``/``?`` placeholders."""
+    text = str(value)
+    width = len(pattern)
+    if len(text) >= width:
+        return text
+    if "0" in pattern:
+        return text.zfill(width)
+    if "?" in pattern:
+        return text.rjust(width)
+    return text
+
+
+def _best_fraction(fractional: float, max_denominator: int) -> tuple[int, int]:
+    """Best reduced fraction for a remainder in ``[0, 1)`` with ``den ≤ max``.
+
+    Independent arithmetic used by both engines: minimize absolute error, then
+    prefer the smaller denominator on ties (Microsoft ``# ?/?`` → ``4 1/3``).
+    """
+    if fractional == 0 or max_denominator < 1:
+        return 0, 1
+    best_n, best_d = 0, 1
+    best_err = fractional
+    for denominator in range(1, max_denominator + 1):
+        numerator = int(_round_half_away_from_zero(fractional * denominator))
+        if numerator < 0 or numerator > denominator:
+            continue
+        err = abs(fractional - (numerator / denominator))
+        if err < best_err - 1e-15 or (abs(err - best_err) <= 1e-15 and denominator < best_d):
+            best_err = err
+            best_n, best_d = numerator, denominator
+    divisor = math.gcd(best_n, best_d) or 1
+    return best_n // divisor, best_d // divisor
+
+
+def _text_fraction_format(number: float, format_text: str) -> str | ErrorValue | None:
+    """Microsoft fraction codes such as ``# ?/?``; ``None`` when not a fraction format."""
+    if "/" not in format_text or _FRACTION_FORMAT_FORBIDDEN.search(format_text):
+        return None
+    if format_text.count("/") != 1:
+        return None
+    left, _, right = format_text.partition("/")
+    if not right or any(character not in "0#?" for character in right):
+        return None
+    # Numerator is the trailing placeholder run on the left of '/'.
+    num_end = len(left)
+    num_start = num_end
+    while num_start > 0 and left[num_start - 1] in "0#?":
+        num_start -= 1
+    numerator_pat = left[num_start:num_end]
+    if not numerator_pat:
+        return None
+    head = left[:num_start]
+    spacer = ""
+    if head.endswith(" "):
+        spacer = " "
+        head = head[:-1]
+    prefix = ""
+    suffix = ""
+    if head.startswith("$"):
+        prefix = "$"
+        head = head[1:]
+    if head.endswith("$"):
+        suffix = "$"
+        head = head[:-1]
+    integer_pat = head
+    if integer_pat and any(character not in "0#," for character in integer_pat):
+        return None
+    use_commas = "," in integer_pat
+    integer_pat = integer_pat.replace(",", "")
+    if integer_pat and any(character not in "0#" for character in integer_pat):
+        return None
+    max_denominator = 10 ** len(right) - 1
+    if max_denominator < 1:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    sign = "-" if number < 0 else ""
+    magnitude = abs(float(number))
+    whole = math.trunc(magnitude)
+    fractional = magnitude - whole
+    if fractional == 0:
+        numerator, denominator = 0, 1
+    else:
+        numerator, denominator = _best_fraction(fractional, max_denominator)
+        if numerator == denominator:
+            whole += 1
+            numerator, denominator = 0, 1
+    if integer_pat:
+        integer = str(whole)
+        min_digits = integer_pat.count("0")
+        if len(integer) < min_digits:
+            integer = integer.zfill(min_digits)
+        if set(integer_pat) <= {"#"} and integer == "0":
+            integer = ""
+        if use_commas and integer:
+            integer = _commas_integer(integer)
+    else:
+        integer = ""
+        spacer = ""
+    # Whole values omit the fraction field (Microsoft's mixed-number style).
+    if numerator == 0 and integer:
+        body = integer
+    else:
+        num_text = _format_fraction_field(numerator, numerator_pat)
+        den_text = _format_fraction_field(denominator, right)
+        body = f"{integer}{spacer}{num_text}/{den_text}"
+    return sign + prefix + body + suffix
+
+
 def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
     """Bounded TEXT number formats used in ledgers: 0/#, commas, $, %."""
     if _NUMBER_FORMAT_FORBIDDEN.search(format_text) or ";" in format_text:
@@ -333,16 +492,11 @@ def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
     if use_commas and integer:
         integer = _commas_integer(integer)
     if fraction_pat is not None:
-        # Pad/truncate fraction to pattern length already done by f-format.
         while len(fraction) < decimals:
             fraction += "0"
-        # Trailing # would strip zeros; this subset treats fraction placeholders
-        # as 0-digits only when the pattern uses 0, else keep rounded digits.
-        if fraction_pat and set(fraction_pat) == {"#"}:
-            fraction = fraction.rstrip("0")
-            formatted = f"{integer}.{fraction}" if fraction else integer
-        else:
-            formatted = f"{integer}.{fraction}" if decimals else integer
+        # Mixed 0/#: strip trailing zeros only on '#' placeholders (MS ####.# / #.0#).
+        fraction = _trim_fraction_digits(fraction, fraction_pat)
+        formatted = f"{integer}.{fraction}" if fraction else integer
     else:
         formatted = integer
     if percent:
@@ -351,18 +505,20 @@ def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
 
 
 def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
-    """Bounded TEXT date formats: Y/M/D runs with literal separators."""
+    """Bounded TEXT date formats: Y/M/D runs plus English month/weekday names."""
     if _NUMBER_FORMAT_FORBIDDEN.search(format_text):
         return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
     try:
         year, month, day = _excel_serial_ymd(serial)
     except OverflowError:
         return ErrorValue("#NUM!", "TEXT date serial is outside the supported range")
+    # Excel Sunday=0 weekday index from the 1900 serial day (engine profile).
+    serial_day = math.floor(serial)
+    weekday = int((serial_day - 1) % 7)
     output: list[str] = []
     index = 0
-    upper = format_text  # case-insensitive tokens; literals keep their case
-    while index < len(upper):
-        match = _DATE_FORMAT_TOKEN.match(upper, index)
+    while index < len(format_text):
+        match = _DATE_FORMAT_TOKEN.match(format_text, index)
         if match is None:
             character = format_text[index]
             if character.isalpha():
@@ -375,10 +531,22 @@ def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
         if token in {"y", "yy", "yyy", "yyyy"}:
             text_year = f"{year:04d}"
             output.append(text_year if token in {"yyyy", "yyy"} else text_year[-2:])
+        elif token == "mmmmm":
+            output.append(_MONTH_ABBREV[month - 1][:1])
+        elif token == "mmmm":
+            output.append(_MONTH_FULL[month - 1])
+        elif token == "mmm":
+            output.append(_MONTH_ABBREV[month - 1])
         elif token in {"m", "mm"}:
             output.append(f"{month:02d}" if token == "mm" else str(month))
+        elif token == "dddd":
+            output.append(_WEEKDAY_FULL[weekday])
+        elif token == "ddd":
+            output.append(_WEEKDAY_ABBREV[weekday])
+        elif token == "dd":
+            output.append(f"{day:02d}")
         else:
-            output.append(f"{day:02d}" if token == "dd" else str(day))
+            output.append(str(day))
     return "".join(output)
 
 
@@ -399,10 +567,13 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
         number = float(parsed)  # type: ignore[arg-type]
     else:
         return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
-    # Date formats: only Y/M/D tokens and non-letter literals.
+    # Date formats: only Y/M/D(/names) tokens and non-letter literals.
     stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
     if stripped != format_text and all(not character.isalpha() for character in stripped):
         return _text_date_format(float(number), format_text)
+    fraction = _text_fraction_format(float(number), format_text)
+    if fraction is not None:
+        return fraction
     return _text_number_format(float(number), format_text)
 
 
