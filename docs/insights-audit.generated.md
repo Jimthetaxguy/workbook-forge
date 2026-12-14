@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **229**
 - Catalog-only: **292**
 - Semantic specs: **229**
-- Shared fixture cases: **3278**
+- Shared fixture cases: **3281**
 - Evidence grades: `{'dual_engine': 229}`
 - Profile classes: `{'unclassified': 229}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7118 | `rust/src/lib.rs` | 9795 | 0.727 |
-| `python/workbook_forge/worksheet_functions.py` | 1949 | `rust/src/worksheet_functions.rs` | 2739 | 0.712 |
+| `python/workbook_forge/worksheet_functions.py` | 1949 | `rust/src/worksheet_functions.rs` | 2743 | 0.711 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2817 | 0.692 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -87,7 +87,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 9795 | `rust/src/lib.rs` |
 | 4595 | `rust/src/toolkit.rs` |
 | 2817 | `rust/src/xlsx/mod.rs` |
-| 2739 | `rust/src/worksheet_functions.rs` |
+| 2743 | `rust/src/worksheet_functions.rs` |
 | 2342 | `rust/src/model.rs` |
 | 1478 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (38)
+## Implemented functions with fewer than 5 fixture mentions (36)
 
 | Mentions | Function |
 | ---: | --- |
@@ -179,11 +179,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BITAND` |
 | 4 | `CEILING.PRECISE` |
 | 4 | `DAY` |
-| 4 | `DOLLAR` |
 | 4 | `DOLLARFR` |
 | 4 | `FALSE` |
 | 4 | `FIND` |
-| 4 | `FIXED` |
 | 4 | `FVSCHEDULE` |
 | 4 | `ISPMT` |
 | 4 | `NOMINAL` |

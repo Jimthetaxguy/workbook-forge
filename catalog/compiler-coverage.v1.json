@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "cd77c67c38909d9f0643662b65bd4cbd8a74d286f8cd4e79d02a54ad00f11a44",
+  "formula_fixture_sha256": "2bda980705cd7fadecdcc70ae0dca49324637523d9a0d9490563214d90ea8790",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5394,6 +5394,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dollar-default-decimals",
+        "dollar-large-magnitude-negative-decimals",
         "dollar-negative-decimals",
         "dollar-negative-parentheses",
         "dollar-positive-two-decimals"
@@ -6871,6 +6872,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "fixed-large-magnitude-negative-decimals",
         "fixed-microsoft-default-decimals",
         "fixed-microsoft-negative-decimals",
         "fixed-microsoft-no-commas",
@@ -17609,6 +17611,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "text-large-magnitude-integer-pattern",
         "text-microsoft-currency",
         "text-microsoft-date-mm-dd-yy",
         "text-microsoft-leading-zeros",

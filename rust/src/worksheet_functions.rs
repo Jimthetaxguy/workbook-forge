@@ -2327,6 +2327,19 @@ fn commas_integer(digits: &str) -> String {
     parts.join(",")
 }
 
+/// Decimal digit string for a non-negative finite magnitude without `i64` narrowing.
+///
+/// Matches Python `str(int(magnitude))` for the FIXED/DOLLAR/TEXT paths after
+/// ROUND half-away: fixed-point formatting of the f64 decimal expansion, not
+/// a saturating integer cast (which fails above `i64::MAX`, e.g. `1E20`).
+fn unsigned_integer_digits(magnitude: f64) -> String {
+    debug_assert!(magnitude.is_finite() && magnitude >= 0.0);
+    if magnitude == 0.0 {
+        return "0".to_string();
+    }
+    format!("{magnitude:.0}")
+}
+
 fn format_fixed_text(number: f64, decimals: i32, no_commas: bool) -> Result<String, FormulaError> {
     let rounded = round_to_precision(number, decimals, "nearest")?;
     let sign = if rounded < 0.0 { "-" } else { "" };
@@ -2348,11 +2361,7 @@ fn format_fixed_text(number: f64, decimals: i32, no_commas: bool) -> Result<Stri
         };
         Ok(format!("{sign}{formatted}"))
     } else {
-        let integer = if rounded == 0.0 {
-            "0".to_string()
-        } else {
-            (magnitude as i64).to_string()
-        };
+        let integer = unsigned_integer_digits(magnitude);
         let integer = if no_commas {
             integer
         } else {
@@ -2521,12 +2530,7 @@ fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaE
         let (integer, fraction) = body.split_once('.').unwrap();
         (integer.to_string(), Some(fraction.to_string()))
     } else {
-        let integer = if magnitude == 0.0 {
-            "0".to_string()
-        } else {
-            (magnitude as i64).to_string()
-        };
-        (integer, None)
+        (unsigned_integer_digits(magnitude), None)
     };
     let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
     if integer.len() < min_digits {
