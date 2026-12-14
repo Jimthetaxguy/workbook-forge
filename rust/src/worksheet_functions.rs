@@ -4633,16 +4633,13 @@ pub(super) fn array_shaping_call(
                             // Ambiguous slot: sort_order (1/-1, incl. bool/text
                             // numbers) or the next by_array. Non-numeric scalars
                             // stay for by_array (twin of the Python path).
-                            match to_number(&value) {
-                                Ok(number) => {
-                                    if number.is_finite() && (number == 1.0 || number == -1.0) {
-                                        sort_order = number as i64;
-                                        index += 1;
-                                    } else if number.is_finite() && number.fract() == 0.0 {
-                                        return Err(FormulaError::Value);
-                                    }
+                            if let Ok(number) = to_number(&value) {
+                                if number.is_finite() && (number == 1.0 || number == -1.0) {
+                                    sort_order = number as i64;
+                                    index += 1;
+                                } else if number.is_finite() && number.fract() == 0.0 {
+                                    return Err(FormulaError::Value);
                                 }
-                                Err(_) => {}
                             }
                         }
                         CalcValue::Range(_) | CalcValue::Array(_) => {}
