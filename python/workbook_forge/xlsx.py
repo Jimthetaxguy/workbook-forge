@@ -7,8 +7,9 @@ file and never lets stored formula caches become calculation inputs.
 Import, fresh generation and preservation-aware patch stay in this module.
 ``import_xlsx`` is the orchestrator; ``_import_one_sheet`` and the inspect
 metadata helpers feed it. ``_fresh_parts`` is generation, with
-``_fresh_worksheet_part`` for each sheet; ``_patch_import`` is the imported
-rewrite. The same seams exist in ``rust/src/xlsx/``.
+``_fresh_worksheet_part`` for each sheet; imported rewrite is
+``export_xlsx`` (surgical cell-span patch, or Workbook path for insertions).
+The same seams exist in ``rust/src/xlsx/``.
 """
 
 from __future__ import annotations
@@ -1054,19 +1055,26 @@ def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
     return parts
 
 
-def _check_preserved_validation(workbook: Workbook, document: dict[str, Any]) -> None:
+def _check_preserved_validation_parts(
+    parts: dict[str, bytes],
+    sheet_parts: dict[str, str],
+    document: dict[str, Any],
+) -> None:
     """Never imply that new application constraints already exist in Excel.
 
-    This first transformer preserves imported validation rather than replacing
-    rules it cannot understand. Only safe outer whitespace/equals differences
-    are normalized; strings and the formula's logic retain exact meaning.
+    Preserves imported validation rather than replacing rules it cannot
+    understand. Only safe outer whitespace/equals differences are normalized.
     """
+    sheet_by_fold = {name.casefold(): name for name in sheet_parts}
     for binding in document.get("inputs", {}).values():
-        sheet = next(
-            name for name in workbook.sheet_names if name.casefold() == binding["sheet"].casefold()
-        )
-        part = workbook._sheet_parts[sheet]
-        root = _safe_xml(workbook._parts[part], part)
+        sheet = sheet_by_fold.get(binding["sheet"].casefold())
+        if sheet is None:
+            raise UnsupportedWorkbook(
+                f"input constraints at {binding['sheet']}!{binding['address']} do not match "
+                "preserved Excel validation; imported validation changes are unsupported"
+            )
+        part = sheet_parts[sheet]
+        root = _safe_xml(parts[part], part)
         address = _normal_address(binding["address"])
         covering = [
             node
@@ -1093,6 +1101,10 @@ def _check_preserved_validation(workbook: Workbook, document: dict[str, Any]) ->
                 f"input constraints at {sheet}!{address} do not match preserved Excel validation; "
                 "imported validation changes are unsupported"
             )
+
+
+def _check_preserved_validation(workbook: Workbook, document: dict[str, Any]) -> None:
+    _check_preserved_validation_parts(workbook._parts, workbook._sheet_parts, document)
 
 
 def _check_chart_sheets(guard, original: dict[str, Any], current: dict[str, Any]) -> None:
@@ -1454,50 +1466,6 @@ def _render_patched_cell(
     return f"<{prefix}c{attr_text}>{inner}</{prefix}c>".encode("utf-8")
 
 
-def _check_preserved_validation_parts(
-    parts: dict[str, bytes],
-    sheet_parts: dict[str, str],
-    document: dict[str, Any],
-) -> None:
-    """Same validation binding check as ``_check_preserved_validation``, over parts."""
-    sheet_by_fold = {name.casefold(): name for name in sheet_parts}
-    for binding in document.get("inputs", {}).values():
-        sheet = sheet_by_fold.get(binding["sheet"].casefold())
-        if sheet is None:
-            raise UnsupportedWorkbook(
-                f"input constraints at {binding['sheet']}!{binding['address']} do not match "
-                "preserved Excel validation; imported validation changes are unsupported"
-            )
-        part = sheet_parts[sheet]
-        root = _safe_xml(parts[part], part)
-        address = _normal_address(binding["address"])
-        covering = [
-            node
-            for node in root.findall("m:dataValidations/m:dataValidation", NS)
-            if any(
-                _in_range(address, reference) for reference in node.attrib.get("sqref", "").split()
-            )
-        ]
-        expected_blank = not binding.get("required", True)
-        matching = False
-        if len(covering) == 1:
-            node = covering[0]
-            formula = node.find(_q("formula1"))
-            matching = (
-                node.attrib.get("type") == "custom"
-                and node.attrib.get("showErrorMessage", "0") in {"1", "true"}
-                and node.attrib.get("errorStyle", "stop") == "stop"
-                and (node.attrib.get("allowBlank", "0") in {"1", "true"}) == expected_blank
-                and formula is not None
-                and (formula.text or "").strip().removeprefix("=") == _validation(binding)
-            )
-        if not matching:
-            raise UnsupportedWorkbook(
-                f"input constraints at {sheet}!{address} do not match preserved Excel validation; "
-                "imported validation changes are unsupported"
-            )
-
-
 def _apply_recalc_metadata(parts: dict[str, bytes], workbook_part: str) -> set[str]:
     """Set full-calc flags and drop a calculation chain when present.
 
@@ -1593,33 +1561,33 @@ def _validate_staged_package(path: Path, changed_parts: set[str]) -> None:
 
 
 def _sheet_parts_for_export(model: WorkbookModel, baseline: _Baseline) -> tuple[str, dict[str, str]]:
-    """Return ``(workbook_part, sheet_name -> worksheet part)`` from the envelope or parts."""
-    from .workbook import WORKSHEET_REL, _resolve_part
+    """Return ``(workbook_part, sheet_name -> worksheet part)``.
 
+    Prefer the import envelope (always attached by ``import_xlsx``). A baseline
+    copied without an envelope falls back to parsing workbook relationships.
+    """
     envelope = getattr(model, "_envelope", None)
     if envelope is not None:
         return envelope.source.workbook_part, dict(envelope.source.sheet_parts)
+    from .workbook import WORKSHEET_REL, _resolve_part
+
     parts = dict(baseline.parts)
     workbook_part, _types = _require_transitional_workbook(parts)
     rels_part = _relationship_part(workbook_part)
     wb_root = _safe_xml(parts[workbook_part], workbook_part)
-    rel_root = _safe_xml(parts[rels_part], rels_part)
     rels = {
         rel.attrib["Id"]: rel
-        for rel in rel_root.findall(f"{{{PKG_REL}}}Relationship")
+        for rel in _safe_xml(parts[rels_part], rels_part).findall(f"{{{PKG_REL}}}Relationship")
         if "Id" in rel.attrib
     }
-    mapping: dict[str, str] = {}
     sheets = wb_root.find(_q("sheets"))
     if sheets is None:
         raise WorkbookError("workbook has no sheet collection")
+    mapping = {}
     for sheet in sheets.findall(_q("sheet")):
-        name = sheet.attrib.get("name")
-        rid = sheet.attrib.get(f"{{{REL_DOC}}}id")
-        if name is None or rid not in rels:
-            continue
-        relationship = rels[rid]
-        if relationship.attrib.get("Type") != WORKSHEET_REL:
+        name, rid = sheet.attrib.get("name"), sheet.attrib.get(f"{{{REL_DOC}}}id")
+        relationship = rels.get(rid) if name and rid else None
+        if relationship is None or relationship.attrib.get("Type") != WORKSHEET_REL:
             continue
         mapping[name] = _resolve_part(workbook_part, relationship.attrib.get("Target", ""))
     return workbook_part, mapping
@@ -1707,24 +1675,6 @@ def _apply_content_changes(workbook: Workbook, content_changes: list[_CellChange
             _write_cell_content(workbook._writable_cell(change.sheet, change.address), new)
         else:
             workbook.set_value(change.sheet, change.address, new.get("value"))
-
-
-def _patch_import(
-    workbook: Workbook,
-    original: dict[str, Any],
-    current: dict[str, Any],
-    merged: tuple[tuple[str, tuple[tuple[int, int, int, int], ...]], ...] = (),
-    guard=None,
-    engine=None,
-    names_json=None,
-) -> None:
-    _assert_import_structure(original, current, guard)
-    _check_preserved_validation(workbook, current)
-    if workbook._uses_1904_date_system:
-        _check_1904_formula_changes(original, current)
-    feature_changes, content_changes = _collect_import_changes(original, current, merged)
-    _check_feature_writes(guard, current, feature_changes, engine, names_json)
-    _apply_content_changes(workbook, content_changes)
 
 
 def export_snapshot(imported: WorkbookModel, document: dict[str, Any], output: str | Path) -> Path:

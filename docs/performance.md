@@ -31,17 +31,18 @@ checkout). Figures below are from one Linux cloud host on this change; Jim's
 Apple silicon M5 baseline for the same scenario was about 1,857 ms with
 400,004 `_digest` calls before the patch-writer change.
 
-| 100k-cell single-edit patch export | Before | After |
+| 100k-cell single-edit patch export | Before (main) | After (this change) |
 | --- | ---: | ---: |
-| Wall time (this Linux host, prebuilt base) | 63,661 ms | 949 ms |
+| Wall time (`tools/xlsx_patch_profile.py`) | ~5,400 ms | 903 ms |
 | `_digest` calls | 400,004 | 1 |
 | `Workbook.open` calls during export | 2 | 0 |
-| Peak RSS during export (this host) | 686 MiB | 281 MiB |
+| Peak RSS (MiB) | ~380 | ~283 |
 
-On Jim's M5 the pre-change wall time for the same scenario was ~1,857 ms with
-400,004 digest calls. The post-change path removes those hashing sweeps and the
-seed reopen; expect the M5 figure to fall well under the 600 ms target when
-re-measured with `tools/xlsx_patch_profile.py`.
+Before wall time is from an independent re-measure of `main` on a similar Linux
+host (~5.4 s), not the earlier 63 s claim (that run was distorted). After
+numbers are a fresh `tools/xlsx_patch_profile.py` run on this change. Jim's M5
+pre-change observation was ~1,857 ms with 400,004 digest calls; digest/open
+counts are host-stable. Re-run the profile script on M5 for the <600 ms check.
 
 ## Choose the path that matches your task
 
