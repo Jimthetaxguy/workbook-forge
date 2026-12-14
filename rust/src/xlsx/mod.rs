@@ -1586,6 +1586,9 @@ impl ImportedWorkbook {
     ) -> CalculationReport {
         self.session.calculate_with(workers, context)
     }
+    pub(crate) fn calculation_session(&self) -> &Session {
+        &self.session
+    }
     /// The session's offset from UTC in minutes, for NOW and TODAY.
     pub fn utc_offset_minutes(&self) -> i32 {
         self.session.utc_offset_minutes()
