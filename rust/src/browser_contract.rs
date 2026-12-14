@@ -977,13 +977,10 @@ fn apply_diff<W: CommandTarget + ?Sized>(
                 keys.insert(key.clone());
             }
             None => {
-                // Newly published. Formulas (and edits) are real changes;
-                // literals that only joined the unbound closure as single-cell
-                // precedents are not.
-                if targets.contains(key) {
-                    keys.insert(key.clone());
-                    continue;
-                }
+                // Newly published formulas are real changes. Literals that only
+                // joined the unbound closure (or a scalar patch of an unchanged
+                // edit target) are not — input-only edits are added below via
+                // input_of when before != after.
                 let formula = workbook
                     .read_cells(std::slice::from_ref(key))
                     .into_iter()
@@ -1004,10 +1001,8 @@ fn apply_diff<W: CommandTarget + ?Sized>(
             if report.values.contains_key(key) || keys.contains(key) {
                 continue;
             }
-            if targets.contains(key) {
-                keys.insert(key.clone());
-                continue;
-            }
+            // Edited targets with a real input change are added via input_of.
+            // Here: deleted cells or formulas that failed to publish.
             match workbook
                 .read_cells(std::slice::from_ref(key))
                 .into_iter()
