@@ -3947,6 +3947,11 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "YIELDDISC" | "PRICEMAT" | "YIELDMAT" => {
             return worksheet_functions::discount_maturity_call(name, args, env);
         }
+        "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
+            return worksheet_functions::coupon_bond_call(name, args, env);
+        }
+        "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
+        "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
         "HOUR" | "MINUTE" | "SECOND" | "TIME" => {
             return worksheet_functions::clock_call(name, args, env);
         }

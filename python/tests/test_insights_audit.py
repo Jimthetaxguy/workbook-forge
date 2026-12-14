@@ -38,7 +38,7 @@ def test_catalog_counts_match_readme_shape() -> None:
     catalog = data["catalog"]
     assert catalog["inventory_count"] == 521
     assert catalog["implemented_count"] + catalog["catalog_only_count"] == 521
-    assert catalog["catalog_only_count"] == 272
+    assert catalog["catalog_only_count"] == 264
     assert set(catalog["evidence_grades"]) <= {
         "profile",
         "dual_engine",

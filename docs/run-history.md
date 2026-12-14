@@ -20,6 +20,17 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Coupon PRICE/YIELD/DURATION and SUBTOTAL/AGGREGATE batch
+
+- **Change:** Dual-engine `PRICE`, `YIELD`, `DURATION`, `MDURATION`, `ACCRINT`,
+  `ACCRINTM`, `SUBTOTAL` and `AGGREGATE` with Microsoft/independent-arithmetic
+  fixtures. Coverage 249→257 implemented; catalog-only 272→264; fixtures
+  3374→3420; sources 278→286; semantic specs 249→257.
+- **Boundary:** Odd first/last (`ODDF*`/`ODDL*`) remain catalog-only. ACCRINT
+  refuses settlement after first_interest; AGGREGATE refuses function_num
+  16-19; SUBTOTAL/AGGREGATE hidden-row options are no-ops without row-hidden
+  metadata. No `schema_version`/`model_version` bump.
+
 ## 2026-12-14 — Typed-scalar lookup parity (MATCH/XMATCH/VLOOKUP)
 
 - **Change:** Python accepts a typed scalar as a one-element lookup/table array

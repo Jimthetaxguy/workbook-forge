@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 249 implemented / 272 catalog-only of
-521 inventory functions; 3,374 shared fixture cases; 249 semantic specs; every
+**Scope snapshot (from the appendix).** 257 implemented / 264 catalog-only of
+521 inventory functions; 3,420 shared fixture cases; 257 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -127,18 +127,19 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-272 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
+264 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
 reciprocal trigonometry and rank 7 simple financial leftovers
 (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
 shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
 (`TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR`) plus `CEILING.PRECISE`/`FLOOR.PRECISE`/
 `ISO.CEILING` shipped 2026-12-14. Rank 4 array shaping shipped 2026-12-14.
 Discount/maturity securities (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/
-`YIELDDISC`/`PRICEMAT`/`YIELDMAT`) shipped 2026-12-14 as the first closed-form
-slice of the deferred bond/price family.
+`YIELDDISC`/`PRICEMAT`/`YIELDMAT`) shipped 2026-12-14. Coupon
+`PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT`/`ACCRINTM` plus
+`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain.
 
 Catalog-only by category (appendix): Statistical 87, Engineering 49,
-Compatibility 37, Financial 20, Text 20, Math 15, Lookup 10, Information 8,
+Compatibility 37, Text 20, Math 13, Financial 4, Lookup 10, Information 8,
 Database 12, Logical 8, Cube 7, …
 
 ### Ranked implementation batches
@@ -151,7 +152,7 @@ Database 12, Logical 8, Cube 7, …
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` remain catalog-only; still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
-| 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICE*DISC`/`YIELD*DISC`/`PRICEMAT`/`YIELDMAT`) shipped 2026-12-14. Leave coupon `PRICE`/`YIELD`/`DURATION` and odd first/last for later. |
+| 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
 | 8 | **Compatibility aliases** (37) | Mostly renames of Statistical modern names not yet implemented — **do not** add aliases before the modern function. | — | Track only; implement modern Statistical first when prioritized. |
 | 9 | **Statistical distributions / forecast** (87) | High Excel surface, high numeric-profile risk, low agent urgency vs lookups/text. | `L` | Defer until Excel observation capacity exists. |
 | 10 | **Engineering complex / BESSEL / CONVERT**, Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Explicit refuse with typed reason remains correct. |
