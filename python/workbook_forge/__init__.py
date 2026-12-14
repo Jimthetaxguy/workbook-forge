@@ -2567,13 +2567,20 @@ def _excel_ymd_to_serial(year: int, month: int, day: int) -> int:
 
 
 def _as_range(value: object, name: str) -> _Range | ErrorValue:
+    """Require a criteria/sum range, not a typed literal.
+
+    Microsoft's COUNTIF/SUMIF pages ask for a range of cells. A worksheet
+    cell, INDEX/OFFSET, or IF-family selected reference is already wrapped as
+    :class:`_Range` (or still carries :class:`_Referenced`) before this helper
+    runs. A bare typed scalar stays ``#VALUE!``, matching Rust ``criteria_grid``.
+    """
     if isinstance(value, ErrorValue):
         return value
     if isinstance(value, _Range):
         return value
-    # A single-cell reference evaluates to its scalar value in the parser, so
-    # criterion functions treat that value as a one-cell rectangular range.
-    return _Range((value,), 1, 1)  # type: ignore[arg-type]
+    if isinstance(value, _Referenced):
+        return _Range((value.value,), 1, 1)
+    return ErrorValue("#VALUE!", f"{name} requires a range of cells")
 
 
 def _wildcard_pattern(pattern: str) -> _WildcardPattern | ErrorValue | None:
@@ -3301,17 +3308,32 @@ def _eval(
             if not isinstance(args[0], (_Range, ArrayValue)):
                 args = (_Range((args[0],), 1, 1), *args[1:])
         elif name in _CRITERIA_FUNCTIONS:
-            # A cell named where a range belongs is a range of one cell, so an
-            # error it holds is matched against the criterion like any other
-            # cell. A computed error in that position is still returned.
-            args = tuple(
-                _Range((value,), 1, 1)
-                if child.kind == "cell"
-                and _criteria_range_position(name, index)
-                and not isinstance(value, (_Range, ArrayValue))
-                else value
-                for index, (child, value) in enumerate(zip(node.children, args))
-            )
+            # Criteria/sum positions need a range before `_function` strips
+            # `_Referenced`. A direct cell (including one holding an error) is
+            # a one-cell range matched against the criterion. INDEX/OFFSET and
+            # IF-family selected references wrap the same way. INDEX/OFFSET of
+            # an error cell stays a computed error and propagates. Typed
+            # literals stay bare so `_as_range` returns `#VALUE!` (Rust
+            # criteria_grid profile; Microsoft asks for a range of cells).
+            converted: list[object] = []
+            for index, (child, value) in enumerate(zip(node.children, args)):
+                if not _criteria_range_position(name, index):
+                    converted.append(value)
+                    continue
+                if isinstance(value, (_Range, ArrayValue)):
+                    converted.append(value)
+                    continue
+                if isinstance(value, _Referenced):
+                    converted.append(_Range((value.value,), 1, 1))
+                    continue
+                if isinstance(value, ErrorValue) and child.kind != "cell":
+                    converted.append(value)
+                    continue
+                if child.kind == "cell" or _returns_reference(child):
+                    converted.append(_Range((value,), 1, 1))
+                    continue
+                converted.append(value)
+            args = tuple(converted)
         return _function(name, args, budget)
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")
 
@@ -3878,6 +3900,27 @@ def _is_lookup_match(candidate: object, lookup_value: object) -> bool:
     if isinstance(candidate, bool) != isinstance(lookup_value, bool):
         return False
     return candidate == lookup_value
+
+
+def _approximate_lookup_cmp(candidate: object, lookup_value: object) -> int | None:
+    """Same-type order for approximate MATCH/VLOOKUP, or None to skip.
+
+    Microsoft requires an ordered lookup column; mixed types are a profile
+    (skip), not a cross-type Excel claim. Python's ``True == 1`` / ``True <= n``
+    must not leak into that scan — same rule as :func:`_is_lookup_match`.
+    """
+    candidate = _dereference(candidate)
+    lookup_value = _dereference(lookup_value)
+    if isinstance(candidate, bool) != isinstance(lookup_value, bool):
+        return None
+    try:
+        if candidate < lookup_value:
+            return -1
+        if candidate > lookup_value:
+            return 1
+        return 0
+    except TypeError:
+        return None
 
 
 def _wildcard_search(
@@ -5879,14 +5922,14 @@ def _function(
             for index, value in enumerate(vector, 1):
                 if isinstance(value, ErrorValue):
                     continue
-                try:
-                    valid = value <= lookup if match_type == 1 else value >= lookup
-                except TypeError:
-                    # Same-type approximate profile as HLOOKUP: skip other types
-                    # rather than invent a cross-type order. Microsoft does not
-                    # specify mixed-type approximate MATCH; Excel unchecked.
+                # Same-type approximate profile as HLOOKUP / Rust compare: skip
+                # other types rather than invent a cross-type order. Microsoft
+                # does not specify mixed-type approximate MATCH; Excel unchecked.
+                order = _approximate_lookup_cmp(value, lookup)
+                if order is None:
                     continue
-                if valid:
+                qualifies = order <= 0 if match_type == 1 else order >= 0
+                if qualifies:
                     candidate = index
                 else:
                     break
@@ -5950,33 +5993,32 @@ def _function(
                     return indexed
                 return table.values[(indexed - 1) * table.columns + column - 1]
         candidate: int | None = None
-        pattern_cache = [_UNSET_WILDCARD]
-        for index, value in enumerate(first_column):
-            if isinstance(value, ErrorValue):
-                if exact:
+        if exact:
+            pattern_cache = [_UNSET_WILDCARD]
+            for index, value in enumerate(first_column):
+                if isinstance(value, ErrorValue):
                     return value
-                continue
-            matched = (
-                _wildcard_lookup_match(value, lookup, budget, pattern_cache)
-                if exact
-                else _is_lookup_match(value, lookup)
-            )
-            if isinstance(matched, ErrorValue):
-                return matched
-            if matched:
-                candidate = index
-                break
-            if not exact:
-                try:
-                    if value < lookup:
-                        candidate = index
-                    elif value > lookup:
-                        break
-                except TypeError:
-                    # Same-type approximate profile as HLOOKUP: skip other types
-                    # rather than invent a cross-type order. Microsoft does not
-                    # specify mixed-type approximate VLOOKUP; Excel unchecked.
+                matched = _wildcard_lookup_match(value, lookup, budget, pattern_cache)
+                if isinstance(matched, ErrorValue):
+                    return matched
+                if matched:
+                    candidate = index
+                    break
+        else:
+            # Same ascending scan as MATCH type 1 / Rust approximate_match_index:
+            # last value ≤ lookup; stop at the first same-type value that is
+            # greater. Exact hits must not end the scan early (duplicates and
+            # unsorted tails would otherwise disagree with MATCH and Rust).
+            for index, value in enumerate(first_column):
+                if isinstance(value, ErrorValue):
                     continue
+                order = _approximate_lookup_cmp(value, lookup)
+                if order is None:
+                    continue
+                if order <= 0:
+                    candidate = index
+                else:
+                    break
         if candidate is None:
             return ErrorValue("#N/A", "VLOOKUP value not found")
         return table.values[candidate * table.columns + column - 1]

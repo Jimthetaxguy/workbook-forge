@@ -86,15 +86,12 @@ Nothing here invents an Excel result.
 | **Effort** | `M` (sweep + shared helper). |
 | **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
 
-### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(criteria INDEX + typed-scalar lookups closed)~~
+### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Status** | Criteria INDEX closed earlier. Typed-scalar lookup slice closed: Python `MATCH` / `XMATCH` / `VLOOKUP` accept a typed scalar as a one-element array via shared `_as_lookup_range`, matching Rust and the existing XLOOKUP profile (`=MATCH(1,1,0)` → `1`, `=VLOOKUP(1,1,1,FALSE)` → `1`). Typed-literal criteria ranges (`=COUNTIF(1,1)`) stay Rust `#VALUE!` / Python wrap (single-cell refs evaluate to scalars before criteria wrapping); HLOOKUP still refuses one-cell INDEX and typed scalar tables. |
-| **Evidence** | Rust unit test `typed_scalars_are_one_element_lookup_arrays`; Python `test_scalar_lookup_arrays.py`; dual-engine session test; `docs/behavior-profiles.md`. |
-| **Impact** | Formula Lab (Rust) and Python SDK agree on typed-scalar lookups; criteria typed-literal split remains a documented engine difference. |
-| **Effort** | Remaining criteria-literal alignment `S`–`M` (needs a Python reference mark or Rust scalar wrap decision). |
-| **PR slice** | Closed for classic lookups + XLOOKUP/XMATCH scalars. Next optional: settle `COUNTIF(1,1)` without breaking one-cell criteria. |
+| **Status** | Closed end-to-end. Criteria INDEX and typed-scalar `MATCH`/`XMATCH`/`VLOOKUP`/`XLOOKUP` already agreed. Typed-literal criteria/sum ranges now refuse in both engines (`=COUNTIF(1,1)` → `#VALUE!`): Python wraps only worksheet cells, INDEX/OFFSET, and IF-family selected references before `_function` strips `_Referenced`, matching Rust `criteria_grid` and Microsoft's range-of-cells wording. Approximate `MATCH` type ±1 / `VLOOKUP` TRUE now share Python's scan-and-break (Microsoft ascending/descending rule; `=MATCH(40,B2:B5,-1)` on ascending → `#N/A`). HLOOKUP still refuses one-cell INDEX and typed scalar tables (both engines). |
+| **Evidence** | `test_criteria_literal_range.py`; `test_approximate_match_order.py`; dual-engine criteria + approximate-order cases; Rust unit asserts; `docs/behavior-profiles.md`. |
 
 ### P1-8 — `=""+1` empty-text numeric coercion
 
@@ -177,16 +174,15 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Rust `xlsx.rs` seam split is on `main` (`rust/src/xlsx/mod.rs` plus generate/preserve/bytes modules). Remaining skew: appendix `xlsx.py` 1,275 vs `xlsx/mod.rs` 2,811; `python_engine.py` 973 vs `toolkit.rs` 3,755; `agent.py` 510 vs `agent.rs` 1,311. Browser/event-log still beside toolkit (`event_log.rs`, `browser_contract.rs`, `wasm.rs`). |
+| **Status** | Rust `xlsx.rs` seam split is on `main` (`rust/src/xlsx/mod.rs` plus generate/preserve/bytes modules). Remaining skew: see appendix paired sizes for `xlsx.py` / `xlsx/mod.rs`, `python_engine.py` / `toolkit.rs`, `agent.py` / `agent.rs`. Browser/event-log still beside toolkit (`event_log.rs`, `browser_contract.rs`, `wasm.rs`). |
 | **PR slice** | Mirror any shared refusal table in a single documented list; further toolkit splits only when a vertical needs it. |
 
-### P2-B3 — Source-compiler runtime copies
+### P2-B3 — Source-compiler runtime copies ~~(udiff layers landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `source_runtime_v2.py` … `v6.py` total **1,645** lines beside `source_graph.py` (**812**). Appendix: `source_runtime_v3` / `v4` unmentioned in human docs. |
-| **Status** | Since #204, profiles 3–6 are stored as udiff layers (`source_runtime_v{3..6}.{py,rs}.udiff`) over `source_runtime_v2.{py,rs}`; only v2 remains a full module, so the counts above describe the tree before #204. |
-| **Impact** | Profile fixes must be repeated; dead narrative surface. |
+| **Status** | Since #204, profiles 3–6 are udiff layers over `source_runtime_v2`; appendix lists only the v2 full module. Remaining: shared lowering helpers still duplicated across layers. |
+| **Impact** | Profile fixes can still need layer-by-layer patches. |
 | **Effort** | `M`. |
 | **PR slice** | Document the version matrix in `docs/source-graph-v6.md` (pointer table); later PR collapses shared lowering helpers. Do not delete a profile runtime without compiler tests. |
 
@@ -194,7 +190,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Acceptance Playwright file split by FLOWS.md groups on `main`. Appendix largest web tests: `edit-export.spec.ts` 1,925; `fill-clipboard.spec.ts` 743; `touch.spec.ts` 579; `adapter.ts` still 1,369. |
+| **Status** | Acceptance Playwright file split by FLOWS.md groups on `main`. Appendix largest web tests: see `insights-audit.generated.md` (edit-export / fill-clipboard / touch; `adapter.ts` still large). |
 
 ### P2-B5 — Duplicated coercion / whole-number helpers
 
@@ -249,9 +245,9 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
-3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ criteria INDEX + typed-scalar MATCH/XMATCH/VLOOKUP closed; optional `COUNTIF(1,1)` alignment remains.
+3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels (coordinate with catalog batches).
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---

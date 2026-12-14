@@ -183,6 +183,129 @@ def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):
     assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
 
 
+def test_approximate_match_order_agrees_with_microsoft_examples(engine):
+    """MATCH type ±1 / VLOOKUP TRUE stop at the first out-of-order value.
+
+    Microsoft's MATCH page: type -1 needs descending order, and
+    ``=MATCH(40,B2:B5,-1)`` on ascending 25/38/40/41 is ``#N/A``. Type 1 and
+    VLOOKUP TRUE need ascending; an unsorted later cell must not replace an
+    earlier qualifying position. Expected values are from that page and
+    independent order arithmetic, not either engine.
+    """
+    cells = {
+        "B2": {"value": 25},
+        "B3": {"value": 38},
+        "B4": {"value": 40},
+        "B5": {"value": 41},
+        "C2": {"value": 41},
+        "C3": {"value": 40},
+        "C4": {"value": 38},
+        "C5": {"value": 25},
+        "D2": {"value": 25},
+        "D3": {"value": 40},
+        "D4": {"value": 30},
+        "D5": {"value": 20},
+        "E2": {"value": 1},
+        "E3": {"value": 2},
+        "E4": {"value": 3},
+        "E5": {"value": 4},
+        "F1": {"formula": "=MATCH(40,B2:B5,-1)"},
+        "F2": {"formula": "=MATCH(40,C2:C5,-1)"},
+        "F3": {"formula": "=MATCH(39,B2:B5,1)"},
+        "F4": {"formula": "=MATCH(35,D2:D5,1)"},
+        "F5": {"formula": "=VLOOKUP(35,D2:E5,2,TRUE)"},
+        "F6": {"formula": "=VLOOKUP(40,D2:E5,2,TRUE)"},
+        "F7": {"formula": "=MATCH(40,D2:D5,1)"},
+        "G2": {"value": 10},
+        "G3": {"value": 20},
+        "G4": {"value": 20},
+        "G5": {"value": 30},
+        "H2": {"value": 1},
+        "H3": {"value": 2},
+        "H4": {"value": 3},
+        "H5": {"value": 4},
+        "F8": {"formula": "=VLOOKUP(20,G2:H5,2,TRUE)"},
+        "I2": {"value": 10},
+        "I3": {"value": True},
+        "I4": {"value": 20},
+        "I5": {"value": 15},
+        "F10": {"formula": "=MATCH(18,I2:I5,1)"},
+    }
+    outputs = {
+        "asc_minus": "F1",
+        "desc_minus": "F2",
+        "asc_type1": "F3",
+        "unsorted_type1": "F4",
+        "unsorted_vlookup": "F5",
+        "unsorted_vlookup_exact": "F6",
+        "unsorted_match_exact": "F7",
+        "dup_vlookup": "F8",
+        "mixed_bool_match": "F10",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["asc_minus"] == {"error": "#N/A"}
+    assert report["outputs"]["desc_minus"] == 2
+    assert report["outputs"]["asc_type1"] == 2
+    assert report["outputs"]["unsorted_type1"] == 1
+    assert report["outputs"]["unsorted_vlookup"] == 1
+    assert report["outputs"]["unsorted_vlookup_exact"] == 4
+    assert report["outputs"]["unsorted_match_exact"] == 4
+    assert report["outputs"]["dup_vlookup"] == 3
+    assert report["outputs"]["mixed_bool_match"] == 1
+
+
+def test_typed_literal_criteria_ranges_are_value_error(engine):
+    """COUNTIF/SUMIF criteria (and sum) arguments require a cell range.
+
+    Microsoft's COUNTIF and SUMIF pages ask for a range of cells. A typed
+    scalar is not a range, so both engines return ``#VALUE!``. One-cell
+    references and IF-selected references still match. Expected values follow
+    that wording and independent arithmetic on A1/B1, not either engine.
+    """
+    cells = {
+        "A1": {"value": 1},
+        "B1": {"value": 10},
+        "C1": {"formula": "=COUNTIF(1,1)"},
+        "D1": {"formula": "=SUMIF(1,1)"},
+        "E1": {"formula": "=SUMIF(A1,1,2)"},
+        "F1": {"formula": "=COUNTIFS(1,1)"},
+        "G1": {"formula": "=SUMIFS(2,1,1)"},
+        "H1": {"formula": "=AVERAGEIF(1,1)"},
+        "I1": {"formula": "=COUNTIF(A1,1)"},
+        "J1": {"formula": "=SUMIF(A1,1,B1)"},
+        "K1": {"formula": "=COUNTIF(IF(TRUE,A1),1)"},
+        "L1": {"formula": "=COUNTIF(IF(TRUE,1),1)"},
+    }
+    outputs = {
+        "countif_lit": "C1",
+        "sumif_lit": "D1",
+        "sumif_sum_lit": "E1",
+        "countifs_lit": "F1",
+        "sumifs_lit": "G1",
+        "averageif_lit": "H1",
+        "countif_cell": "I1",
+        "sumif_cell": "J1",
+        "countif_if_ref": "K1",
+        "countif_if_lit": "L1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    for key in (
+        "countif_lit",
+        "sumif_lit",
+        "sumif_sum_lit",
+        "countifs_lit",
+        "sumifs_lit",
+        "averageif_lit",
+        "countif_if_lit",
+    ):
+        assert report["outputs"][key] == {"error": "#VALUE!"}, key
+    assert report["outputs"]["countif_cell"] == 1
+    assert report["outputs"]["sumif_cell"] == 10
+    assert report["outputs"]["countif_if_ref"] == 1
+
+
 @pytest.mark.parametrize("sheet_name", ["Q1", "A1", "XFD1048576"])
 def test_cell_shaped_sheet_names_resolve_and_invalidate(engine, sheet_name):
     source = f"={sheet_name}!A1+1"
