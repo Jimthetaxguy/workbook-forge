@@ -4375,12 +4375,6 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             ));
         }
         "MATCH" => return match_fn(args, &values, name, &env.wildcard_work_remaining),
-        "INDEX" => {
-            return match index_fn(args, &values, name)? {
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(value),
-                CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
-            };
-        }
         "VLOOKUP" => return vlookup_fn(args, &values, name, &env.wildcard_work_remaining),
         "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MINIFS"
         | "MAXIFS" => {
@@ -7066,25 +7060,23 @@ fn match_fn(
     propagate_value_error(&lookup)?;
     // lookup_array is a vector: one row or one column. A computed array
     // already had that limit. A range has it too. An error value in
-    // match_type is returned before the range is refused for its shape, as
-    // an error in lookup_value already is.
-    let list = match &values[1] {
-        CalcValue::Array(array) if array.row_count() != 1 && array.column_count() != 1 => {
-            return Err(FormulaError::Value);
-        }
-        CalcValue::Range(rows)
-            if rows.len() != 1 && rows.first().is_none_or(|row| row.len() != 1) =>
-        {
-            if let Some(
-                CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)),
-            ) = values.get(2)
-            {
-                return Err(error.clone());
-            }
-            return Err(FormulaError::Value);
-        }
-        other => flatten(other.clone()),
+    // match_type is returned before either shape is refused, as an error in
+    // lookup_value already is.
+    let two_dimensional = match &values[1] {
+        CalcValue::Array(array) => array.row_count() != 1 && array.column_count() != 1,
+        CalcValue::Range(rows) => rows.len() != 1 && rows.first().is_none_or(|row| row.len() != 1),
+        _ => false,
     };
+    if two_dimensional {
+        if let Some(
+            CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)),
+        ) = values.get(2)
+        {
+            return Err(error.clone());
+        }
+        return Err(FormulaError::Value);
+    }
+    let list = flatten(values[1].clone());
     let match_type = if values.len() > 2 {
         to_number(&flatten(values[2].clone())[0])? as i32
     } else {
@@ -7176,12 +7168,12 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     };
     let height = rows.len();
     let width = rows.first().map_or(0, Vec::len);
-    // Microsoft: row_num is optional for a one-row reference, written
-    // INDEX(reference,,column_num) or INDEX(reference,column_num), and
-    // column_num is optional for a one-column reference. Omitting both
-    // returns the area. With one row and no column_num, the single position
-    // is the column, so INDEX(A1:C1,2) is B1 and INDEX({1,2},2) is 2, as in
-    // Excel.
+    // Workbook Forge one-row/one-column profile: row_num may be omitted for a
+    // one-row reference, written INDEX(reference,,column_num) or
+    // INDEX(reference,column_num), and column_num may be omitted for a
+    // one-column reference. Omitting both returns the area. With one row and
+    // no column_num, the single position is the column, so INDEX(A1:C1,2) is
+    // B1 and INDEX({1,2},2) is 2.
     let row_omitted = matches!(args.get(1), Some(Expr::Missing));
     let col_absent = values.len() < 3;
     let col_omitted = !col_absent && matches!(args.get(2), Some(Expr::Missing));
@@ -8891,6 +8883,17 @@ mod tests {
             "{} formula(s) disagreed:\n{}",
             mismatches.len(),
             mismatches.join("\n")
+        );
+    }
+
+    /// Dual-engine agreement with the Python evaluator: `match_type` is
+    /// checked before a two-dimensional array constant is refused. Not an
+    /// Excel observation.
+    #[test]
+    fn match_array_constant_returns_match_type_error_before_two_dimensional_refusal() {
+        assert_eq!(
+            evaluate("=MATCH(2,{1,2;3,4},1/0)", &HashMap::new(), "S"),
+            Err(FormulaError::Div0)
         );
     }
 
