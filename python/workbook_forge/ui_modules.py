@@ -16,6 +16,7 @@ from .model import Bindings, Workbook
 
 MANIFEST_VERSION = 1
 BOUND_FORM_KIND = "bound-form"
+FORMULA_ISSUES_KIND = "formula-issues"
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 _BINDING_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
@@ -170,6 +171,36 @@ def _binding_source(bindings: Mapping[str, Any], name: str) -> Mapping[str, Any]
         return {}
     source = binding.get("source")
     return source if isinstance(source, Mapping) else {}
+
+
+def check_formula_issues(manifest: Mapping[str, Any]) -> None:
+    """Kind-specific correspondence for formula-issues (in addition to the schema)."""
+    if manifest.get("kind") != FORMULA_ISSUES_KIND:
+        return
+    slots = manifest.get("slots")
+    bindings = manifest.get("bindings")
+    if not isinstance(slots, Mapping) or not isinstance(bindings, Mapping):
+        _refuse("invalid_manifest", "", "manifest must have slots and bindings")
+    inputs = slots.get("inputs", {})
+    outputs = slots.get("outputs", {})
+    if not isinstance(inputs, Mapping) or not isinstance(outputs, Mapping):
+        _refuse("invalid_manifest", "slots", "inputs and outputs must be objects")
+    if set(inputs) != {"diagnostics"} or outputs:
+        _refuse("invalid_manifest", "slots", "formula-issues requires only input slot diagnostics")
+    slot = inputs.get("diagnostics")
+    if not isinstance(slot, Mapping) or slot.get("value_type") != "diagnostics" or slot.get("required") is False:
+        _refuse(
+            "invalid_manifest",
+            "slots.inputs.diagnostics",
+            "diagnostics must be a required diagnostics slot",
+        )
+    source = _binding_source(bindings, "diagnostics")
+    if source.get("kind") != "session.diagnostics":
+        _refuse(
+            "incompatible_binding",
+            "bindings.diagnostics",
+            "formula-issues must bind diagnostics to session.diagnostics",
+        )
 
 
 def check_manifest_bindings_declared(

@@ -12,6 +12,12 @@ export const BOUND_FORM_VALUE_MISSING = 'Missing';
 export const BOUND_FORM_EMPTY =
   'This workbook has no declared input or output bindings.';
 
+export const FORMULA_ISSUES_NOTE =
+  'Workbook Forge leaves these cells blank while it cannot calculate their formulas. The list shows why.';
+
+export const FORMULA_ISSUES_FALLBACK =
+  'formula could not be calculated';
+
 /**
  * Format a ViewModuleError for a panel notice. Formula Lab uses this when a
  * view-module mount fails (`main.ts`). Does not invent engine text.

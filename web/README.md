@@ -30,9 +30,11 @@
   The Bindings panel mounts a `bound-form` generated from a workbook's
   declared v1 bindings (`generateBoundForm` / `python/workbook_forge/ui_modules.py`);
   values come from session observations and the renderer does not calculate.
-  Shared panel list, empty and labeled meta markup live under
-  `univer-spike/src/view-modules/` with `vm-*` classes in `shell.css`.
-  Authoring contract:
+  The Formula issues panel mounts `formula-issues` from
+  `fixtures/ui-modules/formula-lab-issues.v1.json` over `session.diagnostics`
+  (same observation rule). Shared panel list, empty and labeled meta markup
+  live under `univer-spike/src/view-modules/` with `vm-*` classes in
+  `shell.css`. Authoring contract:
   [`univer-spike/VIEW_MODULES.md`](univer-spike/VIEW_MODULES.md). That
   companion is not a host API.
 

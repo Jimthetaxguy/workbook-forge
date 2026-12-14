@@ -9,6 +9,7 @@ import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
 import operatingScenarioWorkbook from '../../../fixtures/operating-scenario.workbook.json';
 import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
+import issuesManifest from '../../../fixtures/ui-modules/formula-lab-issues.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
 import { toA1 } from './a1';
 import { ForgeUniverAdapter, type NoticeKind } from './adapter';
@@ -29,6 +30,7 @@ import {
   ViewModuleError,
   type BoundFormSource,
   type FunctionReferenceEntry,
+  type SessionDiagnostic,
 } from './view-modules/types';
 import './shell.css';
 
@@ -65,7 +67,6 @@ function paintTheme() {
 }
 paintTheme();
 
-type Diagnostic = { code?: string; message?: string; sheet?: string; address?: string };
 type Range = { startRow: number; endRow: number; startColumn: number; endColumn: number };
 type PanelView = 'functions' | 'bindings' | 'issues' | 'array';
 
@@ -129,6 +130,7 @@ const functionEntries: FunctionReferenceEntry[] = [];
 const moduleHosts = {
   'function-reference': { coverage: $('function-coverage'), list: $('function-list') },
   'bound-form': { note: $('bound-form-note'), list: $('bound-form-list') },
+  'formula-issues': { note: $('formula-issues-note'), list: $('formula-issue-list') },
 } as const;
 
 function buildFunctionReference() {
@@ -187,7 +189,7 @@ async function boot() {
   const views: Record<PanelView, { section: HTMLElement; title: string; toggle?: HTMLElement }> = {
     functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
     bindings: { section: $('bound-form'), title: boundFormTitle, toggle: $('bindings-toggle') },
-    issues: { section: $('formula-issues'), title: 'Formula issues', toggle: $('issues-toggle') },
+    issues: { section: $('formula-issues'), title: issuesManifest.title, toggle: $('issues-toggle') },
     array: { section: $('array-result'), title: 'Array result' },
   };
   /** Give the keyboard back to the grid: Univer reads cell keys from its hidden cell editor. */
@@ -389,11 +391,24 @@ async function boot() {
   // Forge's calculation diagnostics (formulas it refuses, such as an XLOOKUP
   // match mode outside the supported subset). Read once per revision, when no
   // edit is in flight; the toolbar button shows only while there are some.
+  // The list is painted from the formula-issues view module (session observations).
   const issuesToggle = $('issues-toggle');
   const issueCount = $('formula-issue-count');
   const issueList = $('formula-issue-list');
   let issuesFor: string | null = null;
   let issuesBusy = false;
+  let issuesFailedFor: string | null = null;
+
+  /** Drop painted issues so a replace does not leave the previous workbook's list up. */
+  const clearFormulaIssuesMount = () => {
+    moduleHosts['formula-issues'].note.textContent = '';
+    moduleHosts['formula-issues'].list.replaceChildren();
+    issueCount.textContent = '0';
+    issuesToggle.hidden = true;
+    issuesToggle.title = issuesManifest.title;
+    issuesToggle.setAttribute('aria-label', issuesManifest.title);
+  };
+
   const refreshIssues = async () => {
     // calculate() rejects once the client has failed or closed, and each
     // rejection is recorded. Stop asking; the status line still updates.
@@ -404,24 +419,42 @@ async function boot() {
     try {
       const calc = await client.calculate();
       if (!calc.ok || calc.value.revision !== adapter.revision) return;
-      const found = calc.value.diagnostics as Diagnostic[];
+      const raw = Array.isArray(calc.value.diagnostics) ? calc.value.diagnostics : [];
+      const diagnostics: SessionDiagnostic[] = raw.map((entry) => {
+        const row = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+        const next: SessionDiagnostic = {};
+        if (typeof row.code === 'string') next.code = row.code;
+        if (typeof row.message === 'string') next.message = row.message;
+        if (typeof row.sheet === 'string') next.sheet = row.sheet;
+        if (typeof row.address === 'string') next.address = row.address;
+        return next;
+      });
+      const rendered = renderModule(issuesManifest, { diagnostics });
+      const mounted = mountRenderedModule(rendered, moduleHosts, el, {
+        onIssueSelect: (issue) => goTo(issue.sheet, issue.address),
+      });
+      if (mounted.kind !== 'formula-issues') {
+        throw new Error(`expected formula-issues, got ${mounted.kind}`);
+      }
       issuesFor = key;
-      issueCount.textContent = String(found.length);
-      issueList.replaceChildren(
-        ...found.map((d) => {
-          const where = d.address ? `${d.sheet ? `${d.sheet}!` : ''}${d.address}` : (d.sheet ?? '');
-          const what = d.message || d.code || 'formula could not be calculated';
-          const button = el('button', { type: 'button', className: 'issue' }, [...(where ? [el('b', { textContent: where })] : []), what]);
-          button.onclick = () => goTo(d.sheet, d.address);
-          return el('li', {}, [button]);
-        }),
-      );
-      issuesToggle.hidden = found.length === 0;
+      issuesFailedFor = null;
+      const found = mounted.count;
+      issueCount.textContent = String(found);
+      issuesToggle.hidden = found === 0;
       const issuesName =
-        found.length === 1 ? '1 formula could not be calculated' : `${found.length} formulas could not be calculated`;
+        found === 1 ? '1 formula could not be calculated' : `${found} formulas could not be calculated`;
       issuesToggle.title = issuesName;
-      issuesToggle.setAttribute('aria-label', found.length === 0 ? 'Formula issues' : issuesName);
-      if (found.length === 0 && panelView === 'issues') showPanel(null);
+      issuesToggle.setAttribute('aria-label', found === 0 ? issuesManifest.title : issuesName);
+      if (found === 0 && panelView === 'issues') showPanel(null);
+    } catch (error) {
+      if (error instanceof ViewModuleError) {
+        if (issuesFailedFor !== key) {
+          issuesFailedFor = key;
+          showNotice(viewModuleErrorText(error));
+        }
+        return;
+      }
+      throw error;
     } finally {
       issuesBusy = false;
     }
@@ -681,8 +714,10 @@ async function boot() {
       source = next;
       applyCompanionForName(next.name);
       clearBoundFormMount();
+      clearFormulaIssuesMount();
       keptRevision = adapter.revision;
       issuesFor = null;
+      issuesFailedFor = null;
       boundFormFor = null;
       if (panelView !== 'functions' && panelView !== 'bindings') showPanel(null);
       showStatus();

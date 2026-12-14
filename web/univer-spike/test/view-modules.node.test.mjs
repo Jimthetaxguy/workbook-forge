@@ -10,11 +10,14 @@ import {
   companionForWorkbookName,
   emptyBoundFormSource,
 } from '../src/view-modules/companion.ts';
+import { mountFormulaIssues } from '../src/view-modules/formula-issues.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
 import {
   BOUND_FORM_EMPTY,
   BOUND_FORM_NOTE,
   BOUND_FORM_VALUE_MISSING,
+  FORMULA_ISSUES_FALLBACK,
+  FORMULA_ISSUES_NOTE,
   viewModuleErrorText,
 } from '../src/view-modules/labels.ts';
 import { mountRenderedModule } from '../src/view-modules/mount.ts';
@@ -24,6 +27,9 @@ import { ViewModuleError } from '../src/view-modules/types.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-functions.v1.json', import.meta.url), 'utf8'),
+);
+const issuesManifest = JSON.parse(
+  readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-issues.v1.json', import.meta.url), 'utf8'),
 );
 const boundForm = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/operating-scenario-bound-form.v1.json', import.meta.url), 'utf8'),
@@ -104,7 +110,7 @@ test('the committed Functions manifest renders the catalog, grouped as today', (
 });
 
 test('an unknown kind is refused and does not render', () => {
-  const document = { ...manifest, kind: 'formula-issues' };
+  const document = { ...manifest, kind: 'array-preview' };
   assert.throws(() => renderModule(document, context), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'unknown_kind');
@@ -398,6 +404,20 @@ test('the generator refuses a name that is both an input and an output', () => {
   );
 });
 
+function emptyHosts() {
+  return {
+    'function-reference': { coverage: { textContent: null }, list: { replaceChildren() {}, append() {} } },
+    'bound-form': {
+      note: { textContent: null },
+      list: { children: [], replaceChildren() { this.children = []; }, append(...nodes) { this.children.push(...nodes); } },
+    },
+    'formula-issues': {
+      note: { textContent: null },
+      list: { children: [], replaceChildren(...nodes) { this.children = nodes; }, append(...nodes) { this.children.push(...nodes); } },
+    },
+  };
+}
+
 test('mountRenderedModule paints bound-form from a generated manifest, not hardcoded fields', () => {
   const manifest = generateBoundForm(workbook);
   const rendered = renderModule(manifest, {
@@ -407,19 +427,76 @@ test('mountRenderedModule paints bound-form from a generated manifest, not hardc
       outputs: { revenue: { result: 4000 } },
     },
   });
-  const note = { textContent: null };
-  const list = { children: [], replaceChildren() { this.children = []; }, append(...nodes) { this.children.push(...nodes); } };
-  const hosts = {
-    'function-reference': { coverage: { textContent: null }, list: { replaceChildren() {}, append() {} } },
-    'bound-form': { note, list },
-  };
+  const hosts = emptyHosts();
   const mounted = mountRenderedModule(rendered, hosts, el);
+  const { note, list } = hosts['bound-form'];
   assert.equal(mounted.kind, 'bound-form');
   assert.equal(note.textContent, BOUND_FORM_NOTE);
   assert.equal(list.children[0].children[0].children[0], 'Inputs');
   assert.equal(list.children[0].children[0].children[1].textContent, '3');
   assert.equal(list.children[1].children[0].children[0], 'Outputs');
   assert.equal(list.children[1].children[0].children[1].textContent, '6');
+});
+
+test('the committed formula-issues manifest renders session diagnostics without inventing cells', () => {
+  const diagnostics = [
+    { sheet: 'Sheet1', address: 'E1', code: 'unsupported_argument', message: 'match_mode outside the supported subset' },
+    { sheet: 'Sheet1', address: 'F1', message: 'unsupported function BESSELJ' },
+    { code: 'orphan' },
+  ];
+  const rendered = renderModule(issuesManifest, { diagnostics });
+  assert.equal(rendered.kind, 'formula-issues');
+  assert.equal(rendered.model.title, 'Formula issues');
+  assert.equal(rendered.model.note, FORMULA_ISSUES_NOTE);
+  assert.equal(rendered.model.issues.length, 3);
+  assert.equal(rendered.model.issues[0].location, 'Sheet1!E1');
+  assert.equal(rendered.model.issues[0].message, 'match_mode outside the supported subset');
+  assert.equal(rendered.model.issues[1].location, 'Sheet1!F1');
+  assert.equal(rendered.model.issues[2].location, '');
+  assert.equal(rendered.model.issues[2].message, 'orphan');
+  assert.equal(rendered.model.issues[2].message !== FORMULA_ISSUES_FALLBACK, true);
+
+  const note = { textContent: null };
+  const list = { children: [], replaceChildren(...nodes) { this.children = nodes; }, append(...nodes) { this.children.push(...nodes); } };
+  const selected = [];
+  mountFormulaIssues({ note, list }, rendered.model, el, (issue) => selected.push(issue.location));
+  assert.equal(note.textContent, FORMULA_ISSUES_NOTE);
+  assert.equal(list.children.length, 3);
+  assert.equal(list.children[0].children[0].className, 'issue vm-issue');
+  assert.equal(list.children[0].children[0].children[0].textContent, 'Sheet1!E1');
+  list.children[0].children[0].onclick();
+  assert.deepEqual(selected, ['Sheet1!E1']);
+});
+
+test('an empty diagnostics list mounts an empty formula-issues panel', () => {
+  const rendered = renderModule(issuesManifest, { diagnostics: [] });
+  assert.equal(rendered.kind, 'formula-issues');
+  assert.equal(rendered.model.issues.length, 0);
+  const hosts = emptyHosts();
+  const mounted = mountRenderedModule(rendered, hosts, el);
+  assert.equal(mounted.kind, 'formula-issues');
+  assert.equal(mounted.count, 0);
+  assert.equal(hosts['formula-issues'].note.textContent, FORMULA_ISSUES_NOTE);
+  assert.equal(hosts['formula-issues'].list.children.length, 0);
+});
+
+test('missing diagnostics context is missing_context, not an invented list', () => {
+  assert.throws(() => renderModule(issuesManifest, {}), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'missing_context');
+    assert.equal(error.path, 'diagnostics');
+    return true;
+  });
+});
+
+test('a formula-issues manifest bound to the catalog is refused', () => {
+  const document = structuredClone(issuesManifest);
+  document.bindings.diagnostics.source = { kind: 'catalog.functions' };
+  assert.throws(() => renderModule(document, { diagnostics: [] }), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'incompatible_binding');
+    return true;
+  });
 });
 
 test('companionForWorkbookName attaches operating-scenario bindings only for matching names', () => {

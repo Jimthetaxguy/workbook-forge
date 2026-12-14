@@ -1,5 +1,6 @@
 import {
   BOUND_FORM_KIND,
+  FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
   MANIFEST_VERSION,
   ViewModuleError,
@@ -24,7 +25,7 @@ const SLOT_TYPES = new Set<SlotValueType>([
   'number',
   'boolean',
 ]);
-const KINDS = new Set<ModuleKind>([FUNCTION_REFERENCE_KIND, BOUND_FORM_KIND]);
+const KINDS = new Set<ModuleKind>([FUNCTION_REFERENCE_KIND, BOUND_FORM_KIND, FORMULA_ISSUES_KIND]);
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 export const BINDING_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
@@ -178,6 +179,26 @@ function checkBoundForm(manifest: ModuleManifest) {
   }
 }
 
+function checkFormulaIssues(manifest: ModuleManifest) {
+  const inputNames = Object.keys(manifest.slots.inputs);
+  const outputNames = Object.keys(manifest.slots.outputs);
+  if (inputNames.length !== 1 || inputNames[0] !== 'diagnostics' || outputNames.length !== 0) {
+    refuse('invalid_manifest', 'slots', 'formula-issues requires only input slot diagnostics');
+  }
+  const slot = manifest.slots.inputs.diagnostics;
+  if (slot.value_type !== 'diagnostics' || slot.required === false) {
+    refuse('invalid_manifest', 'slots.inputs.diagnostics', 'diagnostics must be a required diagnostics slot');
+  }
+  const source = manifest.bindings.diagnostics?.source;
+  if (source?.kind !== 'session.diagnostics') {
+    refuse(
+      'incompatible_binding',
+      'bindings.diagnostics',
+      'formula-issues must bind diagnostics to session.diagnostics',
+    );
+  }
+}
+
 /** Fail-closed parse of a module manifest. Matches schemas/ui-module-manifest.v1.schema.json. */
 export function parseManifest(value: unknown): ModuleManifest {
   if (!isPlainObject(value)) refuse('invalid_manifest', '', 'manifest must be an object');
@@ -218,5 +239,6 @@ export function parseManifest(value: unknown): ModuleManifest {
   checkCorrespondence(manifest);
   if (kind === FUNCTION_REFERENCE_KIND) checkFunctionReference(manifest);
   if (kind === BOUND_FORM_KIND) checkBoundForm(manifest);
+  if (kind === FORMULA_ISSUES_KIND) checkFormulaIssues(manifest);
   return manifest;
 }
