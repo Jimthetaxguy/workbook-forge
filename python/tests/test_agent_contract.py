@@ -513,3 +513,35 @@ def test_preview_and_set_inputs_share_imported_cell_restrictions(agent_factory, 
     _ok(client, "set_inputs", {"values": {"unit_price": 25, "new_input": 7}, "expected_revision": 0})
     assert _revision(client) == 1
     assert _ok(client, "calculate")["outputs"]["revenue"] == 9250
+
+
+def test_page_index_tracks_selection_revision_and_formula_edges(agent_factory):
+    client = agent_factory(_model({
+        "A1": {"value": 1}, "A2": {"value": 5},
+        "B1": {"formula": "=A1+3"}, "D1": {"formula": "=UNKNOWN(1)"},
+    }, outputs={"out": "B1"}))
+    page = _ok(client, "read", {"sheet": "Data", "limit": 1})
+    assert page["total_cells"] == 4
+    assert page["diagnostic_count"] == 1
+    page["cells"][0]["content"]["value"] = -1
+    page["diagnostics"][0]["address"] = "Z1"
+    again = _ok(client, "read", {"sheet": "Data", "limit": 1})
+    assert again["cells"][0]["content"]["value"] == 1
+    assert again["diagnostics"][0]["address"] == "D1"
+    second = _ok(client, "read", {"sheet": "Data", "offset": 1, "expected_revision": 0})
+    assert second["cells"][0]["dependencies"] == ["Data!A1"]
+    subrange = _ok(client, "read", {"sheet": "Data", "range": "A1:A2"})
+    assert subrange["total_cells"] == 2 and not subrange["diagnostics"]
+    _error(client, "read", {"sheet": "Data", "range": None}, "invalid_request")
+    assert _ok(client, "read", {"sheet": "Data", "range": "A1:A2"}) == subrange
+    trace = _ok(client, "read", {"output": "out"})
+    assert [cell["address"] for cell in trace["cells"]] == ["A1", "B1"]
+    assert _ok(client, "explain", {"output": "out"})["value"] == 4
+    _ok(client, "edit", {"expected_revision": 0, "edits": [
+        {"sheet": "Data", "address": "B1", "formula": "=A2+4"}
+    ]})
+    _error(client, "read", {"output": "out", "offset": 1, "expected_revision": 0}, "revision_conflict")
+    new = _ok(client, "explain", {"output": "out", "expected_revision": 1})
+    assert new["value"] == 9
+    assert [cell["address"] for cell in new["cells"]] == ["B1", "A2"]
+    assert new["cells"][0]["dependencies"] == ["Data!A2"]

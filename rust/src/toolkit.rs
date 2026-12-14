@@ -1499,8 +1499,8 @@ fn cell_precedents(
         return result;
     };
     let parsed = Expression::parse_with_names(formula, names, sheet_name).and_then(|expression| {
-        if let Some(name) = expression
-            .functions()
+        let functions = expression.functions();
+        if let Some(name) = functions
             .iter()
             .find(|name| !SUPPORTED_FUNCTIONS.contains(&name.as_str()))
         {
@@ -1509,8 +1509,7 @@ fn cell_precedents(
                 format!("unsupported function {name}"),
             ));
         }
-        result.volatile = expression
-            .functions()
+        result.volatile = functions
             .iter()
             .any(|name| VOLATILE_FUNCTIONS.contains(&name.as_str()));
         expression.references()
@@ -1686,15 +1685,15 @@ impl Graph {
         Ok(())
     }
     fn closure(&self, model: &WorkbookModel) -> Result<BTreeSet<String>, ToolkitError> {
-        let mut pending = if model.outputs.is_empty() {
-            self.dependencies.keys().cloned().collect::<Vec<_>>()
-        } else {
-            model
-                .outputs
-                .values()
-                .map(|address| model.resolve(&address.sheet, &address.address))
-                .collect::<Result<Vec<_>, _>>()?
-        };
+        // Every precedent already has a node, including referenced blanks.
+        if model.outputs.is_empty() {
+            return Ok(self.dependencies.keys().cloned().collect());
+        }
+        let mut pending = model
+            .outputs
+            .values()
+            .map(|address| model.resolve(&address.sheet, &address.address))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut selected = BTreeSet::new();
         while let Some(current) = pending.pop() {
             if selected.insert(current.clone())
@@ -1748,11 +1747,11 @@ pub fn inspect_with_names_at(
         }
     }
 }
-fn evaluate_node(
+fn evaluate_node<'a>(
     model: &WorkbookModel,
     graph: &Graph,
     current: &str,
-    values: &BTreeMap<String, CalculatedValue>,
+    lookup: impl Fn(&str) -> Option<&'a CalculatedValue>,
     context: &CalcContext,
     names: Option<&DefinedNames>,
 ) -> Result<CalculatedValue, ToolkitError> {
@@ -1768,7 +1767,7 @@ fn evaluate_node(
     let mut environment = HashMap::new();
     if let Some(deps) = graph.dependencies.get(current) {
         for dep in deps {
-            match values.get(dep) {
+            match lookup(dep) {
                 Some(CalculatedValue::Scalar(value)) => {
                     environment.insert(dep.clone(), value.to_engine());
                 }
@@ -1939,10 +1938,9 @@ fn calculate_inner(
     let graph = if let Some(graph) = cached {
         graph
     } else {
-        built = match model.validate().and_then(|()| {
-            validate_inputs(model, &BTreeMap::new())?;
-            Graph::build(model, names)
-        }) {
+        built = match validate_inputs(model, &BTreeMap::new())
+            .and_then(|_| Graph::build(model, names))
+        {
             Ok(graph) => graph,
             Err(error) => {
                 report.diagnostics.push(Diagnostic::for_key(error, None));
@@ -1970,11 +1968,11 @@ fn calculate_inner(
     dirty.extend(graph.volatile.iter().cloned());
     let invalidated = graph.invalidated(&dirty);
     let reverse = &graph.dependents;
-    let mut remaining: BTreeMap<String, usize> = selected
+    let mut remaining: BTreeMap<&str, usize> = selected
         .iter()
         .map(|current| {
             (
-                current.clone(),
+                current.as_str(),
                 graph.dependencies.get(current).map_or(0, BTreeSet::len),
             )
         })
@@ -1982,9 +1980,8 @@ fn calculate_inner(
     let mut ready = remaining
         .iter()
         .filter(|(_, count)| **count == 0)
-        .map(|(key, _)| key.clone())
+        .map(|(key, _)| *key)
         .collect::<Vec<_>>();
-    let mut finished = BTreeSet::new();
     let worker_count = workers.clamp(1, MAX_WORKERS);
     let materialized = AtomicUsize::new(0);
     let exhausted = AtomicBool::new(false);
@@ -1992,7 +1989,7 @@ fn calculate_inner(
     while !ready.is_empty() {
         ready.sort();
         let mut evaluate = Vec::new();
-        for current in &ready {
+        for &current in &ready {
             if let Some(value) = previous
                 .filter(|_| !invalidated.contains(current))
                 .and_then(|old| old.values.get(current))
@@ -2003,15 +2000,22 @@ fn calculate_inner(
                         .push(Diagnostic::for_key(error, Some(current)));
                     return PassOutcome::close(report, model, Some(&selected), true);
                 }
-                report.values.insert(current.clone(), value.clone());
+                report.values.insert(current.to_owned(), value.clone());
             } else if model
                 .get_cell(current)
                 .is_some_and(|cell| cell.formula.is_some())
                 && !graph.errors.contains_key(current)
             {
-                evaluate.push(current.clone());
+                evaluate.push(current);
             } else {
-                match evaluate_node(model, graph, current, &report.values, context, names) {
+                match evaluate_node(
+                    model,
+                    graph,
+                    current,
+                    |key| report.values.get(key),
+                    context,
+                    names,
+                ) {
                     Ok(value) => {
                         if let Err(error) = reserve_result(&value, &materialized, &exhausted) {
                             report
@@ -2019,7 +2023,7 @@ fn calculate_inner(
                                 .push(Diagnostic::for_key(error, Some(current)));
                             return PassOutcome::close(report, model, Some(&selected), true);
                         }
-                        report.values.insert(current.clone(), value);
+                        report.values.insert(current.to_owned(), value);
                     }
                     Err(error) => report
                         .diagnostics
@@ -2027,18 +2031,25 @@ fn calculate_inner(
                 }
             }
         }
-        let execute_chunk = |chunk: &[String]| {
+        let execute_chunk = |chunk: &[&str]| {
             let mut results = Vec::new();
-            for current in chunk {
+            for &current in chunk {
                 if exhausted.load(Ordering::Relaxed) {
                     break;
                 }
-                let result = evaluate_node(model, graph, current, &report.values, context, names)
-                    .and_then(|value| {
-                        reserve_result(&value, &materialized, &exhausted)?;
-                        Ok(value)
-                    });
-                results.push((current.clone(), result));
+                let result = evaluate_node(
+                    model,
+                    graph,
+                    current,
+                    |key| report.values.get(key),
+                    context,
+                    names,
+                )
+                .and_then(|value| {
+                    reserve_result(&value, &materialized, &exhausted)?;
+                    Ok(value)
+                });
+                results.push((current.to_owned(), result));
             }
             results
         };
@@ -2089,13 +2100,12 @@ fn calculate_inner(
         }
         let mut next = Vec::new();
         for current in ready {
-            finished.insert(current.clone());
-            if let Some(dependents) = reverse.get(&current) {
+            if let Some(dependents) = reverse.get(current) {
                 for dependent in dependents {
-                    if let Some(count) = remaining.get_mut(dependent) {
+                    if let Some(count) = remaining.get_mut(dependent.as_str()) {
                         *count -= 1;
                         if *count == 0 {
-                            next.push(dependent.clone());
+                            next.push(dependent.as_str());
                         }
                     }
                 }
@@ -2103,7 +2113,12 @@ fn calculate_inner(
         }
         ready = next;
     }
-    for current in selected.difference(&finished) {
+    // A positive count after draining every ready layer identifies a cycle
+    // or a cell blocked by one. No second set of all finished keys is needed.
+    for (current, count) in remaining {
+        if count == 0 {
+            continue;
+        }
         report.diagnostics.push(Diagnostic::for_key(
             ToolkitError::new(
                 "dependency_cycle",
@@ -2136,7 +2151,7 @@ struct SessionState {
     /// committed non-empty edit batch. The model document holds none.
     revision: u64,
     published: Option<Arc<CalculationReport>>,
-    /// The most recent edit changed an existing literal only.
+    /// The most recent batch changed only existing literals.
     literal_edit: bool,
     /// A complete scalar baseline needs exactly one result slot per node.
     scalar_baseline: bool,
@@ -2161,6 +2176,7 @@ struct SessionState {
 }
 /// What a pass read under the session lock before calculating outside it.
 pub(crate) struct PassInput {
+    scalar_edit: bool,
     model: Arc<WorkbookModel>,
     graph: Option<Arc<Graph>>,
     revision: u64,
@@ -2168,6 +2184,19 @@ pub(crate) struct PassInput {
     dirty: BTreeSet<String>,
     names: Option<Arc<DefinedNames>>,
     authored: BTreeSet<String>,
+}
+impl PassInput {
+    fn evaluate(&self, workers: usize, context: &CalcContext) -> PassOutcome {
+        calculate_inner(
+            &self.model,
+            self.revision,
+            workers,
+            (self.previous.as_deref(), self.graph.as_deref()),
+            &self.dirty,
+            context,
+            self.names.as_deref(),
+        )
+    }
 }
 /// One calculation pass with what it read, for a report builder that needs
 /// more than the legacy report (`session::report_v2`).
@@ -2274,14 +2303,19 @@ impl Session {
         self.state().names.as_deref().cloned()
     }
     pub fn snapshot(&self) -> WorkbookModel {
-        self.state().model.as_ref().clone()
+        self.snapshot_with_revision().0
     }
     /// The model and the revision it is at, read under one lock. The model
     /// holds no revision, so two separate reads could pair a model with the
     /// revision of a later edit.
     pub fn snapshot_with_revision(&self) -> (WorkbookModel, u64) {
+        let (model, revision) = self.shared_snapshot();
+        (Arc::unwrap_or_clone(model), revision)
+    }
+    /// A read-only snapshot that shares storage until the next edit.
+    pub(crate) fn shared_snapshot(&self) -> (Arc<WorkbookModel>, u64) {
         let state = self.state();
-        (state.model.as_ref().clone(), state.revision)
+        (state.model.clone(), state.revision)
     }
     /// The current revision, read under the lock without cloning the model.
     pub fn revision(&self) -> u64 {
@@ -2366,6 +2400,34 @@ impl Session {
         let revision = state.revision;
         Self::apply_locked(&mut state, edits, Some(revision))
     }
+    /// Existing literals in a validated unbound model cannot change any
+    /// graph edge. Defer all other cases to the general validator so mixed
+    /// batches retain their error ordering and atomicity.
+    fn literal_batch<'a>(
+        state: &SessionState,
+        edits: &'a [Edit],
+    ) -> Option<BTreeMap<String, &'a CellValue>> {
+        if state.graph.is_none() || !state.model.inputs.is_empty() {
+            return None;
+        }
+        let mut batch = BTreeMap::new();
+        for edit in edits {
+            let value = edit.value.as_ref()?;
+            if edit.formula.is_some() || edit.style.is_some() || edit.restore_absent {
+                return None;
+            }
+            let target = state.model.resolve(&edit.sheet, &edit.address).ok()?;
+            let cell = state.model.get_cell(&target)?;
+            if cell.formula.is_some() || cell.blocked_reason.is_some() {
+                return None;
+            }
+            value.validate().ok()?;
+            if batch.insert(target, value).is_some() {
+                return None;
+            }
+        }
+        Some(batch)
+    }
     /// The body of `apply`, on state the caller has locked.
     fn apply_locked(
         state: &mut SessionState,
@@ -2387,42 +2449,25 @@ impl Session {
         if edits.is_empty() {
             return Ok(state.revision);
         }
-        // An existing literal written in a validated unbound model changes
-        // neither the set of cells nor any graph edge. Validate before
-        // touching it. Forked or in-flight readers keep the old Arc.
-        if edits.len() == 1 && state.graph.is_some() && state.model.inputs.is_empty() {
-            let edit = &edits[0];
-            if let Some(value) = &edit.value
-                && edit.formula.is_none()
-                && edit.style.is_none()
-                && !edit.restore_absent
-            {
-                let target = state.model.resolve(&edit.sheet, &edit.address)?;
-                if let Some(cell) = state.model.get_cell(&target)
-                    && cell.formula.is_none()
-                    && cell.blocked_reason.is_none()
-                {
-                    value.validate()?;
-                    let next = state.revision.checked_add(1).ok_or_else(|| {
-                        ToolkitError::new("resource_limit", "revision counter exhausted")
-                    })?;
-                    let (name, addr) = target.rsplit_once('!').unwrap();
-                    let sheet = Arc::make_mut(&mut state.model)
-                        .sheets
-                        .iter_mut()
-                        .find(|s| s.name == name)
-                        .unwrap();
-                    let cell = sheet.cells.get_mut(addr).unwrap();
-                    cell.value = value.clone();
-                    cell.cached_value = None;
-                    state.literal_edit = true;
-                    state.revision = next;
-                    state.cell_revisions.insert(target.clone(), next);
-                    state.dirty.insert(target.clone());
-                    state.authored.insert(target);
-                    return Ok(next);
-                }
+        if let Some(batch) = Self::literal_batch(state, &edits) {
+            let next = state
+                .revision
+                .checked_add(1)
+                .ok_or_else(|| ToolkitError::new("resource_limit", "revision counter exhausted"))?;
+            let model = Arc::make_mut(&mut state.model);
+            for (target, value) in batch {
+                let (name, addr) = target.rsplit_once('!').unwrap();
+                let sheet = model.sheets.iter_mut().find(|s| s.name == name).unwrap();
+                let cell = sheet.cells.get_mut(addr).unwrap();
+                cell.value = value.clone();
+                cell.cached_value = None;
+                state.cell_revisions.insert(target.clone(), next);
+                state.dirty.insert(target.clone());
+                state.authored.insert(target);
             }
+            state.literal_edit = true;
+            state.revision = next;
+            return Ok(next);
         }
         let mut candidate = state.model.as_ref().clone();
         let mut changed = BTreeSet::new();
@@ -2538,7 +2583,23 @@ impl Session {
     }
     /// Calculate with a pinned clock and seed (replay, undo, tests).
     pub fn calculate_with(&self, workers: usize, context: &CalcContext) -> CalculationReport {
-        self.calculate_pass(workers, context).report
+        self.finish_report(self.capture_pass(false), workers, context)
+    }
+    fn finish_report(
+        &self,
+        mut input: PassInput,
+        workers: usize,
+        context: &CalcContext,
+    ) -> CalculationReport {
+        if workers <= 1
+            && let Some((_, published)) = self.patch_scalars(&mut input, None, context)
+        {
+            return Arc::unwrap_or_clone(published);
+        }
+        // Keep the original snapshot if an edit overtook the scalar pass.
+        // The caller must see its own values and stale flag on every path.
+        let outcome = input.evaluate(workers, context);
+        self.publish(outcome.report, outcome.ended_early)
     }
     /// Recalculate only the dirty subgraph of a complete scalar baseline.
     /// Read precedents from the session's last immutable published report.
@@ -2550,30 +2611,37 @@ impl Session {
         baseline_len: usize,
         context: &CalcContext,
     ) -> Option<CalculationReport> {
-        let (graph, model, names, dirty, previous) = {
-            let state = self.state();
-            let graph = state.graph.as_ref()?;
-            let previous = state.published.as_ref()?;
-            if revision != state.revision
-                || previous.revision.checked_add(1) != Some(revision)
-                || !state.literal_edit
-                || !state.scalar_baseline
-                || !state.model.outputs.is_empty()
-                || !graph.volatile.is_empty()
-                || baseline_len != graph.dependencies.len()
-                || state.dirty.len() != 1
-            {
-                return None;
-            }
-            (
-                graph.clone(),
-                state.model.clone(),
-                state.names.clone(),
-                state.dirty.clone(),
-                previous.clone(),
-            )
-        };
-        let pending = graph.invalidated(&dirty);
+        self.patch_scalars(
+            &mut self.capture_pass(false),
+            Some((revision, baseline_len)),
+            context,
+        )
+        .map(|(delta, _)| delta)
+    }
+    /// The browser only needs the delta. A regular session caller needs the
+    /// entire immutable result from this same publication, even if a later
+    /// edit lands before the caller finishes copying the values.
+    fn patch_scalars(
+        &self,
+        input: &mut PassInput,
+        expected: Option<(u64, usize)>,
+        context: &CalcContext,
+    ) -> Option<(CalculationReport, Arc<CalculationReport>)> {
+        let revision = input.revision;
+        let graph = input.graph.as_deref()?;
+        let previous = input.previous.as_ref()?;
+        let model = input.model.as_ref();
+        if expected.is_some_and(|pair| pair != (revision, graph.dependencies.len()))
+            || previous.revision.checked_add(1) != Some(revision)
+            || !input.scalar_edit
+            || !model.outputs.is_empty()
+            || !graph.volatile.is_empty()
+            || previous.values.len() != graph.dependencies.len()
+            || input.dirty.is_empty()
+        {
+            return None;
+        }
+        let pending = graph.invalidated(&input.dirty);
         let mut remaining = BTreeMap::new();
         let mut ready = Vec::new();
         for key in &pending {
@@ -2593,16 +2661,15 @@ impl Session {
             ..Default::default()
         };
         while let Some(current) = ready.pop() {
-            let mut inputs = BTreeMap::new();
-            for dep in graph.dependencies.get(current)? {
-                let value = update
-                    .values
-                    .get(dep)
-                    .or_else(|| previous.values.get(dep))?;
-                inputs.insert(dep.clone(), value.clone());
-            }
-            let value =
-                evaluate_node(&model, &graph, current, &inputs, context, names.as_deref()).ok()?;
+            let value = evaluate_node(
+                model,
+                graph,
+                current,
+                |key| update.values.get(key).or_else(|| previous.values.get(key)),
+                context,
+                input.names.as_deref(),
+            )
+            .ok()?;
             if !matches!(value, CalculatedValue::Scalar(_)) {
                 return None;
             }
@@ -2632,15 +2699,15 @@ impl Session {
         if published.revision.checked_add(1) != Some(revision) {
             return None;
         }
-        drop(previous);
-        let published = Arc::make_mut(published);
-        published.values.extend(update.values.clone());
-        published
-            .evaluated_cells
-            .clone_from(&update.evaluated_cells);
-        published.revision = revision;
+        // Release our reader only after the last possible fallback.
+        input.previous = None;
+        let report = Arc::make_mut(published);
+        report.values.extend(update.values.clone());
+        report.evaluated_cells.clone_from(&update.evaluated_cells);
+        report.revision = revision;
+        let complete = published.clone();
         state.dirty.clear();
-        Some(update)
+        Some((update, complete))
     }
     /// One pass, published like `calculate_with`, returned with what it read.
     pub fn calculate_pass(&self, workers: usize, context: &CalcContext) -> CalculationPass {
@@ -2649,6 +2716,9 @@ impl Session {
     /// Read what a pass needs under the lock. Split from `finish_pass` so a
     /// test can commit an edit between the read and the publication.
     pub(crate) fn begin_pass(&self) -> PassInput {
+        self.capture_pass(true)
+    }
+    fn capture_pass(&self, include_provenance: bool) -> PassInput {
         let mut state = self.state();
         // A graph is cached only for a fully valid pass input. Invalid
         // models follow the ordinary diagnostic path and stay repairable.
@@ -2659,13 +2729,18 @@ impl Session {
             state.graph = Some(Arc::new(graph));
         }
         PassInput {
+            scalar_edit: state.literal_edit && state.scalar_baseline,
             model: state.model.clone(),
             graph: state.graph.clone(),
             revision: state.revision,
             previous: state.published.clone(),
             dirty: state.dirty.clone(),
             names: state.names.clone(),
-            authored: state.authored.clone(),
+            authored: if include_provenance {
+                state.authored.clone()
+            } else {
+                BTreeSet::new()
+            },
         }
     }
     /// Calculate outside the lock, then publish under it.
@@ -2675,15 +2750,7 @@ impl Session {
         workers: usize,
         context: &CalcContext,
     ) -> CalculationPass {
-        let outcome = calculate_inner(
-            &input.model,
-            input.revision,
-            workers,
-            (input.previous.as_deref(), input.graph.as_deref()),
-            &input.dirty,
-            context,
-            input.names.as_deref(),
-        );
+        let outcome = input.evaluate(workers, context);
         let ended_early = outcome.ended_early;
         CalculationPass {
             report: self.publish(outcome.report, ended_early),
@@ -2877,6 +2944,135 @@ mod tests {
     }
     fn scalar(n: f64) -> CalculatedValue {
         CalculatedValue::Scalar(CellValue::Number(n))
+    }
+    #[test]
+    fn literal_batch_reuses_edges_and_publishes_a_complete_owned_report() {
+        let session = Session::new(model(
+            &[
+                ("A1", number(2.0)),
+                ("B1", number(3.0)),
+                ("C1", Cell::formula("=A1+B1")),
+                ("D1", Cell::formula("=C1*2")),
+                ("E1", Cell::formula("=B1+C1+D1")),
+                ("F1", Cell::formula("=1+1")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        let first = session.calculate(1);
+        let (snapshot, revision) = session.shared_snapshot();
+        let graph = session.state().graph.clone().unwrap();
+        session
+            .apply(
+                vec![
+                    Edit::value("data", "a1", CellValue::Number(5.0)),
+                    Edit::value("Data", "B1", CellValue::Number(7.0)),
+                ],
+                Some(revision),
+            )
+            .unwrap();
+        assert!(Arc::ptr_eq(&graph, session.state().graph.as_ref().unwrap()));
+        assert_eq!(
+            snapshot.get_cell("Data!A1").unwrap().value,
+            CellValue::Number(2.0)
+        );
+        assert_eq!(
+            session.cell_revisions(&["Data!A1".into(), "Data!B1".into(), "Data!E1".into()]),
+            (1, vec![1, 1, 0])
+        );
+        let mut updated = session.calculate(1);
+        assert_eq!(updated.evaluated_cells, ["Data!C1", "Data!D1", "Data!E1"]);
+        assert_eq!(updated.values["Data!E1"], scalar(43.0));
+        assert_eq!(updated.values["Data!F1"], scalar(2.0));
+        assert_eq!(updated.values, calculate(&session.snapshot(), 1).values);
+        assert_eq!(session.published().as_ref(), Some(&updated));
+        updated.values.clear();
+        assert_eq!(session.published().unwrap().values.len(), 6);
+        assert_eq!(first.values["Data!E1"], scalar(18.0));
+    }
+    #[test]
+    fn failed_literal_batches_preserve_the_published_baseline() {
+        let session = Session::new(model(
+            &[
+                ("A1", number(2.0)),
+                ("B1", number(3.0)),
+                ("C1", Cell::formula("=A1+B1")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        let baseline = session.calculate(1);
+        let (before, _) = session.shared_snapshot();
+        for (invalid, code) in [
+            (
+                Edit::value("data", "a1", CellValue::Number(2.0)),
+                "invalid_edit",
+            ),
+            (
+                Edit::value("Data", "B1", CellValue::Number(f64::NAN)),
+                "invalid_value",
+            ),
+        ] {
+            let result = session.apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(5.0)), invalid],
+                Some(0),
+            );
+            assert_eq!(result.unwrap_err().code, code);
+            assert_eq!(session.revision(), 0);
+            assert!(Arc::ptr_eq(&before, &session.shared_snapshot().0));
+            assert_eq!(session.published().as_ref(), Some(&baseline));
+            assert!(session.written_cell_revisions().is_empty());
+        }
+    }
+    #[test]
+    fn literal_edit_that_produces_an_array_retries_as_a_complete_pass() {
+        let session = Session::new(model(
+            &[
+                ("A1", number(0.0)),
+                ("B1", Cell::formula("=IF(A1=0,1,SEQUENCE(2))")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        assert_eq!(session.calculate(1).values["Data!B1"], scalar(1.0));
+        session
+            .apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(1.0))],
+                Some(0),
+            )
+            .unwrap();
+        let updated = session.calculate(1);
+        assert!(matches!(
+            updated.values["Data!B1"],
+            CalculatedValue::Array { .. }
+        ));
+        assert_eq!(updated.values, calculate(&session.snapshot(), 1).values);
+        assert_eq!(session.published().as_ref(), Some(&updated));
+    }
+    #[test]
+    fn overtaken_scalar_pass_returns_its_own_revision_without_publishing() {
+        let session = Session::new(model(
+            &[("A1", number(2.0)), ("B1", Cell::formula("=A1*2"))],
+            &[],
+        ))
+        .unwrap();
+        let baseline = session.calculate(1);
+        let edit = |n| {
+            session
+                .apply(vec![Edit::value("Data", "A1", CellValue::Number(n))], None)
+                .unwrap()
+        };
+        edit(3.0);
+        let reader = session.capture_pass(false);
+        assert!(reader.scalar_edit);
+        edit(5.0);
+        let report = session.finish_report(reader, 1, &CalcContext::capture(0));
+        assert!(report.stale);
+        assert_eq!(report.revision, 1);
+        assert_eq!(report.values["Data!B1"], scalar(6.0));
+        assert_eq!(session.published(), None);
+        assert_eq!(session.state().published.as_deref(), Some(&baseline));
+        assert_eq!(session.calculate(1).values["Data!B1"], scalar(10.0));
     }
     #[test]
     fn scalar_patch_publishes_only_changed_closure_and_preserves_forks() {

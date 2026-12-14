@@ -101,3 +101,34 @@ def test_cli_rejects_invalid_input_without_an_output(tmp_path):
     assert result.returncode != 0
     assert not output.exists()
     assert json.loads(result.stderr)["error"]
+
+
+def test_digest_reuse_is_bound_to_one_revision(monkeypatch):
+    from workbook_forge import toolkit
+
+    model = toolkit.operating_scenario()
+    compute = toolkit._digest
+    digests = []
+
+    def record(document):
+        digests.append(compute(document))
+        return digests[-1]
+
+    monkeypatch.setattr(toolkit, "_digest", record)
+    first = model.calculate()["model_digest"]
+    assert model.calculate()["model_digest"] == first
+    assert digests == [first]
+    model.set_inputs({"unit_price": 25})
+    second = model.calculate()["model_digest"]
+    assert second != first and second == compute(model.to_dict())
+    assert digests == [first, second]
+
+    engine_report = model._engine_report
+
+    def racing_report(workers):
+        model.set_inputs({"unit_price": 30})
+        return engine_report(workers)
+
+    monkeypatch.setattr(model, "_engine_report", racing_report)
+    report = model.calculate()
+    assert report["revision"] == 2 and "model_digest" not in report

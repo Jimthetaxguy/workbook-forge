@@ -96,6 +96,7 @@ class WorkbookModel:
         # ``document`` seeds the counter; ``_revision`` (a detached copy made
         # at a known revision) wins over it.
         self._session = self._new_session(_encode(data), _revision)
+        self._digest_at: tuple[int, str] | None = None
         self._source_baseline = None
         self._import_metadata = None
         # Imported drop-down, pivot and chart rules (xlsx_features.FeatureGuard).
@@ -300,21 +301,35 @@ class WorkbookModel:
         self._check_features(edits)
         return self._session.set_inputs(_encode(payload), expected_revision)
 
+    def _engine_report(self, workers: int = 1) -> dict[str, Any]:
+        """The agent protocol uses only engine fields and never the model digest."""
+        return json.loads(self._session.calculate(workers))
+
     def calculate(self, *, workers: int = 1) -> dict[str, Any]:
         """Calculate outputs and their dependencies from a coherent snapshot."""
-        snapshot, revision = self.snapshot_with_revision()
-        report = json.loads(self._session.calculate(workers))
+        cached = self._digest_at
+        if cached is not None and cached[0] == self.revision:
+            revision, digest = cached
+        else:
+            snapshot, revision = self.snapshot_with_revision()
+            digest = _digest(snapshot)
+            # Store the pair together. A concurrent reader can replace it,
+            # but a digest can only be attached to its own revision.
+            self._digest_at = revision, digest
+        report = self._engine_report(workers)
         report["backend"] = self.backend
         if report["revision"] == revision:
-            report["model_digest"] = _digest(snapshot)
+            report["model_digest"] = digest
         return report
+
+    def _inspect_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Inspect already detached cells using the same names as this session."""
+        names = () if self._names is None else (self._names,)
+        return json.loads(self._engine.inspect(_encode(snapshot), *names))
 
     def inspect(self) -> dict[str, Any]:
         snapshot, revision = self.snapshot_with_revision()
-        if self._names is None:
-            report = json.loads(self._engine.inspect(_encode(snapshot)))
-        else:
-            report = json.loads(self._engine.inspect(_encode(snapshot), self._names))
+        report = self._inspect_snapshot(snapshot)
         # The engine's inspection is stateless; the revision is this session's.
         report["revision"] = revision
         report["backend"] = self.backend

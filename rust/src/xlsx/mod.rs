@@ -1537,6 +1537,9 @@ impl ImportedWorkbook {
     pub fn snapshot(&self) -> WorkbookModel {
         self.session.snapshot()
     }
+    pub(crate) fn shared_snapshot(&self) -> (std::sync::Arc<WorkbookModel>, u64) {
+        self.session.shared_snapshot()
+    }
     /// The model and the revision it is at, read under one lock.
     pub fn snapshot_with_revision(&self) -> (WorkbookModel, u64) {
         self.session.snapshot_with_revision()

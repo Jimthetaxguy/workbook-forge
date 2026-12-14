@@ -187,6 +187,66 @@ def _inputs(arguments: dict, snapshot: dict) -> dict:
     return values
 
 
+class _ReadIndex:
+    """One detached revision, with one ordered selection for successive pages."""
+
+    def __init__(self, snapshot: dict, revision: int, inspection: dict):
+        self.snapshot = snapshot
+        self.revision = revision
+        self.dependencies = inspection.get("dependencies", {})
+        self.diagnostics = inspection["diagnostics"]
+        self.sheets = {sheet["name"]: sheet for sheet in snapshot["sheets"]}
+        self.order = {name: index for index, name in enumerate(self.sheets)}
+        self.selection: tuple | None = None
+        self.ordered: list[str] = []
+        self.relevant: list[dict] = []
+
+    def _position(self, key: str):
+        sheet, address = key.rsplit("!", 1)
+        column, row = _cell_position(address)
+        return self.order[sheet], row, column
+
+    def select(self, arguments: dict):
+        if "output" in arguments:
+            name, binding = _output(self.snapshot, arguments["output"])
+            selection = ("output", name)
+            if selection == self.selection:
+                return
+            selected, pending = set(), [_key(self.snapshot, binding)]
+            while pending:
+                current = pending.pop()
+                if current not in selected:
+                    selected.add(current)
+                    pending.extend(self.dependencies.get(current, ()))
+        else:
+            sheet = _sheet(self.snapshot, arguments["sheet"])
+            reference = _text(arguments["range"], "range") if "range" in arguments else None
+            selection = ("sheet", sheet["name"], reference)
+            if selection == self.selection:
+                return
+            if reference is None:
+                selected = {f"{sheet['name']}!{address}" for address in sheet["cells"]}
+            else:
+                endpoints = reference.split(":")
+                if len(endpoints) not in (1, 2):
+                    _fail("invalid_reference", "range must be an A1 cell or rectangle, as in B9 or A1:C10")
+                c1, r1 = _cell_position(_canonical(endpoints[0]))
+                c2, r2 = _cell_position(_canonical(endpoints[-1]))
+                left, right = sorted((c1, c2))
+                top, bottom = sorted((r1, r2))
+                selected = set()
+                for address in sheet["cells"]:
+                    column, row = _cell_position(address)
+                    if left <= column <= right and top <= row <= bottom:
+                        selected.add(f"{sheet['name']}!{address}")
+        self.ordered = sorted(selected, key=self._position)
+        self.relevant = [
+            item for item in self.diagnostics
+            if "sheet" not in item or f"{item['sheet']}!{item.get('address', '')}" in selected
+        ]
+        self.selection = selection
+
+
 class AgentWorkbook:
     """Own an agent operation boundary around one Python or explicit Rust model.
 
@@ -201,6 +261,7 @@ class AgentWorkbook:
         self._model = model
         self._output_dir = Path(output_dir).expanduser().resolve()
         self._lock = RLock()
+        self._index: _ReadIndex | None = None
 
     @property
     def revision(self) -> int:
@@ -208,9 +269,8 @@ class AgentWorkbook:
             return self._model.revision
 
     def _detached(self, snapshot: dict, revision: int, *, outputs: dict | None = None) -> WorkbookModel:
-        document = deepcopy(snapshot)
-        if outputs is not None:
-            document["outputs"] = deepcopy(outputs)
+        # WorkbookModel takes ownership through JSON serialization.
+        document = snapshot if outputs is None else {**snapshot, "outputs": outputs}
         detached = WorkbookModel(
             document=document, backend=self._model.backend, _names=self._model._names,
             _revision=revision,
@@ -303,7 +363,16 @@ class AgentWorkbook:
                 if operation not in _OPERATIONS:
                     # The envelope already echoes the operation; the message does not repeat it.
                     _fail("unknown_operation", "unknown operation" + unknown_name_hint(operation, _OPERATIONS, "operations"))
-                snapshot, revision = self._model.snapshot_with_revision()
+                # A host may edit independently of this adapter. Pair the
+                # revision observed under the lock with its own detached data.
+                if self._index is not None and self._index.revision != revision:
+                    self._index = None
+                if operation == "discover":
+                    snapshot = {}
+                elif self._index is not None:
+                    snapshot = self._index.snapshot
+                else:
+                    snapshot, revision = self._model.snapshot_with_revision()
                 result, revision = self._dispatch(operation, arguments, snapshot, revision, request_id)
                 response = self._envelope(request_id, operation, revision, result)
                 self._check_response(response)
@@ -328,7 +397,7 @@ class AgentWorkbook:
             _arguments(arguments, {"outputs", "workers"})
             workers = _integer(arguments.get("workers", 1), "workers", 1, 8)
             detached = self._detached(snapshot, revision, outputs=_selected_outputs(snapshot, arguments))
-            report = detached.calculate(workers=workers)
+            report = detached._engine_report(workers=workers)
             return _compact(report, stale=self._model.revision != revision), revision
         if operation == "preview_inputs":
             _arguments(arguments, {"values", "expected_revision", "outputs"}, {"values", "expected_revision"})
@@ -336,9 +405,9 @@ class AgentWorkbook:
             values = _inputs(arguments, snapshot)
             self._preflight_imported(snapshot, self._input_edit_records(snapshot, values))
             detached = self._detached(snapshot, revision, outputs=_selected_outputs(snapshot, arguments))
-            before = detached.calculate()
+            before = detached._engine_report()
             proposed = detached.set_inputs(values, expected_revision=revision)
-            after_snapshot, after = detached.to_dict(), detached.calculate()
+            after_snapshot, after = detached.to_dict(), detached._engine_report()
             changes = []
             for name in sorted(values):
                 sheet, address = _binding(snapshot, snapshot["inputs"][name])
@@ -446,6 +515,7 @@ class AgentWorkbook:
             revision = self._model.set_inputs(values, expected_revision=previous)
         else:
             revision = self._model.apply(edits, expected_revision=previous)
+        self._index = None
         receipt["revision"] = revision
         return receipt, revision
 
@@ -454,55 +524,27 @@ class AgentWorkbook:
         has_sheet, has_output = "sheet" in arguments, "output" in arguments
         if has_sheet == has_output or "range" in arguments and not has_sheet:
             _fail("invalid_request", "select exactly one sheet or output; range requires sheet")
-        detached = self._detached(snapshot, revision)
-        inspection = detached.inspect()
-        dependencies = inspection.get("dependencies", {})
-        cells = {f"{sheet['name']}!{address}": cell for sheet in snapshot["sheets"] for address, cell in sheet["cells"].items()}
-        sheets = {sheet["name"]: sheet for sheet in snapshot["sheets"]}
-        order = {sheet["name"]: index for index, sheet in enumerate(snapshot["sheets"])}
-        binding = None
-        if has_output:
-            name, binding = _output(snapshot, arguments["output"])
-            selected, pending = set(), [_key(snapshot, binding)]
-            while pending:
-                current = pending.pop()
-                if current not in selected:
-                    selected.add(current)
-                    pending.extend(dependencies.get(current, ()))
-        else:
-            selected_sheet = _sheet(snapshot, arguments["sheet"])
-            selected = {f"{selected_sheet['name']}!{address}" for address in selected_sheet["cells"]}
-            if "range" in arguments:
-                reference = _text(arguments["range"], "range")
-                endpoints = reference.split(":")
-                if len(endpoints) not in (1, 2):
-                    _fail("invalid_reference", "range must be an A1 cell or rectangle, as in B9 or A1:C10")
-                first, last = _canonical(endpoints[0]), _canonical(endpoints[-1])
-                c1, r1 = _cell_position(first)
-                c2, r2 = _cell_position(last)
-                selected = {current for current in selected if min(c1, c2) <= _cell_position(current.rsplit("!", 1)[1])[0] <= max(c1, c2) and min(r1, r2) <= _cell_position(current.rsplit("!", 1)[1])[1] <= max(r1, r2)}
-
-        def position(current: str):
-            sheet, address = current.rsplit("!", 1)
-            column, row = _cell_position(address)
-            return order[sheet], row, column
-
-        ordered = sorted(selected, key=position)
+        if self._index is None:
+            self._index = _ReadIndex(snapshot, revision, self._model._inspect_snapshot(snapshot))
+        index = self._index
+        index.select(arguments)
+        ordered = index.ordered
         page = []
         calculation = None
         if explain:
-            calculation = self._detached(snapshot, revision, outputs={name: binding}).calculate()
+            name, binding = _output(snapshot, arguments["output"])
+            calculation = self._detached(snapshot, revision, outputs={name: binding})._engine_report()
         for current in ordered[offset:offset + limit]:
             sheet, address = current.rsplit("!", 1)
-            content = deepcopy(cells.get(current, {"value": None}))
-            direct = dependencies.get(current, [])
-            record = {"sheet_id": sheets[sheet]["id"], "sheet": sheet, "address": address, "content": content, "dependencies": direct[:MAX_DIRECT_DEPENDENCIES], "dependency_count": len(direct), "dependencies_truncated": len(direct) > MAX_DIRECT_DEPENDENCIES}
+            content = deepcopy(index.sheets[sheet]["cells"].get(address, {"value": None}))
+            direct = index.dependencies.get(current, [])
+            record = {"sheet_id": index.sheets[sheet]["id"], "sheet": sheet, "address": address, "content": content, "dependencies": direct[:MAX_DIRECT_DEPENDENCIES], "dependency_count": len(direct), "dependencies_truncated": len(direct) > MAX_DIRECT_DEPENDENCIES}
             if calculation is not None:
                 available = current in calculation["values"]
                 origin = "unavailable" if not available else "calculated" if content.get("formula") is not None else "blank" if content.get("value") is None else "authored"
                 record.update(calculated_value=deepcopy(calculation["values"].get(current)), value_origin=origin)
             page.append(record)
-        diagnostics = calculation["diagnostics"] if calculation is not None else [item for item in inspection["diagnostics"] if "sheet" not in item or f"{item['sheet']}!{item.get('address', '')}" in selected]
+        diagnostics = calculation["diagnostics"] if calculation is not None else index.relevant
         more = offset + len(page) < len(ordered)
         result = {"cells": page, "offset": offset, "limit": limit, "total_cells": len(ordered), "next_offset": offset + len(page) if more else None, "truncated": more, **_clip_diagnostics(diagnostics)}
         if calculation is not None:
