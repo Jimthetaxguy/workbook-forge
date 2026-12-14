@@ -44,5 +44,8 @@ fn main() {
         buf.clear();
     }
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
-    println!("{}", json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":path}));
+    println!(
+        "{}",
+        json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":path})
+    );
 }

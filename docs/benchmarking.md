@@ -67,6 +67,8 @@ XLSX files are generated on demand and must not be committed.
 | `journey` | Import → initial calc → edit+recalc → export → reimport (Python and Rust). After timing, openpyxl checks every exported formula and cached value against **fixture arithmetic** (not either engine) |
 | `memory` | Peak process RSS for 100K import+edit+export vs openpyxl |
 | `phases` | Opt-in Forge Python phase timings (import zip/XML/SST/styles/cells/formulas, calc, export serialize/zip/digest) with optional per-phase memory |
+| `agent-context` | Byte/token cost of intake summaries, insights, describe, full vs paged markdown/cell_map, and model JSON on accounting-corpus 10k/100k (1k when `--smoke`) |
+| `wasm` | Forge WASM package size, Node open/calc/describe timing, and sidecar parity on an accounting-corpus workbook (skips when `web/forge-engine/pkg` is not built) |
 | `all` | Every suite above |
 
 ## Phase instrumentation

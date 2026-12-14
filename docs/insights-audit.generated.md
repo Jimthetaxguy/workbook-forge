@@ -76,9 +76,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 625 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
 | 512 | `python/workbook_forge/primitives.py` |
+| 497 | `python/workbook_forge/views.py` |
+| 464 | `python/workbook_forge/cli.py` |
 | 435 | `python/workbook_forge/expressions.py` |
-| 418 | `python/workbook_forge/cli.py` |
-| 395 | `python/workbook_forge/canonical_roundtrip.py` |
 
 ### rust
 
@@ -89,9 +89,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2817 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 2305 | `rust/src/worksheet_functions.rs` |
+| 1478 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
 | 1407 | `rust/src/primitives.rs` |
-| 1364 | `rust/src/browser_contract.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
 | 950 | `rust/src/evidence.rs` |
@@ -110,7 +110,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
-| 571 | `web/forge-engine/src/engine.ts` |
+| 577 | `web/forge-engine/src/engine.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |

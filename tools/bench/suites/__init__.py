@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from tools.bench.suites import (
+    agent_context,
     calc,
     journey,
     lookup,
     memory,
     phases,
+    wasm_runtime,
     xml_parse,
     xlsx_read,
     xlsx_write,
@@ -22,6 +24,8 @@ SUITE_RUNNERS = {
     "journey": journey.run,
     "memory": memory.run,
     "phases": phases.run,
+    "agent-context": agent_context.run,
+    "wasm": wasm_runtime.run,
 }
 
 __all__ = ["SUITE_RUNNERS"]

@@ -72,6 +72,60 @@ numbers are a fresh `tools/xlsx_patch_profile.py` run on this change. Jim's M5
 pre-change observation was ~1,857 ms with 400,004 digest calls; digest/open
 counts are host-stable. Re-run the profile script on M5 for the <600 ms check.
 
+## Agent context size (intake views)
+
+Full `--markdown` / `--map` / model JSON dumps grow with every populated cell.
+On the accounting-corpus `trial_balance` workload (Linux cloud VM, this change):
+
+| View | 10k cells | 100k cells |
+| --- | ---: | ---: |
+| `summarize` / `describe_model` / `insights` | ~0.2–2 KiB | ~0.2–2 KiB |
+| `markdown_scan` / `cell_map` (full) | ~0.5 MiB (~136k tokens) | ~5.5 MiB (~1.4M tokens) |
+| `model.to_json` | ~0.7 MiB | ~7.6 MiB |
+| paged `cell_map`/`markdown_scan` (`limit=40`) | ~2–4 KiB | ~2–4 KiB |
+
+Use `workbook-forge intake … --summary` or `--insights` for the first agent
+pass. Page with `--map --limit 40 --offset N` (or the matching
+`cell_map`/`markdown_scan` kwargs). Omitting `--limit` keeps the historical
+full-dump contract. `value_diff` pages authored before/after cell changes
+(default limit 100). No `schema_version` / `model_version` change.
+
+Measure with `python -m tools.bench run --suite agent-context`.
+
+## WASM browser boundary limits
+
+The Formula Lab engine is the same Rust toolkit compiled to `wasm32`. Limits
+that matter for hosts and agents:
+
+| Limit | Value | Notes |
+| --- | --- | --- |
+| Populated cells | `MAX_WORKBOOK_CELLS` = 100,000 | Import/calculate refuse above this |
+| `snapshotJson` | full model dump | Unsuitable as LLM context on large books |
+| `describeJson` | compact inventory | Sheet names + counts only |
+| `snapshotPageJson` | page size 1..100 (default 40) | Continuation via `paging.next_offset` |
+| `calculateJson` | full `values` map | Prefer command deltas (`applyAndCalculateJson`) for edits |
+| Package | `web/forge-engine/pkg/workbook_forge_bg.wasm` | Rebuild with `bash web/forge-engine/build-wasm.sh` |
+
+Measured on this change (Linux cloud VM, `trial_balance` 10k accounting corpus,
+Node open + calculate + describe):
+
+| Metric | Value |
+| --- | ---: |
+| `workbook_forge_bg.wasm` | ~2.5 MiB |
+| `initSync` | ~7–10 ms |
+| `openXlsx` | ~140–190 ms |
+| `calculateJson` | ~55–75 ms |
+| `describeJson` | ~321 bytes |
+| `snapshotPageJson(0,40)` | ~2.7 KiB |
+| `snapshotJson` (full) | ~600 KiB |
+| Sidecar parity (4 expected cells) | pass (abs tol 1e-6 for near-zero float64 residuals) |
+
+Parity with native Rust is the same evaluator; the `wasm` bench suite checks
+accounting-corpus sidecar expected values (independent arithmetic) after a
+Node `openXlsx` + `calculateJson` pass when the package is present.
+
+Measure with `python -m tools.bench run --suite wasm`.
+
 ## Choose the path that matches your task
 
 | Task | Recommended path | Work still required |
