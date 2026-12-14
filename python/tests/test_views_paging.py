@@ -10,6 +10,7 @@ import pytest
 from workbook_forge.model import Cell, Formula, Provenance, Sheet, Workbook
 from workbook_forge.views import (
     DEFAULT_PAGE_LIMIT,
+    MAX_NOT_CARRIED_LINES,
     MAX_PAGE_LIMIT,
     cell_map,
     describe_model,
@@ -49,6 +50,28 @@ def test_full_cell_map_and_markdown_remain_unbounded_by_default():
     assert all(f"A{i}" in {c["address"] for c in mapped["sheets"][0]["cells"]} for i in range(1, 6))
     assert "paging:" not in scan
     assert "Data!A5" in scan
+
+
+def test_full_markdown_lists_every_not_carried_entry():
+    """Omitting limit keeps the historical full-dump contract for not_carried."""
+    entries = [
+        {"where": "sheet", "sheet": "Data", "what": f"extra-{i}", "count": 1}
+        for i in range(MAX_NOT_CARRIED_LINES + 50)
+    ]
+    book = Workbook(
+        schema_version=1,
+        model_version=1,
+        metadata={"intake": {"not_carried": entries}},
+        sheets=(Sheet(name="Data", cells={"A1": Cell(address="A1", value=1.0, data_type="number")}),),
+    )
+    full = markdown_scan(book)
+    assert "truncated" not in full
+    for i in range(MAX_NOT_CARRIED_LINES + 50):
+        assert f"extra-{i}" in full
+    paged = markdown_scan(book, limit=1)
+    assert f"truncated {50} more not_carried entries" in paged
+    assert "extra-0" in paged
+    assert f"extra-{MAX_NOT_CARRIED_LINES}" not in paged.split("## Coordinates", 1)[0]
 
 
 def test_cell_map_page_is_bounded_and_continues():

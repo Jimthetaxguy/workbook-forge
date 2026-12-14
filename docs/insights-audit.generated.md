@@ -76,7 +76,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 625 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
 | 512 | `python/workbook_forge/primitives.py` |
-| 497 | `python/workbook_forge/views.py` |
+| 505 | `python/workbook_forge/views.py` |
 | 464 | `python/workbook_forge/cli.py` |
 | 435 | `python/workbook_forge/expressions.py` |
 

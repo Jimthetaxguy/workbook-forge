@@ -3,9 +3,10 @@
 The Markdown scan is a navigation aid. The cell map is the coordinate record.
 Neither view is a calculation, and neither includes a filesystem path.
 
-Full dumps (no ``limit``) keep the historical contract. Pass ``limit`` (and
-optional ``offset``) for agent-sized pages: at most ``DEFAULT_PAGE_LIMIT``
-cells per call, with ``paging`` metadata for continuation.
+Full dumps (no ``limit``) keep the historical contract, including every
+``not_carried`` line. Pass ``limit`` (1..``MAX_PAGE_LIMIT``) and optional
+``offset`` for agent-sized pages, with ``paging`` metadata for continuation;
+paged Markdown also caps ``not_carried`` at ``MAX_NOT_CARRIED_LINES``.
 """
 
 from __future__ import annotations
@@ -159,10 +160,15 @@ def markdown_scan(
     if not_carried:
         lines.append("## Not carried")
         lines.append("")
-        shown = not_carried[:MAX_NOT_CARRIED_LINES]
+        # Full dump (limit omitted): every entry, matching the historical contract.
+        # Paged scans only: bound the list so agent context stays small.
+        if paging is None:
+            shown = not_carried
+        else:
+            shown = not_carried[:MAX_NOT_CARRIED_LINES]
         for item in shown:
             lines.append(f"- {item}")
-        if len(not_carried) > MAX_NOT_CARRIED_LINES:
+        if paging is not None and len(not_carried) > MAX_NOT_CARRIED_LINES:
             lines.append(
                 f"- … truncated {len(not_carried) - MAX_NOT_CARRIED_LINES} more not_carried entries"
             )
@@ -185,8 +191,10 @@ def paired_views(
     """Return both views and the checks that keep them on the same cells.
 
     Formula references are compared at their corners. A range is not expanded
-    into every address it covers. Cross-checks always use the full workbook;
-    ``markdown`` / ``cell_map`` honour the same optional page window.
+    into every address it covers. ``markdown`` / ``cell_map`` honour the same
+    optional page window. With ``limit``, missing/unknown coordinate checks
+    cover only that page; ``referenced_but_not_stored`` still uses the full
+    workbook.
     """
     mapped = cell_map(
         workbook, source_fingerprint=source_fingerprint, offset=offset, limit=limit
