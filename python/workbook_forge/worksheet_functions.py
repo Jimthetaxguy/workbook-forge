@@ -2665,7 +2665,9 @@ def _math_engineering_call(
         total = 0.0
         try:
             for index, coefficient in enumerate(coefficients):
-                total += coefficient * (x_value ** (n_value + index * m_value))
+                # math.pow matches POWER / Rust: negative base with a non-integer
+                # exponent is a real-domain #NUM!, not a complex that collapses to #VALUE!.
+                total += coefficient * math.pow(x_value, n_value + index * m_value)
         except (OverflowError, ValueError, ZeroDivisionError):
             return ErrorValue("#NUM!", "SERIESSUM result is outside the supported numeric range")
         return _finite_number(total)
