@@ -32,17 +32,18 @@ Measure with `python -m tools.bench run --suite xml`, `--suite xlsx-read`, and
 from one Linux cloud host (Intel Xeon); they are not comparable to Apple
 silicon M5 numbers.
 
-| 100k-cell grid | Before (`main` @ #249) | After (this change) |
+| 100k-cell grid | Before (`main` @ #249) | After (rebased on #250) |
 | --- | ---: | ---: |
-| Forge Python import (`xlsx-read`) | 3,095 ms | 2,235 ms |
-| Forge Rust import (`xlsx-read`) | 822 ms | 865 ms |
-| Forge `_safe_xml` worksheet parse (`xml`) | 308 ms | 301 ms |
-| Forge Python peak RSS (`memory`, import+edit+export) | 283 MiB | 277 MiB |
+| Forge Python import (`xlsx-read`) | ~2,747 ms | ~2,048–2,206 ms |
+| Forge Rust import (`xlsx-read`) | ~811 ms | ~783–962 ms |
+| Forge `_safe_xml` worksheet parse (`xml`) | ~300 ms | ~298–301 ms |
+| Forge Python peak RSS (`memory`, import+edit+export) | ~283 MiB | ~277 MiB |
 
-Rust import is within run-to-run noise on this host (spread ~24 ms). Re-check
-on M5 before treating the Rust column as a regression or win. Expected cell
-values in the grid and accounting-corpus checks come from fixture arithmetic,
-never from either engine.
+Ranges reflect independent re-measure and post-rebase re-runs on the same class
+of Linux cloud host; Python stays ~25% faster. Rust stays within run noise.
+Phase timing from PR #250 remains: with profiling off the hot path is a flag
+check; with profiling on, `import.cells` / `import.formulas` still split.
+Expected cell values come from fixture arithmetic, never from either engine.
 
 ## Imported XLSX patch export
 
