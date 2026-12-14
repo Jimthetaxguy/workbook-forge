@@ -290,7 +290,7 @@ fn replay(
             }
             "preview_inputs" => {
                 let (revision, before) = (session.revision(), session.snapshot());
-                let result = session.preview_inputs(
+                let result = session.preview_inputs_with(
                     &input_values(&step["values"]),
                     step["expected_revision"].as_u64().unwrap(),
                     &context,
@@ -594,7 +594,7 @@ fn unknown_binding_is_invalid_input() {
     );
     assert_eq!(
         session
-            .preview_inputs(&unknown, 0, &context(&fixture))
+            .preview_inputs_with(&unknown, 0, &context(&fixture))
             .unwrap_err()
             .code,
         "invalid_input"
@@ -831,7 +831,7 @@ fn a_refused_batch_and_a_preview_leave_the_published_pass_in_place() {
         session.set_inputs(&text, 0).unwrap_err().code,
         "invalid_input"
     );
-    let preview = session.preview_inputs(&price, 0, &context).unwrap();
+    let preview = session.preview_inputs_with(&price, 0, &context).unwrap();
     assert_eq!(preview.proposed_revision, 1);
 
     let next = session.calculate_with(1, &context);
@@ -1188,7 +1188,7 @@ fn a_value_that_is_not_a_cell_value_is_invalid_input_whatever_the_revision() {
             );
             assert_eq!(
                 session
-                    .preview_inputs(&values, revision, &context(&fixture))
+                    .preview_inputs_with(&values, revision, &context(&fixture))
                     .unwrap_err()
                     .code,
                 "invalid_input",

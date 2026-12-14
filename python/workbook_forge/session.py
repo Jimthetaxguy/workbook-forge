@@ -323,8 +323,11 @@ class CalculationSession:
         """Report what :meth:`set_inputs` would change, on a fork.
 
         The owned session is not touched: no revision, published pass or dirty
-        cell of it changes. Without a ``context`` each of the two passes
-        captures its own.
+        cell of it changes. Both passes share one calculation context so a
+        volatile cell (``RAND``, ``NOW``, …) does not appear to change solely
+        because of the proposal. Without ``context``, that shared context is
+        captured once at the fork's UTC offset; ordinary :meth:`calculate`
+        still captures a fresh context per call.
         """
         expected = _expected(expected_revision)
         payload = _values_json(values)
@@ -332,6 +335,8 @@ class CalculationSession:
         base = fork.revision
         if expected != base:
             raise ToolkitError("revision_conflict", f"expected revision {expected} does not match {base}")
+        if context is None:
+            context = CalcContext.capture(_session_utc_offset(fork))
         before_document = json.loads(fork.snapshot())
         before = self._report(fork, 1, context)
         proposed = _inputs_call(fork.set_inputs, payload, expected)
@@ -355,6 +360,12 @@ class CalculationSession:
             "before": before,
             "after": after,
         }
+
+
+def _session_utc_offset(session: Any) -> int:
+    """The engine session's UTC offset in minutes (0 when the backend omits it)."""
+    offset = getattr(session, "utc_offset_minutes", 0)
+    return int(offset() if callable(offset) else offset)
 
 
 def _cell_value(document: dict[str, Any], sheet: str, address: str) -> Any:

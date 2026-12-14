@@ -41,6 +41,34 @@ def test_discover_describe_and_catalog_are_detached(tmp_path):
     assert set(description["inputs"]) == {"fixed_cost", "unit_cost", "unit_price"}
 
 
+def test_preview_shares_context_so_rand_does_not_change_with_proposal(tmp_path, monkeypatch):
+    # Independent arithmetic: C1 = A1*2 → 40 then 50. Leave FORGE_CALC_* unset
+    # so a dual-capture would re-seed; shared preview context keeps RAND equal.
+    # (Re-setting the suite pins here would make pre-fix dual-capture look green.)
+    monkeypatch.delenv("FORGE_CALC_NOW", raising=False)
+    monkeypatch.delenv("FORGE_CALC_SEED", raising=False)
+    monkeypatch.delenv("FORGE_CALC_UTC_OFFSET_MINUTES", raising=False)
+    agent, _ = adapter(
+        tmp_path,
+        cells={"A1": {"value": 20}, "B1": {"value": None, "formula": "RAND()"}, "C1": {"value": None, "formula": "A1*2"}},
+        outputs={"rand": "B1", "twice": "C1"},
+    )
+    # Bind an input on A1 for preview_inputs.
+    model = agent._model
+    snapshot = model.to_dict()
+    snapshot["inputs"] = {"a": {"sheet": "Data", "address": "A1", "kind": "number", "required": True}}
+    from workbook_forge.toolkit import WorkbookModel
+
+    rebound = WorkbookModel(document=snapshot)
+    agent = AgentWorkbook(rebound, output_dir=tmp_path)
+    preview = success(agent, "preview_inputs", {"values": {"a": 25}, "expected_revision": 0})["result"]
+    assert preview["before"]["outputs"]["rand"] == preview["after"]["outputs"]["rand"]
+    assert 0.0 <= preview["before"]["outputs"]["rand"] < 1.0
+    assert preview["before"]["outputs"]["twice"] == 40.0
+    assert preview["after"]["outputs"]["twice"] == 50.0
+    assert agent.revision == 0
+
+
 def test_complete_preview_apply_calculate_explain_export_journey(tmp_path):
     agent, model = adapter(tmp_path)
     before = model.to_dict()

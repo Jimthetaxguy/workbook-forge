@@ -336,9 +336,12 @@ than 128 containers fail with `resource_limit`.
 ### Compare inputs with a fixed clock and seed
 
 Use `CalculationSession` for repeated calculation with a revision check.
-The default preview can capture a different clock and seed for each pass.
-For workbooks with [volatile functions](docs/volatile-functions.md), pass
-one context to keep the comparison reproducible.
+`preview_inputs` shares one [calculation context](docs/volatile-functions.md)
+across its before and after passes by default (deterministic comparison), so
+volatile cells such as `RAND()` do not appear to change solely because of the
+proposal. Ordinary `calculate` still captures a fresh context per call. Pass
+an explicit context when you need a known clock and seed for the comparison
+or a later calculate.
 
 ```python
 from workbook_forge.session import CalculationSession
