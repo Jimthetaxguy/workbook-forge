@@ -331,9 +331,22 @@ impl CalculationSession {
     }
 
     /// Calculate the session as it is and as it would be with `values`, on a
-    /// detached fork. This session, its revision and its published pass are
-    /// not touched.
+    /// detached fork, capturing one shared calculation context for both
+    /// passes. This session, its revision and its published pass are not
+    /// touched. Ordinary [`Self::calculate`] still captures a fresh context
+    /// per call.
     pub fn preview_inputs(
+        &self,
+        values: &BTreeMap<String, CellValue>,
+        expected_revision: u64,
+    ) -> Result<Preview, ToolkitError> {
+        let context = CalcContext::capture(self.inner.utc_offset_minutes());
+        self.preview_inputs_with(values, expected_revision, &context)
+    }
+
+    /// Like [`Self::preview_inputs`], with a pinned clock and seed shared by
+    /// both passes so volatile cells stay comparable across the proposal.
+    pub fn preview_inputs_with(
         &self,
         values: &BTreeMap<String, CellValue>,
         expected_revision: u64,
@@ -543,12 +556,98 @@ mod tests {
     }
 
     #[test]
+    fn preview_shares_one_context_so_rand_stays_equal() {
+        // Independent arithmetic: A1*2 is 40 then 50. RAND at S!B1 with seed 42
+        // is CalcContext::uniform("S!B1", 0, 0) = 0.25625134560188256
+        // (docs/volatile-functions.md), not taken from an engine run.
+        let expected_rand = CalcContext::new(1_700_000_000_000, 0, 42).uniform("S!B1", 0, 0);
+        assert!((expected_rand - 0.256_251_345_601_882_56).abs() < 1e-15);
+
+        let model: WorkbookModel = serde_json::from_value(serde_json::json!({
+            "schema_version": 1,
+            "sheets": [{
+                "id": "s",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 20.0},
+                    "B1": {"value": null, "formula": "RAND()"},
+                    "C1": {"value": null, "formula": "A1*2"}
+                }
+            }],
+            "inputs": {
+                "a": {"sheet": "S", "address": "A1", "kind": "number", "required": true}
+            },
+            "outputs": {
+                "rand": {"sheet": "S", "address": "B1"},
+                "twice": {"sheet": "S", "address": "C1"}
+            }
+        }))
+        .unwrap();
+        let session = CalculationSession::new(model, None).unwrap();
+        let pinned = CalcContext::new(1_700_000_000_000, 0, 42);
+        let preview = session
+            .preview_inputs_with(
+                &BTreeMap::from([("a".into(), CellValue::Number(25.0))]),
+                0,
+                &pinned,
+            )
+            .unwrap();
+        let out = |report: &CalculationReportV2, name: &str| {
+            report
+                .outputs
+                .iter()
+                .find(|row| row.name == name)
+                .and_then(|row| row.result.clone())
+        };
+        assert_eq!(out(&preview.before, "rand"), out(&preview.after, "rand"));
+        assert_eq!(
+            out(&preview.before, "rand"),
+            Some(CalculatedValue::Scalar(CellValue::Number(expected_rand)))
+        );
+        assert_eq!(
+            out(&preview.before, "twice"),
+            Some(CalculatedValue::Scalar(CellValue::Number(40.0)))
+        );
+        assert_eq!(
+            out(&preview.after, "twice"),
+            Some(CalculatedValue::Scalar(CellValue::Number(50.0)))
+        );
+        assert_eq!(preview.before.calc, preview.after.calc);
+
+        // Default preview captures once and shares; clear env pins so a
+        // dual-capture would re-seed.
+        let prior_now = std::env::var_os("FORGE_CALC_NOW");
+        let prior_seed = std::env::var_os("FORGE_CALC_SEED");
+        // SAFETY: this test runs single-threaded in the unit suite and restores
+        // the variables before returning.
+        unsafe {
+            std::env::remove_var("FORGE_CALC_NOW");
+            std::env::remove_var("FORGE_CALC_SEED");
+        }
+        let shared = session
+            .preview_inputs(&BTreeMap::from([("a".into(), CellValue::Number(25.0))]), 0)
+            .unwrap();
+        unsafe {
+            match prior_now {
+                Some(value) => std::env::set_var("FORGE_CALC_NOW", value),
+                None => std::env::remove_var("FORGE_CALC_NOW"),
+            }
+            match prior_seed {
+                Some(value) => std::env::set_var("FORGE_CALC_SEED", value),
+                None => std::env::remove_var("FORGE_CALC_SEED"),
+            }
+        }
+        assert_eq!(shared.before.calc, shared.after.calc);
+        assert_eq!(out(&shared.before, "rand"), out(&shared.after, "rand"));
+    }
+
+    #[test]
     fn preview_runs_on_a_fork_and_leaves_the_session_alone() {
         let session = CalculationSession::new(operating_scenario(), None).unwrap();
         session.calculate_with(1, &context());
         assert_eq!(
             session
-                .preview_inputs(&price(25.0), 1, &context())
+                .preview_inputs_with(&price(25.0), 1, &context())
                 .unwrap_err()
                 .code,
             "revision_conflict"
@@ -556,12 +655,14 @@ mod tests {
         let unknown = BTreeMap::from([("nope".to_string(), CellValue::Number(1.0))]);
         assert_eq!(
             session
-                .preview_inputs(&unknown, 0, &context())
+                .preview_inputs_with(&unknown, 0, &context())
                 .unwrap_err()
                 .code,
             "invalid_input"
         );
-        let preview = session.preview_inputs(&price(25.0), 0, &context()).unwrap();
+        let preview = session
+            .preview_inputs_with(&price(25.0), 0, &context())
+            .unwrap();
         assert!(!preview.applied);
         assert_eq!((preview.base_revision, preview.proposed_revision), (0, 1));
         assert_eq!(

@@ -241,8 +241,13 @@ impl AgentWorkbook {
                         json!({"sheet":sheet.name,"address":address,"before":sheet.cells.get(&address).map(|cell| &cell.value).unwrap_or(&CellValue::Blank),"after":edit.value})
                     }).collect::<Vec<_>>();
                     let names = workbook.names();
-                    let before_report = calculate_with_names(before, names.clone(), 1, revision)?;
-                    let after_report = calculate_with_names(after, names, 1, proposed)?;
+                    // One shared context for both passes so volatiles do not
+                    // re-roll across the before/after comparison.
+                    let context = crate::CalcContext::capture(0);
+                    let before_report =
+                        calculate_with_names_ctx(before, names.clone(), 1, revision, &context)?;
+                    let after_report =
+                        calculate_with_names_ctx(after, names, 1, proposed, &context)?;
                     Ok(
                         json!({"applied":false,"base_revision":revision,"proposed_revision":proposed,"changes":changes,"before":compact_report(&before_report),"after":compact_report(&after_report)}),
                     )
@@ -566,6 +571,17 @@ fn calculate_with_names(
     revision: u64,
 ) -> Result<CalculationReport> {
     Ok(Session::with_names_at(model, names, revision)?.calculate(workers))
+}
+
+/// Like [`calculate_with_names`], with a pinned calculation context.
+fn calculate_with_names_ctx(
+    model: WorkbookModel,
+    names: Option<crate::DefinedNames>,
+    workers: usize,
+    revision: u64,
+    context: &crate::CalcContext,
+) -> Result<CalculationReport> {
+    Ok(Session::with_names_at(model, names, revision)?.calculate_with(workers, context))
 }
 
 // A page token is valid for one revision. Retain one inspection and one

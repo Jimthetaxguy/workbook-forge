@@ -23,6 +23,21 @@ pass evaluated a volatile formula; a report without volatile formulas is
 unchanged. The canonical calculation report does not carry the pass context;
 the toolkit report and the event log do.
 
+## Preview and compare: one shared context
+
+`preview_inputs` (CalculationSession and the agent adapters) runs two
+calculation passes on a fork—the workbook as it is, then as it would be with
+the proposed inputs. Those two passes **share one calculation context** by
+default: without an explicit pin the session captures once at the fork's UTC
+offset and reuses that clock and seed for both passes. An explicit
+`context` / `preview_inputs_with` pin is also shared. That is the
+**deterministic comparison** mode for preview diffs: a volatile cell such as
+`RAND()` does not appear to change solely because of the proposal.
+
+Ordinary `calculate` is unchanged: each call still captures a fresh context
+(unless the caller pins one). Undo/redo and event-log replay keep their own
+recorded contexts as before.
+
 - `NOW()` = `25569 + (now_ms + utc_offset_minutes·60000) / 86400000`, the
   1900-system serial with the time of day as a fraction (25569 is
   1970-01-01).

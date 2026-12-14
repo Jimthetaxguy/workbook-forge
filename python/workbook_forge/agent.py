@@ -18,6 +18,7 @@ from typing import Any
 from .catalog import _catalog_file
 from .suggest import unknown_name_hint
 from .toolkit import WorkbookModel
+from .volatile import CalcContext
 from .workbook import (
     OUTPUT_EXISTS_MESSAGE,
     UnsupportedWorkbook,
@@ -405,9 +406,13 @@ class AgentWorkbook:
             values = _inputs(arguments, snapshot)
             self._preflight_imported(snapshot, self._input_edit_records(snapshot, values))
             detached = self._detached(snapshot, revision, outputs=_selected_outputs(snapshot, arguments))
-            before = detached._engine_report()
+            # One shared context for both passes so volatiles do not re-roll
+            # across the before/after comparison (docs/volatile-functions.md).
+            offset = getattr(detached._session, "utc_offset_minutes", 0)
+            shared = CalcContext.capture(int(offset() if callable(offset) else offset))
+            before = detached._engine_report(context=shared)
             proposed = detached.set_inputs(values, expected_revision=revision)
-            after_snapshot, after = detached.to_dict(), detached._engine_report()
+            after_snapshot, after = detached.to_dict(), detached._engine_report(context=shared)
             changes = []
             for name in sorted(values):
                 sheet, address = _binding(snapshot, snapshot["inputs"][name])

@@ -301,12 +301,25 @@ class WorkbookModel:
         self._check_features(edits)
         return self._session.set_inputs(_encode(payload), expected_revision)
 
-    def _engine_report(self, workers: int = 1) -> dict[str, Any]:
-        """The agent protocol uses only engine fields and never the model digest."""
-        return json.loads(self._session.calculate(workers))
+    def _engine_report(self, workers: int = 1, *, context: Any | None = None) -> dict[str, Any]:
+        """The agent protocol uses only engine fields and never the model digest.
 
-    def calculate(self, *, workers: int = 1) -> dict[str, Any]:
-        """Calculate outputs and their dependencies from a coherent snapshot."""
+        ``context`` pins the clock and seed for volatile formulas. Without one
+        the engine captures a fresh context for this pass.
+        """
+        if context is None:
+            return json.loads(self._session.calculate(workers))
+        if self._backend == "python":
+            return json.loads(self._session.calculate(workers, context))
+        return json.loads(self._session.calculate(workers, _encode(context.to_dict())))
+
+    def calculate(self, *, workers: int = 1, context: Any | None = None) -> dict[str, Any]:
+        """Calculate outputs and their dependencies from a coherent snapshot.
+
+        ``context`` pins the clock and seed for volatile formulas. Without one
+        the engine captures a fresh context for this pass. Digest caching is
+        unchanged: the snapshot hash is keyed by revision only.
+        """
         cached = self._digest_at
         if cached is not None and cached[0] == self.revision:
             revision, digest = cached
@@ -316,7 +329,7 @@ class WorkbookModel:
             # Store the pair together. A concurrent reader can replace it,
             # but a digest can only be attached to its own revision.
             self._digest_at = revision, digest
-        report = self._engine_report(workers)
+        report = self._engine_report(workers, context=context)
         report["backend"] = self.backend
         if report["revision"] == revision:
             report["model_digest"] = digest

@@ -102,6 +102,12 @@ impl NativeSession {
         self.inner.revision()
     }
 
+    /// Session UTC offset in minutes east of UTC (volatile clock).
+    #[getter]
+    fn utc_offset_minutes(&self) -> i32 {
+        self.inner.utc_offset_minutes()
+    }
+
     fn snapshot(&self) -> PyResult<String> {
         encode(&self.inner.snapshot())
     }
@@ -132,9 +138,26 @@ impl NativeSession {
             .map_err(invalid)
     }
 
-    #[pyo3(signature = (workers=1))]
-    fn calculate(&self, py: Python<'_>, workers: usize) -> PyResult<String> {
-        let report = py.detach(|| self.inner.calculate(workers));
+    /// `calc_json` pins the clock and seed (`{now_ms, utc_offset_minutes,
+    /// seed}`); without it the pass captures them at the session offset.
+    #[pyo3(signature = (workers=1, calc_json=None))]
+    fn calculate(
+        &self,
+        py: Python<'_>,
+        workers: usize,
+        calc_json: Option<&str>,
+    ) -> PyResult<String> {
+        let context = match calc_json {
+            Some(source) => {
+                let context = serde_json::from_str::<workbook_forge::CalcContext>(source)
+                    .map_err(|error| invalid(format!("invalid_request: {error}")))?;
+                workbook_forge::volatile::check_offset(context.utc_offset_minutes)
+                    .map_err(|message| invalid(format!("invalid_request: calc: {message}")))?;
+                context
+            }
+            None => workbook_forge::CalcContext::capture(self.inner.utc_offset_minutes()),
+        };
+        let report = py.detach(|| self.inner.calculate_with(workers, &context));
         encode(&report)
     }
 

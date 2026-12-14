@@ -583,3 +583,47 @@ def test_expected_revision_must_be_an_unsigned_integer(backend):
         assert _code(session.set_inputs, {"unit_price": 25}, bad) == "invalid_request"
         assert _code(session.preview_inputs, {"unit_price": 25}, bad) == "invalid_request"
     assert session.revision == 0
+
+
+def test_preview_shares_one_context_so_rand_stays_equal(backend, monkeypatch):
+    # Independent arithmetic: C1 = A1*2 → 40 then 50. RAND at S!B1 with seed 42
+    # is CalcContext.uniform("S!B1", 0, 0) = 0.25625134560188256
+    # (docs/volatile-functions.md), not taken from an engine run.
+    expected_rand = CalcContext(now_ms=1_700_000_000_000, utc_offset_minutes=0, seed=42).uniform(
+        "S!B1", 0, 0
+    )
+    assert abs(expected_rand - 0.25625134560188256) < 1e-15
+
+    model = _sheet_model(
+        {"A1": 20, "B1": "=RAND()", "C1": "=A1*2"},
+        inputs={"a": "A1"},
+        outputs={"rand": "B1", "twice": "C1"},
+    )
+    session = CalculationSession(model, backend=backend)
+
+    def _out(report, name):
+        return next(row["result"] for row in report["outputs"] if row["name"] == name)
+
+    pinned = CalcContext(now_ms=1_700_000_000_000, utc_offset_minutes=0, seed=42)
+    preview = session.preview_inputs({"a": 25}, 0, context=pinned)
+    assert _out(preview["before"], "rand") == _out(preview["after"], "rand") == expected_rand
+    assert _out(preview["before"], "twice") == 40.0
+    assert _out(preview["after"], "twice") == 50.0
+    assert preview["before"]["calc"] == preview["after"]["calc"] == pinned.to_dict()
+
+    # Default preview captures once and shares. Clear suite pins so a dual
+    # capture would re-seed (conftest pins FORGE_CALC_* for other tests).
+    monkeypatch.delenv("FORGE_CALC_NOW", raising=False)
+    monkeypatch.delenv("FORGE_CALC_SEED", raising=False)
+    monkeypatch.delenv("FORGE_CALC_UTC_OFFSET_MINUTES", raising=False)
+    shared = session.preview_inputs({"a": 25}, 0)
+    assert shared["before"]["calc"] == shared["after"]["calc"]
+    assert _out(shared["before"], "rand") == _out(shared["after"], "rand")
+    assert _out(shared["before"], "twice") == 40.0
+    assert _out(shared["after"], "twice") == 50.0
+    # Ordinary calculate still captures per call; two unpinned passes need not
+    # share a seed (only assert each pass carries its own calc object).
+    first = session.calculate()
+    second = session.calculate()
+    assert "seed" in first["calc"] and "seed" in second["calc"]
+    assert session.revision == 0

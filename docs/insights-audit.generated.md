@@ -50,8 +50,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/worksheet_functions.py` | 1625 | `rust/src/worksheet_functions.rs` | 2305 | 0.705 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2817 | 0.488 |
-| `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
-| `python/workbook_forge/agent.py` | 552 | `rust/src/agent.rs` | 1461 | 0.378 |
+| `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
+| `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1406 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
@@ -74,7 +74,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
 | 625 | `python/workbook_forge/ui_modules.py` |
-| 552 | `python/workbook_forge/agent.py` |
+| 557 | `python/workbook_forge/agent.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 435 | `python/workbook_forge/expressions.py` |
 | 418 | `python/workbook_forge/cli.py` |
@@ -89,14 +89,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2817 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 2305 | `rust/src/worksheet_functions.rs` |
-| 1461 | `rust/src/agent.rs` |
+| 1477 | `rust/src/agent.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1364 | `rust/src/browser_contract.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
 | 950 | `rust/src/evidence.rs` |
 | 783 | `rust/src/extraction.rs` |
-| 590 | `rust/src/session.rs` |
+| 691 | `rust/src/session.rs` |
 | 568 | `rust/src/xlsx/preserve.rs` |
 | 566 | `rust/src/convert.rs` |
 

@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-14 — cursor/Composer — Deterministic preview comparison context
+- Changed: `preview_inputs` now shares one calculation context across the before and after passes by default (Python `CalculationSession`, Rust `preview_inputs` / `preview_inputs_with`, and both agent adapters). Ordinary `calculate` still captures a fresh context per call. Docs: `docs/volatile-functions.md`, proposed spec 05, README compare-inputs section. Tests with independent arithmetic (A1×2 → 40/50; pinned RAND seed 42 → `0.25625134560188256` at `S!B1`). No `schema_version` / `model_version` bump. Did not touch `worksheet_functions` / `lib.rs` function-family files.
+- Why: default preview captured separate contexts per pass, so a volatile cell such as `RAND()` appeared to change because of an unrelated input proposal.
+- Evidence: reproduced on `main` in both engines with env pins cleared; after the fix before/after RAND and `calc` agree. `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: comparison mode is for preview/compare only; live recalculation and undo/redo/replay keep per-pass or recorded contexts.
+- Next/remaining: none for this defect.
+
 ### 2026-12-14 — cursor/Composer — Spec 15 D3.6 twin alignment
 - Changed: Python `check_bound_form` now refuses non-`workbook_binding` slots as `invalid_manifest` at `slots.inputs.*` / `slots.outputs.*` before source checks, matching TypeScript. Shared refusal case `bound-form-non-workbook-binding-slot`. Proposed README Notes no longer attribute `98b4d5b` to the shared validator twin (#235 was view-composition; #236 was the twin). Spec 15 base rebased. No `schema_version` / `model_version` change. Did not touch evaluators or `worksheet_functions`.
 - Why: independent review of #236 found a Python/TS twin gap on Spec D3.6 and a docs SHA misattribution after #236 merged.
