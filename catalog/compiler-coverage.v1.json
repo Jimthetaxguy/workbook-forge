@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "883b2d8103773acfc489282d1300150bbfbc6ae40b804068b05e1c5d60f5192d",
+  "formula_fixture_sha256": "45cea7515531bef7b248a0d493030fd75ef2d89967397fff5ebfc0d0bff05d55",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -15998,7 +15998,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "seriessum-microsoft-cos"
+        "seriessum-microsoft-cos",
+        "seriessum-negative-noninteger-power"
       ],
       "languages": {
         "python": {
