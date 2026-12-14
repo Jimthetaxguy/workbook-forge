@@ -1461,151 +1461,229 @@ pub struct CalculationReport {
     pub calc: Option<CalcContext>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Graph {
+    volatile: BTreeSet<String>,
     dependencies: BTreeMap<String, BTreeSet<String>>,
     errors: BTreeMap<String, ToolkitError>,
-    /// Formula cells calling a volatile function: dirty on every pass.
-    volatile: BTreeSet<String>,
+    dependents: BTreeMap<String, BTreeSet<String>>,
+    /// Expanded reference cells per formula, before de-duplication. Only
+    /// nonzero counts are stored.
+    expanded: BTreeMap<String, u64>,
+    expanded_total: u64,
+    edge_total: usize,
+}
+struct CellPrecedents {
+    volatile: bool,
+    deps: BTreeSet<String>,
+    error: Option<ToolkitError>,
+    expanded: u64,
+}
+fn cell_precedents(
+    model: &WorkbookModel,
+    sheet_name: &str,
+    cell: &Cell,
+    names: Option<&DefinedNames>,
+) -> CellPrecedents {
+    let mut result = CellPrecedents {
+        volatile: false,
+        deps: BTreeSet::new(),
+        error: None,
+        expanded: 0,
+    };
+    if let Some(reason) = &cell.blocked_reason {
+        result.error = Some(ToolkitError::new("unsupported_cell", reason));
+        return result;
+    }
+    let Some(formula) = &cell.formula else {
+        return result;
+    };
+    let parsed = Expression::parse_with_names(formula, names, sheet_name).and_then(|expression| {
+        if let Some(name) = expression
+            .functions()
+            .iter()
+            .find(|name| !SUPPORTED_FUNCTIONS.contains(&name.as_str()))
+        {
+            return Err(ToolkitError::new(
+                "unsupported_formula",
+                format!("unsupported function {name}"),
+            ));
+        }
+        result.volatile = expression
+            .functions()
+            .iter()
+            .any(|name| VOLATILE_FUNCTIONS.contains(&name.as_str()));
+        expression.references()
+    });
+    let refs = match parsed {
+        Ok(refs) => refs,
+        Err(error) => {
+            result.error = Some(error);
+            return result;
+        }
+    };
+    for reference in refs {
+        let ref_sheet = reference.start.sheet.as_deref().unwrap_or(sheet_name);
+        let end = reference.end.as_ref().unwrap_or(&reference.start);
+        let rows = reference.start.row.min(end.row)..=reference.start.row.max(end.row);
+        let cols = reference.start.column.min(end.column)..=reference.start.column.max(end.column);
+        let count =
+            u64::from(rows.end() - rows.start() + 1) * u64::from(cols.end() - cols.start() + 1);
+        if count > MAX_DEPENDENCIES as u64 {
+            result.error = Some(ToolkitError::new(
+                "resource_limit",
+                "reference range exceeds 100000 cells",
+            ));
+            break;
+        }
+        result.expanded = result.expanded.saturating_add(count);
+        // The workbook total already fails; stop before expanding more.
+        if result.expanded > MAX_DEPENDENCIES as u64 {
+            break;
+        }
+        let Some(actual) = model
+            .sheets
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(ref_sheet))
+            .map(|s| &s.name)
+        else {
+            result.error = Some(ToolkitError::new(
+                "invalid_reference",
+                format!("unknown worksheet {ref_sheet}"),
+            ));
+            break;
+        };
+        for row in rows {
+            for col in cols.clone() {
+                result
+                    .deps
+                    .insert(key(actual, &crate::encode_ref(col as usize, row as usize)));
+            }
+        }
+        if result.deps.len() > MAX_DEPENDENCIES {
+            result.error = Some(ToolkitError::new(
+                "resource_limit",
+                "formula dependencies exceed 100000 cells",
+            ));
+            break;
+        }
+    }
+    result
 }
 impl Graph {
     fn build(model: &WorkbookModel, names: Option<&DefinedNames>) -> Result<Self, ToolkitError> {
         let mut graph = Self::default();
-        let mut total = 0usize;
-        let mut expanded_references = 0u64;
         for sheet in &model.sheets {
             for (address, cell) in &sheet.cells {
-                let current = key(&sheet.name, address);
-                let mut deps = BTreeSet::new();
-                let mut volatile = false;
-                if let Some(reason) = &cell.blocked_reason {
-                    graph.errors.insert(
-                        current.clone(),
-                        ToolkitError::new("unsupported_cell", reason),
-                    );
-                } else if let Some(formula) = &cell.formula {
-                    let parsed = Expression::parse_with_names(formula, names, &sheet.name)
-                        .and_then(|expression| {
-                            if let Some(name) = expression
-                                .functions()
-                                .iter()
-                                .find(|name| !SUPPORTED_FUNCTIONS.contains(&name.as_str()))
-                            {
-                                return Err(ToolkitError::new(
-                                    "unsupported_formula",
-                                    format!("unsupported function {name}"),
-                                ));
-                            }
-                            if expression
-                                .functions()
-                                .iter()
-                                .any(|name| VOLATILE_FUNCTIONS.contains(&name.as_str()))
-                            {
-                                volatile = true;
-                            }
-                            expression.references()
-                        });
-                    match parsed {
-                        Err(error) => {
-                            graph.errors.insert(current.clone(), error);
-                        }
-                        Ok(refs) => {
-                            for reference in refs {
-                                let sheet_name =
-                                    reference.start.sheet.as_deref().unwrap_or(&sheet.name);
-                                let end = reference.end.as_ref().unwrap_or(&reference.start);
-                                let rows = reference.start.row.min(end.row)
-                                    ..=reference.start.row.max(end.row);
-                                let cols = reference.start.column.min(end.column)
-                                    ..=reference.start.column.max(end.column);
-                                let count = u64::from(rows.end() - rows.start() + 1)
-                                    * u64::from(cols.end() - cols.start() + 1);
-                                if count > MAX_DEPENDENCIES as u64 {
-                                    graph.errors.insert(
-                                        current.clone(),
-                                        ToolkitError::new(
-                                            "resource_limit",
-                                            "reference range exceeds 100000 cells",
-                                        ),
-                                    );
-                                    break;
-                                }
-                                expanded_references = expanded_references.saturating_add(count);
-                                if expanded_references > MAX_DEPENDENCIES as u64 {
-                                    return Err(ToolkitError::new(
-                                        "resource_limit",
-                                        "expanded workbook references exceed 100000 cells",
-                                    ));
-                                }
-                                let actual = match model
-                                    .sheets
-                                    .iter()
-                                    .find(|s| s.name.eq_ignore_ascii_case(sheet_name))
-                                {
-                                    Some(s) => &s.name,
-                                    None => {
-                                        graph.errors.insert(
-                                            current.clone(),
-                                            ToolkitError::new(
-                                                "invalid_reference",
-                                                format!("unknown worksheet {sheet_name}"),
-                                            ),
-                                        );
-                                        break;
-                                    }
-                                };
-                                for row in rows {
-                                    for col in cols.clone() {
-                                        deps.insert(key(
-                                            actual,
-                                            &crate::encode_ref(col as usize, row as usize),
-                                        ));
-                                    }
-                                }
-                                if deps.len() > MAX_DEPENDENCIES {
-                                    graph.errors.insert(
-                                        current.clone(),
-                                        ToolkitError::new(
-                                            "resource_limit",
-                                            "formula dependencies exceed 100000 cells",
-                                        ),
-                                    );
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                if volatile && !graph.errors.contains_key(&current) {
-                    graph.volatile.insert(current.clone());
-                }
-                total = total.saturating_add(deps.len());
-                if total > MAX_DEPENDENCIES {
-                    return Err(ToolkitError::new(
-                        "resource_limit",
-                        "workbook exceeds 100000 dependency edges",
-                    ));
-                }
-                graph.dependencies.insert(current, deps);
+                graph.set_cell(
+                    key(&sheet.name, address),
+                    cell_precedents(model, &sheet.name, cell, names),
+                );
+                graph.check_reference_limits()?;
             }
         }
-        let missing: Vec<_> = graph
-            .dependencies
-            .values()
-            .flat_map(|deps| deps.iter())
-            .filter(|dep| !graph.dependencies.contains_key(*dep))
-            .cloned()
-            .collect();
-        for dep in missing {
-            graph.dependencies.entry(dep).or_default();
+        graph.check_cell_limit()?;
+        Ok(graph)
+    }
+    /// Update a private copy. Remove all replaced edges before charging
+    /// new references so swaps at the budget limit remain valid.
+    fn update(
+        &mut self,
+        model: &WorkbookModel,
+        changed: &BTreeSet<String>,
+        names: Option<&DefinedNames>,
+    ) -> Result<(), ToolkitError> {
+        let mut released = BTreeSet::new();
+        for current in changed {
+            released.extend(self.clear_cell(current));
+            if model.get_cell(current).is_none() {
+                released.insert(current.clone());
+            }
         }
-        if graph.dependencies.len() > MAX_WORKBOOK_CELLS {
+        for current in changed {
+            if let Some(cell) = model.get_cell(current) {
+                let (sheet, _) = current.rsplit_once('!').unwrap();
+                self.set_cell(current.clone(), cell_precedents(model, sheet, cell, names));
+                self.check_reference_limits()?;
+            }
+        }
+        for dep in &released {
+            let referenced = self.dependents.contains_key(dep);
+            if !referenced
+                && model.get_cell(dep).is_none()
+                && self.dependencies.get(dep).is_some_and(BTreeSet::is_empty)
+            {
+                self.dependencies.remove(dep);
+            }
+        }
+        self.check_cell_limit()
+    }
+    /// Removes a cell's own edges and returns the precedents it released.
+    fn clear_cell(&mut self, current: &str) -> BTreeSet<String> {
+        self.volatile.remove(current);
+        self.errors.remove(current);
+        self.expanded_total -= self.expanded.remove(current).unwrap_or(0);
+        let deps = self
+            .dependencies
+            .get_mut(current)
+            .map(std::mem::take)
+            .unwrap_or_default();
+        self.edge_total -= deps.len();
+        for dep in &deps {
+            if let Some(dependents) = self.dependents.get_mut(dep) {
+                dependents.remove(current);
+                if dependents.is_empty() {
+                    self.dependents.remove(dep);
+                }
+            }
+        }
+        deps
+    }
+    fn set_cell(&mut self, current: String, precedents: CellPrecedents) {
+        if let Some(error) = precedents.error {
+            self.errors.insert(current.clone(), error);
+        } else if precedents.volatile {
+            self.volatile.insert(current.clone());
+        }
+        if precedents.expanded > 0 {
+            self.expanded.insert(current.clone(), precedents.expanded);
+            self.expanded_total = self.expanded_total.saturating_add(precedents.expanded);
+        }
+        self.edge_total = self.edge_total.saturating_add(precedents.deps.len());
+        for dep in &precedents.deps {
+            self.dependents
+                .entry(dep.clone())
+                .or_default()
+                .insert(current.clone());
+            self.dependencies.entry(dep.clone()).or_default();
+        }
+        self.dependencies.insert(current, precedents.deps);
+    }
+    // Every dependency comes from an expanded reference, so the expanded
+    // total reaches its limit no later than the edge total does.
+    fn check_reference_limits(&self) -> Result<(), ToolkitError> {
+        if self.expanded_total > MAX_DEPENDENCIES as u64 {
+            return Err(ToolkitError::new(
+                "resource_limit",
+                "expanded workbook references exceed 100000 cells",
+            ));
+        }
+        if self.edge_total > MAX_DEPENDENCIES {
+            return Err(ToolkitError::new(
+                "resource_limit",
+                "workbook exceeds 100000 dependency edges",
+            ));
+        }
+        Ok(())
+    }
+    fn check_cell_limit(&self) -> Result<(), ToolkitError> {
+        if self.dependencies.len() > MAX_WORKBOOK_CELLS {
             return Err(ToolkitError::new(
                 "resource_limit",
                 "populated and referenced workbook cells exceed 100000",
             ));
         }
-        Ok(graph)
+        Ok(())
     }
     fn closure(&self, model: &WorkbookModel) -> Result<BTreeSet<String>, ToolkitError> {
         let mut pending = if model.outputs.is_empty() {
@@ -1627,24 +1705,11 @@ impl Graph {
         }
         Ok(selected)
     }
-    fn reverse(&self) -> BTreeMap<String, BTreeSet<String>> {
-        let mut reverse: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (current, deps) in &self.dependencies {
-            for dep in deps {
-                reverse
-                    .entry(dep.clone())
-                    .or_default()
-                    .insert(current.clone());
-            }
-        }
-        reverse
-    }
     fn invalidated(&self, dirty: &BTreeSet<String>) -> BTreeSet<String> {
-        let reverse = self.reverse();
         let mut invalidated = dirty.clone();
         let mut pending = dirty.iter().cloned().collect::<Vec<_>>();
         while let Some(current) = pending.pop() {
-            if let Some(dependents) = reverse.get(&current) {
+            if let Some(dependents) = self.dependents.get(&current) {
                 for dependent in dependents {
                     if invalidated.insert(dependent.clone()) {
                         pending.push(dependent.clone());
@@ -1775,7 +1840,16 @@ pub fn calculate_with(
     workers: usize,
     context: &CalcContext,
 ) -> CalculationReport {
-    calculate_inner(model, 0, workers, None, &BTreeSet::new(), context, None).report
+    calculate_inner(
+        model,
+        0,
+        workers,
+        (None, None),
+        &BTreeSet::new(),
+        context,
+        None,
+    )
+    .report
 }
 /// One pass: the report both report shapes share, and what the session needs
 /// beside it. None of this is written into either report.
@@ -1851,7 +1925,7 @@ fn calculate_inner(
     model: &WorkbookModel,
     revision: u64,
     workers: usize,
-    previous: Option<&CalculationReport>,
+    basis: (Option<&CalculationReport>, Option<&Graph>),
     dirty: &BTreeSet<String>,
     context: &CalcContext,
     names: Option<&DefinedNames>,
@@ -1860,15 +1934,22 @@ fn calculate_inner(
         revision,
         ..CalculationReport::default()
     };
-    let graph = match model.validate().and_then(|()| {
-        validate_inputs(model, &BTreeMap::new())?;
-        Graph::build(model, names)
-    }) {
-        Ok(graph) => graph,
-        Err(error) => {
-            report.diagnostics.push(Diagnostic::for_key(error, None));
-            return PassOutcome::close(report, model, None, true);
-        }
+    let (previous, cached) = basis;
+    let built;
+    let graph = if let Some(graph) = cached {
+        graph
+    } else {
+        built = match model.validate().and_then(|()| {
+            validate_inputs(model, &BTreeMap::new())?;
+            Graph::build(model, names)
+        }) {
+            Ok(graph) => graph,
+            Err(error) => {
+                report.diagnostics.push(Diagnostic::for_key(error, None));
+                return PassOutcome::close(report, model, None, true);
+            }
+        };
+        &built
     };
     let selected = match graph.closure(model) {
         Ok(selected) => selected,
@@ -1888,7 +1969,7 @@ fn calculate_inner(
     let mut dirty = dirty.clone();
     dirty.extend(graph.volatile.iter().cloned());
     let invalidated = graph.invalidated(&dirty);
-    let reverse = graph.reverse();
+    let reverse = &graph.dependents;
     let mut remaining: BTreeMap<String, usize> = selected
         .iter()
         .map(|current| {
@@ -1930,7 +2011,7 @@ fn calculate_inner(
             {
                 evaluate.push(current.clone());
             } else {
-                match evaluate_node(model, &graph, current, &report.values, context, names) {
+                match evaluate_node(model, graph, current, &report.values, context, names) {
                     Ok(value) => {
                         if let Err(error) = reserve_result(&value, &materialized, &exhausted) {
                             report
@@ -1952,7 +2033,7 @@ fn calculate_inner(
                 if exhausted.load(Ordering::Relaxed) {
                     break;
                 }
-                let result = evaluate_node(model, &graph, current, &report.values, context, names)
+                let result = evaluate_node(model, graph, current, &report.values, context, names)
                     .and_then(|value| {
                         reserve_result(&value, &materialized, &exhausted)?;
                         Ok(value)
@@ -2049,11 +2130,16 @@ fn calculate_inner(
 }
 
 struct SessionState {
-    model: WorkbookModel,
+    model: Arc<WorkbookModel>,
+    graph: Option<Arc<Graph>>,
     /// The session revision: 0 or the constructor's seed, plus one per
     /// committed non-empty edit batch. The model document holds none.
     revision: u64,
-    published: Option<CalculationReport>,
+    published: Option<Arc<CalculationReport>>,
+    /// The most recent edit changed an existing literal only.
+    literal_edit: bool,
+    /// A complete scalar baseline needs exactly one result slot per node.
+    scalar_baseline: bool,
     dirty: BTreeSet<String>,
     /// `Sheet!A1` keys whose value or formula this session (or the session it
     /// was forked from) wrote.
@@ -2075,9 +2161,10 @@ struct SessionState {
 }
 /// What a pass read under the session lock before calculating outside it.
 pub(crate) struct PassInput {
-    model: WorkbookModel,
+    model: Arc<WorkbookModel>,
+    graph: Option<Arc<Graph>>,
     revision: u64,
-    previous: Option<CalculationReport>,
+    previous: Option<Arc<CalculationReport>>,
     dirty: BTreeSet<String>,
     names: Option<Arc<DefinedNames>>,
     authored: BTreeSet<String>,
@@ -2145,9 +2232,12 @@ impl Session {
         model.validate()?;
         Ok(Self {
             state: Arc::new(Mutex::new(SessionState {
-                model,
+                model: Arc::new(model),
+                graph: None,
                 revision,
                 published: None,
+                literal_edit: false,
+                scalar_baseline: false,
                 dirty: BTreeSet::new(),
                 authored: BTreeSet::new(),
                 utc_offset_minutes: 0,
@@ -2165,8 +2255,11 @@ impl Session {
         Session {
             state: Arc::new(Mutex::new(SessionState {
                 model: state.model.clone(),
+                graph: state.graph.clone(),
                 revision: state.revision,
                 published: None,
+                literal_edit: false,
+                scalar_baseline: false,
                 dirty: BTreeSet::new(),
                 authored: state.authored.clone(),
                 utc_offset_minutes: state.utc_offset_minutes,
@@ -2181,14 +2274,14 @@ impl Session {
         self.state().names.as_deref().cloned()
     }
     pub fn snapshot(&self) -> WorkbookModel {
-        self.state().model.clone()
+        self.state().model.as_ref().clone()
     }
     /// The model and the revision it is at, read under one lock. The model
     /// holds no revision, so two separate reads could pair a model with the
     /// revision of a later edit.
     pub fn snapshot_with_revision(&self) -> (WorkbookModel, u64) {
         let state = self.state();
-        (state.model.clone(), state.revision)
+        (state.model.as_ref().clone(), state.revision)
     }
     /// The current revision, read under the lock without cloning the model.
     pub fn revision(&self) -> u64 {
@@ -2243,7 +2336,7 @@ impl Session {
         let state = self.state();
         state
             .published
-            .as_ref()
+            .as_deref()
             .filter(|report| report.revision == state.revision)
             .cloned()
     }
@@ -2294,7 +2387,44 @@ impl Session {
         if edits.is_empty() {
             return Ok(state.revision);
         }
-        let mut candidate = state.model.clone();
+        // An existing literal written in a validated unbound model changes
+        // neither the set of cells nor any graph edge. Validate before
+        // touching it. Forked or in-flight readers keep the old Arc.
+        if edits.len() == 1 && state.graph.is_some() && state.model.inputs.is_empty() {
+            let edit = &edits[0];
+            if let Some(value) = &edit.value
+                && edit.formula.is_none()
+                && edit.style.is_none()
+                && !edit.restore_absent
+            {
+                let target = state.model.resolve(&edit.sheet, &edit.address)?;
+                if let Some(cell) = state.model.get_cell(&target)
+                    && cell.formula.is_none()
+                    && cell.blocked_reason.is_none()
+                {
+                    value.validate()?;
+                    let next = state.revision.checked_add(1).ok_or_else(|| {
+                        ToolkitError::new("resource_limit", "revision counter exhausted")
+                    })?;
+                    let (name, addr) = target.rsplit_once('!').unwrap();
+                    let sheet = Arc::make_mut(&mut state.model)
+                        .sheets
+                        .iter_mut()
+                        .find(|s| s.name == name)
+                        .unwrap();
+                    let cell = sheet.cells.get_mut(addr).unwrap();
+                    cell.value = value.clone();
+                    cell.cached_value = None;
+                    state.literal_edit = true;
+                    state.revision = next;
+                    state.cell_revisions.insert(target.clone(), next);
+                    state.dirty.insert(target.clone());
+                    state.authored.insert(target);
+                    return Ok(next);
+                }
+            }
+        }
+        let mut candidate = state.model.as_ref().clone();
         let mut changed = BTreeSet::new();
         // Keys this batch gives a value or formula, and keys it makes absent.
         let mut written = BTreeSet::new();
@@ -2364,14 +2494,21 @@ impl Session {
                 cell.style = Some(style);
             }
         }
-        candidate.validate()?;
         validate_inputs(&candidate, &BTreeMap::new())?;
-        Graph::build(&candidate, state.names.as_deref())?;
+        let graph = if let Some(cached) = state.graph.as_deref() {
+            let mut graph = cached.clone();
+            graph.update(&candidate, &changed, state.names.as_deref())?;
+            graph
+        } else {
+            Graph::build(&candidate, state.names.as_deref())?
+        };
         let next = state
             .revision
             .checked_add(1)
             .ok_or_else(|| ToolkitError::new("resource_limit", "revision counter exhausted"))?;
-        state.model = candidate;
+        state.literal_edit = false;
+        state.model = Arc::new(candidate);
+        state.graph = Some(Arc::new(graph));
         state.revision = next;
         for key in &changed {
             state.cell_revisions.insert(key.clone(), next);
@@ -2403,6 +2540,108 @@ impl Session {
     pub fn calculate_with(&self, workers: usize, context: &CalcContext) -> CalculationReport {
         self.calculate_pass(workers, context).report
     }
+    /// Recalculate only the dirty subgraph of a complete scalar baseline.
+    /// Read precedents from the session's last immutable published report.
+    /// On a changed shape, diagnostic, array, volatile formula or concurrent
+    /// publication, fall back to the regular pass before changing any value.
+    pub(crate) fn scalar_update(
+        &self,
+        revision: u64,
+        baseline_len: usize,
+        context: &CalcContext,
+    ) -> Option<CalculationReport> {
+        let (graph, model, names, dirty, previous) = {
+            let state = self.state();
+            let graph = state.graph.as_ref()?;
+            let previous = state.published.as_ref()?;
+            if revision != state.revision
+                || previous.revision.checked_add(1) != Some(revision)
+                || !state.literal_edit
+                || !state.scalar_baseline
+                || !state.model.outputs.is_empty()
+                || !graph.volatile.is_empty()
+                || baseline_len != graph.dependencies.len()
+                || state.dirty.len() != 1
+            {
+                return None;
+            }
+            (
+                graph.clone(),
+                state.model.clone(),
+                state.names.clone(),
+                state.dirty.clone(),
+                previous.clone(),
+            )
+        };
+        let pending = graph.invalidated(&dirty);
+        let mut remaining = BTreeMap::new();
+        let mut ready = Vec::new();
+        for key in &pending {
+            let count = graph
+                .dependencies
+                .get(key)?
+                .iter()
+                .filter(|dep| pending.contains(*dep))
+                .count();
+            if count == 0 {
+                ready.push(key);
+            }
+            remaining.insert(key, count);
+        }
+        let mut update = CalculationReport {
+            revision,
+            ..Default::default()
+        };
+        while let Some(current) = ready.pop() {
+            let mut inputs = BTreeMap::new();
+            for dep in graph.dependencies.get(current)? {
+                let value = update
+                    .values
+                    .get(dep)
+                    .or_else(|| previous.values.get(dep))?;
+                inputs.insert(dep.clone(), value.clone());
+            }
+            let value =
+                evaluate_node(&model, &graph, current, &inputs, context, names.as_deref()).ok()?;
+            if !matches!(value, CalculatedValue::Scalar(_)) {
+                return None;
+            }
+            if model.get_cell(current)?.formula.is_some() {
+                update.evaluated_cells.push(current.clone());
+            }
+            update.values.insert(current.clone(), value);
+            if let Some(dependents) = graph.dependents.get(current) {
+                for dependent in dependents {
+                    let count = remaining.get_mut(dependent)?;
+                    *count -= 1;
+                    if *count == 0 {
+                        ready.push(dependent);
+                    }
+                }
+            }
+        }
+        if update.values.len() != pending.len() {
+            return None;
+        }
+        update.evaluated_cells.sort();
+        let mut state = self.state();
+        if state.revision != revision {
+            return None;
+        }
+        let published = state.published.as_mut()?;
+        if published.revision.checked_add(1) != Some(revision) {
+            return None;
+        }
+        drop(previous);
+        let published = Arc::make_mut(published);
+        published.values.extend(update.values.clone());
+        published
+            .evaluated_cells
+            .clone_from(&update.evaluated_cells);
+        published.revision = revision;
+        state.dirty.clear();
+        Some(update)
+    }
     /// One pass, published like `calculate_with`, returned with what it read.
     pub fn calculate_pass(&self, workers: usize, context: &CalcContext) -> CalculationPass {
         self.finish_pass(self.begin_pass(), workers, context)
@@ -2410,9 +2649,18 @@ impl Session {
     /// Read what a pass needs under the lock. Split from `finish_pass` so a
     /// test can commit an edit between the read and the publication.
     pub(crate) fn begin_pass(&self) -> PassInput {
-        let state = self.state();
+        let mut state = self.state();
+        // A graph is cached only for a fully valid pass input. Invalid
+        // models follow the ordinary diagnostic path and stay repairable.
+        if state.graph.is_none()
+            && validate_inputs(&state.model, &BTreeMap::new()).is_ok()
+            && let Ok(graph) = Graph::build(&state.model, state.names.as_deref())
+        {
+            state.graph = Some(Arc::new(graph));
+        }
         PassInput {
             model: state.model.clone(),
+            graph: state.graph.clone(),
             revision: state.revision,
             previous: state.published.clone(),
             dirty: state.dirty.clone(),
@@ -2431,7 +2679,7 @@ impl Session {
             &input.model,
             input.revision,
             workers,
-            input.previous.as_ref(),
+            (input.previous.as_deref(), input.graph.as_deref()),
             &input.dirty,
             context,
             input.names.as_deref(),
@@ -2439,7 +2687,7 @@ impl Session {
         let ended_early = outcome.ended_early;
         CalculationPass {
             report: self.publish(outcome.report, ended_early),
-            model: input.model,
+            model: Arc::unwrap_or_clone(input.model),
             base_revision: input.previous.map(|report| report.revision),
             context: *context,
             authored: input.authored,
@@ -2456,7 +2704,12 @@ impl Session {
         if state.revision != report.revision {
             report.stale = true;
         } else if !ended_early {
-            state.published = Some(report.clone());
+            state.scalar_baseline = report.diagnostics.is_empty()
+                && report
+                    .values
+                    .values()
+                    .all(|v| matches!(v, CalculatedValue::Scalar(_)));
+            state.published = Some(Arc::new(report.clone()));
             state.dirty.clear();
         }
         report
@@ -2624,6 +2877,64 @@ mod tests {
     }
     fn scalar(n: f64) -> CalculatedValue {
         CalculatedValue::Scalar(CellValue::Number(n))
+    }
+    #[test]
+    fn scalar_patch_publishes_only_changed_closure_and_preserves_forks() {
+        let session = Session::new(model(
+            &[
+                ("A1", number(2.0)),
+                ("B1", Cell::formula("=A1+C1")),
+                ("C1", number(8.0)),
+                ("D1", Cell::formula("=C1*2")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        let context = CalcContext::capture(0);
+        let first = session.calculate_with(1, &context);
+        let fork = session.fork();
+        let reader = session.begin_pass();
+        session
+            .apply(
+                vec![Edit::value("Data", "A1", CellValue::Number(4.0))],
+                Some(0),
+            )
+            .unwrap();
+        let patch = session
+            .scalar_update(1, first.values.len(), &context)
+            .unwrap();
+        assert_eq!(patch.evaluated_cells, ["Data!B1"]);
+        assert_eq!(patch.values.len(), 2);
+        assert_eq!(patch.values["Data!B1"], scalar(12.0));
+        let published = session.published().unwrap();
+        assert_eq!(published.values, calculate(&session.snapshot(), 1).values);
+        assert_eq!(first.values, fork.calculate(1).values);
+        assert!(session.finish_pass(reader, 1, &context).report.stale);
+        assert_eq!(session.published(), Some(published));
+    }
+    #[test]
+    fn graph_updates_track_volatile_formulas_and_missing_references() {
+        let session = Session::new(model(
+            &[("A1", number(2.0)), ("B1", Cell::formula("=A1+Z9"))],
+            &[],
+        ))
+        .unwrap();
+        let context = CalcContext::capture(0);
+        session.calculate_with(1, &context);
+        for formula in ["=RAND()", "=A1+Y8", "=B1", "=A1*2"] {
+            session
+                .apply(vec![Edit::formula("Data", "B1", formula)], None)
+                .unwrap();
+            let state = session.state();
+            let rebuilt = Graph::build(&state.model, None).unwrap();
+            assert_eq!(state.graph.as_deref(), Some(&rebuilt));
+            drop(state);
+            let report = session.calculate_with(1, &context);
+            let full = calculate_with(&session.snapshot(), 1, &context);
+            assert_eq!(report.values, full.values);
+            assert_eq!(report.diagnostics, full.diagnostics);
+            assert_eq!(report.calc, full.calc);
+        }
     }
     #[test]
     fn a_document_without_a_version_is_refused_with_a_typed_diagnostic() {
@@ -3867,7 +4178,15 @@ mod tests {
         // A graph-level refusal ends early before any closure is known: the
         // one formula cell of the workbook (B1) is counted unresolved.
         workbook.schema_version = 2;
-        let refused = calculate_inner(&workbook, 0, 1, None, &BTreeSet::new(), &context, None);
+        let refused = calculate_inner(
+            &workbook,
+            0,
+            1,
+            (None, None),
+            &BTreeSet::new(),
+            &context,
+            None,
+        );
         assert!(refused.ended_early);
         assert!(refused.report.values.is_empty());
         assert_eq!(

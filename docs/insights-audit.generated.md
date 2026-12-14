@@ -49,14 +49,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/__init__.py` | 6952 | `rust/src/lib.rs` | 9584 | 0.725 |
 | `python/workbook_forge/worksheet_functions.py` | 1625 | `rust/src/worksheet_functions.rs` | 2305 | 0.705 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
-| `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2811 | 0.489 |
+| `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2814 | 0.488 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
 | `python/workbook_forge/agent.py` | 510 | `rust/src/agent.rs` | 1311 | 0.389 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1406 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1009 | `rust/src/toolkit.rs` | 3878 | 0.26 |
-| `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2811 | 0.222 |
+| `python/workbook_forge/python_engine.py` | 1009 | `rust/src/toolkit.rs` | 4197 | 0.24 |
+| `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2814 | 0.222 |
 
 ## Largest modules by area
 
@@ -85,12 +85,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 9584 | `rust/src/lib.rs` |
-| 3878 | `rust/src/toolkit.rs` |
-| 2811 | `rust/src/xlsx/mod.rs` |
+| 4197 | `rust/src/toolkit.rs` |
+| 2814 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 2305 | `rust/src/worksheet_functions.rs` |
 | 1406 | `rust/src/primitives.rs` |
-| 1316 | `rust/src/browser_contract.rs` |
+| 1364 | `rust/src/browser_contract.rs` |
 | 1311 | `rust/src/agent.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
