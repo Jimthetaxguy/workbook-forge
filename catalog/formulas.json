@@ -13176,6 +13176,7 @@
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
         "domain_profile": "rate, pv or fv that is not strictly positive returns #NUM!, as Microsoft requires positive arguments.",
+        "precision_profile": "Both engines evaluate ln(1+rate) via log1p / ln_1p so tiny positive rates stay finite; naive (1+rate).ln() collapses to 0 in binary64 and would return #NUM! for cases such as PDURATION(1e-16,100,200). That log1p choice is an unverified Workbook Forge profile grounded in independent arithmetic, not an Excel Desktop observation.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
       "source_refs": [
@@ -13243,7 +13244,7 @@
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
         "truncation_profile": "fraction is truncated toward zero before the domain check, as Microsoft documents.",
         "domain_profile": "After truncation, fraction < 0 returns #NUM! and fraction < 1 returns #DIV/0!, as Microsoft documents.",
-        "digit_profile": "The fractional-digit count follows the denominator's decimal length (16 and 32 use two digits), matching Microsoft's 1.02\u21922/16 and 1.1\u219210/32 readings. The scaled numerator is rounded to the nearest whole number before division so binary64 noise such as 0.1*100 does not change the documented result; that rounding step is an unverified Workbook Forge profile.",
+        "digit_profile": "The fractional-digit count follows the denominator's decimal length (16 and 32 use two digits), matching Microsoft's 1.02\u21922/16 and 1.1\u219210/32 readings. The scaled numerator is rounded to the nearest whole number with half-away-from-zero (matching Excel ROUND and Rust f64::round, not Python's banker's round) before division so binary64 noise such as 0.1*100 does not change the documented result and exact halves such as DOLLARDE(0.125,16)=0.8125 stay engine-identical; that rounding step is an unverified Workbook Forge profile.",
         "sign_profile": "A negative fractional_dollar keeps its sign after converting the absolute value, an unverified Workbook Forge profile; Microsoft's page examples are positive.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },

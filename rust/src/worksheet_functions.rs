@@ -2096,7 +2096,8 @@ pub(super) fn simple_financial_call(
             if rate <= 0.0 || present <= 0.0 || future <= 0.0 {
                 return Err(FormulaError::Num);
             }
-            let result = (future / present).ln() / (1.0 + rate).ln();
+            // log1p keeps tiny positive rates finite; (1+rate).ln() collapses to 0.
+            let result = (future / present).ln() / rate.ln_1p();
             finite_number(result)
         }
         "DOLLARDE" | "DOLLARFR" => {

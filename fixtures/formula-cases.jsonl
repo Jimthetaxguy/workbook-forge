@@ -3206,6 +3206,8 @@
 {"id":"effect-nonpositive-rate-num","formula":"=EFFECT(0,4)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-effect"]}
 {"id":"effect-npery-below-one-num","formula":"=EFFECT(0.05,0.9)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-effect"],"note":"0.9 truncates to 0, which is below 1."}
 {"id":"effect-nonnumeric-value","formula":"=EFFECT(\"x\",4)","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-effect"]}
+{"id":"effect-error-before-text-conversion","formula":"=EFFECT(\"x\",1/0)","cells":{},"expected":{"error":"#DIV/0!"},"source_refs":["ms-effect"],"note":"Workbook Forge profile: range/array refusal first, then the first formula error in argument order, then coercion — so 1/0 wins over nonnumeric text."}
+{"id":"effect-range-before-formula-error","formula":"=EFFECT(1/0,A1:A2)","cells":{"A1":1,"A2":2},"expected":{"error":"#VALUE!"},"source_refs":["ms-effect"],"note":"Workbook Forge profile: a range argument is refused before any formula-error argument is returned."}
 {"id":"nominal-microsoft-example","formula":"=ROUND(NOMINAL(0.053543,4),8)","cells":{},"expected":{"number":0.05250032},"source_refs":["ms-nominal"],"note":"Microsoft's printed NOMINAL(0.053543,4) result."}
 {"id":"nominal-effect-roundtrip-profile","formula":"=ROUND(NOMINAL(EFFECT(0.0525,4),4),8)","cells":{},"expected":{"number":0.0525},"source_refs":["ms-nominal","ms-effect"],"note":"Closed-form inverse identity within binary64 rounding to 8 decimals."}
 {"id":"nominal-nonpositive-rate-num","formula":"=NOMINAL(0,4)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-nominal"]}
@@ -3219,12 +3221,16 @@
 {"id":"pduration-microsoft-months-example","formula":"=ROUND(PDURATION(0.025/12,1000,1200),1)","cells":{},"expected":{"number":87.6},"source_refs":["ms-pduration"],"note":"Microsoft's printed PDURATION(0.025/12,1000,1200) result."}
 {"id":"pduration-nonpositive-rate-num","formula":"=PDURATION(0,2000,2200)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-pduration"]}
 {"id":"pduration-nonpositive-pv-num","formula":"=PDURATION(0.025,0,2200)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-pduration"]}
+{"id":"pduration-tiny-rate-uses-log1p","formula":"=PDURATION(1e-16,100,200)","cells":{},"expected":{"number":6931471805599453},"source_refs":["ms-pduration"],"note":"Independent arithmetic: ln(2)/log1p(1e-16). log1p keeps the denominator finite; naive ln(1+rate) collapses to 0 and would spuriously return #NUM!."}
+{"id":"pduration-tinier-rate-uses-log1p","formula":"=PDURATION(1e-20,100,200)","cells":{},"expected":{"number":6.931471805599453e+19},"source_refs":["ms-pduration"],"note":"Independent arithmetic: ln(2)/log1p(1e-20). Same log1p profile as the 1e-16 case."}
 {"id":"fvschedule-microsoft-example","formula":"=ROUND(FVSCHEDULE(1,{0.09,0.11,0.1}),4)","cells":{},"expected":{"number":1.3309},"source_refs":["ms-fvschedule","ms-array-constants"],"note":"Microsoft's printed FVSCHEDULE(1,{0.09,0.11,0.1}) result; independent product is 1.33089."}
 {"id":"fvschedule-blank-rate-is-zero","formula":"=FVSCHEDULE(100,A1:A3)","cells":{"A1":0.1,"A3":0.1},"expected":{"number":121},"source_refs":["ms-fvschedule"],"note":"Blank schedule cells are zero interest, as Microsoft documents: 100*1.1*1*1.1=121."}
 {"id":"fvschedule-text-rate-value","formula":"=FVSCHEDULE(1,{\"x\"})","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-fvschedule"]}
 {"id":"fvschedule-scalar-schedule","formula":"=FVSCHEDULE(100,0.1)","cells":{},"expected":{"number":110},"source_refs":["ms-fvschedule"],"note":"Profile: a scalar rate is a one-element schedule."}
 {"id":"dollarde-microsoft-sixteenths","formula":"=DOLLARDE(1.02,16)","cells":{},"expected":{"number":1.125},"source_refs":["ms-dollarde"]}
 {"id":"dollarde-microsoft-thirtyseconds","formula":"=DOLLARDE(1.1,32)","cells":{},"expected":{"number":1.3125},"source_refs":["ms-dollarde"]}
+{"id":"dollarde-half-away-from-zero-tie","formula":"=DOLLARDE(0.125,16)","cells":{},"expected":{"number":0.8125},"source_refs":["ms-dollarde"],"note":"Independent arithmetic: 0.125*100=12.5 rounds half away from zero to 13, then 13/16=0.8125. Matches Excel ROUND / Rust f64::round; not Python banker's round (which would give 12 → 0.75)."}
+{"id":"dollarde-negative-half-away-from-zero-tie","formula":"=DOLLARDE(-1.125,16)","cells":{},"expected":{"number":-1.8125},"source_refs":["ms-dollarde"],"note":"Independent arithmetic on the absolute fractional part: 0.125*100→13 half-away, then -(1+13/16)=-1.8125."}
 {"id":"dollarfr-microsoft-sixteenths","formula":"=DOLLARFR(1.125,16)","cells":{},"expected":{"number":1.02},"source_refs":["ms-dollarfr"]}
 {"id":"dollarfr-microsoft-thirtyseconds","formula":"=DOLLARFR(1.125,32)","cells":{},"expected":{"number":1.04},"source_refs":["ms-dollarfr"]}
 {"id":"dollarde-dollarfr-roundtrip-sixteenths","formula":"=DOLLARDE(DOLLARFR(1.125,16),16)","cells":{},"expected":{"number":1.125},"source_refs":["ms-dollarde","ms-dollarfr"]}

@@ -37,6 +37,7 @@ from . import (
     _finite_number,
     _join_text_bounded,
     _number_argument,
+    _number_arguments,
     _range_value,
     _returns_reference,
     _scalar_argument,
@@ -55,6 +56,17 @@ from . import (
 _FORMATTED_NUMBER_TEXT = re.compile(
     r"[+-]?\$?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?%?"
 )
+
+
+def _round_half_away_from_zero(value: float) -> float:
+    """Round a finite number to an integer, resolving exact halves away from zero.
+
+    Local twin of ``workbook_forge._round_half_away_from_zero`` — that helper
+    lives after this module is imported from ``__init__``, so it cannot be
+    imported here without a circular-import failure.
+    """
+    rounded = math.floor(abs(value) + 0.5)
+    return math.copysign(float(rounded), value)
 _TEXT_FUNCTION_ARITY = {
     "CONCATENATE": (1, 255),
     "EXACT": (2, 2),
@@ -921,18 +933,11 @@ def _simple_financial_call(
             return ErrorValue("#NUM!", "FVSCHEDULE result exceeds the supported numeric range")
         return _finite_number(result)
 
-    numbers: list[float] = []
-    for child in children:
-        number = _number_argument(child, cells, sheet_name, budget)
-        if isinstance(number, ErrorValue):
-            return number
-        try:
-            numeric = float(number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
-        if not math.isfinite(numeric):
-            return ErrorValue("#NUM!", "financial arguments must be finite")
-        numbers.append(numeric)
+    # Shared scalar path: range rejection first, then the first formula error in
+    # argument order, then left-to-right numeric coercion — matching Rust.
+    numbers = _number_arguments(children, cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
 
     if name in {"EFFECT", "NOMINAL"}:
         rate, npery_raw = numbers
@@ -985,7 +990,9 @@ def _simple_financial_call(
         remainder = absolute - integer_part
         try:
             if name == "DOLLARDE":
-                numerator = round(remainder * power)
+                # Half-away-from-zero, matching Rust f64::round and Excel ROUND;
+                # Python's builtin round is ties-to-even and diverges on .5.
+                numerator = _round_half_away_from_zero(remainder * power)
                 result = integer_part + numerator / truncated
             else:
                 result = integer_part + remainder * truncated / power
