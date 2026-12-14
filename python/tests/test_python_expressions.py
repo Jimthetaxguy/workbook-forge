@@ -149,3 +149,12 @@ def test_offset_with_literal_offsets_includes_the_computed_range():
         and item["end"]["column"] == 2
         for item in ends
     )
+
+def test_array_constant_expression_round_trips_at_offset_zero():
+    # Rendering at offset 0 must keep a reference that follows an array constant.
+    assert Expression("={1,2}+A1").formula == "=({1,2}+A1)"
+    assert copy_formula("={1,2}+A1") == "=({1,2}+A1)"
+
+
+def test_copy_after_array_constant_shifts_only_the_reference():
+    assert copy_formula("={1,2}+A1", 0, 1) == "=({1,2}+B1)"
