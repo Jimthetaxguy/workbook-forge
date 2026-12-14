@@ -1,5 +1,5 @@
-"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity
-financial and array-shaping helpers.
+"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
+coupon-bond, SUBTOTAL/AGGREGATE and array-shaping helpers.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
 (including trigonometry) and XOR stay in ``__init__`` until a later extract.
@@ -31,6 +31,7 @@ from . import (
     _cell_value,
     _column_name,
     _coordinate,
+    _coupon_schedule,
     _date_time_text_call,
     _day_count_serial,
     _days360_serials,
@@ -1821,6 +1822,608 @@ def _discount_maturity_call(
     except (OverflowError, ValueError, ZeroDivisionError):
         return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
     return _finite_number(result)
+
+
+_COUPON_BOND_ARITY = {
+    "PRICE": (6, 7),
+    "YIELD": (6, 7),
+    "DURATION": (5, 6),
+    "MDURATION": (5, 6),
+    "ACCRINTM": (4, 5),
+    "ACCRINT": (6, 8),
+}
+
+_SUBTOTAL_FUNCTION_NUMS = frozenset(range(1, 12)) | frozenset(range(101, 112))
+_AGGREGATE_EXCEL_FUNCTIONS = frozenset(range(1, 16))  # 1..15; 16..19 refused
+_YIELD_NEWTON_MAX_ITERATIONS = 100
+_YIELD_NEWTON_TOLERANCE = 1e-10
+
+
+def _coupon_period_days(previous: int, next_coupon: int, frequency: int, basis: int) -> float:
+    """E for PRICE/YIELD/DURATION: COUPDAYS rules on the settlement period."""
+    if basis == 1:
+        return float(next_coupon - previous)
+    if basis == 3:
+        return 365.0 / frequency
+    return float(360 // frequency)
+
+
+def _coupon_days_bs(previous: int, settlement: int, basis: int) -> float:
+    """A for PRICE/YIELD: COUPDAYBS on the settlement period."""
+    if basis in (0, 4):
+        return float(_days360_serials(previous, settlement, european=(basis == 4)))
+    return float(settlement - previous)
+
+
+def _coupon_bond_factors(
+    settlement: int, maturity: int, frequency: int, basis: int
+) -> tuple[int, float, float, float] | ErrorValue:
+    """N, A, E, DSC with DSC = E - A (PRICE equation profile)."""
+    schedule = _coupon_schedule(settlement, maturity, frequency)
+    n = int(schedule.coupons_remaining)
+    if n < 1:
+        return ErrorValue("#NUM!", "no coupons remain between settlement and maturity")
+    e = _coupon_period_days(schedule.previous, schedule.next, frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "coupon period length is zero")
+    a = _coupon_days_bs(schedule.previous, settlement, basis)
+    return n, a, e, e - a
+
+
+def _coupon_price_value(
+    n: int, a: float, e: float, dsc: float, rate: float, yld: float, redemption: float, frequency: int
+) -> float | ErrorValue:
+    """Microsoft PRICE equation for N>=1."""
+    coupon = 100.0 * rate / frequency
+    accrued = coupon * a / e
+    try:
+        if n == 1:
+            denom = 1.0 + (dsc / e) * (yld / frequency)
+            if denom == 0.0:
+                return ErrorValue("#NUM!", "PRICE denominator is zero")
+            return (redemption + coupon) / denom - accrued
+        y = yld / frequency
+        exponent = (n - 1) + dsc / e
+        price = redemption / (1.0 + y) ** exponent
+        for k in range(1, n + 1):
+            price += coupon / (1.0 + y) ** ((k - 1) + dsc / e)
+        return price - accrued
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "PRICE result is outside the supported numeric range")
+
+
+def _coupon_duration_value(
+    n: int, dsc: float, e: float, coupon_rate: float, yld: float, frequency: int, *, modified: bool
+) -> float | ErrorValue:
+    """Macauley duration; MDURATION divides by (1 + yld/frequency)."""
+    try:
+        x1 = dsc / e
+        y = 1.0 + yld / frequency
+        coupon = 100.0 * coupon_rate / frequency
+        weighted = 0.0
+        present = 0.0
+        for index in range(1, n + 1):
+            t = (index - 1) + x1
+            pv = coupon / (y ** t)
+            weighted += pv * t
+            present += pv
+        t_n = (n - 1) + x1
+        redemption_pv = 100.0 / (y ** t_n)
+        weighted += redemption_pv * t_n
+        present += redemption_pv
+        if present == 0.0:
+            return ErrorValue("#NUM!", "DURATION present value is zero")
+        mac = (weighted / present) / frequency
+        if modified:
+            if y == 0.0:
+                return ErrorValue("#NUM!", "MDURATION yield factor is zero")
+            mac /= y
+        return mac
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "DURATION result is outside the supported numeric range")
+
+
+def _yield_newton(
+    n: int, a: float, e: float, dsc: float, rate: float, price: float, redemption: float, frequency: int
+) -> float | ErrorValue:
+    """Newton search for YIELD when more than one coupon remains."""
+    yld = 0.1 if price < redemption else 0.05
+    for _ in range(_YIELD_NEWTON_MAX_ITERATIONS):
+        estimated = _coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)
+        if isinstance(estimated, ErrorValue):
+            return estimated
+        residual = estimated - price
+        if abs(residual) < _YIELD_NEWTON_TOLERANCE:
+            return yld
+        bump = max(1e-6, abs(yld) * 1e-6)
+        up = _coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)
+        if isinstance(up, ErrorValue):
+            return up
+        derivative = (up - estimated) / bump
+        if derivative == 0.0 or not math.isfinite(derivative):
+            return ErrorValue("#NUM!", "YIELD search derivative is zero")
+        yld -= residual / derivative
+        if not math.isfinite(yld):
+            return ErrorValue("#NUM!", "YIELD search left the finite range")
+        if yld < -0.99:
+            yld = -0.99
+    return ErrorValue("#NUM!", "YIELD search did not converge")
+
+
+def _accrint_period_days(start: int, end: int, frequency: int, basis: int) -> float:
+    """Normal length of a first-interest-anchored quasi-coupon period."""
+    if basis == 1:
+        return float(end - start)
+    if basis == 3:
+        return 365.0 / frequency
+    return float(_days360_serials(start, end, european=(basis == 4)))
+
+
+def _accrint_accrued_days(start: int, end: int, basis: int) -> float:
+    if basis in (0, 4):
+        return float(_days360_serials(start, end, european=(basis == 4)))
+    return float(end - start)
+
+
+def _coupon_bond_values(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    date_count: int,
+    number_count: int,
+    optional_basis: bool,
+    trailing_optional: int = 0,
+) -> tuple[list[int], list[float], int, list[object]] | ErrorValue:
+    """Dates, required numbers, basis and trailing optional values for coupon bonds."""
+    required = date_count + number_count
+    values: list[object] = []
+    for index, child in enumerate(children):
+        is_optional = (optional_basis and index == required) or (
+            trailing_optional > 0 and index >= required + (1 if optional_basis else 0)
+        )
+        if is_optional and child.kind == "missing":
+            values.append(None)
+            continue
+        if child.kind == "missing":
+            return ErrorValue("#VALUE!", "argument is required")
+        values.append(_dereference(_eval(child, cells, sheet_name, budget)))
+    while optional_basis and len(values) < required + 1:
+        values.append(None)
+    while len(values) < required + (1 if optional_basis else 0) + trailing_optional:
+        values.append(None)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in values if value is not None):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+    dates: list[int] = []
+    for value in values[:date_count]:
+        serial = _day_count_serial(value, error_code="#VALUE!")
+        if isinstance(serial, ErrorValue):
+            return serial
+        dates.append(serial)
+    numbers: list[float] = []
+    for value in values[date_count:date_count + number_count]:
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        if not math.isfinite(number):
+            return ErrorValue("#NUM!", "numeric argument must be finite")
+        numbers.append(float(number))
+    basis = 0
+    if optional_basis:
+        basis_value = values[date_count + number_count]
+        if basis_value is None:
+            basis = 0
+        else:
+            basis_number = _binary64(basis_value)
+            if isinstance(basis_number, ErrorValue):
+                return basis_number
+            if not math.isfinite(basis_number):
+                return ErrorValue("#NUM!", "basis must be from 0 through 4")
+            basis = math.trunc(basis_number)
+            if not 0 <= basis <= 4:
+                return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    trailing_start = date_count + number_count + (1 if optional_basis else 0)
+    return dates, numbers, basis, values[trailing_start:]
+
+
+def _coupon_bond_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """PRICE, YIELD, DURATION, MDURATION, ACCRINTM and ACCRINT."""
+    low, high = _COUPON_BOND_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "ACCRINTM":
+        parsed = _coupon_bond_values(
+            children, cells, sheet_name, budget,
+            date_count=2, number_count=2, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (issue, settlement), (rate, par), basis, _trailing = parsed
+        if issue >= settlement:
+            return ErrorValue("#NUM!", "ACCRINTM requires settlement after issue")
+        if rate <= 0.0 or par <= 0.0:
+            return ErrorValue("#NUM!", "ACCRINTM requires positive rate and par")
+        factors = _security_day_count(issue, settlement, basis)
+        if isinstance(factors, ErrorValue):
+            return factors
+        days, days_in_year = factors
+        if days_in_year == 0.0:
+            return ErrorValue("#NUM!", "ACCRINTM day count denominator is zero")
+        return _finite_number(par * rate * days / days_in_year)
+
+    if name == "ACCRINT":
+        parsed = _coupon_bond_values(
+            children, cells, sheet_name, budget,
+            date_count=3, number_count=3, optional_basis=True, trailing_optional=1,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (issue, first_interest, settlement), (rate, par, frequency_value), basis, trailing = parsed
+        frequency = math.trunc(frequency_value)
+        if frequency not in (1, 2, 4):
+            return ErrorValue("#NUM!", "ACCRINT frequency must be 1, 2, or 4")
+        if issue >= settlement:
+            return ErrorValue("#NUM!", "ACCRINT requires settlement after issue")
+        if rate <= 0.0 or par <= 0.0:
+            return ErrorValue("#NUM!", "ACCRINT requires positive rate and par")
+        # Deliberate limit: settlement after first_interest needs odd-period
+        # aggregation that is not yet implemented; Microsoft's printed examples
+        # all settle on or before first_interest.
+        if settlement > first_interest:
+            return ErrorValue(
+                "#NUM!",
+                "ACCRINT settlement after first_interest is unsupported",
+            )
+        calc_method = True
+        if trailing and trailing[0] is not None:
+            flag = _truth(trailing[0])
+            if isinstance(flag, ErrorValue):
+                return flag
+            calc_method = bool(flag)
+        _ = calc_method  # accepted; unused while settlement<=first_interest
+        schedule = _coupon_schedule(settlement, first_interest, frequency)
+        previous = schedule.previous
+        next_coupon = schedule.next
+        period_days = _accrint_period_days(previous, next_coupon, frequency, basis)
+        if period_days == 0.0:
+            return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
+        if issue > previous:
+            accrued = _accrint_accrued_days(issue, settlement, basis)
+            return _finite_number(par * rate / frequency * accrued / period_days)
+        # Issue on or before the previous coupon: count full periods back to issue.
+        accrued_fraction = _accrint_accrued_days(previous, settlement, basis) / period_days
+        cursor_end = previous
+        period_months = 12 // frequency
+        for _ in range(512):
+            end_year, end_month, end_day = _excel_serial_ymd(cursor_end)
+            end_index = end_year * 12 + end_month - 1
+            start_index = end_index - period_months
+            start_year, start_month_zero = divmod(start_index, 12)
+            start_month = start_month_zero + 1
+            last = _days_in_month(start_year, start_month)
+            maturity_eom = end_day == _days_in_month(end_year, end_month)
+            start_day = last if maturity_eom else min(end_day, last)
+            try:
+                cursor_start = _excel_ymd_to_serial(start_year, start_month, start_day)
+            except (OverflowError, ValueError):
+                return ErrorValue("#NUM!", "ACCRINT coupon date is outside the supported range")
+            if isinstance(cursor_start, ErrorValue):
+                return cursor_start
+            if issue > cursor_start:
+                part_len = _accrint_period_days(cursor_start, cursor_end, frequency, basis)
+                if part_len == 0.0:
+                    return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
+                accrued_fraction += _accrint_accrued_days(issue, cursor_end, basis) / part_len
+                break
+            accrued_fraction += 1.0
+            if issue == cursor_start:
+                break
+            cursor_end = cursor_start
+        else:
+            return ErrorValue("#NUM!", "ACCRINT period walk exceeded the supported bound")
+        return _finite_number(par * rate / frequency * accrued_fraction)
+
+    if name in {"DURATION", "MDURATION"}:
+        parsed = _coupon_bond_values(
+            children, cells, sheet_name, budget,
+            date_count=2, number_count=3, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity), (coupon_rate, yld, frequency_value), basis, _trailing = parsed
+        frequency = math.trunc(frequency_value)
+        if frequency not in (1, 2, 4):
+            return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+        if settlement >= maturity:
+            return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+        if coupon_rate < 0.0 or yld < 0.0:
+            return ErrorValue("#NUM!", f"{name} requires nonnegative coupon and yield")
+        factors = _coupon_bond_factors(settlement, maturity, frequency, basis)
+        if isinstance(factors, ErrorValue):
+            return factors
+        n, _a, e, dsc = factors
+        result = _coupon_duration_value(
+            n, dsc, e, coupon_rate, yld, frequency, modified=(name == "MDURATION")
+        )
+        if isinstance(result, ErrorValue):
+            return result
+        return _finite_number(result)
+
+    # PRICE / YIELD
+    parsed = _coupon_bond_values(
+        children, cells, sheet_name, budget,
+        date_count=2, number_count=4, optional_basis=True,
+    )
+    if isinstance(parsed, ErrorValue):
+        return parsed
+    (settlement, maturity), numbers, basis, _trailing = parsed
+    rate, second, redemption, frequency_value = numbers
+    frequency = math.trunc(frequency_value)
+    if frequency not in (1, 2, 4):
+        return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+    if settlement >= maturity:
+        return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+    if rate < 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a nonnegative rate")
+    if redemption <= 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a positive redemption")
+    if name == "PRICE":
+        if second < 0.0:
+            return ErrorValue("#NUM!", "PRICE requires a nonnegative yield")
+    elif second <= 0.0:
+        return ErrorValue("#NUM!", "YIELD requires a positive price")
+    factors = _coupon_bond_factors(settlement, maturity, frequency, basis)
+    if isinstance(factors, ErrorValue):
+        return factors
+    n, a, e, dsc = factors
+    if name == "PRICE":
+        result = _coupon_price_value(n, a, e, dsc, rate, second, redemption, frequency)
+        if isinstance(result, ErrorValue):
+            return result
+        return _finite_number(result)
+    if n == 1:
+        try:
+            left = redemption / 100.0 + rate / frequency
+            right = second / 100.0 + (a / e) * (rate / frequency)
+            if right == 0.0 or dsc == 0.0:
+                return ErrorValue("#NUM!", "YIELD denominator is zero")
+            result = (left / right - 1.0) * frequency * e / dsc
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", "YIELD result is outside the supported numeric range")
+        return _finite_number(result)
+    result = _yield_newton(n, a, e, dsc, rate, second, redemption, frequency)
+    if isinstance(result, ErrorValue):
+        return result
+    return _finite_number(result)
+
+
+def _subtotal_core_num(function_num: int) -> int | None:
+    """Map SUBTOTAL 1-11 / 101-111 onto the 1-11 family; None if invalid."""
+    if function_num in _SUBTOTAL_FUNCTION_NUMS:
+        return function_num - 100 if function_num >= 100 else function_num
+    return None
+
+
+def _collect_subtotal_values(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    mode: str,
+    ignore_errors: bool,
+) -> tuple[list[float], int] | ErrorValue:
+    """Collect numbers (and COUNTA tallies) for SUBTOTAL/AGGREGATE.
+
+    Hidden-row filtering is a documented no-op: the model has no row-hidden
+    flag. Nested SUBTOTAL/AGGREGATE cells are not identifiable on the value-only
+    evaluate path and are included.
+    """
+    numbers: list[float] = []
+    counta = 0
+    for child in children:
+        evaluated = _eval(child, cells, sheet_name, budget)
+        referenced = _keeps_reference(child, evaluated)
+        for value in _flatten((_dereference(evaluated),)):
+            if isinstance(value, ErrorValue):
+                if ignore_errors:
+                    continue
+                return value
+            if mode == "counta":
+                if value is None:
+                    continue
+                counta += 1
+                continue
+            if isinstance(value, bool):
+                if mode == "count":
+                    continue
+                if not referenced:
+                    numbers.append(1.0 if value else 0.0)
+                continue
+            if isinstance(value, (int, float)):
+                number = _binary64(value)
+                if isinstance(number, ErrorValue):
+                    if ignore_errors:
+                        continue
+                    return number
+                numbers.append(number)
+                continue
+            if isinstance(value, str):
+                if mode == "count":
+                    continue
+                if referenced:
+                    continue
+                number = _plain_number_text(value)
+                if number is None:
+                    if ignore_errors:
+                        continue
+                    return ErrorValue("#VALUE!", f"{value!r} is not numeric")
+                numbers.append(number)
+    if mode == "counta":
+        return [], counta
+    return numbers, len(numbers)
+
+
+def _finish_subtotal_stat(core: int, numbers: list[float]) -> object:
+    """AVERAGE/COUNT/MAX/MIN/PRODUCT/STDEV*/SUM/VAR* over collected numbers."""
+    if core == 1:  # AVERAGE
+        if not numbers:
+            return ErrorValue("#DIV/0!", "SUBTOTAL AVERAGE has no numbers")
+        return _finite_number(sum(numbers) / len(numbers))
+    if core == 2:  # COUNT
+        return float(len(numbers))
+    if core == 4:  # MAX
+        if not numbers:
+            return 0.0
+        return _finite_number(max(numbers))
+    if core == 5:  # MIN
+        if not numbers:
+            return 0.0
+        return _finite_number(min(numbers))
+    if core == 6:  # PRODUCT
+        if not numbers:
+            return 0.0
+        product = 1.0
+        for number in numbers:
+            product *= number
+        return _finite_number(product)
+    if core == 9:  # SUM
+        return _finite_number(sum(numbers))
+    sample = core in (7, 10)
+    count = len(numbers)
+    if count < (2 if sample else 1):
+        return ErrorValue("#DIV/0!", "SUBTOTAL variance needs more numbers")
+    mean = sum(numbers) / count
+    squares = sum((number - mean) ** 2 for number in numbers)
+    denom = (count - 1) if sample else count
+    variance = squares / denom
+    if core in (7, 8):
+        return _finite_number(math.sqrt(variance))
+    return _finite_number(variance)
+
+
+def _subtotal_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SUBTOTAL(function_num, ref1, ...). Hidden-row 101-111 match 1-11 here."""
+    arity_error = _arity_range("SUBTOTAL", 2, 255, len(children))
+    if arity_error is not None:
+        return arity_error
+    function_num_value = _number_argument(children[0], cells, sheet_name, budget)
+    if isinstance(function_num_value, ErrorValue):
+        return function_num_value
+    if not math.isfinite(function_num_value):
+        return ErrorValue("#VALUE!", "SUBTOTAL function_num must be finite")
+    core = _subtotal_core_num(math.trunc(function_num_value))
+    if core is None:
+        return ErrorValue("#VALUE!", "SUBTOTAL function_num must be 1-11 or 101-111")
+    mode = "counta" if core == 3 else "count" if core == 2 else "numbers"
+    collected = _collect_subtotal_values(
+        children[1:], cells, sheet_name, budget, mode=mode, ignore_errors=False
+    )
+    if isinstance(collected, ErrorValue):
+        return collected
+    numbers, counta = collected
+    if core == 3:
+        return float(counta)
+    if core == 2:
+        return float(len(numbers))
+    return _finish_subtotal_stat(core, numbers)
+
+
+def _aggregate_excel_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """AGGREGATE function_num 1-15; 16-19 refused. Hidden-row options are no-ops."""
+    arity_error = _arity_range("AGGREGATE", 3, 255, len(children))
+    if arity_error is not None:
+        return arity_error
+    function_num_value = _number_argument(children[0], cells, sheet_name, budget)
+    if isinstance(function_num_value, ErrorValue):
+        return function_num_value
+    options_value = _number_argument(children[1], cells, sheet_name, budget)
+    if isinstance(options_value, ErrorValue):
+        return options_value
+    if not math.isfinite(function_num_value) or not math.isfinite(options_value):
+        return ErrorValue("#VALUE!", "AGGREGATE function_num and options must be finite")
+    function_num = math.trunc(function_num_value)
+    options = math.trunc(options_value)
+    if function_num in (16, 17, 18, 19):
+        return ErrorValue(
+            "#VALUE!",
+            "AGGREGATE percentile and quartile function_num values are unsupported",
+        )
+    if function_num not in _AGGREGATE_EXCEL_FUNCTIONS:
+        return ErrorValue("#VALUE!", "AGGREGATE function_num must be from 1 through 19")
+    if not 0 <= options <= 7:
+        return ErrorValue("#VALUE!", "AGGREGATE options must be from 0 through 7")
+    ignore_errors = options in (2, 3, 6, 7)
+    # Options bits for hidden rows (1,3,5,7) are accepted but do not change
+    # results: the workbook model has no hidden-row flag.
+    needs_k = function_num in (14, 15)
+    if needs_k:
+        if len(children) < 4:
+            return ErrorValue("#VALUE!", "AGGREGATE LARGE/SMALL requires k")
+        array_children = children[2:-1] if len(children) > 4 else children[2:3]
+        k_child = children[-1]
+        k_value = _number_argument(k_child, cells, sheet_name, budget)
+        if isinstance(k_value, ErrorValue):
+            return k_value
+        if not math.isfinite(k_value) or k_value < 1:
+            return ErrorValue("#NUM!", "AGGREGATE k must be at least 1")
+        k = math.trunc(k_value)
+        collected = _collect_subtotal_values(
+            array_children, cells, sheet_name, budget, mode="numbers", ignore_errors=ignore_errors
+        )
+        if isinstance(collected, ErrorValue):
+            return collected
+        numbers, _ = collected
+        if not numbers or k > len(numbers):
+            return ErrorValue("#NUM!", "AGGREGATE k is out of range")
+        ordered = sorted(numbers)
+        return _finite_number(ordered[-k] if function_num == 14 else ordered[k - 1])
+
+    mode = "counta" if function_num == 3 else "count" if function_num == 2 else "numbers"
+    collected = _collect_subtotal_values(
+        children[2:], cells, sheet_name, budget, mode=mode, ignore_errors=ignore_errors
+    )
+    if isinstance(collected, ErrorValue):
+        return collected
+    numbers, counta = collected
+    if function_num == 3:
+        return float(counta)
+    if function_num == 2:
+        return float(len(numbers))
+    if function_num == 12:  # MEDIAN
+        if not numbers:
+            return ErrorValue("#NUM!", "AGGREGATE MEDIAN has no numbers")
+        return _finite_number(_sorted_median(sorted(numbers)))
+    if function_num == 13:  # MODE.SNGL
+        mode_value = _first_mode(numbers)
+        if mode_value is None:
+            return ErrorValue("#N/A", "AGGREGATE MODE.SNGL found no repeated number")
+        return _finite_number(mode_value)
+    # 1,4-11 map onto the SUBTOTAL cores
+    core = function_num
+    return _finish_subtotal_stat(core, numbers)
 
 
 _PLAIN_NUMBER_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")

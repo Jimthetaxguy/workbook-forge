@@ -557,6 +557,51 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     assert "not treated as volatile" in offset["volatility_profile"]
 
 
+def test_coupon_bond_and_subtotal_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "PRICE": (6, 7),
+        "YIELD": (6, 7),
+        "DURATION": (5, 6),
+        "MDURATION": (5, 6),
+        "ACCRINTM": (4, 5),
+        "ACCRINT": (6, 8),
+        "SUBTOTAL": (2, 255),
+        "AGGREGATE": (3, 255),
+    }
+    printed = {
+        "PRICE": "94.63",
+        "YIELD": "6.5%",
+        "DURATION": "10.9191453",
+        "MDURATION": "5.736",
+        "ACCRINTM": "20.54794521",
+        "ACCRINT": "16.666667",
+        "SUBTOTAL": "SUBTOTAL(9,A2:A5)=303",
+        "AGGREGATE": "AGGREGATE(4,6,A1:A11)=96",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        assert "ms-" + name.lower() in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert semantics["compatibility_limit"] == (
+            "No behaviour of this function has been spot-checked in Excel."
+        )
+        assert printed[name] in semantics["documented_behavior"]
+    assert "Settlement after first_interest" in lookup_function("ACCRINT")[
+        "semantic_spec"
+    ]["semantics"]["settlement_limit_profile"]
+    assert "101-111" in lookup_function("SUBTOTAL")["semantic_spec"]["semantics"][
+        "hidden_row_profile"
+    ]
+    assert "16-19" in lookup_function("AGGREGATE")["semantic_spec"]["semantics"][
+        "supported_subset_profile"
+    ]
+
+
 def test_discount_maturity_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "TBILLPRICE": (3, 3),

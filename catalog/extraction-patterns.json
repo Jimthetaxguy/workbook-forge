@@ -156,15 +156,15 @@
       "name": "ACCRINT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ACCRINTM": {
       "name": "ACCRINTM",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ACOS": {
       "name": "ACOS",
@@ -205,8 +205,8 @@
       "name": "AGGREGATE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "AMORDEGRC": {
       "name": "AMORDEGRC",
@@ -1150,8 +1150,8 @@
       "name": "DURATION",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DVAR": {
       "name": "DVAR",
@@ -2242,8 +2242,8 @@
       "name": "MDURATION",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MEDIAN": {
       "name": "MEDIAN",
@@ -2725,8 +2725,8 @@
       "name": "PRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PRICEDISC": {
       "name": "PRICEDISC",
@@ -3222,8 +3222,8 @@
       "name": "SUBTOTAL",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SUM": {
       "name": "SUM",
@@ -3761,8 +3761,8 @@
       "name": "YIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "YIELDDISC": {
       "name": "YIELDDISC",

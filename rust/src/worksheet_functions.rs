@@ -1,7 +1,8 @@
 //! Everyday worksheet functions: scalar math, aggregates (including SUM,
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
 //! predicates, clock parts, cash-flow finance, simple closed-form financial
-//! leftovers and discount/maturity securities.
+//! leftovers, discount/maturity securities, coupon-bond pricing/duration/
+//! accrued interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -2559,6 +2560,627 @@ pub(super) fn discount_maturity_call(
         }
         _ => unreachable!("discount_maturity_call name is a closed discount/maturity security"),
     }
+}
+
+const YIELD_NEWTON_MAX_ITERATIONS: usize = 100;
+const YIELD_NEWTON_TOLERANCE: f64 = 1e-10;
+
+fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
+    if basis == 1 {
+        (next_coupon - previous) as f64
+    } else if basis == 3 {
+        365.0 / frequency as f64
+    } else {
+        (360 / frequency) as f64
+    }
+}
+
+fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
+    if basis == 0 || basis == 4 {
+        days_360_between(previous, settlement, basis == 4) as f64
+    } else {
+        (settlement - previous) as f64
+    }
+}
+
+fn coupon_bond_factors(
+    settlement: i64,
+    maturity: i64,
+    frequency: i64,
+    basis: i32,
+) -> Result<(i64, f64, f64, f64), FormulaError> {
+    let schedule = coupon_schedule(settlement, maturity, frequency)?;
+    let n = schedule.coupons_remaining;
+    if n < 1 {
+        return Err(FormulaError::Num);
+    }
+    let e = coupon_period_days(schedule.previous, schedule.next, frequency, basis);
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let a = coupon_days_bs(schedule.previous, settlement, basis);
+    Ok((n, a, e, e - a))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn coupon_price_value(
+    n: i64,
+    a: f64,
+    e: f64,
+    dsc: f64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+) -> Result<f64, FormulaError> {
+    let coupon = 100.0 * rate / frequency as f64;
+    let accrued = coupon * a / e;
+    if n == 1 {
+        let denom = 1.0 + (dsc / e) * (yld / frequency as f64);
+        if denom == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        let result = (redemption + coupon) / denom - accrued;
+        if !result.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        return Ok(result);
+    }
+    let y = yld / frequency as f64;
+    let mut price = redemption / (1.0 + y).powf((n - 1) as f64 + dsc / e);
+    for k in 1..=n {
+        price += coupon / (1.0 + y).powf((k - 1) as f64 + dsc / e);
+    }
+    let result = price - accrued;
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(result)
+}
+
+fn coupon_duration_value(
+    n: i64,
+    dsc: f64,
+    e: f64,
+    coupon_rate: f64,
+    yld: f64,
+    frequency: i64,
+    modified: bool,
+) -> Result<f64, FormulaError> {
+    let x1 = dsc / e;
+    let y = 1.0 + yld / frequency as f64;
+    let coupon = 100.0 * coupon_rate / frequency as f64;
+    let mut weighted = 0.0;
+    let mut present = 0.0;
+    for index in 1..=n {
+        let t = (index - 1) as f64 + x1;
+        let pv = coupon / y.powf(t);
+        weighted += pv * t;
+        present += pv;
+    }
+    let t_n = (n - 1) as f64 + x1;
+    let redemption_pv = 100.0 / y.powf(t_n);
+    weighted += redemption_pv * t_n;
+    present += redemption_pv;
+    if present == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let mut mac = (weighted / present) / frequency as f64;
+    if modified {
+        if y == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        mac /= y;
+    }
+    if !mac.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(mac)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn yield_newton(
+    n: i64,
+    a: f64,
+    e: f64,
+    dsc: f64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+) -> Result<f64, FormulaError> {
+    let mut yld = if price < redemption { 0.1 } else { 0.05 };
+    for _ in 0..YIELD_NEWTON_MAX_ITERATIONS {
+        let estimated = coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)?;
+        let residual = estimated - price;
+        if residual.abs() < YIELD_NEWTON_TOLERANCE {
+            return Ok(yld);
+        }
+        let bump = (yld.abs() * 1e-6).max(1e-6);
+        let up = coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)?;
+        let derivative = (up - estimated) / bump;
+        if derivative == 0.0 || !derivative.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        yld -= residual / derivative;
+        if !yld.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        if yld < -0.99 {
+            yld = -0.99;
+        }
+    }
+    Err(FormulaError::Num)
+}
+
+fn accrint_period_days(start: i64, end: i64, frequency: i64, basis: i32) -> f64 {
+    if basis == 1 {
+        (end - start) as f64
+    } else if basis == 3 {
+        365.0 / frequency as f64
+    } else {
+        days_360_between(start, end, basis == 4) as f64
+    }
+}
+
+fn accrint_accrued_days(start: i64, end: i64, basis: i32) -> f64 {
+    if basis == 0 || basis == 4 {
+        days_360_between(start, end, basis == 4) as f64
+    } else {
+        (end - start) as f64
+    }
+}
+
+#[allow(clippy::type_complexity)]
+fn coupon_bond_parts(
+    args: &[Expr],
+    env: &Environment<'_>,
+    date_count: usize,
+    number_count: usize,
+    optional_basis: bool,
+    trailing_optional: usize,
+) -> Result<(Vec<i64>, Vec<f64>, i32, Vec<Option<Value>>), FormulaError> {
+    let required = date_count + number_count;
+    let mut values: Vec<Option<Value>> = Vec::with_capacity(args.len() + 2);
+    for (index, expression) in args.iter().enumerate() {
+        let is_optional = (optional_basis && index == required)
+            || (trailing_optional > 0 && index >= required + usize::from(optional_basis));
+        if is_optional && matches!(expression, Expr::Missing) {
+            values.push(None);
+            continue;
+        }
+        if matches!(expression, Expr::Missing) {
+            return Err(FormulaError::Value);
+        }
+        match argument(expression, env)? {
+            CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(Some(value)),
+            CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+        }
+    }
+    while optional_basis && values.len() < required + 1 {
+        values.push(None);
+    }
+    while values.len() < required + usize::from(optional_basis) + trailing_optional {
+        values.push(None);
+    }
+    for value in values.iter().flatten() {
+        propagate_value_error(value)?;
+    }
+    let mut dates = Vec::with_capacity(date_count);
+    for value in values.iter().take(date_count) {
+        dates.push(day_count_serial(
+            value.as_ref().ok_or(FormulaError::Value)?,
+            FormulaError::Value,
+        )?);
+    }
+    let mut numbers = Vec::with_capacity(number_count);
+    for value in values.iter().skip(date_count).take(number_count) {
+        let number = to_number(value.as_ref().ok_or(FormulaError::Value)?)?;
+        if !number.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        numbers.push(number);
+    }
+    let mut basis = 0;
+    if optional_basis {
+        match &values[date_count + number_count] {
+            None => basis = 0,
+            Some(value) => {
+                let basis_number = to_number(value)?;
+                if !basis_number.is_finite() {
+                    return Err(FormulaError::Num);
+                }
+                basis = basis_number.trunc() as i32;
+                if !(0..=4).contains(&basis) {
+                    return Err(FormulaError::Num);
+                }
+            }
+        }
+    }
+    let trailing_start = date_count + number_count + usize::from(optional_basis);
+    Ok((dates, numbers, basis, values[trailing_start..].to_vec()))
+}
+
+/// PRICE, YIELD, DURATION, MDURATION, ACCRINTM and ACCRINT.
+#[inline(never)]
+pub(super) fn coupon_bond_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "ACCRINTM" => {
+            arity(name, args, 4, 5)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 2, 2, true, 0)?;
+            let issue = dates[0];
+            let settlement = dates[1];
+            let rate = numbers[0];
+            let par = numbers[1];
+            if issue >= settlement || rate <= 0.0 || par <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (days, days_in_year) = security_day_count(issue, settlement, basis)?;
+            if days_in_year == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number(par * rate * days / days_in_year)
+        }
+        "ACCRINT" => {
+            arity(name, args, 6, 8)?;
+            let (dates, numbers, basis, trailing) = coupon_bond_parts(args, env, 3, 3, true, 1)?;
+            let issue = dates[0];
+            let first_interest = dates[1];
+            let settlement = dates[2];
+            let rate = numbers[0];
+            let par = numbers[1];
+            let frequency = numbers[2].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if issue >= settlement || rate <= 0.0 || par <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if settlement > first_interest {
+                return Err(FormulaError::Num);
+            }
+            if let Some(Some(flag)) = trailing.first() {
+                let _ = truthy(flag)?;
+            }
+            let schedule = coupon_schedule(settlement, first_interest, frequency)?;
+            let previous = schedule.previous;
+            let next_coupon = schedule.next;
+            let period_days = accrint_period_days(previous, next_coupon, frequency, basis);
+            if period_days == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if issue > previous {
+                let accrued = accrint_accrued_days(issue, settlement, basis);
+                return finite_number(par * rate / frequency as f64 * accrued / period_days);
+            }
+            let mut accrued_fraction =
+                accrint_accrued_days(previous, settlement, basis) / period_days;
+            let mut cursor_end = previous;
+            let period_months = 12 / frequency;
+            let mut walked = false;
+            for _ in 0..512 {
+                let (end_year, end_month, end_day) = excel_serial_ymd(cursor_end as f64)?;
+                let end_index = end_year as i64 * 12 + end_month as i64 - 1;
+                let start_index = end_index - period_months;
+                let start_year = start_index.div_euclid(12) as i32;
+                let start_month = start_index.rem_euclid(12) as i32 + 1;
+                let last = days_in_month(start_year, start_month);
+                let maturity_eom = end_day == days_in_month(end_year, end_month);
+                let start_day = if maturity_eom {
+                    last
+                } else {
+                    end_day.min(last)
+                };
+                let cursor_start = excel_ymd_to_serial(start_year, start_month, start_day)?;
+                if issue > cursor_start {
+                    let part_len = accrint_period_days(cursor_start, cursor_end, frequency, basis);
+                    if part_len == 0.0 {
+                        return Err(FormulaError::Num);
+                    }
+                    accrued_fraction += accrint_accrued_days(issue, cursor_end, basis) / part_len;
+                    walked = true;
+                    break;
+                }
+                accrued_fraction += 1.0;
+                if issue == cursor_start {
+                    walked = true;
+                    break;
+                }
+                cursor_end = cursor_start;
+            }
+            if !walked {
+                return Err(FormulaError::Num);
+            }
+            finite_number(par * rate / frequency as f64 * accrued_fraction)
+        }
+        "DURATION" | "MDURATION" => {
+            arity(name, args, 5, 6)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 2, 3, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let coupon_rate = numbers[0];
+            let yld = numbers[1];
+            let frequency = numbers[2].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if settlement >= maturity || coupon_rate < 0.0 || yld < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (n, _a, e, dsc) = coupon_bond_factors(settlement, maturity, frequency, basis)?;
+            let result =
+                coupon_duration_value(n, dsc, e, coupon_rate, yld, frequency, name == "MDURATION")?;
+            finite_number(result)
+        }
+        "PRICE" | "YIELD" => {
+            arity(name, args, 6, 7)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 2, 4, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let rate = numbers[0];
+            let second = numbers[1];
+            let redemption = numbers[2];
+            let frequency = numbers[3].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if settlement >= maturity || rate < 0.0 || redemption <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if name == "PRICE" {
+                if second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+            } else if second <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (n, a, e, dsc) = coupon_bond_factors(settlement, maturity, frequency, basis)?;
+            if name == "PRICE" {
+                return finite_number(coupon_price_value(
+                    n, a, e, dsc, rate, second, redemption, frequency,
+                )?);
+            }
+            if n == 1 {
+                let left = redemption / 100.0 + rate / frequency as f64;
+                let right = second / 100.0 + (a / e) * (rate / frequency as f64);
+                if right == 0.0 || dsc == 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                return finite_number((left / right - 1.0) * frequency as f64 * e / dsc);
+            }
+            finite_number(yield_newton(
+                n, a, e, dsc, rate, second, redemption, frequency,
+            )?)
+        }
+        _ => unreachable!("coupon_bond_call name is a closed coupon-bond function"),
+    }
+}
+
+fn subtotal_core_num(function_num: i64) -> Option<i64> {
+    match function_num {
+        1..=11 => Some(function_num),
+        101..=111 => Some(function_num - 100),
+        _ => None,
+    }
+}
+
+fn collect_subtotal_values(
+    args: &[Expr],
+    env: &Environment<'_>,
+    mode: &str,
+    ignore_errors: bool,
+) -> Result<(Vec<f64>, usize), FormulaError> {
+    let mut numbers = Vec::new();
+    let mut counta = 0usize;
+    for expression in args {
+        let evaluated = match eval(expression, env) {
+            Ok(value) => value,
+            Err(error) if error.excel_code().is_some() => {
+                if ignore_errors {
+                    continue;
+                }
+                return Err(error);
+            }
+            Err(error) => return Err(error),
+        };
+        let referenced = keeps_reference(expression, &evaluated);
+        for value in flatten(evaluated) {
+            match value {
+                Value::Error(error) => {
+                    if ignore_errors {
+                        continue;
+                    }
+                    return Err(error);
+                }
+                Value::Blank if mode == "counta" => {}
+                _ if mode == "counta" => counta += 1,
+                Value::Number(number) => numbers.push(number),
+                Value::Bool(flag) if mode != "count" && !referenced => {
+                    numbers.push(if flag { 1.0 } else { 0.0 });
+                }
+                Value::Text(text) if mode != "count" && !referenced => {
+                    match plain_number_text(&text) {
+                        Some(number) => numbers.push(number),
+                        None if ignore_errors => {}
+                        None => return Err(FormulaError::Value),
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if mode == "counta" {
+        Ok((Vec::new(), counta))
+    } else {
+        let count = numbers.len();
+        Ok((numbers, count))
+    }
+}
+
+fn finish_subtotal_stat(core: i64, numbers: &[f64]) -> Result<Value, FormulaError> {
+    match core {
+        1 => {
+            if numbers.is_empty() {
+                return Err(FormulaError::Div0);
+            }
+            finite_number(numbers.iter().sum::<f64>() / numbers.len() as f64)
+        }
+        2 => Ok(Value::Number(numbers.len() as f64)),
+        4 => {
+            if numbers.is_empty() {
+                return Ok(Value::Number(0.0));
+            }
+            finite_number(numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+        }
+        5 => {
+            if numbers.is_empty() {
+                return Ok(Value::Number(0.0));
+            }
+            finite_number(numbers.iter().copied().fold(f64::INFINITY, f64::min))
+        }
+        6 => {
+            if numbers.is_empty() {
+                return Ok(Value::Number(0.0));
+            }
+            finite_number(numbers.iter().product())
+        }
+        9 => finite_number(numbers.iter().sum()),
+        7 | 8 | 10 | 11 => {
+            let sample = core == 7 || core == 10;
+            let count = numbers.len();
+            if count < if sample { 2 } else { 1 } {
+                return Err(FormulaError::Div0);
+            }
+            let mean = numbers.iter().sum::<f64>() / count as f64;
+            let squares = numbers
+                .iter()
+                .map(|number| {
+                    let delta = number - mean;
+                    delta * delta
+                })
+                .sum::<f64>();
+            let denom = if sample {
+                (count - 1) as f64
+            } else {
+                count as f64
+            };
+            let variance = squares / denom;
+            if core == 7 || core == 8 {
+                finite_number(variance.sqrt())
+            } else {
+                finite_number(variance)
+            }
+        }
+        _ => Err(FormulaError::Value),
+    }
+}
+
+/// SUBTOTAL(function_num, ref1, ...). Hidden-row 101-111 match 1-11 here.
+#[inline(never)]
+pub(super) fn subtotal_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SUBTOTAL", args, 2, 255)?;
+    let function_num_value = to_number(&eval_scalar(&args[0], env)?)?;
+    if !function_num_value.is_finite() {
+        return Err(FormulaError::Value);
+    }
+    let core = subtotal_core_num(function_num_value.trunc() as i64).ok_or(FormulaError::Value)?;
+    let mode = if core == 3 {
+        "counta"
+    } else if core == 2 {
+        "count"
+    } else {
+        "numbers"
+    };
+    let (numbers, counta) = collect_subtotal_values(&args[1..], env, mode, false)?;
+    if core == 3 {
+        return Ok(Value::Number(counta as f64));
+    }
+    if core == 2 {
+        return Ok(Value::Number(numbers.len() as f64));
+    }
+    finish_subtotal_stat(core, &numbers)
+}
+
+/// AGGREGATE function_num 1-15; 16-19 refused. Hidden-row options are no-ops.
+#[inline(never)]
+pub(super) fn aggregate_excel_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity("AGGREGATE", args, 3, 255)?;
+    let function_num_value = to_number(&eval_scalar(&args[0], env)?)?;
+    let options_value = to_number(&eval_scalar(&args[1], env)?)?;
+    if !function_num_value.is_finite() || !options_value.is_finite() {
+        return Err(FormulaError::Value);
+    }
+    let function_num = function_num_value.trunc() as i64;
+    let options = options_value.trunc() as i64;
+    if (16..=19).contains(&function_num) {
+        return Err(FormulaError::Value);
+    }
+    if !(1..=15).contains(&function_num) || !(0..=7).contains(&options) {
+        return Err(FormulaError::Value);
+    }
+    let ignore_errors = matches!(options, 2 | 3 | 6 | 7);
+    if function_num == 14 || function_num == 15 {
+        if args.len() < 4 {
+            return Err(FormulaError::Value);
+        }
+        let k_value = to_number(&eval_scalar(args.last().unwrap(), env)?)?;
+        if !k_value.is_finite() || k_value < 1.0 {
+            return Err(FormulaError::Num);
+        }
+        let k = k_value.trunc() as usize;
+        let array_args = if args.len() > 4 {
+            &args[2..args.len() - 1]
+        } else {
+            &args[2..3]
+        };
+        let (mut numbers, _) = collect_subtotal_values(array_args, env, "numbers", ignore_errors)?;
+        if numbers.is_empty() || k > numbers.len() {
+            return Err(FormulaError::Num);
+        }
+        numbers.sort_by(f64::total_cmp);
+        let result = if function_num == 14 {
+            numbers[numbers.len() - k]
+        } else {
+            numbers[k - 1]
+        };
+        return finite_number(result);
+    }
+    let mode = if function_num == 3 {
+        "counta"
+    } else if function_num == 2 {
+        "count"
+    } else {
+        "numbers"
+    };
+    let (numbers, counta) = collect_subtotal_values(&args[2..], env, mode, ignore_errors)?;
+    if function_num == 3 {
+        return Ok(Value::Number(counta as f64));
+    }
+    if function_num == 2 {
+        return Ok(Value::Number(numbers.len() as f64));
+    }
+    if function_num == 12 {
+        if numbers.is_empty() {
+            return Err(FormulaError::Num);
+        }
+        let mut ordered = numbers;
+        ordered.sort_by(f64::total_cmp);
+        return finite_number(sorted_median(&ordered));
+    }
+    if function_num == 13 {
+        return match first_mode(&numbers) {
+            Some(mode_value) => finite_number(mode_value),
+            None => Err(FormulaError::NA),
+        };
+    }
+    finish_subtotal_stat(function_num, &numbers)
 }
 
 fn commas_integer(digits: &str) -> String {

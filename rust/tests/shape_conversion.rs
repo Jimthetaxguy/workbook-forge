@@ -545,9 +545,10 @@ fn unnormalised_toolkit_document_lists_required() {
     assert!(
         conversion
             .dropped
-            .contains(&"bindings.inputs.x.required".to_string())
+            .iter()
+            .any(|item| item == "bindings.inputs.x.required")
     );
-    assert!(!conversion.dropped.contains(&"revision".to_string()));
+    assert!(!conversion.dropped.iter().any(|item| item == "revision"));
     let addresses: Vec<_> = workbook.sheets[0].cells.keys().cloned().collect();
     assert_eq!(addresses, ["A1", "B1"]);
 }
@@ -746,7 +747,7 @@ fn envelope_marks_only_baseline_cells_imported() {
         "sheets[0].cells.Z100.provenance",
         "sheets[1].cells.A1.provenance",
     ] {
-        assert!(conversion.added.contains(&path.to_string()), "{path}");
+        assert!(conversion.added.iter().any(|item| item == path), "{path}");
     }
 }
 
@@ -837,7 +838,7 @@ fn analyzer_refusals_travel_as_diagnostics() {
     assert_eq!(diagnostic.code, "parse_error");
     assert_eq!(diagnostic.sheet.as_deref(), Some("S"));
     assert_eq!(diagnostic.address.as_deref(), Some("A2"));
-    assert!(conversion.added.contains(&"diagnostics[0]".to_string()));
+    assert!(conversion.added.iter().any(|item| item == "diagnostics[0]"));
     assert!(matches_grammar("diagnostics[0]"));
     let document = canonical_json(&workbook);
     assert_eq!(document["diagnostics"].as_array().unwrap().len(), 1);
