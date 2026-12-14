@@ -3014,6 +3014,8 @@ def _eval(
             return _hlookup_call(node.children, cells, sheet_name, budget)
         if name in _CASH_FLOW_ARITY:
             return _cash_flow_call(name, node.children, cells, sheet_name, budget)
+        if name in _SIMPLE_FINANCIAL_ARITY:
+            return _simple_financial_call(name, node.children, cells, sheet_name, budget)
         if name == "IF":
             if len(node.children) not in (2, 3):
                 return _arity(name, "2 or 3", len(node.children))
@@ -5182,6 +5184,7 @@ def _sumproduct_call(
 
 # Text, lookup and type-info helpers (see worksheet_functions.py).
 from .worksheet_functions import (  # noqa: E402
+    _SIMPLE_FINANCIAL_ARITY,
     _TEXT_FUNCTION_ARITY,
     _address_call,
     _areas_call,
@@ -5191,6 +5194,7 @@ from .worksheet_functions import (  # noqa: E402
     _offset_call,
     _offset_static_target,
     _row_column_call,
+    _simple_financial_call,
     _text_call,
     _type_info_call,
 )

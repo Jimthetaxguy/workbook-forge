@@ -1,9 +1,9 @@
-"""Text and lookup worksheet helpers for the Python evaluator.
+"""Text, lookup and simple-financial worksheet helpers for the Python evaluator.
 
-Twin of the text / lookup / reference slice in ``rust/src/worksheet_functions.rs``.
-Scalar math, aggregates and cash-flow finance stay in ``__init__`` until a later
-extract. Reciprocal trigonometry lives in a parallel change and is not moved here.
-Public evaluate APIs remain on the package root.
+Twin of the text / lookup / reference / simple-financial slice in
+``rust/src/worksheet_functions.rs``. Scalar math, aggregates and iterative
+cash-flow finance stay in ``__init__`` until a later extract. Public evaluate
+APIs remain on the package root.
 """
 
 from __future__ import annotations
@@ -816,4 +816,189 @@ def _type_info_call(name: str, args: tuple[object, ...]) -> object:
     if name == "ISNONTEXT":
         return not isinstance(value, str)
     return isinstance(value, bool)
+
+
+_SIMPLE_FINANCIAL_ARITY = {
+    "EFFECT": (2, 2),
+    "NOMINAL": (2, 2),
+    "RRI": (3, 3),
+    "PDURATION": (3, 3),
+    "FVSCHEDULE": (2, 2),
+    "DOLLARDE": (2, 2),
+    "DOLLARFR": (2, 2),
+    "ISPMT": (4, 4),
+}
+
+
+def _fraction_denominator_digits(fraction: int) -> int:
+    """How many decimal digits Microsoft's dollar-fraction conversion uses."""
+    digits = 0
+    magnitude = float(fraction)
+    while magnitude >= 1.0:
+        magnitude /= 10.0
+        digits += 1
+    return digits
+
+
+def _dollar_fraction_parts(
+    number: float, fraction: float
+) -> tuple[float, float, int, int] | ErrorValue:
+    """Shared DOLLARDE/DOLLARFR truncation and digit scaling."""
+    try:
+        truncated = math.trunc(fraction)
+    except (OverflowError, ValueError):
+        return ErrorValue("#NUM!", "fraction is outside the supported numeric range")
+    if truncated < 0:
+        return ErrorValue("#NUM!", "fraction must not be negative")
+    if truncated < 1:
+        return ErrorValue("#DIV/0!", "fraction must be at least 1 after truncation")
+    if not math.isfinite(number):
+        return ErrorValue("#NUM!", "dollar amount must be finite")
+    power = 10 ** _fraction_denominator_digits(truncated)
+    sign = -1.0 if number < 0.0 else 1.0
+    return abs(number), sign, truncated, power
+
+
+def _interest_schedule(
+    child: _Node,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[float] | ErrorValue:
+    """FVSCHEDULE rates: numbers or blanks (as zero); anything else is #VALUE!."""
+    evaluated = _dereference(_eval(child, cells, sheet_name, budget))
+    if isinstance(evaluated, ErrorValue):
+        return evaluated
+    if isinstance(evaluated, _Range):
+        values = evaluated.values
+    elif isinstance(evaluated, ArrayValue):
+        values = tuple(item for row in evaluated.rows for item in row)
+    else:
+        values = (evaluated,)
+    rates: list[float] = []
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+        if value is None or value == "":
+            rates.append(0.0)
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return ErrorValue("#VALUE!", "FVSCHEDULE schedule values must be numbers or blank")
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        if not math.isfinite(number):
+            return ErrorValue("#NUM!", "FVSCHEDULE schedule rates must be finite")
+        rates.append(float(number))
+    return rates
+
+
+def _simple_financial_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """EFFECT, NOMINAL, RRI, PDURATION, FVSCHEDULE, DOLLARDE, DOLLARFR and ISPMT."""
+    low, high = _SIMPLE_FINANCIAL_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "FVSCHEDULE":
+        principal = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(principal, ErrorValue):
+            return principal
+        rates = _interest_schedule(children[1], cells, sheet_name, budget)
+        if isinstance(rates, ErrorValue):
+            return rates
+        try:
+            result = float(principal)
+            for rate in rates:
+                result *= 1.0 + rate
+        except OverflowError:
+            return ErrorValue("#NUM!", "FVSCHEDULE result exceeds the supported numeric range")
+        return _finite_number(result)
+
+    numbers: list[float] = []
+    for child in children:
+        number = _number_argument(child, cells, sheet_name, budget)
+        if isinstance(number, ErrorValue):
+            return number
+        try:
+            numeric = float(number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
+        if not math.isfinite(numeric):
+            return ErrorValue("#NUM!", "financial arguments must be finite")
+        numbers.append(numeric)
+
+    if name in {"EFFECT", "NOMINAL"}:
+        rate, npery_raw = numbers
+        try:
+            npery = math.trunc(npery_raw)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "npery is outside the supported numeric range")
+        if rate <= 0.0 or npery < 1:
+            return ErrorValue("#NUM!", f"{name} requires a positive rate and npery >= 1")
+        try:
+            if name == "EFFECT":
+                result = (1.0 + rate / npery) ** npery - 1.0
+            else:
+                result = npery * ((1.0 + rate) ** (1.0 / npery) - 1.0)
+        except OverflowError:
+            return ErrorValue("#NUM!", f"{name} result exceeds the supported numeric range")
+        return _finite_number(result)
+
+    if name == "RRI":
+        nper, present, future = numbers
+        if nper <= 0.0 or present == 0.0:
+            return ErrorValue("#NUM!", "RRI requires a positive nper and a non-zero present value")
+        ratio = future / present
+        if ratio < 0.0:
+            return ErrorValue("#NUM!", "RRI requires a non-negative fv/pv ratio")
+        try:
+            result = ratio ** (1.0 / nper) - 1.0
+        except OverflowError:
+            return ErrorValue("#NUM!", "RRI result exceeds the supported numeric range")
+        return _finite_number(result)
+
+    if name == "PDURATION":
+        rate, present, future = numbers
+        if rate <= 0.0 or present <= 0.0 or future <= 0.0:
+            return ErrorValue("#NUM!", "PDURATION requires positive rate, pv and fv")
+        try:
+            result = math.log(future / present) / math.log1p(rate)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", "PDURATION result is outside the supported numeric range")
+        return _finite_number(result)
+
+    if name in {"DOLLARDE", "DOLLARFR"}:
+        amount, fraction = numbers
+        parts = _dollar_fraction_parts(amount, fraction)
+        if isinstance(parts, ErrorValue):
+            return parts
+        # _dollar_fraction_parts returns (abs_amount, sign, truncated, power)
+        absolute, sign, truncated, power = parts
+        integer_part = math.floor(absolute)
+        remainder = absolute - integer_part
+        try:
+            if name == "DOLLARDE":
+                numerator = round(remainder * power)
+                result = integer_part + numerator / truncated
+            else:
+                result = integer_part + remainder * truncated / power
+        except OverflowError:
+            return ErrorValue("#NUM!", f"{name} result exceeds the supported numeric range")
+        return _finite_number(sign * result)
+
+    rate, period, nper, present = numbers
+    if nper == 0.0:
+        return ErrorValue("#DIV/0!", "ISPMT has zero payment periods")
+    try:
+        result = present * rate * (period / nper - 1.0)
+    except OverflowError:
+        return ErrorValue("#NUM!", "ISPMT result exceeds the supported numeric range")
+    return _finite_number(result)
 

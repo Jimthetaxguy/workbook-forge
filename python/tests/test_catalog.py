@@ -557,6 +557,49 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     assert "not treated as volatile" in offset["volatility_profile"]
 
 
+def test_simple_financial_leftovers_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "EFFECT": (2, 2),
+        "NOMINAL": (2, 2),
+        "RRI": (3, 3),
+        "PDURATION": (3, 3),
+        "FVSCHEDULE": (2, 2),
+        "DOLLARDE": (2, 2),
+        "DOLLARFR": (2, 2),
+        "ISPMT": (4, 4),
+    }
+    printed = {
+        "EFFECT": "EFFECT(0.0525,4)=0.0535427",
+        "NOMINAL": "NOMINAL(0.053543,4)=0.05250032",
+        "RRI": "RRI(96,10000,11000)=0.0009933",
+        "PDURATION": "PDURATION(2.5%,2000,2200)=3.86",
+        "FVSCHEDULE": "FVSCHEDULE(1,{0.09,0.11,0.1})=1.3309",
+        "DOLLARDE": "DOLLARDE(1.02,16)=1.125",
+        "DOLLARFR": "DOLLARFR(1.125,16)=1.02",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["category"] == "financial"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        assert "ms-" + name.lower() in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert semantics["compatibility_limit"] == (
+            "No behaviour of this function has been spot-checked in Excel."
+        )
+        if name in printed:
+            assert printed[name] in semantics["documented_behavior"]
+    assert "counts each period beginning with zero" in lookup_function("ISPMT")[
+        "semantic_spec"
+    ]["semantics"]["documented_behavior"]
+    assert "blank cells" in lookup_function("FVSCHEDULE")["semantic_spec"]["semantics"][
+        "documented_behavior"
+    ]
+
+
 def test_cash_flow_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "NPV": (2, 255), "IRR": (1, 2), "XNPV": (3, 3), "XIRR": (2, 3), "RATE": (3, 6), "MIRR": (3, 3),

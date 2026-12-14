@@ -1,11 +1,13 @@
 //! Everyday worksheet functions: scalar math, aggregates, text, lookup,
-//! type/information predicates, clock parts and cash-flow finance.
+//! type/information predicates, clock parts, cash-flow finance and the
+//! simple closed-form financial leftovers.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
-//! `python/workbook_forge/worksheet_functions.py` (text, lookup, type info)
-//! with the rest still in `python/workbook_forge/__init__.py` until later
-//! extracts. Neither engine calls the other.
+//! `python/workbook_forge/worksheet_functions.py` (text, lookup, type info
+//! and simple financial leftovers) with the rest still in
+//! `python/workbook_forge/__init__.py` until later extracts. Neither engine
+//! calls the other.
 
 use super::*;
 
@@ -2008,5 +2010,128 @@ pub(super) fn type_info_call(
         "ISNONTEXT" => Ok(Value::Bool(!matches!(value, Value::Text(_)))),
         "ISLOGICAL" => Ok(Value::Bool(matches!(value, Value::Bool(_)))),
         _ => unreachable!("type_info_call name is a type or information function"),
+    }
+}
+
+/// How many decimal digits DOLLARDE/DOLLARFR use for the fraction denominator.
+fn fraction_denominator_digits(fraction: f64) -> u32 {
+    let mut digits = 0u32;
+    let mut magnitude = fraction;
+    while magnitude >= 1.0 {
+        magnitude /= 10.0;
+        digits += 1;
+    }
+    digits
+}
+
+/// FVSCHEDULE rates: numbers or blanks (as zero); anything else is `#VALUE!`.
+fn interest_schedule(expression: &Expr, env: &Environment<'_>) -> Result<Vec<f64>, FormulaError> {
+    let mut rates = Vec::new();
+    for value in flatten(eval(expression, env)?) {
+        match value {
+            Value::Error(error) => return Err(error),
+            Value::Blank => rates.push(0.0),
+            Value::Text(text) if text.is_empty() => rates.push(0.0),
+            Value::Number(number) if number.is_finite() => rates.push(number),
+            Value::Number(_) => return Err(FormulaError::Num),
+            _ => return Err(FormulaError::Value),
+        }
+    }
+    Ok(rates)
+}
+
+/// EFFECT, NOMINAL, RRI, PDURATION, FVSCHEDULE, DOLLARDE, DOLLARFR and ISPMT.
+#[inline(never)]
+pub(super) fn simple_financial_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "FVSCHEDULE" => {
+            arity(name, args, 2, 2)?;
+            let principal = number_argument(&args[0], env)?;
+            let rates = interest_schedule(&args[1], env)?;
+            let mut result = principal;
+            for rate in rates {
+                result *= 1.0 + rate;
+                if !result.is_finite() {
+                    return Err(FormulaError::Num);
+                }
+            }
+            finite_number(result)
+        }
+        "EFFECT" | "NOMINAL" => {
+            arity(name, args, 2, 2)?;
+            let numbers = number_arguments(args, env)?;
+            let rate = numbers[0];
+            let npery = numbers[1].trunc();
+            if rate <= 0.0 || npery < 1.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = if name == "EFFECT" {
+                (1.0 + rate / npery).powf(npery) - 1.0
+            } else {
+                npery * ((1.0 + rate).powf(1.0 / npery) - 1.0)
+            };
+            finite_number(result)
+        }
+        "RRI" => {
+            arity(name, args, 3, 3)?;
+            let numbers = number_arguments(args, env)?;
+            let (nper, present, future) = (numbers[0], numbers[1], numbers[2]);
+            if nper <= 0.0 || present == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let ratio = future / present;
+            if ratio < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number(ratio.powf(1.0 / nper) - 1.0)
+        }
+        "PDURATION" => {
+            arity(name, args, 3, 3)?;
+            let numbers = number_arguments(args, env)?;
+            let (rate, present, future) = (numbers[0], numbers[1], numbers[2]);
+            if rate <= 0.0 || present <= 0.0 || future <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = (future / present).ln() / (1.0 + rate).ln();
+            finite_number(result)
+        }
+        "DOLLARDE" | "DOLLARFR" => {
+            arity(name, args, 2, 2)?;
+            let numbers = number_arguments(args, env)?;
+            let amount = numbers[0];
+            let truncated = numbers[1].trunc();
+            if truncated < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if truncated < 1.0 {
+                return Err(FormulaError::Div0);
+            }
+            let power = 10f64.powi(fraction_denominator_digits(truncated) as i32);
+            let sign = if amount < 0.0 { -1.0 } else { 1.0 };
+            let absolute = amount.abs();
+            let integer_part = absolute.floor();
+            let remainder = absolute - integer_part;
+            let result = if name == "DOLLARDE" {
+                let numerator = (remainder * power).round();
+                integer_part + numerator / truncated
+            } else {
+                integer_part + remainder * truncated / power
+            };
+            finite_number(sign * result)
+        }
+        "ISPMT" => {
+            arity(name, args, 4, 4)?;
+            let numbers = number_arguments(args, env)?;
+            let (rate, period, nper, present) = (numbers[0], numbers[1], numbers[2], numbers[3]);
+            if nper == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            finite_number(present * rate * (period / nper - 1.0))
+        }
+        _ => unreachable!("simple_financial_call name is a closed-form financial leftover"),
     }
 }
