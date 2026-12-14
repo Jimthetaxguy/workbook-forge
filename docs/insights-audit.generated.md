@@ -135,7 +135,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 489 | `tools/jev_critic.py` |
 | 425 | `tools/insights_audit.py` |
 | 424 | `tools/capability_matrix.py` |
-| 355 | `tools/bench/suites/scale.py` |
+| 388 | `tools/bench/suites/scale.py` |
 | 327 | `tools/bench/fixtures.py` |
 | 316 | `tools/bench/suites/xlsx_write.py` |
 | 307 | `tools/accounting_corpus/evaluate.py` |

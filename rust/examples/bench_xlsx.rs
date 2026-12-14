@@ -51,6 +51,20 @@ fn fail(message: impl Into<String>) -> ! {
     std::process::exit(1);
 }
 
+/// Peak resident set for this process (MiB). Linux: `/proc/self/status` VmHWM.
+/// Other hosts return null; the Python scale suite then isolates measurement.
+fn peak_rss_mib() -> Option<f64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    for line in status.lines() {
+        let Some(rest) = line.strip_prefix("VmHWM:") else {
+            continue;
+        };
+        let kib: f64 = rest.split_whitespace().next()?.parse().ok()?;
+        return Some((kib / 1024.0 * 10.0).round() / 10.0);
+    }
+    None
+}
+
 fn main() {
     let mut args = env::args().skip(1);
     let command = match args.next() {
@@ -124,6 +138,9 @@ fn main() {
             );
         }
         // Import → calculate → export without the journey Inputs!A1 edit (accounting corpus).
+        // Returns calculated values so the Python scale suite can check the
+        // accounting-corpus sidecar (independent arithmetic), never this engine.
+        // Peak RSS is this process's own high-water (not the parent's children).
         "scale" => {
             let path = args
                 .next()
@@ -165,6 +182,8 @@ fn main() {
                     "ok": report.diagnostics.is_empty(),
                     "timings": timings,
                     "calc_values": values,
+                    "values": report.values,
+                    "peak_rss_mib": peak_rss_mib(),
                 })
             );
         }

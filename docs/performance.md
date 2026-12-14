@@ -29,7 +29,12 @@ million-cell scale. Comparison-library timing lives in
 - **Tools:** `tools/bench` (`python -m tools.bench …`), plus
   `tools/session_benchmark.py`, `tools/agent_page_benchmark.py`, and the Rust
   `incremental_benchmark` / `command_latency` examples.
-- **Memory:** peak RSS is process high-water (`ru_maxrss`). Suite runners note
+- **Memory:** peak RSS is process high-water. Python scale rows use that
+  process's `ru_maxrss` (`RUSAGE_SELF`). Rust scale rows use the child's own
+  peak (`VmHWM` via `/proc/self/status` on Linux, reported in the
+  `bench_xlsx scale` JSON); an isolating helper falls back to
+  `RUSAGE_CHILDREN` only when the child cannot self-report, so earlier Python
+  or cargo peaks are never attributed to Rust. Suite runners note
   `MemAvailable` at start. No swap on the cloud VM used for Wave 6.
 
 ## How to reproduce
@@ -150,15 +155,20 @@ mode. Baseline `f38fb14`. Synthetic 10,000-cell model; compare columns within a 
 
 Host: Intel Xeon, ~16 GiB RAM, **no swap**, ~4.8 GiB `MemAvailable` at suite
 start. Scenario: accounting-corpus `trial_balance` (seed 1). Correctness:
-sidecar expected totals (independent arithmetic; binary64-safe tolerance).
-Calc report holds **4** formula values (compact ranges), not every literal.
-Command: `python -m tools.bench run --suite scale --warmup 0 --repeats 1`.
+sidecar expected totals on **both** engines (independent arithmetic;
+binary64-safe tolerance). Calc report holds **4** formula values (compact
+ranges), not every literal. Command:
+`python -m tools.bench run --suite scale --warmup 0 --repeats 1`.
 
 | Size | Cells | Py import | Py calc | Py export | Py peak RSS | Rust import | Rust calc | Rust export | Rust peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 250k | 249,995 | 7.5 s | 2.3 s | 2.2 s | 856 MiB | 2.4 s | 0.32 s | 2.5 s | 1.0 GiB |
 | 500k | 499,994 | 13.2 s | 3.5 s | 4.5 s | 1.7 GiB | 4.7 s | 0.64 s | 5.0 s | 2.0 GiB |
 | 1m | 999,995 | 26.5 s | 7.5 s | 8.7 s | 3.4 GiB | 9.8 s | 1.3 s | 10.0 s | 3.9 GiB |
+
+Rust peak RSS in the table above was measured before self-attribution; re-run
+`--suite scale` after the follow-up that reports `peak_rss_mib` from the Rust
+child itself (and checks sidecar values on that path).
 
 Agent views on the same workbooks (Python): paged `cell_map` (`limit=40`) stayed
 under ~1 s even at 1m; full `cell_map` was ~0.3 / 0.7 / 1.5 s at 250k / 500k / 1m

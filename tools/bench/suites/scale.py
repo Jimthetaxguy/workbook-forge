@@ -128,37 +128,64 @@ def _python_paths(
 
 
 def _rust_paths(binary: Path, xlsx: Path, sidecar: dict[str, Any]) -> dict[str, Any]:
-    """Run Rust ``bench_xlsx scale`` (import/calc/export, no Inputs edit)."""
-    before = _peak_rss_mib()
-    out: dict[str, Any] = {"ok": True, "rss_before_mib": round(before, 1)}
+    """Run Rust ``bench_xlsx scale`` (import/calc/export, no Inputs edit).
+
+    Prefers the child's self-reported peak RSS (attributable to this Rust
+    process). Falls back to an isolating helper so ``RUSAGE_CHILDREN`` cannot
+    inherit peaks from earlier Python scale children or a cargo build.
+    Calculated values are checked against the corpus sidecar.
+    """
+    out: dict[str, Any] = {"ok": True}
     exported = xlsx.with_name(xlsx.stem + ".rs-export.xlsx")
     if exported.exists():
         exported.unlink()
-    # Child process so peak RSS reflects this size (RUSAGE_CHILDREN after wait).
-    before_children = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    proc = subprocess.run(
-        [str(binary), "scale", str(xlsx), str(exported)],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=1800,
+
+    # Isolate measurement in a fresh Python child: its only waited child is
+    # bench_xlsx, so RUSAGE_CHILDREN cannot inherit prior suite peaks.
+    helper = xlsx.with_name(xlsx.stem + "._rust_scale_helper.py")
+    helper.write_text(
+        "import json, os, resource, subprocess, sys\n"
+        f"binary, xlsx, exported = {str(binary)!r}, {str(xlsx)!r}, {str(exported)!r}\n"
+        "proc = subprocess.run(\n"
+        "    [binary, 'scale', xlsx, exported],\n"
+        "    check=True, capture_output=True, text=True, timeout=1800,\n"
+        ")\n"
+        "payload = json.loads(proc.stdout)\n"
+        "if payload.get('peak_rss_mib') is None:\n"
+        "    usage = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss\n"
+        "    if os.uname().sysname == 'Darwin':\n"
+        "        payload['peak_rss_mib'] = round(usage / (1024 * 1024), 1)\n"
+        "    else:\n"
+        "        payload['peak_rss_mib'] = round(usage / 1024, 1)\n"
+        "    payload['peak_rss_source'] = 'rusage_children_isolated'\n"
+        "else:\n"
+        "    payload['peak_rss_source'] = 'rust_self'\n"
+        "print(json.dumps(payload))\n",
+        encoding="utf-8",
     )
-    after_children = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    try:
+        proc = subprocess.run(
+            [sys_executable(), str(helper)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+    finally:
+        helper.unlink(missing_ok=True)
+
     payload = json.loads(proc.stdout)
     timings = payload.get("timings") or {}
     out["import_ms"] = float(timings.get("import_ms") or 0)
     out["calc_ms"] = float(timings.get("calc_ms") or 0)
     out["export_ms"] = float(timings.get("export_ms") or 0)
     out["ok"] = out["ok"] and bool(payload.get("ok", True))
+    out["ok"] = out["ok"] and _verify_expected(payload.get("values") or {}, sidecar["expected"])
     out["calc_values"] = payload.get("calc_values")
     if exported.is_file():
         out["export_bytes"] = exported.stat().st_size
-    child_rss = max(0, after_children - before_children) if after_children >= before_children else after_children
-    if os.uname().sysname == "Darwin":
-        out["peak_rss_mib"] = round(child_rss / (1024 * 1024), 1)
-    else:
-        # Linux: ru_maxrss is KiB; children max is cumulative high-water for waited children.
-        out["peak_rss_mib"] = round(after_children / 1024, 1)
+    out["peak_rss_mib"] = round(float(payload.get("peak_rss_mib") or 0), 1)
+    out["peak_rss_source"] = payload.get("peak_rss_source")
     out["sidecar_cells"] = sidecar.get("cell_count")
     out["expected_keys"] = len(sidecar.get("expected") or {})
     return out
@@ -338,7 +365,13 @@ def run(
                         detail={
                             "cell_count": sidecar.get("cell_count"),
                             "export_bytes": rust_last.get("export_bytes"),
-                            "note": "agent views are Python intake adapters; Rust uses bench_xlsx import/calc/journey",
+                            "calc_values": rust_last.get("calc_values"),
+                            "peak_rss_source": rust_last.get("peak_rss_source"),
+                            "note": (
+                                "agent views are Python intake adapters; "
+                                "Rust uses bench_xlsx import/calc/export; "
+                                "ok requires sidecar expected match"
+                            ),
                         },
                     )
                     row.unit = unit

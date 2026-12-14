@@ -74,7 +74,7 @@ XLSX files are generated on demand and must not be committed.
 | `phases` | Opt-in Forge Python phase timings (import zip/XML/SST/styles/cells/formulas, calc, export serialize/zip/digest) with optional per-phase memory |
 | `agent-context` | Byte/token cost of intake summaries, insights, describe, full vs paged markdown/cell_map, and model JSON on accounting-corpus 10k/100k (1k when `--smoke`) |
 | `wasm` | Forge WASM package size, Node open/calc/describe timing, and sidecar parity on an accounting-corpus workbook (skips when `web/forge-engine/pkg` is not built) |
-| `scale` | Accounting-corpus `trial_balance` at 250k / 500k / 1m (1k when `--smoke`): Python/Rust import, calc, export, agent views, peak RSS; sidecar expected values |
+| `scale` | Accounting-corpus `trial_balance` at 250k / 500k / 1m (1k when `--smoke`): Python/Rust import, calc, export, agent views, peak RSS (self-attributed per engine); sidecar expected values on both engines |
 | `all` | Every suite above except `scale` (scale stays opt-in) |
 
 ## Phase instrumentation
