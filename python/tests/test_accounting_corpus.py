@@ -45,8 +45,8 @@ def small_corpus(tmp_path_factory):
 
 
 def test_presets_and_scenarios_are_stable():
-    assert set(PRESETS) == {"1k", "10k", "50k", "100k"}
-    assert PRESETS["100k"] == MAX_POPULATED_CELLS
+    assert set(PRESETS) == {"1k", "10k", "50k", "100k", "250k", "500k", "1m"}
+    assert PRESETS["1m"] == MAX_POPULATED_CELLS
     assert len(SCENARIO_NAMES) == 11
     assert "trial_balance" in SCENARIO_NAMES
     assert "cash_flow" in SCENARIO_NAMES

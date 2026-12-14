@@ -2229,7 +2229,7 @@ fn read_range(
     let rows = row_lo..=row_hi;
     let cols = col_lo..=col_hi;
     let count = (rows.end() - rows.start() + 1).saturating_mul(cols.end() - cols.start() + 1);
-    if count > 100_000 {
+    if count > 1_000_000 {
         return Err(FormulaError::Num);
     }
     let materialised: Vec<Vec<Value>> = rows

@@ -135,6 +135,7 @@ The Excel round-trip harness is `tools/excel_oracle.py`, with `tools/canonical_e
 - `docs/agent-protocol.md`: the versioned operation, pagination, error, provenance and JSON-lines transport contract; catalog/agent-operations.json owns its discoverable schemas.
 - `docs/excel-observations.md`: observation meanings, harness usage and actual Excel evidence.
 - `docs/excel-desktop-harness.md`: local Excel Desktop generate → observe → compare harness over accounting-corpus and bench fixtures.
+- `docs/performance.md`: consolidated performance guide (methodology, reproduce, current numbers, limits, wave changelog). `docs/benchmarking.md` is the `tools/bench` how-to; `docs/performance-spike-reproduction.md` is historical.
 - `docs/evidence-grades.md`: evidence grades per function/case, Excel observations pinned to receipts, stale-receipt checks and the opt-in strict export gate. `python/workbook_forge/evidence.py` and `rust/src/evidence.rs` implement the record rules.
 - `docs/run-history.md`: dated project activity, superseded checkpoint decisions, Runs 1–27 and the pre-loop baseline. Historical counts and repository visibility describe their original checkpoints.
 - `docs/behavior-profiles.md`: current behavior and profile notes by function family, plus workbook adapter details.

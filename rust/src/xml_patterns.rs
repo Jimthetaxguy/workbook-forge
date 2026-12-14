@@ -5,7 +5,7 @@ use quick_xml::{Reader, events::Event};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-const MAX_XML: usize = 32 * 1024 * 1024;
+const MAX_XML: usize = 256 * 1024 * 1024;
 type Result<T> = std::result::Result<T, XlsxError>;
 fn err(message: impl Into<String>) -> XlsxError {
     XlsxError(message.into())
@@ -52,8 +52,8 @@ impl Xml {
             let end = reader.buffer_position() as usize;
             match event {
                 Event::Start(ref e) | Event::Empty(ref e) => {
-                    if nodes.len() >= 1_000_000 {
-                        return Err(err("XML node count exceeds 1000000"));
+                    if nodes.len() >= 4_000_000 {
+                        return Err(err("XML node count exceeds 4000000"));
                     }
                     if stack.len() >= 128 {
                         return Err(err("XML nesting exceeds 128"));
@@ -76,41 +76,40 @@ impl Xml {
                             return Err(err("duplicate XML attribute"));
                         }
                     }
-                    let namespaces = if rebinds_namespace || parent_ns.is_none() {
-                        let mut namespaces = parent_ns
-                            .as_ref()
-                            .map(|ns| (**ns).clone())
-                            .unwrap_or_default();
-                        namespaces
-                            .entry("xml".into())
-                            .or_insert_with(|| "http://www.w3.org/XML/1998/namespace".into());
-                        for (key, value) in &raw {
-                            if key == "xmlns" {
-                                if matches!(
-                                    value.as_str(),
-                                    "http://www.w3.org/XML/1998/namespace"
-                                        | "http://www.w3.org/2000/xmlns/"
-                                ) {
-                                    return Err(err("invalid default namespace binding"));
+                    let namespaces = match (&parent_ns, rebinds_namespace) {
+                        (Some(namespaces), false) => Rc::clone(namespaces),
+                        (parent, _) => {
+                            let mut namespaces =
+                                parent.as_ref().map(|ns| (**ns).clone()).unwrap_or_default();
+                            namespaces
+                                .entry("xml".into())
+                                .or_insert_with(|| "http://www.w3.org/XML/1998/namespace".into());
+                            for (key, value) in &raw {
+                                if key == "xmlns" {
+                                    if matches!(
+                                        value.as_str(),
+                                        "http://www.w3.org/XML/1998/namespace"
+                                            | "http://www.w3.org/2000/xmlns/"
+                                    ) {
+                                        return Err(err("invalid default namespace binding"));
+                                    }
+                                    namespaces.insert(String::new(), value.clone());
+                                } else if let Some(prefix) = key.strip_prefix("xmlns:") {
+                                    if prefix == "xmlns"
+                                        || value.is_empty()
+                                        || value == "http://www.w3.org/2000/xmlns/"
+                                        || (prefix != "xml"
+                                            && value == "http://www.w3.org/XML/1998/namespace")
+                                        || (prefix == "xml"
+                                            && value != "http://www.w3.org/XML/1998/namespace")
+                                    {
+                                        return Err(err("invalid reserved XML namespace binding"));
+                                    }
+                                    namespaces.insert(prefix.into(), value.clone());
                                 }
-                                namespaces.insert(String::new(), value.clone());
-                            } else if let Some(prefix) = key.strip_prefix("xmlns:") {
-                                if prefix == "xmlns"
-                                    || value.is_empty()
-                                    || value == "http://www.w3.org/2000/xmlns/"
-                                    || (prefix != "xml"
-                                        && value == "http://www.w3.org/XML/1998/namespace")
-                                    || (prefix == "xml"
-                                        && value != "http://www.w3.org/XML/1998/namespace")
-                                {
-                                    return Err(err("invalid reserved XML namespace binding"));
-                                }
-                                namespaces.insert(prefix.into(), value.clone());
                             }
+                            Rc::new(namespaces)
                         }
-                        Rc::new(namespaces)
-                    } else {
-                        parent_ns.clone().expect("parent namespace map")
                     };
                     let (prefix, local) = name.split_once(':').unwrap_or(("", &name));
                     let ns = namespaces.get(prefix).cloned().unwrap_or_default();

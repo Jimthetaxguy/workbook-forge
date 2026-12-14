@@ -37,7 +37,10 @@ fixtures (and bench smoke workbooks) when Jim records local Excel receipts.
 | `1k` | 1,000 | Default for tests |
 | `10k` | 10,000 | Local stress |
 | `50k` | 50,000 | Large local runs |
-| `100k` | 100,000 | Engines' `MAX_WORKBOOK_CELLS` production cap |
+| `100k` | 100,000 | Large local runs |
+| `250k` | 250,000 | Scale suite |
+| `500k` | 500,000 | Scale suite |
+| `1m` | 1,000,000 | Engines' `MAX_WORKBOOK_CELLS` production cap |
 
 Generated artifacts default to `fixtures/accounting_corpus/` (gitignored). Do not
 commit large generated files.

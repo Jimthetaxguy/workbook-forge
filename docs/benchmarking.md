@@ -43,10 +43,15 @@ cargo build --release --manifest-path tools/bench/rust_writer/Cargo.toml
 
 ```sh
 python -m tools.bench generate --suite <name>
-python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|lookup|journey|memory|phases
+python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|lookup|journey|memory|phases|agent-context|wasm|scale
 python -m tools.bench compare --baseline X --candidate Y
 python -m tools.bench report --format html --input path/to/results.json
 ```
+
+`--suite scale` is **opt-in** (not included in `all`): it builds accounting-corpus
+`trial_balance` workbooks at 250k / 500k / 1m cells and times Python/Rust
+import, calc, export, and agent views with peak RSS. See
+[performance.md](performance.md).
 
 `--suite smoke` (or `--smoke`) uses tiny fixtures for a fast local check.
 `--memory-profile` on `run` records peak RSS and tracemalloc peaks per phase
@@ -69,7 +74,8 @@ XLSX files are generated on demand and must not be committed.
 | `phases` | Opt-in Forge Python phase timings (import zip/XML/SST/styles/cells/formulas, calc, export serialize/zip/digest) with optional per-phase memory |
 | `agent-context` | Byte/token cost of intake summaries, insights, describe, full vs paged markdown/cell_map, and model JSON on accounting-corpus 10k/100k (1k when `--smoke`) |
 | `wasm` | Forge WASM package size, Node open/calc/describe timing, and sidecar parity on an accounting-corpus workbook (skips when `web/forge-engine/pkg` is not built) |
-| `all` | Every suite above |
+| `scale` | Accounting-corpus `trial_balance` at 250k / 500k / 1m (1k when `--smoke`): Python/Rust import, calc, export, agent views, peak RSS; sidecar expected values |
+| `all` | Every suite above except `scale` (scale stays opt-in) |
 
 ## Phase instrumentation
 

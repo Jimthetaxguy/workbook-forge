@@ -218,6 +218,37 @@ def test_incremental_invalidation_rebuilds_changed_dependency_edges(engine):
     assert {**_semantic(changed), "revision": 0} == _semantic(fresh)
 
 
+def test_incremental_compact_range_sum_waits_on_dirty_literal_precedents(engine):
+    """Compact-range SUM must not reuse a stale literal also published for another formula.
+
+    Independent arithmetic: A1+A2+A3 with A2 edited 2→5 is 1+5+3 = 9; A2*10 = 50.
+    Unbound sessions (no named outputs) exercise the scalar-patch fast path.
+    """
+    session = _session(
+        engine,
+        _model({
+            "A1": {"value": 1},
+            "A2": {"value": 2},
+            "A3": {"value": 3},
+            "B1": {"formula": "=SUM(A1:A3)"},
+            "C1": {"formula": "=A2*10"},
+        }),
+    )
+    first = _calculate(session)
+    assert first["diagnostics"] == []
+    # 1+2+3 = 6; 2*10 = 20
+    assert first["values"]["Data!B1"] == 6
+    assert first["values"]["Data!C1"] == 20
+    _apply(session, [{"sheet": "Data", "address": "A2", "value": 5}])
+    changed = _calculate(session)
+    assert changed["diagnostics"] == []
+    assert changed["values"]["Data!B1"] == 9
+    assert changed["values"]["Data!C1"] == 50
+    fresh = json.loads(engine.calculate(session.snapshot(), 1))
+    assert fresh["revision"] == 0
+    assert {**_semantic(changed), "revision": 0} == _semantic(fresh)
+
+
 def test_legacy_document_revision_seeds_the_session_and_is_never_written(engine):
     # A v1 document may still carry `revision`. It seeds the session counter,
     # so a caller that held that revision keeps working, and no snapshot
@@ -465,8 +496,8 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
     # limit is parenthesis nesting and evaluates the chain.
     model_refusals = {"text-literal-supplementary-utf16-limit"}
     graph_refusals = {
-        "sort-range-over-100000-cell-profile",
-        "unique-range-over-100000-cell-profile",
+        "sort-range-over-1000000-cell-profile",
+        "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
     seen_refusals = set()

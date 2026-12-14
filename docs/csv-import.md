@@ -41,7 +41,7 @@ Workbook Forge follows RFC 4180; not checked against Excel:
   **`csv_malformed`**. The message names the line.
 - More than 1,048,576 rows or 16,384 fields in a record refuse with `out_of_bounds`; input
   over 128 MiB with `package_limit`; a field over 32,767 UTF-16 units with the model's usual
-  text-length refusal. More than 100,000 populated cells refuse with `resource_limit`.
+  text-length refusal. More than 1,000,000 populated cells refuse with `resource_limit`.
   Empty fields are absent and do not count. Python applies that cap when the session
   is built (`python_engine.MAX_WORKBOOK_CELLS`). Rust applies the same cap in
   `delimited::to_model` when `WorkbookModel::validate` runs.

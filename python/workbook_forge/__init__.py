@@ -1002,8 +1002,8 @@ def _range_value(
     start_col, end_col = min(start_col, end_col), max(start_col, end_col)
     rows = end_row - start_row + 1
     columns = end_col - start_col + 1
-    if rows * columns > 100_000:
-        return ErrorValue("#NUM!", "range exceeds the 100000-cell evaluation limit")
+    if rows * columns > 1_000_000:
+        return ErrorValue("#NUM!", "range exceeds the 1000000-cell evaluation limit")
     origin_sheet = (sheet if sheet is not None else current_sheet).casefold()
     origin_start = f"{_column_name(start_col)}{start_row}"
     origin_end = f"{_column_name(end_col)}{end_row}"

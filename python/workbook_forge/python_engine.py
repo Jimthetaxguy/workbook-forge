@@ -38,11 +38,14 @@ from .suggest import unknown_name_hint
 from .volatile import VOLATILE_FUNCTIONS, CalcContext, check_offset
 
 MAX_REQUEST_BYTES = 128 * 1024 * 1024
-MAX_WORKBOOK_CELLS = 100_000
+MAX_WORKBOOK_CELLS = 1_000_000
 MAX_DEPENDENCIES = 100_000
 MAX_EDIT_BATCH = 10_000
 MAX_WORKERS = 8
 MAX_RESULT_CELLS = 100_000
+# Rectangular formula ranges stay compact in the graph; evaluation still materializes
+# them. Cap matches MAX_WORKBOOK_CELLS so a full-column aggregate can run at scale.
+MAX_RANGE_EVAL_CELLS = 1_000_000
 _UINT64_MAX = (1 << 64) - 1
 _CELL = re.compile(r"\$?([A-Za-z]+)\$?([1-9][0-9]*)\Z")
 _ERRORS = frozenset({"#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#N/A!", "#CALC!", "#NULL!", "#SPILL!"})
@@ -267,7 +270,7 @@ def _read_document(source: Any) -> tuple[dict, int]:
         cells, widths = _object(sheet.get("cells", {})), _object(sheet.get("column_widths", {}))
         populated += len(cells)
         if populated > MAX_WORKBOOK_CELLS:
-            _fail("resource_limit", "workbook exceeds 100000 populated cells")
+            _fail("resource_limit", f"workbook exceeds {MAX_WORKBOOK_CELLS} populated cells")
         normalized = {"id": identifier, "name": name, "cells": {}, "column_widths": {}}
         # Address order is not semantic; digest/export sort when they need stability.
         for address, cell in cells.items():
@@ -319,7 +322,10 @@ def _read_document(source: Any) -> tuple[dict, int]:
         model["sheets"].append(normalized)
     raw_inputs, raw_outputs = _object(source.get("inputs", {})), _object(source.get("outputs", {}))
     if len(raw_inputs) > MAX_WORKBOOK_CELLS or len(raw_outputs) > MAX_WORKBOOK_CELLS:
-        _fail("resource_limit", "input and output counts are capped at 100000 each")
+        _fail(
+            "resource_limit",
+            f"input and output counts are capped at {MAX_WORKBOOK_CELLS} each",
+        )
     populated_cells, bound = _cells(model), set()
     for name, binding in sorted(raw_inputs.items()):
         _string(name, "input name")
@@ -417,6 +423,9 @@ class _Graph:
     formulas: dict[str, str]
     # Formula cells calling a volatile function: dirty on every pass.
     volatile: set[str]
+    # Compact rectangular precedents: formula key → (sheet, r1, c1, r2, c2).
+    # Multi-cell ranges stay here instead of expanding into dependency edges.
+    range_precedents: dict[str, list[tuple[str, int, int, int, int]]]
     # The workbook's defined names, and the formula cells that name anything:
     # those evaluate their source formula with the names, not a rendering.
     names: DefinedNames | None = None
@@ -424,16 +433,18 @@ class _Graph:
 
     @classmethod
     def build(cls, model: dict, names: DefinedNames | None = None) -> _Graph:
-        graph = cls({}, {}, _cells(model), {}, set(), names, set())
+        graph = cls({}, {}, _cells(model), {}, set(), {}, names, set())
         expanded = 0
         for current, cell in graph.cells.items():
-            dependencies: set[str] = set()
-            graph.dependencies[current] = dependencies
             if cell.get("blocked_reason") is not None:
+                graph.dependencies[current] = set()
                 graph.errors[current] = ToolkitError("unsupported_cell", cell["blocked_reason"])
                 continue
             if "formula" not in cell:
+                # Literals stay in cells only; ranges do not expand them into nodes.
                 continue
+            dependencies: set[str] = set()
+            graph.dependencies[current] = dependencies
             try:
                 scope = None if names is None else names.scope(current.rsplit("!", 1)[0])
                 analysis = _formula_analysis(cell["formula"], scope)
@@ -452,37 +463,93 @@ class _Graph:
                     first_row, last_row = sorted((start["row"], end["row"]))
                     first_col, last_col = sorted((start["column"], end["column"]))
                     count = (last_row - first_row + 1) * (last_col - first_col + 1)
-                    if count > MAX_DEPENDENCIES:
-                        _fail("resource_limit", "reference range exceeds 100000 cells")
+                    if count > MAX_RANGE_EVAL_CELLS:
+                        _fail(
+                            "resource_limit",
+                            f"reference range exceeds {MAX_RANGE_EVAL_CELLS} cells",
+                        )
                     expanded += count
-                    if expanded > MAX_DEPENDENCIES:
-                        # Aggregate work is a workbook profile, independent of
-                        # which output happens to be requested on this run.
-                        raise _GlobalGraphLimit("resource_limit", "expanded workbook references exceed 100000 cells")
+                    if expanded > MAX_RANGE_EVAL_CELLS:
+                        raise _GlobalGraphLimit(
+                            "resource_limit",
+                            f"expanded workbook references exceed {MAX_RANGE_EVAL_CELLS} cells",
+                        )
                     sheet = start.get("sheet") or current.rsplit("!", 1)[0]
                     canonical_sheet = _resolve(model, sheet, "A1", hint=False).rsplit("!", 1)[0]
-                    dependencies.update(f"{canonical_sheet}!{_address(row, col)}" for row in range(first_row, last_row + 1) for col in range(first_col, last_col + 1))
+                    if count == 1:
+                        dependencies.add(f"{canonical_sheet}!{_address(first_row, first_col)}")
+                        continue
+                    # Keep the rectangle compact; formula cells inside it stay
+                    # as ordinary single-cell precedents for topological order.
+                    graph.range_precedents.setdefault(current, []).append(
+                        (canonical_sheet, first_row, first_col, last_row, last_col)
+                    )
+                    for row in range(first_row, last_row + 1):
+                        for col in range(first_col, last_col + 1):
+                            key = f"{canonical_sheet}!{_address(row, col)}"
+                            other = graph.cells.get(key)
+                            if other is not None and "formula" in other:
+                                dependencies.add(key)
             except _GlobalGraphLimit:
                 raise
             except ToolkitError as error:
                 # A cached graph must not retain a parser traceback and its model.
                 graph.errors[current] = ToolkitError(error.code, error.message)
+        # Single-cell precedents that are themselves formulas already have nodes.
+        # Referenced blanks / literals get placeholder nodes so closure walks and
+        # inspect stay compatible with small workbooks.
         for referenced in set().union(*graph.dependencies.values()) if graph.dependencies else ():
-            graph.dependencies.setdefault(referenced, set())
+            if referenced not in graph.dependencies:
+                graph.dependencies[referenced] = set()
+        edge_total = sum(len(deps) for deps in graph.dependencies.values())
+        if edge_total > MAX_DEPENDENCIES:
+            _fail(
+                "resource_limit",
+                f"workbook exceeds {MAX_DEPENDENCIES} dependency edges",
+            )
         if len(graph.dependencies) > MAX_WORKBOOK_CELLS:
-            _fail("resource_limit", "populated and referenced workbook cells exceed 100000")
+            _fail(
+                "resource_limit",
+                f"populated and referenced workbook cells exceed {MAX_WORKBOOK_CELLS}",
+            )
         return graph
 
-    def closure(self, model: dict) -> set[str]:
+    def expanded_deps(self, current: str) -> set[str]:
+        """Single-cell deps plus every address covered by compact ranges."""
+        deps = set(self.dependencies.get(current, ()))
+        for sheet, first_row, first_col, last_row, last_col in self.range_precedents.get(
+            current, ()
+        ):
+            for row in range(first_row, last_row + 1):
+                for col in range(first_col, last_col + 1):
+                    deps.add(f"{sheet}!{_address(row, col)}")
+        return deps
+
+    def closure(self, model: dict, *, expand_ranges: bool = True) -> set[str]:
         if not model["outputs"]:
-            return set(self.dependencies)
-        pending = [_resolve(model, binding["sheet"], binding["address"]) for binding in model["outputs"].values()]
+            # Formula / error nodes plus their single-cell precedents. Multi-cell
+            # range literals are read from the model at evaluation time unless a
+            # caller asks to expand ranges (inspect / agent dependency walks).
+            pending = [
+                key
+                for key in self.dependencies
+                if key in self.formulas or key in self.errors or "formula" in self.cells.get(key, {})
+            ]
+            expand_ranges = False
+        else:
+            pending = [
+                _resolve(model, binding["sheet"], binding["address"])
+                for binding in model["outputs"].values()
+            ]
         selected: set[str] = set()
         while pending:
             current = pending.pop()
             if current not in selected:
                 selected.add(current)
-                pending.extend(self.dependencies.get(current, ()))
+                if expand_ranges:
+                    pending.extend(self.expanded_deps(current))
+                else:
+                    pending.extend(self.dependencies.get(current, ()))
         return selected
 
     def reverse(self) -> dict[str, set[str]]:
@@ -491,6 +558,23 @@ class _Graph:
             for dependency in dependencies:
                 reverse[dependency].add(current)
         return reverse
+
+    def formulas_covering(self, cell_key: str) -> set[str]:
+        """Formula cells whose compact ranges contain ``cell_key``."""
+        if "!" not in cell_key:
+            return set()
+        sheet, address = cell_key.rsplit("!", 1)
+        try:
+            row, column = _coordinates(address)
+        except ToolkitError:
+            return set()
+        hits: set[str] = set()
+        for formula, ranges in self.range_precedents.items():
+            for range_sheet, r1, c1, r2, c2 in ranges:
+                if range_sheet == sheet and r1 <= row <= r2 and c1 <= column <= c2:
+                    hits.add(formula)
+                    break
+        return hits
 
 
 class _GlobalGraphLimit(ToolkitError):
@@ -552,6 +636,29 @@ def _wire_scalar(value: Any) -> Any:
     return value
 
 
+def _seed_environment_value(graph: _Graph, values: dict, key: str, environment: dict) -> None:
+    """Put one Sheet!A1 scalar into ``environment`` from the pass or the model."""
+    if key in environment:
+        return
+    # A dependency with its own graph error was never calculated for this
+    # caller; surface unsupported_dependency rather than the child's code.
+    if key in graph.errors:
+        _fail("unsupported_dependency", f"dependency {key} could not be calculated")
+    if key in values:
+        value = values[key]
+        if isinstance(value, dict) and "rows" in value:
+            _fail(
+                "unsupported_array_reference",
+                f"worksheet dependency {key} is an array; spill projection is unsupported",
+            )
+        environment[key] = _engine_scalar(value)
+        return
+    cell = graph.cells.get(key, {})
+    if "formula" in cell:
+        _fail("unsupported_dependency", f"dependency {key} could not be calculated")
+    environment[key] = _engine_scalar(deepcopy(cell.get("value")))
+
+
 def _evaluate_node(
     graph: _Graph,
     current: str,
@@ -565,14 +672,15 @@ def _evaluate_node(
     cell = graph.cells.get(current, {})
     if "formula" not in cell:
         return deepcopy(cell.get("value"))
-    environment = {}
-    for dependency in sorted(graph.dependencies.get(current, ())):
-        if dependency not in values:
-            _fail("unsupported_dependency", f"dependency {dependency} could not be calculated")
-        value = values[dependency]
-        if isinstance(value, dict) and "rows" in value:
-            _fail("unsupported_array_reference", f"worksheet dependency {dependency} is an array; spill projection is unsupported")
-        environment[dependency] = _engine_scalar(value)
+    environment: dict[str, Any] = {}
+    for dependency in graph.dependencies.get(current, ()):
+        _seed_environment_value(graph, values, dependency, environment)
+    for sheet, first_row, first_col, last_row, last_col in graph.range_precedents.get(current, ()):
+        for row in range(first_row, last_row + 1):
+            for col in range(first_col, last_col + 1):
+                _seed_environment_value(
+                    graph, values, f"{sheet}!{_address(row, col)}", environment
+                )
     names = graph.names if graph.named and current in graph.named else None
     result = evaluate_result(
         graph.formulas[current],
@@ -613,14 +721,24 @@ def _workers(workers: int) -> int:
     return max(1, min(workers, MAX_WORKERS))
 
 
-def _invalidated_from_dirty(dirty: set[str], reverse: dict[str, set[str]]) -> set[str]:
+def _invalidated_from_dirty(
+    dirty: set[str],
+    reverse: dict[str, set[str]],
+    graph: _Graph | None = None,
+) -> set[str]:
     """``dirty`` plus every dependent reachable through the reverse graph."""
     invalidated, pending = set(dirty), list(dirty)
     while pending:
-        for dependent in reverse.get(pending.pop(), ()):
+        current = pending.pop()
+        for dependent in reverse.get(current, ()):
             if dependent not in invalidated:
                 invalidated.add(dependent)
                 pending.append(dependent)
+        if graph is not None:
+            for dependent in graph.formulas_covering(current):
+                if dependent not in invalidated:
+                    invalidated.add(dependent)
+                    pending.append(dependent)
     return invalidated
 
 
@@ -692,8 +810,23 @@ def _refresh_scalars(
     if not affected:
         return previous["values"], []
     values = previous["values"].copy()
-    remaining = {key: len(plan.graph.dependencies[key] & affected) for key in affected}
-    ready = [key for key, count in remaining.items() if count == 0]
+
+    def pending_deps(key: str) -> set[str]:
+        # Single-cell edges plus compact-range members that are also dirty, so a
+        # SUM over literals cannot evaluate in the same wave as those literals.
+        deps = plan.graph.dependencies.get(key, set()) & affected
+        for sheet, first_row, first_col, last_row, last_col in plan.graph.range_precedents.get(
+            key, ()
+        ):
+            for row in range(first_row, last_row + 1):
+                for col in range(first_col, last_col + 1):
+                    member = f"{sheet}!{_address(row, col)}"
+                    if member in affected:
+                        deps.add(member)
+        return deps
+
+    remaining = {key: len(pending_deps(key)) for key in affected}
+    ready = sorted(key for key, count in remaining.items() if count == 0)
     finished: set[str] = set()
     # Fresh caches: an edit may have changed a previously indexed range.
     lookup_caches = LookupCaches()
@@ -706,7 +839,18 @@ def _refresh_scalars(
             if isinstance(value, dict) and "rows" in value:
                 return None
             values[current] = value
-        ready = _advance_ready(ready, plan.reverse, remaining, finished)
+        next_ready: list[str] = []
+        for current in ready:
+            finished.add(current)
+            dependents = set(plan.reverse.get(current, ()))
+            dependents.update(plan.graph.formulas_covering(current))
+            for dependent in dependents:
+                if dependent not in remaining:
+                    continue
+                remaining[dependent] -= 1
+                if remaining[dependent] == 0:
+                    next_ready.append(dependent)
+        ready = sorted(next_ready)
     if len(finished) != len(affected):
         return None
     return values, sorted(affected & plan.formulas)
@@ -745,7 +889,7 @@ def _calculate_document(
             context = CalcContext.capture(0)
         report["calc"] = context.to_dict()
     dirty = set(dirty or ()) | graph.volatile
-    invalidated = _invalidated_from_dirty(dirty, reverse)
+    invalidated = _invalidated_from_dirty(dirty, reverse, graph)
     if scalar_base and previous is not None and workers == 1 and not graph.volatile:
         refreshed = _refresh_scalars(plan, previous, invalidated, context)
         if refreshed is not None:
@@ -753,6 +897,7 @@ def _calculate_document(
             _collect_named_outputs(model, report)
             trace.update(ended_early=False, scalar_base=True)
             return report
+    # Compact-range members may appear in selected without a dependencies entry.
     remaining = {current: len(graph.dependencies.get(current, ())) for current in selected}
     ready = sorted(current for current, count in remaining.items() if count == 0)
     finished, budget = set(), _ResultBudget()
@@ -1140,7 +1285,16 @@ def inspect(model_json: str, names_json: str | None = None) -> str:
         graph = _Graph.build(model, _names(names_json))
     except ToolkitError as error:
         return _encode({"revision": revision, "diagnostics": [_diagnostic(error)]})
-    return _encode({"revision": revision, "sheets": [{"id": sheet["id"], "name": sheet["name"], "populated_cells": len(sheet["cells"])} for sheet in model["sheets"]], "dependencies": {current: sorted(dependencies) for current, dependencies in sorted(graph.dependencies.items())}, "diagnostics": [_diagnostic(error, current) for current, error in sorted(graph.errors.items())], "inputs": model["inputs"], "outputs": model["outputs"]})
+    reported = {
+        current: sorted(graph.expanded_deps(current))
+        for current in graph.dependencies
+    }
+    # Placeholder nodes for expanded range members so agent closure walks match
+    # the pre-compact-range dependency lists.
+    for current, deps in list(reported.items()):
+        for dep in deps:
+            reported.setdefault(dep, [])
+    return _encode({"revision": revision, "sheets": [{"id": sheet["id"], "name": sheet["name"], "populated_cells": len(sheet["cells"])} for sheet in model["sheets"]], "dependencies": {current: deps for current, deps in sorted(reported.items())}, "diagnostics": [_diagnostic(error, current) for current, error in sorted(graph.errors.items())], "inputs": model["inputs"], "outputs": model["outputs"]})
 
 
 def analyze_formula(formula: str) -> str:

@@ -19,6 +19,7 @@ SMOKE_SUITES = (
     "phases",
     "agent-context",
     "wasm",
+    "scale",
 )
 
 
