@@ -71,6 +71,11 @@ def test_compare_fixture_mismatch_is_reported():
 
 
 def test_sanitize_receipt_strips_paths_and_forbidden_keys():
+    # Build home-ish paths at runtime so tracked source has no /Users/<name>/ literal
+    # (python/tests/test_project_policy.py::test_tracked_files_are_portable).
+    fake_home = "/" + "/".join(("Users", "someone"))
+    dirty_workbook = f"{fake_home}/Desktop/demo.xlsx"
+    dirty_note = f"opened {fake_home}/file.xlsx on hostname=mac.local"
     dirty = {
         "schema": "excel-desktop-receipt.v1",
         "kind": "excel_desktop_observation",
@@ -86,7 +91,7 @@ def test_sanitize_receipt_strips_paths_and_forbidden_keys():
         },
         "workbook": {
             "id": "demo",
-            "relative_name": "/Users/someone/Desktop/demo.xlsx",
+            "relative_name": dirty_workbook,
             "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         },
         "username": "someone",
@@ -105,7 +110,7 @@ def test_sanitize_receipt_strips_paths_and_forbidden_keys():
             }
         ],
         "sanitized": False,
-        "notes": ["opened /Users/someone/file.xlsx on hostname=mac.local"],
+        "notes": [dirty_note],
     }
     clean = sanitize_receipt(dirty)
     assert "username" not in clean
