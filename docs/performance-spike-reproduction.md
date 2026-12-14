@@ -2,7 +2,7 @@
 author: Cursor cloud agent
 created: 2026-12-13
 type: performance-reproduction
-status: docs-only — graduation not implemented
+status: docs + graduation PR1 in progress (persistent dependency graph)
 branches:
   main: 3ac616be71abccbb409b4a9033b15b5e8e390cca
   spike: 9c913f9f82f47b8fabd4e11a8e1ae2b9a1997f69
@@ -228,7 +228,13 @@ output bindings are present.
 
 ## Out of scope / not done here
 
-- No code from `spike/persistent-graph` was merged.
-- No graduation PR was opened or implemented.
-- Full `bash tools/gate.sh` was not re-run on main for this docs-only change;
-  Rust spike suite above is the correctness evidence for the spike tip.
+- Graduation PRs 2–4 (incremental validation, Arc model, changed-only publish)
+  are not implemented in the reproduction doc PR.
+- Full spike branch merge is still out of scope; ship graph-only first.
+
+## Graduation progress
+
+- **PR1 (persistent dependency graph):** see the follow-on PR that ports
+  `Graph::update`, session-kept graph, and dirty-subgraph calculate from
+  spike commit `1c4f556`, adapted to current main (defined names, volatile,
+  `PassOutcome`).
