@@ -36,7 +36,10 @@
   `fixtures/ui-modules/formula-lab-array-preview.v1.json` over
   `session.array_result` (display only; no spill). Chrome panel order comes
   from Formula Lab-internal `view-composition`
-  (`fixtures/ui-modules/formula-lab-chrome.v1.json`). Shared panel list,
+  (`fixtures/ui-modules/formula-lab-chrome.v1.json`). Manifests share one
+  fail-closed validator twin (`validateManifest` /
+  `validate_ui_module_manifest`) with refusals in
+  `fixtures/ui-modules/manifest-refusals.v1.json`. Shared panel list,
   empty (`role="status"`), aria-labelled lists/tables, and labeled meta
   markup live under `univer-spike/src/view-modules/` with `vm-*` classes in
   `shell.css`. Authoring contract:

@@ -1,8 +1,8 @@
 ---
 type: technical-specification
 status: proposed
-base: main c7b4466
-summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds, including a Formula Lab-internal view-composition layout. Generated documents must pass the same schema and correspondence checks as hand-written ones, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
+base: main 98b4d5b
+summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds, including a Formula Lab-internal view-composition layout. Generated documents must pass the same schema and correspondence checks as hand-written ones via a shared Python/TypeScript validator twin, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
 ---
 
 # 15 — Declarative view modules
@@ -57,18 +57,22 @@ cells, or calculation behaviour the engines do not have.
   panel).
 - `fixtures/ui-modules/formula-lab-chrome.v1.json` (Formula Lab panel
   composition layout).
-- `python/workbook_forge/ui_modules.py`: deterministic `generate_bound_form`
-  from a v1 workbook; correspondence checks that named bindings are declared;
-  `check_formula_issues`, `check_array_preview` and `check_view_composition`.
-- TypeScript in `web/univer-spike/src/view-modules/`: parse, kind-specific
-  correspondence, panel kind models, `view-composition`, shared `dom.ts` /
-  `labels.ts` mount helpers (empty `role="status"`, `aria-label`, shared
-  observation formatting), DOM mount into the existing panel bodies including
-  `#formula-issues-empty` / `#array-result-empty`. Authoring contract:
-  `web/univer-spike/VIEW_MODULES.md`.
-- Tests: schema + fixtures + generator in Python
-  (`python/tests/test_ui_module_manifest.py`); renderer refusals, panel
-  observations, empty/aria states and composition in Node
+- `python/workbook_forge/ui_modules.py`: `validate_ui_module_manifest` (structure
+  + correspondence twin of TypeScript `validateManifest`); deterministic
+  `generate_bound_form` from a v1 workbook; correspondence checks that named
+  bindings are declared; `check_function_reference`, `check_formula_issues`,
+  `check_array_preview` and `check_view_composition`.
+- TypeScript in `web/univer-spike/src/view-modules/`: `validateManifest` /
+  `parseManifest`, kind-specific correspondence, panel kind models,
+  `view-composition`, shared `dom.ts` / `labels.ts` mount helpers (empty
+  `role="status"`, `aria-label`, shared observation formatting), DOM mount
+  into the existing panel bodies including `#formula-issues-empty` /
+  `#array-result-empty`. Authoring contract: `web/univer-spike/VIEW_MODULES.md`.
+- Shared refusal fixture `fixtures/ui-modules/manifest-refusals.v1.json`
+  (Python and Node must refuse each case with the same code and path).
+- Tests: schema + fixtures + generator + shared refusals in Python
+  (`python/tests/test_ui_module_manifest.py`); renderer refusals (same
+  fixture), panel observations, empty/aria states and composition in Node
   (`web/univer-spike/test/view-modules.node.test.mjs`).
 - Index this proposal as spec 15. `docs/specs/univer-spike.md` layout names
   the files.
@@ -247,6 +251,8 @@ def test_issues_panel_manifest_validates(): ...
 def test_formula_issues_requires_diagnostics_binding(): ...
 def test_array_preview_manifest_validates(): ...
 def test_array_preview_requires_session_array_binding(): ...
+def test_shared_manifest_refusals(): ...  # fixtures/ui-modules/manifest-refusals.v1.json
+def test_committed_fixtures_pass_shared_validator(): ...
 ```
 
 ```javascript
@@ -270,6 +276,8 @@ test('the committed array-preview manifest renders session observations without 
 test('a null arrayResult observation mounts an empty array-preview panel')
 test('missing arrayResult context is missing_context, not an invented grid')
 test('an array-preview manifest bound to diagnostics is refused')
+test('shared manifest refusals match Python validate_ui_module_manifest')
+test('validateManifest matches parseManifest for committed fixtures')
 ```
 
 The Playwright Functions, Formula issues and Array result tests in
@@ -291,3 +299,6 @@ those panels still list content and keep their ids.
 4. Next after panel kinds: a multi-module view composition document?
    Default taken and implemented as Formula Lab-internal `view-composition`
    until G-D.
+5. Shared Python/TypeScript validator for generated manifests?
+   Default taken and implemented: `validate_ui_module_manifest` /
+   `validateManifest` with `fixtures/ui-modules/manifest-refusals.v1.json`.
