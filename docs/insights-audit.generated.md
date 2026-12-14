@@ -105,7 +105,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 2020 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
-| 768 | `web/univer-spike/src/main.ts` |
+| 780 | `web/univer-spike/src/main.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |

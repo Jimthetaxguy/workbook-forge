@@ -317,6 +317,15 @@ async function boot() {
     setBoundFormSource(companionForWorkbookName(fileName, OPERATING_SCENARIO_COMPANION));
   };
 
+  /** Drop painted fields so a replace does not leave the previous workbook's form up. */
+  const clearBoundFormMount = () => {
+    moduleHosts['bound-form'].note.textContent = '';
+    moduleHosts['bound-form'].list.replaceChildren();
+    boundFormTitle = 'Bound form';
+    views.bindings.title = boundFormTitle;
+    if (panelView === 'bindings') panelTitle.textContent = boundFormTitle;
+  };
+
   /** Generate the bound-form manifest and mount observations from the session. */
   const refreshBoundForm = async () => {
     if (client.state.kind === 'failed' || client.state.kind === 'closed') return;
@@ -340,7 +349,9 @@ async function boot() {
       if (panelView === 'bindings') panelTitle.textContent = boundFormTitle;
       boundFormFor = key;
     } catch (error) {
-      boundFormFor = null;
+      // Remember this key so showStatus (every 250ms) does not flood the live region.
+      boundFormFor = key;
+      clearBoundFormMount();
       if (error instanceof ViewModuleError) showNotice(viewModuleErrorText(error));
       else showNotice(`Could not mount bound form: ${reason(error)}`);
     } finally {
@@ -669,6 +680,7 @@ async function boot() {
       touch.workbookLoaded();
       source = next;
       applyCompanionForName(next.name);
+      clearBoundFormMount();
       keptRevision = adapter.revision;
       issuesFor = null;
       boundFormFor = null;
