@@ -20,6 +20,18 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Typed-scalar lookup parity (MATCH/XMATCH/VLOOKUP)
+
+- **Change:** Python accepts a typed scalar as a one-element lookup/table array
+  for `MATCH`, `XMATCH` and `VLOOKUP` via shared `_as_lookup_range`, matching
+  Rust and the existing XLOOKUP profile. Removed the duplicated XLOOKUP wrap.
+  Docs: `behavior-profiles.md`, `insights.md` (P0-7 / stale P1-D1 / P2-D3).
+- **Tests:** `test_scalar_lookup_arrays.py`, dual-engine session case, Rust
+  `typed_scalars_are_one_element_lookup_arrays`. Expected values are
+  one-element identity arithmetic, not engine outputs.
+- **Left:** `COUNTIF(1,1)` Rust `#VALUE!` / Python wrap; HLOOKUP still refuses
+  typed scalar tables. No catalog/fixture edits; no version bump.
+
 ## 2026-12-14 — Discount/maturity securities catalog batch
 
 - **Change:** Dual-engine `TBILLPRICE`, `TBILLYIELD`, `TBILLEQ`, `DISC`, `INTRATE`,
