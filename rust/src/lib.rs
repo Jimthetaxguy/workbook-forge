@@ -4015,6 +4015,10 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
             return worksheet_functions::cash_flow_call(name, args, env);
         }
+        "EFFECT" | "NOMINAL" | "RRI" | "PDURATION" | "FVSCHEDULE" | "DOLLARDE" | "DOLLARFR"
+        | "ISPMT" => {
+            return worksheet_functions::simple_financial_call(name, args, env);
+        }
         "HOUR" | "MINUTE" | "SECOND" | "TIME" => {
             return worksheet_functions::clock_call(name, args, env);
         }

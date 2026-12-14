@@ -1101,15 +1101,15 @@
       "name": "DOLLARDE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DOLLARFR": {
       "name": "DOLLARFR",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DPRODUCT": {
       "name": "DPRODUCT",
@@ -1178,8 +1178,8 @@
       "name": "EFFECT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ENCODEURL": {
       "name": "ENCODEURL",
@@ -1493,8 +1493,8 @@
       "name": "FVSCHEDULE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMA": {
       "name": "GAMMA",
@@ -2025,8 +2025,8 @@
       "name": "ISPMT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISREF": {
       "name": "ISREF",
@@ -2417,8 +2417,8 @@
       "name": "NOMINAL",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORM.DIST": {
       "name": "NORM.DIST",
@@ -2585,8 +2585,8 @@
       "name": "PDURATION",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PEARSON": {
       "name": "PEARSON",
@@ -2977,8 +2977,8 @@
       "name": "RRI",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "RSQ": {
       "name": "RSQ",
