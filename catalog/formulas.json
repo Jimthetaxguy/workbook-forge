@@ -14420,6 +14420,7 @@
       "semantics": {
         "definition": "Expands or pads an array to specified row and column dimensions.",
         "documented_behavior": "Microsoft documents EXPAND(array,rows,[columns],[pad_with]). Omitted dimensions keep the source size. Shrinking returns #VALUE!. Default pad is #N/A.",
+        "pad_error_profile": "A pad_with expression that evaluates to an Excel error (1/0, IF yielding #DIV/0!, concat with #DIV/0!, NA(), or an error cell) is kept as the pad cell content. Rows and columns argument errors still fail the whole EXPAND.",
         "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
         "microsoft_examples": [
           {

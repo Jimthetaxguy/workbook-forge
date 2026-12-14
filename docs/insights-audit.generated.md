@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **239**
 - Catalog-only: **282**
 - Semantic specs: **239**
-- Shared fixture cases: **3339**
+- Shared fixture cases: **3343**
 - Evidence grades: `{'dual_engine': 239}`
 - Profile classes: `{'unclassified': 239}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7122 | `rust/src/lib.rs` | 9799 | 0.727 |
-| `python/workbook_forge/worksheet_functions.py` | 2542 | `rust/src/worksheet_functions.rs` | 3346 | 0.76 |
+| `python/workbook_forge/worksheet_functions.py` | 2542 | `rust/src/worksheet_functions.rs` | 3365 | 0.755 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -86,7 +86,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 9799 | `rust/src/lib.rs` |
 | 4855 | `rust/src/toolkit.rs` |
-| 3346 | `rust/src/worksheet_functions.rs` |
+| 3365 | `rust/src/worksheet_functions.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (41)
+## Implemented functions with fewer than 5 fixture mentions (40)
 
 | Mentions | Function |
 | ---: | --- |
@@ -183,7 +183,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `CEILING.PRECISE` |
 | 4 | `DAY` |
 | 4 | `DOLLARFR` |
-| 4 | `EXPAND` |
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FVSCHEDULE` |

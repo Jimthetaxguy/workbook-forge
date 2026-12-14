@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "68cac3651a64919ad237859d8907a26e062c43f39141ec145bc4e175a5032442",
+  "formula_fixture_sha256": "1064a0f7c829655a60c30fd14a9458deaf35830deb67fd4bad8ab5de817074ff",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -6246,8 +6246,12 @@
       "shared_case_ids": [
         "expand-cannot-shrink",
         "expand-large-magnitude-preserved",
+        "expand-pad-concat-div0-expression",
+        "expand-pad-div0-expression",
+        "expand-pad-if-div0-expression",
         "expand-pad-na-microsoft",
-        "expand-pad-text-microsoft"
+        "expand-pad-text-microsoft",
+        "expand-rows-div0-propagates"
       ],
       "languages": {
         "python": {
@@ -8254,6 +8258,7 @@
         "average-if-selected-reference-nothing-counted-profile",
         "average-if-selected-zero-reference-profile",
         "countif-if-selected-empty-reference-profile",
+        "expand-pad-if-div0-expression",
         "hlookup-if-selected-empty-reference-profile",
         "if",
         "if-false-array-branch-preserves-shape-profile",

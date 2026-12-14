@@ -3187,6 +3187,25 @@ fn optional_scalar_arg(
     }
 }
 
+/// EXPAND pad_with: Excel-code evaluation errors become pad *values* (like
+/// `NA()` / `#N/A` / an error cell). Twin of Python keeping `ErrorValue` pad
+/// content. Rows/columns still use [`optional_scalar_arg`] and propagate.
+fn optional_expand_pad_arg(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Option<Value>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(None),
+        Some(expression) => match eval(expression, env) {
+            Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => Ok(Some(value)),
+            Ok(CalcValue::Range(_) | CalcValue::Array(_)) => Err(FormulaError::Value),
+            Err(error) if error.excel_code().is_some() => Ok(Some(Value::Error(error))),
+            Err(error) => Err(error),
+        },
+    }
+}
+
 #[inline(never)]
 pub(super) fn array_shaping_call(
     name: &str,
@@ -3310,7 +3329,7 @@ pub(super) fn array_shaping_call(
             let width = matrix.first().map_or(0, Vec::len);
             let rows_value = optional_scalar_arg(args, 1, env)?;
             let columns_value = optional_scalar_arg(args, 2, env)?;
-            let pad_value = optional_scalar_arg(args, 3, env)?;
+            let pad_value = optional_expand_pad_arg(args, 3, env)?;
             let rows = shaping_count(rows_value.as_ref(), name)?.unwrap_or(height as i64);
             let columns = shaping_count(columns_value.as_ref(), name)?.unwrap_or(width as i64);
             if rows < height as i64 || columns < width as i64 {

@@ -26,8 +26,10 @@ Adds ten lookup/reference array-shaping functions in both engines with shared
 fixtures from Microsoft pages and independent SEQUENCE/array-constant
 arithmetic: `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`,
 `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND`. Coverage 229→239 implemented;
-fixtures 3,299→3,339. Worksheet spill projection remains unsupported.
+fixtures 3,299→3,343. Worksheet spill projection remains unsupported.
 DROP(array,0) keeps the array (profile vs Microsoft's TAKE-copied wording).
+EXPAND pad_with error expressions (`1/0`, `IF(TRUE,1/0)`, `"x"&1/0`) fill
+padded cells with the error value in both engines; rows/columns still propagate.
 
 ## Project activity
 

@@ -253,7 +253,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   COLUMN: { args: '[reference]', summary: 'The column number of a reference, or of the formula cell when omitted.' },
   COLUMNS: { args: 'array', summary: 'How many columns a range has.' },
   DROP: { args: 'array, rows, [columns]', summary: 'An array with rows or columns removed from the start or end.', limit: ARRAY_LIMIT },
-  EXPAND: { args: 'array, rows, [columns], [pad_with]', summary: 'Pads an array out to a larger size.', limit: ARRAY_LIMIT },
+  EXPAND: { args: 'array, rows, [columns], [pad_with]', summary: 'Pads an array out to a larger size. Error pad_with values fill cells; rows/columns errors still fail.', limit: ARRAY_LIMIT },
   ROW: { args: '[reference]', summary: 'The row number of a reference, or of the formula cell when omitted.' },
   HLOOKUP: { args: 'lookup_value, table_array, row_index_num, [range_lookup]', summary: 'Finds a value in the top row of a table and returns the value below it.' },
   HSTACK: { args: 'array1, [array2], ...', summary: 'Arrays joined side by side into one wider array.', limit: ARRAY_LIMIT },

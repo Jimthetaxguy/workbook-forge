@@ -452,8 +452,10 @@ Bounded `ArrayValue` results only; worksheet spill is unsupported. Blank cells
 become 0 in TOCOL/TOROW (ignore 0) and in HSTACK/VSTACK source cells, as
 Microsoft's pages state. HSTACK/VSTACK pad shorter/narrower arrays with `#N/A`.
 TAKE(…,0) is `#CALC!`. DROP(…,0) keeps the array (Workbook Forge profile;
-Microsoft's DROP page copies TAKE's zero wording). CHOOSECOLS/CHOOSEROWS accept
-scalar whole-number indices only in this slice; array-constant index packs are
-`#VALUE!`. Expected values come from Microsoft examples or independent
-SEQUENCE/array-constant arithmetic.
+Microsoft's DROP page copies TAKE's zero wording). EXPAND `pad_with` that
+evaluates to an Excel error (including `1/0`, `IF(TRUE,1/0)`, `"x"&1/0`) fills
+padded cells with that error value; rows/columns argument errors still fail the
+whole call. CHOOSECOLS/CHOOSEROWS accept scalar whole-number indices only in
+this slice; array-constant index packs are `#VALUE!`. Expected values come from
+Microsoft examples or independent SEQUENCE/array-constant arithmetic.
 
