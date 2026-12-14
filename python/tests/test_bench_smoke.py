@@ -8,7 +8,16 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SMOKE_SUITES = ("xml", "xlsx-read", "xlsx-write", "calc", "journey", "memory", "phases")
+SMOKE_SUITES = (
+    "xml",
+    "xlsx-read",
+    "xlsx-write",
+    "calc",
+    "lookup",
+    "journey",
+    "memory",
+    "phases",
+)
 
 
 def _load():

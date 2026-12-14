@@ -20,6 +20,7 @@ SUITES = (
     "xlsx-read",
     "xlsx-write",
     "calc",
+    "lookup",
     "journey",
     "memory",
     "phases",

@@ -33,6 +33,7 @@ PYTHON_ORDER = [
     "evidence",
     "catalog",
     "volatile",
+    "lookup_index",
     "source_contract",
     "xml_patterns",
     # Twin of rust/src/worksheet_functions.rs: below the evaluator root, with
@@ -91,6 +92,7 @@ PYTHON_EVALUATOR = [
     "expressions",
     "primitives",
     "volatile",
+    "lookup_index",
     "python_engine",
 ]
 PYTHON_FILE_WORK = {
@@ -102,6 +104,7 @@ RUST_ORDER = [
     "evidence",
     "worksheet_functions",
     "volatile",
+    "lookup_index",
     "lib",
     "names",
     "primitives",
@@ -122,6 +125,10 @@ RUST_ORDER = [
 ]
 
 RUST_UPWARD = {
+    # Exact-match indexes import Value / FormulaError from the crate root;
+    # ``lib`` owns the caches during evaluation. Same seam as Python
+    # ``lookup_index`` sitting under ``__init__``.
+    ("lookup_index", "lib"),
     # The evaluator resolves a defined name through a scope that parses the
     # name's formula with the evaluator's own parser.
     ("lib", "names"),

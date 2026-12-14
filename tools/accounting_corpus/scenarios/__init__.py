@@ -12,6 +12,7 @@ from . import (
     fixed_assets,
     forecast,
     general_ledger,
+    lookup_tables,
     partnership,
     state_apportionment,
     trial_balance,
@@ -29,6 +30,7 @@ _BUILDERS = {
     "consolidation": consolidation.build,
     "forecast": forecast.build,
     "cash_flow": cash_flow.build,
+    "lookup_tables": lookup_tables.build,
 }
 
 SCENARIO_NAMES: tuple[str, ...] = tuple(_BUILDERS)

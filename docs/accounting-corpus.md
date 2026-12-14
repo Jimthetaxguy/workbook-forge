@@ -28,6 +28,7 @@ fixtures (and bench smoke workbooks) when Jim records local Excel receipts.
 | `consolidation` | Intercompany eliminations | Combined − elims = consolidated |
 | `forecast` | Growth chain + upside sensitivity | Upside revenue exceeds base when shock \> 0 |
 | `cash_flow` | Op/inv/fin + `NPV` | Ending cash = opening + net CF |
+| `lookup_tables` | Exact `VLOOKUP` / `XLOOKUP` / `MATCH` / `INDEX` / `SUMIF` / `COUNTIFS` | Probe lookups match table amounts; edit moves first-key probes |
 
 ## Size presets
 

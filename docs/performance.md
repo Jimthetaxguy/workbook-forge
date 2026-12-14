@@ -93,13 +93,17 @@ Changing a selector starts a different traversal even within the same revision.
   selected outputs. A value edit copies the changed sheet's cell map and
   affected records. In-flight readers and forks retain their earlier views.
   Formula changes and insertions rebuild the plan. Single-worker passes with
-  a complete scalar baseline can refresh just the affected results.
+  a complete scalar baseline can refresh just the affected results. Within one
+  calculate pass, `lookup_index.LookupCaches` may reuse materialized ranges and
+  exact-match maps for VLOOKUP / XLOOKUP / MATCH and equality SUMIF·COUNTIFS;
+  a new pass (including after an edit) starts with an empty cache.
 - **Rust** shares immutable snapshots and prevalidates a batch of edits to
   existing literal cells before changing any of them. The scalar shortcut
   requires a complete prior report at the immediately preceding revision,
   no input or output bindings, and no volatile formulas. It applies to the
   single-worker session report and eligible browser commands. The provenance
-  report and replay retain their full paths.
+  report and replay retain their full paths. The same pass-level
+  `lookup_index` caches apply on the Rust evaluate path.
 - **Both engines** keep the general calculation path for arrays, diagnostics
   and volatile workbooks. If a scalar result becomes an array, the general
   pass checks materialization limits. A calculation overtaken by an edit

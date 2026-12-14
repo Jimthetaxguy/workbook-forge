@@ -46,16 +46,16 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 6952 | `rust/src/lib.rs` | 9584 | 0.725 |
+| `python/workbook_forge/__init__.py` | 7100 | `rust/src/lib.rs` | 9789 | 0.725 |
 | `python/workbook_forge/worksheet_functions.py` | 1625 | `rust/src/worksheet_functions.rs` | 2305 | 0.705 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2817 | 0.692 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
-| `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1406 | 0.364 |
+| `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1407 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1147 | `rust/src/toolkit.rs` | 4573 | 0.251 |
+| `python/workbook_forge/python_engine.py` | 1170 | `rust/src/toolkit.rs` | 4588 | 0.255 |
 | `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2817 | 0.222 |
 
 ## Largest modules by area
@@ -64,12 +64,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 6952 | `python/workbook_forge/__init__.py` |
+| 7100 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1625 | `python/workbook_forge/worksheet_functions.py` |
 | 1284 | `python/workbook_forge/model.py` |
-| 1147 | `python/workbook_forge/python_engine.py` |
+| 1170 | `python/workbook_forge/python_engine.py` |
 | 890 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
@@ -84,13 +84,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 9584 | `rust/src/lib.rs` |
-| 4573 | `rust/src/toolkit.rs` |
+| 9789 | `rust/src/lib.rs` |
+| 4588 | `rust/src/toolkit.rs` |
 | 2817 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 2305 | `rust/src/worksheet_functions.rs` |
 | 1477 | `rust/src/agent.rs` |
-| 1406 | `rust/src/primitives.rs` |
+| 1407 | `rust/src/primitives.rs` |
 | 1364 | `rust/src/browser_contract.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
