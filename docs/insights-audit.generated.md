@@ -103,7 +103,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 2019 | `web/univer-spike/tests/edit-export.spec.ts` |
+| 2020 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
 | 768 | `web/univer-spike/src/main.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
