@@ -7477,6 +7477,8 @@ fn exact_lookup_equal(
     propagate_value_error(candidate)?;
     propagate_value_error(lookup)?;
     match (candidate, lookup) {
+        // Same as XLOOKUP exact match: blanks equal blanks, never empty text.
+        (Value::Blank, Value::Blank) => Ok(true),
         (Value::Text(candidate), Value::Text(pattern)) => {
             if wildcard_pattern.is_none() {
                 let compiled = if pattern.chars().any(|ch| matches!(ch, '*' | '?' | '~')) {
@@ -9004,6 +9006,49 @@ mod tests {
             evaluate("=INDEX(A1:B2,2,2,1.5)", &c, "S"),
             Err(FormulaError::Value)
         );
+    }
+
+    /// Indexed exact match must mirror linear compare for blank vs "", ±0.0, and
+    /// Unicode case folding (independent expected values, not either engine).
+    #[test]
+    fn lookup_index_parity_blank_signed_zero_and_non_ascii() {
+        let mut c: HashMap<String, Value> = HashMap::new();
+        for i in 1..=80 {
+            c.insert(format!("A{i}"), Value::Text(format!("K-{i}")));
+            c.insert(format!("B{i}"), Value::Number(i as f64 + 0.5));
+        }
+        c.insert("A12".into(), Value::Blank);
+        c.insert("A13".into(), Value::Text(String::new()));
+        c.insert("A25".into(), Value::Text("CAFÉ".into()));
+        c.insert("A40".into(), Value::Number(-0.0));
+        c.insert("Z1".into(), Value::Blank);
+
+        let on = LookupCaches::new(true);
+        let off = LookupCaches::new(false);
+        let cases: &[(&str, Value)] = &[
+            ("=VLOOKUP(\"\",A1:B80,2,FALSE)", Value::Number(13.5)),
+            ("=VLOOKUP(Z1,A1:B80,2,FALSE)", Value::Number(12.5)),
+            ("=MATCH(\"\",A1:A80,0)", Value::Number(13.0)),
+            ("=MATCH(Z1,A1:A80,0)", Value::Number(12.0)),
+            ("=XLOOKUP(\"\",A1:A80,B1:B80)", Value::Number(13.5)),
+            ("=XLOOKUP(Z1,A1:A80,B1:B80)", Value::Number(12.5)),
+            ("=VLOOKUP(0,A1:B80,2,FALSE)", Value::Number(40.5)),
+            ("=MATCH(0,A1:A80,0)", Value::Number(40.0)),
+            ("=XLOOKUP(0,A1:A80,B1:B80)", Value::Number(40.5)),
+            ("=VLOOKUP(\"café\",A1:B80,2,FALSE)", Value::Number(25.5)),
+            ("=MATCH(\"café\",A1:A80,0)", Value::Number(25.0)),
+            ("=XLOOKUP(\"café\",A1:A80,B1:B80)", Value::Number(25.5)),
+        ];
+        for (formula, want) in cases {
+            let got_on = evaluate_result_with_caches(
+                formula, &c, "S", None, "", None, Some(&on),
+            );
+            let got_off = evaluate_result_with_caches(
+                formula, &c, "S", None, "", None, Some(&off),
+            );
+            assert_eq!(got_on, got_off, "{formula}");
+            assert_eq!(got_on, Ok(FormulaResult::Scalar(want.clone())), "{formula}");
+        }
     }
 
     /// The shared cases in `fixtures/formula-cases.jsonl` are the contract.

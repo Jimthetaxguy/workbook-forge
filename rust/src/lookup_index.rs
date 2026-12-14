@@ -7,7 +7,7 @@ use std::sync::Mutex;
 /// Below this length an index costs more than one linear scan.
 pub const MIN_INDEX_LEN: usize = 64;
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum IndexKey {
     Blank,
     Bool(bool),
@@ -16,12 +16,16 @@ pub enum IndexKey {
 }
 
 pub fn index_key(value: &Value) -> Option<IndexKey> {
+    // Keys must mirror linear exact match: Blank ≠ empty Text, text uses the
+    // same Unicode case fold as `compare` (`to_lowercase`), and -0.0 equals 0.0.
     match value {
         Value::Blank => Some(IndexKey::Blank),
-        Value::Text(text) if text.is_empty() => Some(IndexKey::Blank),
-        Value::Text(text) => Some(IndexKey::Text(text.to_ascii_lowercase())),
+        Value::Text(text) => Some(IndexKey::Text(text.to_lowercase())),
         Value::Bool(flag) => Some(IndexKey::Bool(*flag)),
-        Value::Number(number) if number.is_finite() => Some(IndexKey::Number(number.to_bits())),
+        Value::Number(number) if number.is_finite() => {
+            let canonical = if *number == 0.0 { 0.0 } else { *number };
+            Some(IndexKey::Number(canonical.to_bits()))
+        }
         _ => None,
     }
 }
@@ -213,5 +217,47 @@ impl LookupCaches {
         }
         map.insert(origin, hits.clone());
         Some(hits)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn index_key_keeps_blank_and_empty_text_distinct() {
+        assert_eq!(index_key(&Value::Blank), Some(IndexKey::Blank));
+        assert_eq!(
+            index_key(&Value::Text(String::new())),
+            Some(IndexKey::Text(String::new()))
+        );
+        assert_ne!(
+            index_key(&Value::Blank),
+            index_key(&Value::Text(String::new()))
+        );
+    }
+
+    #[test]
+    fn index_key_equates_signed_zeros() {
+        assert_eq!(
+            index_key(&Value::Number(0.0)),
+            index_key(&Value::Number(-0.0))
+        );
+        assert_eq!(
+            index_key(&Value::Number(-0.0)),
+            Some(IndexKey::Number(0.0f64.to_bits()))
+        );
+    }
+
+    #[test]
+    fn index_key_uses_unicode_lowercase_like_compare() {
+        assert_eq!(
+            index_key(&Value::Text("CAFÉ".into())),
+            index_key(&Value::Text("café".into()))
+        );
+        assert_eq!(
+            index_key(&Value::Text("CAFÉ".into())),
+            Some(IndexKey::Text("café".into()))
+        );
     }
 }

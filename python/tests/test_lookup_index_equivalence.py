@@ -124,3 +124,52 @@ def test_wildcard_exact_match_still_scans():
         formula, cells, lookup_caches=off
     )
     assert evaluate(formula, cells, lookup_caches=on) == 10.0
+
+
+def test_blank_and_empty_string_stay_distinct_indexed_and_linear():
+    """Blank (None) and \"\" must not share an index key (linear keeps them apart)."""
+    cells: dict[str, object] = {}
+    for index in range(1, 81):
+        cells[f"A{index}"] = f"K-{index}"
+        cells[f"B{index}"] = float(index) + 0.5
+    cells["A12"] = None
+    cells["A13"] = ""
+    cells["Z1"] = None  # blank lookup value
+    on = LookupCaches(enabled=True)
+    off = LookupCaches(enabled=False)
+    cases = [
+        ('=VLOOKUP("",A1:B80,2,FALSE)', 13.5),
+        ("=VLOOKUP(Z1,A1:B80,2,FALSE)", 12.5),
+        ('=MATCH("",A1:A80,0)', 13),
+        ("=MATCH(Z1,A1:A80,0)", 12),
+        ('=XLOOKUP("",A1:A80,B1:B80)', 13.5),
+        ("=XLOOKUP(Z1,A1:A80,B1:B80)", 12.5),
+    ]
+    for formula, want in cases:
+        got_on = evaluate_result(formula, cells, lookup_caches=on)
+        got_off = evaluate_result(formula, cells, lookup_caches=off)
+        assert got_on == got_off == want, formula
+
+
+def test_signed_zero_and_non_ascii_casefold_indexed_and_linear():
+    """-0.0 equals 0.0; Unicode case fold matches linear exact text compare."""
+    cells: dict[str, object] = {}
+    for index in range(1, 81):
+        cells[f"A{index}"] = f"K-{index}"
+        cells[f"B{index}"] = float(index) + 0.5
+    cells["A25"] = "CAFÉ"
+    cells["A40"] = -0.0
+    on = LookupCaches(enabled=True)
+    off = LookupCaches(enabled=False)
+    cases = [
+        ('=VLOOKUP("café",A1:B80,2,FALSE)', 25.5),
+        ('=MATCH("café",A1:A80,0)', 25),
+        ("=VLOOKUP(0,A1:B80,2,FALSE)", 40.5),
+        ("=MATCH(0,A1:A80,0)", 40),
+        ("=XLOOKUP(0,A1:A80,B1:B80)", 40.5),
+        ('=XLOOKUP("café",A1:A80,B1:B80)', 25.5),
+    ]
+    for formula, want in cases:
+        got_on = evaluate_result(formula, cells, lookup_caches=on)
+        got_off = evaluate_result(formula, cells, lookup_caches=off)
+        assert got_on == got_off == want, formula

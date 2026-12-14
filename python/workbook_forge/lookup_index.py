@@ -17,8 +17,14 @@ MIN_INDEX_LEN = 64
 
 
 def index_key(value: object) -> tuple[Any, ...] | None:
-    """Stable equality key aligned with exact lookup / equality criteria."""
-    if value is None or value == "":
+    """Stable equality key aligned with exact lookup / equality criteria.
+
+    Blank (``None``) and empty text (``""``) stay distinct, matching
+    ``_is_lookup_match`` / ``candidate == lookup_value``. Text uses
+    ``casefold`` like linear exact match. ``-0.0`` and ``0.0`` share a key
+    because Python float equality (and IEEE compare) treats them as equal.
+    """
+    if value is None:
         return ("blank",)
     if isinstance(value, bool):
         return ("b", value)
@@ -28,6 +34,9 @@ def index_key(value: object) -> tuple[Any, ...] | None:
         number = float(value)
         if number != number:  # NaN
             return None
+        # Canonicalize -0.0 so the key matches IEEE / linear equality.
+        if number == 0.0:
+            number = 0.0
         return ("n", number)
     # ErrorValue and unsupported types are not indexed as match keys.
     return None
