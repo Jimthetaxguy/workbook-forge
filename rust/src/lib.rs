@@ -6304,7 +6304,11 @@ fn arity(name: &str, args: &[Expr], min: usize, max: usize) -> Result<(), Formul
 fn range_origin(expr: &Expr, sheet_name: &str) -> Option<(String, String, String)> {
     match expr {
         Expr::Range(sheet, start, end) => {
-            let sheet = if sheet.is_empty() { sheet_name } else { sheet.as_str() };
+            let sheet = if sheet.is_empty() {
+                sheet_name
+            } else {
+                sheet.as_str()
+            };
             let (c1, r1) = decode_ref(start).ok()?;
             let (c2, r2) = decode_ref(end).ok()?;
             Some((
@@ -6789,7 +6793,10 @@ fn equality_candidate_positions(
         let (sheet, start, end) = range.origin.as_ref()?;
         let hits = caches.equality_hits(sheet, start, end, &range.cells)?;
         let positions = hits.get(&key).cloned().unwrap_or_default();
-        if best.as_ref().is_none_or(|current| positions.len() < current.len()) {
+        if best
+            .as_ref()
+            .is_none_or(|current| positions.len() < current.len())
+        {
             best = Some(positions);
         }
     }
@@ -9040,12 +9047,8 @@ mod tests {
             ("=XLOOKUP(\"café\",A1:A80,B1:B80)", Value::Number(25.5)),
         ];
         for (formula, want) in cases {
-            let got_on = evaluate_result_with_caches(
-                formula, &c, "S", None, "", None, Some(&on),
-            );
-            let got_off = evaluate_result_with_caches(
-                formula, &c, "S", None, "", None, Some(&off),
-            );
+            let got_on = evaluate_result_with_caches(formula, &c, "S", None, "", None, Some(&on));
+            let got_off = evaluate_result_with_caches(formula, &c, "S", None, "", None, Some(&off));
             assert_eq!(got_on, got_off, "{formula}");
             assert_eq!(got_on, Ok(FormulaResult::Scalar(want.clone())), "{formula}");
         }
