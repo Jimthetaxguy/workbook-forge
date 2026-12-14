@@ -333,7 +333,7 @@ def test_three_d_references_in_a_workbook_are_typed_as_not_calculated():
         ("=C3PO+1", "unsupported_formula", "unsupported name 'C3PO'"),
         ("=rate_R2", "unsupported_formula", "unsupported name 'rate_R2'"),
         ("=ABC12(100)", "unsupported_formula", "unsupported function ABC12"),
-        ("=DEC2BIN(5)", "unsupported_formula", "unsupported function DEC2BIN"),
+        ("=BESSELJ(5,1)", "unsupported_formula", "unsupported function BESSELJ"),
     ],
 )
 def test_names_and_functions_shaped_like_references_are_not_parse_errors(formula, code, message):

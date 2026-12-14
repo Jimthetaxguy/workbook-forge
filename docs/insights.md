@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 267 implemented / 254 catalog-only of
-521 inventory functions; 3,456 shared fixture cases; 267 semantic specs; every
+**Scope snapshot (from the appendix).** 283 implemented / 238 catalog-only of
+521 inventory functions; 3,513 shared fixture cases; 283 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,7 +124,7 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-254 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
+238 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
 reciprocal trigonometry and rank 7 simple financial leftovers
 (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
 shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
@@ -149,8 +149,8 @@ Information 8, Cube 7, Math and trigonometry 5, Financial 4, …
 | 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | One dual-engine PR + Microsoft-example fixtures + semantic specs. |
 | 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks. `ROW`/`COLUMN`/`ADDRESS` landed in #213; `AREAS` and `OFFSET` shipped 2026-12-13. | `M` | Closed for this slice. Remaining lookup/reference catalog-only names are a later batch. |
 | 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Closed 2026-12-14 for the ledger subset: `TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR` plus `CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING`. Follow-up deepened `TEXT` with `mmm`/`dddd`, mixed `0`/`#` trim and Microsoft `# ?/?` fractions; scientific and AM/PM remain refused. |
-| 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` remain catalog-only; still no spill placement. |
-| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. |
+| 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. Follow-on `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` shipped 2026-12-14; `ARRAYTOTEXT` deferred (General-format rendering). Still no spill placement. |
+| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. Follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
 | 8 | **Compatibility aliases** (37) | Mostly renames of Statistical modern names not yet implemented — **do not** add aliases before the modern function. | — | Track only; implement modern Statistical first when prioritized. |

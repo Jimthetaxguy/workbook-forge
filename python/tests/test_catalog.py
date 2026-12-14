@@ -36,7 +36,7 @@ def test_catalog_presence_is_not_evaluator_support():
     assert function_status("ISERR", "rust") == "conformance-tested"
     assert function_status("ISERROR", "python") == "conformance-tested"
     assert function_status("NA", "rust") == "conformance-tested"
-    assert function_status("WRAPCOLS", "rust") == "catalogued"
+    assert function_status("ARRAYTOTEXT", "rust") == "catalogued"
 
 
 def test_filter_glossary_records_bounded_implementation_and_sources():

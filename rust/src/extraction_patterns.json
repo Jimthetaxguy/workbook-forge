@@ -401,22 +401,22 @@
       "name": "BIN2DEC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BIN2HEX": {
       "name": "BIN2HEX",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BIN2OCT": {
       "name": "BIN2OCT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BINOM.DIST": {
       "name": "BINOM.DIST",
@@ -1010,22 +1010,22 @@
       "name": "DEC2BIN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DEC2HEX": {
       "name": "DEC2HEX",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DEC2OCT": {
       "name": "DEC2OCT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DECIMAL": {
       "name": "DECIMAL",
@@ -1605,22 +1605,22 @@
       "name": "HEX2BIN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HEX2DEC": {
       "name": "HEX2DEC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HEX2OCT": {
       "name": "HEX2OCT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HLOOKUP": {
       "name": "HLOOKUP",
@@ -2515,22 +2515,22 @@
       "name": "OCT2BIN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OCT2DEC": {
       "name": "OCT2DEC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OCT2HEX": {
       "name": "OCT2HEX",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODD": {
       "name": "ODD",
@@ -3131,8 +3131,8 @@
       "name": "SORTBY",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SQRT": {
       "name": "SQRT",
@@ -3509,8 +3509,8 @@
       "name": "TRIMRANGE",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRUE": {
       "name": "TRUE",
@@ -3698,15 +3698,15 @@
       "name": "WRAPCOLS",
       "known": true,
       "category": "Look and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "WRAPROWS": {
       "name": "WRAPROWS",
       "known": true,
       "category": "Look and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "XIRR": {
       "name": "XIRR",

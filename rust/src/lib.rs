@@ -1258,7 +1258,8 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
-                | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" => {
+                | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
+                | "SORTBY" | "TRIMRANGE" => {
                     worksheet_functions::array_shaping_call(name, args, env)
                 }
                 "IF" | "IFERROR" | "IFNA" | "IFS" | "SWITCH" => selection_call(name, args, env),
@@ -3953,6 +3954,10 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
         | "SUMXMY2" | "DELTA" | "GESTEP" => {
             return worksheet_functions::math_engineering_call(name, args, env);
+        }
+        "BIN2DEC" | "BIN2HEX" | "BIN2OCT" | "DEC2BIN" | "DEC2HEX" | "DEC2OCT" | "HEX2BIN"
+        | "HEX2DEC" | "HEX2OCT" | "OCT2BIN" | "OCT2DEC" | "OCT2HEX" => {
+            return worksheet_functions::base_conversion_call(name, args, env);
         }
         "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
         "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
