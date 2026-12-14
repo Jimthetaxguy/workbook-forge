@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **222**
 - Catalog-only: **299**
 - Semantic specs: **222**
-- Shared fixture cases: **3238**
+- Shared fixture cases: **3244**
 - Evidence grades: `{'dual_engine': 222}`
 - Profile classes: `{'unclassified': 222}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7560 | `rust/src/lib.rs` | 9730 | 0.777 |
-| `python/workbook_forge/worksheet_functions.py` | 1004 | `rust/src/worksheet_functions.rs` | 2137 | 0.47 |
+| `python/workbook_forge/worksheet_functions.py` | 1011 | `rust/src/worksheet_functions.rs` | 2138 | 0.473 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2811 | 0.489 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -68,8 +68,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2309 | `python/workbook_forge/workbook.py` |
 | 1374 | `python/workbook_forge/xlsx.py` |
 | 1284 | `python/workbook_forge/model.py` |
+| 1011 | `python/workbook_forge/worksheet_functions.py` |
 | 1009 | `python/workbook_forge/python_engine.py` |
-| 1004 | `python/workbook_forge/worksheet_functions.py` |
 | 890 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
@@ -88,7 +88,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3878 | `rust/src/toolkit.rs` |
 | 2811 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
-| 2137 | `rust/src/worksheet_functions.rs` |
+| 2138 | `rust/src/worksheet_functions.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1316 | `rust/src/browser_contract.rs` |
 | 1311 | `rust/src/agent.rs` |
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (34)
+## Implemented functions with fewer than 5 fixture mentions (33)
 
 | Mentions | Function |
 | ---: | --- |
@@ -182,7 +182,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FVSCHEDULE` |
 | 4 | `ISPMT` |
 | 4 | `NOMINAL` |
-| 4 | `PDURATION` |
 | 4 | `SEARCH` |
 
 ## Documentation mention gaps
