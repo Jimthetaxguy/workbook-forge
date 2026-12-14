@@ -1,7 +1,7 @@
 ---
 author: Claude Code (Opus 5.5)
 created: 2026-10-25
-updated: 2026-12-13
+updated: 2026-12-14
 editor: Codex
 type: spike-report
 status: experiment — not proposed for merge as-is
@@ -21,8 +21,24 @@ prior pass published a complete scalar workbook without selected outputs,
 diagnostics or volatile formulas. Other cases retain full validation or
 calculation as needed. Replay uses the full comparison path so the log can
 return its last complete set of values. The randomized command test compares
-the optimized and full paths. Further work includes measuring this port and
-expanding eligibility to structural changes.
+the optimized and full paths. Structural edits remain outside this optimization.
+
+### Local integration check on 2026-12-14
+
+Codex ran the same release-mode `command_latency` example against
+`48c5ed4` (with the example copied in) and `d900846` on the same host.
+After one warm-up, each workload measured 25 commands. The final values
+matched a fresh calculation for all seven workloads on both builds.
+
+| Median command latency | Before | Integrated |
+| --- | ---: | ---: |
+| 15,023-cell financial model, edit one row | 115.69 ms | 0.02 ms |
+| Same model, change growth rate | 131.37 ms | 33.08 ms |
+| 50,000-cell grid, edit one row | 205.62 ms | 0.02 ms |
+
+These synthetic measurements cover the Rust command path. Browser rendering
+and workbook import are outside the timed interval. The [separate reproduction](../performance-spike-reproduction.md)
+compares older snapshots.
 
 ## Question
 
