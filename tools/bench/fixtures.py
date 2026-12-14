@@ -52,6 +52,7 @@ SUITE_FIXTURES: dict[str, list[str]] = {
     "calc": ["journey-2500-7500"],
     "journey": ["journey-2500-7500"],
     "memory": ["grid-100000"],
+    "phases": ["journey-2500-7500"],
     "smoke": ["grid-smoke", "journey-smoke"],
 }
 

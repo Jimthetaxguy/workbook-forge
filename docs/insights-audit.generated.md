@@ -49,7 +49,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/__init__.py` | 6952 | `rust/src/lib.rs` | 9584 | 0.725 |
 | `python/workbook_forge/worksheet_functions.py` | 1625 | `rust/src/worksheet_functions.rs` | 2305 | 0.705 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
-| `python/workbook_forge/xlsx.py` | 1877 | `rust/src/xlsx/mod.rs` | 2817 | 0.666 |
+| `python/workbook_forge/xlsx.py` | 1947 | `rust/src/xlsx/mod.rs` | 2817 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
@@ -65,8 +65,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 6952 | `python/workbook_forge/__init__.py` |
-| 2309 | `python/workbook_forge/workbook.py` |
-| 1877 | `python/workbook_forge/xlsx.py` |
+| 2329 | `python/workbook_forge/workbook.py` |
+| 1947 | `python/workbook_forge/xlsx.py` |
 | 1625 | `python/workbook_forge/worksheet_functions.py` |
 | 1284 | `python/workbook_forge/model.py` |
 | 1111 | `python/workbook_forge/python_engine.py` |
@@ -135,7 +135,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 489 | `tools/jev_critic.py` |
 | 425 | `tools/insights_audit.py` |
 | 424 | `tools/capability_matrix.py` |
-| 326 | `tools/bench/fixtures.py` |
+| 327 | `tools/bench/fixtures.py` |
 | 316 | `tools/bench/suites/xlsx_write.py` |
 | 307 | `tools/accounting_corpus/evaluate.py` |
 | 299 | `tools/excel_desktop/compare.py` |

@@ -30,6 +30,14 @@ from xml.sax.saxutils import quoteattr
 from . import ArrayValue, ErrorValue, analyze_formula, evaluate_result
 from .catalog import _catalog_file, closest_function, function_status
 from .expressions import a1_hint
+from .profiling import (
+    EXPORT_SERIALIZE,
+    EXPORT_ZIP_WRITE,
+    IMPORT_SHARED_STRINGS,
+    IMPORT_XML_PARSE,
+    IMPORT_ZIP_OPEN,
+    phase,
+)
 from .suggest import unknown_name_hint
 from .xml_patterns import (
     MAX_XML_PART_BYTES,
@@ -906,8 +914,9 @@ class Workbook:
         archive: zipfile.ZipFile | None = None
         transferred = False
         try:
-            source_stream, source_fingerprint, entry_count = _open_xlsx_bytes(source)
-            archive, parts = _zip_parts(source_stream, entry_count)
+            with phase(IMPORT_ZIP_OPEN):
+                source_stream, source_fingerprint, entry_count = _open_xlsx_bytes(source)
+                archive, parts = _zip_parts(source_stream, entry_count)
             workbook_part, content_types = _require_transitional_workbook(parts)
             workbook = cls(
                 source,
@@ -1497,6 +1506,20 @@ class Workbook:
         return cell
 
     def _load(self) -> None:
+        with phase(IMPORT_XML_PARSE):
+            self._load_workbook_structure()
+        with phase(IMPORT_SHARED_STRINGS):
+            self._load_shared_strings()
+        with phase(IMPORT_XML_PARSE):
+            if self._holds_rich_arrays():
+                for name, cells in self._cells.items():
+                    for address, element in cells.items():
+                        if "vm" in element.attrib:
+                            raise UnsupportedWorkbook(
+                                in_cell_array_message(name, address), code="in_cell_array"
+                            )
+
+    def _load_workbook_structure(self) -> None:
         wb_root = _safe_xml(self._parts[self._workbook_part], self._workbook_part)
         if wb_root.tag != _q("workbook"):
             raise UnsupportedWorkbook(
@@ -1589,6 +1612,8 @@ class Workbook:
             )
         if not self._sheet_parts:
             raise WorkbookError("workbook has no worksheets")
+
+    def _load_shared_strings(self) -> None:
         shared_string_parts = [
             part
             for part in self._parts
@@ -1603,13 +1628,6 @@ class Workbook:
             if root.tag != _q("sst"):
                 raise UnsupportedWorkbook("shared-string part has an unsupported XML root")
             self._shared_strings = [self._inline_text(item) for item in root.findall(_q("si"))]
-        if self._holds_rich_arrays():
-            for name, cells in self._cells.items():
-                for address, element in cells.items():
-                    if "vm" in element.attrib:
-                        raise UnsupportedWorkbook(
-                            in_cell_array_message(name, address), code="in_cell_array"
-                        )
 
     def _holds_rich_arrays(self) -> bool:
         """True when the package stores rich arrays: a rich array part, or a rich
@@ -2276,34 +2294,36 @@ class Workbook:
         if target.exists():
             raise FileExistsError(OUTPUT_EXISTS_MESSAGE)
         target.parent.mkdir(parents=True, exist_ok=True)
-        changed: dict[str, bytes] = dict(self._changed_misc)
-        changed.update(
-            {
-                part: _serialize_xml(root, self._parts[part], part)
-                for part, root in self._changed_sheets.items()
-            }
-        )
-        if self._changed_workbook is not None:
-            changed[self._workbook_part] = _serialize_xml(
-                self._changed_workbook,
-                self._parts[self._workbook_part],
-                self._workbook_part,
+        with phase(EXPORT_SERIALIZE):
+            changed: dict[str, bytes] = dict(self._changed_misc)
+            changed.update(
+                {
+                    part: _serialize_xml(root, self._parts[part], part)
+                    for part, root in self._changed_sheets.items()
+                }
             )
+            if self._changed_workbook is not None:
+                changed[self._workbook_part] = _serialize_xml(
+                    self._changed_workbook,
+                    self._parts[self._workbook_part],
+                    self._workbook_part,
+                )
         fd, temp_name = tempfile.mkstemp(
             prefix=".workbook_forge-", suffix=".xlsx", dir=target.parent
         )
         os.close(fd)
         temp = Path(temp_name)
         try:
-            with zipfile.ZipFile(temp, "w") as destination:
-                destination.comment = self._archive.comment
-                for info in self._archive.infolist():
-                    if info.filename in self._removed_parts:
-                        continue
-                    destination.writestr(
-                        info, changed.get(info.filename, self._parts[info.filename])
-                    )
-            link_new(temp, target)
+            with phase(EXPORT_ZIP_WRITE):
+                with zipfile.ZipFile(temp, "w") as destination:
+                    destination.comment = self._archive.comment
+                    for info in self._archive.infolist():
+                        if info.filename in self._removed_parts:
+                            continue
+                        destination.writestr(
+                            info, changed.get(info.filename, self._parts[info.filename])
+                        )
+                link_new(temp, target)
         finally:
             temp.unlink(missing_ok=True)
         return target

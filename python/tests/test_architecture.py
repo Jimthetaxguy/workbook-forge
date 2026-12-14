@@ -43,6 +43,8 @@ PYTHON_ORDER = [
     "expressions",
     "primitives",
     "python_engine",
+    # Opt-in bench phase timers; leaf module, default-off (see docs/benchmarking.md).
+    "profiling",
     "workbook",
     "xlsx_features",
     "toolkit",

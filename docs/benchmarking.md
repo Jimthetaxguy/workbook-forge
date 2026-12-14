@@ -1,10 +1,11 @@
 ---
 author: Cursor Agent
 created: 2026-12-14
+updated: 2026-12-14
 type: engineering-guide
 status: active
 scope: Permanent development-only XLSX/XML/calc benchmark suite under tools/bench
-summary: How to generate fixtures, run suites, compare runs, and read HTML/JSON results without committing large files or runtime comparison deps.
+summary: How to generate fixtures, run suites, compare runs with MAD noise handling, and read HTML/JSON phase breakdowns without committing large files or runtime comparison deps.
 ---
 # Benchmarking Workbook Forge
 
@@ -42,12 +43,14 @@ cargo build --release --manifest-path tools/bench/rust_writer/Cargo.toml
 
 ```sh
 python -m tools.bench generate --suite <name>
-python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|journey|memory
+python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|journey|memory|phases
 python -m tools.bench compare --baseline X --candidate Y
 python -m tools.bench report --format html --input path/to/results.json
 ```
 
 `--suite smoke` (or `--smoke`) uses tiny fixtures for a fast local check.
+`--memory-profile` on `run` records peak RSS and tracemalloc peaks per phase
+(for the `phases` suite).
 
 Fixtures and run outputs land under `.verification/bench/` (gitignored). Large
 XLSX files are generated on demand and must not be committed.
@@ -62,7 +65,29 @@ XLSX files are generated on demand and must not be committed.
 | `calc` | Initial calculate and single-edit recalc on the journey workbook (Python and Rust) |
 | `journey` | Import → initial calc → edit+recalc → export → reimport (Python and Rust). After timing, openpyxl checks every exported formula and cached value against **fixture arithmetic** (not either engine) |
 | `memory` | Peak process RSS for 100K import+edit+export vs openpyxl |
+| `phases` | Opt-in Forge Python phase timings (import zip/XML/SST/styles/cells/formulas, calc, export serialize/zip/digest) with optional per-phase memory |
 | `all` | Every suite above |
+
+## Phase instrumentation
+
+`workbook_forge.profiling` is **off by default**. When off, `phase()` returns a
+shared null context after one module-level flag check; import cell loops take
+the unprofiled path with **no per-cell probe**. When `tools.bench` runs the
+`phases` suite it enables `record()` (and optionally tracemalloc via
+`--memory-profile`).
+
+Stable phase names (also listed in `results.json` under `phase_schema`):
+
+| Area | Phases |
+| --- | --- |
+| Import | `import.zip_open`, `import.xml_parse`, `import.shared_strings`, `import.styles`, `import.cells`, `import.formulas` |
+| Calc | `calc` |
+| Export / patch | `export.serialize`, `export.zip_write`, `export.digest` |
+
+Memory fields when profiling is on: `peak_rss_bytes`, `tracemalloc_peak_bytes`
+per phase. JSON schema id remains `workbook-forge.bench.v1` (additive
+`phase_schema` / phase detail; workbook `schema_version` / `model_version`
+unchanged).
 
 ## Methodology
 
@@ -86,18 +111,29 @@ Compare two `results.json` files with:
 ```sh
 python -m tools.bench compare \
   --baseline .verification/bench/runs/A/results.json \
-  --candidate .verification/bench/runs/B/results.json
+  --candidate .verification/bench/runs/B/results.json \
+  --threshold 0.10 \
+  --mad-factor 3.0
 ```
 
-A measurement is flagged as a regression when the candidate median is more than
-**10%** slower than baseline (`--threshold` overrides). Exit status is `2` when
-any regression is present.
+A measurement is flagged as a regression when **both**:
+
+1. the candidate median is more than **`--threshold`** (default 10%) slower
+   than baseline, and
+2. the absolute delta exceeds **`--mad-factor`** × (MAD_baseline + MAD_candidate),
+   using the run’s `elapsed_ms` samples (falls back to the single median when
+   only one sample exists).
+
+Breaches that fail the MAD noise floor are reported under `noisy` and do **not**
+fail the compare exit status. Exit status is `2` when any true regression is
+present.
 
 ## Reading results
 
 - `results.json` — machine-readable payload (`schema: workbook-forge.bench.v1`)
 - `results.csv` — flat suite/name/median/spread table
-- `report.html` — single self-contained HTML page (also written by `run`)
+- `report.html` — single self-contained HTML page with a **phase breakdown**
+  section (also written by `run`)
 
 For memory rows, the numeric “median” field is **MiB** of peak RSS (`unit: MiB`).
 
@@ -107,6 +143,7 @@ For memory rows, the numeric “median” field is **MiB** of peak RSS (`unit: M
 python -m pytest -q python/tests/test_bench_smoke.py
 ```
 
-That test generates tiny fixtures, runs a smoke suite pass, and checks compare
-and HTML report helpers. It skips comparison-library assertions when those
-packages are not installed.
+That test generates tiny fixtures, runs a smoke suite pass (including `phases`),
+checks compare (threshold + MAD noise), HTML phase breakdown, and measures that
+disabled `phase()` stays near zero-cost. It skips comparison-library assertions
+when those packages are not installed.
