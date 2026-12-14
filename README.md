@@ -79,6 +79,7 @@ from a source checkout. The package name in either language is `workbook_forge`.
 | Inspect XML records and formula sources | [Extraction patterns](docs/extraction-patterns.md) | Match worksheet locations and namespace paths. |
 | Build a calculation without cells | [Native primitives](docs/primitives.md) | Bind inputs by name. |
 | Translate formulas into executable source | [Source compiler profile 6](docs/source-graph-v6.md) | Check the [compiler coverage map](catalog/compiler-coverage.v1.json) for your functions. |
+| Compare XLSX/XML/calc performance (dev-only) | [Benchmarking](docs/benchmarking.md) | Fixtures are generated on demand; comparison libraries stay out of runtime deps. |
 | Explore a workbook in the browser | [Formula Lab](web/README.md) | The browser runs Rust/WASM in a worker. The in-memory command log lasts for the session. |
 
 The [compiler pipeline](docs/specs/compiler-pipeline.md) and
@@ -675,7 +676,8 @@ The first measures session edits and calculation. The second measures the
 Rust command path after a warm-up and compares final values with a fresh
 calculation. Browser rendering and opening the file occur outside that timed
 path. The [source compiler benchmarks](docs/compiler-benchmarks.md) measure
-a different workflow.
+a different workflow. For library-to-library XLSX/XML timing, use
+[tools/bench](docs/benchmarking.md).
 
 ### Dependencies and packaging
 

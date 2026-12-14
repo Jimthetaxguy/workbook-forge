@@ -1,0 +1,16 @@
+[package]
+name = "rust_writer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Optional rust_xlsxwriter helper for tools.bench (dev-only)"
+
+[[bin]]
+name = "rust_writer"
+path = "src/main.rs"
+
+[dependencies]
+# MIT OR Apache-2.0 — permissive; not linked into workbook_forge runtime.
+rust_xlsxwriter = "0.90.2"
+serde_json = "1.0"
