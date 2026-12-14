@@ -155,14 +155,15 @@ Database 12, Logical 8, Cube 7, …
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths
+### P1-B1 — Evaluator monoliths ~~(text/lookup extract landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: `python/workbook_forge/__init__.py` **7,791** lines; `rust/src/lib.rs` **9,822** lines. Rust batch math lives in `rust/src/worksheet_functions.rs` (**1,475**); Python has no twin module (paired audit lists `worksheet_functions.py` missing). |
-| **Impact** | Review cost, merge conflicts, and asymmetric refactors (Rust splits, Python does not). |
-| **Effort** | `L` as a program; first move `S`–`M`. |
-| **PR slice** | Extract Python text + lookup helpers to `python/workbook_forge/worksheet_functions.py` mirroring Rust; no behavior change; keep public imports stable. |
+| **Status** | First extract on `main` path: Python text, lookup/reference and type-info helpers live in `python/workbook_forge/worksheet_functions.py`; Rust `eval_call` delegates clock, trunc/parity and type-info arms to `rust/src/worksheet_functions.rs`. Paired audit lists both modules. Remaining debt: Python scalar math / aggregates / cash-flow still in `__init__.py`; Rust `lib.rs` still holds the large positional text/date/lookup tail. |
+| **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
+| **Impact** | Review cost and merge conflicts drop for text/lookup edits; further family extracts still needed. |
+| **Effort** | Remaining program `M`–`L`. |
+| **PR slice** | Next: move Python aggregates + cash-flow into `worksheet_functions.py`, or peel another Rust `eval_call` family; keep trig additions out of overlapping hunks when a reciprocal-trig PR is open. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -248,7 +249,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. **P0-6 / P0-7** financial precedence and scalar/`INDEX` criteria / scalar-array lookups.
 4. **ROW/COLUMN/ADDRESS** batch (separate worker / follow-up).
-5. **Python `worksheet_functions` extract** (behavior-neutral).
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info landed; continue with aggregates/cash-flow and more Rust `eval_call` peels.
 6. **Array shaping** only after observation capacity and spec 14 decisions.
 
 ---

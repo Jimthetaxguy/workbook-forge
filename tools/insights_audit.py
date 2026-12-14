@@ -36,6 +36,10 @@ SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {}
 # Independent twins that should stay in step; line counts detect silent drift.
 PAIRED_MODULES: tuple[tuple[str, str], ...] = (
     ("python/workbook_forge/__init__.py", "rust/src/lib.rs"),
+    (
+        "python/workbook_forge/worksheet_functions.py",
+        "rust/src/worksheet_functions.rs",
+    ),
     ("python/workbook_forge/model.py", "rust/src/model.rs"),
     ("python/workbook_forge/xlsx.py", "rust/src/xlsx/mod.rs"),
     ("python/workbook_forge/session.py", "rust/src/session.rs"),
