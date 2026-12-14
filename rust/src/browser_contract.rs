@@ -126,6 +126,16 @@ fn apply(
 /// imported workbooks and for authored (blank) toolkit sessions so both
 /// browser workbook kinds share one apply + calculate + delta path.
 pub trait CommandTarget {
+    /// Native calculation session for deriving a patch against the command
+    /// session's own trusted baseline. Other targets use a full comparison.
+    fn scalar_update(
+        &self,
+        _revision: u64,
+        _baseline_len: usize,
+        _context: &CalcContext,
+    ) -> Option<CalculationReport> {
+        None
+    }
     /// The current revision, without cloning the model.
     fn revision(&self) -> u64;
     /// Canonical `Sheet!A1` key, or `None` when the target is unresolvable.
@@ -151,6 +161,14 @@ pub trait CommandTarget {
 }
 
 impl CommandTarget for ImportedWorkbook {
+    fn scalar_update(
+        &self,
+        revision: u64,
+        baseline_len: usize,
+        context: &CalcContext,
+    ) -> Option<CalculationReport> {
+        Session::scalar_update(self.calculation_session(), revision, baseline_len, context)
+    }
     fn revision(&self) -> u64 {
         ImportedWorkbook::revision(self)
     }
@@ -179,6 +197,14 @@ impl CommandTarget for ImportedWorkbook {
 }
 
 impl CommandTarget for Session {
+    fn scalar_update(
+        &self,
+        revision: u64,
+        baseline_len: usize,
+        context: &CalcContext,
+    ) -> Option<CalculationReport> {
+        Session::scalar_update(self, revision, baseline_len, context)
+    }
     fn revision(&self) -> u64 {
         Session::revision(self)
     }
@@ -915,6 +941,18 @@ pub fn apply_calculate_diff<W: CommandTarget + ?Sized>(
     expected: u64,
     context: &CalcContext,
 ) -> Result<Applied, (ContractError, BTreeMap<String, CalculatedValue>)> {
+    apply_diff(workbook, baseline, edits, expected, context, false)
+}
+
+#[allow(clippy::result_large_err)]
+fn apply_diff<W: CommandTarget + ?Sized>(
+    workbook: &W,
+    mut baseline: BTreeMap<String, CalculatedValue>,
+    edits: Vec<Edit>,
+    expected: u64,
+    context: &CalcContext,
+    trusted: bool,
+) -> Result<Applied, (ContractError, BTreeMap<String, CalculatedValue>)> {
     // Edited cells, for input-only changes (formula text with the same value).
     let targets = resolve_targets(workbook, &edits);
     let before = workbook.read_cells(&targets);
@@ -923,7 +961,11 @@ pub fn apply_calculate_diff<W: CommandTarget + ?Sized>(
         Err(error) => return Err((error, baseline)),
     };
     let started = clock::mono_ms();
-    let report = workbook.calculate_report_with(context);
+    let update = trusted
+        .then(|| workbook.scalar_update(revision, baseline.len(), context))
+        .flatten();
+    let incremental = update.is_some();
+    let mut report = update.unwrap_or_else(|| workbook.calculate_report_with(context));
     let calc_ms = (clock::mono_ms() - started).max(0.0);
     let mut keys: BTreeSet<String> = report
         .values
@@ -931,12 +973,14 @@ pub fn apply_calculate_diff<W: CommandTarget + ?Sized>(
         .filter(|(key, value)| baseline.get(*key) != Some(*value))
         .map(|(key, _)| key.clone())
         .collect();
-    keys.extend(
-        baseline
-            .keys()
-            .filter(|key| !report.values.contains_key(*key))
-            .cloned(),
-    );
+    if !incremental {
+        keys.extend(
+            baseline
+                .keys()
+                .filter(|key| !report.values.contains_key(*key))
+                .cloned(),
+        );
+    }
     let after = workbook.read_cells(&targets);
     for ((key, old), new) in targets.iter().zip(&before).zip(&after) {
         if input_of(old) != input_of(new) {
@@ -983,6 +1027,10 @@ pub fn apply_calculate_diff<W: CommandTarget + ?Sized>(
             }
         })
         .collect();
+    if incremental {
+        baseline.extend(report.values);
+        report.values = baseline;
+    }
     Ok(Applied {
         revision,
         report,
@@ -1157,7 +1205,7 @@ fn execute<W: CommandTarget + ?Sized>(
             return log_rejection(inner, envelope, command, base, current, requested, error);
         }
     };
-    let applied = match apply_calculate_diff(workbook, baseline, edits, expected, &context) {
+    let applied = match apply_diff(workbook, baseline, edits, expected, &context, true) {
         Ok(applied) => applied,
         Err((error, baseline)) => {
             inner.baseline = Some((current, baseline));
