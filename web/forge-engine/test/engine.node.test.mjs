@@ -679,3 +679,16 @@ test('cell versions: snapshot cellRevision, cells-mode preconditions, stale_cell
   assert.equal(edit('v-4', '0', 'H2', 1).error.code, 'revision_conflict');
   assert.equal(call(engine, 'snapshot').value.sheets[0].cells.A1.value, 20);
 });
+
+test('describeJson and snapshotPageJson bound agent context', () => {
+  const wb = openXlsx(new Uint8Array(fixture));
+  const described = JSON.parse(wb.describeJson());
+  assert.equal(described.revision, '0');
+  assert.equal(described.sheets[0].populated_cells, 6);
+  assert.equal(described.sheets[0].cells, undefined);
+  const page = JSON.parse(wb.snapshotPageJson(0, 2));
+  assert.equal(page.paging.total_cells, 6);
+  assert.equal(page.paging.truncated, true);
+  assert.equal(Object.keys(page.sheets[0].cells).length, 2);
+  wb.free();
+});

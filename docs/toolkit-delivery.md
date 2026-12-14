@@ -427,8 +427,9 @@ unavailable Rust bridge raises `NativeUnavailableError`.
   Its file profile is UTF-8 transitional XLSX, excluding ZIP64, multivolume
   archives and directory entries. Both adapters preserve unsupported content
   within their accepted package profiles; their reports expose narrower limits.
-- Toolkit limits include 100,000 populated cells, bounded dependency expansion,
-  100,000 cumulative materialized result elements and at most eight workers.
+- Toolkit limits include 1,000,000 populated cells, 100,000 single-cell dependency
+  edges (compact multi-cell ranges do not count as edges), 100,000 cumulative
+  materialized result elements and at most eight workers.
   Existing formula and OOXML package limits remain active. Serial calculation
   is the default; parallel execution is an explicit option.
 

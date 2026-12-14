@@ -6,7 +6,9 @@
 //! failures keep a machine-readable `code` instead of a flattened string.
 
 use crate::event_log::{Baseline, EventLog, HistoryKind, HistoryPlan, clock};
-use crate::toolkit::{CalculatedValue, CalculationReport, CellValue, Edit, Session};
+use crate::toolkit::{
+    CalculatedValue, CalculationReport, Cell, CellValue, Edit, Session, WorkbookModel,
+};
 use crate::volatile::CalcContext;
 use crate::xlsx::ImportedWorkbook;
 use serde::{Deserialize, Serialize};
@@ -967,19 +969,54 @@ fn apply_diff<W: CommandTarget + ?Sized>(
     let incremental = update.is_some();
     let mut report = update.unwrap_or_else(|| workbook.calculate_report_with(context));
     let calc_ms = (clock::mono_ms() - started).max(0.0);
-    let mut keys: BTreeSet<String> = report
-        .values
-        .iter()
-        .filter(|(key, value)| baseline.get(*key) != Some(*value))
-        .map(|(key, _)| key.clone())
-        .collect();
+    let mut keys: BTreeSet<String> = BTreeSet::new();
+    for (key, value) in &report.values {
+        match baseline.get(key) {
+            Some(old) if old == value => {}
+            Some(_) => {
+                keys.insert(key.clone());
+            }
+            None => {
+                // Newly published formulas are real changes. Literals that only
+                // joined the unbound closure (or a scalar patch of an unchanged
+                // edit target) are not — input-only edits are added below via
+                // input_of when before != after.
+                let formula = workbook
+                    .read_cells(std::slice::from_ref(key))
+                    .into_iter()
+                    .next()
+                    .flatten()
+                    .is_some_and(|cell| cell.formula.is_some());
+                if formula {
+                    keys.insert(key.clone());
+                }
+            }
+        }
+    }
     if !incremental {
-        keys.extend(
-            baseline
-                .keys()
-                .filter(|key| !report.values.contains_key(*key))
-                .cloned(),
-        );
+        // Keys that left the report: edited targets, deleted cells, or formulas
+        // that failed to publish. Literals that only left an unbound closure
+        // (no longer a single-cell precedent) are not user-visible changes.
+        for key in baseline.keys() {
+            if report.values.contains_key(key) || keys.contains(key) {
+                continue;
+            }
+            // Edited targets with a real input change are added via input_of.
+            // Here: deleted cells or formulas that failed to publish.
+            match workbook
+                .read_cells(std::slice::from_ref(key))
+                .into_iter()
+                .next()
+            {
+                Some(None) => {
+                    keys.insert(key.clone());
+                }
+                Some(Some(cell)) if cell.formula.is_some() => {
+                    keys.insert(key.clone());
+                }
+                _ => {}
+            }
+        }
     }
     let after = workbook.read_cells(&targets);
     for ((key, old), new) in targets.iter().zip(&before).zip(&after) {
@@ -1343,6 +1380,118 @@ fn check_preconditions<W: CommandTarget + ?Sized>(
     } else {
         revision
     })
+}
+
+/// Compact sheet inventory for agent/host context (no cell dump).
+pub fn describe_model_json(model: &WorkbookModel, revision: u64) -> Json {
+    let sheets: Vec<Json> = model
+        .sheets
+        .iter()
+        .map(|sheet| {
+            let formulas = sheet
+                .cells
+                .values()
+                .filter(|cell| cell.formula.is_some())
+                .count();
+            json!({
+                "id": sheet.id,
+                "name": sheet.name,
+                "populated_cells": sheet.cells.len(),
+                "formulas": formulas,
+            })
+        })
+        .collect();
+    let cell_count: usize = model.sheets.iter().map(|sheet| sheet.cells.len()).sum();
+    let formula_count: usize = model
+        .sheets
+        .iter()
+        .flat_map(|sheet| sheet.cells.values())
+        .filter(|cell| cell.formula.is_some())
+        .count();
+    json!({
+        "revision": revision.to_string(),
+        "sheets": sheets,
+        "cell_count": cell_count,
+        "formula_count": formula_count,
+        "inputs": model.inputs.keys().cloned().collect::<Vec<_>>(),
+        "outputs": model.outputs.keys().cloned().collect::<Vec<_>>(),
+        "limits": {
+            "max_workbook_cells": crate::toolkit::MAX_WORKBOOK_CELLS,
+            "snapshot_page_max": SNAPSHOT_PAGE_MAX,
+            "note": "snapshotJson dumps every cell; use describeJson or snapshotPageJson for agent-sized context"
+        },
+    })
+}
+
+/// Default / maximum page size for [`snapshot_page_json`].
+pub const SNAPSHOT_PAGE_DEFAULT: usize = 40;
+pub const SNAPSHOT_PAGE_MAX: usize = 100;
+
+/// One page of cells from a toolkit snapshot, in sheet order then address order.
+pub fn snapshot_page_json(
+    model: &WorkbookModel,
+    revision: u64,
+    offset: usize,
+    limit: usize,
+) -> Result<Json, ContractError> {
+    if limit == 0 || limit > SNAPSHOT_PAGE_MAX {
+        return Err(ContractError::new(
+            "invalid_request",
+            format!("limit must be between 1 and {SNAPSHOT_PAGE_MAX}"),
+        ));
+    }
+    let mut ordered: Vec<(&str, &str, &Cell)> = Vec::new();
+    for sheet in &model.sheets {
+        for (address, cell) in &sheet.cells {
+            ordered.push((sheet.name.as_str(), address.as_str(), cell));
+        }
+    }
+    let total = ordered.len();
+    if offset > total {
+        return Err(ContractError::new(
+            "invalid_request",
+            "offset is past the end of the snapshot",
+        ));
+    }
+    let end = (offset + limit).min(total);
+    let page = &ordered[offset..end];
+    let truncated = end < total;
+    let mut sheets_json: Vec<Json> = Vec::new();
+    let mut current_name: Option<String> = None;
+    let mut current_cells = serde_json::Map::new();
+    for (sheet_name, address, cell) in page {
+        let sheet_name = (*sheet_name).to_string();
+        if current_name.as_deref() != Some(sheet_name.as_str()) {
+            if let Some(name) = current_name.take() {
+                sheets_json.push(json!({
+                    "name": name,
+                    "cells": Json::Object(std::mem::take(&mut current_cells)),
+                }));
+            }
+            current_name = Some(sheet_name);
+        }
+        current_cells.insert(
+            (*address).to_string(),
+            serde_json::to_value(cell).unwrap_or(Json::Null),
+        );
+    }
+    if let Some(name) = current_name {
+        sheets_json.push(json!({
+            "name": name,
+            "cells": Json::Object(current_cells),
+        }));
+    }
+    Ok(json!({
+        "revision": revision.to_string(),
+        "sheets": sheets_json,
+        "paging": {
+            "offset": offset,
+            "limit": limit,
+            "total_cells": total,
+            "next_offset": if truncated { Json::from(end) } else { Json::Null },
+            "truncated": truncated,
+        },
+    }))
 }
 
 fn remember(inner: &mut SessionInner, command_id: &str, scope: Option<String>, response: &Json) {

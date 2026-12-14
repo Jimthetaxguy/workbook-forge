@@ -51,6 +51,20 @@ fn fail(message: impl Into<String>) -> ! {
     std::process::exit(1);
 }
 
+/// Peak resident set for this process (MiB). Linux: `/proc/self/status` VmHWM.
+/// Other hosts return null; the Python scale suite then isolates measurement.
+fn peak_rss_mib() -> Option<f64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    for line in status.lines() {
+        let Some(rest) = line.strip_prefix("VmHWM:") else {
+            continue;
+        };
+        let kib: f64 = rest.split_whitespace().next()?.parse().ok()?;
+        return Some((kib / 1024.0 * 10.0).round() / 10.0);
+    }
+    None
+}
+
 fn main() {
     let mut args = env::args().skip(1);
     let command = match args.next() {
@@ -72,7 +86,10 @@ fn main() {
                 .iter()
                 .map(|sheet| sheet.cells.len())
                 .sum::<usize>();
-            println!("{}", json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms}));
+            println!(
+                "{}",
+                json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms})
+            );
         }
         "export-grid" => {
             let cells = args
@@ -86,7 +103,10 @@ fn main() {
             let start = Instant::now();
             export_xlsx(&model, &out).unwrap_or_else(|error| fail(error.to_string()));
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
-            println!("{}", json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":out}));
+            println!(
+                "{}",
+                json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":out})
+            );
         }
         "calc" => {
             let path = args
@@ -98,7 +118,10 @@ fn main() {
             let first = imported.calculate(1);
             let initial_calc_ms = start.elapsed().as_secs_f64() * 1000.0;
             imported
-                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))], None)
+                .apply(
+                    vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))],
+                    None,
+                )
                 .unwrap_or_else(|error| fail(error.to_string()));
             let start = Instant::now();
             let second = imported.calculate(1);
@@ -111,6 +134,56 @@ fn main() {
                         "initial_calc_ms": initial_calc_ms,
                         "edit_recalc_ms": edit_recalc_ms
                     }
+                })
+            );
+        }
+        // Import → calculate → export without the journey Inputs!A1 edit (accounting corpus).
+        // Returns calculated values so the Python scale suite can check the
+        // accounting-corpus sidecar (independent arithmetic), never this engine.
+        // Peak RSS is this process's own high-water (not the parent's children).
+        "scale" => {
+            let path = args
+                .next()
+                .unwrap_or_else(|| fail("usage: bench_xlsx scale PATH OUT"));
+            let out = args
+                .next()
+                .unwrap_or_else(|| fail("usage: bench_xlsx scale PATH OUT"));
+            let mut timings = serde_json::Map::new();
+
+            let start = Instant::now();
+            let imported = xlsx::import_xlsx(&path, BTreeMap::new(), BTreeMap::new())
+                .unwrap_or_else(|error| fail(error.to_string()));
+            timings.insert(
+                "import_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+
+            let start = Instant::now();
+            let report = imported.calculate(1);
+            timings.insert(
+                "calc_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+
+            let start = Instant::now();
+            imported
+                .export(&out)
+                .unwrap_or_else(|error| fail(error.to_string()));
+            timings.insert(
+                "export_ms".into(),
+                json!(start.elapsed().as_secs_f64() * 1000.0),
+            );
+            let total: f64 = timings.values().filter_map(Value::as_f64).sum();
+            timings.insert("total_ms".into(), json!(total));
+            let values = report.values.len();
+            println!(
+                "{}",
+                json!({
+                    "ok": report.diagnostics.is_empty(),
+                    "timings": timings,
+                    "calc_values": values,
+                    "values": report.values,
+                    "peak_rss_mib": peak_rss_mib(),
                 })
             );
         }
@@ -140,7 +213,10 @@ fn main() {
 
             let start = Instant::now();
             imported
-                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))], None)
+                .apply(
+                    vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))],
+                    None,
+                )
                 .unwrap_or_else(|error| fail(error.to_string()));
             let report = imported.calculate(1);
             timings.insert(

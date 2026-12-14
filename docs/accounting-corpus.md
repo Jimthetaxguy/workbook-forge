@@ -28,6 +28,7 @@ fixtures (and bench smoke workbooks) when Jim records local Excel receipts.
 | `consolidation` | Intercompany eliminations | Combined − elims = consolidated |
 | `forecast` | Growth chain + upside sensitivity | Upside revenue exceeds base when shock \> 0 |
 | `cash_flow` | Op/inv/fin + `NPV` | Ending cash = opening + net CF |
+| `lookup_tables` | Exact `VLOOKUP` / `XLOOKUP` / `MATCH` / `INDEX` / `SUMIF` / `COUNTIFS` | Probe lookups match table amounts; edit moves first-key probes |
 
 ## Size presets
 
@@ -36,7 +37,10 @@ fixtures (and bench smoke workbooks) when Jim records local Excel receipts.
 | `1k` | 1,000 | Default for tests |
 | `10k` | 10,000 | Local stress |
 | `50k` | 50,000 | Large local runs |
-| `100k` | 100,000 | Engines' `MAX_WORKBOOK_CELLS` production cap |
+| `100k` | 100,000 | Large local runs |
+| `250k` | 250,000 | Scale suite |
+| `500k` | 500,000 | Scale suite |
+| `1m` | 1,000,000 | Engines' `MAX_WORKBOOK_CELLS` production cap |
 
 Generated artifacts default to `fixtures/accounting_corpus/` (gitignored). Do not
 commit large generated files.
@@ -107,7 +111,6 @@ the fixtures use today.
 
 | Function | Wanted for | Workaround in corpus |
 | --- | --- | --- |
-| `TEXT` | Currency/date labels | Authored text labels; numeric cells stay numeric |
 | `INDIRECT` | Dynamic consolidation refs | Fixed sheet-qualified ranges |
 | `TRANSPOSE` | Allocation matrices | Explicit transposed layout |
 | `MMULT` | Multi-factor matrices | Column arithmetic + `AVERAGE` / `SUMPRODUCT` |

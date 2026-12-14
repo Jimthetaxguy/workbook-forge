@@ -1006,8 +1006,8 @@ fn located_codes(report: &Json) -> Vec<(String, Json, Json)> {
 
 #[test]
 fn graph_refused_pass_counts_every_formula_unresolved_and_publishes_nothing() {
-    // C1 names two ranges of 60000 cells. The engine expands at most 100000
-    // referenced cells per workbook (resource_limit) and 120000 is over, so
+    // C1 names two ranges of 600000 cells. The engine accepts at most 1000000
+    // referenced cells per workbook (resource_limit) and 1200000 is over, so
     // the graph is refused before any cell runs. Such a pass has no closure:
     // it reports no value and counts every formula cell of the document (A3,
     // B1, B2, C1: four) as unresolved.
@@ -1018,7 +1018,7 @@ fn graph_refused_pass_counts_every_formula_unresolved_and_publishes_nothing() {
             ("A3", "=A1+A2"),
             ("B1", "=A1*10"),
             ("B2", "=1+"),
-            ("C1", "=SUM(A1:A60000)+SUM(D1:D60000)"),
+            ("C1", "=SUM(A1:A600000)+SUM(D1:D600000)"),
         ],
         None,
         &[],

@@ -7,7 +7,6 @@ license = "MIT"
 description = "Independent Rust Excel SDK with bounded calculation and agent operations"
 repository = "https://github.com/Jimthetaxguy/workbook-forge"
 readme = "../README.md"
-license-file = "../LICENSE"
 include = ["/src/**", "/examples/**", "/Cargo.toml", "/Cargo.lock"]
 
 [lib]

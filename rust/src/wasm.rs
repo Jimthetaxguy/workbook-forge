@@ -90,9 +90,33 @@ impl BrowserWorkbook {
     }
 
     /// Return the current versioned workbook model as JSON for the browser UI.
+    ///
+    /// This dumps every populated cell (up to `MAX_WORKBOOK_CELLS`). Prefer
+    /// [`Self::describe_json`] or [`Self::snapshot_page_json`] when the host
+    /// needs agent-sized context.
     #[wasm_bindgen(js_name = snapshotJson)]
     pub fn snapshot_json(&self) -> Result<String, JsValue> {
         serde_json::to_string(&self.session.snapshot()).map_err(js_error)
+    }
+
+    /// Compact sheet inventory (no cell contents). Safe for agent context.
+    #[wasm_bindgen(js_name = describeJson)]
+    pub fn describe_json(&self) -> String {
+        crate::browser_contract::describe_model_json(&self.session.snapshot(), self.revision())
+            .to_string()
+    }
+
+    /// One page of snapshot cells (`offset`, `limit` 1..=100) with paging metadata.
+    #[wasm_bindgen(js_name = snapshotPageJson)]
+    pub fn snapshot_page_json(&self, offset: u32, limit: u32) -> Result<String, JsValue> {
+        crate::browser_contract::snapshot_page_json(
+            &self.session.snapshot(),
+            self.revision(),
+            offset as usize,
+            limit as usize,
+        )
+        .map(|value| value.to_string())
+        .map_err(|error| JsValue::from_str(&format!("{}: {}", error.code, error.message)))
     }
 
     /// Per sheet name, the version of every cell an edit has written in this

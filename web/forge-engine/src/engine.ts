@@ -50,6 +50,10 @@ export interface ForgeWasm {
 
 export interface ForgeWorkbook {
   snapshotJson(): string;
+  /** Compact sheet inventory without cell bodies (absent on older builds and mocks). */
+  describeJson?(): string;
+  /** Paged snapshot cells with paging metadata (absent on older builds and mocks). */
+  snapshotPageJson?(offset: number, limit: number): string;
   /** Imported sheets' inherited Text layouts (absent on older builds and mocks). */
   textLayoutJson?(): string;
   /** True for a 1904 date system workbook (absent on older builds and mocks). */
@@ -440,6 +444,8 @@ export class ForgeEngine {
   }
 
   private snapshot(wb: ForgeWorkbook): { ok: true; value: Snapshot } {
+    // Full dump for the grid. Agent/host context should use describeJson /
+    // snapshotPageJson when present (see docs/performance.md).
     const raw = JSON.parse(wb.snapshotJson()) as { sheets: { name: string; cells: Record<string, never> }[] };
     const layouts = wb.textLayoutJson ? (JSON.parse(wb.textLayoutJson()) as Record<string, RawLayout>) : {};
     const revisions = wb.cellRevisionsJson ? (JSON.parse(wb.cellRevisionsJson()) as RawCellRevisions) : {};

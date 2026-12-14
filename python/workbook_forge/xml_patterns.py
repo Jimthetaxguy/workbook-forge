@@ -12,9 +12,11 @@ from dataclasses import dataclass
 from xml.etree import ElementTree as ET
 
 # Shared XML part size cap. ``workbook`` re-exports this for the OOXML adapter.
-MAX_XML_PART_BYTES = 32 * 1024 * 1024
+# Sized for million-cell worksheets (Wave 6); still a local safety profile, not an
+# Excel specification.
+MAX_XML_PART_BYTES = 256 * 1024 * 1024
 MAX_XML_DEPTH = 128
-MAX_XML_NODES = 1_000_000
+MAX_XML_NODES = 4_000_000
 
 
 class XMLPatternError(ValueError):
@@ -52,14 +54,27 @@ class _BoundedTreeBuilder(ET.TreeBuilder):
         raise XMLLimitError("DTD/entity declarations are not accepted")
 
 
+def _rejects_dtd_or_entity(data: bytes) -> bool:
+    """True when the part embeds a DTD or entity declaration in a common encoding."""
+    # UTF-8 / ASCII OOXML is the common case: scan without copying the part.
+    if re.search(br"<!DOCTYPE|<!ENTITY", data, flags=re.IGNORECASE) is not None:
+        return True
+    # Wide encodings need an explicit uppercased search of the encoded tokens.
+    if not data.startswith((b"\xff\xfe", b"\xfe\xff", b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        return False
+    upper = data.upper()
+    for encoding in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
+        if any(token.encode(encoding) in upper for token in ("<!DOCTYPE", "<!ENTITY")):
+            return True
+    return False
+
+
 def parse_xml(data: bytes, *, max_bytes: int = MAX_XML_PART_BYTES) -> ET.Element:
     """Parse accepted ElementTree encodings with limits enforced during parsing."""
     if len(data) > max_bytes:
         raise XMLLimitError("XML part exceeds size limit")
-    upper = data.upper()
-    for encoding in ("ascii", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
-        if any(token.encode(encoding) in upper for token in ("<!DOCTYPE", "<!ENTITY")):
-            raise XMLLimitError("DTD/entity declarations are not accepted")
+    if _rejects_dtd_or_entity(data):
+        raise XMLLimitError("DTD/entity declarations are not accepted")
     parser = ET.XMLParser(target=_BoundedTreeBuilder(MAX_XML_DEPTH, MAX_XML_NODES))
     try:
         # Bounded feeds also avoid asking the parser to consume an entire part

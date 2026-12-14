@@ -286,6 +286,12 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-ceiling-precise",
+      "url": "https://support.microsoft.com/en-us/excel/functions/ceiling-precise-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-char",
       "url": "https://support.microsoft.com/en-us/excel/functions/char-function",
       "kind": "function-semantics",
@@ -296,6 +302,18 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/choose-function",
       "kind": "function-semantics",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-choosecols",
+      "url": "https://support.microsoft.com/en-us/excel/functions/choosecols-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-chooserows",
+      "url": "https://support.microsoft.com/en-us/excel/functions/chooserows-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-clean",
@@ -538,6 +556,18 @@
       "retrieved": "2026-12-09"
     },
     {
+      "id": "ms-disc",
+      "url": "https://support.microsoft.com/en-us/excel/functions/disc-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-dollar",
+      "url": "https://support.microsoft.com/en-us/excel/functions/dollar-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-dollarde",
       "url": "https://support.microsoft.com/en-us/excel/functions/dollarde-function",
       "kind": "function-semantics",
@@ -547,6 +577,12 @@
       "id": "ms-dollarfr",
       "url": "https://support.microsoft.com/en-us/excel/functions/dollarfr-function",
       "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-drop",
+      "url": "https://support.microsoft.com/en-us/excel/functions/drop-function",
+      "kind": "function-behavior",
       "retrieved": "2026-12-14"
     },
     {
@@ -621,6 +657,12 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-expand",
+      "url": "https://support.microsoft.com/en-us/excel/functions/expand-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-fact",
       "url": "https://support.microsoft.com/en-us/excel/functions/fact-function",
       "kind": "function-reference",
@@ -657,6 +699,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-fixed",
+      "url": "https://support.microsoft.com/en-us/excel/functions/fixed-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-floor",
       "url": "https://support.microsoft.com/en-us/excel/functions/floor-function",
       "kind": "function-semantics",
@@ -667,6 +715,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/floor-math-function",
       "kind": "function-semantics",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-floor-precise",
+      "url": "https://support.microsoft.com/en-us/excel/functions/floor-precise-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-fv",
@@ -697,6 +751,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/hour-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-hstack",
+      "url": "https://support.microsoft.com/en-us/excel/functions/hstack-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-if",
@@ -741,6 +801,12 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-intrate",
+      "url": "https://support.microsoft.com/en-us/excel/functions/intrate-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-ipmt",
       "url": "https://support.microsoft.com/en-us/excel/functions/ipmt-function",
       "kind": "function-semantics",
@@ -772,6 +838,12 @@
       "functions": [
         "ISNONTEXT"
       ]
+    },
+    {
+      "id": "ms-iso-ceiling",
+      "url": "https://support.microsoft.com/en-us/excel/functions/iso-ceiling-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-isodd",
@@ -978,6 +1050,12 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-numbervalue",
+      "url": "https://support.microsoft.com/en-us/excel/functions/numbervalue-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-odd",
       "url": "https://support.microsoft.com/en-us/excel/functions/odd-function",
       "kind": "function-semantics",
@@ -1044,6 +1122,18 @@
       "retrieved": "2026-09-24"
     },
     {
+      "id": "ms-pricedisc",
+      "url": "https://support.microsoft.com/en-us/excel/functions/pricedisc-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-pricemat",
+      "url": "https://support.microsoft.com/en-us/excel/functions/pricemat-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-product",
       "url": "https://support.microsoft.com/en-us/excel/functions/product-function",
       "kind": "function-semantics",
@@ -1108,6 +1198,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/rate-function",
       "kind": "function-semantics",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-received",
+      "url": "https://support.microsoft.com/en-us/excel/functions/received-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-replace",
@@ -1308,6 +1404,12 @@
       "retrieved": "2026-12-11"
     },
     {
+      "id": "ms-take",
+      "url": "https://support.microsoft.com/en-us/excel/functions/take-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-tan",
       "url": "https://support.microsoft.com/en-us/excel/functions/tan-function",
       "kind": "function-semantics",
@@ -1318,6 +1420,30 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/tanh-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-13"
+    },
+    {
+      "id": "ms-tbilleq",
+      "url": "https://support.microsoft.com/en-us/excel/functions/tbilleq-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-tbillprice",
+      "url": "https://support.microsoft.com/en-us/excel/functions/tbillprice-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-tbillyield",
+      "url": "https://support.microsoft.com/en-us/excel/functions/tbillyield-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-text",
+      "url": "https://support.microsoft.com/en-us/excel/functions/text-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-textbefore-textafter",
@@ -1348,10 +1474,28 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-tocol",
+      "url": "https://support.microsoft.com/en-us/excel/functions/tocol-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-today",
       "url": "https://support.microsoft.com/en-us/excel/functions/today-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-torow",
+      "url": "https://support.microsoft.com/en-us/excel/functions/torow-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-transpose",
+      "url": "https://support.microsoft.com/en-us/excel/functions/transpose-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "ms-trim",
@@ -1432,6 +1576,12 @@
       "retrieved": "2026-12-11"
     },
     {
+      "id": "ms-vstack",
+      "url": "https://support.microsoft.com/en-us/excel/functions/vstack-function",
+      "kind": "function-behavior",
+      "retrieved": "2026-12-14"
+    },
+    {
       "id": "ms-weekday",
       "url": "https://support.microsoft.com/en-us/excel/functions/weekday-function",
       "kind": "function-semantics",
@@ -1508,6 +1658,18 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/yearfrac-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-yielddisc",
+      "url": "https://support.microsoft.com/en-us/excel/functions/yielddisc-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-yieldmat",
+      "url": "https://support.microsoft.com/en-us/excel/functions/yieldmat-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-14"
     },
     {
       "id": "third-party-bettersolutions-power",
@@ -2125,6 +2287,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "CEILING.PRECISE",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 2
+      },
+      "availability": "2010",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "CHAR",
       "category": "text",
       "aliases": [],
@@ -2149,6 +2327,38 @@
         "max": 255
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "CHOOSECOLS",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 254
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "CHOOSEROWS",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 254
+      },
+      "availability": "2024",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -2749,6 +2959,38 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "DISC",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 5
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "DOLLAR",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 2
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "DOLLARDE",
       "category": "financial",
       "aliases": [],
@@ -2773,6 +3015,22 @@
         "max": 2
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "DROP",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 3
+      },
+      "availability": "2024",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -2893,6 +3151,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "EXPAND",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 4
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "FACT",
       "category": "math-trigonometry",
       "aliases": [],
@@ -2973,6 +3247,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "FIXED",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 3
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "FLOOR",
       "category": "compatibility",
       "aliases": [],
@@ -2997,6 +3287,22 @@
         "max": 3
       },
       "availability": "2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "FLOOR.PRECISE",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 2
+      },
+      "availability": "2010",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -3077,6 +3383,22 @@
         "max": 1
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "HSTACK",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 254
+      },
+      "availability": "2024",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -3174,6 +3496,22 @@
       "arity": {
         "min": 1,
         "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "INTRATE",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 5
       },
       "availability": "legacy",
       "status": {
@@ -3336,6 +3674,22 @@
         "max": 1
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "ISO.CEILING",
+      "category": "math-trigonometry",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 2
+      },
+      "availability": "2010",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -3888,6 +4242,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "NUMBERVALUE",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 3
+      },
+      "availability": "2013",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "ODD",
       "category": "math-trigonometry",
       "aliases": [],
@@ -4037,6 +4407,38 @@
       "aliases": [],
       "arity": {
         "min": 4,
+        "max": 6
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "PRICEDISC",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 5
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "PRICEMAT",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 5,
         "max": 6
       },
       "availability": "legacy",
@@ -4214,6 +4616,22 @@
       "arity": {
         "min": 3,
         "max": 6
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "RECEIVED",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 5
       },
       "availability": "legacy",
       "status": {
@@ -4739,6 +5157,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "TAKE",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 3
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "TAN",
       "category": "math-trigonometry",
       "aliases": [],
@@ -4761,6 +5195,70 @@
       "arity": {
         "min": 1,
         "max": 1
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TBILLEQ",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 3
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TBILLPRICE",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 3
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TBILLYIELD",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 3
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TEXT",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
       },
       "availability": "legacy",
       "status": {
@@ -4851,12 +5349,60 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "TOCOL",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 3
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "TODAY",
       "category": "date-time",
       "aliases": [],
       "arity": {
         "min": 0,
         "max": 0
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TOROW",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 3
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "TRANSPOSE",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 1
       },
       "availability": "legacy",
       "status": {
@@ -5075,6 +5621,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "VSTACK",
+      "category": "lookup-reference",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 254
+      },
+      "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "WEEKDAY",
       "category": "date-time",
       "aliases": [],
@@ -5249,12 +5811,44 @@
       },
       "evidence_grade": "dual_engine",
       "profile_class": "unclassified"
+    },
+    {
+      "name": "YIELDDISC",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 5
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "YIELDMAT",
+      "category": "financial",
+      "aliases": [],
+      "arity": {
+        "min": 5,
+        "max": 6
+      },
+      "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
     }
   ],
   "coverage": {
     "catalog_completeness": "seeded-not-complete",
-    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-and-hyperbolic-trigonometry-and-reciprocal-trigonometry-and-simple-financial-leftovers",
-    "note": "The Microsoft function inventory contains 521 entries. Two hundred twenty-two functions are conformance-tested with shared Python/Rust fixtures; the remaining 299 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft\u2019s 4\u00d75 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added."
+    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-and-hyperbolic-trigonometry-and-reciprocal-trigonometry-and-simple-financial-leftovers-and-ledger-text-number-format-and-precise-ceiling-floor-discount-maturity-treasury-and-interest-at-maturity-securities-slices.",
+    "note": "The Microsoft function inventory contains 521 entries. 249 functions are conformance-tested with shared Python/Rust fixtures; the remaining 272 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft\u2019s 4\u00d75 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Array shaping adds TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSECOLS, CHOOSEROWS, TAKE, DROP and EXPAND. Expected values come from Microsoft pages and independent SEQUENCE/array-constant arithmetic, never from either engine. Worksheet spill projection remains unsupported."
   },
   "semantic_specs": {
     "ACOS": {
@@ -13330,6 +13924,1230 @@
       },
       "source_refs": [
         "ms-ispmt",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "CEILING.PRECISE": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "significance",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Rounds a number up to the nearest integer or multiple of significance, using the absolute significance.",
+        "documented_behavior": "Microsoft documents CEILING.PRECISE(4.3)=5, CEILING.PRECISE(-4.3)=-4, CEILING.PRECISE(4.3,2)=6, CEILING.PRECISE(4.3,-2)=6, CEILING.PRECISE(-4.3,2)=-4 and CEILING.PRECISE(-4.3,-2)=-4. Significance omitted defaults to 1; zero number or significance returns 0.",
+        "sign_profile": "The absolute value of significance is used, so the mathematical ceiling is returned irrespective of the signs of number and significance.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
+        "numeric_profile": "Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-ceiling-precise",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "FLOOR.PRECISE": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "significance",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Rounds a number down to the nearest integer or multiple of significance, using the absolute significance.",
+        "documented_behavior": "Microsoft documents FLOOR.PRECISE(-3.2,-1)=-4, FLOOR.PRECISE(3.2,1)=3, FLOOR.PRECISE(-3.2,1)=-4, FLOOR.PRECISE(3.2,-1)=3 and FLOOR.PRECISE(3.2)=3. Significance omitted defaults to 1; zero number or significance returns 0.",
+        "sign_profile": "The absolute value of significance is used, so the mathematical floor is returned irrespective of the signs of number and significance.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
+        "numeric_profile": "Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-floor-precise",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "ISO.CEILING": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "significance",
+          "kind": "number",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Rounds a number up to the nearest integer or multiple of significance, using the absolute significance.",
+        "documented_behavior": "Microsoft documents ISO.CEILING(4.3)=5, ISO.CEILING(-4.3)=-4, ISO.CEILING(4.3,2)=6, ISO.CEILING(4.3,-2)=6, ISO.CEILING(-4.3,2)=-4 and ISO.CEILING(-4.3,-2)=-4. Significance omitted defaults to 1; zero number or significance returns 0.",
+        "sign_profile": "The absolute value of significance is used, matching CEILING.PRECISE on Microsoft's printed examples.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
+        "numeric_profile": "Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-iso-ceiling",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "FIXED": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "decimals",
+          "kind": "number",
+          "required": false,
+          "default": 2
+        },
+        {
+          "name": "no_commas",
+          "kind": "logical",
+          "required": false,
+          "default": false
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Rounds a number and returns it as decimal text, optionally without thousands separators.",
+        "documented_behavior": "Microsoft documents FIXED(1234.567,1)=1,234.6, FIXED(1234.567,-1)=1,230, FIXED(-1234.567,-1,TRUE)=-1230 and FIXED(44.332)=44.33. Omitted decimals defaults to 2; omitted no_commas includes commas.",
+        "rounding_profile": "Decimals truncate toward zero. Rounding uses the evaluator's shared ROUND nearest / half-away-from-zero rule. Grouping separators are the US comma profile.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-fixed",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "DOLLAR": {
+      "arguments": [
+        {
+          "name": "number",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "decimals",
+          "kind": "number",
+          "required": false,
+          "default": 2
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts a number to currency text using a US dollar format.",
+        "documented_behavior": "Microsoft documents DOLLAR(number, [decimals]) and the format $#,##0.00_);($#,##0.00). Omitted decimals defaults to 2; negative decimals round left of the decimal point.",
+        "locale_profile": "Workbook Forge always emits ASCII $ and US thousands commas. Microsoft notes the currency symbol depends on local language settings; that dependence is not modelled.",
+        "sign_profile": "Negative results use parentheses as in Microsoft's accounting-style format string, for example ($1,234.57).",
+        "rounding_profile": "Decimals truncate toward zero. Rounding uses the evaluator's shared ROUND nearest / half-away-from-zero rule.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-dollar",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "NUMBERVALUE": {
+      "arguments": [
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "decimal_separator",
+          "kind": "text",
+          "required": false
+        },
+        {
+          "name": "group_separator",
+          "kind": "text",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Converts text to a number using explicit or default decimal and group separators.",
+        "documented_behavior": "Microsoft documents NUMBERVALUE(\"2.500,27\",\",\",\".\")=2500.27, NUMBERVALUE(\"3.5%\")=0.035, empty text as 0, ignored spaces, #VALUE! for a repeated decimal separator or a group separator after the decimal, and additive trailing percent signs such as 9%%=0.0009.",
+        "locale_profile": "When separators are omitted, Workbook Forge uses a US/en profile: '.' decimal and ',' group. Microsoft uses the current locale; that difference is an unverified profile.",
+        "separator_profile": "Only the first character of each separator argument is used, as Microsoft documents. Identical decimal and group separators return #VALUE!.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_profile": "Results are finite binary64 numbers. A result that is not finite returns #NUM!."
+      },
+      "source_refs": [
+        "ms-numbervalue",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "TEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "format_text",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Formats a number as text using a bounded subset of Excel format codes.",
+        "documented_behavior": "Microsoft documents TEXT(1234.567,\"$#,##0.00\")=$1,234.57, TEXT(0.285,\"0.0%\")=28.5%, TEXT(1234,\"0000000\")=0001234 and date-style codes such as MM/DD/YY.",
+        "format_subset_profile": "Supported number codes are 0, #, '.', ',', '$' and trailing '%', plus optional trailing scaling commas. Mixed 0/# fraction digits drop trailing zeros only on '#' placeholders. Supported date codes are Y/YY/YYY/YYYY, M/MM/MMM/MMMM/MMMMM and D/DD/DDD/DDDD with non-letter literals (English month/weekday names; MMMMM is the first letter). Supported fraction codes are a single '/' with 0/#/? digit fields such as '# ?/?' (Microsoft's printed example); the denominator bound is 10^digits-1 and the remainder uses best-fraction independent arithmetic. Scientific notation, AM/PM times, section separators and colour/condition brackets are refused with #VALUE!. This bounded subset is a Workbook Forge profile for ledger labels until Excel-observed.",
+        "date_profile": "Date formats read the Excel 1900 date system serial, including the engine's serial-0 profile. Weekday names use the engine's Sunday-zero weekday index on the floored serial. Microsoft's TODAY()/NOW() examples are covered only when those volatile functions supply the serial.",
+        "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+        "argument_profile": "Every argument is a single value. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!. Range rejection takes precedence, then the first error value in argument order, then conversions from left to right and the function's own checks. Microsoft does not specify these precedence rules; they are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-text",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-worksheet-limits"
+      ]
+    },
+    "TRANSPOSE": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "transposed-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns the transpose of an array or range.",
+        "documented_behavior": "Microsoft documents TRANSPOSE(array): the first row becomes the first column, and so on.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "microsoft_examples": [
+          {
+            "formula": "TRANSPOSE({1,2,3;4,5,6})",
+            "result": [
+              [
+                1,
+                4
+              ],
+              [
+                2,
+                5
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "note": "Independent arithmetic from the array-constant transpose identity."
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-transpose",
+        "ms-array-constants",
+        "microsoft-function-index"
+      ]
+    },
+    "TOCOL": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "ignore",
+          "kind": "ignore-mode",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "scan_by_column",
+          "kind": "logical",
+          "required": false,
+          "default": false
+        }
+      ],
+      "returns": {
+        "kind": "single-column-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns the array in a single column.",
+        "documented_behavior": "Microsoft documents TOCOL(array,[ignore],[scan_by_column]) with ignore 0/1/2/3 and optional column scan.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "blank_profile": "With ignore 0, blank cells become 0 as Microsoft's TOCOL examples state. ignore 1/3 skips blanks.",
+        "empty_result_profile": "Ignoring every value returns #CALC!, matching UNIQUE/FILTER empty-array handling.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-tocol",
+        "microsoft-function-index"
+      ]
+    },
+    "TOROW": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "ignore",
+          "kind": "ignore-mode",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "scan_by_column",
+          "kind": "logical",
+          "required": false,
+          "default": false
+        }
+      ],
+      "returns": {
+        "kind": "single-row-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns the array in a single row.",
+        "documented_behavior": "Microsoft documents TOROW(array,[ignore],[scan_by_column]) with the same ignore and scan modes as TOCOL.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "blank_profile": "With ignore 0, blank cells become 0 as Microsoft's TOROW examples state.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-torow",
+        "microsoft-function-index"
+      ]
+    },
+    "HSTACK": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true,
+          "repeating": true
+        }
+      ],
+      "returns": {
+        "kind": "horizontally-stacked-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Appends arrays horizontally in sequence.",
+        "documented_behavior": "Microsoft documents HSTACK(array1,[array2],...): rows are the max height; columns sum. Shorter arrays pad with #N/A. Blank source cells become 0.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "microsoft_examples": [
+          {
+            "formula": "HSTACK({A,B,C;D,E,F},{AA,BB,CC;DD,EE,FF})",
+            "result": [
+              [
+                "A",
+                "B",
+                "C",
+                "AA",
+                "BB",
+                "CC"
+              ],
+              [
+                "D",
+                "E",
+                "F",
+                "DD",
+                "EE",
+                "FF"
+              ]
+            ]
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-hstack",
+        "microsoft-function-index"
+      ]
+    },
+    "VSTACK": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true,
+          "repeating": true
+        }
+      ],
+      "returns": {
+        "kind": "vertically-stacked-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Appends arrays vertically in sequence.",
+        "documented_behavior": "Microsoft documents VSTACK(array1,[array2],...): columns are the max width; rows sum. Narrower arrays pad with #N/A. Blank source cells become 0.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-vstack",
+        "microsoft-function-index"
+      ]
+    },
+    "CHOOSECOLS": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "col_num",
+          "kind": "column-index",
+          "required": true,
+          "repeating": true
+        }
+      ],
+      "returns": {
+        "kind": "selected-columns-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns the specified columns from an array.",
+        "documented_behavior": "Microsoft documents CHOOSECOLS(array,col_num1,[col_num2],...). Negative indices count from the end. Zero or out-of-range absolute indices are #VALUE!.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "index_profile": "Indices must be whole scalar numbers in this slice; array-constant index packs are refused with #VALUE!.",
+        "microsoft_examples": [
+          {
+            "formula": "CHOOSECOLS(SEQUENCE(6,5),1,3,5,1)",
+            "result": "columns 1,3,5,1 of the 6x5 SEQUENCE grid"
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-choosecols",
+        "ms-sequence",
+        "microsoft-function-index"
+      ]
+    },
+    "CHOOSEROWS": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "row_num",
+          "kind": "row-index",
+          "required": true,
+          "repeating": true
+        }
+      ],
+      "returns": {
+        "kind": "selected-rows-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns the specified rows from an array.",
+        "documented_behavior": "Microsoft documents CHOOSEROWS(array,row_num1,[row_num2],...). Negative indices count from the end.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "index_profile": "Indices must be whole scalar numbers in this slice; array-constant index packs are refused with #VALUE!.",
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-chooserows",
+        "ms-sequence",
+        "microsoft-function-index"
+      ]
+    },
+    "TAKE": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "kind": "signed-count",
+          "required": false
+        },
+        {
+          "name": "columns",
+          "kind": "signed-count",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "taken-subarray",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Returns contiguous rows or columns from the start or end of an array.",
+        "documented_behavior": "Microsoft documents TAKE(array,rows,[columns]). Negative counts take from the end. rows or columns 0 returns #CALC!.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "microsoft_examples": [
+          {
+            "formula": "TAKE({1,2,3;4,5,6;7,8,9},2)",
+            "result": [
+              [
+                1,
+                2,
+                3
+              ],
+              [
+                4,
+                5,
+                6
+              ]
+            ]
+          },
+          {
+            "formula": "TAKE({1,2,3;4,5,6;7,8,9},,2)",
+            "result": [
+              [
+                1,
+                2
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                7,
+                8
+              ]
+            ]
+          },
+          {
+            "formula": "TAKE({1,2,3;4,5,6;7,8,9},-2)",
+            "result": [
+              [
+                4,
+                5,
+                6
+              ],
+              [
+                7,
+                8,
+                9
+              ]
+            ]
+          },
+          {
+            "formula": "TAKE({1,2,3;4,5,6;7,8,9},2,2)",
+            "result": [
+              [
+                1,
+                2
+              ],
+              [
+                4,
+                5
+              ]
+            ]
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-take",
+        "microsoft-function-index"
+      ]
+    },
+    "DROP": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "kind": "signed-count",
+          "required": false
+        },
+        {
+          "name": "columns",
+          "kind": "signed-count",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "dropped-subarray",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Excludes contiguous rows or columns from the start or end of an array.",
+        "documented_behavior": "Microsoft documents DROP(array,rows,[columns]). Negative counts drop from the end.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "zero_count_profile": "DROP(array,0) keeps the array. Microsoft's DROP page copies TAKE's '0 \u2192 #CALC!' wording; keep-all matches the verb and is a Workbook Forge profile.",
+        "empty_result_profile": "Dropping every row or column returns #CALC!.",
+        "microsoft_examples": [
+          {
+            "formula": "DROP({1,2,3;4,5,6;7,8,9},2)",
+            "result": [
+              [
+                7,
+                8,
+                9
+              ]
+            ]
+          },
+          {
+            "formula": "DROP({1,2,3;4,5,6;7,8,9},,2)",
+            "result": [
+              [
+                3
+              ],
+              [
+                6
+              ],
+              [
+                9
+              ]
+            ]
+          },
+          {
+            "formula": "DROP({1,2,3;4,5,6;7,8,9},-2)",
+            "result": [
+              [
+                1,
+                2,
+                3
+              ]
+            ]
+          },
+          {
+            "formula": "DROP({1,2,3;4,5,6;7,8,9},2,2)",
+            "result": [
+              [
+                9
+              ]
+            ]
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-drop",
+        "microsoft-function-index"
+      ]
+    },
+    "EXPAND": {
+      "arguments": [
+        {
+          "name": "array",
+          "kind": "array-or-range",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "kind": "positive-dimension",
+          "required": false
+        },
+        {
+          "name": "columns",
+          "kind": "positive-dimension",
+          "required": false
+        },
+        {
+          "name": "pad_with",
+          "kind": "scalar",
+          "required": false,
+          "default": "#N/A"
+        }
+      ],
+      "returns": {
+        "kind": "expanded-array",
+        "shape": "rectangular-array"
+      },
+      "semantics": {
+        "definition": "Expands or pads an array to specified row and column dimensions.",
+        "documented_behavior": "Microsoft documents EXPAND(array,rows,[columns],[pad_with]). Omitted dimensions keep the source size. Shrinking returns #VALUE!. Default pad is #N/A.",
+        "pad_error_profile": "A pad_with expression that evaluates to an Excel error (1/0, IF yielding #DIV/0!, concat with #DIV/0!, NA(), or an error cell) is kept as the pad cell content. Rows and columns argument errors still fail the whole EXPAND.",
+        "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
+        "microsoft_examples": [
+          {
+            "formula": "EXPAND({1,2;3,4},3,3)",
+            "result": [
+              [
+                1,
+                2,
+                "#N/A"
+              ],
+              [
+                3,
+                4,
+                "#N/A"
+              ],
+              [
+                "#N/A",
+                "#N/A",
+                "#N/A"
+              ]
+            ]
+          },
+          {
+            "formula": "EXPAND(1,3,3,\"-\")",
+            "result": [
+              [
+                1,
+                "-",
+                "-"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ],
+              [
+                "-",
+                "-",
+                "-"
+              ]
+            ]
+          }
+        ],
+        "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
+        "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed."
+      },
+      "source_refs": [
+        "ms-expand",
+        "microsoft-function-index"
+      ]
+    },
+    "TBILLPRICE": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "discount",
+          "kind": "discount-rate",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "price-per-100-face",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the price per $100 face value for a Treasury bill.",
+        "documented_behavior": "Microsoft documents TBILLPRICE(settlement, maturity, discount), that settlement and maturity are truncated to integers, #VALUE! for invalid dates, #NUM! when discount <= 0 or when settlement > maturity or maturity is more than one year after settlement, the equation TBILLPRICE = 100*(1 - discount*DSM/360) with DSM the days from settlement to maturity, and the example TBILLPRICE with settlement 3/31/2008, maturity 6/1/2008 and discount 9% = 98.45.",
+        "equation": "TBILLPRICE = 100 * (1 - discount * DSM / 360), with DSM = maturity - settlement in calendar days.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "domain_profile": "Workbook Forge refuses settlement >= maturity and maturity after addYears(settlement, 1), and refuses a non-positive result. Microsoft's page says settlement > maturity; equal dates are refused here as an unverified Workbook Forge profile.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-tbillprice",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "TBILLYIELD": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "pr",
+          "kind": "price-per-100-face",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "treasury-bill-yield",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the yield for a Treasury bill.",
+        "documented_behavior": "Microsoft documents TBILLYIELD(settlement, maturity, pr), truncation of dates, #VALUE! for invalid dates, #NUM! when pr <= 0 or settlement >= maturity or maturity more than one year after settlement, TBILLYIELD = ((100-pr)/pr)*(360/DSM), and the example with settlement 3/31/2008, maturity 6/1/2008 and pr 98.45 = 0.0914 (9.14%).",
+        "equation": "TBILLYIELD = (100 - pr) / pr * 360 / DSM.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-tbillyield",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "TBILLEQ": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "discount",
+          "kind": "discount-rate",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "bond-equivalent-yield",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the bond-equivalent yield for a Treasury bill.",
+        "documented_behavior": "Microsoft documents TBILLEQ(settlement, maturity, discount), date truncation, #VALUE! for invalid dates, #NUM! when discount <= 0 or settlement > maturity or maturity more than one year after settlement, TBILLEQ = (365*discount)/(360 - discount*DSM) for the printed short-bill form, and the example with settlement 3/31/2008, maturity 6/1/2008 and discount 9.14% = 0.09415 (printed 9.42%).",
+        "equation": "For DSM <= 182: TBILLEQ = (365 * discount) / (360 - discount * DSM).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "long_bill_profile": "When DSM > 182, Workbook Forge uses Excel's longer bond-equivalent branch used by permissive open-source Excel financial libraries (square-root form), not the short equation on Microsoft's page. That branch is an unverified Workbook Forge profile until Excel-observed.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-tbilleq",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "DISC": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "pr",
+          "kind": "price-per-100-face",
+          "required": true
+        },
+        {
+          "name": "redemption",
+          "kind": "redemption-per-100-face",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "discount-rate",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the discount rate for a security.",
+        "documented_behavior": "Microsoft documents DISC(settlement, maturity, pr, redemption, [basis]), truncation of settlement/maturity/basis, #VALUE! for invalid dates, #NUM! when pr or redemption <= 0, basis outside 0..4, or settlement >= maturity, and DISC = (1 - pr/redemption) * B / DSM. The printed example result 0.001038 matches settlement 7/1/2018, maturity 1/1/2038, pr 97.975, redemption 100, basis 1 (independent Actual/Actual day-count arithmetic); the page table currently lists maturity 1/1/2048, which conflicts with that printed result.",
+        "equation": "DISC = (1 - pr/redemption) * B / DSM, with B and DSM from the day-count basis.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "Basis 0/4 use DAYS360 denominators of 360; basis 2/3 use actual days over 360/365; basis 1 uses actual days over ExcelFinancialFunctions-style Actual/Actual DaysInYear. Those Actual/Actual year-length rules are unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-disc",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "INTRATE": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "investment",
+          "kind": "investment-amount",
+          "required": true
+        },
+        {
+          "name": "redemption",
+          "kind": "redemption-amount",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "interest-rate",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the interest rate for a fully invested security.",
+        "documented_behavior": "Microsoft documents INTRATE(settlement, maturity, investment, redemption, [basis]), date/basis truncation, #VALUE! for invalid dates, #NUM! when investment or redemption <= 0, basis outside 0..4, or settlement >= maturity, INTRATE = (redemption-investment)/investment * B/DIM, and the example with settlement 2/15/2008, maturity 5/15/2008, investment 1000000, redemption 1014420, basis 2 = 0.05768 (5.77%).",
+        "equation": "INTRATE = (redemption - investment) / investment * B / DIM.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "Same day-count profile as DISC.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-intrate",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "RECEIVED": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "investment",
+          "kind": "investment-amount",
+          "required": true
+        },
+        {
+          "name": "discount",
+          "kind": "discount-rate",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "amount-received-at-maturity",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the amount received at maturity for a fully invested security.",
+        "documented_behavior": "Microsoft documents RECEIVED(settlement, maturity, investment, discount, [basis]), RECEIVED = investment / (1 - discount*DIM/B), and the example with settlement 2/15/2008, maturity 5/15/2008, investment 1000000, discount 5.75%, basis 2 = 1014584.65.",
+        "equation": "RECEIVED = investment / (1 - discount * DIM / B).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "domain_profile": "discount * DIM / B >= 1 returns #NUM! as an unverified Workbook Forge profile.",
+        "day_count_profile": "Same day-count profile as DISC.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-received",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "PRICEDISC": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "discount",
+          "kind": "discount-rate",
+          "required": true
+        },
+        {
+          "name": "redemption",
+          "kind": "redemption-per-100-face",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "price-per-100-face",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the price per $100 face value of a discounted security.",
+        "documented_behavior": "Microsoft documents PRICEDISC(settlement, maturity, discount, redemption, [basis]), PRICEDISC = redemption - discount*redemption*DSM/B, and the example with settlement 2/16/2008, maturity 3/1/2008, discount 5.25%, redemption 100, basis 2 = 99.80.",
+        "equation": "PRICEDISC = redemption - discount * redemption * DSM / B.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "Same day-count profile as DISC.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-pricedisc",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "YIELDDISC": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "pr",
+          "kind": "price-per-100-face",
+          "required": true
+        },
+        {
+          "name": "redemption",
+          "kind": "redemption-per-100-face",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "annual-yield",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the annual yield for a discounted security.",
+        "documented_behavior": "Microsoft documents YIELDDISC(settlement, maturity, pr, redemption, [basis]) and the example with settlement 2/16/2008, maturity 3/1/2008, pr 99.795, redemption 100, basis 2 = 0.052823. The page does not print the closed form; Workbook Forge uses YIELDDISC = (redemption - pr) / pr * B / DSM from the documented DISC/PRICEDISC family.",
+        "equation": "YIELDDISC = (redemption - pr) / pr * B / DSM.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "Same day-count profile as DISC.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-yielddisc",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "PRICEMAT": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "issue",
+          "kind": "issue-date",
+          "required": true
+        },
+        {
+          "name": "rate",
+          "kind": "interest-rate",
+          "required": true
+        },
+        {
+          "name": "yld",
+          "kind": "annual-yield",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "price-per-100-face",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the price per $100 face value of a security that pays interest at maturity.",
+        "documented_behavior": "Microsoft documents PRICEMAT(settlement, maturity, issue, rate, yld, [basis]), #NUM! when rate < 0 or yld < 0, and the example with settlement 2/15/2008, maturity 4/13/2008, issue 11/11/2007, rate 6.10%, yld 6.10%, basis 0 = 99.98.",
+        "equation": "PRICEMAT = (100 + DIM/B*rate*100) / (1 + DSM/B*yld) - A/B*rate*100, with A/DIM/DSM from issue/settlement/maturity day counts and B = DaysInYear(issue, settlement).",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "A, DIM and DSM use the same basis-specific day counts as DISC; B follows DaysInYear(issue, settlement). DSM is DIM - A. Unverified Workbook Forge profiles.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-pricemat",
+        "ms-ooxml-formula-evaluation",
+        "ms-excel-precision-limits"
+      ]
+    },
+    "YIELDMAT": {
+      "arguments": [
+        {
+          "name": "settlement",
+          "kind": "settlement-date",
+          "required": true
+        },
+        {
+          "name": "maturity",
+          "kind": "maturity-date",
+          "required": true
+        },
+        {
+          "name": "issue",
+          "kind": "issue-date",
+          "required": true
+        },
+        {
+          "name": "rate",
+          "kind": "interest-rate",
+          "required": true
+        },
+        {
+          "name": "pr",
+          "kind": "price-per-100-face",
+          "required": true
+        },
+        {
+          "name": "basis",
+          "kind": "day-count-basis",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "annual-yield",
+        "shape": "scalar-number"
+      },
+      "semantics": {
+        "definition": "Returns the annual yield of a security that pays interest at maturity.",
+        "documented_behavior": "Microsoft documents YIELDMAT(settlement, maturity, issue, rate, pr, [basis]), #NUM! when rate < 0 or pr <= 0, and the example with settlement 3/15/2008, maturity 11/3/2008, issue 11/8/2007, rate 6.25%, pr 100.0123, basis 0 = 0.060954 (printed 6.10%).",
+        "equation": "YIELDMAT = (DIM/B*rate + 1 - pr/100 - A/B*rate) / (pr/100 + A/B*rate) * B/DSM.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
+        "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty required argument and an argument count outside the documented syntax also return #VALUE!.",
+        "day_count_profile": "Same maturity day-count profile as PRICEMAT.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-yieldmat",
         "ms-ooxml-formula-evaluation",
         "ms-excel-precision-limits"
       ]

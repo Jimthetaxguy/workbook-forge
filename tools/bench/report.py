@@ -8,6 +8,56 @@ from pathlib import Path
 from typing import Any
 
 
+def _phase_rows(results: list[dict[str, Any]]) -> str:
+    rows = []
+    for item in results:
+        detail = item.get("detail") or {}
+        phase_name = detail.get("phase")
+        phases = detail.get("phases")
+        if phase_name:
+            mem = ""
+            if detail.get("peak_rss_bytes"):
+                mem = f" rss={detail['peak_rss_bytes']}"
+            if detail.get("tracemalloc_peak_bytes"):
+                mem += f" tm={detail['tracemalloc_peak_bytes']}"
+            rows.append(
+                "<tr><td>{suite}</td><td>{name}</td><td>{phase}</td>"
+                "<td>{median}</td><td>{spread}</td><td>{mem}</td></tr>".format(
+                    suite=html.escape(str(item.get("suite", ""))),
+                    name=html.escape(str(item.get("name", ""))),
+                    phase=html.escape(str(phase_name)),
+                    median=html.escape(str(item.get("median_ms", ""))),
+                    spread=html.escape(str(item.get("spread_ms", ""))),
+                    mem=html.escape(mem.strip()),
+                )
+            )
+        elif isinstance(phases, list) and phases:
+            for phase in phases:
+                mem = ""
+                if phase.get("peak_rss_bytes"):
+                    mem = f" rss={phase['peak_rss_bytes']}"
+                if phase.get("tracemalloc_peak_bytes"):
+                    mem += f" tm={phase['tracemalloc_peak_bytes']}"
+                rows.append(
+                    "<tr><td>{suite}</td><td>{name}</td><td>{phase}</td>"
+                    "<td>{median}</td><td></td><td>{mem}</td></tr>".format(
+                        suite=html.escape(str(item.get("suite", ""))),
+                        name=html.escape(str(item.get("name", ""))),
+                        phase=html.escape(str(phase.get("name", ""))),
+                        median=html.escape(str(phase.get("elapsed_ms", ""))),
+                        mem=html.escape(mem.strip()),
+                    )
+                )
+    if not rows:
+        return "<p>No phase breakdown in this run.</p>"
+    return (
+        "<table><thead><tr><th>Suite</th><th>Measurement</th><th>Phase</th>"
+        "<th>Median/ms</th><th>Spread</th><th>Memory</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+    )
+
+
 def render_html(payload: dict[str, Any], comparison: dict[str, Any] | None = None) -> str:
     context = payload.get("context", {})
     results = payload.get("results", [])
@@ -24,25 +74,42 @@ def render_html(payload: dict[str, Any], comparison: dict[str, Any] | None = Non
                 median=html.escape(str(item.get("median_ms", ""))),
                 spread=html.escape(str(item.get("spread_ms", ""))),
                 unit=html.escape(str(item.get("unit", "ms"))),
-                detail=html.escape(item.get("skip_reason") or json.dumps(item.get("detail") or {}, sort_keys=True)[:240]),
+                detail=html.escape(
+                    item.get("skip_reason")
+                    or json.dumps(item.get("detail") or {}, sort_keys=True)[:240]
+                ),
             )
         )
     comparison_block = ""
     if comparison:
         reg = comparison.get("regressions") or []
+        noisy = comparison.get("noisy") or []
         comparison_block = (
             "<h2>Comparison</h2>"
             f"<p>Threshold: {html.escape(str(comparison.get('threshold')))} "
-            f"| regressions: {len(reg)} | ok: {comparison.get('ok')}</p>"
+            f"| MAD factor: {html.escape(str(comparison.get('mad_factor')))} "
+            f"| regressions: {len(reg)} | noisy: {len(noisy)} "
+            f"| ok: {comparison.get('ok')}</p>"
             "<ul>"
             + "".join(
                 f"<li>{html.escape(r['name'])}: {r['delta_pct']}% "
-                f"({r['baseline_median']} → {r['candidate_median']})</li>"
+                f"({r['baseline_median']} → {r['candidate_median']}; "
+                f"noise floor {r.get('noise_floor')})</li>"
                 for r in reg
             )
             + ("<li>None</li>" if not reg else "")
             + "</ul>"
         )
+        if noisy:
+            comparison_block += (
+                "<h3>Above threshold but within MAD noise</h3><ul>"
+                + "".join(
+                    f"<li>{html.escape(r['name'])}: {r['delta_pct']}% "
+                    f"(abs Δ {r.get('abs_delta')} ≤ floor {r.get('noise_floor')})</li>"
+                    for r in noisy
+                )
+                + "</ul>"
+            )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -69,6 +136,8 @@ code {{ background: #f2f5f8; padding: 0.1rem 0.25rem; }}
 <div>Note</div><div>{html.escape(str(context.get("note", "")))}</div>
 </div>
 {comparison_block}
+<h2>Phase breakdown</h2>
+{_phase_rows(results)}
 <h2>Results</h2>
 <table>
 <thead><tr><th>Suite</th><th>Name</th><th>Median</th><th>Spread</th><th>Unit</th><th>Status</th><th>Detail</th></tr></thead>

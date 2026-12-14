@@ -20,7 +20,58 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Typed-scalar lookup parity (MATCH/XMATCH/VLOOKUP)
+
+- **Change:** Python accepts a typed scalar as a one-element lookup/table array
+  for `MATCH`, `XMATCH` and `VLOOKUP` via shared `_as_lookup_range`, matching
+  Rust and the existing XLOOKUP profile. Removed the duplicated XLOOKUP wrap.
+  Docs: `behavior-profiles.md`, `insights.md` (P0-7 / stale P1-D1 / P2-D3).
+- **Tests:** `test_scalar_lookup_arrays.py`, dual-engine session case, Rust
+  `typed_scalars_are_one_element_lookup_arrays`. Expected values are
+  one-element identity arithmetic, not engine outputs.
+- **Left:** `COUNTIF(1,1)` Rust `#VALUE!` / Python wrap; HLOOKUP still refuses
+  typed scalar tables. No catalog/fixture edits; no version bump.
+
+## 2026-12-14 — Discount/maturity securities catalog batch
+
+- **Change:** Dual-engine `TBILLPRICE`, `TBILLYIELD`, `TBILLEQ`, `DISC`, `INTRATE`,
+  `RECEIVED`, `PRICEDISC`, `YIELDDISC`, `PRICEMAT` and `YIELDMAT` with Microsoft/
+  independent-arithmetic fixtures. Coverage 239→249 implemented; catalog-only
+  282→272; fixtures 3343→3374; sources 268→278; semantic specs 239→249.
+- **Boundary:** Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and odd
+  first/last remain catalog-only. TBILLEQ DSM>182 uses the longer bond-equivalent
+  branch as a Workbook Forge profile. No `schema_version`/`model_version` bump.
+
+## 2026-12-14 — Array shaping batch (TRANSPOSE…EXPAND)
+
+Adds ten lookup/reference array-shaping functions in both engines with shared
+fixtures from Microsoft pages and independent SEQUENCE/array-constant
+arithmetic: `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`,
+`CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND`. Coverage 229→239 implemented;
+fixtures 3,299→3,343. Worksheet spill projection remains unsupported.
+DROP(array,0) keeps the array (profile vs Microsoft's TAKE-copied wording).
+EXPAND pad_with error expressions (`1/0`, `IF(TRUE,1/0)`, `"x"&1/0`) fill
+padded cells with the error value in both engines; rows/columns still propagate.
+
+## 2026-12-14 — INDEX criteria-range parity and Cargo license field
+
+Rust `criteria_grid` accepts `INDEX`/`OFFSET` (and other `returns_reference`
+expressions) as a one-cell criteria range, matching Python and Microsoft's
+INDEX reference form. `=COUNTIF(INDEX(A1:A2,1),1)` with `A1=1` is 1 in both
+engines; HLOOKUP still refuses one-cell INDEX as table_array. Dropped the
+duplicate `license-file` from `rust/Cargo.toml` (proposed spec 04 partial)
+and added a policy test that each Cargo package sets exactly one of
+`license` / `license-file`. No catalog, fixture, or `worksheet_functions`
+edits; no version bump.
+
 ## Project activity
+
+### 2026-12-14 — cursor/Composer — TEXT month/weekday, mixed #/0, fractions, IFS blanks
+- Changed: deepened the Wave 5 `TEXT` subset in both engines with English `mmm`/`mmmm`/`mmmmm` and `ddd`/`dddd`, mixed `0`/`#` fractional digit trimming, and Microsoft `# ?/?` fraction codes (best-fraction independent arithmetic). Eighteen shared fixtures on top of main's 3,281 (→ 3,299), including Microsoft TEXT fraction/date examples, format-code table cases for `#.0#`, `SUMIFS`/`COUNTIFS`/`AVERAGEIFS` blank-criterion edges, and three large-magnitude `# ?/?` whole-part cases above signed 64-bit (Rust formats via `unsigned_integer_digits`, not `i64`). Semantic spec, behavior-profile and Formula Lab notes updated. No new catalog functions; no `schema_version` / `model_version` bump.
+- Why: PR #256 review residuals and Wave 5 remaining-gap notes; ledger labels and period headings need month names and mixed formats, and IFS blank criteria were thin.
+- Evidence: Microsoft TEXT page (`TEXT(4.34,"# ?/?")=4 1/3`, `TRIM(TEXT(0.34,"# ?/?"))=1/3`, `DDDD` weekday), Microsoft number-format codes (`#.0#`, `mmm`/`dddd`), civil-calendar Wednesday for `DATE(2012,3,14)`, and independent blank-criterion sums/averages. Never from either engine.
+- Boundaries: scientific notation, AM/PM times, multi-section `;` formats and colour/condition brackets still `#VALUE!`. English month/weekday names only. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: scientific/AM/PM TEXT; array shaping; P0-6/P0-7; SUBTOTAL/AGGREGATE.
 
 ### 2026-12-14 — cursor/Composer — Excel Desktop observation harness
 - Changed: added `tools/excel_desktop/` (generate / observe / compare), receipt and manifest schemas, VBA + Office Script macros, synthetic fixture receipts under `fixtures/excel_desktop/`, and docs (`docs/excel-desktop-harness.md`, cross-links). Reuses `tools/accounting_corpus` and `tools/bench` fixtures. No `schema_version` / `model_version` bump. No engine behavior change.
@@ -42,6 +93,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
 - Boundaries: Formula Lab prototype companion only; G-D still open.
 - Next/remaining: James on G-D.
+
+### 2026-12-14 — cursor/Composer — ledger text formats and precise ceiling/floor
+- Changed: implemented `TEXT`, `FIXED`, `NUMBERVALUE`, `DOLLAR`, `CEILING.PRECISE`, `FLOOR.PRECISE` and `ISO.CEILING` in both engines. Catalog entries, semantic specs and Microsoft source records for all seven. Thirty-seven shared fixtures on top of main's 3,244 (→ 3,281), including Microsoft printed examples, independent ROUND/serial arithmetic, date-path refusals for `;`/`]`/`@`/`?` (bounded subset; Microsoft uses those characters for multi-section, bracket, text, and fraction formats), and large-magnitude FIXED/DOLLAR/TEXT cases above signed 64-bit integer range (independent decimal arithmetic of 10^20). README/CONTEXT/status counts updated (222 → 229 implemented; 299 → 292 catalog-only). Insights rank 3 ledger subset marked closed. Aligned Rust date-path forbidden characters with Python; clippy-clean TEXT padding; Rust formats magnitudes without `i64` saturation.
+- Why: Wave 5 accounting fidelity — insights rank 3 leftover plus precise ceiling/floor used in tax/accounting rounding; accounting corpus wanted `TEXT`.
+- Evidence: expected values from Microsoft's TEXT, FIXED, NUMBERVALUE, DOLLAR, CEILING.PRECISE, FLOOR.PRECISE and ISO.CEILING pages (FIXED(1234.567,1)=1,234.6; NUMBERVALUE("2.500,27",",",".")=2500.27; TEXT(1234.567,"$#,##0.00")=$1,234.57; CEILING.PRECISE(-4.3)=-4) plus independent DOLLAR parentheses and DATE(2012,3,14)→serial 40982 date text. Never from either engine.
+- Boundaries: `TEXT` format subset refuses fractions, scientific and AM/PM; `DOLLAR`/`FIXED`/`NUMBERVALUE` omitted separators use a US/en profile. Excel Desktop not observed; grades stay `dual_engine`. No `schema_version` / `model_version` bump.
+- Next/remaining: broader `TEXT` formats; array shaping (`TRANSPOSE`/`TOCOL`/…); P0-6/P0-7; SUBTOTAL/AGGREGATE.
 
 ### 2026-12-14 — cursor/Composer — simple financial leftovers
 - Changed: implemented `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR` and `ISPMT` in both engines as standalone helpers in `worksheet_functions` (Python and Rust), with thin dispatch only. Catalog entries, semantic specs and Microsoft source records for all eight. Forty-two shared fixtures on top of main's 3,202 (→ 3,244), including Microsoft printed examples, independent closed-form arithmetic, and six parity cases for DOLLARDE half-away ties, PDURATION log1p tiny rates, and EFFECT mixed-error precedence. README/CONTEXT/status counts updated (214 → 222 implemented; 307 → 299 catalog-only). Insights rank 7 marked closed.

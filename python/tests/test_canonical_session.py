@@ -334,12 +334,12 @@ def _sheet_model(cells: dict, *, inputs: dict | None = None, outputs: dict | Non
 
 
 def test_graph_refused_pass_counts_every_formula_unresolved_and_publishes_nothing(backend):
-    # C1 names two ranges of 60000 cells. The engines expand at most 100000
-    # referenced cells per workbook (resource_limit) and 120000 is over, so the
+    # C1 names two ranges of 600000 cells. The engines accept at most 1000000
+    # referenced cells per workbook (resource_limit) and 1200000 is over, so the
     # graph is refused before any cell runs. Such a pass has no closure: it
     # reports no value and counts every formula cell of the document (A3, B1,
     # B2, C1: four) as unresolved (session contract, section 5).
-    model = _sheet_model({"A1": 1, "A2": 2, "A3": "=A1+A2", "B1": "=A1*10", "B2": "=1+", "C1": "=SUM(A1:A60000)+SUM(D1:D60000)"})
+    model = _sheet_model({"A1": 1, "A2": 2, "A3": "=A1+A2", "B1": "=A1*10", "B2": "=1+", "C1": "=SUM(A1:A600000)+SUM(D1:D600000)"})
     session = CalculationSession(model, backend=backend)
     for _ in range(2):
         # The second pass has the same null base: the first published nothing.

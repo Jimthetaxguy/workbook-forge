@@ -1,8 +1,10 @@
-"""Text, lookup, aggregate/stat, cash-flow and simple-financial helpers.
+"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity
+financial and array-shaping helpers.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
 (including trigonometry) and XOR stay in ``__init__`` until a later extract.
-Public evaluate APIs remain on the package root.
+FILTER/SORT/UNIQUE/SEQUENCE stay beside them in ``__init__``; TRANSPOSE and the
+dynamic-array shaping family live here. Public evaluate APIs remain on the package root.
 """
 
 from __future__ import annotations
@@ -30,18 +32,29 @@ from . import (
     _column_name,
     _coordinate,
     _date_time_text_call,
+    _day_count_serial,
+    _days360_serials,
+    _days_in_month,
     _dereference,
     _eval,
     _eval_value,
     _excel_text_length_units,
+    _excel_ymd_to_serial,
+    _OPTIONAL_OMITTED,
+    _filter_matrix,
     _finite_number,
     _flatten,
+    _formula_array_result,
+    _is_excel_leap_year,
     _join_text_bounded,
     _keeps_reference,
     _number_argument,
     _number_arguments,
     _range_value,
     _returns_reference,
+    _decimal_digits,
+    _excel_serial_ymd,
+    _round_to_precision,
     _scalar_argument,
     _scalar_arguments,
     _text,
@@ -82,6 +95,68 @@ _TEXT_FUNCTION_ARITY = {
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+_TEXT_FORMAT_ARITY = {
+    "FIXED": (1, 3),
+    "DOLLAR": (1, 2),
+    "NUMBERVALUE": (1, 3),
+    "TEXT": (2, 2),
+}
+
+_ARRAY_SHAPING_NAMES = frozenset({
+    "TRANSPOSE",
+    "TOCOL",
+    "TOROW",
+    "HSTACK",
+    "VSTACK",
+    "CHOOSECOLS",
+    "CHOOSEROWS",
+    "TAKE",
+    "DROP",
+    "EXPAND",
+})
+_DATE_FORMAT_TOKEN = re.compile(
+    r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
+)
+_NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
+_FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
+_MONTH_ABBREV = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+_MONTH_FULL = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+_WEEKDAY_ABBREV = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+_WEEKDAY_FULL = (
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+)
 _UNICODE_CODE_POINT_MAX = 0x10FFFF
 _UNICODE_SURROGATE_START = 0xD800
 _UNICODE_SURROGATE_END = 0xDFFF
@@ -162,6 +237,449 @@ def _replace_text(old: str, start: float, count: float, new: str) -> str | Error
     begin = length if start - 1 >= length else int(start - 1)
     end = length if count >= length - begin else begin + int(count)
     return _bounded_text(old[:begin] + new + old[end:], "REPLACE")
+
+
+
+
+def _commas_integer(digits: str) -> str:
+    """Insert US thousands separators into an unsigned integer digit string."""
+    if len(digits) <= 3:
+        return digits
+    parts: list[str] = []
+    while digits:
+        parts.append(digits[-3:])
+        digits = digits[:-3]
+    return ",".join(reversed(parts))
+
+
+def _format_fixed_text(number: float, decimals: int, no_commas: bool) -> str | ErrorValue:
+    """FIXED/DOLLAR shared decimal text after ROUND half-away semantics."""
+    rounded = _round_to_precision(number, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    sign = "-" if rounded < 0 else ""
+    magnitude = abs(float(rounded))
+    if decimals >= 0:
+        body = f"{magnitude:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+        if not no_commas:
+            integer = _commas_integer(integer)
+        formatted = integer if decimals == 0 else f"{integer}.{fraction}"
+        return sign + formatted
+    # Negative decimals: no fractional part; ROUND already moved the place.
+    integer = str(int(abs(rounded))) if rounded != 0 else "0"
+    if not no_commas:
+        integer = _commas_integer(integer)
+    return sign + integer
+
+
+def _format_dollar_text(number: float, decimals: int) -> str | ErrorValue:
+    """DOLLAR: currency text with parentheses for negatives (US $ profile)."""
+    rounded = _round_to_precision(number, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    body = _format_fixed_text(abs(float(rounded)), decimals, False)
+    if isinstance(body, ErrorValue):
+        return body
+    if float(rounded) < 0:
+        return f"(${body})"
+    return f"${body}"
+
+
+def _numbervalue_parse(text: str, decimal_sep: str, group_sep: str) -> float | ErrorValue:
+    """NUMBERVALUE: locale-independent parse from Microsoft's documented rules."""
+    if decimal_sep == group_sep:
+        return ErrorValue("#VALUE!", "NUMBERVALUE separators must differ")
+    # Spaces are ignored everywhere.
+    cleaned = "".join(character for character in text if character not in " \t\r\n")
+    if cleaned == "":
+        return 0.0
+    percent = 0
+    while cleaned.endswith("%"):
+        percent += 1
+        cleaned = cleaned[:-1]
+    if cleaned == "":
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    sign = 1.0
+    if cleaned[0] in "+-":
+        sign = -1.0 if cleaned[0] == "-" else 1.0
+        cleaned = cleaned[1:]
+    if cleaned == "":
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    if cleaned.count(decimal_sep) > 1:
+        return ErrorValue("#VALUE!", "NUMBERVALUE has more than one decimal separator")
+    if decimal_sep in cleaned:
+        integer, _, fraction = cleaned.partition(decimal_sep)
+        if group_sep in fraction:
+            return ErrorValue("#VALUE!", "NUMBERVALUE group separator after the decimal")
+        integer = integer.replace(group_sep, "")
+        if not integer and not fraction:
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        if integer and not integer.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        if fraction and not fraction.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        raw = f"{integer or '0'}.{fraction}"
+    else:
+        raw = cleaned.replace(group_sep, "")
+        if not raw or not raw.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    try:
+        value = sign * float(raw)
+    except ValueError:
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    if not math.isfinite(value):
+        return ErrorValue("#NUM!", "NUMBERVALUE result is outside the numeric range")
+    for _ in range(percent):
+        value /= 100.0
+        if not math.isfinite(value):
+            return ErrorValue("#NUM!", "NUMBERVALUE result is outside the numeric range")
+    return value if value != 0 else 0.0
+
+
+def _trim_fraction_digits(fraction: str, pattern: str) -> str:
+    """Drop trailing zeros only where the pattern uses ``#`` (mixed ``0``/``#``)."""
+    digits = list(fraction)
+    index = len(digits) - 1
+    while index >= 0 and digits[index] == "0" and pattern[index] == "#":
+        digits.pop()
+        index -= 1
+    return "".join(digits)
+
+
+def _format_fraction_field(value: int, pattern: str) -> str:
+    """Render a numerator/denominator field under ``0``/``#``/``?`` placeholders."""
+    text = str(value)
+    width = len(pattern)
+    if len(text) >= width:
+        return text
+    if "0" in pattern:
+        return text.zfill(width)
+    if "?" in pattern:
+        return text.rjust(width)
+    return text
+
+
+def _best_fraction(fractional: float, max_denominator: int) -> tuple[int, int]:
+    """Best reduced fraction for a remainder in ``[0, 1)`` with ``den ≤ max``.
+
+    Independent arithmetic used by both engines: minimize absolute error, then
+    prefer the smaller denominator on ties (Microsoft ``# ?/?`` → ``4 1/3``).
+    """
+    if fractional == 0 or max_denominator < 1:
+        return 0, 1
+    best_n, best_d = 0, 1
+    best_err = fractional
+    for denominator in range(1, max_denominator + 1):
+        numerator = int(_round_half_away_from_zero(fractional * denominator))
+        if numerator < 0 or numerator > denominator:
+            continue
+        err = abs(fractional - (numerator / denominator))
+        if err < best_err - 1e-15 or (abs(err - best_err) <= 1e-15 and denominator < best_d):
+            best_err = err
+            best_n, best_d = numerator, denominator
+    divisor = math.gcd(best_n, best_d) or 1
+    return best_n // divisor, best_d // divisor
+
+
+def _text_fraction_format(number: float, format_text: str) -> str | ErrorValue | None:
+    """Microsoft fraction codes such as ``# ?/?``; ``None`` when not a fraction format."""
+    if "/" not in format_text or _FRACTION_FORMAT_FORBIDDEN.search(format_text):
+        return None
+    if format_text.count("/") != 1:
+        return None
+    left, _, right = format_text.partition("/")
+    if not right or any(character not in "0#?" for character in right):
+        return None
+    # Numerator is the trailing placeholder run on the left of '/'.
+    num_end = len(left)
+    num_start = num_end
+    while num_start > 0 and left[num_start - 1] in "0#?":
+        num_start -= 1
+    numerator_pat = left[num_start:num_end]
+    if not numerator_pat:
+        return None
+    head = left[:num_start]
+    spacer = ""
+    if head.endswith(" "):
+        spacer = " "
+        head = head[:-1]
+    prefix = ""
+    suffix = ""
+    if head.startswith("$"):
+        prefix = "$"
+        head = head[1:]
+    if head.endswith("$"):
+        suffix = "$"
+        head = head[:-1]
+    integer_pat = head
+    if integer_pat and any(character not in "0#," for character in integer_pat):
+        return None
+    use_commas = "," in integer_pat
+    integer_pat = integer_pat.replace(",", "")
+    if integer_pat and any(character not in "0#" for character in integer_pat):
+        return None
+    max_denominator = 10 ** len(right) - 1
+    if max_denominator < 1:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    sign = "-" if number < 0 else ""
+    magnitude = abs(float(number))
+    whole = math.trunc(magnitude)
+    fractional = magnitude - whole
+    if fractional == 0:
+        numerator, denominator = 0, 1
+    else:
+        numerator, denominator = _best_fraction(fractional, max_denominator)
+        if numerator == denominator:
+            whole += 1
+            numerator, denominator = 0, 1
+    if integer_pat:
+        integer = str(whole)
+        min_digits = integer_pat.count("0")
+        if len(integer) < min_digits:
+            integer = integer.zfill(min_digits)
+        if set(integer_pat) <= {"#"} and integer == "0":
+            integer = ""
+        if use_commas and integer:
+            integer = _commas_integer(integer)
+    else:
+        integer = ""
+        spacer = ""
+    # Whole values omit the fraction field (Microsoft's mixed-number style).
+    if numerator == 0 and integer:
+        body = integer
+    else:
+        num_text = _format_fraction_field(numerator, numerator_pat)
+        den_text = _format_fraction_field(denominator, right)
+        body = f"{integer}{spacer}{num_text}/{den_text}"
+    return sign + prefix + body + suffix
+
+
+def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
+    """Bounded TEXT number formats used in ledgers: 0/#, commas, $, %."""
+    if _NUMBER_FORMAT_FORBIDDEN.search(format_text) or ";" in format_text:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    # Percent scales before rounding.
+    percent = format_text.endswith("%")
+    core = format_text[:-1] if percent else format_text
+    # Strip a leading/trailing $ for the numeric core; keep as prefix/suffix.
+    prefix = ""
+    suffix = ""
+    if core.startswith("$"):
+        prefix = "$"
+        core = core[1:]
+    if core.endswith("$"):
+        suffix = "$"
+        core = core[:-1]
+    if not core:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    # Trailing scaling commas after the integer placeholders.
+    scale = 0
+    while core.endswith(","):
+        scale += 1
+        core = core[:-1]
+    if "." in core:
+        integer_pat, _, fraction_pat = core.partition(".")
+    else:
+        integer_pat, fraction_pat = core, None
+    if any(character not in "0#," for character in integer_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    if fraction_pat is not None and any(character not in "0#" for character in fraction_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    use_commas = "," in integer_pat
+    integer_pat = integer_pat.replace(",", "")
+    if not integer_pat or any(character not in "0#" for character in integer_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    decimals = len(fraction_pat) if fraction_pat is not None else 0
+    value = number * (100.0 if percent else 1.0)
+    for _ in range(scale):
+        value /= 1000.0
+    rounded = _round_to_precision(value, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    sign = "-" if rounded < 0 else ""
+    magnitude = abs(float(rounded))
+    if decimals > 0:
+        body = f"{magnitude:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+    else:
+        integer = str(int(magnitude)) if magnitude != 0 else "0"
+        fraction = ""
+    # Leading zeros / minimum width from 0 placeholders in the integer pattern.
+    min_digits = integer_pat.count("0")
+    if len(integer) < min_digits:
+        integer = integer.zfill(min_digits)
+    # A pattern of only # with a zero value yields empty integer digits.
+    if integer_pat.replace("#", "") == "" and integer == "0" and "0" not in integer_pat:
+        integer = ""
+    if use_commas and integer:
+        integer = _commas_integer(integer)
+    if fraction_pat is not None:
+        while len(fraction) < decimals:
+            fraction += "0"
+        # Mixed 0/#: strip trailing zeros only on '#' placeholders (MS ####.# / #.0#).
+        fraction = _trim_fraction_digits(fraction, fraction_pat)
+        formatted = f"{integer}.{fraction}" if fraction else integer
+    else:
+        formatted = integer
+    if percent:
+        formatted += "%"
+    return sign + prefix + formatted + suffix
+
+
+def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
+    """Bounded TEXT date formats: Y/M/D runs plus English month/weekday names."""
+    if _NUMBER_FORMAT_FORBIDDEN.search(format_text):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    try:
+        year, month, day = _excel_serial_ymd(serial)
+    except OverflowError:
+        return ErrorValue("#NUM!", "TEXT date serial is outside the supported range")
+    # Excel Sunday=0 weekday index from the 1900 serial day (engine profile).
+    serial_day = math.floor(serial)
+    weekday = int((serial_day - 1) % 7)
+    output: list[str] = []
+    index = 0
+    while index < len(format_text):
+        match = _DATE_FORMAT_TOKEN.match(format_text, index)
+        if match is None:
+            character = format_text[index]
+            if character.isalpha():
+                return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"y", "yy", "yyy", "yyyy"}:
+            text_year = f"{year:04d}"
+            output.append(text_year if token in {"yyyy", "yyy"} else text_year[-2:])
+        elif token == "mmmmm":
+            output.append(_MONTH_ABBREV[month - 1][:1])
+        elif token == "mmmm":
+            output.append(_MONTH_FULL[month - 1])
+        elif token == "mmm":
+            output.append(_MONTH_ABBREV[month - 1])
+        elif token in {"m", "mm"}:
+            output.append(f"{month:02d}" if token == "mm" else str(month))
+        elif token == "dddd":
+            output.append(_WEEKDAY_FULL[weekday])
+        elif token == "ddd":
+            output.append(_WEEKDAY_ABBREV[weekday])
+        elif token == "dd":
+            output.append(f"{day:02d}")
+        else:
+            output.append(str(day))
+    return "".join(output)
+
+
+def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
+    """TEXT(value, format_text) under the ledger format subset."""
+    if isinstance(value, bool):
+        number = 1.0 if value else 0.0
+    elif value is None:
+        number = 0.0
+    elif isinstance(value, (int, float)):
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+    elif isinstance(value, str):
+        parsed = _value_of(value)
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        number = float(parsed)  # type: ignore[arg-type]
+    else:
+        return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
+    # Date formats: only Y/M/D(/names) tokens and non-letter literals.
+    stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
+    if stripped != format_text and all(not character.isalpha() for character in stripped):
+        return _text_date_format(float(number), format_text)
+    fraction = _text_fraction_format(float(number), format_text)
+    if fraction is not None:
+        return fraction
+    return _text_number_format(float(number), format_text)
+
+
+def _text_format_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FIXED, DOLLAR, NUMBERVALUE and TEXT."""
+    low, high = _TEXT_FORMAT_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+    if name == "TEXT":
+        values = _scalar_arguments(children, cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        format_text = _text(values[1])
+        if isinstance(format_text, ErrorValue):
+            return format_text
+        result = _text_format_value(values[0], format_text)
+        if isinstance(result, ErrorValue):
+            return result
+        return _bounded_text(result, "TEXT")
+    if name == "NUMBERVALUE":
+        if any(child.kind == "missing" for child in children):
+            return ErrorValue("#VALUE!", "NUMBERVALUE argument was omitted")
+        values = _scalar_arguments(children, cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        # Omitted separators: US/en Workbook Forge profile (dot decimal, comma group).
+        decimal_sep = "."
+        group_sep = ","
+        if len(values) >= 2:
+            sep = _text(values[1])
+            if isinstance(sep, ErrorValue):
+                return sep
+            decimal_sep = sep[:1] if sep else ""
+            if decimal_sep == "":
+                return ErrorValue("#VALUE!", "NUMBERVALUE decimal separator is empty")
+        if len(values) >= 3:
+            sep = _text(values[2])
+            if isinstance(sep, ErrorValue):
+                return sep
+            group_sep = sep[:1] if sep else ""
+            if group_sep == "":
+                return ErrorValue("#VALUE!", "NUMBERVALUE group separator is empty")
+        return _numbervalue_parse(text, decimal_sep, group_sep)
+    # FIXED / DOLLAR
+    if any(child.kind == "missing" for child in children):
+        return ErrorValue("#VALUE!", f"{name} argument was omitted")
+    first = _scalar_argument(children[0], cells, sheet_name, budget)
+    if isinstance(first, ErrorValue):
+        return first
+    number = _binary64(first)
+    if isinstance(number, ErrorValue):
+        return number
+    decimals = 2
+    if len(children) >= 2:
+        digits = _decimal_digits(_scalar_argument(children[1], cells, sheet_name, budget))
+        if isinstance(digits, ErrorValue):
+            return digits
+        decimals = digits
+    if name == "DOLLAR":
+        result = _format_dollar_text(number, decimals)
+        if isinstance(result, ErrorValue):
+            return result
+        return _bounded_text(result, "DOLLAR")
+    no_commas = False
+    if len(children) >= 3:
+        flag = _truth(_scalar_argument(children[2], cells, sheet_name, budget))
+        if isinstance(flag, ErrorValue):
+            return flag
+        no_commas = bool(flag)
+    result = _format_fixed_text(number, decimals, no_commas)
+    if isinstance(result, ErrorValue):
+        return result
+    return _bounded_text(result, "FIXED")
 
 
 def _text_call(
@@ -287,8 +805,8 @@ def _dimension_call(
             return ErrorValue("#REF!", str(error))
         rows = abs(first_row - last_row) + 1
         columns = abs(first_column - last_column) + 1
-        if rows * columns > 100_000:
-            return ErrorValue("#NUM!", "range exceeds the 100000-cell evaluation limit")
+        if rows * columns > 1_000_000:
+            return ErrorValue("#NUM!", "range exceeds the 1000000-cell evaluation limit")
     else:
         value = _dereference(_eval(child, cells, sheet_name, budget))
         if isinstance(value, ErrorValue):
@@ -1011,6 +1529,300 @@ def _simple_financial_call(
         return ErrorValue("#NUM!", "ISPMT result exceeds the supported numeric range")
     return _finite_number(result)
 
+
+_DISCOUNT_MATURITY_ARITY = {
+    "TBILLPRICE": (3, 3),
+    "TBILLYIELD": (3, 3),
+    "TBILLEQ": (3, 3),
+    "DISC": (4, 5),
+    "INTRATE": (4, 5),
+    "RECEIVED": (4, 5),
+    "PRICEDISC": (4, 5),
+    "YIELDDISC": (4, 5),
+    "PRICEMAT": (5, 6),
+    "YIELDMAT": (5, 6),
+}
+
+
+def _security_leap_period(start: int, end: int) -> bool:
+    """Whether Actual/Actual DaysInYear counts a leap day for a <=1y span."""
+    start_year, start_month, start_day = _excel_serial_ymd(start)
+    end_year, end_month, end_day = _excel_serial_ymd(end)
+    if start_year == end_year:
+        return _is_excel_leap_year(start_year)
+    if end_month == 2 and end_day == 29:
+        return True
+    if end_year != start_year + 1:
+        return False
+    if _is_excel_leap_year(start_year):
+        return start_month <= 2
+    if _is_excel_leap_year(end_year):
+        return end_month > 2
+    return False
+
+
+def _within_one_calendar_year(start: int, end: int) -> bool:
+    start_year, start_month, start_day = _excel_serial_ymd(start)
+    end_year, end_month, end_day = _excel_serial_ymd(end)
+    return start_year == end_year or (
+        end_year == start_year + 1
+        and (start_month > end_month or (start_month == end_month and start_day >= end_day))
+    )
+
+
+def _security_days_in_year(start: int, end: int) -> float:
+    """ExcelFinancialFunctions DaysInYear(start, end) for security formulas."""
+    if _within_one_calendar_year(start, end):
+        return 366.0 if _security_leap_period(start, end) else 365.0
+    start_year, _, _ = _excel_serial_ymd(start)
+    end_year, _, _ = _excel_serial_ymd(end)
+    tot_years = (end_year - start_year) + 1
+    if tot_years <= 0:
+        return 365.0
+    tot_days = _excel_ymd_to_serial(end_year + 1, 1, 1) - _excel_ymd_to_serial(start_year, 1, 1)
+    return tot_days / float(tot_years)
+
+
+def _security_day_count(start: int, end: int, basis: int) -> tuple[float, float] | ErrorValue:
+    """Return (days, days_in_year) for DISC/INTRATE/RECEIVED/PRICEDISC/YIELDDISC."""
+    if basis in (0, 4):
+        return float(_days360_serials(start, end, european=(basis == 4))), 360.0
+    days = float(end - start)
+    if basis == 1:
+        return days, _security_days_in_year(start, end)
+    if basis == 2:
+        return days, 360.0
+    return days, 365.0
+
+
+def _maturity_day_count(
+    settlement: int, maturity: int, issue: int, basis: int
+) -> tuple[float, float, float, float] | ErrorValue:
+    """Return (B, DIM, A, DSM) for PRICEMAT/YIELDMAT."""
+    factors = _security_day_count(issue, maturity, basis)
+    if isinstance(factors, ErrorValue):
+        return factors
+    dim, _ = factors
+    accrued = _security_day_count(issue, settlement, basis)
+    if isinstance(accrued, ErrorValue):
+        return accrued
+    a, _ = accrued
+    if basis == 1:
+        b = _security_days_in_year(issue, settlement)
+    elif basis in (0, 2, 4):
+        b = 360.0
+    else:
+        b = 365.0
+    return b, dim, a, dim - a
+
+
+def _add_years_serial(serial: int, years: int) -> int | ErrorValue:
+    year, month, day = _excel_serial_ymd(serial)
+    target_year = year + years
+    if not 1 <= target_year <= 9999:
+        return ErrorValue("#NUM!", "date is outside the supported range")
+    day = min(day, _days_in_month(target_year, month))
+    return _excel_ymd_to_serial(target_year, month, day)
+
+
+def _discount_maturity_values(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    date_count: int,
+    number_count: int,
+    optional_basis: bool,
+) -> tuple[list[int], list[float], int] | ErrorValue:
+    """Dates, numbers and basis for discount/maturity securities."""
+    required = date_count + number_count
+    values: list[object] = []
+    for index, child in enumerate(children):
+        if optional_basis and index == required and child.kind == "missing":
+            values.append(0.0)
+            continue
+        if child.kind == "missing":
+            return ErrorValue("#VALUE!", "argument is required")
+        values.append(_dereference(_eval(child, cells, sheet_name, budget)))
+    if optional_basis and len(children) == required:
+        values.append(0.0)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in values):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+    dates: list[int] = []
+    for value in values[:date_count]:
+        serial = _day_count_serial(value, error_code="#VALUE!")
+        if isinstance(serial, ErrorValue):
+            return serial
+        dates.append(serial)
+    numbers: list[float] = []
+    for value in values[date_count:date_count + number_count]:
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        if not math.isfinite(number):
+            return ErrorValue("#NUM!", "numeric argument must be finite")
+        numbers.append(float(number))
+    if not optional_basis:
+        return dates, numbers, 0
+    basis_value = values[date_count + number_count]
+    basis_number = _binary64(basis_value)
+    if isinstance(basis_number, ErrorValue):
+        return basis_number
+    if not math.isfinite(basis_number):
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = math.trunc(basis_number)
+    if not 0 <= basis <= 4:
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    return dates, numbers, basis
+
+
+def _discount_maturity_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT."""
+    low, high = _DISCOUNT_MATURITY_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name in {"TBILLPRICE", "TBILLYIELD", "TBILLEQ"}:
+        parsed = _discount_maturity_values(
+            children, cells, sheet_name, budget,
+            date_count=2, number_count=1, optional_basis=False,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity), (rate,), _basis = parsed
+        if settlement >= maturity:
+            return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+        limit = _add_years_serial(settlement, 1)
+        if isinstance(limit, ErrorValue):
+            return limit
+        if maturity > limit:
+            return ErrorValue("#NUM!", f"{name} requires maturity within one year of settlement")
+        if rate <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a positive rate or price")
+        dsm = float(maturity - settlement)
+        try:
+            if name == "TBILLPRICE":
+                result = 100.0 * (1.0 - rate * dsm / 360.0)
+                if result <= 0.0:
+                    return ErrorValue("#NUM!", "TBILLPRICE result must be positive")
+            elif name == "TBILLYIELD":
+                result = (100.0 - rate) / rate * 360.0 / dsm
+            else:
+                # Microsoft documents the DSM<=182 form; longer bills use Excel's
+                # bond-equivalent branch (Workbook Forge profile until observed).
+                if dsm > 182.0:
+                    price = (100.0 - rate * 100.0 * dsm / 360.0) / 100.0
+                    days = 366.0 if dsm == 366.0 else 365.0
+                    term = (dsm / days) ** 2 - (2.0 * dsm / days - 1.0) * (1.0 - 1.0 / price)
+                    if term < 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ discriminant is negative")
+                    denom = 2.0 * dsm / days - 1.0
+                    if denom == 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ denominator is zero")
+                    result = 2.0 * (math.sqrt(term) - dsm / days) / denom
+                else:
+                    denom = 360.0 - rate * dsm
+                    if denom == 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ denominator is zero")
+                    result = 365.0 * rate / denom
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+        return _finite_number(result)
+
+    if name in {"PRICEMAT", "YIELDMAT"}:
+        parsed = _discount_maturity_values(
+            children, cells, sheet_name, budget,
+            date_count=3, number_count=2, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity, issue), (rate, second), basis = parsed
+        if settlement >= maturity:
+            return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+        if name == "PRICEMAT":
+            if rate < 0.0 or second < 0.0:
+                return ErrorValue("#NUM!", "PRICEMAT requires nonnegative rate and yield")
+        else:
+            if rate < 0.0 or second <= 0.0:
+                return ErrorValue("#NUM!", "YIELDMAT requires nonnegative rate and positive price")
+        factors = _maturity_day_count(settlement, maturity, issue, basis)
+        if isinstance(factors, ErrorValue):
+            return factors
+        b, dim, a, dsm = factors
+        if dsm == 0.0 or b == 0.0:
+            return ErrorValue("#NUM!", f"{name} day count is zero")
+        try:
+            if name == "PRICEMAT":
+                result = (100.0 + (dim / b * rate * 100.0)) / (1.0 + (dsm / b * second)) - (
+                    a / b * rate * 100.0
+                )
+            else:
+                term1 = dim / b * rate + 1.0 - second / 100.0 - a / b * rate
+                term2 = second / 100.0 + a / b * rate
+                if term2 == 0.0:
+                    return ErrorValue("#NUM!", "YIELDMAT denominator is zero")
+                result = term1 / term2 * (b / dsm)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+        return _finite_number(result)
+
+    parsed = _discount_maturity_values(
+        children, cells, sheet_name, budget,
+        date_count=2, number_count=2, optional_basis=True,
+    )
+    if isinstance(parsed, ErrorValue):
+        return parsed
+    (settlement, maturity), (first, second), basis = parsed
+    if settlement >= maturity:
+        return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+    if name in {"DISC", "YIELDDISC"}:
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires positive price and redemption")
+    elif name == "INTRATE":
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "INTRATE requires positive investment and redemption")
+    elif name == "RECEIVED":
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "RECEIVED requires positive investment and discount")
+    else:  # PRICEDISC
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "PRICEDISC requires positive discount and redemption")
+    factors = _security_day_count(settlement, maturity, basis)
+    if isinstance(factors, ErrorValue):
+        return factors
+    dim, b = factors
+    if dim == 0.0 or b == 0.0:
+        return ErrorValue("#NUM!", f"{name} day count is zero")
+    try:
+        if name == "DISC":
+            result = (1.0 - first / second) * b / dim
+        elif name == "INTRATE":
+            result = (second - first) / first * b / dim
+        elif name == "RECEIVED":
+            discount_factor = second * dim / b
+            if discount_factor >= 1.0:
+                return ErrorValue("#NUM!", "RECEIVED discount factor must be below 1")
+            result = first / (1.0 - discount_factor)
+        elif name == "PRICEDISC":
+            result = second - first * second * dim / b
+        else:  # YIELDDISC
+            result = (second - first) / first * b / dim
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+    return _finite_number(result)
+
+
 _PLAIN_NUMBER_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _AGGREGATE_FUNCTIONS = {
     "PRODUCT": 255,
@@ -1623,3 +2435,408 @@ def _cash_flow_call(
     if cost == 0.0 or not math.isfinite(cost) or not math.isfinite(income):
         return ErrorValue("#NUM!", "MIRR is outside the supported numeric range")
     return _finite_number(_real_power(-income / cost, 1.0 / (len(flows) - 1)) - 1.0)
+
+
+def _blank_to_zero(value: Scalar) -> Scalar:
+    """Blank cells become 0 in TOCOL/TOROW/HSTACK/VSTACK (Microsoft pages)."""
+    return 0.0 if value is None else value
+
+
+def _is_blank_cell(value: Scalar) -> bool:
+    return value is None
+
+
+def _is_error_cell(value: Scalar) -> bool:
+    return isinstance(value, ErrorValue)
+
+
+def _array_shaping_count(
+    value: object,
+    *,
+    name: str,
+    label: str,
+) -> int | None | ErrorValue:
+    """Optional TAKE/DROP/EXPAND count: omitted → None; blank cell → 0."""
+    if value is _OPTIONAL_OMITTED:
+        return None
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} {label} must be scalar")
+    if value is None:
+        return 0
+    number = _binary64(value)
+    if isinstance(number, ErrorValue):
+        return number
+    if not math.isfinite(number):
+        return ErrorValue("#NUM!", f"{name} {label} must be finite")
+    return int(math.trunc(number))
+
+
+def _resolve_axis_index(index: int, length: int, *, name: str) -> int | ErrorValue:
+    """1-based index; negatives count from the end (CHOOSECOLS/CHOOSEROWS)."""
+    if index == 0 or abs(index) > length:
+        return ErrorValue("#VALUE!", f"{name} index is outside the array")
+    return index - 1 if index > 0 else length + index
+
+
+def _take_drop_slice(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    rows: int | None,
+    columns: int | None,
+    *,
+    name: str,
+    dropping: bool,
+) -> ArrayValue | ErrorValue:
+    """Shared TAKE/DROP axis slicing. Empty result is #CALC!."""
+    height = len(matrix)
+    width = len(matrix[0])
+    if rows is None and columns is None:
+        return ErrorValue("#VALUE!", f"{name} needs rows or columns")
+
+    def axis(count: int | None, size: int) -> tuple[int, int] | ErrorValue:
+        if count is None:
+            return 0, size
+        if not dropping and count == 0:
+            return ErrorValue("#CALC!", f"{name} produced an empty array")
+        if dropping and count == 0:
+            # DROP(array, 0) keeps the axis. Microsoft's DROP page copies TAKE's
+            # "0 → #CALC!" wording; keep-all matches the verb and is a profile.
+            return 0, size
+        if abs(count) >= size:
+            if dropping:
+                return ErrorValue("#CALC!", f"{name} produced an empty array")
+            # TAKE more than available returns the whole axis (Excel).
+            count = size if count > 0 else -size
+        if dropping:
+            if count > 0:
+                return count, size
+            return 0, size + count
+        if count > 0:
+            return 0, count
+        return size + count, size
+
+    row_span = axis(rows, height)
+    if isinstance(row_span, ErrorValue):
+        return row_span
+    col_span = axis(columns, width)
+    if isinstance(col_span, ErrorValue):
+        return col_span
+    row_start, row_end = row_span
+    col_start, col_end = col_span
+    if row_start >= row_end or col_start >= col_end:
+        return ErrorValue("#CALC!", f"{name} produced an empty array")
+    result = tuple(
+        tuple(matrix[row][col] for col in range(col_start, col_end))
+        for row in range(row_start, row_end)
+    )
+    return _formula_array_result(result)
+
+
+def _stack_arrays(
+    matrices: list[tuple[tuple[Scalar, ...], ...]],
+    *,
+    horizontal: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    """HSTACK / VSTACK with #N/A padding and blank→0 (Microsoft examples)."""
+    if not matrices:
+        return ErrorValue("#VALUE!", f"{name} needs at least one array")
+    na = ErrorValue("#N/A", f"{name} pad")
+    if horizontal:
+        height = max(len(matrix) for matrix in matrices)
+        width = sum(len(matrix[0]) for matrix in matrices)
+        if height * width > 100_000:
+            return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+        rows: list[list[Scalar]] = [[na] * width for _ in range(height)]
+        col_offset = 0
+        for matrix in matrices:
+            block_h = len(matrix)
+            block_w = len(matrix[0])
+            for row in range(block_h):
+                for col in range(block_w):
+                    rows[row][col_offset + col] = _blank_to_zero(matrix[row][col])
+            col_offset += block_w
+        return _formula_array_result(tuple(tuple(row) for row in rows))
+
+    width = max(len(matrix[0]) for matrix in matrices)
+    height = sum(len(matrix) for matrix in matrices)
+    if height * width > 100_000:
+        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    rows = []
+    for matrix in matrices:
+        block_w = len(matrix[0])
+        for row in matrix:
+            out = [_blank_to_zero(value) for value in row]
+            if block_w < width:
+                out.extend([na] * (width - block_w))
+            rows.append(tuple(out))
+    return _formula_array_result(tuple(rows))
+
+
+def _flatten_scan(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    *,
+    ignore: int,
+    by_column: bool,
+    as_row: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    """TOCOL / TOROW scan with ignore blanks/errors."""
+    height = len(matrix)
+    width = len(matrix[0])
+    values: list[Scalar] = []
+    if by_column:
+        order = ((row, col) for col in range(width) for row in range(height))
+    else:
+        order = ((row, col) for row in range(height) for col in range(width))
+    for row, col in order:
+        value = matrix[row][col]
+        blank = _is_blank_cell(value)
+        error = _is_error_cell(value)
+        if ignore in {1, 3} and blank:
+            continue
+        if ignore in {2, 3} and error:
+            continue
+        values.append(_blank_to_zero(value))
+    if not values:
+        return ErrorValue("#CALC!", f"{name} produced an empty array")
+    if len(values) > 100_000:
+        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    if as_row:
+        return _formula_array_result((tuple(values),))
+    return _formula_array_result(tuple((value,) for value in values))
+
+
+def _choose_axes(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    indices: list[int],
+    *,
+    by_column: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    height = len(matrix)
+    width = len(matrix[0])
+    length = width if by_column else height
+    resolved: list[int] = []
+    for index in indices:
+        position = _resolve_axis_index(index, length, name=name)
+        if isinstance(position, ErrorValue):
+            return position
+        resolved.append(position)
+    if by_column:
+        result = tuple(tuple(row[index] for index in resolved) for row in matrix)
+    else:
+        result = tuple(matrix[index] for index in resolved)
+    return _formula_array_result(result)
+
+
+def _array_shaping_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND."""
+    if name == "TRANSPOSE":
+        arity_error = _arity_range(name, 1, 1, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        height = len(matrix)
+        width = len(matrix[0])
+        transposed = tuple(
+            tuple(matrix[row][col] for row in range(height)) for col in range(width)
+        )
+        return _formula_array_result(transposed)
+
+    if name in {"HSTACK", "VSTACK"}:
+        if len(children) < 1:
+            return ErrorValue("#VALUE!", f"{name} needs at least one array")
+        if len(children) > 254:
+            return ErrorValue("#VALUE!", f"{name} accepts at most 254 arrays")
+        matrices: list[tuple[tuple[Scalar, ...], ...]] = []
+        for child in children:
+            if child.kind == "missing":
+                return ErrorValue("#VALUE!", f"{name} array arguments cannot be omitted")
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            matrices.append(_filter_matrix(value))
+        return _stack_arrays(matrices, horizontal=(name == "HSTACK"), name=name)
+
+    if name in {"TOCOL", "TOROW"}:
+        arity_error = _arity_range(name, 1, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+
+        def optional_scalar(index: int, default: object) -> object | ErrorValue:
+            if index >= len(children) or children[index].kind == "missing":
+                return default
+            value = _eval_value(children[index], cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, (_Range, ArrayValue)):
+                return ErrorValue("#VALUE!", f"{name} selectors must be scalar")
+            return value
+
+        ignore_value = optional_scalar(1, 0)
+        scan_value = optional_scalar(2, False)
+        for value in (ignore_value, scan_value):
+            if isinstance(value, ErrorValue):
+                return value
+        ignore_number = _binary64(ignore_value)
+        if isinstance(ignore_number, ErrorValue):
+            return ignore_number
+        if not math.isfinite(ignore_number) or not float(ignore_number).is_integer():
+            return ErrorValue("#VALUE!", f"{name} ignore must be 0, 1, 2 or 3")
+        ignore = int(ignore_number)
+        if ignore not in {0, 1, 2, 3}:
+            return ErrorValue("#VALUE!", f"{name} ignore must be 0, 1, 2 or 3")
+        if isinstance(scan_value, bool):
+            by_column = scan_value
+        else:
+            truth = _truth(scan_value)
+            if isinstance(truth, ErrorValue):
+                return truth
+            by_column = truth
+        return _flatten_scan(
+            matrix,
+            ignore=ignore,
+            by_column=by_column,
+            as_row=(name == "TOROW"),
+            name=name,
+        )
+
+    if name in {"CHOOSECOLS", "CHOOSEROWS"}:
+        if len(children) < 2:
+            return ErrorValue("#VALUE!", f"{name} needs an array and at least one index")
+        if len(children) > 254:
+            return ErrorValue("#VALUE!", f"{name} accepts at most 253 indices")
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        indices: list[int] = []
+        for child in children[1:]:
+            if child.kind == "missing":
+                return ErrorValue("#VALUE!", f"{name} index arguments cannot be omitted")
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, (_Range, ArrayValue)):
+                # Array-constant index packs are refused in this slice.
+                return ErrorValue("#VALUE!", f"{name} indices must be scalar")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            if not math.isfinite(number) or not float(number).is_integer():
+                return ErrorValue("#VALUE!", f"{name} index must be a whole number")
+            indices.append(int(number))
+        return _choose_axes(
+            matrix,
+            indices,
+            by_column=(name == "CHOOSECOLS"),
+            name=name,
+        )
+
+    if name in {"TAKE", "DROP"}:
+        arity_error = _arity_range(name, 2, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+
+        def evaluated(index: int) -> object:
+            if index >= len(children) or children[index].kind == "missing":
+                return _OPTIONAL_OMITTED
+            return _eval_value(children[index], cells, sheet_name, budget)
+
+        rows_value = evaluated(1)
+        columns_value = evaluated(2) if len(children) >= 3 else _OPTIONAL_OMITTED
+        for value in (rows_value, columns_value):
+            if isinstance(value, ErrorValue):
+                return value
+        rows = _array_shaping_count(rows_value, name=name, label="rows")
+        if isinstance(rows, ErrorValue):
+            return rows
+        columns = _array_shaping_count(columns_value, name=name, label="columns")
+        if isinstance(columns, ErrorValue):
+            return columns
+        return _take_drop_slice(
+            matrix,
+            rows,
+            columns,
+            name=name,
+            dropping=(name == "DROP"),
+        )
+
+    if name == "EXPAND":
+        arity_error = _arity_range(name, 2, 4, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        height = len(matrix)
+        width = len(matrix[0])
+
+        def evaluated(index: int) -> object:
+            if index >= len(children) or children[index].kind == "missing":
+                return _OPTIONAL_OMITTED
+            return _eval_value(children[index], cells, sheet_name, budget)
+
+        rows_value = evaluated(1)
+        columns_value = evaluated(2)
+        pad_value = evaluated(3)
+        for value in (rows_value, columns_value):
+            if isinstance(value, ErrorValue):
+                return value
+        rows = _array_shaping_count(rows_value, name=name, label="rows")
+        if isinstance(rows, ErrorValue):
+            return rows
+        columns = _array_shaping_count(columns_value, name=name, label="columns")
+        if isinstance(columns, ErrorValue):
+            return columns
+        if rows is None:
+            rows = height
+        if columns is None:
+            columns = width
+        if rows < height or columns < width:
+            return ErrorValue("#VALUE!", "EXPAND cannot shrink an array")
+        if rows <= 0 or columns <= 0:
+            return ErrorValue("#VALUE!", "EXPAND dimensions must be positive")
+        if rows * columns > 100_000:
+            return ErrorValue("#NUM!", "EXPAND exceeds the 100000-cell evaluation limit")
+        # pad_with error values (including #N/A) stay as the pad cell content.
+        if pad_value is _OPTIONAL_OMITTED:
+            pad: Scalar = ErrorValue("#N/A", "EXPAND default pad")
+        elif isinstance(pad_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "EXPAND pad_with must be scalar")
+        elif isinstance(pad_value, ErrorValue):
+            pad = pad_value
+        else:
+            pad = _dereference(pad_value)  # type: ignore[assignment]
+        result = []
+        for row in range(rows):
+            out_row: list[Scalar] = []
+            for col in range(columns):
+                if row < height and col < width:
+                    out_row.append(matrix[row][col])
+                else:
+                    out_row.append(pad)
+            result.append(tuple(out_row))
+        return _formula_array_result(tuple(result))
+
+    return ErrorValue("#NAME?", f"unsupported array shaping function {name}")

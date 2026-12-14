@@ -1,7 +1,7 @@
 //! Everyday worksheet functions: scalar math, aggregates (including SUM,
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
-//! predicates, clock parts, cash-flow finance and the simple closed-form
-//! financial leftovers.
+//! predicates, clock parts, cash-flow finance, simple closed-form financial
+//! leftovers and discount/maturity securities.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -116,15 +116,21 @@ fn rounded_multiple(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> 
             let count = multiple_count(number, significance, name == "CEILING")?;
             multiple_product(count, significance)
         }
-        "CEILING.MATH" | "FLOOR.MATH" => {
+        "CEILING.MATH" | "FLOOR.MATH" | "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" => {
             let significance = numbers.get(1).copied().unwrap_or(1.0).abs();
-            let mode = numbers.get(2).copied().unwrap_or(0.0);
+            let mode = if matches!(name, "CEILING.MATH" | "FLOOR.MATH") {
+                numbers.get(2).copied().unwrap_or(0.0)
+            } else {
+                0.0
+            };
             if significance == 0.0 {
                 return Ok(Value::Number(0.0));
             }
-            // A nonzero mode reverses the direction for negative numbers only.
+            // PRECISE / ISO.CEILING always use abs(significance) and no mode.
+            // A nonzero MATH mode reverses the direction for negative numbers only.
             let reversed = number < 0.0 && mode != 0.0;
-            let upward = (name == "CEILING.MATH") != reversed;
+            let ceiling = matches!(name, "CEILING.MATH" | "CEILING.PRECISE" | "ISO.CEILING");
+            let upward = ceiling != reversed;
             let count = multiple_count(number, significance, upward)?;
             multiple_product(count, significance)
         }
@@ -165,6 +171,7 @@ pub(super) fn scalar_math_call(
         | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH" | "DEGREES" | "RADIANS" => (1, 1),
         "LOG" => (1, 2),
         "CEILING.MATH" | "FLOOR.MATH" => (1, 3),
+        "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" => (1, 2),
         _ => (2, 2),
     };
     arity(name, args, min, max)?;
@@ -2301,5 +2308,1312 @@ pub(super) fn simple_financial_call(
             finite_number(present * rate * (period / nper - 1.0))
         }
         _ => unreachable!("simple_financial_call name is a closed-form financial leftover"),
+    }
+}
+
+/// DaysInYear for Actual/Actual security formulas (ExcelFinancialFunctions).
+fn security_days_in_year(start: i64, end: i64) -> Result<f64, FormulaError> {
+    let (sy, sm, sd) = excel_serial_ymd(start as f64)?;
+    let (ey, em, ed) = excel_serial_ymd(end as f64)?;
+    let within_one_year = sy == ey || (ey == sy + 1 && (sm > em || (sm == em && sd >= ed)));
+    if within_one_year {
+        let leap = if sy == ey {
+            sy == 1900 || is_gregorian_leap_year(sy)
+        } else if em == 2 && ed == 29 {
+            true
+        } else if ey != sy + 1 {
+            false
+        } else if sy == 1900 || is_gregorian_leap_year(sy) {
+            sm <= 2
+        } else if ey == 1900 || is_gregorian_leap_year(ey) {
+            em > 2
+        } else {
+            false
+        };
+        return Ok(if leap { 366.0 } else { 365.0 });
+    }
+    let tot_years = (ey - sy) + 1;
+    if tot_years <= 0 {
+        return Ok(365.0);
+    }
+    let tot_days = excel_ymd_to_serial(ey + 1, 1, 1)? - excel_ymd_to_serial(sy, 1, 1)?;
+    Ok(tot_days as f64 / tot_years as f64)
+}
+
+fn security_day_count(start: i64, end: i64, basis: i32) -> Result<(f64, f64), FormulaError> {
+    match basis {
+        0 | 4 => Ok((days_360_between(start, end, basis == 4) as f64, 360.0)),
+        1 => Ok(((end - start) as f64, security_days_in_year(start, end)?)),
+        2 => Ok(((end - start) as f64, 360.0)),
+        3 => Ok(((end - start) as f64, 365.0)),
+        _ => Err(FormulaError::Num),
+    }
+}
+
+fn maturity_day_count(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    basis: i32,
+) -> Result<(f64, f64, f64, f64), FormulaError> {
+    let (dim, _) = security_day_count(issue, maturity, basis)?;
+    let (a, _) = security_day_count(issue, settlement, basis)?;
+    let b = match basis {
+        1 => security_days_in_year(issue, settlement)?,
+        0 | 2 | 4 => 360.0,
+        3 => 365.0,
+        _ => return Err(FormulaError::Num),
+    };
+    Ok((b, dim, a, dim - a))
+}
+
+fn add_years_serial(serial: i64, years: i32) -> Result<i64, FormulaError> {
+    let (year, month, day) = excel_serial_ymd(serial as f64)?;
+    let target_year = year + years;
+    if !(1..=9999).contains(&target_year) {
+        return Err(FormulaError::Num);
+    }
+    let day = day.min(days_in_month(target_year, month));
+    excel_ymd_to_serial(target_year, month, day)
+}
+
+fn discount_maturity_parts(
+    args: &[Expr],
+    env: &Environment<'_>,
+    date_count: usize,
+    number_count: usize,
+    optional_basis: bool,
+) -> Result<(Vec<i64>, Vec<f64>, i32), FormulaError> {
+    let required = date_count + number_count;
+    let mut values = Vec::with_capacity(args.len() + 1);
+    for (index, expression) in args.iter().enumerate() {
+        if optional_basis && index == required && matches!(expression, Expr::Missing) {
+            values.push(Value::Number(0.0));
+            continue;
+        }
+        if matches!(expression, Expr::Missing) {
+            return Err(FormulaError::Value);
+        }
+        match argument(expression, env)? {
+            CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
+            CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+        }
+    }
+    if optional_basis && args.len() == required {
+        values.push(Value::Number(0.0));
+    }
+    for value in &values {
+        propagate_value_error(value)?;
+    }
+    let mut dates = Vec::with_capacity(date_count);
+    for value in &values[..date_count] {
+        dates.push(day_count_serial(value, FormulaError::Value)?);
+    }
+    let mut numbers = Vec::with_capacity(number_count);
+    for value in &values[date_count..date_count + number_count] {
+        let number = to_number(value)?;
+        if !number.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        numbers.push(number);
+    }
+    if !optional_basis {
+        return Ok((dates, numbers, 0));
+    }
+    let basis_number = to_number(&values[date_count + number_count])?;
+    if !basis_number.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let basis = basis_number.trunc() as i32;
+    if !(0..=4).contains(&basis) {
+        return Err(FormulaError::Num);
+    }
+    Ok((dates, numbers, basis))
+}
+
+/// TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT.
+#[inline(never)]
+pub(super) fn discount_maturity_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "TBILLPRICE" | "TBILLYIELD" | "TBILLEQ" => {
+            arity(name, args, 3, 3)?;
+            let (dates, numbers, _) = discount_maturity_parts(args, env, 2, 1, false)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let rate = numbers[0];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            let limit = add_years_serial(settlement, 1)?;
+            if maturity > limit {
+                return Err(FormulaError::Num);
+            }
+            if rate <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let dsm = (maturity - settlement) as f64;
+            let result = match name {
+                "TBILLPRICE" => {
+                    let price = 100.0 * (1.0 - rate * dsm / 360.0);
+                    if price <= 0.0 {
+                        return Err(FormulaError::Num);
+                    }
+                    price
+                }
+                "TBILLYIELD" => (100.0 - rate) / rate * 360.0 / dsm,
+                _ => {
+                    if dsm > 182.0 {
+                        let price = (100.0 - rate * 100.0 * dsm / 360.0) / 100.0;
+                        let days = if dsm == 366.0 { 366.0 } else { 365.0 };
+                        let term =
+                            (dsm / days).powi(2) - (2.0 * dsm / days - 1.0) * (1.0 - 1.0 / price);
+                        if term < 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        let denom = 2.0 * dsm / days - 1.0;
+                        if denom == 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        2.0 * (term.sqrt() - dsm / days) / denom
+                    } else {
+                        let denom = 360.0 - rate * dsm;
+                        if denom == 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        365.0 * rate / denom
+                    }
+                }
+            };
+            finite_number(result)
+        }
+        "PRICEMAT" | "YIELDMAT" => {
+            arity(name, args, 5, 6)?;
+            let (dates, numbers, basis) = discount_maturity_parts(args, env, 3, 2, true)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let issue = dates[2];
+            let rate = numbers[0];
+            let second = numbers[1];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            if name == "PRICEMAT" {
+                if rate < 0.0 || second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+            } else if rate < 0.0 || second <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (b, dim, a, dsm) = maturity_day_count(settlement, maturity, issue, basis)?;
+            if dsm == 0.0 || b == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = if name == "PRICEMAT" {
+                (100.0 + (dim / b * rate * 100.0)) / (1.0 + (dsm / b * second))
+                    - (a / b * rate * 100.0)
+            } else {
+                let term1 = dim / b * rate + 1.0 - second / 100.0 - a / b * rate;
+                let term2 = second / 100.0 + a / b * rate;
+                if term2 == 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                term1 / term2 * (b / dsm)
+            };
+            finite_number(result)
+        }
+        "DISC" | "INTRATE" | "RECEIVED" | "PRICEDISC" | "YIELDDISC" => {
+            arity(name, args, 4, 5)?;
+            let (dates, numbers, basis) = discount_maturity_parts(args, env, 2, 2, true)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let first = numbers[0];
+            let second = numbers[1];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            if first <= 0.0 || second <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (dim, b) = security_day_count(settlement, maturity, basis)?;
+            if dim == 0.0 || b == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = match name {
+                "DISC" => (1.0 - first / second) * b / dim,
+                "INTRATE" => (second - first) / first * b / dim,
+                "RECEIVED" => {
+                    let discount_factor = second * dim / b;
+                    if discount_factor >= 1.0 {
+                        return Err(FormulaError::Num);
+                    }
+                    first / (1.0 - discount_factor)
+                }
+                "PRICEDISC" => second - first * second * dim / b,
+                _ => (second - first) / first * b / dim,
+            };
+            finite_number(result)
+        }
+        _ => unreachable!("discount_maturity_call name is a closed discount/maturity security"),
+    }
+}
+
+fn commas_integer(digits: &str) -> String {
+    if digits.len() <= 3 {
+        return digits.to_string();
+    }
+    let mut parts = Vec::new();
+    let chars: Vec<char> = digits.chars().collect();
+    let mut end = chars.len();
+    while end > 0 {
+        let start = end.saturating_sub(3);
+        parts.push(chars[start..end].iter().collect::<String>());
+        end = start;
+    }
+    parts.reverse();
+    parts.join(",")
+}
+
+/// Decimal digit string for a non-negative finite magnitude without `i64` narrowing.
+///
+/// Matches Python `str(int(magnitude))` for the FIXED/DOLLAR/TEXT paths after
+/// ROUND half-away: fixed-point formatting of the f64 decimal expansion, not
+/// a saturating integer cast (which fails above `i64::MAX`, e.g. `1E20`).
+fn unsigned_integer_digits(magnitude: f64) -> String {
+    debug_assert!(magnitude.is_finite() && magnitude >= 0.0);
+    if magnitude == 0.0 {
+        return "0".to_string();
+    }
+    format!("{magnitude:.0}")
+}
+
+fn format_fixed_text(number: f64, decimals: i32, no_commas: bool) -> Result<String, FormulaError> {
+    let rounded = round_to_precision(number, decimals, "nearest")?;
+    let sign = if rounded < 0.0 { "-" } else { "" };
+    let magnitude = rounded.abs();
+    if decimals >= 0 {
+        let body = format!("{:.*}", decimals as usize, magnitude);
+        let (integer, fraction) = match body.split_once('.') {
+            Some((integer, fraction)) => (integer.to_string(), Some(fraction.to_string())),
+            None => (body, None),
+        };
+        let integer = if no_commas {
+            integer
+        } else {
+            commas_integer(&integer)
+        };
+        let formatted = match fraction {
+            Some(fraction) if decimals > 0 => format!("{integer}.{fraction}"),
+            _ => integer,
+        };
+        Ok(format!("{sign}{formatted}"))
+    } else {
+        let integer = unsigned_integer_digits(magnitude);
+        let integer = if no_commas {
+            integer
+        } else {
+            commas_integer(&integer)
+        };
+        Ok(format!("{sign}{integer}"))
+    }
+}
+
+fn format_dollar_text(number: f64, decimals: i32) -> Result<String, FormulaError> {
+    let rounded = round_to_precision(number, decimals, "nearest")?;
+    let body = format_fixed_text(rounded.abs(), decimals, false)?;
+    if rounded < 0.0 {
+        Ok(format!("(${body})"))
+    } else {
+        Ok(format!("${body}"))
+    }
+}
+
+fn numbervalue_parse(
+    text: &str,
+    decimal_sep: char,
+    group_sep: char,
+) -> Result<Value, FormulaError> {
+    if decimal_sep == group_sep {
+        return Err(FormulaError::Value);
+    }
+    let cleaned: String = text
+        .chars()
+        .filter(|character| !matches!(character, ' ' | '\t' | '\r' | '\n'))
+        .collect();
+    if cleaned.is_empty() {
+        return Ok(Value::Number(0.0));
+    }
+    let mut percent = 0usize;
+    let mut body = cleaned.as_str();
+    while body.ends_with('%') {
+        percent += 1;
+        body = &body[..body.len() - 1];
+    }
+    if body.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let (sign, body) = match body.chars().next() {
+        Some('+') => (1.0, &body[1..]),
+        Some('-') => (-1.0, &body[1..]),
+        _ => (1.0, body),
+    };
+    if body.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    if body.matches(decimal_sep).count() > 1 {
+        return Err(FormulaError::Value);
+    }
+    let raw = if let Some((integer, fraction)) = body.split_once(decimal_sep) {
+        if fraction.contains(group_sep) {
+            return Err(FormulaError::Value);
+        }
+        let integer = integer.replace(group_sep, "");
+        if integer.is_empty() && fraction.is_empty() {
+            return Err(FormulaError::Value);
+        }
+        if (!integer.is_empty() && !integer.chars().all(|c| c.is_ascii_digit()))
+            || (!fraction.is_empty() && !fraction.chars().all(|c| c.is_ascii_digit()))
+        {
+            return Err(FormulaError::Value);
+        }
+        format!(
+            "{}.{}",
+            if integer.is_empty() { "0" } else { &integer },
+            fraction
+        )
+    } else {
+        let digits = body.replace(group_sep, "");
+        if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+            return Err(FormulaError::Value);
+        }
+        digits
+    };
+    let mut value: f64 = raw.parse().map_err(|_| FormulaError::Value)?;
+    value *= sign;
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    for _ in 0..percent {
+        value /= 100.0;
+        if !value.is_finite() {
+            return Err(FormulaError::Num);
+        }
+    }
+    finite_number(value)
+}
+
+fn text_format_forbidden(format_text: &str) -> bool {
+    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, fraction /
+    // scientific placeholders, condition/color brackets, and AM/PM clocks.
+    let upper = format_text.to_ascii_uppercase();
+    upper.contains('E')
+        || format_text.contains('?')
+        || format_text.contains('[')
+        || format_text.contains(']')
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || upper.contains("AM/PM")
+        || upper.contains("A/P")
+}
+
+fn text_fraction_format_forbidden(format_text: &str) -> bool {
+    // Like the number forbidden set, but `?` is a fraction digit placeholder and
+    // `/` is required, so `.` / `%` stay refused here.
+    let upper = format_text.to_ascii_uppercase();
+    upper.contains('E')
+        || format_text.contains('.')
+        || format_text.contains('[')
+        || format_text.contains(']')
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || format_text.contains('%')
+        || upper.contains("AM/PM")
+        || upper.contains("A/P")
+}
+
+const MONTH_ABBREV: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const MONTH_FULL: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+const WEEKDAY_ABBREV: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_FULL: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+
+fn trim_fraction_digits(fraction: &str, pattern: &str) -> String {
+    let mut digits: Vec<char> = fraction.chars().collect();
+    let pattern_chars: Vec<char> = pattern.chars().collect();
+    while !digits.is_empty() {
+        let index = digits.len() - 1;
+        if digits[index] == '0' && pattern_chars.get(index) == Some(&'#') {
+            digits.pop();
+        } else {
+            break;
+        }
+    }
+    digits.into_iter().collect()
+}
+
+fn format_fraction_field(value: i64, pattern: &str) -> String {
+    let text = value.to_string();
+    let width = pattern.chars().count();
+    if text.len() >= width {
+        return text;
+    }
+    if pattern.contains('0') {
+        return format!("{text:0>width$}");
+    }
+    if pattern.contains('?') {
+        return format!("{text:>width$}");
+    }
+    text
+}
+
+fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
+    while b != 0 {
+        let rest = a % b;
+        a = b;
+        b = rest;
+    }
+    a.abs().max(1)
+}
+
+/// Best reduced fraction for `fractional` in `[0, 1)` with denominator ≤ `max_den`.
+///
+/// Independent arithmetic: minimize absolute error, then prefer the smaller
+/// denominator on ties — the same selection Microsoft's `# ?/?` examples use
+/// for 4.34 → 4 1/3.
+fn best_fraction(fractional: f64, max_den: i64) -> (i64, i64) {
+    if fractional == 0.0 || max_den < 1 {
+        return (0, 1);
+    }
+    let mut best_n = 0i64;
+    let mut best_d = 1i64;
+    let mut best_err = fractional;
+    for denominator in 1..=max_den {
+        let numerator = (fractional * denominator as f64).round() as i64;
+        if !(0..=denominator).contains(&numerator) {
+            continue;
+        }
+        let err = (fractional - (numerator as f64 / denominator as f64)).abs();
+        if err < best_err - 1e-15 || ((err - best_err).abs() <= 1e-15 && denominator < best_d) {
+            best_err = err;
+            best_n = numerator;
+            best_d = denominator;
+        }
+    }
+    let divisor = gcd_i64(best_n, best_d);
+    (best_n / divisor, best_d / divisor)
+}
+
+fn date_token_len(lower: &str) -> usize {
+    if lower.starts_with("yyyy") {
+        4
+    } else if lower.starts_with("yyy") {
+        3
+    } else if lower.starts_with("yy") {
+        2
+    } else if lower.starts_with('y') {
+        1
+    } else if lower.starts_with("mmmmm") {
+        5
+    } else if lower.starts_with("mmmm") {
+        4
+    } else if lower.starts_with("mmm") {
+        3
+    } else if lower.starts_with("mm") {
+        2
+    } else if lower.starts_with('m') {
+        1
+    } else if lower.starts_with("dddd") {
+        4
+    } else if lower.starts_with("ddd") {
+        3
+    } else if lower.starts_with("dd") {
+        2
+    } else if lower.starts_with('d') {
+        1
+    } else {
+        0
+    }
+}
+
+fn text_fraction_format(number: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    if !format_text.contains('/') || text_fraction_format_forbidden(format_text) {
+        return None;
+    }
+    if format_text.matches('/').count() != 1 {
+        return None;
+    }
+    let (left, right) = format_text.split_once('/')?;
+    if right.is_empty() || right.chars().any(|c| !matches!(c, '0' | '#' | '?')) {
+        return None;
+    }
+    let mut num_start = left.len();
+    while num_start > 0 {
+        let previous = left[..num_start].chars().next_back().unwrap();
+        if matches!(previous, '0' | '#' | '?') {
+            num_start -= previous.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let numerator_pat = &left[num_start..];
+    if numerator_pat.is_empty() {
+        return None;
+    }
+    let mut head = &left[..num_start];
+    let mut spacer = "";
+    if let Some(rest) = head.strip_suffix(' ') {
+        spacer = " ";
+        head = rest;
+    }
+    let mut prefix = String::new();
+    let mut suffix = String::new();
+    if let Some(rest) = head.strip_prefix('$') {
+        prefix.push('$');
+        head = rest;
+    }
+    if let Some(rest) = head.strip_suffix('$') {
+        suffix.push('$');
+        head = rest;
+    }
+    let integer_pat_raw = head;
+    if integer_pat_raw
+        .chars()
+        .any(|c| !matches!(c, '0' | '#' | ','))
+    {
+        return None;
+    }
+    let use_commas = integer_pat_raw.contains(',');
+    let integer_pat = integer_pat_raw.replace(',', "");
+    if integer_pat.chars().any(|c| !matches!(c, '0' | '#')) {
+        return None;
+    }
+    let max_denominator = 10i64.pow(right.chars().count() as u32) - 1;
+    if max_denominator < 1 {
+        return Some(Err(FormulaError::Value));
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    let magnitude = number.abs();
+    // Keep the whole part as f64 text (unsigned_integer_digits), never i64 —
+    // magnitudes above signed 64-bit must not saturate (same rule as TEXT/FIXED).
+    let mut whole = magnitude.trunc();
+    let fractional = magnitude - whole;
+    let (mut numerator, mut denominator) = if fractional == 0.0 {
+        (0, 1)
+    } else {
+        best_fraction(fractional, max_denominator)
+    };
+    if numerator == denominator {
+        // Carry is only reachable when magnitude has a fractional part, so
+        // whole is below the binary64 integer-ulps boundary and +1 is exact.
+        whole += 1.0;
+        numerator = 0;
+        denominator = 1;
+    }
+    let (integer, spacer) = if integer_pat.is_empty() {
+        (String::new(), "")
+    } else {
+        let mut integer = unsigned_integer_digits(whole);
+        let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+        if integer.len() < min_digits {
+            integer = format!("{integer:0>min_digits$}");
+        }
+        if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+            integer.clear();
+        }
+        if use_commas && !integer.is_empty() {
+            integer = commas_integer(&integer);
+        }
+        (integer, spacer)
+    };
+    let body = if numerator == 0 && !integer.is_empty() {
+        integer
+    } else {
+        let num_text = format_fraction_field(numerator, numerator_pat);
+        let den_text = format_fraction_field(denominator, right);
+        format!("{integer}{spacer}{num_text}/{den_text}")
+    };
+    Some(Ok(format!("{sign}{prefix}{body}{suffix}")))
+}
+
+fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaError> {
+    if text_format_forbidden(format_text) {
+        return Err(FormulaError::Value);
+    }
+    let percent = format_text.ends_with('%');
+    let mut core = if percent {
+        &format_text[..format_text.len() - 1]
+    } else {
+        format_text
+    };
+    let mut prefix = String::new();
+    let mut suffix = String::new();
+    if let Some(rest) = core.strip_prefix('$') {
+        prefix.push('$');
+        core = rest;
+    }
+    if let Some(rest) = core.strip_suffix('$') {
+        suffix.push('$');
+        core = rest;
+    }
+    if core.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let mut scale = 0usize;
+    while core.ends_with(',') {
+        scale += 1;
+        core = &core[..core.len() - 1];
+    }
+    let (integer_pat_raw, fraction_pat) = match core.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (core, None),
+    };
+    if integer_pat_raw
+        .chars()
+        .any(|c| !matches!(c, '0' | '#' | ','))
+    {
+        return Err(FormulaError::Value);
+    }
+    if fraction_pat.is_some_and(|fraction| fraction.chars().any(|c| !matches!(c, '0' | '#'))) {
+        return Err(FormulaError::Value);
+    }
+    let use_commas = integer_pat_raw.contains(',');
+    let integer_pat = integer_pat_raw.replace(',', "");
+    if integer_pat.is_empty() || integer_pat.chars().any(|c| !matches!(c, '0' | '#')) {
+        return Err(FormulaError::Value);
+    }
+    let decimals = fraction_pat
+        .map(|pattern| pattern.len() as i32)
+        .unwrap_or(0);
+    let mut value = if percent { number * 100.0 } else { number };
+    for _ in 0..scale {
+        value /= 1000.0;
+    }
+    let rounded = round_to_precision(value, decimals, "nearest")?;
+    let sign = if rounded < 0.0 { "-" } else { "" };
+    let magnitude = rounded.abs();
+    let (mut integer, fraction) = if decimals > 0 {
+        let body = format!("{:.*}", decimals as usize, magnitude);
+        let (integer, fraction) = body.split_once('.').unwrap();
+        (integer.to_string(), Some(fraction.to_string()))
+    } else {
+        (unsigned_integer_digits(magnitude), None)
+    };
+    let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+    if integer.len() < min_digits {
+        integer = format!("{integer:0>min_digits$}");
+    }
+    if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+        integer.clear();
+    }
+    if use_commas && !integer.is_empty() {
+        integer = commas_integer(&integer);
+    }
+    let mut formatted = if let Some(fraction) = fraction {
+        if let Some(pattern) = fraction_pat {
+            let trimmed = trim_fraction_digits(&fraction, pattern);
+            if trimmed.is_empty() {
+                integer
+            } else {
+                format!("{integer}.{trimmed}")
+            }
+        } else {
+            integer
+        }
+    } else {
+        integer
+    };
+    if percent {
+        formatted.push('%');
+    }
+    Ok(format!("{sign}{prefix}{formatted}{suffix}"))
+}
+
+fn text_date_format(serial: f64, format_text: &str) -> Result<String, FormulaError> {
+    if text_format_forbidden(format_text) {
+        return Err(FormulaError::Value);
+    }
+    let (year, month, day) = excel_serial_ymd(serial)?;
+    let serial_day = serial.floor() as i64;
+    let weekday = excel_weekday_sunday_zero(serial_day) as usize;
+    let mut output = String::new();
+    let mut index = 0usize;
+    while index < format_text.len() {
+        let rest = &format_text[index..];
+        let lower = rest.to_ascii_lowercase();
+        let len = date_token_len(&lower);
+        if len == 0 {
+            let character = rest.chars().next().unwrap();
+            if character.is_ascii_alphabetic() {
+                return Err(FormulaError::Value);
+            }
+            output.push(character);
+            index += character.len_utf8();
+            continue;
+        }
+        let token = &lower[..len];
+        match token {
+            "yyyy" | "yyy" => output.push_str(&format!("{year:04}")),
+            "yy" | "y" => output.push_str(&format!("{year:04}")[2..]),
+            "mmmmm" => output.push_str(&MONTH_ABBREV[(month as usize) - 1][..1]),
+            "mmmm" => output.push_str(MONTH_FULL[(month as usize) - 1]),
+            "mmm" => output.push_str(MONTH_ABBREV[(month as usize) - 1]),
+            "mm" => output.push_str(&format!("{month:02}")),
+            "m" => output.push_str(&month.to_string()),
+            "dddd" => output.push_str(WEEKDAY_FULL[weekday]),
+            "ddd" => output.push_str(WEEKDAY_ABBREV[weekday]),
+            "dd" => output.push_str(&format!("{day:02}")),
+            _ => output.push_str(&day.to_string()),
+        }
+        index += len;
+    }
+    Ok(output)
+}
+
+fn text_format_value(value: &Value, format_text: &str) -> Result<String, FormulaError> {
+    let number = match value {
+        Value::Bool(flag) => {
+            if *flag {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Value::Blank => 0.0,
+        Value::Number(number) => *number,
+        Value::Text(_) => match value_of(value)? {
+            Value::Number(number) => number,
+            _ => return Err(FormulaError::Value),
+        },
+        Value::Error(error) => return Err(error.clone()),
+    };
+    let mut stripped = String::new();
+    let mut cursor = format_text;
+    let mut saw_date_token = false;
+    while !cursor.is_empty() {
+        let lower = cursor.to_ascii_lowercase();
+        let len = date_token_len(&lower);
+        if len > 0 {
+            saw_date_token = true;
+            cursor = &cursor[len..];
+            continue;
+        }
+        let character = cursor.chars().next().unwrap();
+        stripped.push(character);
+        cursor = &cursor[character.len_utf8()..];
+    }
+    if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
+        return text_date_format(number, format_text);
+    }
+    if let Some(fraction) = text_fraction_format(number, format_text) {
+        return fraction;
+    }
+    text_number_format(number, format_text)
+}
+
+/// FIXED, DOLLAR, NUMBERVALUE and TEXT.
+#[inline(never)]
+pub(super) fn text_format_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "FIXED" => (1, 3),
+        "DOLLAR" => (1, 2),
+        "NUMBERVALUE" => (1, 3),
+        "TEXT" => (2, 2),
+        _ => unreachable!("text_format_call name is a ledger text-format function"),
+    };
+    arity(name, args, min, max)?;
+    if args
+        .iter()
+        .any(|argument| matches!(argument, Expr::Missing))
+    {
+        return Err(FormulaError::Value);
+    }
+    match name {
+        "TEXT" => {
+            let values = scalar_arguments(args, env)?;
+            let format_text = to_text(&values[1])?;
+            bounded_text(text_format_value(&values[0], &format_text)?)
+        }
+        "NUMBERVALUE" => {
+            let values = scalar_arguments(args, env)?;
+            let text = to_text(&values[0])?;
+            let mut decimal_sep = '.';
+            let mut group_sep = ',';
+            if values.len() >= 2 {
+                let sep = to_text(&values[1])?;
+                decimal_sep = sep.chars().next().ok_or(FormulaError::Value)?;
+            }
+            if values.len() >= 3 {
+                let sep = to_text(&values[2])?;
+                group_sep = sep.chars().next().ok_or(FormulaError::Value)?;
+            }
+            numbervalue_parse(&text, decimal_sep, group_sep)
+        }
+        "DOLLAR" | "FIXED" => {
+            let number = to_number(&eval_scalar(&args[0], env)?)?;
+            let decimals = if args.len() >= 2 {
+                decimal_digits(&eval_scalar(&args[1], env)?)?
+            } else {
+                2
+            };
+            if name == "DOLLAR" {
+                return bounded_text(format_dollar_text(number, decimals)?);
+            }
+            let no_commas = if args.len() >= 3 {
+                match eval_scalar(&args[2], env)? {
+                    Value::Bool(flag) => flag,
+                    Value::Number(number) => number != 0.0,
+                    Value::Blank => false,
+                    Value::Text(text) if text.is_empty() => false,
+                    Value::Error(error) => return Err(error),
+                    _ => return Err(FormulaError::Value),
+                }
+            } else {
+                false
+            };
+            bounded_text(format_fixed_text(number, decimals, no_commas)?)
+        }
+        _ => unreachable!("text_format_call name is a ledger text-format function"),
+    }
+}
+
+/// Dynamic-array shaping: TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*,
+/// TAKE, DROP and EXPAND. Twin of Python `_array_shaping_call`.
+fn blank_to_zero(value: Value) -> Value {
+    match value {
+        Value::Blank => Value::Number(0.0),
+        other => other,
+    }
+}
+
+fn shaping_count(value: Option<&Value>, name: &str) -> Result<Option<i64>, FormulaError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    propagate_value_error(value)?;
+    let number = to_number(value)?;
+    if !number.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let _ = name;
+    Ok(Some(number.trunc() as i64))
+}
+
+fn resolve_axis_index(index: i64, length: usize) -> Result<usize, FormulaError> {
+    if index == 0 || index.unsigned_abs() as usize > length {
+        return Err(FormulaError::Value);
+    }
+    if index > 0 {
+        Ok((index - 1) as usize)
+    } else {
+        Ok(length - (-index as usize))
+    }
+}
+
+fn finish_array(rows: Vec<Vec<Value>>) -> Result<CalcValue, FormulaError> {
+    validate_finite_array_numbers(&rows)?;
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+fn take_drop_slice(
+    matrix: &[Vec<Value>],
+    rows: Option<i64>,
+    columns: Option<i64>,
+    dropping: bool,
+) -> Result<CalcValue, FormulaError> {
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    if rows.is_none() && columns.is_none() {
+        return Err(FormulaError::Value);
+    }
+
+    let axis = |count: Option<i64>, size: usize| -> Result<(usize, usize), FormulaError> {
+        let Some(count) = count else {
+            return Ok((0, size));
+        };
+        if !dropping && count == 0 {
+            return Err(FormulaError::Calc);
+        }
+        if dropping && count == 0 {
+            // DROP(array, 0) keeps the axis; Microsoft's DROP page copies TAKE's
+            // "0 → #CALC!" wording. Keep-all matches the verb (profile).
+            return Ok((0, size));
+        }
+        let mut count = count;
+        if count.unsigned_abs() as usize >= size {
+            if dropping {
+                return Err(FormulaError::Calc);
+            }
+            count = if count > 0 {
+                size as i64
+            } else {
+                -(size as i64)
+            };
+        }
+        if dropping {
+            if count > 0 {
+                Ok((count as usize, size))
+            } else {
+                Ok((0, size - (-count as usize)))
+            }
+        } else if count > 0 {
+            Ok((0, count as usize))
+        } else {
+            Ok((size - (-count as usize), size))
+        }
+    };
+
+    let (row_start, row_end) = axis(rows, height)?;
+    let (col_start, col_end) = axis(columns, width)?;
+    if row_start >= row_end || col_start >= col_end {
+        return Err(FormulaError::Calc);
+    }
+    let result = matrix[row_start..row_end]
+        .iter()
+        .map(|row| row[col_start..col_end].to_vec())
+        .collect();
+    finish_array(result)
+}
+
+fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcValue, FormulaError> {
+    if matrices.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let na = Value::Error(FormulaError::NA);
+    if horizontal {
+        let height = matrices.iter().map(Vec::len).max().unwrap_or(0);
+        let width = matrices
+            .iter()
+            .map(|matrix| matrix.first().map_or(0, Vec::len))
+            .sum::<usize>();
+        if height.saturating_mul(width) > MAX_ARRAY_CELLS {
+            return Err(FormulaError::Num);
+        }
+        let mut rows = vec![vec![na.clone(); width]; height];
+        let mut col_offset = 0usize;
+        for matrix in matrices {
+            let block_h = matrix.len();
+            let block_w = matrix.first().map_or(0, Vec::len);
+            for row in 0..block_h {
+                for col in 0..block_w {
+                    rows[row][col_offset + col] = blank_to_zero(matrix[row][col].clone());
+                }
+            }
+            col_offset += block_w;
+        }
+        return finish_array(rows);
+    }
+
+    let width = matrices
+        .iter()
+        .map(|matrix| matrix.first().map_or(0, Vec::len))
+        .max()
+        .unwrap_or(0);
+    let height = matrices.iter().map(Vec::len).sum::<usize>();
+    if height.saturating_mul(width) > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    let mut rows = Vec::with_capacity(height);
+    for matrix in matrices {
+        let block_w = matrix.first().map_or(0, Vec::len);
+        for row in matrix {
+            let mut out: Vec<Value> = row.iter().cloned().map(blank_to_zero).collect();
+            if block_w < width {
+                out.extend(std::iter::repeat_n(na.clone(), width - block_w));
+            }
+            rows.push(out);
+        }
+    }
+    finish_array(rows)
+}
+
+fn flatten_scan(
+    matrix: &[Vec<Value>],
+    ignore: i64,
+    by_column: bool,
+    as_row: bool,
+) -> Result<CalcValue, FormulaError> {
+    let width = matrix.first().map_or(0, Vec::len);
+    let mut values = Vec::new();
+    let push = |values: &mut Vec<Value>, value: Value| {
+        let blank = matches!(value, Value::Blank);
+        let error = matches!(value, Value::Error(_));
+        if (ignore == 1 || ignore == 3) && blank {
+            return;
+        }
+        if (ignore == 2 || ignore == 3) && error {
+            return;
+        }
+        values.push(blank_to_zero(value));
+    };
+    if by_column {
+        for col in 0..width {
+            for row in matrix {
+                push(&mut values, row[col].clone());
+            }
+        }
+    } else {
+        for row in matrix {
+            for value in row {
+                push(&mut values, value.clone());
+            }
+        }
+    }
+    if values.is_empty() {
+        return Err(FormulaError::Calc);
+    }
+    if values.len() > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    if as_row {
+        finish_array(vec![values])
+    } else {
+        finish_array(values.into_iter().map(|value| vec![value]).collect())
+    }
+}
+
+fn choose_axes(
+    matrix: &[Vec<Value>],
+    indices: &[i64],
+    by_column: bool,
+) -> Result<CalcValue, FormulaError> {
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    let length = if by_column { width } else { height };
+    let mut resolved = Vec::with_capacity(indices.len());
+    for index in indices {
+        resolved.push(resolve_axis_index(*index, length)?);
+    }
+    if by_column {
+        let result = matrix
+            .iter()
+            .map(|row| resolved.iter().map(|index| row[*index].clone()).collect())
+            .collect();
+        finish_array(result)
+    } else {
+        let result = resolved
+            .into_iter()
+            .map(|index| matrix[index].clone())
+            .collect();
+        finish_array(result)
+    }
+}
+
+fn optional_scalar_arg(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Option<Value>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(None),
+        Some(expression) => match eval(expression, env)? {
+            CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(Some(value)),
+            CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
+        },
+    }
+}
+
+/// EXPAND pad_with: Excel-code evaluation errors become pad *values* (like
+/// `NA()` / `#N/A` / an error cell). Twin of Python keeping `ErrorValue` pad
+/// content. Rows/columns still use [`optional_scalar_arg`] and propagate.
+fn optional_expand_pad_arg(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Option<Value>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(None),
+        Some(expression) => match eval(expression, env) {
+            Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => Ok(Some(value)),
+            Ok(CalcValue::Range(_) | CalcValue::Array(_)) => Err(FormulaError::Value),
+            Err(error) if error.excel_code().is_some() => Ok(Some(Value::Error(error))),
+            Err(error) => Err(error),
+        },
+    }
+}
+
+#[inline(never)]
+pub(super) fn array_shaping_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "TRANSPOSE" => {
+            arity(name, args, 1, 1)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            let mut transposed = vec![Vec::with_capacity(height); width];
+            for row in matrix {
+                for (col_index, value) in row.into_iter().enumerate() {
+                    transposed[col_index].push(value);
+                }
+            }
+            finish_array(transposed)
+        }
+        "HSTACK" | "VSTACK" => {
+            if args.is_empty() || args.len() > 254 {
+                return Err(FormulaError::Value);
+            }
+            let mut matrices = Vec::with_capacity(args.len());
+            for expression in args {
+                if matches!(expression, Expr::Missing) {
+                    return Err(FormulaError::Value);
+                }
+                let value = eval(expression, env)?;
+                if let CalcValue::Scalar(Value::Error(error)) = &value {
+                    return Err(error.clone());
+                }
+                matrices.push(calc_value_matrix(value));
+            }
+            stack_arrays(&matrices, name == "HSTACK")
+        }
+        "TOCOL" | "TOROW" => {
+            arity(name, args, 1, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let ignore_value = optional_scalar_arg(args, 1, env)?;
+            let scan_value = optional_scalar_arg(args, 2, env)?;
+            let ignore = match ignore_value {
+                None => 0,
+                Some(value) => {
+                    propagate_value_error(&value)?;
+                    let number = to_number(&value)?;
+                    if !number.is_finite() || number.fract() != 0.0 {
+                        return Err(FormulaError::Value);
+                    }
+                    let ignore = number as i64;
+                    if !matches!(ignore, 0..=3) {
+                        return Err(FormulaError::Value);
+                    }
+                    ignore
+                }
+            };
+            let by_column = match scan_value {
+                None => false,
+                Some(value) => truthy(&value)?,
+            };
+            flatten_scan(&matrix, ignore, by_column, name == "TOROW")
+        }
+        "CHOOSECOLS" | "CHOOSEROWS" => {
+            if args.len() < 2 || args.len() > 254 {
+                return Err(FormulaError::Value);
+            }
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let mut indices = Vec::with_capacity(args.len() - 1);
+            for expression in &args[1..] {
+                if matches!(expression, Expr::Missing) {
+                    return Err(FormulaError::Value);
+                }
+                match eval(expression, env)? {
+                    CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                        propagate_value_error(&value)?;
+                        let number = to_number(&value)?;
+                        if !number.is_finite() || number.fract() != 0.0 {
+                            return Err(FormulaError::Value);
+                        }
+                        indices.push(number as i64);
+                    }
+                    CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+                }
+            }
+            choose_axes(&matrix, &indices, name == "CHOOSECOLS")
+        }
+        "TAKE" | "DROP" => {
+            arity(name, args, 2, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let rows_value = optional_scalar_arg(args, 1, env)?;
+            let columns_value = optional_scalar_arg(args, 2, env)?;
+            let rows = shaping_count(rows_value.as_ref(), name)?;
+            let columns = shaping_count(columns_value.as_ref(), name)?;
+            take_drop_slice(&matrix, rows, columns, name == "DROP")
+        }
+        "EXPAND" => {
+            arity(name, args, 2, 4)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            let rows_value = optional_scalar_arg(args, 1, env)?;
+            let columns_value = optional_scalar_arg(args, 2, env)?;
+            let pad_value = optional_expand_pad_arg(args, 3, env)?;
+            let rows = shaping_count(rows_value.as_ref(), name)?.unwrap_or(height as i64);
+            let columns = shaping_count(columns_value.as_ref(), name)?.unwrap_or(width as i64);
+            if rows < height as i64 || columns < width as i64 {
+                return Err(FormulaError::Value);
+            }
+            if rows <= 0 || columns <= 0 {
+                return Err(FormulaError::Value);
+            }
+            let rows = rows as usize;
+            let columns = columns as usize;
+            if rows.saturating_mul(columns) > MAX_ARRAY_CELLS {
+                return Err(FormulaError::Num);
+            }
+            let pad = match pad_value {
+                None => Value::Error(FormulaError::NA),
+                Some(value) => value,
+            };
+            let mut result = Vec::with_capacity(rows);
+            for row_idx in 0..rows {
+                let mut out = Vec::with_capacity(columns);
+                for col in 0..columns {
+                    match matrix.get(row_idx).and_then(|row| row.get(col)) {
+                        Some(value) => out.push(value.clone()),
+                        None => out.push(pad.clone()),
+                    }
+                }
+                result.push(out);
+            }
+            finish_array(result)
+        }
+        _ => unreachable!("array_shaping_call name is an array-shaping function"),
     }
 }

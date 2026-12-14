@@ -32,7 +32,7 @@ Recommended order:
 | 01 | [excel-export-gate](01-excel-export-gate.md) | Commit the scalar Excel receipt, then add spill/volatile/iterative/quirk classes and oracle marks | Yes | Whether all of Spec 2 gates 07 |
 | 02 | [rust-intake-views](02-rust-intake-views.md) | Rust summary, Markdown scan, cell map and paired check matching Python | No (after 01 per product spec) | Whether Rust gets views |
 | 03 | [per-cell-memory-bound](03-per-cell-memory-bound.md) | Typed `resource_limit` for oversized cell text and arrays in both engines | No | Limit values |
-| 04 | [toolchain-ruff-and-crate-licenses](04-toolchain-ruff-and-crate-licenses.md) | Recheck ruff 0.17, add a read-only crate license review tool, fix the Cargo license warning | No | Ruff move; which license field |
+| 04 | [toolchain-ruff-and-crate-licenses](04-toolchain-ruff-and-crate-licenses.md) | Recheck ruff 0.17; license review tool and Cargo single-license-field fix are on `main` | No | Ruff move |
 | 05 | [canonical-calculation-session](05-canonical-calculation-session.md) | Revisioned preview/set-inputs/calculate over the owner model (reframed 2026-11-09) | No | Settled by G-A: the session runs over the owner model (09 step 1); report v2 (09 §4) |
 | 06 | [typed-bindings-model-v2](06-typed-bindings-model-v2.md) | Binding type, required flag and constraints with a v1→v2 migrator | No | Approved 2026-11-09 under G-A with the amended binding shape (09 §3); code at 09 steps 2 and 6 |
 | 07 | [joined-headless-command](07-joined-headless-command.md) | One thin command: intake → views → calculate → export → receipt | No (gated on 01) | Gate scope; duplicate-key policy |

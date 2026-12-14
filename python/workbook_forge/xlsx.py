@@ -28,6 +28,17 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from . import DefinedNames, ErrorValue
 from . import xlsx_features as features
+from .profiling import (
+    EXPORT_DIGEST,
+    EXPORT_SERIALIZE,
+    EXPORT_ZIP_WRITE,
+    IMPORT_CELLS,
+    IMPORT_FORMULAS,
+    IMPORT_STYLES,
+    IMPORT_XML_PARSE,
+    enabled as profiling_enabled,
+    phase,
+)
 from .toolkit import WorkbookModel, _digest
 from .workbook import (
     CALC_CHAIN_REL,
@@ -378,66 +389,70 @@ def _record_defined_names_and_tables(
             )
 
 
-def _import_sheet_cells(
-    workbook: Workbook, sheet: str, styles: list[dict[str, Any]]
-) -> tuple[dict[str, Any], list[tuple[tuple[int, int, int, int], str]]]:
-    """Model cells for one sheet, plus grouped-formula ranges to block.
 
-    Shared followers still need a bounded master; a cache alone does not
-    establish either their formula or their result footprint.
-    """
-    cells: dict[str, Any] = {}
-    groups: list[tuple[tuple[int, int, int, int], str]] = []
-    for address, element in workbook._cells[sheet].items():
-        source = workbook.get(sheet, address)
-        node = element.find(_q("f"))
-        cell: dict[str, Any] = {
-            "value": None if node is not None else _scalar(source.value)
-        }
-        if node is not None:
-            cell["formula"] = _rewrite_ooxml_function_markers(
-                node.text or "", add_markers=False
+def _import_one_model_cell(
+    workbook: Workbook,
+    sheet: str,
+    styles: list[dict[str, Any]],
+    address: str,
+    element: ET.Element,
+    cells: dict[str, Any],
+    groups: list[tuple[tuple[int, int, int, int], str]],
+) -> None:
+    """Hydrate one stored cell into the model; append grouped ranges when needed."""
+    source = workbook._decode_cell(sheet, address, element)
+    formula_kind = source.formula_kind
+    node = element.find(_q("f"))
+    cell: dict[str, Any] = {
+        "value": None if node is not None else _scalar(source.value)
+    }
+    if node is not None:
+        cell["formula"] = _rewrite_ooxml_function_markers(
+            node.text or "", add_markers=False
+        )
+        cell["cached_value"] = _scalar(source.value)
+        if not node.text or formula_kind not in {None, "normal"}:
+            cell["blocked_reason"] = f"unsupported formula kind {formula_kind!r}"
+        if workbook._uses_1904_date_system:
+            cell["blocked_reason"] = (
+                "1904 date-system formula calculation is unsupported"
             )
-            cell["cached_value"] = _scalar(source.value)
-            if not node.text or source.formula_kind not in {None, "normal"}:
-                cell["blocked_reason"] = f"unsupported formula kind {source.formula_kind!r}"
-            if workbook._uses_1904_date_system:
-                cell["blocked_reason"] = (
-                    "1904 date-system formula calculation is unsupported"
-                )
-            if workbook._compatibility_version >= 3:
-                cell["blocked_reason"] = COMPAT_V3_CALCULATION
-            if source.formula_kind in {"shared", "array", "dataTable"}:
-                reference = node.attrib.get("ref")
-                if reference:
-                    match = RANGE_RE.fullmatch(reference)
-                    if not match:
-                        raise UnsupportedWorkbook(
-                            f"invalid grouped result range: {sheet}!{address}"
-                        )
-                    first_column, first_row = _cell_position(match[1] + match[2])
-                    last_column, last_row = _cell_position(
-                        (match[3] or match[1]) + (match[4] or match[2])
-                    )
-                    if first_column > last_column or first_row > last_row:
-                        raise UnsupportedWorkbook("reversed grouped result range")
-                    groups.append(
-                        (
-                            (first_row, last_row, first_column, last_column),
-                            f"grouped formula region {sheet}!{reference}",
-                        )
-                    )
-                elif source.formula_kind != "shared" or not node.attrib.get("si"):
+        if workbook._compatibility_version >= 3:
+            cell["blocked_reason"] = COMPAT_V3_CALCULATION
+        if formula_kind in {"shared", "array", "dataTable"}:
+            reference = node.attrib.get("ref")
+            if reference:
+                match = RANGE_RE.fullmatch(reference)
+                if not match:
                     raise UnsupportedWorkbook(
-                        "unbounded grouped formula cannot be imported safely"
+                        f"invalid grouped result range: {sheet}!{address}"
                     )
-        if source.cell_type not in {None, "n", "b", "e", "s", "str", "inlineStr"}:
-            cell["blocked_reason"] = f"unsupported stored cell type {source.cell_type!r}"
-        if source.style_id is not None:
-            if not 0 <= source.style_id < len(styles):
-                raise WorkbookError(f"invalid style index: {sheet}!{address}")
-            cell["style"] = styles[source.style_id]
-        cells[address] = cell
+                first_column, first_row = _cell_position(match[1] + match[2])
+                last_column, last_row = _cell_position(
+                    (match[3] or match[1]) + (match[4] or match[2])
+                )
+                if first_column > last_column or first_row > last_row:
+                    raise UnsupportedWorkbook("reversed grouped result range")
+                groups.append(
+                    (
+                        (first_row, last_row, first_column, last_column),
+                        f"grouped formula region {sheet}!{reference}",
+                    )
+                )
+            elif formula_kind != "shared" or not node.attrib.get("si"):
+                raise UnsupportedWorkbook(
+                    "unbounded grouped formula cannot be imported safely"
+                )
+    if source.cell_type not in {None, "n", "b", "e", "s", "str", "inlineStr"}:
+        cell["blocked_reason"] = f"unsupported stored cell type {source.cell_type!r}"
+    if source.style_id is not None:
+        if not 0 <= source.style_id < len(styles):
+            raise WorkbookError(f"invalid style index: {sheet}!{address}")
+        cell["style"] = styles[source.style_id]
+    cells[address] = cell
+
+
+def _check_shared_formula_masters(workbook: Workbook, sheet: str) -> None:
     shared_masters = {
         node.attrib.get("si")
         for element in workbook._cells[sheet].values()
@@ -445,7 +460,7 @@ def _import_sheet_cells(
         and node.attrib.get("t") == "shared"
         and node.attrib.get("ref")
     }
-    for address, element in workbook._cells[sheet].items():
+    for _address, element in workbook._cells[sheet].items():
         node = element.find(_q("f"))
         if (
             node is not None
@@ -455,6 +470,41 @@ def _import_sheet_cells(
             index_value = node.attrib.get("si")
             if index_value not in shared_masters:
                 raise UnsupportedWorkbook("shared formula follower has no bounded master")
+
+
+def _import_sheet_cells(
+    workbook: Workbook, sheet: str, styles: list[dict[str, Any]]
+) -> tuple[dict[str, Any], list[tuple[tuple[int, int, int, int], str]]]:
+    """Model cells for one sheet, plus grouped-formula ranges to block.
+
+    Shared followers still need a bounded master; a cache alone does not
+    establish either their formula or their result footprint.
+
+    When phase profiling is off, the loop has no per-cell instrumentation.
+    When on, value cells and formula cells are timed under separate phases.
+    """
+    cells: dict[str, Any] = {}
+    groups: list[tuple[tuple[int, int, int, int], str]] = []
+    stored = workbook._cells[sheet]
+    if not profiling_enabled():
+        for address, element in stored.items():
+            _import_one_model_cell(workbook, sheet, styles, address, element, cells, groups)
+        _check_shared_formula_masters(workbook, sheet)
+        return cells, groups
+
+    with phase(IMPORT_CELLS):
+        for address, element in stored.items():
+            if element.find(_q("f")) is None:
+                _import_one_model_cell(
+                    workbook, sheet, styles, address, element, cells, groups
+                )
+    with phase(IMPORT_FORMULAS):
+        for address, element in stored.items():
+            if element.find(_q("f")) is not None:
+                _import_one_model_cell(
+                    workbook, sheet, styles, address, element, cells, groups
+                )
+    _check_shared_formula_masters(workbook, sheet)
     return cells, groups
 
 
@@ -605,7 +655,9 @@ def _import_one_sheet(
 ) -> tuple[dict[str, Any], dict[str, Any], tuple[tuple[int, int, int, int], ...], TextLayout | None, list[dict[str, Any]], int]:
     """Read one worksheet into model cells, merge ranges, text layout and validations."""
     part = workbook._sheet_parts[sheet]
-    root = _safe_xml(workbook._parts[part], part)
+    # Reuse the root parsed during Workbook.load; phase stays for timing when cold.
+    with phase(IMPORT_XML_PARSE):
+        root = workbook.worksheet_root(sheet)
     cells, groups = _import_sheet_cells(workbook, sheet, styles)
     for bounds, reason in groups:
         _block_range(cells, bounds, reason, budget)
@@ -654,7 +706,8 @@ def import_xlsx(
     calculated or edited. Excessively large unsupported regions are rejected.
     """
     with Workbook.open(path) as workbook:
-        styles, style_metadata = _styles(workbook)
+        with phase(IMPORT_STYLES):
+            styles, style_metadata = _styles(workbook)
         document: dict[str, Any] = {
             "schema_version": 1,
             "sheets": [],
@@ -662,9 +715,10 @@ def import_xlsx(
             "outputs": outputs or {},
         }
         metadata = _import_metadata_shell(workbook, style_metadata)
-        wb_root = _safe_xml(workbook._parts[workbook._workbook_part], workbook._workbook_part)
-        names = features.defined_names(wb_root, list(workbook.sheet_entry_names))
-        _record_defined_names_and_tables(workbook, metadata, wb_root)
+        with phase(IMPORT_XML_PARSE):
+            wb_root = _safe_xml(workbook._parts[workbook._workbook_part], workbook._workbook_part)
+            names = features.defined_names(wb_root, list(workbook.sheet_entry_names))
+            _record_defined_names_and_tables(workbook, metadata, wb_root)
         budget = [0]
         width_work = 0
         merged: list[tuple[str, tuple[tuple[int, int, int, int], ...]]] = []
@@ -1625,41 +1679,43 @@ def _export_baseline_surgical(
         else:
             slot[address] = (cells_by_sheet[sheet][address], cache)
 
-    changed_parts: set[str] = set()
-    for sheet_name, updates in by_sheet.items():
-        part = sheet_parts[sheet_name]
-        data = parts[part]
-        spans = _index_cell_spans(data, set(updates))
-        missing = set(updates) - set(spans)
-        if missing:
-            raise UnsupportedWorkbook(
-                f"missing imported cell XML for {sheet_name}!{next(iter(missing))}"
-            )
-        patches: list[tuple[int, int, bytes]] = []
-        for address, (cell, cache) in updates.items():
-            start, end = spans[address]
-            original_xml = data[start:end]
-            if re.search(rb'\bt="(?:array|shared|dataTable)"', original_xml):
+    with phase(EXPORT_SERIALIZE):
+        changed_parts: set[str] = set()
+        for sheet_name, updates in by_sheet.items():
+            part = sheet_parts[sheet_name]
+            data = parts[part]
+            spans = _index_cell_spans(data, set(updates))
+            missing = set(updates) - set(spans)
+            if missing:
                 raise UnsupportedWorkbook(
-                    f"cannot replace grouped formula range at {sheet_name}!{address}"
+                    f"missing imported cell XML for {sheet_name}!{next(iter(missing))}"
                 )
-            patches.append(
-                (start, end, _render_patched_cell(original_xml, address, cell, cache))
-            )
-        parts[part] = _replace_byte_spans(data, patches)
-        changed_parts.add(part)
+            patches: list[tuple[int, int, bytes]] = []
+            for address, (cell, cache) in updates.items():
+                start, end = spans[address]
+                original_xml = data[start:end]
+                if re.search(rb'\bt="(?:array|shared|dataTable)"', original_xml):
+                    raise UnsupportedWorkbook(
+                        f"cannot replace grouped formula range at {sheet_name}!{address}"
+                    )
+                patches.append(
+                    (start, end, _render_patched_cell(original_xml, address, cell, cache))
+                )
+            parts[part] = _replace_byte_spans(data, patches)
+            changed_parts.add(part)
 
-    removed = _apply_recalc_metadata(parts, workbook_part)
-    for name, data in parts.items():
-        if name not in baseline_map or baseline_map[name] != data:
-            changed_parts.add(name)
+        removed = _apply_recalc_metadata(parts, workbook_part)
+        for name, data in parts.items():
+            if name not in baseline_map or baseline_map[name] != data:
+                changed_parts.add(name)
 
-    with zipfile.ZipFile(staged, "w") as archive:
-        archive.comment = baseline.comment
-        for info in baseline.infos:
-            if info.filename in removed:
-                continue
-            archive.writestr(info, parts[info.filename])
+    with phase(EXPORT_ZIP_WRITE):
+        with zipfile.ZipFile(staged, "w") as archive:
+            archive.comment = baseline.comment
+            for info in baseline.infos:
+                if info.filename in removed:
+                    continue
+                archive.writestr(info, parts[info.filename])
     return changed_parts
 
 
@@ -1760,35 +1816,45 @@ def export_xlsx(
     # The revision is session state: read it with the snapshot, as one read.
     document, revision = model.snapshot_with_revision()
     calculation = model.calculate() if report is None else copy.deepcopy(report)
-    if calculation.get("stale") or calculation.get("revision") != revision:
-        raise WorkbookError("calculation report is stale or belongs to a different model snapshot")
-    if report is None:
-        # ``calculate()`` just digested this revision; avoid a second full-document hash.
-        cached = getattr(model, "_digest_at", None)
-        if cached is None or cached[0] != revision or calculation.get("model_digest") != cached[1]:
+    with phase(EXPORT_DIGEST):
+        if calculation.get("stale") or calculation.get("revision") != revision:
             raise WorkbookError(
                 "calculation report is stale or belongs to a different model snapshot"
             )
-    elif calculation.get("model_digest") != _digest(document):
-        raise WorkbookError("calculation report is stale or belongs to a different model snapshot")
+        if report is None:
+            # ``calculate()`` just digested this revision; avoid a second full-document hash.
+            cached = getattr(model, "_digest_at", None)
+            if (
+                cached is None
+                or cached[0] != revision
+                or calculation.get("model_digest") != cached[1]
+            ):
+                raise WorkbookError(
+                    "calculation report is stale or belongs to a different model snapshot"
+                )
+        elif calculation.get("model_digest") != _digest(document):
+            raise WorkbookError(
+                "calculation report is stale or belongs to a different model snapshot"
+            )
     if report is not None:
         # Caller-owned dictionaries are evidence, not cache authority. A second
         # engine calculation reuses the session cache but verifies every supplied
         # value against the current snapshot before any package is published.
         authoritative = model.calculate()
-        if (
-            authoritative.get("stale")
-            or authoritative.get("revision") != revision
-            or authoritative.get("model_digest") != _digest(document)
-        ):
-            raise WorkbookError("model changed while validating the calculation report")
-        fields = ("values", "outputs", "diagnostics")
-        if _digest({key: calculation.get(key) for key in fields}) != _digest(
-            {key: authoritative.get(key) for key in fields}
-        ):
-            raise WorkbookError(
-                "supplied calculation report differs from authoritative engine results"
-            )
+        with phase(EXPORT_DIGEST):
+            if (
+                authoritative.get("stale")
+                or authoritative.get("revision") != revision
+                or authoritative.get("model_digest") != _digest(document)
+            ):
+                raise WorkbookError("model changed while validating the calculation report")
+            fields = ("values", "outputs", "diagnostics")
+            if _digest({key: calculation.get(key) for key in fields}) != _digest(
+                {key: authoritative.get(key) for key in fields}
+            ):
+                raise WorkbookError(
+                    "supplied calculation report differs from authoritative engine results"
+                )
         calculation = authoritative
     if calculation.get("diagnostics"):
         raise UnsupportedWorkbook(
@@ -1816,20 +1882,21 @@ def export_xlsx(
     with tempfile.TemporaryDirectory(prefix=".workbook-forge-", dir=target.parent) as folder:
         staged = Path(folder) / "result.xlsx"
         if baseline is not None:
-            original = json.loads(baseline.document_json)
-            guard = getattr(model, "_feature_guard", None)
-            _assert_import_structure(original, document, guard)
-            feature_changes, content_changes = _collect_import_changes(
-                original, document, baseline.merged
-            )
-            _check_feature_writes(
-                guard,
-                document,
-                feature_changes,
-                getattr(model, "_engine", None),
-                getattr(model, "_names", None),
-            )
-            can_surgical = not any(change.inserted for change in content_changes)
+            with phase(EXPORT_SERIALIZE):
+                original = json.loads(baseline.document_json)
+                guard = getattr(model, "_feature_guard", None)
+                _assert_import_structure(original, document, guard)
+                feature_changes, content_changes = _collect_import_changes(
+                    original, document, baseline.merged
+                )
+                _check_feature_writes(
+                    guard,
+                    document,
+                    feature_changes,
+                    getattr(model, "_engine", None),
+                    getattr(model, "_names", None),
+                )
+                can_surgical = not any(change.inserted for change in content_changes)
             if can_surgical:
                 changed_parts = _export_baseline_surgical(
                     baseline=baseline,
@@ -1843,31 +1910,37 @@ def export_xlsx(
                 _validate_staged_package(staged, changed_parts)
             else:
                 seed = Path(folder) / "seed.xlsx"
-                with zipfile.ZipFile(seed, "w") as archive:
-                    parts = dict(baseline.parts)
-                    archive.comment = baseline.comment
-                    for info in baseline.infos:
-                        archive.writestr(info, parts[info.filename])
+                with phase(EXPORT_ZIP_WRITE):
+                    with zipfile.ZipFile(seed, "w") as archive:
+                        parts = dict(baseline.parts)
+                        archive.comment = baseline.comment
+                        for info in baseline.infos:
+                            archive.writestr(info, parts[info.filename])
                 with Workbook.open(seed) as workbook:
-                    _check_preserved_validation(workbook, document)
-                    if workbook._uses_1904_date_system:
-                        _check_1904_formula_changes(original, document)
-                    _apply_content_changes(workbook, content_changes)
-                    workbook._request_recalculation()
-                    for (sheet, address), value in cache_values.items():
-                        workbook._write_formula_cache(sheet, address, value)
+                    with phase(EXPORT_SERIALIZE):
+                        _check_preserved_validation(workbook, document)
+                        if workbook._uses_1904_date_system:
+                            _check_1904_formula_changes(original, document)
+                        _apply_content_changes(workbook, content_changes)
+                        workbook._request_recalculation()
+                        for (sheet, address), value in cache_values.items():
+                            workbook._write_formula_cache(sheet, address, value)
                     workbook.save_as(staged)
                 with Workbook.open(staged):
                     pass
         else:
             seed = Path(folder) / "seed.xlsx"
-            with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                for part, data in _fresh_parts(document).items():
-                    archive.writestr(part, data)
+            with phase(EXPORT_SERIALIZE):
+                fresh = _fresh_parts(document)
+            with phase(EXPORT_ZIP_WRITE):
+                with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    for part, data in fresh.items():
+                        archive.writestr(part, data)
             with Workbook.open(seed) as workbook:
-                workbook._request_recalculation()
-                for (sheet, address), value in cache_values.items():
-                    workbook._write_formula_cache(sheet, address, value)
+                with phase(EXPORT_SERIALIZE):
+                    workbook._request_recalculation()
+                    for (sheet, address), value in cache_values.items():
+                        workbook._write_formula_cache(sheet, address, value)
                 workbook.save_as(staged)
             with Workbook.open(staged):
                 pass

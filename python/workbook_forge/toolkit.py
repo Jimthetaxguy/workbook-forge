@@ -13,6 +13,8 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from .profiling import CALC, phase
+
 
 class NativeUnavailableError(ImportError):
     """The native workbook engine was not included in this installation."""
@@ -320,26 +322,27 @@ class WorkbookModel:
         the engine captures a fresh context for this pass. Digest caching is
         unchanged: the snapshot hash is keyed by revision only.
         """
-        cached = self._digest_at
-        if cached is not None and cached[0] == self.revision:
-            revision, digest = cached
-        else:
-            snapshot, revision = self.snapshot_with_revision()
-            digest = _digest(snapshot)
-            # Store the pair together. A concurrent reader can replace it,
-            # but a digest can only be attached to its own revision.
-            self._digest_at = revision, digest
-        # Pass context only when pinned so monkeypatched _engine_report helpers
-        # that take just workers (digest-race tests) keep working.
-        report = (
-            self._engine_report(workers)
-            if context is None
-            else self._engine_report(workers, context=context)
-        )
-        report["backend"] = self.backend
-        if report["revision"] == revision:
-            report["model_digest"] = digest
-        return report
+        with phase(CALC):
+            cached = self._digest_at
+            if cached is not None and cached[0] == self.revision:
+                revision, digest = cached
+            else:
+                snapshot, revision = self.snapshot_with_revision()
+                digest = _digest(snapshot)
+                # Store the pair together. A concurrent reader can replace it,
+                # but a digest can only be attached to its own revision.
+                self._digest_at = revision, digest
+            # Pass context only when pinned so monkeypatched _engine_report helpers
+            # that take just workers (digest-race tests) keep working.
+            report = (
+                self._engine_report(workers)
+                if context is None
+                else self._engine_report(workers, context=context)
+            )
+            report["backend"] = self.backend
+            if report["revision"] == revision:
+                report["model_digest"] = digest
+            return report
 
     def _inspect_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         """Inspect already detached cells using the same names as this session."""

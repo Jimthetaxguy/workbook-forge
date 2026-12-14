@@ -30,11 +30,22 @@ from xml.sax.saxutils import quoteattr
 from . import ArrayValue, ErrorValue, analyze_formula, evaluate_result
 from .catalog import _catalog_file, closest_function, function_status
 from .expressions import a1_hint
+from .profiling import (
+    EXPORT_SERIALIZE,
+    EXPORT_ZIP_WRITE,
+    IMPORT_SHARED_STRINGS,
+    IMPORT_XML_PARSE,
+    IMPORT_ZIP_OPEN,
+    phase,
+)
 from .suggest import unknown_name_hint
 from .xml_patterns import (
+    MAX_XML_DEPTH,
+    MAX_XML_NODES,
     MAX_XML_PART_BYTES,
     XMLLimitError,
     XMLPatternError,
+    _rejects_dtd_or_entity,
     decode_ooxml_escapes,
     encode_ooxml_escapes,
     parse_xml,
@@ -881,6 +892,9 @@ class Workbook:
         self._sheet_entries: list[str] = []
         self._chartsheets: dict[str, str] = {}
         self._cells: dict[str, dict[str, ET.Element]] = {}
+        # Parsed worksheet roots retained for import/edit so sheet XML is not
+        # parsed twice for the same part.
+        self._sheet_roots: dict[str, ET.Element] = {}
         self._table_formula_ranges: dict[str, list[tuple[int, int, int, int, str]]] = {}
         self._shared_strings: list[str] = []
         self._uses_1904_date_system = False
@@ -906,8 +920,9 @@ class Workbook:
         archive: zipfile.ZipFile | None = None
         transferred = False
         try:
-            source_stream, source_fingerprint, entry_count = _open_xlsx_bytes(source)
-            archive, parts = _zip_parts(source_stream, entry_count)
+            with phase(IMPORT_ZIP_OPEN):
+                source_stream, source_fingerprint, entry_count = _open_xlsx_bytes(source)
+                archive, parts = _zip_parts(source_stream, entry_count)
             workbook_part, content_types = _require_transitional_workbook(parts)
             workbook = cls(
                 source,
@@ -1486,8 +1501,11 @@ class Workbook:
         part = self._sheet_parts[sheet]
         root = self._changed_sheets.get(part)
         if root is None:
-            root = _safe_xml(self._parts[part], part)
+            root = self._sheet_roots.get(sheet)
+            if root is None:
+                root = _safe_xml(self._parts[part], part)
             self._changed_sheets[part] = root
+            self._sheet_roots[sheet] = root
             self._cells[sheet] = self._index_cells(root)
         cell = self._cells[sheet].get(address)
         if cell is None or cell.find(_q("f")) is None:
@@ -1497,6 +1515,20 @@ class Workbook:
         return cell
 
     def _load(self) -> None:
+        with phase(IMPORT_XML_PARSE):
+            self._load_workbook_structure()
+        with phase(IMPORT_SHARED_STRINGS):
+            self._load_shared_strings()
+        with phase(IMPORT_XML_PARSE):
+            if self._holds_rich_arrays():
+                for name, cells in self._cells.items():
+                    for address, element in cells.items():
+                        if "vm" in element.attrib:
+                            raise UnsupportedWorkbook(
+                                in_cell_array_message(name, address), code="in_cell_array"
+                            )
+
+    def _load_workbook_structure(self) -> None:
         wb_root = _safe_xml(self._parts[self._workbook_part], self._workbook_part)
         if wb_root.tag != _q("workbook"):
             raise UnsupportedWorkbook(
@@ -1583,12 +1615,15 @@ class Workbook:
                     code="package_damaged",
                 )
             self._sheet_parts[name] = part
+            self._sheet_roots[name] = worksheet_root
             self._cells[name] = self._index_cells(worksheet_root)
             self._table_formula_ranges[name.casefold()] = self._load_table_formula_ranges(
                 name, worksheet_root, part
             )
         if not self._sheet_parts:
             raise WorkbookError("workbook has no worksheets")
+
+    def _load_shared_strings(self) -> None:
         shared_string_parts = [
             part
             for part in self._parts
@@ -1599,17 +1634,9 @@ class Workbook:
             raise UnsupportedWorkbook("multiple shared-string tables are not supported")
         if shared_string_parts:
             shared_string_part = shared_string_parts[0]
-            root = _safe_xml(self._parts[shared_string_part], shared_string_part)
-            if root.tag != _q("sst"):
-                raise UnsupportedWorkbook("shared-string part has an unsupported XML root")
-            self._shared_strings = [self._inline_text(item) for item in root.findall(_q("si"))]
-        if self._holds_rich_arrays():
-            for name, cells in self._cells.items():
-                for address, element in cells.items():
-                    if "vm" in element.attrib:
-                        raise UnsupportedWorkbook(
-                            in_cell_array_message(name, address), code="in_cell_array"
-                        )
+            self._shared_strings = self._stream_shared_string_items(
+                self._parts[shared_string_part], shared_string_part
+            )
 
     def _holds_rich_arrays(self) -> bool:
         """True when the package stores rich arrays: a rich array part, or a rich
@@ -1832,6 +1859,11 @@ class Workbook:
 
     @staticmethod
     def _index_cells(root: ET.Element) -> dict[str, ET.Element]:
+        """Index worksheet cells in one sheetData walk.
+
+        Validates row/cell coordinates and scalar payload shape while building
+        the address map so import does not traverse sheetData twice.
+        """
         result: dict[str, ET.Element] = {}
         for row in select_path(root, MAIN, ("worksheet", "sheetData", "row")):
             if not row.attrib.get("r"):
@@ -1839,9 +1871,25 @@ class Workbook:
                 raise UnsupportedWorkbook(POSITIONAL_CELLS_MESSAGE, code="positional_cells")
             row_number = _ooxml_usize(row.attrib["r"])
             for cell in row.findall(_q("c")):
+                for name in ("f", "v", "is"):
+                    children = cell.findall(_q(name))
+                    if len(children) > 1:
+                        raise UnsupportedWorkbook(f"duplicate cell {name} element")
+                    if name in {"f", "v"} and children and len(children[0]):
+                        raise UnsupportedWorkbook(
+                            f"cell {name} element must not contain child elements"
+                        )
+                inline = cell.find(_q("is"))
+                if inline is not None and (
+                    cell.find(_q("v")) is not None or cell.find(_q("f")) is not None
+                ):
+                    raise UnsupportedWorkbook(
+                        "inline-string payload cannot coexist with a value or formula"
+                    )
                 address = cell.attrib.get("r")
                 if not address:
-                    continue
+                    # Dropping the cell would lose data without a word.
+                    raise UnsupportedWorkbook(POSITIONAL_CELLS_MESSAGE, code="positional_cells")
                 try:
                     column, cell_row = _cell_position(address)
                 except ValueError as exc:
@@ -1853,30 +1901,63 @@ class Workbook:
                         "cell/row coordinates must be canonical and consistent",
                         code="package_damaged",
                     )
-        for cell in select_path(root, MAIN, ("worksheet", "sheetData", "row", "c")):
-            for name in ("f", "v", "is"):
-                children = cell.findall(_q(name))
-                if len(children) > 1:
-                    raise UnsupportedWorkbook(f"duplicate cell {name} element")
-                if name in {"f", "v"} and children and len(children[0]):
-                    raise UnsupportedWorkbook(
-                        f"cell {name} element must not contain child elements"
-                    )
-            if cell.find(_q("is")) is not None and (
-                cell.find(_q("v")) is not None or cell.find(_q("f")) is not None
-            ):
-                raise UnsupportedWorkbook(
-                    "inline-string payload cannot coexist with a value or formula"
-                )
-            address = cell.attrib.get("r")
-            if not address:
-                # Dropping the cell would lose data without a word.
-                raise UnsupportedWorkbook(POSITIONAL_CELLS_MESSAGE, code="positional_cells")
-            normalized = _normal_address(address)
-            if normalized in result:
-                raise UnsupportedWorkbook(f"duplicate cell address: {normalized}")
-            result[normalized] = cell
+                normalized = _normal_address(address)
+                if normalized in result:
+                    raise UnsupportedWorkbook(f"duplicate cell address: {normalized}")
+                result[normalized] = cell
         return result
+
+    def worksheet_root(self, sheet: str) -> ET.Element:
+        """Return the parsed worksheet root, parsing at most once per sheet."""
+        root = self._sheet_roots.get(sheet)
+        if root is not None:
+            return root
+        part = self._sheet_parts[sheet]
+        root = self._changed_sheets.get(part)
+        if root is None:
+            root = _safe_xml(self._parts[part], part)
+            self._changed_sheets[part] = root
+        self._sheet_roots[sheet] = root
+        return root
+
+    @staticmethod
+    def _stream_shared_string_items(data: bytes, part: str) -> list[str]:
+        """Stream shared-string items without retaining the full SST element tree."""
+        if len(data) > MAX_XML_PART_BYTES:
+            raise UnsupportedWorkbook(f"XML part exceeds size limit: {part}")
+        if _rejects_dtd_or_entity(data):
+            raise UnsupportedWorkbook(f"DTD/entity declarations are not accepted: {part}")
+        strings: list[str] = []
+        depth = 0
+        nodes = 0
+        saw_root = False
+        try:
+            for event, element in ET.iterparse(io.BytesIO(data), events=("start", "end")):
+                if event == "start":
+                    depth += 1
+                    nodes += 1
+                    if depth > MAX_XML_DEPTH:
+                        raise XMLLimitError("XML depth exceeds limit")
+                    if nodes > MAX_XML_NODES:
+                        raise XMLLimitError("XML element count exceeds limit")
+                    if not saw_root:
+                        if element.tag != _q("sst"):
+                            raise UnsupportedWorkbook(
+                                "shared-string part has an unsupported XML root"
+                            )
+                        saw_root = True
+                    continue
+                depth -= 1
+                if element.tag == _q("si"):
+                    strings.append(Workbook._inline_text(element))
+                    element.clear()
+        except XMLLimitError as exc:
+            raise UnsupportedWorkbook(f"{exc}: {part}") from exc
+        except ET.ParseError as exc:
+            raise WorkbookError(f"invalid XML in {part}: {exc}") from exc
+        if not saw_root:
+            raise UnsupportedWorkbook("shared-string part has an unsupported XML root")
+        return strings
 
     def get(self, sheet: str, address: str) -> Cell:
         """Return the stored cell at ``sheet!address``, or an empty cell if absent.
@@ -1891,6 +1972,10 @@ class Workbook:
         element = self._cells[sheet].get(_normal_address(address))
         if element is None:
             return Cell()
+        return self._decode_cell(sheet, address, element)
+
+    def _decode_cell(self, sheet: str, address: str, element: ET.Element) -> Cell:
+        """Decode one indexed worksheet element into a :class:`Cell`."""
         formula_node = element.find(_q("f"))
         value_node = element.find(_q("v"))
         cell_type = element.attrib.get("t")
@@ -2123,9 +2208,14 @@ class Workbook:
         part = self._sheet_parts[sheet]
         root = self._changed_sheets.get(part)
         if root is None:
-            root = _safe_xml(self._parts[part], part)
+            cached = self._sheet_roots.get(sheet)
+            if cached is None:
+                root = _safe_xml(self._parts[part], part)
+                self._sheet_roots[sheet] = root
+                self._cells[sheet] = self._index_cells(root)
+            else:
+                root = cached
             self._changed_sheets[part] = root
-            self._cells[sheet] = self._index_cells(root)
         current = self._cells[sheet].get(address)
         shared_formula_ranges: dict[str, list[str]] = {}
         for grouped_cell in self._cells[sheet].values():
@@ -2276,34 +2366,36 @@ class Workbook:
         if target.exists():
             raise FileExistsError(OUTPUT_EXISTS_MESSAGE)
         target.parent.mkdir(parents=True, exist_ok=True)
-        changed: dict[str, bytes] = dict(self._changed_misc)
-        changed.update(
-            {
-                part: _serialize_xml(root, self._parts[part], part)
-                for part, root in self._changed_sheets.items()
-            }
-        )
-        if self._changed_workbook is not None:
-            changed[self._workbook_part] = _serialize_xml(
-                self._changed_workbook,
-                self._parts[self._workbook_part],
-                self._workbook_part,
+        with phase(EXPORT_SERIALIZE):
+            changed: dict[str, bytes] = dict(self._changed_misc)
+            changed.update(
+                {
+                    part: _serialize_xml(root, self._parts[part], part)
+                    for part, root in self._changed_sheets.items()
+                }
             )
+            if self._changed_workbook is not None:
+                changed[self._workbook_part] = _serialize_xml(
+                    self._changed_workbook,
+                    self._parts[self._workbook_part],
+                    self._workbook_part,
+                )
         fd, temp_name = tempfile.mkstemp(
             prefix=".workbook_forge-", suffix=".xlsx", dir=target.parent
         )
         os.close(fd)
         temp = Path(temp_name)
         try:
-            with zipfile.ZipFile(temp, "w") as destination:
-                destination.comment = self._archive.comment
-                for info in self._archive.infolist():
-                    if info.filename in self._removed_parts:
-                        continue
-                    destination.writestr(
-                        info, changed.get(info.filename, self._parts[info.filename])
-                    )
-            link_new(temp, target)
+            with phase(EXPORT_ZIP_WRITE):
+                with zipfile.ZipFile(temp, "w") as destination:
+                    destination.comment = self._archive.comment
+                    for info in self._archive.infolist():
+                        if info.filename in self._removed_parts:
+                            continue
+                        destination.writestr(
+                            info, changed.get(info.filename, self._parts[info.filename])
+                        )
+                link_new(temp, target)
         finally:
             temp.unlink(missing_ok=True)
         return target

@@ -14,7 +14,21 @@ from tools.bench.harness import machine_context, write_csv, write_json
 from tools.bench.report import write_html
 from tools.bench.suites import SUITE_RUNNERS
 
-SUITES = ("all", "xml", "xlsx-read", "xlsx-write", "calc", "journey", "memory", "smoke")
+SUITES = (
+    "all",
+    "xml",
+    "xlsx-read",
+    "xlsx-write",
+    "calc",
+    "lookup",
+    "journey",
+    "memory",
+    "phases",
+    "agent-context",
+    "wasm",
+    "scale",
+    "smoke",
+)
 
 
 def _default_out_dir() -> Path:
@@ -38,23 +52,28 @@ def cmd_run(args: argparse.Namespace) -> int:
     smoke = args.suite == "smoke" or args.smoke
     warmup = args.warmup if args.warmup is not None else (0 if smoke else 1)
     repeats = args.repeats if args.repeats is not None else (1 if smoke else 5)
+    memory = bool(args.memory_profile)
 
     selected = list(SUITE_RUNNERS) if args.suite in {"all", "smoke"} else [args.suite]
+    if args.suite == "all":
+        # Million-cell scale is opt-in: it generates large fixtures and may OOM.
+        selected = [name for name in SUITE_RUNNERS if name != "scale"]
     if args.suite == "smoke":
-        # Smoke exercises every runner with tiny fixtures.
+        # Smoke exercises every runner with tiny fixtures (scale uses 1k).
         selected = list(SUITE_RUNNERS)
 
     results = []
     for suite in selected:
         runner = SUITE_RUNNERS[suite]
-        results.extend(
-            runner(
-                fixture_dir=fixture_dir,
-                warmup=warmup,
-                repeats=repeats,
-                smoke=smoke,
-            )
-        )
+        kwargs: dict = {
+            "fixture_dir": fixture_dir,
+            "warmup": warmup,
+            "repeats": repeats,
+            "smoke": smoke,
+        }
+        if suite == "phases":
+            kwargs["memory"] = memory
+        results.extend(runner(**kwargs))
 
     payload = {
         "schema": "workbook-forge.bench.v1",
@@ -65,6 +84,20 @@ def cmd_run(args: argparse.Namespace) -> int:
         "warmup": warmup,
         "repeats": repeats,
         "smoke": smoke,
+        "memory_profile": memory,
+        "phase_schema": {
+            "import": [
+                "import.zip_open",
+                "import.xml_parse",
+                "import.shared_strings",
+                "import.styles",
+                "import.cells",
+                "import.formulas",
+            ],
+            "calc": ["calc"],
+            "export": ["export.serialize", "export.zip_write", "export.digest"],
+            "memory_fields": ["peak_rss_bytes", "tracemalloc_peak_bytes"],
+        },
         "results": [item.to_dict() for item in results],
     }
     json_path = write_json(out_dir / "results.json", payload)
@@ -88,7 +121,12 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
-    report = compare_files(Path(args.baseline), Path(args.candidate), threshold=args.threshold)
+    report = compare_files(
+        Path(args.baseline),
+        Path(args.candidate),
+        threshold=args.threshold,
+        mad_factor=args.mad_factor,
+    )
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
@@ -100,7 +138,12 @@ def cmd_report(args: argparse.Namespace) -> int:
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
     comparison = None
     if args.baseline and args.candidate:
-        comparison = compare_files(Path(args.baseline), Path(args.candidate))
+        comparison = compare_files(
+            Path(args.baseline),
+            Path(args.candidate),
+            threshold=args.threshold,
+            mad_factor=args.mad_factor,
+        )
     elif args.comparison:
         comparison = json.loads(Path(args.comparison).read_text(encoding="utf-8"))
     out = Path(args.out) if args.out else Path(args.input).with_suffix(".html")
@@ -129,12 +172,23 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--warmup", type=int)
     run.add_argument("--repeats", type=int)
     run.add_argument("--smoke", action="store_true")
+    run.add_argument(
+        "--memory-profile",
+        action="store_true",
+        help="Record peak RSS and tracemalloc peaks per phase (phases suite)",
+    )
     run.set_defaults(func=cmd_run)
 
     compare = sub.add_parser("compare", help="Compare baseline and candidate JSON results")
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--candidate", required=True)
     compare.add_argument("--threshold", type=float, default=0.10)
+    compare.add_argument(
+        "--mad-factor",
+        type=float,
+        default=3.0,
+        help="Require abs delta > factor * (MAD_base + MAD_cand) to flag a regression",
+    )
     compare.add_argument("--out")
     compare.set_defaults(func=cmd_compare)
 
@@ -145,6 +199,8 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--baseline")
     report.add_argument("--candidate")
     report.add_argument("--comparison")
+    report.add_argument("--threshold", type=float, default=0.10)
+    report.add_argument("--mad-factor", type=float, default=3.0)
     report.set_defaults(func=cmd_report)
 
     return parser

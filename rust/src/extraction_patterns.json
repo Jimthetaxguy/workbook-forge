@@ -520,8 +520,8 @@
       "name": "CEILING.PRECISE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CELL": {
       "name": "CELL",
@@ -604,15 +604,15 @@
       "name": "CHOOSECOLS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHOOSEROWS": {
       "name": "CHOOSEROWS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CLEAN": {
       "name": "CLEAN",
@@ -1073,8 +1073,8 @@
       "name": "DISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DMAX": {
       "name": "DMAX",
@@ -1094,8 +1094,8 @@
       "name": "DOLLAR",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DOLLARDE": {
       "name": "DOLLARDE",
@@ -1122,8 +1122,8 @@
       "name": "DROP",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSTDEV": {
       "name": "DSTDEV",
@@ -1262,8 +1262,8 @@
       "name": "EXPAND",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EXPON.DIST": {
       "name": "EXPON.DIST",
@@ -1395,8 +1395,8 @@
       "name": "FIXED",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FLOOR": {
       "name": "FLOOR",
@@ -1416,8 +1416,8 @@
       "name": "FLOOR.PRECISE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FORECAST": {
       "name": "FORECAST",
@@ -1640,8 +1640,8 @@
       "name": "HSTACK",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HYPERLINK": {
       "name": "HYPERLINK",
@@ -1913,8 +1913,8 @@
       "name": "INTRATE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IPMT": {
       "name": "IPMT",
@@ -1997,8 +1997,8 @@
       "name": "ISO.CEILING",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISODD": {
       "name": "ISODD",
@@ -2508,8 +2508,8 @@
       "name": "NUMBERVALUE",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OCT2BIN": {
       "name": "OCT2BIN",
@@ -2732,15 +2732,15 @@
       "name": "PRICEDISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PRICEMAT": {
       "name": "PRICEMAT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PROB": {
       "name": "PROB",
@@ -2858,8 +2858,8 @@
       "name": "RECEIVED",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "REDUCE": {
       "name": "REDUCE",
@@ -3348,8 +3348,8 @@
       "name": "TAKE",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TAN": {
       "name": "TAN",
@@ -3369,22 +3369,22 @@
       "name": "TBILLEQ",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TBILLPRICE": {
       "name": "TBILLPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TBILLYIELD": {
       "name": "TBILLYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TDIST": {
       "name": "TDIST",
@@ -3397,8 +3397,8 @@
       "name": "TEXT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TEXTAFTER": {
       "name": "TEXTAFTER",
@@ -3453,8 +3453,8 @@
       "name": "TOCOL",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TODAY": {
       "name": "TODAY",
@@ -3467,8 +3467,8 @@
       "name": "TOROW",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRANSLATE": {
       "name": "TRANSLATE",
@@ -3481,8 +3481,8 @@
       "name": "TRANSPOSE",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TREND": {
       "name": "TREND",
@@ -3642,8 +3642,8 @@
       "name": "VSTACK",
       "known": true,
       "category": "Look and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "WEBSERVICE": {
       "name": "WEBSERVICE",
@@ -3768,15 +3768,15 @@
       "name": "YIELDDISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "YIELDMAT": {
       "name": "YIELDMAT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "Z.TEST": {
       "name": "Z.TEST",

@@ -108,6 +108,81 @@ def test_authored_errors_propagate_as_values_not_engine_diagnostics(engine):
     assert report["outputs"] == {"error": {"error": "#N/A"}, "handled": 7}
 
 
+def test_index_one_cell_is_accepted_as_criteria_range(engine):
+    """INDEX reference form is a one-cell criteria range in both engines.
+
+    Expected values are independent arithmetic on the named cells (A1=1 matches
+    criterion 1 → count 1; B1=10 → sum 10), not copied from either engine.
+    Microsoft's INDEX page describes the reference form as returning the
+    selected cell's reference.
+    """
+    cells = {
+        "A1": {"value": 1},
+        "A2": {"value": 2},
+        "B1": {"value": 10},
+        "C1": {"value": {"error": "#N/A"}},
+        "D1": {"formula": "=COUNTIF(INDEX(A1:A2,1),1)"},
+        "E1": {"formula": "=SUMIF(INDEX(A1:A2,1),1,B1)"},
+        "F1": {"formula": "=COUNTIF(INDEX(C1,1),NA())"},
+        "G1": {"formula": "=HLOOKUP(1,INDEX(A1:A2,1),1)"},
+        "H1": {"formula": "=COUNTIF(C1,NA())"},
+    }
+    outputs = {
+        "count": "D1",
+        "sum": "E1",
+        "index_error": "F1",
+        "hlookup": "G1",
+        "direct_error": "H1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["count"] == 1
+    assert report["outputs"]["sum"] == 10
+    assert report["outputs"]["index_error"] == {"error": "#N/A"}
+    assert report["outputs"]["direct_error"] == 1
+    assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
+
+
+def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):
+    """MATCH/XMATCH/VLOOKUP/XLOOKUP accept a typed scalar as a one-cell array.
+
+    Microsoft's pages call the search argument an array or range; one typed
+    value is a one-element array. Expected results are identity on that
+    element (match at position 1, VLOOKUP/XLOOKUP return the same scalar),
+    not copied from either engine. HLOOKUP still refuses a typed scalar table.
+    """
+    cells = {
+        "A1": {"formula": "=MATCH(1,1,0)"},
+        "B1": {"formula": "=XMATCH(1,1)"},
+        "C1": {"formula": "=VLOOKUP(1,1,1,FALSE)"},
+        "D1": {"formula": "=XLOOKUP(1,1,10)"},
+        "E1": {"formula": '=MATCH("a","a",0)'},
+        "F1": {"formula": "=MATCH(1,TRUE,0)"},
+        "G1": {"formula": "=VLOOKUP(1,1,2,FALSE)"},
+        "H1": {"formula": "=HLOOKUP(1,1,1)"},
+    }
+    outputs = {
+        "match": "A1",
+        "xmatch": "B1",
+        "vlookup": "C1",
+        "xlookup": "D1",
+        "match_text": "E1",
+        "match_miss": "F1",
+        "vlookup_col": "G1",
+        "hlookup": "H1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["match"] == 1
+    assert report["outputs"]["xmatch"] == 1
+    assert report["outputs"]["vlookup"] == 1
+    assert report["outputs"]["xlookup"] == 10
+    assert report["outputs"]["match_text"] == 1
+    assert report["outputs"]["match_miss"] == {"error": "#N/A"}
+    assert report["outputs"]["vlookup_col"] == {"error": "#REF!"}
+    assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
+
+
 @pytest.mark.parametrize("sheet_name", ["Q1", "A1", "XFD1048576"])
 def test_cell_shaped_sheet_names_resolve_and_invalidate(engine, sheet_name):
     source = f"={sheet_name}!A1+1"
@@ -213,6 +288,37 @@ def test_incremental_invalidation_rebuilds_changed_dependency_edges(engine):
     assert changed["outputs"] == {"left": 20, "right": 6}
     # A snapshot carries no revision, so a stateless pass over it reports 0;
     # everything else must match the session's incremental result.
+    fresh = json.loads(engine.calculate(session.snapshot(), 1))
+    assert fresh["revision"] == 0
+    assert {**_semantic(changed), "revision": 0} == _semantic(fresh)
+
+
+def test_incremental_compact_range_sum_waits_on_dirty_literal_precedents(engine):
+    """Compact-range SUM must not reuse a stale literal also published for another formula.
+
+    Independent arithmetic: A1+A2+A3 with A2 edited 2→5 is 1+5+3 = 9; A2*10 = 50.
+    Unbound sessions (no named outputs) exercise the scalar-patch fast path.
+    """
+    session = _session(
+        engine,
+        _model({
+            "A1": {"value": 1},
+            "A2": {"value": 2},
+            "A3": {"value": 3},
+            "B1": {"formula": "=SUM(A1:A3)"},
+            "C1": {"formula": "=A2*10"},
+        }),
+    )
+    first = _calculate(session)
+    assert first["diagnostics"] == []
+    # 1+2+3 = 6; 2*10 = 20
+    assert first["values"]["Data!B1"] == 6
+    assert first["values"]["Data!C1"] == 20
+    _apply(session, [{"sheet": "Data", "address": "A2", "value": 5}])
+    changed = _calculate(session)
+    assert changed["diagnostics"] == []
+    assert changed["values"]["Data!B1"] == 9
+    assert changed["values"]["Data!C1"] == 50
     fresh = json.loads(engine.calculate(session.snapshot(), 1))
     assert fresh["revision"] == 0
     assert {**_semantic(changed), "revision": 0} == _semantic(fresh)
@@ -465,8 +571,8 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
     # limit is parenthesis nesting and evaluates the chain.
     model_refusals = {"text-literal-supplementary-utf16-limit"}
     graph_refusals = {
-        "sort-range-over-100000-cell-profile",
-        "unique-range-over-100000-cell-profile",
+        "sort-range-over-1000000-cell-profile",
+        "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
     seen_refusals = set()
