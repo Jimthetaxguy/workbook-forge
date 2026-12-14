@@ -1,7 +1,7 @@
 ---
 type: technical-specification
 status: proposed
-base: main 98b4d5b
+base: main 91d9589
 summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds, including a Formula Lab-internal view-composition layout. Generated documents must pass the same schema and correspondence checks as hand-written ones via a shared Python/TypeScript validator twin, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
 ---
 

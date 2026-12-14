@@ -124,6 +124,26 @@
       }
     },
     {
+      "name": "bound-form-non-workbook-binding-slot",
+      "code": "invalid_manifest",
+      "path": "slots.inputs.functions",
+      "document": {
+        "manifest_version": 1,
+        "id": "bound-form-wrong-slot-type",
+        "kind": "bound-form",
+        "title": "Wrong slot type",
+        "slots": {
+          "inputs": {
+            "functions": {"value_type": "catalog_functions"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "functions": {"source": {"kind": "catalog.functions"}}
+        }
+      }
+    },
+    {
       "name": "formula-issues-optional-diagnostics",
       "code": "invalid_manifest",
       "path": "slots.inputs.diagnostics",

@@ -73,7 +73,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 890 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
-| 613 | `python/workbook_forge/ui_modules.py` |
+| 625 | `python/workbook_forge/ui_modules.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 510 | `python/workbook_forge/agent.py` |
 | 435 | `python/workbook_forge/expressions.py` |

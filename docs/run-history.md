@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-14 — cursor/Composer — Spec 15 D3.6 twin alignment
+- Changed: Python `check_bound_form` now refuses non-`workbook_binding` slots as `invalid_manifest` at `slots.inputs.*` / `slots.outputs.*` before source checks, matching TypeScript. Shared refusal case `bound-form-non-workbook-binding-slot`. Proposed README Notes no longer attribute `98b4d5b` to the shared validator twin (#235 was view-composition; #236 was the twin). Spec 15 base rebased. No `schema_version` / `model_version` change. Did not touch evaluators or `worksheet_functions`.
+- Why: independent review of #236 found a Python/TS twin gap on Spec D3.6 and a docs SHA misattribution after #236 merged.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype companion only; G-D still open.
+- Next/remaining: James on G-D.
+
 ### 2026-12-14 — cursor/Composer — simple financial leftovers
 - Changed: implemented `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR` and `ISPMT` in both engines as standalone helpers in `worksheet_functions` (Python and Rust), with thin dispatch only. Catalog entries, semantic specs and Microsoft source records for all eight. Forty-two shared fixtures on top of main's 3,202 (→ 3,244), including Microsoft printed examples, independent closed-form arithmetic, and six parity cases for DOLLARDE half-away ties, PDURATION log1p tiny rates, and EFFECT mixed-error precedence. README/CONTEXT/status counts updated (214 → 222 implemented; 307 → 299 catalog-only). Insights rank 7 marked closed.
 - Why: insights rank 7 after reciprocal trigonometry; coherent closed-form financial family beside existing TVM.

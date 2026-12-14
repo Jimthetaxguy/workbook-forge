@@ -345,6 +345,26 @@ def test_bound_form_slot_must_be_workbook_binding():
     document["slots"]["inputs"]["functions"] = {"value_type": "catalog_functions"}
     with pytest.raises(jsonschema.ValidationError):
         VALIDATOR.validate(document)
+    # Spec D3.6 / TS twin: refuse value_type before source correspondence.
+    document = {
+        "manifest_version": 1,
+        "id": "bound-form-wrong-slot-type",
+        "kind": "bound-form",
+        "title": "Wrong slot type",
+        "slots": {
+            "inputs": {"functions": {"value_type": "catalog_functions"}},
+            "outputs": {},
+        },
+        "bindings": {"functions": {"source": {"kind": "catalog.functions"}}},
+    }
+    with pytest.raises(ViewModuleError) as raised:
+        check_bound_form(document)
+    assert raised.value.code == "invalid_manifest"
+    assert raised.value.path == "slots.inputs.functions"
+    with pytest.raises(ViewModuleError) as raised:
+        validate_ui_module_manifest(document)
+    assert raised.value.code == "invalid_manifest"
+    assert raised.value.path == "slots.inputs.functions"
 
 
 def test_bound_form_cannot_bind_a_slot_to_the_catalog():
