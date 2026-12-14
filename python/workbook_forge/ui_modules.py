@@ -439,7 +439,13 @@ def check_bound_form(manifest: Mapping[str, Any]) -> None:
             f"slots.outputs.{name}",
             f"binding {name} is declared as both input and output",
         )
-    for name in inputs:
+    for name, slot in inputs.items():
+        if not isinstance(slot, Mapping) or slot.get("value_type") != "workbook_binding":
+            _refuse(
+                "invalid_manifest",
+                f"slots.inputs.{name}",
+                "bound-form input slots must be workbook_binding",
+            )
         source = _binding_source(bindings, name)
         if source.get("kind") != "workbook.bindings.input" or source.get("name") != name:
             _refuse(
@@ -447,7 +453,13 @@ def check_bound_form(manifest: Mapping[str, Any]) -> None:
                 f"bindings.{name}",
                 "bound-form input slots must bind to workbook.bindings.input with the same name",
             )
-    for name in outputs:
+    for name, slot in outputs.items():
+        if not isinstance(slot, Mapping) or slot.get("value_type") != "workbook_binding":
+            _refuse(
+                "invalid_manifest",
+                f"slots.outputs.{name}",
+                "bound-form output slots must be workbook_binding",
+            )
         source = _binding_source(bindings, name)
         if source.get("kind") != "workbook.bindings.output" or source.get("name") != name:
             _refuse(

@@ -67,9 +67,10 @@ ruff 0.17 and the crate license field
 ## Notes
 
 Specs 09–14 were written against `main` `41f28d3`. Spec 15 was re-based to
-`main` `98b4d5b` when the shared validator twin landed (earlier: `c7b4466`
-view-composition, `c267cc3` array-preview, `0161df4` formula-issues,
-`eba939f` bound-form). The result-range contract is
+`main` `98b4d5b` when view-composition / panel UX consistency landed
+(#235; earlier: `c267cc3` array-preview, `0161df4` formula-issues,
+`eba939f` bound-form). The shared validator twin landed later (#236) on that
+base and was then rebased onto later `main`. The result-range contract is
 [spec 14](14-result-range-contract.md). The view-module companion is
 [spec 15](15-view-modules.md). The working order is the table above.
 
