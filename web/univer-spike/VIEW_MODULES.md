@@ -9,10 +9,15 @@ Not a public host API (**G-D**). Not the workbook contract: do not bump
 A **UI module manifest** (`schemas/ui-module-manifest.v1.schema.json`) is a
 closed companion document: identity, registered `kind`, typed slots, and
 bindings onto surfaces that already exist (catalog, v1 workbook bindings,
-session diagnostics / array preview). The page validates every manifest —
-hand-written or generated — with the same schema and correspondence rules,
-then paints a model. The renderer never calculates, never writes cells, and
-never invents a function, binding, diagnostic, or value.
+session diagnostics / array preview). Every manifest — hand-written or
+generated — is validated with the same fail-closed rules on both sides:
+Python `validate_ui_module_manifest` and TypeScript `validateManifest` /
+`parseManifest`. Shared refusal cases live in
+`fixtures/ui-modules/manifest-refusals.v1.json`. The JSON Schema remains the
+machine-readable contract (pytest uses `jsonschema`); the twins enforce
+structure and Spec 15 correspondence without inventing values. The renderer
+never calculates, never writes cells, and never invents a function, binding,
+diagnostic, or value.
 
 Registered kinds today:
 
@@ -34,7 +39,8 @@ Registered kinds today:
    sources, undeclared workbook binding names → typed `ViewModuleError` codes
    (`additional_property`, `unbound_slot`, `incompatible_binding`,
    `unknown_binding`, `unknown_kind`, `missing_context`, `unknown_module`,
-   `duplicate_panel`, …). Use shared `refuse()` / Python `_refuse`.
+   `duplicate_panel`, …). Use shared `refuse()` / Python `_refuse`. Add a
+   shared refusal case when Python and TypeScript must agree on the code.
 3. **Bind only to declared surfaces.** Do not invent `Sheet!A1` targets or
    promote cell labels into slots. `bound-form` names must match
    `workbook.bindings` keys. `formula-issues` binds only to
@@ -62,8 +68,9 @@ Registered kinds today:
    `viewModuleErrorText` / Python `view_module_error_text` (`code: message`),
    never a leading `Error:`. Formula Lab calls `viewModuleErrorText` when a
    mount fails.
-7. **Tests.** Schema + fixture in `python/tests/test_ui_module_manifest.py`;
-   model, refusals, mount markup and empty/missing states in
+7. **Tests.** Schema + fixture + shared refusals in
+   `python/tests/test_ui_module_manifest.py`; model, refusals (same fixture),
+   mount markup and empty/missing states in
    `web/univer-spike/test/view-modules.node.test.mjs`. Playwright covers the
    mounted Functions, Bindings, Formula issues, and Array result panels.
 
@@ -88,7 +95,7 @@ Do not invent a second list visual for a new kind. Extend these selectors.
 ```
 src/view-modules/
   types.ts                 manifests, context, models, ViewModuleError, refuse
-  validate.ts              fail-closed parse + correspondence
+  validate.ts              validateManifest / parseManifest (structure + correspondence)
   render.ts                dispatch on kind → model
   mount.ts                 dispatch on kind → DOM mount
   companion.ts             host-side BoundFormSource (no command-API change)
@@ -102,6 +109,8 @@ src/view-modules/
   view-composition.ts      Formula Lab panel layout model + mount
 ```
 
-Python twin: `python/workbook_forge/ui_modules.py` (`generate_bound_form`,
-`check_formula_issues`, `check_array_preview`, `check_view_composition`,
-correspondence). Fixtures under `fixtures/ui-modules/`.
+Python twin: `python/workbook_forge/ui_modules.py`
+(`validate_ui_module_manifest`, `generate_bound_form`,
+`check_function_reference`, `check_formula_issues`, `check_array_preview`,
+`check_view_composition`, correspondence). Fixtures under
+`fixtures/ui-modules/` including `manifest-refusals.v1.json`.

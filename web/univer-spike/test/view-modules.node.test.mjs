@@ -29,7 +29,7 @@ import { mountRenderedModule } from '../src/view-modules/mount.ts';
 import { renderModule } from '../src/view-modules/render.ts';
 import { observationsFromSession } from '../src/view-modules/session-observations.ts';
 import { ViewModuleError } from '../src/view-modules/types.ts';
-import { parseManifest } from '../src/view-modules/validate.ts';
+import { parseManifest, validateManifest } from '../src/view-modules/validate.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-functions.v1.json', import.meta.url), 'utf8'),
@@ -45,6 +45,9 @@ const chromeManifest = JSON.parse(
 );
 const boundForm = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/operating-scenario-bound-form.v1.json', import.meta.url), 'utf8'),
+);
+const refusals = JSON.parse(
+  readFileSync(new URL('../../../fixtures/ui-modules/manifest-refusals.v1.json', import.meta.url), 'utf8'),
 );
 const workbook = JSON.parse(
   readFileSync(new URL('../../../fixtures/operating-scenario.workbook.json', import.meta.url), 'utf8'),
@@ -713,6 +716,30 @@ test('a panel kind cannot carry a layout property', () => {
     assert.equal(error.code, 'additional_property');
     return true;
   });
+});
+
+test('validateManifest matches parseManifest for committed fixtures', () => {
+  for (const document of [manifest, issuesManifest, arrayPreviewManifest, chromeManifest, boundForm]) {
+    assert.deepEqual(validateManifest(document), parseManifest(document));
+  }
+});
+
+test('shared manifest refusals match Python validate_ui_module_manifest', () => {
+  assert.ok(Array.isArray(refusals.cases));
+  assert.ok(refusals.cases.length >= 8);
+  for (const caseItem of refusals.cases) {
+    assert.throws(
+      () => validateManifest(caseItem.document),
+      (error) => {
+        assert.equal(error instanceof ViewModuleError, true, caseItem.name);
+        assert.equal(error.code, caseItem.code, caseItem.name);
+        if (caseItem.path !== undefined) {
+          assert.equal(error.path, caseItem.path, caseItem.name);
+        }
+        return true;
+      },
+    );
+  }
 });
 
 test('companionForWorkbookName attaches operating-scenario bindings only for matching names', () => {

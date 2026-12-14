@@ -1,0 +1,209 @@
+{
+  "note": "Shared Spec 15 UI module refusal cases. Python validate_ui_module_manifest and TypeScript validateManifest must refuse each document with the listed code (and path when present). Hand-authored; not produced by either engine. Not a public host contract (G-D).",
+  "cases": [
+    {
+      "name": "unknown-kind",
+      "code": "unknown_kind",
+      "path": "kind",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-functions",
+        "kind": "provenance-panel",
+        "title": "Functions",
+        "slots": {
+          "inputs": {
+            "functions": {"value_type": "catalog_functions"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "functions": {"source": {"kind": "catalog.functions"}}
+        }
+      }
+    },
+    {
+      "name": "additional-property",
+      "code": "additional_property",
+      "path": "engine",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-functions",
+        "kind": "function-reference",
+        "title": "Functions",
+        "engine": "python",
+        "slots": {
+          "inputs": {
+            "functions": {"value_type": "catalog_functions"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "functions": {"source": {"kind": "catalog.functions"}}
+        }
+      }
+    },
+    {
+      "name": "non-composition-layout",
+      "code": "additional_property",
+      "path": "layout",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-functions",
+        "kind": "function-reference",
+        "title": "Functions",
+        "slots": {
+          "inputs": {
+            "functions": {"value_type": "catalog_functions"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "functions": {"source": {"kind": "catalog.functions"}}
+        },
+        "layout": [
+          {"module_id": "formula-lab-functions", "panel": "functions"}
+        ]
+      }
+    },
+    {
+      "name": "unbound-required-slot",
+      "code": "unbound_slot",
+      "path": "slots.unit_price",
+      "document": {
+        "manifest_version": 1,
+        "id": "partial-bound-form",
+        "kind": "bound-form",
+        "title": "Partial",
+        "slots": {
+          "inputs": {
+            "unit_price": {"value_type": "workbook_binding"}
+          },
+          "outputs": {}
+        },
+        "bindings": {}
+      }
+    },
+    {
+      "name": "binding-without-slot",
+      "code": "unknown_slot",
+      "path": "bindings.ghost",
+      "document": {
+        "manifest_version": 1,
+        "id": "extra-binding",
+        "kind": "bound-form",
+        "title": "Extra",
+        "slots": {
+          "inputs": {},
+          "outputs": {}
+        },
+        "bindings": {
+          "ghost": {
+            "source": {"kind": "workbook.bindings.input", "name": "ghost"}
+          }
+        }
+      }
+    },
+    {
+      "name": "incompatible-bound-form-source",
+      "code": "incompatible_binding",
+      "path": "bindings.unit_price",
+      "document": {
+        "manifest_version": 1,
+        "id": "bad-bound-form",
+        "kind": "bound-form",
+        "title": "Bad",
+        "slots": {
+          "inputs": {
+            "unit_price": {"value_type": "workbook_binding"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "unit_price": {"source": {"kind": "catalog.functions"}}
+        }
+      }
+    },
+    {
+      "name": "formula-issues-optional-diagnostics",
+      "code": "invalid_manifest",
+      "path": "slots.inputs.diagnostics",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-issues",
+        "kind": "formula-issues",
+        "title": "Formula issues",
+        "slots": {
+          "inputs": {
+            "diagnostics": {"value_type": "diagnostics", "required": false}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "diagnostics": {"source": {"kind": "session.diagnostics"}}
+        }
+      }
+    },
+    {
+      "name": "array-preview-optional-preview",
+      "code": "invalid_manifest",
+      "path": "slots.inputs.preview",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-array-preview",
+        "kind": "array-preview",
+        "title": "Array result",
+        "slots": {
+          "inputs": {
+            "preview": {"value_type": "array_preview", "required": false}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "preview": {"source": {"kind": "session.array_result"}}
+        }
+      }
+    },
+    {
+      "name": "view-composition-duplicate-panel",
+      "code": "duplicate_panel",
+      "path": "layout.4",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-chrome",
+        "kind": "view-composition",
+        "title": "Formula Lab panels",
+        "slots": {"inputs": {}, "outputs": {}},
+        "bindings": {},
+        "layout": [
+          {"module_id": "formula-lab-functions", "panel": "functions"},
+          {"module_id": "bound-form", "panel": "bindings"},
+          {"module_id": "formula-lab-issues", "panel": "issues"},
+          {"module_id": "formula-lab-array-preview", "panel": "array"},
+          {"module_id": "extra-functions", "panel": "functions"}
+        ]
+      }
+    },
+    {
+      "name": "function-reference-workbook-source",
+      "code": "incompatible_binding",
+      "path": "bindings.functions",
+      "document": {
+        "manifest_version": 1,
+        "id": "formula-lab-functions",
+        "kind": "function-reference",
+        "title": "Functions",
+        "slots": {
+          "inputs": {
+            "functions": {"value_type": "catalog_functions"}
+          },
+          "outputs": {}
+        },
+        "bindings": {
+          "functions": {
+            "source": {"kind": "workbook.bindings.input", "name": "unit_price"}
+          }
+        }
+      }
+    }
+  ]
+}

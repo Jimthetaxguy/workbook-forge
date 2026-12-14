@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — Shared view-module validator twin
+- Changed: Spec 15 shared fail-closed validator. Python `validate_ui_module_manifest` mirrors Formula Lab `validateManifest` / `parseManifest` (structure + correspondence, including `check_function_reference` and optional composition registry / workbook binding checks). Shared refusal fixture `fixtures/ui-modules/manifest-refusals.v1.json` exercised by pytest and Node. Docs/VIEW_MODULES/status tables. No `schema_version` / `model_version` change. Did not touch evaluators, `worksheet_functions`, or `rust/src/lib.rs`.
+- Why: generated manifests need one refusal contract on both sides after panel kinds and view-composition; G-D stays open.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype companion only; not a public host API.
+- Next/remaining: James on G-D.
+
 ### 2026-12-13 — cursor/Composer — View-composition and panel UX consistency
 - Changed: Spec 15 Formula Lab-internal `view-composition` kind (`layout` of panel→module_id; fixture `formula-lab-chrome.v1.json`) plus shared empty/aria chrome across Functions, Bindings, Formula issues and Array result (`mountEmpty`/`setEmptyState`/`formatObservationValue`, shared `refuse`, `#formula-issues-empty` / `#array-result-empty`). Docs/VIEW_MODULES status tables. No `schema_version` / `model_version` change. Did not touch evaluators or `rust/src/lib.rs`.
 - Why: open question 4 on Spec 15 (composition) plus UI/UX consistency across mounted panels without a public host promise (G-D).

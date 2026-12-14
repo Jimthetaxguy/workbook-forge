@@ -20,10 +20,12 @@ from workbook_forge.ui_modules import (
     check_array_preview,
     check_bound_form,
     check_formula_issues,
+    check_function_reference,
     check_manifest_bindings_declared,
     check_view_composition,
     declared_binding_names,
     generate_bound_form,
+    validate_ui_module_manifest,
     view_module_error_text,
 )
 
@@ -34,6 +36,7 @@ ISSUES_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-issues.v1.json"
 ARRAY_PREVIEW_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-array-preview.v1.json"
 CHROME_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-chrome.v1.json"
 BOUND_FORM_PATH = ROOT / "fixtures" / "ui-modules" / "operating-scenario-bound-form.v1.json"
+REFUSALS_PATH = ROOT / "fixtures" / "ui-modules" / "manifest-refusals.v1.json"
 WORKBOOK_PATH = ROOT / "fixtures" / "operating-scenario.workbook.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 FUNCTIONS = json.loads(FUNCTIONS_PATH.read_text(encoding="utf-8"))
@@ -41,6 +44,7 @@ ISSUES = json.loads(ISSUES_PATH.read_text(encoding="utf-8"))
 ARRAY_PREVIEW = json.loads(ARRAY_PREVIEW_PATH.read_text(encoding="utf-8"))
 CHROME = json.loads(CHROME_PATH.read_text(encoding="utf-8"))
 BOUND_FORM = json.loads(BOUND_FORM_PATH.read_text(encoding="utf-8"))
+REFUSALS = json.loads(REFUSALS_PATH.read_text(encoding="utf-8"))
 WORKBOOK = json.loads(WORKBOOK_PATH.read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
 
@@ -375,3 +379,66 @@ def test_authoring_contract_doc_exists():
     assert "Authoring checklist" in text
     assert "vm-group" in text
     assert "schema_version" in text
+    assert "validate_ui_module_manifest" in text
+
+
+def test_committed_fixtures_pass_shared_validator():
+    for fixture in (FUNCTIONS, ISSUES, ARRAY_PREVIEW, CHROME, BOUND_FORM):
+        validated = validate_ui_module_manifest(fixture)
+        assert validated["id"] == fixture["id"]
+        assert validated["kind"] == fixture["kind"]
+    validate_ui_module_manifest(BOUND_FORM, workbook=WORKBOOK)
+    validate_ui_module_manifest(
+        CHROME,
+        modules={
+            "formula-lab-functions": FUNCTIONS,
+            "bound-form": BOUND_FORM,
+            "formula-lab-issues": ISSUES,
+            "formula-lab-array-preview": ARRAY_PREVIEW,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    REFUSALS["cases"],
+    ids=[case["name"] for case in REFUSALS["cases"]],
+)
+def test_shared_manifest_refusals(case: dict):
+    with pytest.raises(ViewModuleError) as raised:
+        validate_ui_module_manifest(case["document"])
+    assert raised.value.code == case["code"]
+    if "path" in case:
+        assert raised.value.path == case["path"]
+
+
+def test_shared_validator_refuses_undeclared_binding_with_workbook():
+    document = copy.deepcopy(BOUND_FORM)
+    document["slots"]["inputs"]["ghost"] = {"value_type": "workbook_binding"}
+    document["bindings"]["ghost"] = {
+        "source": {"kind": "workbook.bindings.input", "name": "ghost"}
+    }
+    with pytest.raises(ViewModuleError) as raised:
+        validate_ui_module_manifest(document, workbook=WORKBOOK)
+    assert raised.value.code == "unknown_binding"
+    assert raised.value.path == "bindings.ghost"
+
+
+def test_shared_validator_refuses_unknown_composition_module():
+    with pytest.raises(ViewModuleError) as raised:
+        validate_ui_module_manifest(
+            CHROME,
+            modules={"formula-lab-functions": FUNCTIONS},
+        )
+    assert raised.value.code == "unknown_module"
+
+
+def test_function_reference_kind_correspondence_refuses_optional_functions():
+    document = copy.deepcopy(FUNCTIONS)
+    document["slots"]["inputs"]["functions"]["required"] = False
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_function_reference(document)
+    assert raised.value.code == "invalid_manifest"
+    with pytest.raises(ViewModuleError):
+        validate_ui_module_manifest(document)
