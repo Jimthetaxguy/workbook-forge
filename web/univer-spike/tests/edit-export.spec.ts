@@ -1229,6 +1229,56 @@ test('status bar: a selection shows Average, Count and Sum, and follows edits an
   await expect(stats).toHaveText('');
 });
 
+// The Bindings panel mounts a generated bound-form. The built-in sample has
+// no declared bindings (empty state). Opening the operating-scenario export
+// attaches that companion and shows observed input/output values.
+test('bindings: the panel lists declared inputs and outputs from the generated manifest', async ({ page }) => {
+  await boot(page, 'not-execute');
+  await expect(page.locator('#panel')).toBeHidden();
+  await page.locator('#bindings-toggle').click();
+  await expect(page.locator('#bound-form')).toBeVisible();
+  await expect(page.locator('#bindings-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#panel-title')).toHaveText('univer-spike-chain');
+  await expect(page.locator('#bound-form-note')).toContainText('does not calculate');
+  await expect(page.locator('#bound-form-list .vm-empty')).toHaveText(
+    'This workbook has no declared input or output bindings.',
+  );
+  await page.locator('#panel-close').click();
+  await expect(page.locator('#panel')).toBeHidden();
+
+  const bytes = readFileSync('../../receipts/canonical-operating-scenario/operating-scenario.exported.xlsx');
+  await page.evaluate(async (b64) => {
+    const binary = atob(b64);
+    const data = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) data[i] = binary.charCodeAt(i);
+    const file = new File([data], 'operating-scenario.exported.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const input = document.getElementById('file') as HTMLInputElement;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await (window as any).__spike.then((s: any) => s.adapter.idle());
+  }, bytes.toString('base64'));
+
+  await expect(page.locator('#status')).toContainText('operating-scenario.exported.xlsx');
+  await expect
+    .poll(() => page.locator('#bound-form-list .vm-item code b').count())
+    .toBeGreaterThan(0);
+  await page.locator('#bindings-toggle').click();
+  await expect(page.locator('#bound-form')).toBeVisible();
+  await expect(page.locator('#panel-title')).toHaveText('operating-scenario');
+  await expect(page.locator('#bound-form-list .vm-group').first()).toContainText('Inputs');
+  await expect(page.locator('#bound-form-list .vm-group').nth(1)).toContainText('Outputs');
+  const names = await page.locator('#bound-form-list .vm-item code b').allTextContents();
+  expect(names).toEqual(expect.arrayContaining(['fixed_cost', 'unit_cost', 'unit_price', 'revenue']));
+  const unitPrice = page.locator('#bound-form-list .vm-item').filter({ hasText: 'unit_price' });
+  await expect(unitPrice).toContainText('Assumptions!B1');
+  await expect(unitPrice).toContainText('20');
+  await page.locator('#panel-close').click();
+});
+
 // The Functions panel lists exactly the catalog's implemented functions, and
 // the in-cell suggestions offer the same set in the same words.
 test('functions: the panel lists the catalog, search narrows it, and suggestions offer only what Forge calculates', async ({ page }) => {

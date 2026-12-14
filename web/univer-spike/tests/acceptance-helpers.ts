@@ -268,7 +268,7 @@ export async function expectWideStatusFits(page: Page, widths: number[], height:
       expect(box.x + box.width, `${id} at ${width}px`).toBeLessThanOrEqual(line.x + line.width + 1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `page overflow at ${width}px`).toBe(width);
-    for (const id of ['undo', 'redo', 'new', 'file', 'export', 'functions-toggle', 'theme-toggle']) {
+    for (const id of ['undo', 'redo', 'new', 'file', 'export', 'functions-toggle', 'bindings-toggle', 'theme-toggle']) {
       const box = (await page.locator(`#${id}`).boundingBox())!;
       expect(box, id).not.toBeNull();
       expect(box.x, `${id} at ${width}px`).toBeGreaterThanOrEqual(-1);

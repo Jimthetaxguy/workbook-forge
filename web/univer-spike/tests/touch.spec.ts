@@ -42,7 +42,7 @@ test('narrow screen: controls stay reachable at 375px and the panel overlays the
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
   await page.evaluate(() => (window as any).__spike.then(() => undefined));
-  for (const id of ['undo', 'redo', 'new', 'export', 'functions-toggle', 'theme-toggle']) {
+  for (const id of ['undo', 'redo', 'new', 'export', 'functions-toggle', 'bindings-toggle', 'theme-toggle']) {
     const box = await page.locator(`#${id}`).boundingBox();
     expect(box, id).not.toBeNull();
     expect(box!.x, id).toBeGreaterThanOrEqual(0);
@@ -470,7 +470,7 @@ test.describe('touch and phone use (emulated touch in headless Chromium; a real 
   test('controls are at least 44 by 44 CSS px with 8px between them at 375px, also while typing and with the panel open', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     const errors = await bootTouch(page);
-    const always = ['undo', 'redo', 'new', 'export', 'functions-toggle', 'theme-toggle', 'name-box-input', 'name-box-a', 'slide-tab-item', 'Zoom out', 'Zoom in', 'Zoom'];
+    const always = ['undo', 'redo', 'new', 'export', 'functions-toggle', 'bindings-toggle', 'theme-toggle', 'name-box-input', 'name-box-a', 'slide-tab-item', 'Zoom out', 'Zoom in', 'Zoom'];
     const idle = await touchTargets(page);
     expectTouchTargets(idle, 375, [...always, 'touch-edit', 'formula-action-3']);
     expect(idle.targets.map((target) => target.name)).not.toContain('formula-action-1');
@@ -513,7 +513,7 @@ test.describe('touch and phone use (emulated touch in headless Chromium; a real 
     await page.locator('#functions-toggle').tap();
     await expect(page.locator('#functions')).toBeVisible();
     const withPanel = await touchTargets(page);
-    expectTouchTargets(withPanel, 375, ['undo', 'redo', 'new', 'export', 'functions-toggle', 'theme-toggle', 'panel-close', 'search']);
+    expectTouchTargets(withPanel, 375, ['undo', 'redo', 'new', 'export', 'functions-toggle', 'bindings-toggle', 'theme-toggle', 'panel-close', 'search']);
     await page.locator('#panel-close').tap();
     await expect(page.locator('#panel')).toBeHidden();
     expect(errors).toEqual([]);

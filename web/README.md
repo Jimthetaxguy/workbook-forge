@@ -27,11 +27,12 @@
   a check list to run on a phone.   The Functions panel is built from the
   validated module manifest
   `fixtures/ui-modules/formula-lab-functions.v1.json` (proposed spec 15).
-  `bound-form` is generated from a workbook's declared v1 bindings
-  (`python/workbook_forge/ui_modules.py`); values come from session
-  observations and the renderer does not calculate. Shared panel list,
-  empty and labeled meta markup live under `univer-spike/src/view-modules/`
-  with `vm-*` classes in `shell.css`. Authoring contract:
+  The Bindings panel mounts a `bound-form` generated from a workbook's
+  declared v1 bindings (`generateBoundForm` / `python/workbook_forge/ui_modules.py`);
+  values come from session observations and the renderer does not calculate.
+  Shared panel list, empty and labeled meta markup live under
+  `univer-spike/src/view-modules/` with `vm-*` classes in `shell.css`.
+  Authoring contract:
   [`univer-spike/VIEW_MODULES.md`](univer-spike/VIEW_MODULES.md). That
   companion is not a host API.
 

@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — Mount bound-form in Formula Lab chrome
+- Changed: Formula Lab Bindings panel mounts `bound-form` from `generateBoundForm` (companion manifest), shared `mountRenderedModule` dispatch, session observations via snapshot/calculate (view does not calculate), `viewModuleErrorText` on mount failure. Playwright and Node coverage. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
+- Why: proposed spec 15 next slice — show declared v1 inputs/outputs beside the sheet without hardcoding the form.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype only; not a host API (G-D). Browser command API unchanged; companions attach by workbook name for known operating-scenario exports.
+- Next/remaining: James on G-D; other panel kinds / view composition.
+
 ### 2026-12-13 — cursor/Composer — hyperbolic trigonometry
 - Changed: implemented `SINH`, `COSH`, `TANH`, `ASINH`, `ACOSH` and `ATANH` in both engines. Catalog entries, semantic specs and Microsoft source records for all six. Sixty shared fixtures on top of main's 3,064 (→ 3,124), including Microsoft printed examples, odd/even identities, inverse round-trips, and domain refusals. README/CONTEXT/status counts updated (200 → 206 implemented; 321 → 315 catalog-only). Catalog `coverage.note` counts match 206/315. Insights skipped-family list drops hyperbolic; reciprocal trig remains.
 - Why: insights rank 6 first slice after circular trigonometry; clean scalar kernels with Microsoft pages.

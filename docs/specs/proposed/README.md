@@ -23,7 +23,7 @@ work that has already landed.
 | Preservation envelope (in-memory) | `python/workbook_forge/envelope.py` and `rust/src/envelope.rs` assemble `PreservationEnvelope` on import (spec 10 Design 1) | Full invalidation, text-layout and writeback rules in [10](10-preservation-envelope.md) / [13](13-export-and-writeback.md) |
 | Typed bindings on `workbook-forge calculate --bindings` | Refused today (`unknown_field` for `kind` and related input fields); README documents the refusal | [06](06-typed-bindings-model-v2.md) at spec 09 steps 2 and 6 |
 | Spill / result-range placement | Bounded `ArrayValue` results exist; worksheet spill projection is unsupported | [14](14-result-range-contract.md) (spill field takes the version after v2) |
-| Formula Lab view modules | Companion schema, Functions-panel renderer, bound-form generation, shared `vm-*` mount helpers and [authoring contract](../../../web/univer-spike/VIEW_MODULES.md) land with [15](15-view-modules.md); Formula Lab prototype only, not a host API | Other panel kinds, view composition, mounting bound-form in page chrome; **G-D** before any public promise |
+| Formula Lab view modules | Companion schema, Functions and Bindings panel mounts, bound-form generation, shared `vm-*` helpers and [authoring contract](../../../web/univer-spike/VIEW_MODULES.md) land with [15](15-view-modules.md); Formula Lab prototype only, not a host API | Other panel kinds, view composition; **G-D** before any public promise |
 
 Recommended order:
 
