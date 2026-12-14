@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "a479501e8d6338e858538ad7b92d6623de210a1b79f1d6c688930930032410b4",
+  "formula_fixture_sha256": "040ce0f974960c1e179c7d9d24c6d2c6a1bd1770f6562c7d40312a006f4831cb",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5419,9 +5419,11 @@
       "shared_case_ids": [
         "dollarde-dollarfr-roundtrip-sixteenths",
         "dollarde-fraction-below-one-div0",
+        "dollarde-half-away-from-zero-tie",
         "dollarde-microsoft-sixteenths",
         "dollarde-microsoft-thirtyseconds",
         "dollarde-negative-fraction-num",
+        "dollarde-negative-half-away-from-zero-tie",
         "dollarde-truncates-fraction"
       ],
       "languages": {
@@ -5773,11 +5775,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "effect-error-before-text-conversion",
         "effect-identity-from-closed-form",
         "effect-microsoft-example",
         "effect-nonnumeric-value",
         "effect-nonpositive-rate-num",
         "effect-npery-below-one-num",
+        "effect-range-before-formula-error",
         "effect-truncates-npery",
         "nominal-effect-roundtrip-profile"
       ],
@@ -12891,7 +12895,9 @@
         "pduration-microsoft-months-example",
         "pduration-microsoft-years-example",
         "pduration-nonpositive-pv-num",
-        "pduration-nonpositive-rate-num"
+        "pduration-nonpositive-rate-num",
+        "pduration-tinier-rate-uses-log1p",
+        "pduration-tiny-rate-uses-log1p"
       ],
       "languages": {
         "python": {
