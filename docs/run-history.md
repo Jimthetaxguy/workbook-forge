@@ -41,6 +41,17 @@ DROP(array,0) keeps the array (profile vs Microsoft's TAKE-copied wording).
 EXPAND pad_with error expressions (`1/0`, `IF(TRUE,1/0)`, `"x"&1/0`) fill
 padded cells with the error value in both engines; rows/columns still propagate.
 
+## 2026-12-14 — INDEX criteria-range parity and Cargo license field
+
+Rust `criteria_grid` accepts `INDEX`/`OFFSET` (and other `returns_reference`
+expressions) as a one-cell criteria range, matching Python and Microsoft's
+INDEX reference form. `=COUNTIF(INDEX(A1:A2,1),1)` with `A1=1` is 1 in both
+engines; HLOOKUP still refuses one-cell INDEX as table_array. Dropped the
+duplicate `license-file` from `rust/Cargo.toml` (proposed spec 04 partial)
+and added a policy test that each Cargo package sets exactly one of
+`license` / `license-file`. No catalog, fixture, or `worksheet_functions`
+edits; no version bump.
+
 ## Project activity
 
 ### 2026-12-14 — cursor/Composer — TEXT month/weekday, mixed #/0, fractions, IFS blanks

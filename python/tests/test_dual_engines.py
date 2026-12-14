@@ -108,6 +108,41 @@ def test_authored_errors_propagate_as_values_not_engine_diagnostics(engine):
     assert report["outputs"] == {"error": {"error": "#N/A"}, "handled": 7}
 
 
+def test_index_one_cell_is_accepted_as_criteria_range(engine):
+    """INDEX reference form is a one-cell criteria range in both engines.
+
+    Expected values are independent arithmetic on the named cells (A1=1 matches
+    criterion 1 → count 1; B1=10 → sum 10), not copied from either engine.
+    Microsoft's INDEX page describes the reference form as returning the
+    selected cell's reference.
+    """
+    cells = {
+        "A1": {"value": 1},
+        "A2": {"value": 2},
+        "B1": {"value": 10},
+        "C1": {"value": {"error": "#N/A"}},
+        "D1": {"formula": "=COUNTIF(INDEX(A1:A2,1),1)"},
+        "E1": {"formula": "=SUMIF(INDEX(A1:A2,1),1,B1)"},
+        "F1": {"formula": "=COUNTIF(INDEX(C1,1),NA())"},
+        "G1": {"formula": "=HLOOKUP(1,INDEX(A1:A2,1),1)"},
+        "H1": {"formula": "=COUNTIF(C1,NA())"},
+    }
+    outputs = {
+        "count": "D1",
+        "sum": "E1",
+        "index_error": "F1",
+        "hlookup": "G1",
+        "direct_error": "H1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["count"] == 1
+    assert report["outputs"]["sum"] == 10
+    assert report["outputs"]["index_error"] == {"error": "#N/A"}
+    assert report["outputs"]["direct_error"] == 1
+    assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
+
+
 @pytest.mark.parametrize("sheet_name", ["Q1", "A1", "XFD1048576"])
 def test_cell_shaped_sheet_names_resolve_and_invalidate(engine, sheet_name):
     source = f"={sheet_name}!A1+1"

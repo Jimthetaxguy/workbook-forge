@@ -37,6 +37,9 @@ crate upgrades that keeps the permissive-only policy.
    edits the catalog.
 3. Cargo warning: keep one of `license` / `license-file`. Proposed: keep
    `license = "MIT"` and drop `license-file`, since LICENSE is MIT.
+   **Shipped on `main` (partial):** `rust/Cargo.toml` keeps `license = "MIT"`
+   only; `native/Cargo.toml` already had a single field; policy test
+   `test_cargo_manifests_set_only_one_license_field` guards both.
 
 ## Non-goals
 
