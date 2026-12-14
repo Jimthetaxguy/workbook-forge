@@ -2446,9 +2446,11 @@ fn numbervalue_parse(
     finite_number(value)
 }
 
-fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaError> {
+fn text_format_forbidden(format_text: &str) -> bool {
+    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, fraction /
+    // scientific placeholders, condition/color brackets, and AM/PM clocks.
     let upper = format_text.to_ascii_uppercase();
-    if upper.contains('E')
+    upper.contains('E')
         || format_text.contains('?')
         || format_text.contains('[')
         || format_text.contains(']')
@@ -2456,7 +2458,10 @@ fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaE
         || format_text.contains('@')
         || upper.contains("AM/PM")
         || upper.contains("A/P")
-    {
+}
+
+fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaError> {
+    if text_format_forbidden(format_text) {
         return Err(FormulaError::Value);
     }
     let percent = format_text.ends_with('%');
@@ -2525,7 +2530,7 @@ fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaE
     };
     let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
     if integer.len() < min_digits {
-        integer = format!("{integer:0>width$}", width = min_digits);
+        integer = format!("{integer:0>min_digits$}");
     }
     if integer_pat.chars().all(|c| c == '#') && integer == "0" {
         integer.clear();
@@ -2560,8 +2565,7 @@ fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaE
 }
 
 fn text_date_format(serial: f64, format_text: &str) -> Result<String, FormulaError> {
-    let upper = format_text.to_ascii_uppercase();
-    if upper.contains("AM/PM") || upper.contains("A/P") || format_text.contains('[') {
+    if text_format_forbidden(format_text) {
         return Err(FormulaError::Value);
     }
     let (year, month, day) = excel_serial_ymd(serial)?;
