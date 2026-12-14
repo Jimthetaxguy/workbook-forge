@@ -1,0 +1,9 @@
+{
+  "schema": "excel-desktop-expected.v1",
+  "expected_source": "hand-authored independent arithmetic for tests; never from either engine",
+  "expected": {
+    "Demo!B1": 40,
+    "Demo!B2": 50,
+    "Demo!B3": "#DIV/0!"
+  }
+}

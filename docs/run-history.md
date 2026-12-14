@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-14 — cursor/Composer — Excel Desktop observation harness
+- Changed: added `tools/excel_desktop/` (generate / observe / compare), receipt and manifest schemas, VBA + Office Script macros, synthetic fixture receipts under `fixtures/excel_desktop/`, and docs (`docs/excel-desktop-harness.md`, cross-links). Reuses `tools/accounting_corpus` and `tools/bench` fixtures. No `schema_version` / `model_version` bump. No engine behavior change.
+- Why: Excel Desktop cannot run in the cloud; Jim needs a lean local observe loop with sanitized receipts and independent expected values.
+- Evidence: tests use hand-authored synthetic receipts (clearly labelled, not real Excel output). Local gate results are pasted on the pull request.
+- Boundaries: expected values never from either engine; receipts forbid usernames, home paths, machine names, and licence fields.
+- Next/remaining: Jim runs `observe` on a Desktop machine and may commit a sanitized receipt later.
+
 ### 2026-12-14 — cursor/Composer — Deterministic preview comparison context
 - Changed: `preview_inputs` now shares one calculation context across the before and after passes by default (Python `CalculationSession`, Rust `preview_inputs` / `preview_inputs_with`, and both agent adapters). Ordinary `calculate` still captures a fresh context per call. Docs: `docs/volatile-functions.md`, proposed spec 05, README compare-inputs section. Tests with independent arithmetic (A1×2 → 40/50; pinned RAND seed 42 → `0.25625134560188256` at `S!B1`). No `schema_version` / `model_version` bump. Did not touch `worksheet_functions` / `lib.rs` function-family files.
 - Why: default preview captured separate contexts per pass, so a volatile cell such as `RAND()` appeared to change because of an unrelated input proposal.

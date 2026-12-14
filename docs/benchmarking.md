@@ -10,7 +10,9 @@ summary: How to generate fixtures, run suites, compare runs, and read HTML/JSON 
 
 `tools/bench` is a **development-only** suite for comparing Workbook Forge to
 other permissive-licensed XLSX/XML libraries on the same machine. It does not
-change engine behavior and is not part of `tools/gate.sh`.
+change engine behavior and is not part of `tools/gate.sh`. The Excel Desktop
+harness may reuse bench smoke fixtures when building an observe manifest
+([Excel Desktop harness](excel-desktop-harness.md)).
 
 Cloud VM numbers are useful for relative comparisons on that host. They are
 **not comparable** to Apple silicon (M5) measurements Jim recorded elsewhere.

@@ -131,14 +131,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 643 | `tools/source_equivalence_probe.py` |
 | 627 | `tools/corpus/generate_corpus.py` |
 | 591 | `tools/sanitize_receipt.py` |
+| 501 | `tools/excel_desktop/observe.py` |
 | 489 | `tools/jev_critic.py` |
 | 425 | `tools/insights_audit.py` |
 | 424 | `tools/capability_matrix.py` |
 | 326 | `tools/bench/fixtures.py` |
 | 316 | `tools/bench/suites/xlsx_write.py` |
 | 307 | `tools/accounting_corpus/evaluate.py` |
-| 298 | `tools/corpus/capabilities.py` |
-| 270 | `tools/review/build_packet.py` |
+| 299 | `tools/excel_desktop/compare.py` |
 
 ## Source-compiler runtime modules
 

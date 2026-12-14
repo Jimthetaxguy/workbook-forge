@@ -10,7 +10,9 @@ Ground truth is plain Python arithmetic inside the generator. Expected values ar
 
 The package is importable (`import tools.accounting_corpus`) so a later benchmark
 suite can reuse the same fixtures without owning generation. This tree does not
-modify `tools/bench`.
+modify `tools/bench`. The Excel Desktop observation harness
+([`docs/excel-desktop-harness.md`](excel-desktop-harness.md)) reuses corpus
+fixtures (and bench smoke workbooks) when Jim records local Excel receipts.
 
 ## Workloads
 
