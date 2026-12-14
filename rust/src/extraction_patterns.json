@@ -1073,8 +1073,8 @@
       "name": "DISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DMAX": {
       "name": "DMAX",
@@ -1913,8 +1913,8 @@
       "name": "INTRATE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IPMT": {
       "name": "IPMT",
@@ -2732,15 +2732,15 @@
       "name": "PRICEDISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PRICEMAT": {
       "name": "PRICEMAT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PROB": {
       "name": "PROB",
@@ -2858,8 +2858,8 @@
       "name": "RECEIVED",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "REDUCE": {
       "name": "REDUCE",
@@ -3369,22 +3369,22 @@
       "name": "TBILLEQ",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TBILLPRICE": {
       "name": "TBILLPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TBILLYIELD": {
       "name": "TBILLYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TDIST": {
       "name": "TDIST",
@@ -3768,15 +3768,15 @@
       "name": "YIELDDISC",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "YIELDMAT": {
       "name": "YIELDMAT",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "Z.TEST": {
       "name": "Z.TEST",

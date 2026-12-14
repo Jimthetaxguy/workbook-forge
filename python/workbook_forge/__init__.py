@@ -3083,6 +3083,8 @@ def _eval(
             return _cash_flow_call(name, node.children, cells, sheet_name, budget)
         if name in _SIMPLE_FINANCIAL_ARITY:
             return _simple_financial_call(name, node.children, cells, sheet_name, budget)
+        if name in _DISCOUNT_MATURITY_ARITY:
+            return _discount_maturity_call(name, node.children, cells, sheet_name, budget)
         if name == "IF":
             if len(node.children) not in (2, 3):
                 return _arity(name, "2 or 3", len(node.children))
@@ -5020,6 +5022,7 @@ from .worksheet_functions import (  # noqa: E402
     _AGGREGATE_FUNCTIONS,
     _ARRAY_SHAPING_NAMES,
     _CASH_FLOW_ARITY,
+    _DISCOUNT_MATURITY_ARITY,
     _SIMPLE_FINANCIAL_ARITY,
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
@@ -5031,6 +5034,7 @@ from .worksheet_functions import (  # noqa: E402
     _cash_flow_call,
     _choose_call,
     _dimension_call,
+    _discount_maturity_call,
     _hlookup_call,
     _offset_call,
     _offset_static_target,

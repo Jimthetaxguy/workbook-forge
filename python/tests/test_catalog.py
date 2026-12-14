@@ -557,6 +557,56 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     assert "not treated as volatile" in offset["volatility_profile"]
 
 
+def test_discount_maturity_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "TBILLPRICE": (3, 3),
+        "TBILLYIELD": (3, 3),
+        "TBILLEQ": (3, 3),
+        "DISC": (4, 5),
+        "INTRATE": (4, 5),
+        "RECEIVED": (4, 5),
+        "PRICEDISC": (4, 5),
+        "YIELDDISC": (4, 5),
+        "PRICEMAT": (5, 6),
+        "YIELDMAT": (5, 6),
+    }
+    printed = {
+        "TBILLPRICE": "TBILLPRICE with settlement 3/31/2008, maturity 6/1/2008 and discount 9% = 98.45",
+        "TBILLYIELD": "pr 98.45 = 0.0914",
+        "TBILLEQ": "discount 9.14% = 0.09415",
+        "DISC": "0.001038",
+        "INTRATE": "basis 2 = 0.05768",
+        "RECEIVED": "1014584.65",
+        "PRICEDISC": "basis 2 = 99.80",
+        "YIELDDISC": "basis 2 = 0.052823",
+        "PRICEMAT": "basis 0 = 99.98",
+        "YIELDMAT": "basis 0 = 0.060954",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["category"] == "financial"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        assert "ms-" + name.lower() in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert semantics["compatibility_limit"] == (
+            "No behaviour of this function has been spot-checked in Excel."
+        )
+        assert printed[name] in semantics["documented_behavior"]
+    assert "DSM > 182" in lookup_function("TBILLEQ")["semantic_spec"]["semantics"][
+        "long_bill_profile"
+    ]
+    assert "1/1/2038" in lookup_function("DISC")["semantic_spec"]["semantics"][
+        "documented_behavior"
+    ]
+    assert "DaysInYear(issue, settlement)" in lookup_function("PRICEMAT")[
+        "semantic_spec"
+    ]["semantics"]["equation"]
+
+
 def test_simple_financial_leftovers_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "EFFECT": (2, 2),

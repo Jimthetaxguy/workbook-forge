@@ -1,4 +1,5 @@
-"""Text, lookup, aggregate/stat, cash-flow, simple-financial and array-shaping helpers.
+"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity
+financial and array-shaping helpers.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
 (including trigonometry) and XOR stay in ``__init__`` until a later extract.
@@ -31,15 +32,20 @@ from . import (
     _column_name,
     _coordinate,
     _date_time_text_call,
+    _day_count_serial,
+    _days360_serials,
+    _days_in_month,
     _dereference,
     _eval,
     _eval_value,
     _excel_text_length_units,
+    _excel_ymd_to_serial,
     _OPTIONAL_OMITTED,
     _filter_matrix,
     _finite_number,
     _flatten,
     _formula_array_result,
+    _is_excel_leap_year,
     _join_text_bounded,
     _keeps_reference,
     _number_argument,
@@ -1522,6 +1528,300 @@ def _simple_financial_call(
     except OverflowError:
         return ErrorValue("#NUM!", "ISPMT result exceeds the supported numeric range")
     return _finite_number(result)
+
+
+_DISCOUNT_MATURITY_ARITY = {
+    "TBILLPRICE": (3, 3),
+    "TBILLYIELD": (3, 3),
+    "TBILLEQ": (3, 3),
+    "DISC": (4, 5),
+    "INTRATE": (4, 5),
+    "RECEIVED": (4, 5),
+    "PRICEDISC": (4, 5),
+    "YIELDDISC": (4, 5),
+    "PRICEMAT": (5, 6),
+    "YIELDMAT": (5, 6),
+}
+
+
+def _security_leap_period(start: int, end: int) -> bool:
+    """Whether Actual/Actual DaysInYear counts a leap day for a <=1y span."""
+    start_year, start_month, start_day = _excel_serial_ymd(start)
+    end_year, end_month, end_day = _excel_serial_ymd(end)
+    if start_year == end_year:
+        return _is_excel_leap_year(start_year)
+    if end_month == 2 and end_day == 29:
+        return True
+    if end_year != start_year + 1:
+        return False
+    if _is_excel_leap_year(start_year):
+        return start_month <= 2
+    if _is_excel_leap_year(end_year):
+        return end_month > 2
+    return False
+
+
+def _within_one_calendar_year(start: int, end: int) -> bool:
+    start_year, start_month, start_day = _excel_serial_ymd(start)
+    end_year, end_month, end_day = _excel_serial_ymd(end)
+    return start_year == end_year or (
+        end_year == start_year + 1
+        and (start_month > end_month or (start_month == end_month and start_day >= end_day))
+    )
+
+
+def _security_days_in_year(start: int, end: int) -> float:
+    """ExcelFinancialFunctions DaysInYear(start, end) for security formulas."""
+    if _within_one_calendar_year(start, end):
+        return 366.0 if _security_leap_period(start, end) else 365.0
+    start_year, _, _ = _excel_serial_ymd(start)
+    end_year, _, _ = _excel_serial_ymd(end)
+    tot_years = (end_year - start_year) + 1
+    if tot_years <= 0:
+        return 365.0
+    tot_days = _excel_ymd_to_serial(end_year + 1, 1, 1) - _excel_ymd_to_serial(start_year, 1, 1)
+    return tot_days / float(tot_years)
+
+
+def _security_day_count(start: int, end: int, basis: int) -> tuple[float, float] | ErrorValue:
+    """Return (days, days_in_year) for DISC/INTRATE/RECEIVED/PRICEDISC/YIELDDISC."""
+    if basis in (0, 4):
+        return float(_days360_serials(start, end, european=(basis == 4))), 360.0
+    days = float(end - start)
+    if basis == 1:
+        return days, _security_days_in_year(start, end)
+    if basis == 2:
+        return days, 360.0
+    return days, 365.0
+
+
+def _maturity_day_count(
+    settlement: int, maturity: int, issue: int, basis: int
+) -> tuple[float, float, float, float] | ErrorValue:
+    """Return (B, DIM, A, DSM) for PRICEMAT/YIELDMAT."""
+    factors = _security_day_count(issue, maturity, basis)
+    if isinstance(factors, ErrorValue):
+        return factors
+    dim, _ = factors
+    accrued = _security_day_count(issue, settlement, basis)
+    if isinstance(accrued, ErrorValue):
+        return accrued
+    a, _ = accrued
+    if basis == 1:
+        b = _security_days_in_year(issue, settlement)
+    elif basis in (0, 2, 4):
+        b = 360.0
+    else:
+        b = 365.0
+    return b, dim, a, dim - a
+
+
+def _add_years_serial(serial: int, years: int) -> int | ErrorValue:
+    year, month, day = _excel_serial_ymd(serial)
+    target_year = year + years
+    if not 1 <= target_year <= 9999:
+        return ErrorValue("#NUM!", "date is outside the supported range")
+    day = min(day, _days_in_month(target_year, month))
+    return _excel_ymd_to_serial(target_year, month, day)
+
+
+def _discount_maturity_values(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    date_count: int,
+    number_count: int,
+    optional_basis: bool,
+) -> tuple[list[int], list[float], int] | ErrorValue:
+    """Dates, numbers and basis for discount/maturity securities."""
+    required = date_count + number_count
+    values: list[object] = []
+    for index, child in enumerate(children):
+        if optional_basis and index == required and child.kind == "missing":
+            values.append(0.0)
+            continue
+        if child.kind == "missing":
+            return ErrorValue("#VALUE!", "argument is required")
+        values.append(_dereference(_eval(child, cells, sheet_name, budget)))
+    if optional_basis and len(children) == required:
+        values.append(0.0)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in values):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+    dates: list[int] = []
+    for value in values[:date_count]:
+        serial = _day_count_serial(value, error_code="#VALUE!")
+        if isinstance(serial, ErrorValue):
+            return serial
+        dates.append(serial)
+    numbers: list[float] = []
+    for value in values[date_count:date_count + number_count]:
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        if not math.isfinite(number):
+            return ErrorValue("#NUM!", "numeric argument must be finite")
+        numbers.append(float(number))
+    if not optional_basis:
+        return dates, numbers, 0
+    basis_value = values[date_count + number_count]
+    basis_number = _binary64(basis_value)
+    if isinstance(basis_number, ErrorValue):
+        return basis_number
+    if not math.isfinite(basis_number):
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = math.trunc(basis_number)
+    if not 0 <= basis <= 4:
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    return dates, numbers, basis
+
+
+def _discount_maturity_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT."""
+    low, high = _DISCOUNT_MATURITY_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name in {"TBILLPRICE", "TBILLYIELD", "TBILLEQ"}:
+        parsed = _discount_maturity_values(
+            children, cells, sheet_name, budget,
+            date_count=2, number_count=1, optional_basis=False,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity), (rate,), _basis = parsed
+        if settlement >= maturity:
+            return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+        limit = _add_years_serial(settlement, 1)
+        if isinstance(limit, ErrorValue):
+            return limit
+        if maturity > limit:
+            return ErrorValue("#NUM!", f"{name} requires maturity within one year of settlement")
+        if rate <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a positive rate or price")
+        dsm = float(maturity - settlement)
+        try:
+            if name == "TBILLPRICE":
+                result = 100.0 * (1.0 - rate * dsm / 360.0)
+                if result <= 0.0:
+                    return ErrorValue("#NUM!", "TBILLPRICE result must be positive")
+            elif name == "TBILLYIELD":
+                result = (100.0 - rate) / rate * 360.0 / dsm
+            else:
+                # Microsoft documents the DSM<=182 form; longer bills use Excel's
+                # bond-equivalent branch (Workbook Forge profile until observed).
+                if dsm > 182.0:
+                    price = (100.0 - rate * 100.0 * dsm / 360.0) / 100.0
+                    days = 366.0 if dsm == 366.0 else 365.0
+                    term = (dsm / days) ** 2 - (2.0 * dsm / days - 1.0) * (1.0 - 1.0 / price)
+                    if term < 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ discriminant is negative")
+                    denom = 2.0 * dsm / days - 1.0
+                    if denom == 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ denominator is zero")
+                    result = 2.0 * (math.sqrt(term) - dsm / days) / denom
+                else:
+                    denom = 360.0 - rate * dsm
+                    if denom == 0.0:
+                        return ErrorValue("#NUM!", "TBILLEQ denominator is zero")
+                    result = 365.0 * rate / denom
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+        return _finite_number(result)
+
+    if name in {"PRICEMAT", "YIELDMAT"}:
+        parsed = _discount_maturity_values(
+            children, cells, sheet_name, budget,
+            date_count=3, number_count=2, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity, issue), (rate, second), basis = parsed
+        if settlement >= maturity:
+            return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+        if name == "PRICEMAT":
+            if rate < 0.0 or second < 0.0:
+                return ErrorValue("#NUM!", "PRICEMAT requires nonnegative rate and yield")
+        else:
+            if rate < 0.0 or second <= 0.0:
+                return ErrorValue("#NUM!", "YIELDMAT requires nonnegative rate and positive price")
+        factors = _maturity_day_count(settlement, maturity, issue, basis)
+        if isinstance(factors, ErrorValue):
+            return factors
+        b, dim, a, dsm = factors
+        if dsm == 0.0 or b == 0.0:
+            return ErrorValue("#NUM!", f"{name} day count is zero")
+        try:
+            if name == "PRICEMAT":
+                result = (100.0 + (dim / b * rate * 100.0)) / (1.0 + (dsm / b * second)) - (
+                    a / b * rate * 100.0
+                )
+            else:
+                term1 = dim / b * rate + 1.0 - second / 100.0 - a / b * rate
+                term2 = second / 100.0 + a / b * rate
+                if term2 == 0.0:
+                    return ErrorValue("#NUM!", "YIELDMAT denominator is zero")
+                result = term1 / term2 * (b / dsm)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+        return _finite_number(result)
+
+    parsed = _discount_maturity_values(
+        children, cells, sheet_name, budget,
+        date_count=2, number_count=2, optional_basis=True,
+    )
+    if isinstance(parsed, ErrorValue):
+        return parsed
+    (settlement, maturity), (first, second), basis = parsed
+    if settlement >= maturity:
+        return ErrorValue("#NUM!", f"{name} requires maturity after settlement")
+    if name in {"DISC", "YIELDDISC"}:
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires positive price and redemption")
+    elif name == "INTRATE":
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "INTRATE requires positive investment and redemption")
+    elif name == "RECEIVED":
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "RECEIVED requires positive investment and discount")
+    else:  # PRICEDISC
+        if first <= 0.0 or second <= 0.0:
+            return ErrorValue("#NUM!", "PRICEDISC requires positive discount and redemption")
+    factors = _security_day_count(settlement, maturity, basis)
+    if isinstance(factors, ErrorValue):
+        return factors
+    dim, b = factors
+    if dim == 0.0 or b == 0.0:
+        return ErrorValue("#NUM!", f"{name} day count is zero")
+    try:
+        if name == "DISC":
+            result = (1.0 - first / second) * b / dim
+        elif name == "INTRATE":
+            result = (second - first) / first * b / dim
+        elif name == "RECEIVED":
+            discount_factor = second * dim / b
+            if discount_factor >= 1.0:
+                return ErrorValue("#NUM!", "RECEIVED discount factor must be below 1")
+            result = first / (1.0 - discount_factor)
+        elif name == "PRICEDISC":
+            result = second - first * second * dim / b
+        else:  # YIELDDISC
+            result = (second - first) / first * b / dim
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+    return _finite_number(result)
+
 
 _PLAIN_NUMBER_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _AGGREGATE_FUNCTIONS = {
