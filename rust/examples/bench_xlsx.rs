@@ -98,7 +98,7 @@ fn main() {
             let first = imported.calculate(1);
             let initial_calc_ms = start.elapsed().as_secs_f64() * 1000.0;
             imported
-                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(9.0))], None)
+                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))], None)
                 .unwrap_or_else(|error| fail(error.to_string()));
             let start = Instant::now();
             let second = imported.calculate(1);
@@ -168,6 +168,10 @@ fn main() {
             let total: f64 = timings.values().filter_map(Value::as_f64).sum();
             timings.insert("total_ms".into(), json!(total));
 
+            // Authored formula text from the imported model only. Cached-value
+            // expectations are computed in Python from fixture arithmetic
+            // (tools.bench.fixtures.journey_expected_caches), never from this
+            // engine report.
             let snapshot = imported.snapshot();
             let mut formulas = serde_json::Map::new();
             if let Some(calc) = snapshot.sheets.iter().find(|sheet| sheet.name == "Calc") {
@@ -182,28 +186,12 @@ fn main() {
                     }
                 }
             }
-            let mut values = serde_json::Map::new();
-            for (key, value) in &report.values {
-                if let Some(address) = key.strip_prefix("Calc!") {
-                    use workbook_forge::toolkit::{CalculatedValue, CellValue};
-                    let plain = match value {
-                        CalculatedValue::Scalar(CellValue::Number(n)) => json!(n),
-                        CalculatedValue::Scalar(CellValue::Boolean(b)) => json!(b),
-                        CalculatedValue::Scalar(CellValue::Text(t)) => json!(t),
-                        CalculatedValue::Scalar(CellValue::Blank) => Value::Null,
-                        CalculatedValue::Scalar(CellValue::Error { error, .. }) => json!(error),
-                        CalculatedValue::Array { .. } => continue,
-                    };
-                    values.insert(address.to_string(), plain);
-                }
-            }
             println!(
                 "{}",
                 json!({
                     "ok": report.diagnostics.is_empty(),
                     "timings": timings,
-                    "formulas": formulas,
-                    "values": values
+                    "formulas": formulas
                 })
             );
         }

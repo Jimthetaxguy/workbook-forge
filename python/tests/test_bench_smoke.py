@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SMOKE_SUITES = ("xml", "xlsx-read", "xlsx-write", "calc", "journey", "memory")
 
 
 def _load():
@@ -21,9 +22,7 @@ def test_bench_generate_and_smoke_run(tmp_path):
     cli = _load()
     fixtures = tmp_path / "fixtures"
     out = tmp_path / "run"
-    assert (
-        cli.main(["generate", "--suite", "smoke", "--out", str(fixtures)]) == 0
-    )
+    assert cli.main(["generate", "--suite", "smoke", "--out", str(fixtures)]) == 0
     assert (fixtures / "grid-smoke.xlsx").is_file()
     assert (fixtures / "journey-smoke.xlsx").is_file()
     code = cli.main(
@@ -41,21 +40,19 @@ def test_bench_generate_and_smoke_run(tmp_path):
             "1",
         ]
     )
-    # Comparison libraries may be absent; Forge-only paths should still pass.
     payload = json.loads((out / "results.json").read_text(encoding="utf-8"))
     assert payload["schema"] == "workbook-forge.bench.v1"
     assert payload["context"]["commit"]
     assert payload["results"]
-    forge = [
-        item
-        for item in payload["results"]
-        if "forge" in item["name"] and not item.get("skipped")
-    ]
-    assert forge, "expected at least one Forge measurement"
-    assert all(item["ok"] for item in forge)
+    suites_seen = {item["suite"] for item in payload["results"]}
+    assert suites_seen == set(SMOKE_SUITES)
+    active = [item for item in payload["results"] if not item.get("skipped")]
+    assert active, "expected at least one non-skipped measurement"
+    failures = [item["name"] for item in active if not item.get("ok")]
+    assert not failures, f"non-skipped failures: {failures}"
     assert (out / "results.csv").is_file()
     assert (out / "report.html").is_file()
-    assert code in {0, 1}
+    assert code == 0
 
 
 def test_bench_compare_flags_regression(tmp_path):
@@ -120,3 +117,15 @@ def test_bench_report_html(tmp_path):
     text = path.read_text(encoding="utf-8")
     assert "Workbook Forge benchmark report" in text
     assert "demo" in text
+
+
+def test_journey_expected_caches_are_independent_arithmetic():
+    from tools.bench.fixtures import JOURNEY_EDIT_A1, journey_expected_caches, journey_input_values
+
+    inputs, formulas, seed = 4, 6, 20261214
+    values = journey_input_values(inputs, seed=seed)
+    values[0] = JOURNEY_EDIT_A1
+    expected = journey_expected_caches(inputs, formulas, seed=seed, edited_a1=JOURNEY_EDIT_A1)
+    assert expected["A1"] == float(values[0] * 2)
+    assert expected["A2"] == float(values[1]) + expected["A1"]
+    assert expected["A3"] == float(values[2] * 2)

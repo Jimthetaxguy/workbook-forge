@@ -58,7 +58,7 @@ XLSX files are generated on demand and must not be committed.
 | `xlsx-read` | python-calamine; openpyxl read-only and editable; Forge Python and Rust import |
 | `xlsx-write` | XlsxWriter; openpyxl write-only; rust_xlsxwriter (if built); Forge Python/Rust export; single-cell patch export with cProfile `_digest` call counts |
 | `calc` | Initial calculate and single-edit recalc on the journey workbook (Python and Rust) |
-| `journey` | Import → initial calc → edit+recalc → export → reimport (Python and Rust). openpyxl verifies every exported formula and cached value **outside** timed intervals |
+| `journey` | Import → initial calc → edit+recalc → export → reimport (Python and Rust). After timing, openpyxl checks every exported formula and cached value against **fixture arithmetic** (not either engine) |
 | `memory` | Peak process RSS for 100K import+edit+export vs openpyxl |
 | `all` | Every suite above |
 
@@ -73,9 +73,11 @@ Each result file records:
 - fixture fingerprint (SHA-256 of the generated `.xlsx`)
 
 Runs use a warmup pass, then repeated timings. Medians and population standard
-deviation (spread) are reported. Correctness checks happen outside the timed
-region where the suite design allows (journey verification is always outside
-the per-phase timers recorded inside the journey helper).
+deviation (spread) are reported. Journey openpyxl verification runs **after**
+`measure()` returns, so it is outside both the per-phase timers and the
+reported `*.total` wall samples. Expected caches come from
+`tools.bench.fixtures.journey_expected_caches` (seeded fixture arithmetic),
+never from either Forge engine.
 
 Compare two `results.json` files with:
 

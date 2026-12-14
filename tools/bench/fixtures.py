@@ -23,6 +23,8 @@ SMOKE_INPUTS = 16
 SMOKE_FORMULAS = 48
 
 DEFAULT_SEED = 20261214
+# Single-cell edit applied during journey / calc suites (independent of either engine).
+JOURNEY_EDIT_A1 = 7
 
 
 @dataclass(frozen=True)
@@ -123,6 +125,51 @@ def build_grid_model(cells: int, *, seed: int = DEFAULT_SEED) -> WorkbookModel:
     )
 
 
+def journey_input_values(inputs: int, *, seed: int = DEFAULT_SEED) -> list[int]:
+    """Seeded Inputs!A1..An values (independent arithmetic source for expectations)."""
+    rng = _rng(seed)
+    return [rng.randint(1, 100) for _ in range(inputs)]
+
+
+def journey_authored_formulas(inputs: int, formulas: int) -> dict[str, str]:
+    """Authored Calc!A formulas with a leading '=' (fixture text, not engine output)."""
+    authored: dict[str, str] = {}
+    for index in range(1, formulas + 1):
+        source = ((index - 1) % inputs) + 1
+        if index == 1 or index % 2 == 1:
+            body = f"Inputs!A{source}*2"
+        else:
+            body = f"Inputs!A{source}+Calc!A{index - 1}"
+        authored[f"A{index}"] = f"={body}"
+    return authored
+
+
+def journey_expected_caches(
+    inputs: int,
+    formulas: int,
+    *,
+    seed: int = DEFAULT_SEED,
+    edited_a1: int = JOURNEY_EDIT_A1,
+) -> dict[str, float]:
+    """Expected Calc caches after editing Inputs!A1, from fixture arithmetic only.
+
+    Does not call either Workbook Forge engine. Mirrors ``build_journey_model``
+    formula shapes: odd/first cells are ``Inputs!A{s}*2``; even cells are
+    ``Inputs!A{s}+Calc!A{prev}``.
+    """
+    values = journey_input_values(inputs, seed=seed)
+    values[0] = edited_a1
+    expected: dict[str, float] = {}
+    for index in range(1, formulas + 1):
+        source = ((index - 1) % inputs) + 1
+        source_value = float(values[source - 1])
+        if index == 1 or index % 2 == 1:
+            expected[f"A{index}"] = source_value * 2.0
+        else:
+            expected[f"A{index}"] = source_value + expected[f"A{index - 1}"]
+    return expected
+
+
 def build_journey_model(
     inputs: int,
     formulas: int,
@@ -130,18 +177,16 @@ def build_journey_model(
     seed: int = DEFAULT_SEED,
 ) -> WorkbookModel:
     """2,500 inputs + 7,500 dependent formulas by default (or smoke sizes)."""
-    rng = _rng(seed)
-    input_cells = {f"A{index}": {"value": rng.randint(1, 100)} for index in range(1, inputs + 1)}
+    input_cells = {
+        f"A{index}": {"value": value}
+        for index, value in enumerate(journey_input_values(inputs, seed=seed), start=1)
+    }
     # Dependent formulas: each reads an input; every second formula also reads
     # the previous calc cell so edits propagate without a single 7,500-deep chain.
-    calc_cells: dict[str, dict[str, str]] = {}
-    for index in range(1, formulas + 1):
-        source = ((index - 1) % inputs) + 1
-        if index == 1 or index % 2 == 1:
-            formula = f"Inputs!A{source}*2"
-        else:
-            formula = f"Inputs!A{source}+Calc!A{index - 1}"
-        calc_cells[f"A{index}"] = {"formula": formula}
+    calc_cells = {
+        address: {"formula": formula.removeprefix("=")}
+        for address, formula in journey_authored_formulas(inputs, formulas).items()
+    }
     return WorkbookModel(
         document={
             "schema_version": 1,

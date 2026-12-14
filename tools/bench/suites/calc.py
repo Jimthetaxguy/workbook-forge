@@ -19,7 +19,9 @@ def _python_calc(xlsx: Path) -> dict[str, float | bool]:
     start = time.perf_counter()
     first = model.calculate()
     initial = (time.perf_counter() - start) * 1000
-    model.set_value("Inputs", "A1", 9)
+    from tools.bench.fixtures import JOURNEY_EDIT_A1
+
+    model.set_value("Inputs", "A1", JOURNEY_EDIT_A1)
     start = time.perf_counter()
     second = model.calculate()
     edited = (time.perf_counter() - start) * 1000
