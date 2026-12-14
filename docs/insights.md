@@ -160,11 +160,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | First extract on `main` path: Python text, lookup/reference and type-info helpers live in `python/workbook_forge/worksheet_functions.py`; Rust `eval_call` delegates clock, trunc/parity and type-info arms to `rust/src/worksheet_functions.rs`. Paired audit lists both modules. Remaining debt: Python scalar math / aggregates / cash-flow still in `__init__.py`; Rust `lib.rs` still holds the large positional text/date/lookup tail. |
+| **Status** | Second extract: Python aggregates/stat (`PRODUCT`…`SUMPRODUCT`) and iterative cash-flow (`NPV`…`MIRR`) join text/lookup/type-info/simple-financial in `python/workbook_forge/worksheet_functions.py`. Rust `eval_call` also peels `SUM`/`AVERAGE`/`COUNT`/`COUNTBLANK`/`AND`/`OR` into `rust/src/worksheet_functions.rs` (alongside the earlier clock/trunc/type-info peels). Paired audit lists both modules. Remaining debt: Python scalar math and XOR still in `__init__.py`; Rust `lib.rs` still holds the large positional text/date/lookup and TVM/depreciation tails. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for text/lookup edits; further family extracts still needed. |
+| **Impact** | Review cost and merge conflicts drop for aggregate/cash-flow and core SUM/COUNT edits; further family extracts still needed. |
 | **Effort** | Remaining program `M`–`L`. |
-| **PR slice** | Next: move Python aggregates + cash-flow into `worksheet_functions.py`, or peel another Rust `eval_call` family; scalar math (including reciprocal trig) still lives in `__init__.py` / Rust `trig_call` until a later extract. |
+| **PR slice** | Next: move Python scalar math (including reciprocal trig) + XOR into `worksheet_functions.py`, or peel Rust positional text/date/lookup or TVM/depreciation from `eval_call`. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -250,7 +250,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. **P0-6 / P0-7** financial precedence and scalar/`INDEX` criteria / scalar-array lookups.
 4. **ROW/COLUMN/ADDRESS** batch (separate worker / follow-up).
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info landed; continue with aggregates/cash-flow and more Rust `eval_call` peels.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels.
 6. **Array shaping** only after observation capacity and spec 14 decisions.
 
 ---

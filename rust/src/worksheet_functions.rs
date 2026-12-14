@@ -1,13 +1,14 @@
-//! Everyday worksheet functions: scalar math, aggregates, text, lookup,
-//! type/information predicates, clock parts, cash-flow finance and the
-//! simple closed-form financial leftovers.
+//! Everyday worksheet functions: scalar math, aggregates (including SUM,
+//! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
+//! predicates, clock parts, cash-flow finance and the simple closed-form
+//! financial leftovers.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
-//! `python/workbook_forge/worksheet_functions.py` (text, lookup, type info
-//! and simple financial leftovers) with the rest still in
-//! `python/workbook_forge/__init__.py` until later extracts. Neither engine
-//! calls the other.
+//! `python/workbook_forge/worksheet_functions.py` (text, lookup, type info,
+//! aggregates/stat, cash-flow and simple financial leftovers) with scalar
+//! math and XOR still in `python/workbook_forge/__init__.py` until a later
+//! extract. Neither engine calls the other.
 
 use super::*;
 
@@ -484,6 +485,172 @@ fn first_mode(numbers: &[f64]) -> Option<f64> {
         .filter(|(count, _)| *count > 1)
         .max_by(|left, right| left.0.cmp(&right.0).then(right.1.cmp(&left.1)))
         .map(|(_, first)| numbers[*first])
+}
+
+/// AND / OR: TRUE when every / any logical value is TRUE.
+#[inline(never)]
+pub(super) fn and_or_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 1, 255)?;
+    let want = name == "AND";
+    // Microsoft: text and empty cells inside an array or reference are
+    // ignored; with no logical value left the result is #VALUE!. Every
+    // argument is evaluated, so a later error or a typed non-logical text
+    // still decides the result after an earlier deciding value.
+    let mut tested = false;
+    let mut decided = false;
+    for arg in args {
+        let evaluated = eval(arg, env)?;
+        let referenced = keeps_reference(arg, &evaluated);
+        for value in flatten(evaluated) {
+            if referenced && matches!(value, Value::Text(_) | Value::Blank) {
+                continue;
+            }
+            tested = true;
+            if truthy(&value)? != want {
+                decided = true;
+            }
+        }
+    }
+    if !tested {
+        return Err(FormulaError::Value);
+    }
+    Ok(Value::Bool(if decided { !want } else { want }))
+}
+
+/// COUNT: how many arguments are numbers under the shared reference rule.
+#[inline(never)]
+pub(super) fn count_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 1, 255)?;
+    // Microsoft: error values and text that cannot be read as a number are
+    // not counted. Inside a reference or array only numbers count; typed
+    // directly, logical values and numeric text count too, so COUNT(1,TRUE)
+    // is 2. The primitive profile keeps its documented legacy rule of
+    // coercing every argument like a reference.
+    let mut count = 0usize;
+    for argument in args {
+        let evaluated = match eval(argument, env) {
+            Ok(evaluated) => evaluated,
+            // An Excel error argument, such as 1/0, is not counted.
+            Err(error) if error.excel_code().is_some() => continue,
+            Err(error) => return Err(error),
+        };
+        let referenced = env.primitive_value_profile || keeps_reference(argument, &evaluated);
+        for value in flatten(evaluated) {
+            count += match value {
+                Value::Number(_) => 1,
+                Value::Bool(_) if !referenced => 1,
+                Value::Text(text)
+                    if !referenced
+                        && !text.trim().is_empty()
+                        && to_number(&Value::Text(text.clone())).is_ok() =>
+                {
+                    1
+                }
+                _ => 0,
+            };
+        }
+    }
+    Ok(Value::Number(count as f64))
+}
+
+/// SUM: add numbers with the shared reference rule used by AVERAGE.
+#[inline(never)]
+pub(super) fn sum_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SUM", args, 1, 255)?;
+    let mut numbers = Vec::new();
+    for argument in args {
+        // Microsoft: text and logical values typed directly are
+        // converted; in a cell reference they are ignored. A cell,
+        // INDEX over a range and a one-cell reference selected by IF,
+        // IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP are
+        // references here. INDEX over a typed value stays typed.
+        let (evaluated, selected) = eval_sum_argument(argument, env)?;
+        let referenced = env.primitive_value_profile || selected;
+        for value in flatten(evaluated) {
+            if let Value::Error(error) = value {
+                return Err(error);
+            }
+            if referenced && !matches!(value, Value::Number(_)) {
+                continue;
+            }
+            numbers.push(to_number(&value)?);
+        }
+    }
+    Ok(Value::Number(
+        numbers.iter().fold(0.0, |total, value| total + value),
+    ))
+}
+
+/// AVERAGE: mean of numbers with the same reference rule as SUM.
+#[inline(never)]
+pub(super) fn average_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("AVERAGE", args, 1, 255)?;
+    let mut total = 0.0;
+    let mut count = 0usize;
+    for argument in args {
+        // The same reference rule as SUM, including a one-cell
+        // reference selected by IF, CHOOSE or XLOOKUP and INDEX over
+        // a range.
+        let (evaluated, selected) = eval_sum_argument(argument, env)?;
+        let referenced = env.primitive_value_profile || selected;
+        for value in flatten(evaluated) {
+            if let Value::Error(error) = value {
+                return Err(error);
+            }
+            if referenced && !matches!(value, Value::Number(_)) {
+                continue;
+            }
+            if let Value::Text(text) = &value {
+                let text = text.trim_matches([' ', '\t', '\r', '\n']);
+                if text.is_empty()
+                    || !text
+                        .bytes()
+                        .all(|c| c.is_ascii_digit() || b".+-eE".contains(&c))
+                {
+                    return Err(FormulaError::Value);
+                }
+            }
+            total += to_number(&value)?;
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return Err(FormulaError::Div0);
+    }
+    if !total.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(total / count as f64))
+}
+
+/// COUNTBLANK: count blank cells and empty text in a range, array or scalar.
+#[inline(never)]
+pub(super) fn countblank_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("COUNTBLANK", args, 1, 1)?;
+    let evaluated = eval(&args[0], env)?;
+    let cells = match evaluated {
+        CalcValue::Range(rows) => rows.into_iter().flatten().collect::<Vec<_>>(),
+        CalcValue::Array(array) => array.rows.into_iter().flatten().collect::<Vec<_>>(),
+        CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+            return Err(error);
+        }
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => vec![value],
+    };
+    let count = cells
+        .iter()
+        .filter(|value| {
+            matches!(value, Value::Blank) || matches!(value, Value::Text(text) if text.is_empty())
+        })
+        .count();
+    Ok(Value::Number(count as f64))
 }
 
 /// PRODUCT, SUMSQ, MEDIAN, MODE.SNGL, STDEV.S, STDEV.P, VAR.S and VAR.P.

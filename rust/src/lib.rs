@@ -3803,70 +3803,6 @@ fn eval_sum_argument(
     Ok((evaluated, referenced))
 }
 
-#[inline(never)]
-fn and_or_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
-    arity(name, args, 1, 255)?;
-    let want = name == "AND";
-    // Microsoft: text and empty cells inside an array or reference are
-    // ignored; with no logical value left the result is #VALUE!. Every
-    // argument is evaluated, so a later error or a typed non-logical text
-    // still decides the result after an earlier deciding value.
-    let mut tested = false;
-    let mut decided = false;
-    for arg in args {
-        let evaluated = eval(arg, env)?;
-        let referenced = keeps_reference(arg, &evaluated);
-        for value in flatten(evaluated) {
-            if referenced && matches!(value, Value::Text(_) | Value::Blank) {
-                continue;
-            }
-            tested = true;
-            if truthy(&value)? != want {
-                decided = true;
-            }
-        }
-    }
-    if !tested {
-        return Err(FormulaError::Value);
-    }
-    Ok(Value::Bool(if decided { !want } else { want }))
-}
-
-#[inline(never)]
-fn count_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
-    arity(name, args, 1, 255)?;
-    // Microsoft: error values and text that cannot be read as a number are
-    // not counted. Inside a reference or array only numbers count; typed
-    // directly, logical values and numeric text count too, so COUNT(1,TRUE)
-    // is 2. The primitive profile keeps its documented legacy rule of
-    // coercing every argument like a reference.
-    let mut count = 0usize;
-    for argument in args {
-        let evaluated = match eval(argument, env) {
-            Ok(evaluated) => evaluated,
-            // An Excel error argument, such as 1/0, is not counted.
-            Err(error) if error.excel_code().is_some() => continue,
-            Err(error) => return Err(error),
-        };
-        let referenced = env.primitive_value_profile || keeps_reference(argument, &evaluated);
-        for value in flatten(evaluated) {
-            count += match value {
-                Value::Number(_) => 1,
-                Value::Bool(_) if !referenced => 1,
-                Value::Text(text)
-                    if !referenced
-                        && !text.trim().is_empty()
-                        && to_number(&Value::Text(text.clone())).is_ok() =>
-                {
-                    1
-                }
-                _ => 0,
-            };
-        }
-    }
-    Ok(Value::Number(count as f64))
-}
-
 fn truthy(v: &Value) -> Result<bool, FormulaError> {
     match v {
         Value::Bool(b) => Ok(*b),
@@ -3897,70 +3833,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             }
             return Ok(Value::Number(serial as f64));
         }
-        "SUM" => {
-            arity(name, args, 1, 255)?;
-            let mut numbers = Vec::new();
-            for argument in args {
-                // Microsoft: text and logical values typed directly are
-                // converted; in a cell reference they are ignored. A cell,
-                // INDEX over a range and a one-cell reference selected by IF,
-                // IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP are
-                // references here. INDEX over a typed value stays typed.
-                let (evaluated, selected) = eval_sum_argument(argument, env)?;
-                let referenced = env.primitive_value_profile || selected;
-                for value in flatten(evaluated) {
-                    if let Value::Error(error) = value {
-                        return Err(error);
-                    }
-                    if referenced && !matches!(value, Value::Number(_)) {
-                        continue;
-                    }
-                    numbers.push(to_number(&value)?);
-                }
-            }
-            return Ok(Value::Number(
-                numbers.iter().fold(0.0, |total, value| total + value),
-            ));
-        }
-        "AVERAGE" => {
-            arity(name, args, 1, 255)?;
-            let mut total = 0.0;
-            let mut count = 0usize;
-            for argument in args {
-                // The same reference rule as SUM, including a one-cell
-                // reference selected by IF, CHOOSE or XLOOKUP and INDEX over
-                // a range.
-                let (evaluated, selected) = eval_sum_argument(argument, env)?;
-                let referenced = env.primitive_value_profile || selected;
-                for value in flatten(evaluated) {
-                    if let Value::Error(error) = value {
-                        return Err(error);
-                    }
-                    if referenced && !matches!(value, Value::Number(_)) {
-                        continue;
-                    }
-                    if let Value::Text(text) = &value {
-                        let text = text.trim_matches([' ', '\t', '\r', '\n']);
-                        if text.is_empty()
-                            || !text
-                                .bytes()
-                                .all(|c| c.is_ascii_digit() || b".+-eE".contains(&c))
-                        {
-                            return Err(FormulaError::Value);
-                        }
-                    }
-                    total += to_number(&value)?;
-                    count += 1;
-                }
-            }
-            if count == 0 {
-                return Err(FormulaError::Div0);
-            }
-            if !total.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            return Ok(Value::Number(total / count as f64));
-        }
+        "SUM" => return worksheet_functions::sum_call(args, env),
+        "AVERAGE" => return worksheet_functions::average_call(args, env),
         "WEEKDAY" | "WEEKNUM" | "ISOWEEKNUM" => return week_call(name, args, env),
         "DAYS360" | "YEARFRAC" => return day_count_call(name, args, env),
         "FV" | "PV" | "PMT" => return tvm_call(name, args, env),
@@ -4030,29 +3904,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => {
             return worksheet_functions::type_info_call(name, args, env);
         }
-        "COUNTBLANK" => {
-            arity(name, args, 1, 1)?;
-            let evaluated = eval(&args[0], env)?;
-            let cells = match evaluated {
-                CalcValue::Range(rows) => rows.into_iter().flatten().collect::<Vec<_>>(),
-                CalcValue::Array(array) => array.rows.into_iter().flatten().collect::<Vec<_>>(),
-                CalcValue::Scalar(Value::Error(error))
-                | CalcValue::Referenced(Value::Error(error)) => {
-                    return Err(error);
-                }
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => vec![value],
-            };
-            let count = cells
-                .iter()
-                .filter(|value| {
-                    matches!(value, Value::Blank)
-                        || matches!(value, Value::Text(text) if text.is_empty())
-                })
-                .count();
-            return Ok(Value::Number(count as f64));
-        }
-        "AND" | "OR" => return and_or_call(name, args, env),
-        "COUNT" => return count_call(name, args, env),
+        "COUNTBLANK" => return worksheet_functions::countblank_call(args, env),
+        "AND" | "OR" => return worksheet_functions::and_or_call(name, args, env),
+        "COUNT" => return worksheet_functions::count_call(name, args, env),
         "DATEDIF" => return datedif_call(args, env),
         _ => {}
     }
