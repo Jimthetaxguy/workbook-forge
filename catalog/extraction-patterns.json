@@ -233,8 +233,8 @@
       "name": "ARABIC",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "AREAS": {
       "name": "AREAS",
@@ -1045,8 +1045,8 @@
       "name": "DELTA",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DETECTLANGUAGE": {
       "name": "DETECTLANGUAGE",
@@ -1570,8 +1570,8 @@
       "name": "GESTEP",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GETPIVOTDATA": {
       "name": "GETPIVOTDATA",
@@ -2361,8 +2361,8 @@
       "name": "MULTINOMIAL",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MUNIT": {
       "name": "MUNIT",
@@ -2935,8 +2935,8 @@
       "name": "ROMAN",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ROUND": {
       "name": "ROUND",
@@ -3047,8 +3047,8 @@
       "name": "SERIESSUM",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SHEET": {
       "name": "SHEET",
@@ -3145,8 +3145,8 @@
       "name": "SQRTPI",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STANDARDIZE": {
       "name": "STANDARDIZE",
@@ -3264,22 +3264,22 @@
       "name": "SUMX2MY2",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SUMX2PY2": {
       "name": "SUMX2PY2",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SUMXMY2": {
       "name": "SUMXMY2",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SWITCH": {
       "name": "SWITCH",

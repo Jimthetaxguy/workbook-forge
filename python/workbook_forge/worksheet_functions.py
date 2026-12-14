@@ -1951,12 +1951,19 @@ def _yield_newton(
 
 
 def _accrint_period_days(start: int, end: int, frequency: int, basis: int) -> float:
-    """Normal length of a first-interest-anchored quasi-coupon period."""
+    """Normal length NL of a first-interest-anchored quasi-coupon period.
+
+    Matches the PRICE/COUPDAYS denominator profile: Actual/Actual uses the
+    actual period length; Actual/365 uses 365/frequency; US 30/360, Actual/360
+    and European 30/360 use 360/frequency. Basis 2 previously used DAYS360 of
+    the period endpoints, which disagreed with independent Actual/360 arithmetic
+    (``par*rate*actual_days/360``).
+    """
     if basis == 1:
         return float(end - start)
     if basis == 3:
         return 365.0 / frequency
-    return float(_days360_serials(start, end, european=(basis == 4)))
+    return float(360 // frequency)
 
 
 def _accrint_accrued_days(start: int, end: int, basis: int) -> float:
@@ -2102,19 +2109,24 @@ def _coupon_bond_call(
         if issue > previous:
             accrued = _accrint_accrued_days(issue, settlement, basis)
             return _finite_number(par * rate / frequency * accrued / period_days)
-        # Issue on or before the previous coupon: count full periods back to issue.
+        # Issue on or before the previous coupon: count full periods back to
+        # issue. Anchor every step on first_interest's day-of-month / EOM flag
+        # (same rule as the maturity-anchored coupon schedule). Walking from
+        # each cursor's own EOM-ness treated Nov-30 as month-end and stepped to
+        # May-31 instead of the first_interest day (May-30).
         accrued_fraction = _accrint_accrued_days(previous, settlement, basis) / period_days
         cursor_end = previous
         period_months = 12 // frequency
+        fi_year, fi_month, fi_day = _excel_serial_ymd(first_interest)
+        anchor_is_eom = fi_day == _days_in_month(fi_year, fi_month)
         for _ in range(512):
-            end_year, end_month, end_day = _excel_serial_ymd(cursor_end)
+            end_year, end_month, _end_day = _excel_serial_ymd(cursor_end)
             end_index = end_year * 12 + end_month - 1
             start_index = end_index - period_months
             start_year, start_month_zero = divmod(start_index, 12)
             start_month = start_month_zero + 1
             last = _days_in_month(start_year, start_month)
-            maturity_eom = end_day == _days_in_month(end_year, end_month)
-            start_day = last if maturity_eom else min(end_day, last)
+            start_day = last if anchor_is_eom else min(fi_day, last)
             try:
                 cursor_start = _excel_ymd_to_serial(start_year, start_month, start_day)
             except (OverflowError, ValueError):
@@ -2238,6 +2250,13 @@ def _collect_subtotal_values(
         referenced = _keeps_reference(child, evaluated)
         for value in _flatten((_dereference(evaluated),)):
             if isinstance(value, ErrorValue):
+                # COUNT skips errors; COUNTA counts them (Excel / COUNT parity).
+                # Other aggregates still propagate unless ignore_errors is set.
+                if mode == "count":
+                    continue
+                if mode == "counta":
+                    counta += 1
+                    continue
                 if ignore_errors:
                     continue
                 return value
@@ -2437,6 +2456,250 @@ _AGGREGATE_FUNCTIONS = {
     "VAR.S": 254,
     "VAR.P": 254,
 }
+
+_MATH_ENGINEERING_ARITY = {
+    "SQRTPI": (1, 1),
+    "ARABIC": (1, 1),
+    "ROMAN": (1, 2),
+    "MULTINOMIAL": (1, 255),
+    "SERIESSUM": (4, 4),
+    "SUMX2MY2": (2, 2),
+    "SUMX2PY2": (2, 2),
+    "SUMXMY2": (2, 2),
+    "DELTA": (1, 2),
+    "GESTEP": (1, 2),
+}
+
+_ROMAN_VALUES = (1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1)
+_ROMAN_CLASSIC = ("M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I")
+# Concise-form replacements that reproduce Microsoft's ROMAN(499,1..4) and
+# LibreOffice's documented ROMAN(999,*) results. Architecture informed by the
+# Apache-2.0 POI Roman replacement approach; tables rewritten here.
+_ROMAN_REPLACEMENTS = (
+    ("XLV", "VL", "XCV", "VC", "CDL", "LD", "CML", "LM", "CMVC", "LMVL"),
+    ("CDXC", "LDXL", "CDVC", "LDVL", "CMXC", "LMXL", "XCIX", "VCIV", "XLIX", "VLIV"),
+    ("XLIX", "IL", "XCIX", "IC", "CDXC", "XD", "CDVC", "XDV", "CDIC", "XDIX",
+     "LMVL", "XMV", "CMIC", "XMIX", "CMXC", "XM"),
+    ("XDV", "VD", "XDIX", "VDIV", "XMV", "VM", "XMIX", "VMIV"),
+    ("VDIV", "ID", "VMIV", "IM"),
+)
+_ARABIC_VALUES = {"M": 1000, "D": 500, "C": 100, "L": 50, "X": 10, "V": 5, "I": 1}
+_ARABIC_BODY = re.compile(r"[MDCLXVI]*")
+
+
+def _roman_classic(number: int) -> str:
+    remaining = number
+    parts: list[str] = []
+    for value, numeral in zip(_ROMAN_VALUES, _ROMAN_CLASSIC, strict=True):
+        while remaining >= value:
+            remaining -= value
+            parts.append(numeral)
+    return "".join(parts)
+
+
+def _roman_concise(classic: str, form: int) -> str:
+    result = classic
+    for level in range(0, form + 1):
+        if level == 1 and form > 1:
+            continue
+        replacements = _ROMAN_REPLACEMENTS[level]
+        for index in range(0, len(replacements) - 1, 2):
+            result = result.replace(replacements[index], replacements[index + 1])
+    return result
+
+
+def _sumx_pairs(
+    left: _Node,
+    right: _Node,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[tuple[float, float]] | ErrorValue:
+    """Pair corresponding numeric cells for SUMX*; mismatched lengths are #N/A."""
+    left_matrix = _value_matrix(_eval(left, cells, sheet_name, budget))
+    right_matrix = _value_matrix(_eval(right, cells, sheet_name, budget))
+    left_values = [value for row in left_matrix for value in row]
+    right_values = [value for row in right_matrix for value in row]
+    if len(left_values) != len(right_values):
+        return ErrorValue("#N/A", "SUMX arrays have different lengths")
+    pairs: list[tuple[float, float]] = []
+    for left_value, right_value in zip(left_values, right_values, strict=True):
+        if isinstance(left_value, ErrorValue):
+            return left_value
+        if isinstance(right_value, ErrorValue):
+            return right_value
+        left_ok = isinstance(left_value, (int, float)) and not isinstance(left_value, bool)
+        right_ok = isinstance(right_value, (int, float)) and not isinstance(right_value, bool)
+        if not left_ok or not right_ok:
+            continue
+        left_number = _binary64(left_value)
+        if isinstance(left_number, ErrorValue):
+            return left_number
+        right_number = _binary64(right_value)
+        if isinstance(right_number, ErrorValue):
+            return right_number
+        pairs.append((left_number, right_number))
+    return pairs
+
+
+def _math_engineering_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SQRTPI, ARABIC, ROMAN, MULTINOMIAL, SERIESSUM, SUMX*, DELTA and GESTEP."""
+    low, high = _MATH_ENGINEERING_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "SQRTPI":
+        number = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(number, ErrorValue):
+            return number
+        if number < 0.0:
+            return ErrorValue("#NUM!", "SQRTPI requires a nonnegative number")
+        return _finite_number(math.sqrt(number * math.pi))
+
+    if name == "ARABIC":
+        value = _dereference(_eval(children[0], cells, sheet_name, budget))
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "ARABIC text must be a single value")
+        # Microsoft: numbers, dates, and non-Roman text are #VALUE!.
+        if value is None:
+            text = ""
+        elif isinstance(value, str):
+            text = value
+        else:
+            return ErrorValue("#VALUE!", "ARABIC requires Roman numeral text")
+        body = text.strip().upper()
+        sign = 1
+        if body.startswith("-"):
+            sign = -1
+            body = body[1:].lstrip()
+        if len(body) > 255:
+            return ErrorValue("#VALUE!", "ARABIC text exceeds 255 characters")
+        if not _ARABIC_BODY.fullmatch(body):
+            return ErrorValue("#VALUE!", "ARABIC text is not a Roman numeral")
+        total = 0
+        for index, letter in enumerate(body):
+            current = _ARABIC_VALUES[letter]
+            later = _ARABIC_VALUES[body[index + 1]] if index + 1 < len(body) else 0
+            total += -current if current < later else current
+        return float(sign * total)
+
+    if name == "ROMAN":
+        number_value = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(number_value, ErrorValue):
+            return number_value
+        form = 0
+        if len(children) > 1 and children[1].kind != "missing":
+            form_raw = _dereference(_eval(children[1], cells, sheet_name, budget))
+            if isinstance(form_raw, ErrorValue):
+                return form_raw
+            if isinstance(form_raw, bool):
+                form = 0 if form_raw else 4
+            else:
+                form_number = _binary64(form_raw)
+                if isinstance(form_number, ErrorValue):
+                    return form_number
+                if not math.isfinite(form_number):
+                    return ErrorValue("#VALUE!", "ROMAN form must be from 0 through 4")
+                # Excel truncates toward zero for both arguments.
+                form = int(math.trunc(form_number))
+        if not math.isfinite(number_value):
+            return ErrorValue("#VALUE!", "ROMAN number must be finite")
+        truncated = int(math.trunc(number_value))
+        if truncated < 0 or truncated > 3999 or form < 0 or form > 4:
+            return ErrorValue("#VALUE!", "ROMAN number must be from 0 through 3999")
+        if truncated == 0:
+            return ""
+        classic = _roman_classic(truncated)
+        return classic if form == 0 else _roman_concise(classic, form)
+
+    if name == "MULTINOMIAL":
+        integers: list[int] = []
+        for child in children:
+            number = _number_argument(child, cells, sheet_name, budget)
+            if isinstance(number, ErrorValue):
+                return number
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", "MULTINOMIAL requires finite arguments")
+            truncated = int(math.trunc(number))
+            if truncated < 0:
+                return ErrorValue("#NUM!", "MULTINOMIAL requires nonnegative arguments")
+            integers.append(truncated)
+        total = sum(integers)
+        if total > 170:
+            return ErrorValue("#NUM!", "MULTINOMIAL result exceeds the supported numeric range")
+        try:
+            numerator = math.factorial(total)
+            denominator = 1
+            for value in integers:
+                denominator *= math.factorial(value)
+            return _finite_number(float(numerator // denominator))
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "MULTINOMIAL result exceeds the supported numeric range")
+
+    if name == "SERIESSUM":
+        scalars = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(scalars, ErrorValue):
+            return scalars
+        x_value, n_value, m_value = scalars
+        coefficients: list[float] = []
+        for value in _flatten((_dereference(_eval(children[3], cells, sheet_name, budget)),)):
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return ErrorValue("#VALUE!", "SERIESSUM coefficients must be numeric")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            coefficients.append(number)
+        if not coefficients:
+            return ErrorValue("#VALUE!", "SERIESSUM needs at least one coefficient")
+        total = 0.0
+        try:
+            for index, coefficient in enumerate(coefficients):
+                # math.pow matches POWER / Rust: negative base with a non-integer
+                # exponent is a real-domain #NUM!, not a complex that collapses to #VALUE!.
+                total += coefficient * math.pow(x_value, n_value + index * m_value)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return ErrorValue("#NUM!", "SERIESSUM result is outside the supported numeric range")
+        return _finite_number(total)
+
+    if name in {"SUMX2MY2", "SUMX2PY2", "SUMXMY2"}:
+        pairs = _sumx_pairs(children[0], children[1], cells, sheet_name, budget)
+        if isinstance(pairs, ErrorValue):
+            return pairs
+        total = 0.0
+        for left_number, right_number in pairs:
+            if name == "SUMX2MY2":
+                total += left_number * left_number - right_number * right_number
+            elif name == "SUMX2PY2":
+                total += left_number * left_number + right_number * right_number
+            else:
+                delta = left_number - right_number
+                total += delta * delta
+        return _finite_number(total)
+
+    # DELTA / GESTEP
+    first = _number_argument(children[0], cells, sheet_name, budget)
+    if isinstance(first, ErrorValue):
+        return first
+    second = 0.0
+    if len(children) > 1 and children[1].kind != "missing":
+        second_value = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(second_value, ErrorValue):
+            return second_value
+        second = second_value
+    if name == "DELTA":
+        return 1.0 if first == second else 0.0
+    return 1.0 if first >= second else 0.0
 
 def _plain_number_text(text: str) -> float | None:
     """Text that an aggregate reads as a number when typed directly.

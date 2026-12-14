@@ -3418,3 +3418,39 @@
 {"id":"aggregate-ignore-nothing-propagates","formula":"=AGGREGATE(9,4,A1:A2)","cells":{"A1":1,"A2":{"error":"#DIV/0!"}},"expected":{"error":"#DIV/0!"},"source_refs":["ms-aggregate"],"note":"options=4 ignores nothing so the error propagates."}
 {"id":"aggregate-false-options-as-zero","formula":"=AGGREGATE(9,FALSE,A1:A2)","cells":{"A1":1,"A2":2},"expected":{"number":3},"source_refs":["ms-aggregate"],"note":"FALSE coerces to options 0."}
 {"id":"accrintm-omitted-basis","formula":"=ACCRINTM(DATE(2008,2,15),DATE(2008,5,15),0.1,1000)","cells":{},"expected":{"number":25},"source_refs":["ms-accrintm"],"note":"Omitted basis defaults to 0; independent 1000*0.1*90/360."}
+{"id":"sqrtpi-microsoft-1","formula":"=SQRTPI(1)","cells":{},"expected":{"number":1.7724538509055159},"source_refs":["ms-sqrtpi"],"note":"Microsoft SQRTPI(1)=1.772454; independent sqrt(pi)."}
+{"id":"sqrtpi-microsoft-2","formula":"=SQRTPI(2)","cells":{},"expected":{"number":2.5066282746310002},"source_refs":["ms-sqrtpi"],"note":"Microsoft SQRTPI(2)=2.506628; independent sqrt(2*pi)."}
+{"id":"sqrtpi-negative-num","formula":"=SQRTPI(-1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-sqrtpi"],"note":"Microsoft: number < 0 returns #NUM!."}
+{"id":"arabic-microsoft-lvii","formula":"=ARABIC(\"LVII\")","cells":{},"expected":{"number":57},"source_refs":["ms-arabic"],"note":"Microsoft ARABIC(\"LVII\")=57."}
+{"id":"arabic-microsoft-mcmxii","formula":"=ARABIC(\"mcmxii\")","cells":{},"expected":{"number":1912},"source_refs":["ms-arabic"],"note":"Microsoft ARABIC(\"mcmxii\")=1912; case ignored."}
+{"id":"arabic-empty-zero","formula":"=ARABIC(\"\")","cells":{},"expected":{"number":0},"source_refs":["ms-arabic"],"note":"Microsoft: empty string returns 0."}
+{"id":"arabic-negative-xiv","formula":"=ARABIC(\"-XIV\")","cells":{},"expected":{"number":-14},"source_refs":["ms-arabic"],"note":"Microsoft supports a leading minus before Roman text."}
+{"id":"arabic-invalid-value","formula":"=ARABIC(12)","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-arabic"],"note":"Microsoft: numbers return #VALUE!."}
+{"id":"roman-microsoft-499-0","formula":"=ROMAN(499,0)","cells":{},"expected":{"text":"CDXCIX"},"source_refs":["ms-roman"],"note":"Microsoft ROMAN(499,0)=CDXCIX."}
+{"id":"roman-microsoft-499-1","formula":"=ROMAN(499,1)","cells":{},"expected":{"text":"LDVLIV"},"source_refs":["ms-roman"],"note":"Microsoft ROMAN(499,1)=LDVLIV."}
+{"id":"roman-microsoft-499-2","formula":"=ROMAN(499,2)","cells":{},"expected":{"text":"XDIX"},"source_refs":["ms-roman"],"note":"Microsoft ROMAN(499,2)=XDIX."}
+{"id":"roman-microsoft-499-3","formula":"=ROMAN(499,3)","cells":{},"expected":{"text":"VDIV"},"source_refs":["ms-roman"],"note":"Microsoft ROMAN(499,3)=VDIV."}
+{"id":"roman-microsoft-499-4","formula":"=ROMAN(499,4)","cells":{},"expected":{"text":"ID"},"source_refs":["ms-roman"],"note":"Microsoft ROMAN(499,4)=ID."}
+{"id":"roman-zero-empty","formula":"=ROMAN(0)","cells":{},"expected":{"text":""},"source_refs":["ms-roman"],"note":"Independent: ROMAN(0) is empty text (Excel)."}
+{"id":"roman-over-value","formula":"=ROMAN(4000)","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-roman"],"note":"Microsoft: number > 3999 returns #VALUE!."}
+{"id":"multinomial-microsoft","formula":"=MULTINOMIAL(2,3,4)","cells":{},"expected":{"number":1260},"source_refs":["ms-multinomial"],"note":"Microsoft MULTINOMIAL(2,3,4)=1260; independent 9!/(2!3!4!)."}
+{"id":"multinomial-negative-num","formula":"=MULTINOMIAL(2,-1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-multinomial"],"note":"Microsoft: argument < 0 returns #NUM!."}
+{"id":"seriessum-microsoft-cos","formula":"=SERIESSUM(0.785398163,0,2,{1,-0.5,0.041666667,-0.001388889})","cells":{},"expected":{"number":0.7071032152046538},"source_refs":["ms-seriessum"],"note":"Microsoft SERIESSUM cosine example prints 0.707103; coefficients from the page table."}
+{"id":"sumx2my2-microsoft","formula":"=SUMX2MY2({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})","cells":{},"expected":{"number":-55},"source_refs":["ms-sumx2my2"],"note":"Microsoft SUMX2MY2 example = -55; independent sum(x^2-y^2)."}
+{"id":"sumx2py2-microsoft","formula":"=SUMX2PY2({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})","cells":{},"expected":{"number":521},"source_refs":["ms-sumx2py2"],"note":"Microsoft SUMX2PY2 example = 521; independent sum(x^2+y^2)."}
+{"id":"sumxmy2-microsoft","formula":"=SUMXMY2({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})","cells":{},"expected":{"number":79},"source_refs":["ms-sumxmy2"],"note":"Microsoft SUMXMY2 example = 79; independent sum((x-y)^2)."}
+{"id":"sumx2my2-length-na","formula":"=SUMX2MY2({1,2},{1})","cells":{},"expected":{"error":"#N/A"},"source_refs":["ms-sumx2my2"],"note":"Microsoft: different number of values returns #N/A."}
+{"id":"delta-microsoft-unequal","formula":"=DELTA(5,4)","cells":{},"expected":{"number":0},"source_refs":["ms-delta"],"note":"Microsoft DELTA(5,4)=0."}
+{"id":"delta-microsoft-equal","formula":"=DELTA(5,5)","cells":{},"expected":{"number":1},"source_refs":["ms-delta"],"note":"Microsoft DELTA(5,5)=1."}
+{"id":"delta-microsoft-half","formula":"=DELTA(0.5,0)","cells":{},"expected":{"number":0},"source_refs":["ms-delta"],"note":"Microsoft DELTA(0.5,0)=0."}
+{"id":"gestep-microsoft-gt","formula":"=GESTEP(5,4)","cells":{},"expected":{"number":1},"source_refs":["ms-gestep"],"note":"Microsoft GESTEP(5,4)=1."}
+{"id":"gestep-microsoft-eq","formula":"=GESTEP(5,5)","cells":{},"expected":{"number":1},"source_refs":["ms-gestep"],"note":"Microsoft GESTEP(5,5)=1."}
+{"id":"gestep-microsoft-neg","formula":"=GESTEP(-4,-5)","cells":{},"expected":{"number":1},"source_refs":["ms-gestep"],"note":"Microsoft GESTEP(-4,-5)=1."}
+{"id":"gestep-microsoft-default","formula":"=GESTEP(-1)","cells":{},"expected":{"number":0},"source_refs":["ms-gestep"],"note":"Microsoft GESTEP(-1)=0 with default step 0."}
+{"id":"accrint-basis2-actual360-denominator","formula":"=ACCRINT(DATE(2021,3,1),DATE(2021,8,28),DATE(2021,3,28),0.1,1000,2,2)","cells":{},"expected":{"number":7.5},"source_refs":["ms-accrint"],"note":"Independent Actual/360: 1000*0.1*27/360=7.5 (NL=360/frequency)."}
+{"id":"accrint-first-interest-day-anchor","formula":"=ACCRINT(DATE(2021,6,1),DATE(2022,5,30),DATE(2021,12,1),0.1,1000,2,1)","cells":{},"expected":{"number":49.73276483305308},"source_refs":["ms-accrint"],"note":"Independent first_interest day-anchor Actual/Actual walk: 1000*0.1/2*(182/184+1/181)."}
+{"id":"subtotal-count-skips-error-cells","formula":"=SUBTOTAL(2,A1:A2)","cells":{"A1":1,"A2":{"error":"#DIV/0!"}},"expected":{"number":1},"source_refs":["ms-subtotal"],"note":"Excel COUNT skips error cells; SUBTOTAL(2) matches COUNT."}
+{"id":"subtotal-counta-counts-error-cells","formula":"=SUBTOTAL(3,A1:A2)","cells":{"A1":1,"A2":{"error":"#DIV/0!"}},"expected":{"number":2},"source_refs":["ms-subtotal"],"note":"Excel COUNTA counts error cells; SUBTOTAL(3) matches COUNTA."}
+{"id":"aggregate-count-skips-error-cells","formula":"=AGGREGATE(2,4,A1:A2)","cells":{"A1":1,"A2":{"error":"#DIV/0!"}},"expected":{"number":1},"source_refs":["ms-aggregate"],"note":"AGGREGATE COUNT with ignore-nothing still skips error cells like COUNT."}
+{"id":"aggregate-counta-counts-error-cells","formula":"=AGGREGATE(3,4,A1:A2)","cells":{"A1":1,"A2":{"error":"#DIV/0!"}},"expected":{"number":2},"source_refs":["ms-aggregate"],"note":"AGGREGATE COUNTA with ignore-nothing counts error cells like COUNTA."}
+{"id":"seriessum-negative-noninteger-power","formula":"=SERIESSUM(-2,0.5,1,{1})","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-seriessum"],"note":"Independent: negative base with non-integer power is a real-domain #NUM! (same as POWER); Python must use math.pow, not **."}

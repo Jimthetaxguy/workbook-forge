@@ -3094,6 +3094,8 @@ def _eval(
             return _discount_maturity_call(name, node.children, cells, sheet_name, budget)
         if name in _COUPON_BOND_ARITY:
             return _coupon_bond_call(name, node.children, cells, sheet_name, budget)
+        if name in _MATH_ENGINEERING_ARITY:
+            return _math_engineering_call(name, node.children, cells, sheet_name, budget)
         if name == "SUBTOTAL":
             return _subtotal_call(node.children, cells, sheet_name, budget)
         if name == "AGGREGATE":
@@ -5073,6 +5075,7 @@ from .worksheet_functions import (  # noqa: E402
     _CASH_FLOW_ARITY,
     _COUPON_BOND_ARITY,
     _DISCOUNT_MATURITY_ARITY,
+    _MATH_ENGINEERING_ARITY,
     _SIMPLE_FINANCIAL_ARITY,
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
@@ -5088,6 +5091,7 @@ from .worksheet_functions import (  # noqa: E402
     _dimension_call,
     _discount_maturity_call,
     _hlookup_call,
+    _math_engineering_call,
     _offset_call,
     _offset_static_target,
     _order_statistic_call,

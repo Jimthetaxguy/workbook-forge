@@ -63,9 +63,10 @@
         "https://poi.apache.org/apidocs/dev/org/apache/poi/ss/usermodel/FormulaEvaluator.html",
         "https://github.com/apache/poi/blob/dfa955921c773ac56bc09534214ca7e61aa74d47/poi/src/main/java/org/apache/poi/ss/formula/atp/WorkdayCalculator.java",
         "https://github.com/apache/poi/blob/trunk/poi/src/main/java/org/apache/poi/ss/formula/functions/Days360.java",
-        "https://github.com/apache/poi/blob/trunk/poi/src/main/java/org/apache/poi/ss/formula/atp/YearFracCalculator.java"
+        "https://github.com/apache/poi/blob/trunk/poi/src/main/java/org/apache/poi/ss/formula/atp/YearFracCalculator.java",
+        "https://github.com/apache/poi/blob/trunk/poi/src/main/java/org/apache/poi/ss/formula/functions/Roman.java"
       ],
-      "scope_note": "Reference for formula-evaluator cache invalidation, WorkdayCalculator separation of weekend selection, weekday classification, and holiday exclusion, and the structure of US/European 30/360 and YEARFRAC basis selection. Apache POI is an architecture/behavior comparison, not an Excel oracle for undocumented cases. No source code is copied."
+      "scope_note": "Reference for formula-evaluator cache invalidation, WorkdayCalculator separation of weekend selection, weekday classification, and holiday exclusion, the structure of US/European 30/360 and YEARFRAC basis selection, and the shape of Excel ROMAN concise-form replacements. Apache POI is an architecture/behavior comparison, not an Excel oracle for undocumented cases. No source code is copied."
     },
     {
       "id": "excel-financial-functions",

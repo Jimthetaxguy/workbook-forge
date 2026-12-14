@@ -3950,6 +3950,10 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
             return worksheet_functions::coupon_bond_call(name, args, env);
         }
+        "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
+        | "SUMXMY2" | "DELTA" | "GESTEP" => {
+            return worksheet_functions::math_engineering_call(name, args, env);
+        }
         "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
         "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
         "HOUR" | "MINUTE" | "SECOND" | "TIME" => {

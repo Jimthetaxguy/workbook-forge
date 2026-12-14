@@ -557,6 +557,53 @@ def test_text_and_lookup_glossary_separates_documented_rules_from_profiles():
     assert "not treated as volatile" in offset["volatility_profile"]
 
 
+def test_math_engineering_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "SQRTPI": (1, 1),
+        "ARABIC": (1, 1),
+        "ROMAN": (1, 2),
+        "MULTINOMIAL": (1, 255),
+        "SERIESSUM": (4, 4),
+        "SUMX2MY2": (2, 2),
+        "SUMX2PY2": (2, 2),
+        "SUMXMY2": (2, 2),
+        "DELTA": (1, 2),
+        "GESTEP": (1, 2),
+    }
+    printed = {
+        "SQRTPI": "SQRTPI(1)=1.772454",
+        "ARABIC": "ARABIC(\"LVII\")=57",
+        "ROMAN": "ROMAN(499,0..4)=CDXCIX",
+        "MULTINOMIAL": "MULTINOMIAL(2,3,4)=1260",
+        "SERIESSUM": "0.707103",
+        "SUMX2MY2": "-55",
+        "SUMX2PY2": "521",
+        "SUMXMY2": "79",
+        "DELTA": "DELTA(5,5)=1",
+        "GESTEP": "GESTEP(5,4)=1",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        source_id = "ms-" + name.lower().replace(".", "-")
+        assert source_id in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert printed[name] in semantics["documented_behavior"]
+    assert "360/frequency" in lookup_function("ACCRINT")["semantic_spec"]["semantics"][
+        "basis2_denominator_profile"
+    ]
+    assert "first_interest" in lookup_function("ACCRINT")["semantic_spec"]["semantics"][
+        "first_interest_anchor_profile"
+    ]
+    assert "skips error cells" in lookup_function("SUBTOTAL")["semantic_spec"]["semantics"][
+        "count_error_cells_profile"
+    ]
+
+
 def test_coupon_bond_and_subtotal_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "PRICE": (6, 7),
