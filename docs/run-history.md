@@ -43,6 +43,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - Boundaries: Formula Lab prototype companion only; G-D still open.
 - Next/remaining: James on G-D.
 
+### 2026-12-14 — cursor/Composer — ledger text formats and precise ceiling/floor
+- Changed: implemented `TEXT`, `FIXED`, `NUMBERVALUE`, `DOLLAR`, `CEILING.PRECISE`, `FLOOR.PRECISE` and `ISO.CEILING` in both engines. Catalog entries, semantic specs and Microsoft source records for all seven. Thirty shared fixtures on top of main's 3,244 (→ 3,274), including Microsoft printed examples and independent ROUND/serial arithmetic. README/CONTEXT/status counts updated (222 → 229 implemented; 299 → 292 catalog-only). Insights rank 3 ledger subset marked closed.
+- Why: Wave 5 accounting fidelity — insights rank 3 leftover plus precise ceiling/floor used in tax/accounting rounding; accounting corpus wanted `TEXT`.
+- Evidence: expected values from Microsoft's TEXT, FIXED, NUMBERVALUE, DOLLAR, CEILING.PRECISE, FLOOR.PRECISE and ISO.CEILING pages (FIXED(1234.567,1)=1,234.6; NUMBERVALUE("2.500,27",",",".")=2500.27; TEXT(1234.567,"$#,##0.00")=$1,234.57; CEILING.PRECISE(-4.3)=-4) plus independent DOLLAR parentheses and DATE(2012,3,14)→serial 40982 date text. Never from either engine.
+- Boundaries: `TEXT` format subset refuses fractions, scientific and AM/PM; `DOLLAR`/`FIXED`/`NUMBERVALUE` omitted separators use a US/en profile. Excel Desktop not observed; grades stay `dual_engine`. No `schema_version` / `model_version` bump.
+- Next/remaining: broader `TEXT` formats; array shaping (`TRANSPOSE`/`TOCOL`/…); P0-6/P0-7; SUBTOTAL/AGGREGATE.
+
 ### 2026-12-14 — cursor/Composer — simple financial leftovers
 - Changed: implemented `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR` and `ISPMT` in both engines as standalone helpers in `worksheet_functions` (Python and Rust), with thin dispatch only. Catalog entries, semantic specs and Microsoft source records for all eight. Forty-two shared fixtures on top of main's 3,202 (→ 3,244), including Microsoft printed examples, independent closed-form arithmetic, and six parity cases for DOLLARDE half-away ties, PDURATION log1p tiny rates, and EFFECT mixed-error precedence. README/CONTEXT/status counts updated (214 → 222 implemented; 307 → 299 catalog-only). Insights rank 7 marked closed.
 - Why: insights rank 7 after reciprocal trigonometry; coherent closed-form financial family beside existing TVM.

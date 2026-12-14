@@ -108,7 +108,6 @@ the fixtures use today.
 
 | Function | Wanted for | Workaround in corpus |
 | --- | --- | --- |
-| `TEXT` | Currency/date labels | Authored text labels; numeric cells stay numeric |
 | `INDIRECT` | Dynamic consolidation refs | Fixed sheet-qualified ranges |
 | `TRANSPOSE` | Allocation matrices | Explicit transposed layout |
 | `MMULT` | Multi-factor matrices | Column arithmetic + `AVERAGE` / `SUMPRODUCT` |

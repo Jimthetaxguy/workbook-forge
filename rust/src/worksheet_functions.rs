@@ -116,15 +116,21 @@ fn rounded_multiple(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> 
             let count = multiple_count(number, significance, name == "CEILING")?;
             multiple_product(count, significance)
         }
-        "CEILING.MATH" | "FLOOR.MATH" => {
+        "CEILING.MATH" | "FLOOR.MATH" | "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" => {
             let significance = numbers.get(1).copied().unwrap_or(1.0).abs();
-            let mode = numbers.get(2).copied().unwrap_or(0.0);
+            let mode = if matches!(name, "CEILING.MATH" | "FLOOR.MATH") {
+                numbers.get(2).copied().unwrap_or(0.0)
+            } else {
+                0.0
+            };
             if significance == 0.0 {
                 return Ok(Value::Number(0.0));
             }
-            // A nonzero mode reverses the direction for negative numbers only.
+            // PRECISE / ISO.CEILING always use abs(significance) and no mode.
+            // A nonzero MATH mode reverses the direction for negative numbers only.
             let reversed = number < 0.0 && mode != 0.0;
-            let upward = (name == "CEILING.MATH") != reversed;
+            let ceiling = matches!(name, "CEILING.MATH" | "CEILING.PRECISE" | "ISO.CEILING");
+            let upward = ceiling != reversed;
             let count = multiple_count(number, significance, upward)?;
             multiple_product(count, significance)
         }
@@ -165,6 +171,7 @@ pub(super) fn scalar_math_call(
         | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH" | "DEGREES" | "RADIANS" => (1, 1),
         "LOG" => (1, 2),
         "CEILING.MATH" | "FLOOR.MATH" => (1, 3),
+        "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" => (1, 2),
         _ => (2, 2),
     };
     arity(name, args, min, max)?;
@@ -2301,5 +2308,428 @@ pub(super) fn simple_financial_call(
             finite_number(present * rate * (period / nper - 1.0))
         }
         _ => unreachable!("simple_financial_call name is a closed-form financial leftover"),
+    }
+}
+
+fn commas_integer(digits: &str) -> String {
+    if digits.len() <= 3 {
+        return digits.to_string();
+    }
+    let mut parts = Vec::new();
+    let chars: Vec<char> = digits.chars().collect();
+    let mut end = chars.len();
+    while end > 0 {
+        let start = end.saturating_sub(3);
+        parts.push(chars[start..end].iter().collect::<String>());
+        end = start;
+    }
+    parts.reverse();
+    parts.join(",")
+}
+
+fn format_fixed_text(number: f64, decimals: i32, no_commas: bool) -> Result<String, FormulaError> {
+    let rounded = round_to_precision(number, decimals, "nearest")?;
+    let sign = if rounded < 0.0 { "-" } else { "" };
+    let magnitude = rounded.abs();
+    if decimals >= 0 {
+        let body = format!("{:.*}", decimals as usize, magnitude);
+        let (integer, fraction) = match body.split_once('.') {
+            Some((integer, fraction)) => (integer.to_string(), Some(fraction.to_string())),
+            None => (body, None),
+        };
+        let integer = if no_commas {
+            integer
+        } else {
+            commas_integer(&integer)
+        };
+        let formatted = match fraction {
+            Some(fraction) if decimals > 0 => format!("{integer}.{fraction}"),
+            _ => integer,
+        };
+        Ok(format!("{sign}{formatted}"))
+    } else {
+        let integer = if rounded == 0.0 {
+            "0".to_string()
+        } else {
+            (magnitude as i64).to_string()
+        };
+        let integer = if no_commas {
+            integer
+        } else {
+            commas_integer(&integer)
+        };
+        Ok(format!("{sign}{integer}"))
+    }
+}
+
+fn format_dollar_text(number: f64, decimals: i32) -> Result<String, FormulaError> {
+    let rounded = round_to_precision(number, decimals, "nearest")?;
+    let body = format_fixed_text(rounded.abs(), decimals, false)?;
+    if rounded < 0.0 {
+        Ok(format!("(${body})"))
+    } else {
+        Ok(format!("${body}"))
+    }
+}
+
+fn numbervalue_parse(
+    text: &str,
+    decimal_sep: char,
+    group_sep: char,
+) -> Result<Value, FormulaError> {
+    if decimal_sep == group_sep {
+        return Err(FormulaError::Value);
+    }
+    let cleaned: String = text
+        .chars()
+        .filter(|character| !matches!(character, ' ' | '\t' | '\r' | '\n'))
+        .collect();
+    if cleaned.is_empty() {
+        return Ok(Value::Number(0.0));
+    }
+    let mut percent = 0usize;
+    let mut body = cleaned.as_str();
+    while body.ends_with('%') {
+        percent += 1;
+        body = &body[..body.len() - 1];
+    }
+    if body.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let (sign, body) = match body.chars().next() {
+        Some('+') => (1.0, &body[1..]),
+        Some('-') => (-1.0, &body[1..]),
+        _ => (1.0, body),
+    };
+    if body.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    if body.matches(decimal_sep).count() > 1 {
+        return Err(FormulaError::Value);
+    }
+    let raw = if let Some((integer, fraction)) = body.split_once(decimal_sep) {
+        if fraction.contains(group_sep) {
+            return Err(FormulaError::Value);
+        }
+        let integer = integer.replace(group_sep, "");
+        if integer.is_empty() && fraction.is_empty() {
+            return Err(FormulaError::Value);
+        }
+        if (!integer.is_empty() && !integer.chars().all(|c| c.is_ascii_digit()))
+            || (!fraction.is_empty() && !fraction.chars().all(|c| c.is_ascii_digit()))
+        {
+            return Err(FormulaError::Value);
+        }
+        format!(
+            "{}.{}",
+            if integer.is_empty() { "0" } else { &integer },
+            fraction
+        )
+    } else {
+        let digits = body.replace(group_sep, "");
+        if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+            return Err(FormulaError::Value);
+        }
+        digits
+    };
+    let mut value: f64 = raw.parse().map_err(|_| FormulaError::Value)?;
+    value *= sign;
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    for _ in 0..percent {
+        value /= 100.0;
+        if !value.is_finite() {
+            return Err(FormulaError::Num);
+        }
+    }
+    finite_number(value)
+}
+
+fn text_number_format(number: f64, format_text: &str) -> Result<String, FormulaError> {
+    let upper = format_text.to_ascii_uppercase();
+    if upper.contains('E')
+        || format_text.contains('?')
+        || format_text.contains('[')
+        || format_text.contains(']')
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || upper.contains("AM/PM")
+        || upper.contains("A/P")
+    {
+        return Err(FormulaError::Value);
+    }
+    let percent = format_text.ends_with('%');
+    let mut core = if percent {
+        &format_text[..format_text.len() - 1]
+    } else {
+        format_text
+    };
+    let mut prefix = String::new();
+    let mut suffix = String::new();
+    if let Some(rest) = core.strip_prefix('$') {
+        prefix.push('$');
+        core = rest;
+    }
+    if let Some(rest) = core.strip_suffix('$') {
+        suffix.push('$');
+        core = rest;
+    }
+    if core.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let mut scale = 0usize;
+    while core.ends_with(',') {
+        scale += 1;
+        core = &core[..core.len() - 1];
+    }
+    let (integer_pat_raw, fraction_pat) = match core.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (core, None),
+    };
+    if integer_pat_raw
+        .chars()
+        .any(|c| !matches!(c, '0' | '#' | ','))
+    {
+        return Err(FormulaError::Value);
+    }
+    if fraction_pat.is_some_and(|fraction| fraction.chars().any(|c| !matches!(c, '0' | '#'))) {
+        return Err(FormulaError::Value);
+    }
+    let use_commas = integer_pat_raw.contains(',');
+    let integer_pat = integer_pat_raw.replace(',', "");
+    if integer_pat.is_empty() || integer_pat.chars().any(|c| !matches!(c, '0' | '#')) {
+        return Err(FormulaError::Value);
+    }
+    let decimals = fraction_pat
+        .map(|pattern| pattern.len() as i32)
+        .unwrap_or(0);
+    let mut value = if percent { number * 100.0 } else { number };
+    for _ in 0..scale {
+        value /= 1000.0;
+    }
+    let rounded = round_to_precision(value, decimals, "nearest")?;
+    let sign = if rounded < 0.0 { "-" } else { "" };
+    let magnitude = rounded.abs();
+    let (mut integer, fraction) = if decimals > 0 {
+        let body = format!("{:.*}", decimals as usize, magnitude);
+        let (integer, fraction) = body.split_once('.').unwrap();
+        (integer.to_string(), Some(fraction.to_string()))
+    } else {
+        let integer = if magnitude == 0.0 {
+            "0".to_string()
+        } else {
+            (magnitude as i64).to_string()
+        };
+        (integer, None)
+    };
+    let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+    if integer.len() < min_digits {
+        integer = format!("{integer:0>width$}", width = min_digits);
+    }
+    if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+        integer.clear();
+    }
+    if use_commas && !integer.is_empty() {
+        integer = commas_integer(&integer);
+    }
+    let mut formatted = if let Some(mut fraction) = fraction {
+        if let Some(pattern) = fraction_pat {
+            if pattern.chars().all(|c| c == '#') {
+                while fraction.ends_with('0') {
+                    fraction.pop();
+                }
+                if fraction.is_empty() {
+                    integer
+                } else {
+                    format!("{integer}.{fraction}")
+                }
+            } else {
+                format!("{integer}.{fraction}")
+            }
+        } else {
+            integer
+        }
+    } else {
+        integer
+    };
+    if percent {
+        formatted.push('%');
+    }
+    Ok(format!("{sign}{prefix}{formatted}{suffix}"))
+}
+
+fn text_date_format(serial: f64, format_text: &str) -> Result<String, FormulaError> {
+    let upper = format_text.to_ascii_uppercase();
+    if upper.contains("AM/PM") || upper.contains("A/P") || format_text.contains('[') {
+        return Err(FormulaError::Value);
+    }
+    let (year, month, day) = excel_serial_ymd(serial)?;
+    let mut output = String::new();
+    let bytes = format_text.as_bytes();
+    let mut index = 0usize;
+    while index < bytes.len() {
+        let rest = &format_text[index..];
+        let lower = rest.to_ascii_lowercase();
+        let (token, len) = if lower.starts_with("yyyy") {
+            ("yyyy", 4)
+        } else if lower.starts_with("yyy") {
+            ("yyy", 3)
+        } else if lower.starts_with("yy") {
+            ("yy", 2)
+        } else if lower.starts_with('y') {
+            ("y", 1)
+        } else if lower.starts_with("mm") {
+            ("mm", 2)
+        } else if lower.starts_with('m') {
+            ("m", 1)
+        } else if lower.starts_with("dd") {
+            ("dd", 2)
+        } else if lower.starts_with('d') {
+            ("d", 1)
+        } else {
+            ("", 0)
+        };
+        if len == 0 {
+            let character = rest.chars().next().unwrap();
+            if character.is_ascii_alphabetic() {
+                return Err(FormulaError::Value);
+            }
+            output.push(character);
+            index += character.len_utf8();
+            continue;
+        }
+        match token {
+            "yyyy" | "yyy" => output.push_str(&format!("{year:04}")),
+            "yy" | "y" => output.push_str(&format!("{year:04}")[2..]),
+            "mm" => output.push_str(&format!("{month:02}")),
+            "m" => output.push_str(&month.to_string()),
+            "dd" => output.push_str(&format!("{day:02}")),
+            _ => output.push_str(&day.to_string()),
+        }
+        index += len;
+    }
+    Ok(output)
+}
+
+fn text_format_value(value: &Value, format_text: &str) -> Result<String, FormulaError> {
+    let number = match value {
+        Value::Bool(flag) => {
+            if *flag {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Value::Blank => 0.0,
+        Value::Number(number) => *number,
+        Value::Text(_) => match value_of(value)? {
+            Value::Number(number) => number,
+            _ => return Err(FormulaError::Value),
+        },
+        Value::Error(error) => return Err(error.clone()),
+    };
+    let mut stripped = String::new();
+    let mut cursor = format_text;
+    let mut saw_date_token = false;
+    while !cursor.is_empty() {
+        let lower = cursor.to_ascii_lowercase();
+        let len = if lower.starts_with("yyyy") {
+            4
+        } else if lower.starts_with("yyy") {
+            3
+        } else if lower.starts_with("yy") {
+            2
+        } else if lower.starts_with('y') || lower.starts_with('m') || lower.starts_with('d') {
+            if lower.starts_with("mm") || lower.starts_with("dd") {
+                2
+            } else {
+                1
+            }
+        } else {
+            0
+        };
+        if len > 0 {
+            saw_date_token = true;
+            cursor = &cursor[len..];
+            continue;
+        }
+        let character = cursor.chars().next().unwrap();
+        stripped.push(character);
+        cursor = &cursor[character.len_utf8()..];
+    }
+    if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
+        return text_date_format(number, format_text);
+    }
+    text_number_format(number, format_text)
+}
+
+/// FIXED, DOLLAR, NUMBERVALUE and TEXT.
+#[inline(never)]
+pub(super) fn text_format_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "FIXED" => (1, 3),
+        "DOLLAR" => (1, 2),
+        "NUMBERVALUE" => (1, 3),
+        "TEXT" => (2, 2),
+        _ => unreachable!("text_format_call name is a ledger text-format function"),
+    };
+    arity(name, args, min, max)?;
+    if args
+        .iter()
+        .any(|argument| matches!(argument, Expr::Missing))
+    {
+        return Err(FormulaError::Value);
+    }
+    match name {
+        "TEXT" => {
+            let values = scalar_arguments(args, env)?;
+            let format_text = to_text(&values[1])?;
+            bounded_text(text_format_value(&values[0], &format_text)?)
+        }
+        "NUMBERVALUE" => {
+            let values = scalar_arguments(args, env)?;
+            let text = to_text(&values[0])?;
+            let mut decimal_sep = '.';
+            let mut group_sep = ',';
+            if values.len() >= 2 {
+                let sep = to_text(&values[1])?;
+                decimal_sep = sep.chars().next().ok_or(FormulaError::Value)?;
+            }
+            if values.len() >= 3 {
+                let sep = to_text(&values[2])?;
+                group_sep = sep.chars().next().ok_or(FormulaError::Value)?;
+            }
+            numbervalue_parse(&text, decimal_sep, group_sep)
+        }
+        "DOLLAR" | "FIXED" => {
+            let number = to_number(&eval_scalar(&args[0], env)?)?;
+            let decimals = if args.len() >= 2 {
+                decimal_digits(&eval_scalar(&args[1], env)?)?
+            } else {
+                2
+            };
+            if name == "DOLLAR" {
+                return bounded_text(format_dollar_text(number, decimals)?);
+            }
+            let no_commas = if args.len() >= 3 {
+                match eval_scalar(&args[2], env)? {
+                    Value::Bool(flag) => flag,
+                    Value::Number(number) => number != 0.0,
+                    Value::Blank => false,
+                    Value::Text(text) if text.is_empty() => false,
+                    Value::Error(error) => return Err(error),
+                    _ => return Err(FormulaError::Value),
+                }
+            } else {
+                false
+            };
+            bounded_text(format_fixed_text(number, decimals, no_commas)?)
+        }
+        _ => unreachable!("text_format_call name is a ledger text-format function"),
     }
 }

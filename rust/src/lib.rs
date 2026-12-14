@@ -3905,7 +3905,7 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH" | "ACOSH"
         | "ATANH" | "COT" | "CSC" | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH"
         | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH"
-        | "MROUND" | "TRUE" | "FALSE" => {
+        | "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" | "MROUND" | "TRUE" | "FALSE" => {
             return worksheet_functions::scalar_math_call(name, args, env);
         }
         "BITAND" | "BITOR" | "BITXOR" | "BITLSHIFT" | "BITRSHIFT" | "BASE" | "DECIMAL" => {
@@ -3923,6 +3923,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
         | "CODE" | "UNICHAR" | "UNICODE" => {
             return worksheet_functions::text_call(name, args, env);
+        }
+        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" => {
+            return worksheet_functions::text_format_call(name, args, env);
         }
         "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),
         "ROW" | "COLUMN" => return worksheet_functions::row_column_call(name, args, env),

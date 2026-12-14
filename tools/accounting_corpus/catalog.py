@@ -18,11 +18,6 @@ _CATALOG = _ROOT / "catalog" / "formulas.json"
 # dual-implemented in catalog/formulas.json. Prefer documented alternatives.
 UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
     {
-        "name": "TEXT",
-        "want": "Format currency/date labels in reports",
-        "workaround": "Store display labels as authored text; keep numbers numeric",
-    },
-    {
         "name": "INDIRECT",
         "want": "Dynamic sheet/range references in consolidations",
         "workaround": "Use fixed sheet-qualified ranges per entity",

@@ -36,3 +36,4 @@ _archive-*/
 
 # Optional TypeScript client build products (source/checks remain tracked).
 /typescript/dist/
+typescript/node_modules/

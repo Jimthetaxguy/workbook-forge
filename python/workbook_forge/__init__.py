@@ -3061,6 +3061,8 @@ def _eval(
             return _sumproduct_call(node.children, cells, sheet_name, budget)
         if name in _TEXT_FUNCTION_ARITY:
             return _text_call(name, node.children, cells, sheet_name, budget)
+        if name in _TEXT_FORMAT_ARITY:
+            return _text_format_call(name, node.children, cells, sheet_name, budget)
         if name == "CHOOSE":
             return _choose_call(node.children, cells, sheet_name, budget)
         if name in {"ROWS", "COLUMNS"}:
@@ -4393,6 +4395,9 @@ _SCALAR_MATH_ARITY = {
     "MROUND": (2, 2),
     "CEILING.MATH": (1, 3),
     "FLOOR.MATH": (1, 3),
+    "CEILING.PRECISE": (1, 2),
+    "FLOOR.PRECISE": (1, 2),
+    "ISO.CEILING": (1, 2),
 }
 
 
@@ -4833,14 +4838,16 @@ def _rounded_multiple(name: str, numbers: list[float]) -> float | ErrorValue:
             return ErrorValue("#NUM!", f"{name} of a positive number needs positive significance")
         count = _multiple_count(number, significance, name == "CEILING")
         return _multiple_product(count, significance)
-    if name in {"CEILING.MATH", "FLOOR.MATH"}:
+    if name in {"CEILING.MATH", "FLOOR.MATH", "CEILING.PRECISE", "FLOOR.PRECISE", "ISO.CEILING"}:
         significance = abs(numbers[1]) if len(numbers) > 1 else 1.0
-        mode = numbers[2] if len(numbers) > 2 else 0.0
+        mode = numbers[2] if name in {"CEILING.MATH", "FLOOR.MATH"} and len(numbers) > 2 else 0.0
         if significance == 0:
             return 0.0
-        # A nonzero mode reverses the direction for negative numbers only.
+        # PRECISE / ISO.CEILING always use abs(significance) and no mode.
+        # A nonzero MATH mode reverses the direction for negative numbers only.
         reverse = number < 0 and mode != 0
-        upward = (name == "CEILING.MATH") != reverse
+        ceiling = name in {"CEILING.MATH", "CEILING.PRECISE", "ISO.CEILING"}
+        upward = ceiling != reverse
         return _multiple_product(_multiple_count(number, significance, upward), significance)
     # MROUND rounds the computed binary64 quotient half away from zero.
     multiple = numbers[1]
@@ -4902,7 +4909,16 @@ def _scalar_math_call(
         return name == "TRUE"
     if name == "SIGN":
         return 1.0 if numbers[0] > 0 else (-1.0 if numbers[0] < 0 else 0.0)
-    if name in {"CEILING", "FLOOR", "CEILING.MATH", "FLOOR.MATH", "MROUND"}:
+    if name in {
+        "CEILING",
+        "FLOOR",
+        "CEILING.MATH",
+        "FLOOR.MATH",
+        "CEILING.PRECISE",
+        "FLOOR.PRECISE",
+        "ISO.CEILING",
+        "MROUND",
+    }:
         return _rounded_multiple(name, numbers)
     try:
         if name == "SQRT":
@@ -5002,6 +5018,7 @@ from .worksheet_functions import (  # noqa: E402
     _AGGREGATE_FUNCTIONS,
     _CASH_FLOW_ARITY,
     _SIMPLE_FINANCIAL_ARITY,
+    _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
     _address_call,
     _aggregate_call,
@@ -5019,6 +5036,7 @@ from .worksheet_functions import (  # noqa: E402
     _simple_financial_call,
     _sumproduct_call,
     _text_call,
+    _text_format_call,
     _type_info_call,
 )
 # Minimum and maximum argument counts for functions that share the

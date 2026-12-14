@@ -42,6 +42,9 @@ from . import (
     _number_arguments,
     _range_value,
     _returns_reference,
+    _decimal_digits,
+    _excel_serial_ymd,
+    _round_to_precision,
     _scalar_argument,
     _scalar_arguments,
     _text,
@@ -82,6 +85,14 @@ _TEXT_FUNCTION_ARITY = {
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+_TEXT_FORMAT_ARITY = {
+    "FIXED": (1, 3),
+    "DOLLAR": (1, 2),
+    "NUMBERVALUE": (1, 3),
+    "TEXT": (2, 2),
+}
+_DATE_FORMAT_TOKEN = re.compile(r"(?i)(yyyy|yyy|yy|y|mm|m|dd|d)")
+_NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _UNICODE_CODE_POINT_MAX = 0x10FFFF
 _UNICODE_SURROGATE_START = 0xD800
 _UNICODE_SURROGATE_END = 0xDFFF
@@ -162,6 +173,319 @@ def _replace_text(old: str, start: float, count: float, new: str) -> str | Error
     begin = length if start - 1 >= length else int(start - 1)
     end = length if count >= length - begin else begin + int(count)
     return _bounded_text(old[:begin] + new + old[end:], "REPLACE")
+
+
+
+
+def _commas_integer(digits: str) -> str:
+    """Insert US thousands separators into an unsigned integer digit string."""
+    if len(digits) <= 3:
+        return digits
+    parts: list[str] = []
+    while digits:
+        parts.append(digits[-3:])
+        digits = digits[:-3]
+    return ",".join(reversed(parts))
+
+
+def _format_fixed_text(number: float, decimals: int, no_commas: bool) -> str | ErrorValue:
+    """FIXED/DOLLAR shared decimal text after ROUND half-away semantics."""
+    rounded = _round_to_precision(number, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    sign = "-" if rounded < 0 else ""
+    magnitude = abs(float(rounded))
+    if decimals >= 0:
+        body = f"{magnitude:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+        if not no_commas:
+            integer = _commas_integer(integer)
+        formatted = integer if decimals == 0 else f"{integer}.{fraction}"
+        return sign + formatted
+    # Negative decimals: no fractional part; ROUND already moved the place.
+    integer = str(int(abs(rounded))) if rounded != 0 else "0"
+    if not no_commas:
+        integer = _commas_integer(integer)
+    return sign + integer
+
+
+def _format_dollar_text(number: float, decimals: int) -> str | ErrorValue:
+    """DOLLAR: currency text with parentheses for negatives (US $ profile)."""
+    rounded = _round_to_precision(number, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    body = _format_fixed_text(abs(float(rounded)), decimals, False)
+    if isinstance(body, ErrorValue):
+        return body
+    if float(rounded) < 0:
+        return f"(${body})"
+    return f"${body}"
+
+
+def _numbervalue_parse(text: str, decimal_sep: str, group_sep: str) -> float | ErrorValue:
+    """NUMBERVALUE: locale-independent parse from Microsoft's documented rules."""
+    if decimal_sep == group_sep:
+        return ErrorValue("#VALUE!", "NUMBERVALUE separators must differ")
+    # Spaces are ignored everywhere.
+    cleaned = "".join(character for character in text if character not in " \t\r\n")
+    if cleaned == "":
+        return 0.0
+    percent = 0
+    while cleaned.endswith("%"):
+        percent += 1
+        cleaned = cleaned[:-1]
+    if cleaned == "":
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    sign = 1.0
+    if cleaned[0] in "+-":
+        sign = -1.0 if cleaned[0] == "-" else 1.0
+        cleaned = cleaned[1:]
+    if cleaned == "":
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    if cleaned.count(decimal_sep) > 1:
+        return ErrorValue("#VALUE!", "NUMBERVALUE has more than one decimal separator")
+    if decimal_sep in cleaned:
+        integer, _, fraction = cleaned.partition(decimal_sep)
+        if group_sep in fraction:
+            return ErrorValue("#VALUE!", "NUMBERVALUE group separator after the decimal")
+        integer = integer.replace(group_sep, "")
+        if not integer and not fraction:
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        if integer and not integer.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        if fraction and not fraction.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+        raw = f"{integer or '0'}.{fraction}"
+    else:
+        raw = cleaned.replace(group_sep, "")
+        if not raw or not raw.isdigit():
+            return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    try:
+        value = sign * float(raw)
+    except ValueError:
+        return ErrorValue("#VALUE!", "NUMBERVALUE text is not a number")
+    if not math.isfinite(value):
+        return ErrorValue("#NUM!", "NUMBERVALUE result is outside the numeric range")
+    for _ in range(percent):
+        value /= 100.0
+        if not math.isfinite(value):
+            return ErrorValue("#NUM!", "NUMBERVALUE result is outside the numeric range")
+    return value if value != 0 else 0.0
+
+
+def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
+    """Bounded TEXT number formats used in ledgers: 0/#, commas, $, %."""
+    if _NUMBER_FORMAT_FORBIDDEN.search(format_text) or ";" in format_text:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    # Percent scales before rounding.
+    percent = format_text.endswith("%")
+    core = format_text[:-1] if percent else format_text
+    # Strip a leading/trailing $ for the numeric core; keep as prefix/suffix.
+    prefix = ""
+    suffix = ""
+    if core.startswith("$"):
+        prefix = "$"
+        core = core[1:]
+    if core.endswith("$"):
+        suffix = "$"
+        core = core[:-1]
+    if not core:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    # Trailing scaling commas after the integer placeholders.
+    scale = 0
+    while core.endswith(","):
+        scale += 1
+        core = core[:-1]
+    if "." in core:
+        integer_pat, _, fraction_pat = core.partition(".")
+    else:
+        integer_pat, fraction_pat = core, None
+    if any(character not in "0#," for character in integer_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    if fraction_pat is not None and any(character not in "0#" for character in fraction_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    use_commas = "," in integer_pat
+    integer_pat = integer_pat.replace(",", "")
+    if not integer_pat or any(character not in "0#" for character in integer_pat):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    decimals = len(fraction_pat) if fraction_pat is not None else 0
+    value = number * (100.0 if percent else 1.0)
+    for _ in range(scale):
+        value /= 1000.0
+    rounded = _round_to_precision(value, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    sign = "-" if rounded < 0 else ""
+    magnitude = abs(float(rounded))
+    if decimals > 0:
+        body = f"{magnitude:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+    else:
+        integer = str(int(magnitude)) if magnitude != 0 else "0"
+        fraction = ""
+    # Leading zeros / minimum width from 0 placeholders in the integer pattern.
+    min_digits = integer_pat.count("0")
+    if len(integer) < min_digits:
+        integer = integer.zfill(min_digits)
+    # A pattern of only # with a zero value yields empty integer digits.
+    if integer_pat.replace("#", "") == "" and integer == "0" and "0" not in integer_pat:
+        integer = ""
+    if use_commas and integer:
+        integer = _commas_integer(integer)
+    if fraction_pat is not None:
+        # Pad/truncate fraction to pattern length already done by f-format.
+        while len(fraction) < decimals:
+            fraction += "0"
+        # Trailing # would strip zeros; this subset treats fraction placeholders
+        # as 0-digits only when the pattern uses 0, else keep rounded digits.
+        if fraction_pat and set(fraction_pat) == {"#"}:
+            fraction = fraction.rstrip("0")
+            formatted = f"{integer}.{fraction}" if fraction else integer
+        else:
+            formatted = f"{integer}.{fraction}" if decimals else integer
+    else:
+        formatted = integer
+    if percent:
+        formatted += "%"
+    return sign + prefix + formatted + suffix
+
+
+def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
+    """Bounded TEXT date formats: Y/M/D runs with literal separators."""
+    if _NUMBER_FORMAT_FORBIDDEN.search(format_text):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    try:
+        year, month, day = _excel_serial_ymd(serial)
+    except OverflowError:
+        return ErrorValue("#NUM!", "TEXT date serial is outside the supported range")
+    output: list[str] = []
+    index = 0
+    upper = format_text  # case-insensitive tokens; literals keep their case
+    while index < len(upper):
+        match = _DATE_FORMAT_TOKEN.match(upper, index)
+        if match is None:
+            character = format_text[index]
+            if character.isalpha():
+                return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"y", "yy", "yyy", "yyyy"}:
+            text_year = f"{year:04d}"
+            output.append(text_year if token in {"yyyy", "yyy"} else text_year[-2:])
+        elif token in {"m", "mm"}:
+            output.append(f"{month:02d}" if token == "mm" else str(month))
+        else:
+            output.append(f"{day:02d}" if token == "dd" else str(day))
+    return "".join(output)
+
+
+def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
+    """TEXT(value, format_text) under the ledger format subset."""
+    if isinstance(value, bool):
+        number = 1.0 if value else 0.0
+    elif value is None:
+        number = 0.0
+    elif isinstance(value, (int, float)):
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+    elif isinstance(value, str):
+        parsed = _value_of(value)
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        number = float(parsed)  # type: ignore[arg-type]
+    else:
+        return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
+    # Date formats: only Y/M/D tokens and non-letter literals.
+    stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
+    if stripped != format_text and all(not character.isalpha() for character in stripped):
+        return _text_date_format(float(number), format_text)
+    return _text_number_format(float(number), format_text)
+
+
+def _text_format_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FIXED, DOLLAR, NUMBERVALUE and TEXT."""
+    low, high = _TEXT_FORMAT_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+    if name == "TEXT":
+        values = _scalar_arguments(children, cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        format_text = _text(values[1])
+        if isinstance(format_text, ErrorValue):
+            return format_text
+        result = _text_format_value(values[0], format_text)
+        if isinstance(result, ErrorValue):
+            return result
+        return _bounded_text(result, "TEXT")
+    if name == "NUMBERVALUE":
+        if any(child.kind == "missing" for child in children):
+            return ErrorValue("#VALUE!", "NUMBERVALUE argument was omitted")
+        values = _scalar_arguments(children, cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        # Omitted separators: US/en Workbook Forge profile (dot decimal, comma group).
+        decimal_sep = "."
+        group_sep = ","
+        if len(values) >= 2:
+            sep = _text(values[1])
+            if isinstance(sep, ErrorValue):
+                return sep
+            decimal_sep = sep[:1] if sep else ""
+            if decimal_sep == "":
+                return ErrorValue("#VALUE!", "NUMBERVALUE decimal separator is empty")
+        if len(values) >= 3:
+            sep = _text(values[2])
+            if isinstance(sep, ErrorValue):
+                return sep
+            group_sep = sep[:1] if sep else ""
+            if group_sep == "":
+                return ErrorValue("#VALUE!", "NUMBERVALUE group separator is empty")
+        return _numbervalue_parse(text, decimal_sep, group_sep)
+    # FIXED / DOLLAR
+    if any(child.kind == "missing" for child in children):
+        return ErrorValue("#VALUE!", f"{name} argument was omitted")
+    first = _scalar_argument(children[0], cells, sheet_name, budget)
+    if isinstance(first, ErrorValue):
+        return first
+    number = _binary64(first)
+    if isinstance(number, ErrorValue):
+        return number
+    decimals = 2
+    if len(children) >= 2:
+        digits = _decimal_digits(_scalar_argument(children[1], cells, sheet_name, budget))
+        if isinstance(digits, ErrorValue):
+            return digits
+        decimals = digits
+    if name == "DOLLAR":
+        result = _format_dollar_text(number, decimals)
+        if isinstance(result, ErrorValue):
+            return result
+        return _bounded_text(result, "DOLLAR")
+    no_commas = False
+    if len(children) >= 3:
+        flag = _truth(_scalar_argument(children[2], cells, sheet_name, budget))
+        if isinstance(flag, ErrorValue):
+            return flag
+        no_commas = bool(flag)
+    result = _format_fixed_text(number, decimals, no_commas)
+    if isinstance(result, ErrorValue):
+        return result
+    return _bounded_text(result, "FIXED")
 
 
 def _text_call(
