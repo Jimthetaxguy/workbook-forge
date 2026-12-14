@@ -79,11 +79,17 @@ fn kinds(events: &[Json]) -> Vec<String> {
 }
 
 fn value(workbook: &ImportedWorkbook, address: &str) -> f64 {
+    let key = format!("Sheet1!{address}");
     let values = workbook.calculate(1).values;
-    serde_json::to_value(&values[&format!("Sheet1!{address}")])
-        .unwrap()
-        .as_f64()
-        .unwrap()
+    if let Some(value) = values.get(&key) {
+        return serde_json::to_value(value).unwrap().as_f64().unwrap();
+    }
+    // Unbound calc reports formula nodes only; literals stay on the model.
+    match &workbook.snapshot().sheets[0].cells[address].value {
+        workbook_forge::CellValue::Number(n) => *n,
+        workbook_forge::CellValue::Blank => 0.0,
+        other => panic!("expected numeric literal at {address}, got {other:?}"),
+    }
 }
 
 fn assert_json(actual: &Json, expected: &Json) {
