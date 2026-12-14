@@ -466,9 +466,12 @@ EXPAND `pad_with` that evaluates to an Excel error (including `1/0`,
 rows/columns argument errors still fail the whole call. CHOOSECOLS/CHOOSEROWS
 accept scalar whole-number indices only in this slice; array-constant index
 packs are `#VALUE!`. SORTBY reuses SORT's numeric-or-text key rule and accepts
-repeated `by_array` / optional `sort_order` pairs. TRIMRANGE trims only true
-blank outer edges (empty text is kept); an all-blank result is `#CALC!`
-(Workbook Forge profile). Trim-ref syntax (`.:.`) is not parsed.
+repeated `by_array` / optional `sort_order` pairs. A scalar after `by_array`
+that coerces to `1` or `-1` (including bool and numeric text) is `sort_order`;
+other whole numbers are `#VALUE!`; a non-numeric scalar is the next `by_array`.
+TRIMRANGE trims only true blank outer edges (empty text is kept); an all-blank
+result is `#CALC!` (Workbook Forge profile). Trim-ref syntax (`.:.`) is not
+parsed.
 `ARRAYTOTEXT` remains catalog-only: concise-format General rendering is
 locale/display dependent and is not claimed here. Expected values come from
 Microsoft examples or independent SEQUENCE/array-constant arithmetic.

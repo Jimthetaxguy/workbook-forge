@@ -27,8 +27,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE`. Shared two's-complement parse/
   format helpers in each engine; wrap/sortby/trim extend the existing array-
   shaping path. Coverage 267→283 implemented; catalog-only 254→238; fixtures
-  3456→3510; sources 297→313; semantic specs 267→283. `BASE`/`DECIMAL` were
+  3456→3513; sources 297→313; semantic specs 267→283. `BASE`/`DECIMAL` were
   already on main and are unchanged.
+- **Review follow-up:** SORTBY `sort_order` now coerces bool/`"-1"`/`"1"` in
+  both engines; a non-numeric scalar after `by_array` is the next key, not a
+  failed coerce. Three shared fixtures added (independent arithmetic).
 - **Deferred:** `ARRAYTOTEXT` (concise General-format rendering is locale/
   display dependent); Engineering BESSEL/complex/CONVERT; odd first/last
   (`ODDF*`/`ODDL*`); Statistical distributions; LAMBDA/Cube/Web; trim-ref

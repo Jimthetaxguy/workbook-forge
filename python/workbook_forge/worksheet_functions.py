@@ -4109,11 +4109,13 @@ def _array_shaping_call(
                 order_probe = _eval_value(children[index], cells, sheet_name, budget)
                 if isinstance(order_probe, ErrorValue):
                     return order_probe
+                # Ambiguous slot: sort_order (1/-1, incl. bool/text numbers) or
+                # the next by_array. Non-numeric scalars stay for by_array.
                 if not isinstance(order_probe, (_Range, ArrayValue)):
                     order_number = _binary64(order_probe)
                     if isinstance(order_number, ErrorValue):
-                        return order_number
-                    if math.isfinite(order_number) and order_number in (1.0, -1.0):
+                        pass
+                    elif math.isfinite(order_number) and order_number in (1.0, -1.0):
                         sort_order = int(order_number)
                         index += 1
                     elif math.isfinite(order_number) and order_number == math.floor(order_number):

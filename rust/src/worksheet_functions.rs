@@ -4630,17 +4630,19 @@ pub(super) fn array_shaping_call(
                     match eval(&args[index], env)? {
                         CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
                             propagate_value_error(&value)?;
-                            if !matches!(value, Value::Blank)
-                                && !matches!(&value, Value::Text(_))
-                                && !matches!(value, Value::Bool(_))
-                            {
-                                let number = to_number(&value)?;
-                                if number.is_finite() && (number == 1.0 || number == -1.0) {
-                                    sort_order = number as i64;
-                                    index += 1;
-                                } else if number.is_finite() && number.fract() == 0.0 {
-                                    return Err(FormulaError::Value);
+                            // Ambiguous slot: sort_order (1/-1, incl. bool/text
+                            // numbers) or the next by_array. Non-numeric scalars
+                            // stay for by_array (twin of the Python path).
+                            match to_number(&value) {
+                                Ok(number) => {
+                                    if number.is_finite() && (number == 1.0 || number == -1.0) {
+                                        sort_order = number as i64;
+                                        index += 1;
+                                    } else if number.is_finite() && number.fract() == 0.0 {
+                                        return Err(FormulaError::Value);
+                                    }
                                 }
+                                Err(_) => {}
                             }
                         }
                         CalcValue::Range(_) | CalcValue::Array(_) => {}

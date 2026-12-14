@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "542ed34f45704ff011cb3a26458c2824607285032a1318f86ff4b16cd1b88830",
+  "formula_fixture_sha256": "e0b0aa29435222664fadd5c48838362b86b6a935eeb33193d2dd49f388f16a2b",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -16510,6 +16510,9 @@
       "shared_case_ids": [
         "sortby-ascending-by-companion",
         "sortby-descending",
+        "sortby-nonnumeric-scalar-is-next-key",
+        "sortby-order-text-minus-one",
+        "sortby-order-true-is-ascending",
         "sortby-rejects-bad-order",
         "sortby-rejects-length-mismatch",
         "sortby-two-keys"
