@@ -214,6 +214,22 @@ def test_approximate_match_order_agrees_with_microsoft_examples(engine):
         "F3": {"formula": "=MATCH(39,B2:B5,1)"},
         "F4": {"formula": "=MATCH(35,D2:D5,1)"},
         "F5": {"formula": "=VLOOKUP(35,D2:E5,2,TRUE)"},
+        "F6": {"formula": "=VLOOKUP(40,D2:E5,2,TRUE)"},
+        "F7": {"formula": "=MATCH(40,D2:D5,1)"},
+        "G2": {"value": 10},
+        "G3": {"value": 20},
+        "G4": {"value": 20},
+        "G5": {"value": 30},
+        "H2": {"value": 1},
+        "H3": {"value": 2},
+        "H4": {"value": 3},
+        "H5": {"value": 4},
+        "F8": {"formula": "=VLOOKUP(20,G2:H5,2,TRUE)"},
+        "I2": {"value": 10},
+        "I3": {"value": True},
+        "I4": {"value": 20},
+        "I5": {"value": 15},
+        "F10": {"formula": "=MATCH(18,I2:I5,1)"},
     }
     outputs = {
         "asc_minus": "F1",
@@ -221,6 +237,10 @@ def test_approximate_match_order_agrees_with_microsoft_examples(engine):
         "asc_type1": "F3",
         "unsorted_type1": "F4",
         "unsorted_vlookup": "F5",
+        "unsorted_vlookup_exact": "F6",
+        "unsorted_match_exact": "F7",
+        "dup_vlookup": "F8",
+        "mixed_bool_match": "F10",
     }
     report = _calculate(_session(engine, _model(cells, outputs)))
     assert report["diagnostics"] == []
@@ -229,6 +249,10 @@ def test_approximate_match_order_agrees_with_microsoft_examples(engine):
     assert report["outputs"]["asc_type1"] == 2
     assert report["outputs"]["unsorted_type1"] == 1
     assert report["outputs"]["unsorted_vlookup"] == 1
+    assert report["outputs"]["unsorted_vlookup_exact"] == 4
+    assert report["outputs"]["unsorted_match_exact"] == 4
+    assert report["outputs"]["dup_vlookup"] == 3
+    assert report["outputs"]["mixed_bool_match"] == 1
 
 
 def test_typed_literal_criteria_ranges_are_value_error(engine):

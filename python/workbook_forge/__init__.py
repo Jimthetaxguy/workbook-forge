@@ -3902,6 +3902,27 @@ def _is_lookup_match(candidate: object, lookup_value: object) -> bool:
     return candidate == lookup_value
 
 
+def _approximate_lookup_cmp(candidate: object, lookup_value: object) -> int | None:
+    """Same-type order for approximate MATCH/VLOOKUP, or None to skip.
+
+    Microsoft requires an ordered lookup column; mixed types are a profile
+    (skip), not a cross-type Excel claim. Python's ``True == 1`` / ``True <= n``
+    must not leak into that scan — same rule as :func:`_is_lookup_match`.
+    """
+    candidate = _dereference(candidate)
+    lookup_value = _dereference(lookup_value)
+    if isinstance(candidate, bool) != isinstance(lookup_value, bool):
+        return None
+    try:
+        if candidate < lookup_value:
+            return -1
+        if candidate > lookup_value:
+            return 1
+        return 0
+    except TypeError:
+        return None
+
+
 def _wildcard_search(
     pattern: _WildcardPattern,
     text: str,
@@ -5901,14 +5922,14 @@ def _function(
             for index, value in enumerate(vector, 1):
                 if isinstance(value, ErrorValue):
                     continue
-                try:
-                    valid = value <= lookup if match_type == 1 else value >= lookup
-                except TypeError:
-                    # Same-type approximate profile as HLOOKUP: skip other types
-                    # rather than invent a cross-type order. Microsoft does not
-                    # specify mixed-type approximate MATCH; Excel unchecked.
+                # Same-type approximate profile as HLOOKUP / Rust compare: skip
+                # other types rather than invent a cross-type order. Microsoft
+                # does not specify mixed-type approximate MATCH; Excel unchecked.
+                order = _approximate_lookup_cmp(value, lookup)
+                if order is None:
                     continue
-                if valid:
+                qualifies = order <= 0 if match_type == 1 else order >= 0
+                if qualifies:
                     candidate = index
                 else:
                     break
@@ -5972,33 +5993,32 @@ def _function(
                     return indexed
                 return table.values[(indexed - 1) * table.columns + column - 1]
         candidate: int | None = None
-        pattern_cache = [_UNSET_WILDCARD]
-        for index, value in enumerate(first_column):
-            if isinstance(value, ErrorValue):
-                if exact:
+        if exact:
+            pattern_cache = [_UNSET_WILDCARD]
+            for index, value in enumerate(first_column):
+                if isinstance(value, ErrorValue):
                     return value
-                continue
-            matched = (
-                _wildcard_lookup_match(value, lookup, budget, pattern_cache)
-                if exact
-                else _is_lookup_match(value, lookup)
-            )
-            if isinstance(matched, ErrorValue):
-                return matched
-            if matched:
-                candidate = index
-                break
-            if not exact:
-                try:
-                    if value < lookup:
-                        candidate = index
-                    elif value > lookup:
-                        break
-                except TypeError:
-                    # Same-type approximate profile as HLOOKUP: skip other types
-                    # rather than invent a cross-type order. Microsoft does not
-                    # specify mixed-type approximate VLOOKUP; Excel unchecked.
+                matched = _wildcard_lookup_match(value, lookup, budget, pattern_cache)
+                if isinstance(matched, ErrorValue):
+                    return matched
+                if matched:
+                    candidate = index
+                    break
+        else:
+            # Same ascending scan as MATCH type 1 / Rust approximate_match_index:
+            # last value ≤ lookup; stop at the first same-type value that is
+            # greater. Exact hits must not end the scan early (duplicates and
+            # unsorted tails would otherwise disagree with MATCH and Rust).
+            for index, value in enumerate(first_column):
+                if isinstance(value, ErrorValue):
                     continue
+                order = _approximate_lookup_cmp(value, lookup)
+                if order is None:
+                    continue
+                if order <= 0:
+                    candidate = index
+                else:
+                    break
         if candidate is None:
             return ErrorValue("#N/A", "VLOOKUP value not found")
         return table.values[candidate * table.columns + column - 1]

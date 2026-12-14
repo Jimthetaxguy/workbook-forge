@@ -35,6 +35,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `approximate_match_stops_on_unsorted_or_wrong_order`,
   `test_type_info_sparse_coverage.py`. Expected values from Microsoft MATCH /
   range / type-info pages and independent order arithmetic.
+- **Review follow-up:** Python VLOOKUP TRUE now shares MATCH's last-≤ scan
+  (no early break on an exact hit) and both approximate paths skip
+  bool-among-numbers via `_approximate_lookup_cmp`, closing residual
+  Py/Rust splits on unsorted exact hits, duplicate keys, and `TRUE` in a
+  numeric column.
 - **Left:** P0-6 financial precedence (coupon/price helpers elsewhere);
   HLOOKUP still refuses typed scalar / one-cell INDEX tables. No catalog /
   worksheet_functions / shared fixture / version bump.

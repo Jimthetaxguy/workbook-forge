@@ -9102,6 +9102,11 @@ mod tests {
             evaluate("=VLOOKUP(35,A1:B4,2,TRUE)", &table, "Sheet1"),
             Ok(Value::Number(1.0))
         );
+        // Exact hit continues: later values still ≤ lookup update the candidate.
+        assert_eq!(
+            evaluate("=VLOOKUP(40,A1:B4,2,TRUE)", &table, "Sheet1"),
+            Ok(Value::Number(4.0))
+        );
     }
 
     #[test]

@@ -48,3 +48,28 @@ def test_vlookup_approximate_stops_at_first_out_of_order():
         "B4": 4,
     }
     assert evaluate("=VLOOKUP(35,A1:B4,2,TRUE)", cells) == 1
+    # Exact hit must keep scanning like MATCH type 1 (largest ≤ lookup): after
+    # 40, later values 30 and 20 still qualify until a greater value appears.
+    assert evaluate("=VLOOKUP(40,A1:B4,2,TRUE)", cells) == 4
+    assert evaluate("=MATCH(40,A1:A4,1)", cells) == 4
+
+
+def test_vlookup_approximate_duplicates_take_last_le():
+    cells = {
+        "A1": 10,
+        "B1": 1,
+        "A2": 20,
+        "B2": 2,
+        "A3": 20,
+        "B3": 3,
+        "A4": 30,
+        "B4": 4,
+    }
+    assert evaluate("=VLOOKUP(20,A1:B4,2,TRUE)", cells) == 3
+    assert evaluate("=MATCH(20,A1:A4,1)", cells) == 3
+
+
+def test_approximate_match_skips_bool_among_numbers():
+    # Same-type profile: TRUE must not compare as 1 against a numeric lookup.
+    cells = {"B2": 10, "B3": True, "B4": 20, "B5": 15}
+    assert evaluate("=MATCH(18,B2:B5,1)", cells) == 1
