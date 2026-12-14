@@ -9,8 +9,8 @@ from .scale import detail_rows
 
 
 def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
-    # Entities: name, revenue, cogs, interco_sales, elim, consol_rev ≈ 6 cells.
-    entities = detail_rows(target_cells, 10, overhead=40)
+    # Entities: A–H per row (8 cells) plus a small totals block.
+    entities = detail_rows(target_cells, 8, overhead=24)
     entities = max(2, entities)
     rng = random.Random(seed)
     bundle = FixtureBundle(

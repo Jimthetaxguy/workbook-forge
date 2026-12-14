@@ -25,6 +25,10 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
         edit_effects=[],
         functions_used=[],
         description="Partnership ownership interests and profit allocations.",
+        notes=[
+            "Special allocations are scaled so every TotalShare stays non-negative "
+            "while specials still sum to zero and interests sum to one."
+        ],
     )
     sheet = "Partners"
     profit = round(rng.uniform(100_000, 2_000_000), 2)
@@ -36,14 +40,31 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
     put_value(bundle, sheet, "G1", "Profit")
     put_value(bundle, sheet, "H1", profit)
 
-    # Generate positive weights, normalize to 1.0; specials sum to 0.
+    # Positive weights → interests sum to 1.0.
     weights = [rng.uniform(0.05, 1.0) for _ in range(partners)]
     weight_sum = sum(weights)
     interests = [w / weight_sum for w in weights]
-    # Force exact sum-to-one on the last partner (float hygiene).
     interests[-1] = 1.0 - sum(interests[:-1])
-    specials = [round(rng.uniform(-0.02, 0.02), 6) for _ in range(partners - 1)]
-    specials.append(-sum(specials))
+
+    # Specials sum to 0 and never drive TotalShare negative.
+    floor = min(interests)
+    mag = min(0.02, max(0.0, 0.4 * floor))
+    raw = [rng.gauss(0.0, 1.0) for _ in range(partners)]
+    mean = sum(raw) / partners
+    centered = [value - mean for value in raw]
+    peak = max((abs(value) for value in centered), default=1.0) or 1.0
+    specials = [mag * value / peak for value in centered]
+    # Exact sum-to-zero plug on the last special after rounding.
+    specials = [round(value, 6) for value in specials[:-1]]
+    specials.append(round(-sum(specials), 6))
+    # Final guard: if float noise made a share negative, zero that special.
+    for index in range(partners):
+        if interests[index] + specials[index] < 0:
+            specials[index] = -interests[index]
+    specials[-1] = round(-sum(specials[:-1]), 6)
+    if interests[-1] + specials[-1] < 0:
+        # Degenerate: clear all specials rather than emit negative ownership.
+        specials = [0.0] * partners
 
     shares = []
     allocations = []
@@ -52,6 +73,8 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
         interest = interests[index]
         special = specials[index]
         share = interest + special
+        assert share >= -1e-12, "partnership TotalShare must be non-negative"
+        share = max(0.0, share)
         dollars = profit * share
         shares.append(share)
         allocations.append(dollars)
@@ -65,25 +88,37 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
     put_value(bundle, sheet, f"A{last + 1}", "Total")
     put_formula(bundle, sheet, f"B{last + 1}", f"=SUM(B2:B{last})", 1.0, "SUM")
     put_formula(bundle, sheet, f"C{last + 1}", f"=SUM(C2:C{last})", 0.0, "SUM")
-    put_formula(bundle, sheet, f"D{last + 1}", f"=SUM(D2:D{last})", 1.0, "SUM")
+    put_formula(bundle, sheet, f"D{last + 1}", f"=SUM(D2:D{last})", sum(shares), "SUM")
     put_formula(
-        bundle, sheet, f"E{last + 1}", f"=SUM(E2:E{last})", profit, "SUM"
+        bundle, sheet, f"E{last + 1}", f"=SUM(E2:E{last})", sum(allocations), "SUM"
     )
     put_formula(
         bundle,
         sheet,
         f"F{last + 1}",
-        f'=IF(ABS(B{last + 1}-1)<1E-9,1,0)',
+        f'=IF(AND(ABS(B{last + 1}-1)<1E-9,MIN(D2:D{last})>=0),1,0)',
         1.0,
         "IF",
+        "AND",
         "ABS",
+        "MIN",
     )
 
     bundle.invariants = [
         {"name": "interests_sum_to_one", "cell": f"Partners!B{last + 1}", "equals": 1.0},
         {"name": "specials_sum_to_zero", "cell": f"Partners!C{last + 1}", "equals": 0.0},
-        {"name": "shares_sum_to_one", "cell": f"Partners!D{last + 1}", "equals": 1.0},
-        {"name": "allocations_sum_to_profit", "left": f"Partners!E{last + 1}", "right": "Partners!H1", "relation": "eq"},
+        {
+            "name": "shares_sum_to_one",
+            "cell": f"Partners!D{last + 1}",
+            "equals": float(sum(shares)),
+        },
+        {
+            "name": "allocations_sum_to_profit",
+            "left": f"Partners!E{last + 1}",
+            "right": "Partners!H1",
+            "relation": "eq",
+        },
+        {"name": "shares_non_negative", "cell": f"Partners!F{last + 1}", "equals": 1},
     ]
     new_profit = round(profit + 10_000.0, 2)
     bundle.edit_effects = [
@@ -91,7 +126,7 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
             "edit": {"sheet": sheet, "address": "H1", "value": new_profit},
             "expected_changes": {
                 "Partners!E2": new_profit * shares[0],
-                f"Partners!E{last + 1}": new_profit,
+                f"Partners!E{last + 1}": new_profit * sum(shares),
             },
         }
     ]

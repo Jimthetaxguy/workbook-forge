@@ -62,27 +62,40 @@ Each fixture writes:
 
 ## Coverage findings
 
-Measured on 2026-12-14 against `origin/main` with the corpus generator in this
+Measured on 2026-12-14 (America/New_York) with the corpus generator in this
 change. Small (`1k`) presets were generated, loaded, calculated, checked against
-sidecar expected values and invariants, and edit effects were applied.
+sidecar expected values and invariants, and edit effects were applied on both
+engines after building `workbook_forge._native` (rustc/cargo 1.100.1).
 
 | Scenario | Backend | % formulas evaluated | Calc accuracy vs expected | Invariants | Edit effects | Notes |
 | --- | --- | ---: | ---: | --- | --- | --- |
 | trial_balance | python | 100% | 100% | pass | pass | `SUM`, `IF`, `ABS` |
+| trial_balance | rust | 100% | 100% | pass | pass | same |
 | general_ledger | python | 100% | 100% | pass | pass | `SUMIF` account rolls |
+| general_ledger | rust | 100% | 100% | pass | pass | same |
 | book_to_tax | python | 100% | 100% | pass | pass | `SUMIF` / `COUNTIF` |
+| book_to_tax | rust | 100% | 100% | pass | pass | same |
 | fixed_assets | python | 100% | 100% | pass | pass | `SLN`, `DDB` |
-| partnership | python | 100% | 100% | pass | pass | shares sum to 1 |
+| fixed_assets | rust | 100% | 100% | pass | pass | same |
+| partnership | python | 100% | 100% | pass | pass | shares ≥ 0 and sum to 1 |
+| partnership | rust | 100% | 100% | pass | pass | same |
 | state_apportionment | python | 100% | 100% | pass | pass | `AVERAGE` factors |
+| state_apportionment | rust | 100% | 100% | pass | pass | same |
 | deferred_tax | python | 100% | 100% | pass | pass | rollforward identity |
+| deferred_tax | rust | 100% | 100% | pass | pass | same |
 | consolidation | python | 100% | 100% | pass | pass | elim bridge |
-| forecast | python | 100% | 100% | pass | pass | `POWER`, `STDEV.P` |
-| cash_flow | python | 100% | 100% | pass | pass | `NPV` of net CF |
-| *(all above)* | rust | n/a | n/a | n/a | n/a | `workbook_forge._native` unavailable in this environment (Cargo edition2024 / bridge not built). Re-run tests when the native wheel is installed; the suite loads Rust when importable. |
+| consolidation | rust | 100% | 100% | pass | pass | same |
+| forecast | python | 100% | 100% | pass | pass | `POWER`, `STDEV.P`; ≤600 periods/stream |
+| forecast | rust | 100% | 100% | pass | pass | same |
+| cash_flow | python | 100% | 100% | pass | pass | iterative `NPV`; ≤600 periods/stream |
+| cash_flow | rust | 100% | 100% | pass | pass | same |
 
-No formula failures were observed on the Python engine for the `1k` corpus. Larger
-presets use the same formulas and scaling; they are not part of the default pytest
-wall-clock budget beyond a document-only `100k` cell-cap check.
+No formula failures were observed on either engine for the `1k` corpus. Large
+presets (`10k`/`50k`/`100k`) stay within the 100 000-cell cap: `forecast` and
+`cash_flow` add parallel streams (≤600 periods each) with float64-safe growth /
+iterative NPV instead of a single huge exponential series. Document-only builds
+for every scenario×large-preset×seed matrix are covered by
+`test_large_presets_build_within_cap`.
 
 ### Wanted but unsupported functions
 
@@ -110,7 +123,9 @@ the fixtures use today.
 
 `python/tests/test_accounting_corpus.py` generates `1k` fixtures for every
 scenario, evaluates the Python engine (and Rust when `_native` is importable),
-and asserts 100% evaluation, accuracy, invariants, and edit effects.
+and asserts 100% evaluation, accuracy, invariants, and edit effects. It also
+builds every scenario at `10k`/`50k`/`100k` for seeds `(1, 2, 7, 42, 99)`
+(document-only) and checks the cell cap, finite expected values, and invariants.
 
 ## Constraints
 

@@ -30,6 +30,9 @@ from tools.accounting_corpus.presets import MAX_POPULATED_CELLS  # noqa: E402
 RUST_AVAILABLE = importlib.util.find_spec("workbook_forge._native") is not None
 BACKENDS = ["python"] + (["rust"] if RUST_AVAILABLE else [])
 
+# Seed matrix used to catch overflow / float fragility at large presets.
+LARGE_PRESET_SEEDS = (1, 2, 7, 42, 99)
+
 
 @pytest.fixture(scope="module")
 def small_corpus(tmp_path_factory):
@@ -105,11 +108,32 @@ def test_generate_and_evaluate_small_presets(small_corpus):
         assert "unavailable" in rust.failures[0]
 
 
-def test_100k_preset_stays_within_production_cap():
-    # Document-only: avoid writing a 100k XLSX in the default suite.
-    bundle = build_scenario("trial_balance", "100k", seed=42)
+@pytest.mark.parametrize("scenario", SCENARIO_NAMES)
+@pytest.mark.parametrize("preset", ["10k", "50k", "100k"])
+@pytest.mark.parametrize("seed", LARGE_PRESET_SEEDS)
+def test_large_presets_build_within_cap(scenario, preset, seed):
+    """Every scenario×large-preset×seed builds without overflow and stays ≤ 100k cells."""
+    bundle = build_scenario(scenario, preset, seed=seed)
+    target = preset_target_cells(preset)
     assert bundle.populated_cells() <= MAX_POPULATED_CELLS
-    assert bundle.populated_cells() >= 90_000
+    # Stay near the advertised preset (consolidation historically undershot ~20%).
+    assert bundle.populated_cells() >= int(target * 0.85), (
+        f"{scenario}/{preset}/seed={seed} cells={bundle.populated_cells()} "
+        f"below 85% of target {target}"
+    )
+    assert bundle.invariants
+    for value in bundle.expected.values():
+        assert value == value  # not NaN
+        assert abs(value) != float("inf")
+
+
+def test_partnership_shares_are_non_negative():
+    for seed in LARGE_PRESET_SEEDS:
+        bundle = build_scenario("partnership", "1k", seed=seed)
+        for key, value in bundle.expected.items():
+            if key.startswith("Partners!D") and key != "Partners!D1":
+                # D column is TotalShare for partners and the total row.
+                assert value >= -1e-12, (seed, key, value)
 
 
 def test_package_is_importable_for_future_bench_suite():
