@@ -14,6 +14,8 @@ build/
 
 # Scratch output of the README examples and of the canonical-model tests.
 fixtures/.tmp-*
+# Generated accounting workload corpus (development-only; do not commit large files).
+fixtures/accounting_corpus/
 exports/
 exports-python/
 exports-rust/
