@@ -551,13 +551,24 @@ def _serialize_xml(root: ET.Element, original: bytes, part: str) -> bytes:
     return rendered[:tag_end] + b"".join(missing) + rendered[tag_end:]
 
 
+def _letters_to_column(letters: str) -> int:
+    """1-based column index for A1 letters (``A`` -> 1, ``AA`` -> 27).
+
+    Shared with XLSX feature guards so letter decoding matches the package
+    writer. Does not bound-check; callers that need Excel's last column do that
+    themselves.
+    """
+    column = 0
+    for char in letters.upper():
+        column = column * 26 + ord(char) - 64
+    return column
+
+
 def _column_number(address: str) -> int:
     match = CELL_RE.fullmatch(address)
     if not match:
         raise ValueError(f"invalid A1 cell reference: {address}" + a1_hint(address))
-    column = 0
-    for char in match.group(1).upper():
-        column = column * 26 + ord(char) - 64
+    column = _letters_to_column(match.group(1))
     row = int(match.group(2))
     if column > 16_384 or row > 1_048_576:
         raise ValueError(f"cell reference is outside Excel worksheet bounds: {address}" + a1_hint(address))
@@ -685,6 +696,125 @@ def _parse_spans(spans: str) -> tuple[int, int] | None:
     return found
 
 
+def _open_xlsx_bytes(source: Path) -> tuple[BinaryIO, str, int]:
+    """Read package bytes once; return stream, fingerprint and ZIP entry count."""
+    source_stream: BinaryIO | None = None
+    try:
+        source_stream = source.open("rb")
+        source_size = os.fstat(source_stream.fileno()).st_size
+        if source_size > MAX_COMPRESSED_PACKAGE_BYTES:
+            raise UnsupportedWorkbook("compressed workbook exceeds size limit")
+        entry_count = _preflight_archive_directory(source_stream, source_size)
+        source_stream.seek(0)
+        # Read the package once. The archive is decoded from these bytes
+        # and the fingerprint names them, so a file that changes under us
+        # is never fingerprinted as something other than what was read.
+        data = source_stream.read(MAX_COMPRESSED_PACKAGE_BYTES + 1)
+    except OSError as exc:
+        if source_stream is not None:
+            source_stream.close()
+        raise WorkbookError(f"cannot open workbook: {os_error_message(exc)}") from exc
+    except Exception:
+        if source_stream is not None:
+            source_stream.close()
+        raise
+    source_stream.close()
+    if len(data) > MAX_COMPRESSED_PACKAGE_BYTES:
+        raise UnsupportedWorkbook("compressed workbook exceeds size limit")
+    return io.BytesIO(data), "sha256:" + hashlib.sha256(data).hexdigest(), entry_count
+
+
+def _zip_parts(source_stream: BinaryIO, entry_count: int) -> tuple[zipfile.ZipFile, dict[str, bytes]]:
+    """Decode every ZIP member under the package size and entry caps."""
+    try:
+        archive = zipfile.ZipFile(source_stream, "r")
+    except (OSError, zipfile.BadZipFile) as exc:
+        detail = os_error_message(exc) if isinstance(exc, OSError) else str(exc)
+        raise WorkbookError(f"cannot open workbook: {detail}") from exc
+    try:
+        infos = archive.infolist()
+        if len(infos) != entry_count:
+            raise WorkbookError("workbook ZIP directory changed after preflight")
+        names = [info.filename for info in infos]
+        if len(names) != len(set(names)):
+            raise UnsupportedWorkbook("duplicate package part names are not supported")
+        if sum(info.file_size for info in infos) > MAX_PACKAGE_BYTES:
+            raise UnsupportedWorkbook("workbook exceeds uncompressed size limit")
+        if "_rels/.rels" not in names or "[Content_Types].xml" not in names:
+            raise WorkbookError("not a complete Open Packaging Convention package")
+        parts: dict[str, bytes] = {}
+        total_bytes = 0
+        for info in infos:
+            content = _read_archive_part(archive, info, total_bytes)
+            parts[info.filename] = content
+            total_bytes += len(content)
+    except Exception:
+        archive.close()
+        raise
+    return archive, parts
+
+
+def _require_transitional_workbook(parts: dict[str, bytes]) -> tuple[str, ET.Element]:
+    """Locate the workbook part and refuse Strict OOXML or macro-enabled packages."""
+    root_rels = _safe_xml(parts["_rels/.rels"], "_rels/.rels")
+    if root_rels.tag != f"{{{PKG_REL}}}Relationships":
+        raise UnsupportedWorkbook("package root relationships use an unsupported namespace")
+    root_relationships = root_rels.findall(f"{{{PKG_REL}}}Relationship")
+    root_ids = [rel.attrib.get("Id") for rel in root_relationships]
+    if any(not rel_id for rel_id in root_ids) or len(root_ids) != len(set(root_ids)):
+        raise UnsupportedWorkbook("package root relationship IDs are missing or duplicated")
+    if any(
+        rel.attrib.get("Type", "").startswith("http://purl.oclc.org/ooxml/")
+        for rel in root_relationships
+    ):
+        raise UnsupportedWorkbook(
+            "Strict OOXML (purl.oclc.org namespaces) is not read; "
+            "save the workbook as a Transitional .xlsx",
+            code="strict_ooxml",
+        )
+    office_documents = [
+        rel for rel in root_relationships if rel.attrib.get("Type") == OFFICE_DOCUMENT_REL
+    ]
+    if len(office_documents) != 1 or office_documents[0].attrib.get("TargetMode") == "External":
+        raise WorkbookError("package must have one internal officeDocument relationship")
+    workbook_part = _resolve_part("", office_documents[0].attrib.get("Target", ""))
+    if workbook_part not in parts:
+        raise WorkbookError(f"workbook part is absent: {workbook_part}")
+    content_types = _safe_xml(parts["[Content_Types].xml"], "[Content_Types].xml")
+    if content_types.tag != f"{{{CONTENT_TYPES}}}Types":
+        raise UnsupportedWorkbook("content type declarations use an unsupported namespace")
+    declared_macro_content = any(
+        "macroenabled" in node.attrib.get("ContentType", "").casefold()
+        or "vbaproject" in node.attrib.get("ContentType", "").casefold()
+        for node in content_types
+    )
+    has_vba_part = any(Path(name).name.casefold() == "vbaproject.bin" for name in parts)
+    if declared_macro_content or has_vba_part:
+        raise UnsupportedWorkbook("VBA or macro-enabled package content is not accepted")
+    workbook_type = next(
+        (
+            node.attrib.get("ContentType")
+            for node in content_types.findall(f"{{{CONTENT_TYPES}}}Override")
+            if node.attrib.get("PartName", "").lstrip("/") == workbook_part
+        ),
+        None,
+    )
+    if workbook_type == MACRO_WORKBOOK_CONTENT_TYPE:
+        raise UnsupportedWorkbook("macro-enabled workbook content is not accepted")
+    if workbook_type != WORKBOOK_CONTENT_TYPE:
+        # Real VBA and macro-enabled content are refused above. A
+        # different content type is a profile limit, so the substring
+        # "macro" in "macro-free" must not select macro_content.
+        raise UnsupportedWorkbook(
+            "workbook part must use the macro-free XLSX content type",
+            code="unsupported_package",
+        )
+    workbook_rels_part = _relationship_part(workbook_part)
+    if workbook_rels_part not in parts:
+        raise WorkbookError(f"workbook relationships are absent: {workbook_rels_part}")
+    return workbook_part, content_types
+
+
 def _reference_bounds(reference: str) -> tuple[int, int, int, int]:
     """Column/row bounds of an A1 reference or an inclusive range. Reversed ranges fail."""
     first, separator, last = reference.partition(":")
@@ -776,108 +906,9 @@ class Workbook:
         archive: zipfile.ZipFile | None = None
         transferred = False
         try:
-            try:
-                source_stream = source.open("rb")
-                source_size = os.fstat(source_stream.fileno()).st_size
-            except OSError as exc:
-                raise WorkbookError(f"cannot open workbook: {os_error_message(exc)}") from exc
-            if source_size > MAX_COMPRESSED_PACKAGE_BYTES:
-                raise UnsupportedWorkbook("compressed workbook exceeds size limit")
-            entry_count = _preflight_archive_directory(source_stream, source_size)
-            source_stream.seek(0)
-            # Read the package once. The archive is decoded from these bytes
-            # and the fingerprint names them, so a file that changes under us
-            # is never fingerprinted as something other than what was read.
-            try:
-                data = source_stream.read(MAX_COMPRESSED_PACKAGE_BYTES + 1)
-            except OSError as exc:
-                raise WorkbookError(f"cannot open workbook: {os_error_message(exc)}") from exc
-            if len(data) > MAX_COMPRESSED_PACKAGE_BYTES:
-                raise UnsupportedWorkbook("compressed workbook exceeds size limit")
-            source_stream.close()
-            source_stream = io.BytesIO(data)
-            source_fingerprint = "sha256:" + hashlib.sha256(data).hexdigest()
-            try:
-                archive = zipfile.ZipFile(source_stream, "r")
-            except (OSError, zipfile.BadZipFile) as exc:
-                detail = os_error_message(exc) if isinstance(exc, OSError) else str(exc)
-                raise WorkbookError(f"cannot open workbook: {detail}") from exc
-            infos = archive.infolist()
-            if len(infos) != entry_count:
-                raise WorkbookError("workbook ZIP directory changed after preflight")
-            names = [info.filename for info in infos]
-            if len(names) != len(set(names)):
-                raise UnsupportedWorkbook("duplicate package part names are not supported")
-            if sum(info.file_size for info in infos) > MAX_PACKAGE_BYTES:
-                raise UnsupportedWorkbook("workbook exceeds uncompressed size limit")
-            if "_rels/.rels" not in names or "[Content_Types].xml" not in names:
-                raise WorkbookError("not a complete Open Packaging Convention package")
-
-            parts: dict[str, bytes] = {}
-            total_bytes = 0
-            for info in infos:
-                content = _read_archive_part(archive, info, total_bytes)
-                parts[info.filename] = content
-                total_bytes += len(content)
-            root_rels = _safe_xml(parts["_rels/.rels"], "_rels/.rels")
-            if root_rels.tag != f"{{{PKG_REL}}}Relationships":
-                raise UnsupportedWorkbook("package root relationships use an unsupported namespace")
-            root_relationships = root_rels.findall(f"{{{PKG_REL}}}Relationship")
-            root_ids = [rel.attrib.get("Id") for rel in root_relationships]
-            if any(not rel_id for rel_id in root_ids) or len(root_ids) != len(set(root_ids)):
-                raise UnsupportedWorkbook("package root relationship IDs are missing or duplicated")
-            if any(
-                rel.attrib.get("Type", "").startswith("http://purl.oclc.org/ooxml/")
-                for rel in root_relationships
-            ):
-                raise UnsupportedWorkbook(
-                    "Strict OOXML (purl.oclc.org namespaces) is not read; "
-                    "save the workbook as a Transitional .xlsx",
-                    code="strict_ooxml",
-                )
-            office_documents = [
-                rel for rel in root_relationships if rel.attrib.get("Type") == OFFICE_DOCUMENT_REL
-            ]
-            if (
-                len(office_documents) != 1
-                or office_documents[0].attrib.get("TargetMode") == "External"
-            ):
-                raise WorkbookError("package must have one internal officeDocument relationship")
-            workbook_part = _resolve_part("", office_documents[0].attrib.get("Target", ""))
-            if workbook_part not in parts:
-                raise WorkbookError(f"workbook part is absent: {workbook_part}")
-            content_types = _safe_xml(parts["[Content_Types].xml"], "[Content_Types].xml")
-            if content_types.tag != f"{{{CONTENT_TYPES}}}Types":
-                raise UnsupportedWorkbook("content type declarations use an unsupported namespace")
-            declared_macro_content = any(
-                "macroenabled" in node.attrib.get("ContentType", "").casefold()
-                or "vbaproject" in node.attrib.get("ContentType", "").casefold()
-                for node in content_types
-            )
-            has_vba_part = any(Path(name).name.casefold() == "vbaproject.bin" for name in names)
-            if declared_macro_content or has_vba_part:
-                raise UnsupportedWorkbook("VBA or macro-enabled package content is not accepted")
-            workbook_type = next(
-                (
-                    node.attrib.get("ContentType")
-                    for node in content_types.findall(f"{{{CONTENT_TYPES}}}Override")
-                    if node.attrib.get("PartName", "").lstrip("/") == workbook_part
-                ),
-                None,
-            )
-            if workbook_type == MACRO_WORKBOOK_CONTENT_TYPE:
-                raise UnsupportedWorkbook("macro-enabled workbook content is not accepted")
-            if workbook_type != WORKBOOK_CONTENT_TYPE:
-                # Real VBA and macro-enabled content are refused above. A
-                # different content type is a profile limit, so the substring
-                # "macro" in "macro-free" must not select macro_content.
-                raise UnsupportedWorkbook(
-                    "workbook part must use the macro-free XLSX content type",
-                    code="unsupported_package",
-                )
-            workbook_rels_part = _relationship_part(workbook_part)
-            if workbook_rels_part not in parts:
-                raise WorkbookError(f"workbook relationships are absent: {workbook_rels_part}")
+            source_stream, source_fingerprint, entry_count = _open_xlsx_bytes(source)
+            archive, parts = _zip_parts(source_stream, entry_count)
+            workbook_part, content_types = _require_transitional_workbook(parts)
             workbook = cls(
                 source,
                 archive,

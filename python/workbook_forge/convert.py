@@ -13,7 +13,8 @@ becomes a ``ConversionError`` carrying that reader's code and message.
 
 Binding typing is not mechanical (spec 09 section 5 row 0): ``to_toolkit``
 carries an input binding only when the caller supplies its kind, and drops and
-lists it otherwise.
+lists it otherwise. Sheet footprints use ``model.cell_map_dimensions``, shared
+with the canonical package importer.
 """
 from __future__ import annotations
 
@@ -37,9 +38,10 @@ from .model import (
     _analyze,
     _diagnostic_sort,
     _value_type,
+    cell_map_dimensions,
     hydrate,
 )
-from .python_engine import ToolkitError, _coordinates, _normalize_model
+from .python_engine import ToolkitError, _normalize_model
 
 if TYPE_CHECKING:
     from .envelope import PreservationEnvelope
@@ -256,7 +258,7 @@ def to_canonical(
             cells[address] = Cell(
                 address, value, _value_type(value), number_format, formula, cell_provenance
             )
-        dimensions = _dimensions(cells)
+        dimensions = cell_map_dimensions(cells)
         if dimensions is not None:
             ledger.added(f"{prefix}.dimensions")
         sheets.append(Sheet(sheet["name"], cells, dimensions))
@@ -370,13 +372,3 @@ def _canonical_value(value: Any) -> Any:
         code = "#N/A" if value["error"] == "#N/A!" else value["error"]
         return {"error": code, "message": value.get("message")}
     return value
-
-
-def _dimensions(cells: Mapping[str, Cell]) -> tuple[int, int, int, int] | None:
-    """``[min_row, max_row, min_col, max_col]`` of the cells, as the canonical exporter derives it."""
-    if not cells:
-        return None
-    positions = [_coordinates(address) for address in cells]
-    rows = [row for row, _column in positions]
-    columns = [column for _row, column in positions]
-    return (min(rows), max(rows), min(columns), max(columns))

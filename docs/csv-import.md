@@ -50,7 +50,8 @@ Workbook Forge follows RFC 4180; not checked against Excel:
 
 - An empty field is an absent cell.
 - Populated fields land on row 1 as `A1`, `B1`, … using the same A1 column
-  letters as the OOXML workbook (`workbook_forge.workbook._column_name`).
+  letters as the OOXML workbook (`workbook_forge.workbook._column_name` to
+  encode; `_letters_to_column` is the matching decoder for feature guards).
 - A field that is exactly a plain decimal number (`-12`, `3.5`, `1E+20`, `2.5e-3`) with at
   most 15 significant digits becomes a number. `-0` is 0.
 - Everything else stays text exactly as written: `00123`, `007.0`, `1,234`, `+5`, `.5`,
