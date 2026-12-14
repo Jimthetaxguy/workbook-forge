@@ -283,10 +283,11 @@ The scalar checks are the same as for circular trigonometry. Each engine calls i
 
 `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH` and `ACOTH` follow Microsoft's pages ([COT](https://support.microsoft.com/en-us/excel/functions/cot-function), [CSC](https://support.microsoft.com/en-us/excel/functions/csc-function), [SEC](https://support.microsoft.com/en-us/excel/functions/sec-function), [ACOT](https://support.microsoft.com/en-us/excel/functions/acot-function), [COTH](https://support.microsoft.com/en-us/excel/functions/coth-function), [CSCH](https://support.microsoft.com/en-us/excel/functions/csch-function), [SECH](https://support.microsoft.com/en-us/excel/functions/sech-function), [ACOTH](https://support.microsoft.com/en-us/excel/functions/acoth-function)). Arguments are angles in radians (or a real cotangent for `ACOT` / `ACOTH`). Microsoft documents `|number| < 2^27` for the six forward reciprocal and hyperbolic-reciprocal functions, `COT(0)=#DIV/0!`, `CSC(n)=1/SIN(n)`, and `ACOT` results in `[0, pi]`.
 
-Each engine forms the reciprocal from its platform sine, cosine, sinh or cosh, or from the hand-written inverses `pi/2 - atan(number)` and `0.5*ln((x+1)/(x-1))`. Neither engine calls the other. Shared fixtures compare Microsoft's printed examples after rounding, independent reciprocal identities, the magnitude bound, and zero/domain refusals. None of this has been checked in Excel.
+Each engine forms the reciprocal from its platform sine, cosine, sinh or cosh, or from the hand-written inverses `pi/2 - atan(number)` and `0.5*ln((x+1)/(x-1))`. Neither engine calls the other. Shared fixtures compare Microsoft's printed examples after rounding, independent reciprocal identities, the magnitude bound, zero/domain refusals, and hyperbolic overflow. None of this has been checked in Excel.
 
-- `|number| >= 2^27` returns `#NUM!` for `COT`, `CSC`, `SEC`, `COTH`, `CSCH` and `SECH`, as Microsoft documents.
+- `|number| >= 2^27` returns `#NUM!` for `COT`, `CSC`, `SEC`, `COTH`, `CSCH` and `SECH`, as Microsoft documents. That magnitude bound is not applied to `ACOT` or `ACOTH`.
 - `COT(0)` returns `#DIV/0!`, as Microsoft documents. `CSC(0)`, `COTH(0)` and `CSCH(0)` also return `#DIV/0!` as Workbook Forge profiles; those pages do not name the zero case.
+- When `sinh` or `cosh` overflows binary64 before the reciprocal is formed (`COTH`/`CSCH`/`SECH`), the result is `#NUM!`, matching the `SINH`/`COSH` overflow profile, rather than `0` from `1/inf`.
 - `ACOTH` requires `|number| > 1`. An absolute value of 1 or less returns `#NUM!`. Microsoft's page also has a conflicting sentence that names `ACOT` and `#VALUE!`; the absolute-value domain and `#NUM!` wording are followed.
 
 ### Range statistics and aggregates

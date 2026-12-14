@@ -296,16 +296,34 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
             if sinh == 0.0 {
                 return Err(FormulaError::Div0);
             }
-            numbers[0].cosh() / sinh
+            // Match Python: a non-finite sinh/cosh raises and becomes #NUM!,
+            // rather than forming 0 from 1/inf.
+            if !sinh.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            let cosh = numbers[0].cosh();
+            if !cosh.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            cosh / sinh
         }
         "CSCH" => {
             let sinh = numbers[0].sinh();
             if sinh == 0.0 {
                 return Err(FormulaError::Div0);
             }
+            if !sinh.is_finite() {
+                return Err(FormulaError::Num);
+            }
             1.0 / sinh
         }
-        "SECH" => 1.0 / numbers[0].cosh(),
+        "SECH" => {
+            let cosh = numbers[0].cosh();
+            if !cosh.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            1.0 / cosh
+        }
         // 0.5 * ln((x+1)/(x-1)) for |x| > 1.
         "ACOTH" => 0.5 * ((numbers[0] + 1.0) / (numbers[0] - 1.0)).ln(),
         // Excel ATAN2(x_num, y_num); f64::atan2 takes y, then x.
