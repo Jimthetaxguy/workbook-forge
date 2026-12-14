@@ -2568,9 +2568,7 @@ fn best_fraction(fractional: f64, max_den: i64) -> (i64, i64) {
             continue;
         }
         let err = (fractional - (numerator as f64 / denominator as f64)).abs();
-        if err < best_err - 1e-15
-            || ((err - best_err).abs() <= 1e-15 && denominator < best_d)
-        {
+        if err < best_err - 1e-15 || ((err - best_err).abs() <= 1e-15 && denominator < best_d) {
             best_err = err;
             best_n = numerator;
             best_d = denominator;
@@ -2661,10 +2659,7 @@ fn text_fraction_format(number: f64, format_text: &str) -> Option<Result<String,
     }
     let use_commas = integer_pat_raw.contains(',');
     let integer_pat = integer_pat_raw.replace(',', "");
-    if integer_pat
-        .chars()
-        .any(|c| !matches!(c, '0' | '#'))
-    {
+    if integer_pat.chars().any(|c| !matches!(c, '0' | '#')) {
         return None;
     }
     let max_denominator = 10i64.pow(right.chars().count() as u32) - 1;
