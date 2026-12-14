@@ -6,7 +6,7 @@ import type {
   FunctionReferenceModel,
   ViewContext,
 } from './types.ts';
-import { ViewModuleError } from './types.ts';
+import { refuse } from './types.ts';
 
 export function coverageText(catalog: FunctionCatalog): string {
   return (
@@ -21,11 +21,7 @@ export function buildFunctionReferenceModel(
 ): FunctionReferenceModel {
   const catalog = context.catalog;
   if (!catalog) {
-    throw new ViewModuleError(
-      'missing_context',
-      'bindings.functions',
-      'catalog.functions source needs context.catalog',
-    );
+    refuse('missing_context', 'bindings.functions', 'catalog.functions source needs context.catalog');
   }
   const notes = context.notes ?? {};
   const known = new Map(context.categoryLabels ?? []);

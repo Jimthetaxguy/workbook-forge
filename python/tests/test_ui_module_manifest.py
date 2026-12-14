@@ -21,6 +21,7 @@ from workbook_forge.ui_modules import (
     check_bound_form,
     check_formula_issues,
     check_manifest_bindings_declared,
+    check_view_composition,
     declared_binding_names,
     generate_bound_form,
     view_module_error_text,
@@ -31,12 +32,14 @@ SCHEMA_PATH = ROOT / "schemas" / "ui-module-manifest.v1.schema.json"
 FUNCTIONS_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-functions.v1.json"
 ISSUES_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-issues.v1.json"
 ARRAY_PREVIEW_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-array-preview.v1.json"
+CHROME_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-chrome.v1.json"
 BOUND_FORM_PATH = ROOT / "fixtures" / "ui-modules" / "operating-scenario-bound-form.v1.json"
 WORKBOOK_PATH = ROOT / "fixtures" / "operating-scenario.workbook.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 FUNCTIONS = json.loads(FUNCTIONS_PATH.read_text(encoding="utf-8"))
 ISSUES = json.loads(ISSUES_PATH.read_text(encoding="utf-8"))
 ARRAY_PREVIEW = json.loads(ARRAY_PREVIEW_PATH.read_text(encoding="utf-8"))
+CHROME = json.loads(CHROME_PATH.read_text(encoding="utf-8"))
 BOUND_FORM = json.loads(BOUND_FORM_PATH.read_text(encoding="utf-8"))
 WORKBOOK = json.loads(WORKBOOK_PATH.read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
@@ -65,6 +68,7 @@ def test_schema_is_draft_2020_12_and_closed():
         "bound-form",
         "formula-issues",
         "array-preview",
+        "view-composition",
     ]
 
 
@@ -102,10 +106,10 @@ def test_array_preview_manifest_validates():
 
 def test_unknown_kind_is_refused():
     document = copy.deepcopy(FUNCTIONS)
-    document["kind"] = "view-composition"
+    document["kind"] = "provenance-panel"
     with pytest.raises(jsonschema.ValidationError) as raised:
         VALIDATOR.validate(document)
-    assert "view-composition" in raised.value.message or "kind" in list(raised.value.schema_path)
+    assert "provenance-panel" in raised.value.message or "kind" in list(raised.value.schema_path)
 
 
 def test_additional_property_is_refused():
@@ -148,11 +152,43 @@ def test_unknown_slot_on_function_reference_is_refused():
 
 def test_workbook_versions_must_not_appear():
     for field in ("schema_version", "model_version"):
-        for fixture in (FUNCTIONS, BOUND_FORM, ISSUES, ARRAY_PREVIEW):
+        for fixture in (FUNCTIONS, BOUND_FORM, ISSUES, ARRAY_PREVIEW, CHROME):
             document = copy.deepcopy(fixture)
             document[field] = 1
             with pytest.raises(jsonschema.ValidationError):
                 VALIDATOR.validate(document)
+
+
+def test_view_composition_manifest_validates():
+    VALIDATOR.validate(CHROME)
+    assert CHROME["id"] == "formula-lab-chrome"
+    assert CHROME["kind"] == "view-composition"
+    assert CHROME["title"] == "Formula Lab panels"
+    assert CHROME["slots"] == {"inputs": {}, "outputs": {}}
+    assert CHROME["bindings"] == {}
+    assert [entry["panel"] for entry in CHROME["layout"]] == [
+        "functions",
+        "bindings",
+        "issues",
+        "array",
+    ]
+    check_view_composition(CHROME)
+
+
+def test_view_composition_refuses_duplicate_panel():
+    document = copy.deepcopy(CHROME)
+    document["layout"].append({"module_id": "extra-functions", "panel": "functions"})
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_view_composition(document)
+    assert raised.value.code == "duplicate_panel"
+
+
+def test_non_composition_manifest_cannot_carry_layout():
+    document = copy.deepcopy(FUNCTIONS)
+    document["layout"] = [{"module_id": "formula-lab-functions", "panel": "functions"}]
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
 
 
 def test_array_preview_requires_session_array_binding():

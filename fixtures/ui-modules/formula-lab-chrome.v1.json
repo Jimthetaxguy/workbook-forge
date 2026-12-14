@@ -1,0 +1,29 @@
+{
+  "manifest_version": 1,
+  "id": "formula-lab-chrome",
+  "kind": "view-composition",
+  "title": "Formula Lab panels",
+  "slots": {
+    "inputs": {},
+    "outputs": {}
+  },
+  "bindings": {},
+  "layout": [
+    {
+      "module_id": "formula-lab-functions",
+      "panel": "functions"
+    },
+    {
+      "module_id": "bound-form",
+      "panel": "bindings"
+    },
+    {
+      "module_id": "formula-lab-issues",
+      "panel": "issues"
+    },
+    {
+      "module_id": "formula-lab-array-preview",
+      "panel": "array"
+    }
+  ]
+}

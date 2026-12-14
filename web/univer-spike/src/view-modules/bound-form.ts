@@ -1,8 +1,9 @@
-import { mountEmpty, mountGroup, mountItem, mountMetaLine, type El } from './dom.ts';
+import { formatObservationValue, mountEmpty, mountGroup, mountItem, mountMetaLine, type El } from './dom.ts';
 import {
   BOUND_FORM_CELL_LABEL,
   BOUND_FORM_EMPTY,
   BOUND_FORM_INPUTS_LABEL,
+  BOUND_FORM_LIST_LABEL,
   BOUND_FORM_NOTE,
   BOUND_FORM_OUTPUTS_LABEL,
   BOUND_FORM_VALUE_LABEL,
@@ -11,7 +12,7 @@ import {
 import {
   BOUND_FORM_KIND,
   MANIFEST_VERSION,
-  ViewModuleError,
+  refuse,
   type BoundFormField,
   type BoundFormModel,
   type BoundFormSource,
@@ -24,10 +25,6 @@ import { BINDING_NAME_PATTERN } from './validate.ts';
 
 const NON_SLUG = /[^a-z0-9]+/g;
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
-
-function refuse(code: string, path: string, message: string): never {
-  throw new ViewModuleError(code, path, message);
-}
 
 function slug(value: string): string {
   const next = value.trim().toLowerCase().replace(NON_SLUG, '-').replace(/^-+|-+$/g, '');
@@ -143,19 +140,9 @@ export function buildBoundFormModel(manifest: ModuleManifest, context: ViewConte
   return { title: manifest.title, note: BOUND_FORM_NOTE, inputs, outputs };
 }
 
-function displayObservation(value: unknown): string {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'object' && value !== null && 'error' in value) {
-    const code = (value as { error?: unknown }).error;
-    return typeof code === 'string' ? code : '';
-  }
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
-}
-
 function paintField(el: El, field: BoundFormField): HTMLElement {
   const missing = field.status !== 'observed';
-  const valueText = missing ? BOUND_FORM_VALUE_MISSING : displayObservation(field.value);
+  const valueText = missing ? BOUND_FORM_VALUE_MISSING : formatObservationValue(field.value);
   return mountItem(el, [
     el('code', {}, [el('b', { textContent: field.name })]),
     mountMetaLine(el, BOUND_FORM_CELL_LABEL, `${field.sheet}!${field.address}`),
@@ -165,11 +152,15 @@ function paintField(el: El, field: BoundFormField): HTMLElement {
 
 /** Paint a bound form with the same panel list pattern as Functions. */
 export function mountBoundForm(
-  host: { note: { textContent: string | null }; list: Pick<HTMLElement, 'append'> },
+  host: {
+    note: { textContent: string | null };
+    list: Pick<HTMLElement, 'append' | 'setAttribute'>;
+  },
   model: BoundFormModel,
   el: El,
 ): void {
   host.note.textContent = model.note;
+  host.list.setAttribute('aria-label', model.title || BOUND_FORM_LIST_LABEL);
   const paint = (label: string, fields: BoundFormField[]) => {
     if (fields.length === 0) return;
     const { section, list } = mountGroup(el, label, fields.length);

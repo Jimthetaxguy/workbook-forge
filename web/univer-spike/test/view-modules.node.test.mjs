@@ -14,18 +14,22 @@ import {
 import { mountFormulaIssues } from '../src/view-modules/formula-issues.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
 import {
+  ARRAY_PREVIEW_EMPTY,
   ARRAY_PREVIEW_SPILL_NOTE,
   BOUND_FORM_EMPTY,
   BOUND_FORM_NOTE,
   BOUND_FORM_VALUE_MISSING,
+  FORMULA_ISSUES_EMPTY,
   FORMULA_ISSUES_FALLBACK,
   FORMULA_ISSUES_NOTE,
+  VIEW_COMPOSITION_NOTE,
   viewModuleErrorText,
 } from '../src/view-modules/labels.ts';
 import { mountRenderedModule } from '../src/view-modules/mount.ts';
 import { renderModule } from '../src/view-modules/render.ts';
 import { observationsFromSession } from '../src/view-modules/session-observations.ts';
 import { ViewModuleError } from '../src/view-modules/types.ts';
+import { parseManifest } from '../src/view-modules/validate.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-functions.v1.json', import.meta.url), 'utf8'),
@@ -35,6 +39,9 @@ const issuesManifest = JSON.parse(
 );
 const arrayPreviewManifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-array-preview.v1.json', import.meta.url), 'utf8'),
+);
+const chromeManifest = JSON.parse(
+  readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-chrome.v1.json', import.meta.url), 'utf8'),
 );
 const boundForm = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/operating-scenario-bound-form.v1.json', import.meta.url), 'utf8'),
@@ -115,7 +122,7 @@ test('the committed Functions manifest renders the catalog, grouped as today', (
 });
 
 test('an unknown kind is refused and does not render', () => {
-  const document = { ...manifest, kind: 'view-composition' };
+  const document = { ...manifest, kind: 'provenance-panel' };
   assert.throws(() => renderModule(document, context), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'unknown_kind');
@@ -224,9 +231,15 @@ test('the committed bound-form renders observations and does not invent missing 
   assert.deepEqual(division.value, { error: '#DIV/0!' });
 
   const note = { textContent: null };
-  const list = { children: [], append(...nodes) { this.children.push(...nodes); } };
+  const list = {
+    children: [],
+    attrs: {},
+    setAttribute(name, value) { this.attrs[name] = value; },
+    append(...nodes) { this.children.push(...nodes); },
+  };
   mountBoundForm({ note, list }, rendered.model, el);
   assert.equal(note.textContent, BOUND_FORM_NOTE);
+  assert.equal(list.attrs['aria-label'], rendered.model.title);
   assert.equal(list.children.length, 2);
   assert.equal(list.children[0].className, 'vm-group fn-group');
   assert.equal(list.children[0].children[0].children[0], 'Inputs');
@@ -262,10 +275,16 @@ test('a bound-form with no slots mounts the shared empty state', () => {
     workbook: { bindings: { inputs: {}, outputs: {} } },
   });
   const note = { textContent: null };
-  const list = { children: [], append(...nodes) { this.children.push(...nodes); } };
+  const list = {
+    children: [],
+    attrs: {},
+    setAttribute(name, value) { this.attrs[name] = value; },
+    append(...nodes) { this.children.push(...nodes); },
+  };
   mountBoundForm({ note, list }, rendered.model, el);
   assert.equal(list.children.length, 1);
   assert.equal(list.children[0].className, 'vm-empty empty');
+  assert.equal(list.children[0].role, 'status');
   assert.equal(list.children[0].textContent, BOUND_FORM_EMPTY);
   assert.equal(list.children[0].hidden, false);
 });
@@ -414,15 +433,46 @@ function emptyHosts() {
     'function-reference': { coverage: { textContent: null }, list: { replaceChildren() {}, append() {} } },
     'bound-form': {
       note: { textContent: null },
-      list: { children: [], replaceChildren() { this.children = []; }, append(...nodes) { this.children.push(...nodes); } },
+      list: {
+        children: [],
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = value; },
+        replaceChildren() { this.children = []; },
+        append(...nodes) { this.children.push(...nodes); },
+      },
     },
     'formula-issues': {
       note: { textContent: null },
-      list: { children: [], replaceChildren(...nodes) { this.children = nodes; }, append(...nodes) { this.children.push(...nodes); } },
+      list: {
+        children: [],
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = value; },
+        replaceChildren(...nodes) { this.children = nodes; },
+        append(...nodes) { this.children.push(...nodes); },
+      },
+      empty: { hidden: true, textContent: null },
     },
     'array-preview': {
       note: { textContent: null },
-      table: { children: [], replaceChildren(...nodes) { this.children = nodes; } },
+      table: {
+        children: [],
+        hidden: false,
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = value; },
+        replaceChildren(...nodes) { this.children = nodes; },
+      },
+      scroll: { hidden: false },
+      empty: { hidden: true, textContent: null },
+    },
+    'view-composition': {
+      note: { textContent: null },
+      list: {
+        children: [],
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = value; },
+        replaceChildren(...nodes) { this.children = nodes; },
+        append(...nodes) { this.children.push(...nodes); },
+      },
     },
   };
 }
@@ -466,12 +516,22 @@ test('the committed formula-issues manifest renders session diagnostics without 
   assert.equal(rendered.model.issues[2].message !== FORMULA_ISSUES_FALLBACK, true);
 
   const note = { textContent: null };
-  const list = { children: [], replaceChildren(...nodes) { this.children = nodes; }, append(...nodes) { this.children.push(...nodes); } };
+  const list = {
+    children: [],
+    attrs: {},
+    setAttribute(name, value) { this.attrs[name] = value; },
+    replaceChildren(...nodes) { this.children = nodes; },
+    append(...nodes) { this.children.push(...nodes); },
+  };
+  const empty = { hidden: true, textContent: null };
   const selected = [];
-  mountFormulaIssues({ note, list }, rendered.model, el, (issue) => selected.push(issue.location));
+  mountFormulaIssues({ note, list, empty }, rendered.model, el, (issue) => selected.push(issue.location));
   assert.equal(note.textContent, FORMULA_ISSUES_NOTE);
+  assert.equal(empty.hidden, true);
+  assert.equal(list.attrs['aria-label'], 'Formula issues');
   assert.equal(list.children.length, 3);
   assert.equal(list.children[0].children[0].className, 'issue vm-issue');
+  assert.equal(list.children[0].children[0].ariaLabel, 'Sheet1!E1: match_mode outside the supported subset');
   assert.equal(list.children[0].children[0].children[0].textContent, 'Sheet1!E1');
   list.children[0].children[0].onclick();
   assert.deepEqual(selected, ['Sheet1!E1']);
@@ -487,6 +547,8 @@ test('an empty diagnostics list mounts an empty formula-issues panel', () => {
   assert.equal(mounted.count, 0);
   assert.equal(hosts['formula-issues'].note.textContent, FORMULA_ISSUES_NOTE);
   assert.equal(hosts['formula-issues'].list.children.length, 0);
+  assert.equal(hosts['formula-issues'].empty.hidden, false);
+  assert.equal(hosts['formula-issues'].empty.textContent, FORMULA_ISSUES_EMPTY);
 });
 
 test('missing diagnostics context is missing_context, not an invented list', () => {
@@ -529,9 +591,20 @@ test('the committed array-preview manifest renders session observations without 
   assert.deepEqual(rendered.model.cells, rows);
 
   const note = { textContent: null };
-  const table = { children: [], replaceChildren(...nodes) { this.children = nodes; } };
-  mountArrayPreview({ note, table }, rendered.model, el);
+  const table = {
+    children: [],
+    hidden: false,
+    attrs: {},
+    setAttribute(name, value) { this.attrs[name] = value; },
+    replaceChildren(...nodes) { this.children = nodes; },
+  };
+  const scroll = { hidden: false };
+  const empty = { hidden: true, textContent: null };
+  mountArrayPreview({ note, table, scroll, empty }, rendered.model, el);
   assert.equal(note.textContent, rendered.model.note);
+  assert.equal(empty.hidden, true);
+  assert.equal(scroll.hidden, false);
+  assert.match(table.attrs['aria-label'], /Array result/);
   assert.equal(table.children.length, 3);
   assert.equal(table.children[0].children[0].className, 'num');
   assert.equal(table.children[0].children[0].textContent, '1');
@@ -552,6 +625,10 @@ test('a null arrayResult observation mounts an empty array-preview panel', () =>
   assert.equal(mounted.rows, 0);
   assert.equal(hosts['array-preview'].note.textContent, '');
   assert.equal(hosts['array-preview'].table.children.length, 0);
+  assert.equal(hosts['array-preview'].empty.hidden, false);
+  assert.equal(hosts['array-preview'].empty.textContent, ARRAY_PREVIEW_EMPTY);
+  assert.equal(hosts['array-preview'].scroll.hidden, true);
+  assert.equal(hosts['array-preview'].table.hidden, true);
 });
 
 test('missing arrayResult context is missing_context, not an invented grid', () => {
@@ -569,6 +646,71 @@ test('an array-preview manifest bound to diagnostics is refused', () => {
   assert.throws(() => renderModule(document, { arrayResult: null }), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'incompatible_binding');
+    return true;
+  });
+});
+
+test('the committed view-composition layout resolves Formula Lab panels without inventing modules', () => {
+  const modules = {
+    'formula-lab-functions': parseManifest(manifest),
+    'bound-form': parseManifest(boundForm),
+    'formula-lab-issues': parseManifest(issuesManifest),
+    'formula-lab-array-preview': parseManifest(arrayPreviewManifest),
+  };
+  const rendered = renderModule(chromeManifest, { modules });
+  assert.equal(rendered.kind, 'view-composition');
+  assert.equal(rendered.model.title, 'Formula Lab panels');
+  assert.equal(rendered.model.note, VIEW_COMPOSITION_NOTE);
+  assert.deepEqual(
+    rendered.model.entries.map((entry) => [entry.panel, entry.module_id, entry.moduleKind]),
+    [
+      ['functions', 'formula-lab-functions', 'function-reference'],
+      ['bindings', 'bound-form', 'bound-form'],
+      ['issues', 'formula-lab-issues', 'formula-issues'],
+      ['array', 'formula-lab-array-preview', 'array-preview'],
+    ],
+  );
+  const hosts = emptyHosts();
+  const mounted = mountRenderedModule(rendered, hosts, el);
+  assert.equal(mounted.kind, 'view-composition');
+  assert.equal(mounted.count, 4);
+  assert.equal(hosts['view-composition'].note.textContent, VIEW_COMPOSITION_NOTE);
+  assert.equal(hosts['view-composition'].list.children.length, 1);
+  assert.equal(hosts['view-composition'].list.children[0].children[0].children[0], 'Panels');
+});
+
+test('view-composition refuses an unknown module id when a registry is supplied', () => {
+  assert.throws(
+    () =>
+      renderModule(chromeManifest, {
+        modules: {
+          'formula-lab-functions': parseManifest(manifest),
+        },
+      }),
+    (error) => {
+      assert.equal(error instanceof ViewModuleError, true);
+      assert.equal(error.code, 'unknown_module');
+      return true;
+    },
+  );
+});
+
+test('view-composition refuses a duplicate panel', () => {
+  const document = structuredClone(chromeManifest);
+  document.layout.push({ module_id: 'extra-functions', panel: 'functions' });
+  assert.throws(() => renderModule(document, {}), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'duplicate_panel');
+    return true;
+  });
+});
+
+test('a panel kind cannot carry a layout property', () => {
+  const document = structuredClone(manifest);
+  document.layout = [{ module_id: 'formula-lab-functions', panel: 'functions' }];
+  assert.throws(() => renderModule(document, context), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'additional_property');
     return true;
   });
 });

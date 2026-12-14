@@ -36,16 +36,43 @@ export function mountMetaLine(el: El, label: string, value: string, missing = fa
   ]);
 }
 
-/** Shared empty-state element. Caller sets text and hidden. */
+/** Shared empty-state element. Always role=status so screen readers hear it. */
 export function mountEmpty(
   el: El,
   options: { id?: string; text?: string; hidden?: boolean } = {},
-): HTMLElement {
+): HTMLParagraphElement {
   const props: Partial<HTMLParagraphElement> = {
     className: 'vm-empty empty',
+    role: 'status',
     hidden: options.hidden ?? false,
   };
   if (options.id) props.id = options.id;
   if (options.text !== undefined) props.textContent = options.text;
   return el('p', props);
+}
+
+/** Show or hide a pre-placed empty host; keep list/table ids stable for Playwright. */
+export function setEmptyState(
+  empty: { hidden: boolean; textContent: string | null },
+  text: string,
+  show: boolean,
+): void {
+  empty.textContent = text;
+  empty.hidden = !show;
+}
+
+/**
+ * Format a session observation scalar for panel display.
+ * Shared by bound-form values and array-preview cells.
+ */
+export function formatObservationValue(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (typeof value === 'number' || typeof value === 'string') return String(value);
+  if (typeof value === 'object' && value !== null && Object.hasOwn(value, 'error')) {
+    const code = (value as { error?: unknown }).error;
+    return typeof code === 'string' ? code : '';
+  }
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }

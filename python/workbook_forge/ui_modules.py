@@ -18,6 +18,14 @@ MANIFEST_VERSION = 1
 BOUND_FORM_KIND = "bound-form"
 FORMULA_ISSUES_KIND = "formula-issues"
 ARRAY_PREVIEW_KIND = "array-preview"
+VIEW_COMPOSITION_KIND = "view-composition"
+COMPOSITION_PANELS = frozenset({"functions", "bindings", "issues", "array"})
+PANEL_MODULE_KIND = {
+    "functions": "function-reference",
+    "bindings": "bound-form",
+    "issues": "formula-issues",
+    "array": "array-preview",
+}
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 _BINDING_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
@@ -232,6 +240,47 @@ def check_array_preview(manifest: Mapping[str, Any]) -> None:
             "bindings.preview",
             "array-preview must bind preview to session.array_result",
         )
+
+
+def check_view_composition(manifest: Mapping[str, Any]) -> None:
+    """Kind-specific correspondence for view-composition (in addition to the schema)."""
+    if manifest.get("kind") != VIEW_COMPOSITION_KIND:
+        return
+    slots = manifest.get("slots")
+    bindings = manifest.get("bindings")
+    layout = manifest.get("layout")
+    if not isinstance(slots, Mapping) or not isinstance(bindings, Mapping):
+        _refuse("invalid_manifest", "", "manifest must have slots and bindings")
+    inputs = slots.get("inputs", {})
+    outputs = slots.get("outputs", {})
+    if not isinstance(inputs, Mapping) or not isinstance(outputs, Mapping):
+        _refuse("invalid_manifest", "slots", "inputs and outputs must be objects")
+    if inputs or outputs:
+        _refuse("invalid_manifest", "slots", "view-composition must have empty slots")
+    if bindings:
+        _refuse("invalid_manifest", "bindings", "view-composition must have empty bindings")
+    if not isinstance(layout, list) or not layout:
+        _refuse("invalid_manifest", "layout", "view-composition requires a non-empty layout")
+    panels: set[str] = set()
+    modules: set[str] = set()
+    for index, entry in enumerate(layout):
+        path = f"layout.{index}"
+        if not isinstance(entry, Mapping):
+            _refuse("invalid_manifest", path, "layout entry must be an object")
+        module_id = entry.get("module_id")
+        panel = entry.get("panel")
+        if not isinstance(module_id, str) or not _ID_PATTERN.fullmatch(module_id):
+            _refuse("invalid_manifest", f"{path}.module_id", "module_id must be a kebab-case identifier")
+        if panel not in COMPOSITION_PANELS:
+            _refuse("invalid_manifest", f"{path}.panel", f"unknown panel {panel!r}")
+        if panel in panels:
+            _refuse("duplicate_panel", path, f"panel {panel} appears more than once")
+        if module_id in modules:
+            _refuse("duplicate_module", path, f"module {module_id} appears more than once")
+        panels.add(panel)
+        modules.add(module_id)
+        if panel not in PANEL_MODULE_KIND:
+            _refuse("invalid_manifest", f"{path}.panel", f"unknown panel {panel}")
 
 
 def check_manifest_bindings_declared(

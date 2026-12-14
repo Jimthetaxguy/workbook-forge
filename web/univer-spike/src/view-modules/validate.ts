@@ -1,12 +1,17 @@
 import {
   ARRAY_PREVIEW_KIND,
   BOUND_FORM_KIND,
+  COMPOSITION_PANELS,
   FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
   MANIFEST_VERSION,
-  ViewModuleError,
+  PANEL_MODULE_KIND,
+  refuse,
+  VIEW_COMPOSITION_KIND,
   type Binding,
   type BindingSource,
+  type CompositionEntry,
+  type CompositionPanel,
   type ModuleKind,
   type ModuleManifest,
   type Slot,
@@ -14,9 +19,11 @@ import {
   type SourceKind,
 } from './types.ts';
 
-const MANIFEST_KEYS = new Set(['manifest_version', 'id', 'kind', 'title', 'slots', 'bindings']);
+const BASE_MANIFEST_KEYS = new Set(['manifest_version', 'id', 'kind', 'title', 'slots', 'bindings']);
+const COMPOSITION_MANIFEST_KEYS = new Set([...BASE_MANIFEST_KEYS, 'layout']);
 const SLOT_KEYS = new Set(['value_type', 'required']);
 const BINDING_KEYS = new Set(['source']);
+const LAYOUT_ENTRY_KEYS = new Set(['module_id', 'panel']);
 const SLOT_TYPES = new Set<SlotValueType>([
   'catalog_functions',
   'workbook_binding',
@@ -31,7 +38,9 @@ const KINDS = new Set<ModuleKind>([
   BOUND_FORM_KIND,
   FORMULA_ISSUES_KIND,
   ARRAY_PREVIEW_KIND,
+  VIEW_COMPOSITION_KIND,
 ]);
+const PANEL_SET = new Set<CompositionPanel>(COMPOSITION_PANELS);
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 export const BINDING_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
@@ -47,10 +56,6 @@ const SOURCE_FOR_TYPE: Record<SlotValueType, ReadonlySet<SourceKind>> = {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function refuse(code: string, path: string, message: string): never {
-  throw new ViewModuleError(code, path, message);
 }
 
 function extraKeys(value: Record<string, unknown>, allowed: Set<string>, path: string) {
@@ -225,10 +230,51 @@ function checkArrayPreview(manifest: ModuleManifest) {
   }
 }
 
+function parseLayoutEntry(value: unknown, path: string): CompositionEntry {
+  if (!isPlainObject(value)) refuse('invalid_manifest', path, 'layout entry must be an object');
+  extraKeys(value, LAYOUT_ENTRY_KEYS, path);
+  if (typeof value.module_id !== 'string' || !ID_PATTERN.test(value.module_id)) {
+    refuse('invalid_manifest', `${path}.module_id`, 'module_id must be a kebab-case identifier');
+  }
+  if (typeof value.panel !== 'string' || !PANEL_SET.has(value.panel as CompositionPanel)) {
+    refuse('invalid_manifest', `${path}.panel`, `unknown panel ${JSON.stringify(value.panel)}`);
+  }
+  return { module_id: value.module_id, panel: value.panel as CompositionPanel };
+}
+
+function checkViewComposition(manifest: ModuleManifest) {
+  if (Object.keys(manifest.slots.inputs).length !== 0 || Object.keys(manifest.slots.outputs).length !== 0) {
+    refuse('invalid_manifest', 'slots', 'view-composition must have empty slots');
+  }
+  if (Object.keys(manifest.bindings).length !== 0) {
+    refuse('invalid_manifest', 'bindings', 'view-composition must have empty bindings');
+  }
+  const layout = manifest.layout;
+  if (!Array.isArray(layout) || layout.length === 0) {
+    refuse('invalid_manifest', 'layout', 'view-composition requires a non-empty layout');
+  }
+  const panels = new Set<CompositionPanel>();
+  const modules = new Set<string>();
+  for (const [index, entry] of layout.entries()) {
+    const path = `layout.${index}`;
+    if (panels.has(entry.panel)) {
+      refuse('duplicate_panel', path, `panel ${entry.panel} appears more than once`);
+    }
+    if (modules.has(entry.module_id)) {
+      refuse('duplicate_module', path, `module ${entry.module_id} appears more than once`);
+    }
+    panels.add(entry.panel);
+    modules.add(entry.module_id);
+    // Ensure the closed panel→kind table stays exhaustive for every entry.
+    if (!Object.hasOwn(PANEL_MODULE_KIND, entry.panel)) {
+      refuse('invalid_manifest', `${path}.panel`, `unknown panel ${entry.panel}`);
+    }
+  }
+}
+
 /** Fail-closed parse of a module manifest. Matches schemas/ui-module-manifest.v1.schema.json. */
 export function parseManifest(value: unknown): ModuleManifest {
   if (!isPlainObject(value)) refuse('invalid_manifest', '', 'manifest must be an object');
-  extraKeys(value, MANIFEST_KEYS, '');
   if (value.manifest_version !== MANIFEST_VERSION) {
     refuse('invalid_manifest', 'manifest_version', 'manifest_version must be 1');
   }
@@ -239,6 +285,8 @@ export function parseManifest(value: unknown): ModuleManifest {
     refuse('unknown_kind', 'kind', `unknown kind ${JSON.stringify(value.kind)}`);
   }
   const kind = value.kind as ModuleKind;
+  const allowedKeys = kind === VIEW_COMPOSITION_KIND ? COMPOSITION_MANIFEST_KEYS : BASE_MANIFEST_KEYS;
+  extraKeys(value, allowedKeys, '');
   if (typeof value.title !== 'string' || value.title.length === 0) {
     refuse('invalid_manifest', 'title', 'title must be a non-empty string');
   }
@@ -262,10 +310,17 @@ export function parseManifest(value: unknown): ModuleManifest {
     },
     bindings,
   };
+  if (kind === VIEW_COMPOSITION_KIND) {
+    if (!Array.isArray(value.layout)) {
+      refuse('invalid_manifest', 'layout', 'view-composition requires layout');
+    }
+    manifest.layout = value.layout.map((entry, index) => parseLayoutEntry(entry, `layout.${index}`));
+  }
   checkCorrespondence(manifest);
   if (kind === FUNCTION_REFERENCE_KIND) checkFunctionReference(manifest);
   if (kind === BOUND_FORM_KIND) checkBoundForm(manifest);
   if (kind === FORMULA_ISSUES_KIND) checkFormulaIssues(manifest);
   if (kind === ARRAY_PREVIEW_KIND) checkArrayPreview(manifest);
+  if (kind === VIEW_COMPOSITION_KIND) checkViewComposition(manifest);
   return manifest;
 }

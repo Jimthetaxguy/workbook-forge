@@ -1,10 +1,10 @@
 // array-preview kind: session.array_result → Array result panel (spec 15).
 // Values are observations from the session; this does not calculate or spill.
-import type { El } from './dom.ts';
-import { ARRAY_PREVIEW_SPILL_NOTE } from './labels.ts';
+import { formatObservationValue, setEmptyState, type El } from './dom.ts';
+import { ARRAY_PREVIEW_EMPTY, ARRAY_PREVIEW_SPILL_NOTE, ARRAY_PREVIEW_TABLE_LABEL } from './labels.ts';
 import {
   ARRAY_PREVIEW_KIND,
-  ViewModuleError,
+  refuse,
   type ArrayPreviewCell,
   type ArrayPreviewModel,
   type ModuleManifest,
@@ -14,10 +14,6 @@ import {
 
 /** Display clip only; does not invent cells beyond the observation. */
 export const ARRAY_PREVIEW_MAX = { rows: 200, columns: 50 } as const;
-
-function refuse(code: string, path: string, message: string): never {
-  throw new ViewModuleError(code, path, message);
-}
 
 function rowCount(rows: ArrayPreviewCell[][]): number {
   return rows.length;
@@ -96,24 +92,34 @@ export function buildArrayPreviewModel(manifest: ModuleManifest, context: ViewCo
 function cellNode(el: El, value: ArrayPreviewCell): HTMLTableCellElement {
   if (value === null) return el('td', { className: 'blank' });
   if (typeof value === 'number') return el('td', { className: 'num', textContent: String(value) });
-  if (typeof value === 'boolean') return el('td', { textContent: value ? 'TRUE' : 'FALSE' });
-  if (typeof value === 'string') return el('td', { textContent: value });
-  return el('td', { textContent: typeof value.error === 'string' ? value.error : '' });
+  const text = formatObservationValue(value);
+  return el('td', { textContent: text });
 }
 
 /**
  * Paint Array result. Keeps `#array-note` / `#array-table` / `.array-table`
- * for Playwright; also emits `vm-array-table`.
+ * for Playwright; also emits `vm-array-table`. Empty uses `#array-result-empty`.
  */
 export function mountArrayPreview(
   host: {
     note: { textContent: string | null };
-    table: Pick<HTMLElement, 'replaceChildren'>;
+    table: Pick<HTMLElement, 'replaceChildren' | 'setAttribute'> & { hidden?: boolean };
+    scroll?: { hidden: boolean };
+    empty: { hidden: boolean; textContent: string | null };
   },
   model: ArrayPreviewModel,
   el: El,
 ): void {
   host.note.textContent = model.note;
+  const empty = model.rows === 0 || model.cells.length === 0;
+  setEmptyState(host.empty, ARRAY_PREVIEW_EMPTY, empty);
+  if (host.scroll) host.scroll.hidden = empty;
+  host.table.hidden = empty;
+  const label =
+    empty || !model.address
+      ? model.title || ARRAY_PREVIEW_TABLE_LABEL
+      : `${model.title || ARRAY_PREVIEW_TABLE_LABEL}: ${model.address}, ${model.rows} by ${model.columns}`;
+  host.table.setAttribute('aria-label', label);
   host.table.replaceChildren(
     ...model.cells.map((row) =>
       el(

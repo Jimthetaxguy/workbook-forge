@@ -1,8 +1,8 @@
 ---
 type: technical-specification
 status: proposed
-base: main c267cc3
-summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds. Generated documents must pass the same schema and correspondence checks as hand-written ones, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
+base: main c7b4466
+summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds, including a Formula Lab-internal view-composition layout. Generated documents must pass the same schema and correspondence checks as hand-written ones, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
 ---
 
 # 15 — Declarative view modules
@@ -33,7 +33,9 @@ cells, or calculation behaviour the engines do not have.
   `formula-issues` lists session diagnostics in the Formula issues panel from
   a committed manifest; values are observations from the host's calculate
   pass. `array-preview` shows a multi-cell formula result observation in the
-  Array result panel without placing spill cells.
+  Array result panel without placing spill cells. `view-composition` is a
+  Formula Lab-internal layout registry that names which module fills each
+  chrome panel; it is not a public host contract.
 - Every manifest, including one an AI emitted, is valid only when it passes
   the JSON Schema **and** the correspondence rules below. Unknown kinds,
   unknown properties, unbound required slots and incompatible sources are
@@ -45,29 +47,28 @@ cells, or calculation behaviour the engines do not have.
 
 - `schemas/ui-module-manifest.v1.schema.json` (companion; Draft 2020-12,
   `additionalProperties: false` at every object). `kind` enum:
-  `function-reference`, `bound-form`, `formula-issues`, `array-preview`.
+  `function-reference`, `bound-form`, `formula-issues`, `array-preview`,
+  `view-composition`.
 - `fixtures/ui-modules/formula-lab-functions.v1.json` (the Functions panel).
 - `fixtures/ui-modules/operating-scenario-bound-form.v1.json` (bound form of
   the operating-scenario workbook's declared bindings).
 - `fixtures/ui-modules/formula-lab-issues.v1.json` (the Formula issues panel).
 - `fixtures/ui-modules/formula-lab-array-preview.v1.json` (the Array result
   panel).
+- `fixtures/ui-modules/formula-lab-chrome.v1.json` (Formula Lab panel
+  composition layout).
 - `python/workbook_forge/ui_modules.py`: deterministic `generate_bound_form`
   from a v1 workbook; correspondence checks that named bindings are declared;
-  `check_formula_issues` and `check_array_preview` for those kinds.
+  `check_formula_issues`, `check_array_preview` and `check_view_composition`.
 - TypeScript in `web/univer-spike/src/view-modules/`: parse, kind-specific
-  correspondence, `function-reference`, `bound-form`, `formula-issues` and
-  `array-preview` models, shared `dom.ts` / `labels.ts` mount helpers, DOM
-  mount into the existing Functions panel body (`#function-coverage`,
-  `#function-list`, `#function-empty`), a bound-form mount in the Bindings
-  panel, a formula-issues mount into `#formula-issues-note` /
-  `#formula-issue-list` (keeping `.issue` / `.issue-list` with `vm-issue` /
-  `vm-issue-list`), and an array-preview mount into `#array-note` /
-  `#array-table` (keeping `.array-table` with `vm-array-table`). Authoring
-  contract: `web/univer-spike/VIEW_MODULES.md`.
+  correspondence, panel kind models, `view-composition`, shared `dom.ts` /
+  `labels.ts` mount helpers (empty `role="status"`, `aria-label`, shared
+  observation formatting), DOM mount into the existing panel bodies including
+  `#formula-issues-empty` / `#array-result-empty`. Authoring contract:
+  `web/univer-spike/VIEW_MODULES.md`.
 - Tests: schema + fixtures + generator in Python
-  (`python/tests/test_ui_module_manifest.py`); renderer refusals, Functions
-  panel, bound-form, formula-issues and array-preview observations in Node
+  (`python/tests/test_ui_module_manifest.py`); renderer refusals, panel
+  observations, empty/aria states and composition in Node
   (`web/univer-spike/test/view-modules.node.test.mjs`).
 - Index this proposal as spec 15. `docs/specs/univer-spike.md` layout names
   the files.
@@ -84,8 +85,9 @@ cells, or calculation behaviour the engines do not have.
   `bound-form` uses the same pattern; `formula-issues` keeps warn-styled
   `.issue` buttons and also emits `vm-issue` / `vm-issue-list`;
   `array-preview` keeps `.array-table` and also emits `vm-array-table`.
-- A multi-module view composition document. That is a later additive member of
-  this companion, not a workbook field.
+  Empty states share `role="status"`.
+- Promoting `view-composition` to a public host contract, tagged release, or
+  MCP tool (**G-D**). The composition document stays Formula Lab-internal.
 - The renderer calling `calculate`, `applyEdits`, or inventing spill
   placement, typed-binding constraints (spec 06 / 09 steps 2 and 6), or Excel
   results. Bound-form values, formula-issues rows and array-preview cells are
@@ -104,15 +106,17 @@ key is invalid, not ignored.
 ### D2. Vocabulary
 
 *Module kind*: a registered renderer, closed enum. v1: `function-reference`,
-`bound-form`, `formula-issues`, `array-preview`.
+`bound-form`, `formula-issues`, `array-preview`, `view-composition`.
 *Slot*: a named input or output on the module, with a `value_type`.
 *Binding*: the slot's source, one of `catalog.functions`,
 `workbook.bindings.input` / `output` plus the binding **name** (not an ad-hoc
 `Sheet!A1`), `session.diagnostics`, `session.array_result`.
+*Layout entry* (composition only): `{ module_id, panel }` where `panel` is
+one of `functions` | `bindings` | `issues` | `array`.
 *Host context*: read-only data the page already has (catalog, notes, optional
 workbook bindings, optional session observations / diagnostics / array
-result). Missing context for a declared source is `missing_context`, not a
-guess.
+result, optional module registry for composition). Missing context for a
+declared source is `missing_context`, not a guess.
 
 ### D3. Correspondence (in addition to the schema)
 
@@ -149,6 +153,10 @@ guess.
    pins this with `if`/`then`; the renderer repeats it. A missing
    `context.arrayResult` key is `missing_context`; `null` means no preview
    for the current selection; a present observation is display-clipped only.
+9. `view-composition` requires empty slots and bindings, and a non-empty
+   `layout` of unique panels and unique `module_id`s. Other kinds must not
+   carry `layout`. When `context.modules` is supplied, every `module_id`
+   must resolve and its kind must match the panel (`PANEL_MODULE_KIND`).
 
 ### D4. Renderer
 
@@ -176,10 +184,15 @@ The mount keeps `#array-note` / `#array-table` and paints observation cells
 only (display clip; no spill). The host supplies the observation from the
 session projection it already holds; the renderer/mount do not calculate.
 
+`view-composition` reads `manifest.layout` and optional `context.modules`.
+It does not calculate. Formula Lab uses it to wire panel titles; a mount may
+paint the layout as a read-only list for tests.
+
 The Functions mount writes only into the Functions panel body. Bound-form
 mounts into the Bindings panel body. Formula issues mounts into the Formula
 issues panel body. Array preview mounts into the Array result panel body.
-None restyle the app bar, grid, or shared tokens.
+None restyle the app bar, grid, or shared tokens. Empty states use shared
+`role="status"` hosts; interactive rows keep keyboard focus behaviour.
 
 ### D5. Generation
 
@@ -276,4 +289,5 @@ those panels still list content and keep their ids.
 3. May a generated manifest name a cell that is not a declared binding?
    Default taken and enforced: no.
 4. Next after panel kinds: a multi-module view composition document?
-   Default recommended: yes, still Formula Lab-internal until G-D.
+   Default taken and implemented as Formula Lab-internal `view-composition`
+   until G-D.
