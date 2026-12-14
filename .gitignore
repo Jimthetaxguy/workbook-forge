@@ -11,6 +11,7 @@ build/
 *.so
 *.dylib
 .verification/
+tools/bench/rust_writer/target/
 
 # Scratch output of the README examples and of the canonical-model tests.
 fixtures/.tmp-*

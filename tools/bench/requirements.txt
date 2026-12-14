@@ -1,0 +1,18 @@
+# Development-only comparison libraries for tools/bench.
+# Permissive licenses only (README License and source policy).
+# Do not add these to runtime dependencies or pyproject.toml [project.dependencies].
+#
+# Install:  uv pip install -r tools/bench/requirements.txt
+#           # or: pip install -r tools/bench/requirements.txt
+#
+# Package            License
+# openpyxl           MIT
+# et-xmlfile         MIT (openpyxl transitive)
+# XlsxWriter         BSD-2-Clause
+# python-calamine    MIT
+# lxml               BSD-3-Clause
+
+openpyxl==3.1.5
+XlsxWriter==3.3.6
+python-calamine==0.10.0
+lxml==6.2.1

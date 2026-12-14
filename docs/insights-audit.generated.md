@@ -134,11 +134,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 489 | `tools/jev_critic.py` |
 | 425 | `tools/insights_audit.py` |
 | 424 | `tools/capability_matrix.py` |
+| 326 | `tools/bench/fixtures.py` |
+| 316 | `tools/bench/suites/xlsx_write.py` |
 | 307 | `tools/accounting_corpus/evaluate.py` |
 | 298 | `tools/corpus/capabilities.py` |
 | 270 | `tools/review/build_packet.py` |
-| 243 | `tools/compiler_phase_benchmark.py` |
-| 242 | `tools/review/run_repro.py` |
 
 ## Source-compiler runtime modules
 
