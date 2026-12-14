@@ -21,6 +21,7 @@ Registered kinds today:
 | `function-reference` | `fixtures/ui-modules/formula-lab-functions.v1.json` | Yes — Functions panel |
 | `bound-form` | Generated from v1 `bindings.inputs` / `outputs` via `generateBoundForm` | Yes — Bindings panel |
 | `formula-issues` | `fixtures/ui-modules/formula-lab-issues.v1.json` | Yes — Formula issues panel |
+| `array-preview` | `fixtures/ui-modules/formula-lab-array-preview.v1.json` | Yes — Array result panel |
 
 ## Authoring checklist
 
@@ -35,12 +36,13 @@ Registered kinds today:
 3. **Bind only to declared surfaces.** Do not invent `Sheet!A1` targets or
    promote cell labels into slots. `bound-form` names must match
    `workbook.bindings` keys. `formula-issues` binds only to
-   `session.diagnostics`.
+   `session.diagnostics`. `array-preview` binds only to `session.array_result`.
 4. **Separate model from mount.** `renderModule` → kind model; `mountRenderedModule`
-   (or kind `mount*`) paints DOM from that result. Bound-form fields and
-   formula-issues rows come from the manifest/context, not hardcoded HTML.
-   Interaction (search filter, issue click → go to cell) stays on the model or
-   a mount callback; it does not call the engine.
+   (or kind `mount*`) paints DOM from that result. Bound-form fields,
+   formula-issues rows, and array-preview cells come from the
+   manifest/context, not hardcoded HTML. Interaction (search filter, issue
+   click → go to cell) stays on the model or a mount callback; it does not
+   call the engine.
 5. **Reuse shared panel chrome.** Mounts use `src/view-modules/dom.ts` and
    `labels.ts`. Emit both `vm-*` and legacy `fn-*` / `empty` classes so
    `shell.css` and existing Playwright selectors stay aligned. Panel notes use
@@ -48,16 +50,18 @@ Registered kinds today:
    meta lines use `mountMetaLine` (Cell / Value) so screen readers hear the
    label. Formula issues keep `#formula-issue-list`, `.issue-list` /
    `.vm-issue-list`, and `.issue` / `.vm-issue` buttons (warn styling and
-   touch targets).
+   touch targets). Array preview keeps `#array-note` / `#array-table` /
+   `.array-table` with `vm-array-table` / `vm-array-scroll`.
 6. **Keep FLOWS.md wording.** Product claims say Workbook Forge; the demo name
    is Formula Lab. Panel titles stay Functions / Formula issues / Bound form
-   (with Inputs / Outputs groups). Error notices use `viewModuleErrorText` /
-   Python `view_module_error_text` (`code: message`), never a leading `Error:`.
-   Formula Lab calls `viewModuleErrorText` when a mount fails.
+   / Array result (with Inputs / Outputs groups). Error notices use
+   `viewModuleErrorText` / Python `view_module_error_text` (`code: message`),
+   never a leading `Error:`. Formula Lab calls `viewModuleErrorText` when a
+   mount fails.
 7. **Tests.** Schema + fixture in `python/tests/test_ui_module_manifest.py`;
    model, refusals, mount markup and empty/missing states in
    `web/univer-spike/test/view-modules.node.test.mjs`. Playwright covers the
-   mounted Functions, Bindings, and Formula issues panels.
+   mounted Functions, Bindings, Formula issues, and Array result panels.
 
 ## Shared styling tokens
 
@@ -70,6 +74,8 @@ Registered kinds today:
 | `.panel-note` | Kind-level explanatory sentence |
 | `.vm-issue-list` (+ `.issue-list`) | Formula issues list host |
 | `.vm-issue` (+ `.issue`) | Clickable diagnostic row (warn styling) |
+| `.vm-array-scroll` (+ `.array-scroll`) | Array preview scroll host |
+| `.vm-array-table` (+ `.array-table`) | Array preview observation grid |
 
 Do not invent a second list visual for a new kind. Extend these selectors.
 
@@ -88,7 +94,9 @@ src/view-modules/
   function-reference.ts    Functions model + mount
   bound-form.ts            generator, model + mount
   formula-issues.ts        diagnostics model + mount
+  array-preview.ts         array-result observation model + mount
 ```
 
 Python twin: `python/workbook_forge/ui_modules.py` (`generate_bound_form`,
-`check_formula_issues`, correspondence). Fixtures under `fixtures/ui-modules/`.
+`check_formula_issues`, `check_array_preview`, correspondence). Fixtures under
+`fixtures/ui-modules/`.

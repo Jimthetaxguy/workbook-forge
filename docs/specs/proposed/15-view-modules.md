@@ -1,7 +1,7 @@
 ---
 type: technical-specification
 status: proposed
-base: main 0161df4
+base: main c267cc3
 summary: A companion, schema-driven view layer for Formula Lab. Reusable UI modules declare a typed manifest (slots and bindings onto existing workbook or catalog surfaces). A host or an AI may compose only registered kinds. Generated documents must pass the same schema and correspondence checks as hand-written ones, and the renderer must not calculate, invent cells, or claim engine or Excel behaviour. No workbook schema_version or model_version change. Not a public host contract (G-D).
 ---
 
@@ -32,7 +32,8 @@ cells, or calculation behaviour the engines do not have.
   that layout from a workbook. Writes still go through the existing session.
   `formula-issues` lists session diagnostics in the Formula issues panel from
   a committed manifest; values are observations from the host's calculate
-  pass.
+  pass. `array-preview` shows a multi-cell formula result observation in the
+  Array result panel without placing spill cells.
 - Every manifest, including one an AI emitted, is valid only when it passes
   the JSON Schema **and** the correspondence rules below. Unknown kinds,
   unknown properties, unbound required slots and incompatible sources are
@@ -44,25 +45,29 @@ cells, or calculation behaviour the engines do not have.
 
 - `schemas/ui-module-manifest.v1.schema.json` (companion; Draft 2020-12,
   `additionalProperties: false` at every object). `kind` enum:
-  `function-reference`, `bound-form`, `formula-issues`.
+  `function-reference`, `bound-form`, `formula-issues`, `array-preview`.
 - `fixtures/ui-modules/formula-lab-functions.v1.json` (the Functions panel).
 - `fixtures/ui-modules/operating-scenario-bound-form.v1.json` (bound form of
   the operating-scenario workbook's declared bindings).
 - `fixtures/ui-modules/formula-lab-issues.v1.json` (the Formula issues panel).
+- `fixtures/ui-modules/formula-lab-array-preview.v1.json` (the Array result
+  panel).
 - `python/workbook_forge/ui_modules.py`: deterministic `generate_bound_form`
   from a v1 workbook; correspondence checks that named bindings are declared;
-  `check_formula_issues` for the diagnostics kind.
+  `check_formula_issues` and `check_array_preview` for those kinds.
 - TypeScript in `web/univer-spike/src/view-modules/`: parse, kind-specific
-  correspondence, `function-reference`, `bound-form` and `formula-issues`
-  models, shared `dom.ts` / `labels.ts` mount helpers, DOM mount into the
-  existing Functions panel body (`#function-coverage`, `#function-list`,
-  `#function-empty`), a bound-form mount in the Bindings panel, and a
-  formula-issues mount into `#formula-issues-note` / `#formula-issue-list`
-  (keeping `.issue` / `.issue-list` with `vm-issue` / `vm-issue-list`).
-  Authoring contract: `web/univer-spike/VIEW_MODULES.md`.
+  correspondence, `function-reference`, `bound-form`, `formula-issues` and
+  `array-preview` models, shared `dom.ts` / `labels.ts` mount helpers, DOM
+  mount into the existing Functions panel body (`#function-coverage`,
+  `#function-list`, `#function-empty`), a bound-form mount in the Bindings
+  panel, a formula-issues mount into `#formula-issues-note` /
+  `#formula-issue-list` (keeping `.issue` / `.issue-list` with `vm-issue` /
+  `vm-issue-list`), and an array-preview mount into `#array-note` /
+  `#array-table` (keeping `.array-table` with `vm-array-table`). Authoring
+  contract: `web/univer-spike/VIEW_MODULES.md`.
 - Tests: schema + fixtures + generator in Python
   (`python/tests/test_ui_module_manifest.py`); renderer refusals, Functions
-  panel, bound-form and formula-issues observations in Node
+  panel, bound-form, formula-issues and array-preview observations in Node
   (`web/univer-spike/test/view-modules.node.test.mjs`).
 - Index this proposal as spec 15. `docs/specs/univer-spike.md` layout names
   the files.
@@ -77,14 +82,14 @@ cells, or calculation behaviour the engines do not have.
 - Shared `vm-*` list, empty and labeled meta styles are the Formula Lab panel
   pattern; `function-reference` keeps its ids and also emits `vm-*`;
   `bound-form` uses the same pattern; `formula-issues` keeps warn-styled
-  `.issue` buttons and also emits `vm-issue` / `vm-issue-list`.
-- Kinds not implemented here (`array-preview`) and a multi-module view
-  composition document. Those are later additive members of this companion,
-  not workbook fields.
+  `.issue` buttons and also emits `vm-issue` / `vm-issue-list`;
+  `array-preview` keeps `.array-table` and also emits `vm-array-table`.
+- A multi-module view composition document. That is a later additive member of
+  this companion, not a workbook field.
 - The renderer calling `calculate`, `applyEdits`, or inventing spill
   placement, typed-binding constraints (spec 06 / 09 steps 2 and 6), or Excel
-  results. Bound-form values and formula-issues rows are session observations,
-  not a second calculator.
+  results. Bound-form values, formula-issues rows and array-preview cells are
+  session observations, not a second calculator.
 
 ## Design
 
@@ -99,14 +104,15 @@ key is invalid, not ignored.
 ### D2. Vocabulary
 
 *Module kind*: a registered renderer, closed enum. v1: `function-reference`,
-`bound-form`, `formula-issues`.
+`bound-form`, `formula-issues`, `array-preview`.
 *Slot*: a named input or output on the module, with a `value_type`.
 *Binding*: the slot's source, one of `catalog.functions`,
 `workbook.bindings.input` / `output` plus the binding **name** (not an ad-hoc
 `Sheet!A1`), `session.diagnostics`, `session.array_result`.
 *Host context*: read-only data the page already has (catalog, notes, optional
-workbook bindings, optional session observations / diagnostics). Missing
-context for a declared source is `missing_context`, not a guess.
+workbook bindings, optional session observations / diagnostics / array
+result). Missing context for a declared source is `missing_context`, not a
+guess.
 
 ### D3. Correspondence (in addition to the schema)
 
@@ -138,6 +144,11 @@ context for a declared source is `missing_context`, not a guess.
    pins this with `if`/`then`; the renderer repeats it. An empty diagnostics
    array is valid context (no issues); a missing `context.diagnostics` is
    `missing_context`.
+8. `array-preview` requires input slot `preview` of type `array_preview`
+   bound to `session.array_result`, and no other required slots. The schema
+   pins this with `if`/`then`; the renderer repeats it. A missing
+   `context.arrayResult` key is `missing_context`; `null` means no preview
+   for the current selection; a present observation is display-clipped only.
 
 ### D4. Renderer
 
@@ -160,9 +171,15 @@ the cell location and the diagnostic message (or code). The mount keeps
 callback. The host may call `calculate` to refresh observations; the
 renderer/mount do not.
 
+`array-preview` reads `context.arrayResult` (`address` + rectangular cells).
+The mount keeps `#array-note` / `#array-table` and paints observation cells
+only (display clip; no spill). The host supplies the observation from the
+session projection it already holds; the renderer/mount do not calculate.
+
 The Functions mount writes only into the Functions panel body. Bound-form
 mounts into the Bindings panel body. Formula issues mounts into the Formula
-issues panel body. None restyle the app bar, grid, or shared tokens.
+issues panel body. Array preview mounts into the Array result panel body.
+None restyle the app bar, grid, or shared tokens.
 
 ### D5. Generation
 
@@ -215,6 +232,8 @@ def test_generator_names_only_declared_bindings(): ...
 def test_undeclared_binding_name_is_refused(): ...
 def test_issues_panel_manifest_validates(): ...
 def test_formula_issues_requires_diagnostics_binding(): ...
+def test_array_preview_manifest_validates(): ...
+def test_array_preview_requires_session_array_binding(): ...
 ```
 
 ```javascript
@@ -234,11 +253,15 @@ test('the committed formula-issues manifest renders session diagnostics without 
 test('an empty diagnostics list mounts an empty formula-issues panel')
 test('missing diagnostics context is missing_context, not an invented list')
 test('a formula-issues manifest bound to the catalog is refused')
+test('the committed array-preview manifest renders session observations without inventing cells')
+test('a null arrayResult observation mounts an empty array-preview panel')
+test('missing arrayResult context is missing_context, not an invented grid')
+test('an array-preview manifest bound to diagnostics is refused')
 ```
 
-The Playwright Functions and Formula issues tests in
+The Playwright Functions, Formula issues and Array result tests in
 `web/univer-spike/tests/edit-export.spec.ts` stay the behavioural check that
-those panels still list content, keep their ids, and (for issues) select cells.
+those panels still list content and keep their ids.
 
 ## Open questions for James
 
@@ -248,9 +271,9 @@ those panels still list content, keep their ids, and (for issues) select cells.
 2. Next kind: `bound-form` generated from v1 `bindings.inputs` / `outputs`,
    still without a workbook version bump? Default taken and implemented:
    yes, as an additive enum member; writes through the existing session;
-   values are observations. `formula-issues` from `session.diagnostics` is
-   also implemented as an additive kind.
+   values are observations. `formula-issues` and `array-preview` are also
+   implemented as additive kinds.
 3. May a generated manifest name a cell that is not a declared binding?
    Default taken and enforced: no.
-4. Next kind after these: `array-preview` from `session.array_result`?
+4. Next after panel kinds: a multi-module view composition document?
    Default recommended: yes, still Formula Lab-internal until G-D.

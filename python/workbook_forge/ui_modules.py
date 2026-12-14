@@ -17,6 +17,7 @@ from .model import Bindings, Workbook
 MANIFEST_VERSION = 1
 BOUND_FORM_KIND = "bound-form"
 FORMULA_ISSUES_KIND = "formula-issues"
+ARRAY_PREVIEW_KIND = "array-preview"
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 _BINDING_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
@@ -200,6 +201,36 @@ def check_formula_issues(manifest: Mapping[str, Any]) -> None:
             "incompatible_binding",
             "bindings.diagnostics",
             "formula-issues must bind diagnostics to session.diagnostics",
+        )
+
+
+def check_array_preview(manifest: Mapping[str, Any]) -> None:
+    """Kind-specific correspondence for array-preview (in addition to the schema)."""
+    if manifest.get("kind") != ARRAY_PREVIEW_KIND:
+        return
+    slots = manifest.get("slots")
+    bindings = manifest.get("bindings")
+    if not isinstance(slots, Mapping) or not isinstance(bindings, Mapping):
+        _refuse("invalid_manifest", "", "manifest must have slots and bindings")
+    inputs = slots.get("inputs", {})
+    outputs = slots.get("outputs", {})
+    if not isinstance(inputs, Mapping) or not isinstance(outputs, Mapping):
+        _refuse("invalid_manifest", "slots", "inputs and outputs must be objects")
+    if set(inputs) != {"preview"} or outputs:
+        _refuse("invalid_manifest", "slots", "array-preview requires only input slot preview")
+    slot = inputs.get("preview")
+    if not isinstance(slot, Mapping) or slot.get("value_type") != "array_preview" or slot.get("required") is False:
+        _refuse(
+            "invalid_manifest",
+            "slots.inputs.preview",
+            "preview must be a required array_preview slot",
+        )
+    source = _binding_source(bindings, "preview")
+    if source.get("kind") != "session.array_result":
+        _refuse(
+            "incompatible_binding",
+            "bindings.preview",
+            "array-preview must bind preview to session.array_result",
         )
 
 

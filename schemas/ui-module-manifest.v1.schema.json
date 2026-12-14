@@ -14,7 +14,7 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "kind": {
-      "enum": ["function-reference", "bound-form", "formula-issues"]
+      "enum": ["function-reference", "bound-form", "formula-issues", "array-preview"]
     },
     "title": {"type": "string", "minLength": 1},
     "slots": {"$ref": "#/$defs/slots"},
@@ -160,6 +160,66 @@
                     "required": ["kind"],
                     "properties": {
                       "kind": {"const": "session.diagnostics"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"kind": {"const": "array-preview"}},
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["inputs", "outputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["preview"],
+                "properties": {
+                  "preview": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["value_type"],
+                    "properties": {
+                      "value_type": {"const": "array_preview"},
+                      "required": {"type": "boolean"}
+                    }
+                  }
+                }
+              },
+              "outputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["preview"],
+            "properties": {
+              "preview": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source"],
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind"],
+                    "properties": {
+                      "kind": {"const": "session.array_result"}
                     }
                   }
                 }

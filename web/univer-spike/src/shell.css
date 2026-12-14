@@ -840,12 +840,14 @@ select:focus-visible {
   border-color: color-mix(in srgb, var(--warn-text) 45%, var(--warn-border));
 }
 
+.vm-array-scroll,
 .array-scroll {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
+.vm-array-table,
 .array-table {
   border-collapse: collapse;
   width: 100%;
@@ -853,32 +855,39 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.vm-array-table td,
 .array-table td {
   padding: 4px 8px;
   border: 1px solid var(--border);
   white-space: nowrap;
 }
 
+.vm-array-table tr:first-child td,
 .array-table tr:first-child td {
   border-top: 0;
 }
 
+.vm-array-table tr:last-child td,
 .array-table tr:last-child td {
   border-bottom: 0;
 }
 
+.vm-array-table td:first-child,
 .array-table td:first-child {
   border-left: 0;
 }
 
+.vm-array-table td:last-child,
 .array-table td:last-child {
   border-right: 0;
 }
 
+.vm-array-table td.num,
 .array-table td.num {
   text-align: right;
 }
 
+.vm-array-table td.blank,
 .array-table td.blank {
   color: var(--muted);
 }
