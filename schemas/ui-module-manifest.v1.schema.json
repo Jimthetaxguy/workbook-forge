@@ -14,13 +14,18 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "kind": {
-      "enum": ["function-reference", "bound-form", "formula-issues", "array-preview"]
+      "enum": ["function-reference", "bound-form", "formula-issues", "array-preview", "view-composition"]
     },
     "title": {"type": "string", "minLength": 1},
     "slots": {"$ref": "#/$defs/slots"},
     "bindings": {
       "type": "object",
       "additionalProperties": {"$ref": "#/$defs/binding"}
+    },
+    "layout": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/layoutEntry"}
     }
   },
   "allOf": [
@@ -228,9 +233,67 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {"kind": {"const": "view-composition"}},
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["layout"],
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["inputs", "outputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              },
+              "outputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          },
+          "layout": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"$ref": "#/$defs/layoutEntry"}
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "layout": false
+        }
+      }
     }
   ],
   "$defs": {
+    "layoutEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module_id", "panel"],
+      "properties": {
+        "module_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "panel": {
+          "enum": ["functions", "bindings", "issues", "array"]
+        }
+      }
+    },
     "slots": {
       "type": "object",
       "additionalProperties": false,

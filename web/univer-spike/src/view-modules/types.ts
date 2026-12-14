@@ -8,12 +8,32 @@ export const FUNCTION_REFERENCE_KIND = 'function-reference';
 export const BOUND_FORM_KIND = 'bound-form';
 export const FORMULA_ISSUES_KIND = 'formula-issues';
 export const ARRAY_PREVIEW_KIND = 'array-preview';
+export const VIEW_COMPOSITION_KIND = 'view-composition';
 
 export type ModuleKind =
   | typeof FUNCTION_REFERENCE_KIND
   | typeof BOUND_FORM_KIND
   | typeof FORMULA_ISSUES_KIND
-  | typeof ARRAY_PREVIEW_KIND;
+  | typeof ARRAY_PREVIEW_KIND
+  | typeof VIEW_COMPOSITION_KIND;
+
+/** Formula Lab chrome panel keys a composition may fill. Closed enum. */
+export type CompositionPanel = 'functions' | 'bindings' | 'issues' | 'array';
+
+export type CompositionEntry = {
+  module_id: string;
+  panel: CompositionPanel;
+};
+
+/** Which registered panel kind may mount into each chrome slot. */
+export const PANEL_MODULE_KIND: Record<CompositionPanel, Exclude<ModuleKind, typeof VIEW_COMPOSITION_KIND>> = {
+  functions: FUNCTION_REFERENCE_KIND,
+  bindings: BOUND_FORM_KIND,
+  issues: FORMULA_ISSUES_KIND,
+  array: ARRAY_PREVIEW_KIND,
+};
+
+export const COMPOSITION_PANELS = Object.keys(PANEL_MODULE_KIND) as CompositionPanel[];
 
 export type SlotValueType =
   | 'catalog_functions'
@@ -57,6 +77,8 @@ export type ModuleManifest = {
     outputs: Record<string, Slot>;
   };
   bindings: Record<string, Binding>;
+  /** Only for view-composition: ordered chrome layout. */
+  layout?: CompositionEntry[];
 };
 
 export type CatalogFunction = {
@@ -117,6 +139,11 @@ export type ViewContext = {
    * Missing key → missing_context; null → no preview for the current selection.
    */
   arrayResult?: SessionArrayResult | null;
+  /**
+   * Optional registry of module manifests for view-composition correspondence.
+   * When present, every layout module_id must resolve and match the panel kind.
+   */
+  modules?: Record<string, ModuleManifest>;
 };
 
 /** One cell in a session array-result observation. */
@@ -194,6 +221,17 @@ export type ArrayPreviewModel = {
   cells: ArrayPreviewCell[][];
 };
 
+export type ViewCompositionEntryModel = CompositionEntry & {
+  moduleKind?: ModuleKind;
+  moduleTitle?: string;
+};
+
+export type ViewCompositionModel = {
+  title: string;
+  note: string;
+  entries: ViewCompositionEntryModel[];
+};
+
 export type RenderedModule =
   | {
       kind: typeof FUNCTION_REFERENCE_KIND;
@@ -214,6 +252,11 @@ export type RenderedModule =
       kind: typeof ARRAY_PREVIEW_KIND;
       manifest: ModuleManifest;
       model: ArrayPreviewModel;
+    }
+  | {
+      kind: typeof VIEW_COMPOSITION_KIND;
+      manifest: ModuleManifest;
+      model: ViewCompositionModel;
     };
 
 export type FunctionReferenceEntry = {
@@ -240,4 +283,9 @@ export class ViewModuleError extends Error {
     this.code = code;
     this.path = path;
   }
+}
+
+/** Shared fail-closed throw for parse, correspondence, and kind builders. */
+export function refuse(code: string, path: string, message: string): never {
+  throw new ViewModuleError(code, path, message);
 }

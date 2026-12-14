@@ -22,6 +22,7 @@ Registered kinds today:
 | `bound-form` | Generated from v1 `bindings.inputs` / `outputs` via `generateBoundForm` | Yes — Bindings panel |
 | `formula-issues` | `fixtures/ui-modules/formula-lab-issues.v1.json` | Yes — Formula issues panel |
 | `array-preview` | `fixtures/ui-modules/formula-lab-array-preview.v1.json` | Yes — Array result panel |
+| `view-composition` | `fixtures/ui-modules/formula-lab-chrome.v1.json` | Layout registry for the four panels (Formula Lab-internal; not a host API) |
 
 ## Authoring checklist
 
@@ -32,11 +33,14 @@ Registered kinds today:
 2. **Fail closed.** Unknown properties, unbound required slots, incompatible
    sources, undeclared workbook binding names → typed `ViewModuleError` codes
    (`additional_property`, `unbound_slot`, `incompatible_binding`,
-   `unknown_binding`, `unknown_kind`, `missing_context`, …).
+   `unknown_binding`, `unknown_kind`, `missing_context`, `unknown_module`,
+   `duplicate_panel`, …). Use shared `refuse()` / Python `_refuse`.
 3. **Bind only to declared surfaces.** Do not invent `Sheet!A1` targets or
    promote cell labels into slots. `bound-form` names must match
    `workbook.bindings` keys. `formula-issues` binds only to
    `session.diagnostics`. `array-preview` binds only to `session.array_result`.
+   `view-composition` has empty slots/bindings and a `layout` of
+   `{ module_id, panel }` entries (closed panel enum).
 4. **Separate model from mount.** `renderModule` → kind model; `mountRenderedModule`
    (or kind `mount*`) paints DOM from that result. Bound-form fields,
    formula-issues rows, and array-preview cells come from the
@@ -46,12 +50,12 @@ Registered kinds today:
 5. **Reuse shared panel chrome.** Mounts use `src/view-modules/dom.ts` and
    `labels.ts`. Emit both `vm-*` and legacy `fn-*` / `empty` classes so
    `shell.css` and existing Playwright selectors stay aligned. Panel notes use
-   `.panel-note`; empty lists use `mountEmpty` (`.vm-empty.empty`); labeled
-   meta lines use `mountMetaLine` (Cell / Value) so screen readers hear the
-   label. Formula issues keep `#formula-issue-list`, `.issue-list` /
-   `.vm-issue-list`, and `.issue` / `.vm-issue` buttons (warn styling and
-   touch targets). Array preview keeps `#array-note` / `#array-table` /
-   `.array-table` with `vm-array-table` / `vm-array-scroll`.
+   `.panel-note`; empty lists use `mountEmpty` / `setEmptyState`
+   (`.vm-empty.empty`, `role="status"`); labeled meta lines use `mountMetaLine`
+   (Cell / Value). Observation scalars share `formatObservationValue`. Formula
+   issues keep `#formula-issue-list` and `#formula-issues-empty`. Array preview
+   keeps `#array-note` / `#array-table` / `#array-result-empty` with
+   `vm-array-table` / `vm-array-scroll`. List and table hosts get `aria-label`.
 6. **Keep FLOWS.md wording.** Product claims say Workbook Forge; the demo name
    is Formula Lab. Panel titles stay Functions / Formula issues / Bound form
    / Array result (with Inputs / Outputs groups). Error notices use
@@ -70,10 +74,10 @@ Registered kinds today:
 | `.vm-group` (+ `.fn-group`) | Sticky section heading + list |
 | `.vm-item` (+ `.fn`) | One list row |
 | `.vm-meta` / `.vm-label` / `.vm-missing` | Labeled Cell/Value lines |
-| `.vm-empty` (+ `.empty`) | Empty search or empty bound-form |
+| `.vm-empty` (+ `.empty`) | Empty search, bound-form, issues, or array (`role="status"`) |
 | `.panel-note` | Kind-level explanatory sentence |
 | `.vm-issue-list` (+ `.issue-list`) | Formula issues list host |
-| `.vm-issue` (+ `.issue`) | Clickable diagnostic row (warn styling) |
+| `.vm-issue` (+ `.issue`) | Clickable diagnostic row (warn styling; `aria-label`) |
 | `.vm-array-scroll` (+ `.array-scroll`) | Array preview scroll host |
 | `.vm-array-table` (+ `.array-table`) | Array preview observation grid |
 
@@ -83,20 +87,21 @@ Do not invent a second list visual for a new kind. Extend these selectors.
 
 ```
 src/view-modules/
-  types.ts                 manifests, context, models, ViewModuleError
+  types.ts                 manifests, context, models, ViewModuleError, refuse
   validate.ts              fail-closed parse + correspondence
   render.ts                dispatch on kind → model
   mount.ts                 dispatch on kind → DOM mount
   companion.ts             host-side BoundFormSource (no command-API change)
   session-observations.ts  snapshot/calc → observation maps (read-only)
   labels.ts                shared copy and error text
-  dom.ts                   shared mount helpers (group, item, meta, empty)
+  dom.ts                   shared mount helpers (group, item, meta, empty, format)
   function-reference.ts    Functions model + mount
   bound-form.ts            generator, model + mount
   formula-issues.ts        diagnostics model + mount
   array-preview.ts         array-result observation model + mount
+  view-composition.ts      Formula Lab panel layout model + mount
 ```
 
 Python twin: `python/workbook_forge/ui_modules.py` (`generate_bound_form`,
-`check_formula_issues`, `check_array_preview`, correspondence). Fixtures under
-`fixtures/ui-modules/`.
+`check_formula_issues`, `check_array_preview`, `check_view_composition`,
+correspondence). Fixtures under `fixtures/ui-modules/`.

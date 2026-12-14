@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — View-composition and panel UX consistency
+- Changed: Spec 15 Formula Lab-internal `view-composition` kind (`layout` of panel→module_id; fixture `formula-lab-chrome.v1.json`) plus shared empty/aria chrome across Functions, Bindings, Formula issues and Array result (`mountEmpty`/`setEmptyState`/`formatObservationValue`, shared `refuse`, `#formula-issues-empty` / `#array-result-empty`). Docs/VIEW_MODULES status tables. No `schema_version` / `model_version` change. Did not touch evaluators or `rust/src/lib.rs`.
+- Why: open question 4 on Spec 15 (composition) plus UI/UX consistency across mounted panels without a public host promise (G-D).
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype only; composition is not a host API.
+- Next/remaining: James on G-D.
+
 ### 2026-12-13 — cursor/Composer — Array-preview view module
 - Changed: additive `array-preview` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `array_preview` → `session.array_result`; fixture `fixtures/ui-modules/formula-lab-array-preview.v1.json`; TypeScript model/mount keeping `#array-note` / `#array-table` with `vm-array-table`; Formula Lab chrome mounts via `renderModule` + `mountRenderedModule` over session array observations (view does not calculate or spill). Python `check_array_preview`. Node and pytest coverage; docs/VIEW_MODULES/FLOWS. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
 - Why: proposed spec 15 next panel kind after formula-issues — same fail-closed companion path for multi-cell formula results already projected by the session.

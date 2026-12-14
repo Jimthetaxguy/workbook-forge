@@ -9,6 +9,7 @@ import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
 import operatingScenarioWorkbook from '../../../fixtures/operating-scenario.workbook.json';
 import arrayPreviewManifest from '../../../fixtures/ui-modules/formula-lab-array-preview.v1.json';
+import chromeComposition from '../../../fixtures/ui-modules/formula-lab-chrome.v1.json';
 import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
 import issuesManifest from '../../../fixtures/ui-modules/formula-lab-issues.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
@@ -34,6 +35,7 @@ import {
   type FunctionReferenceEntry,
   type SessionDiagnostic,
 } from './view-modules/types';
+import { parseManifest } from './view-modules/validate';
 import './shell.css';
 
 const DEFAULT_MODE: Mode = 'not-execute';
@@ -132,8 +134,17 @@ const functionEntries: FunctionReferenceEntry[] = [];
 const moduleHosts = {
   'function-reference': { coverage: $('function-coverage'), list: $('function-list') },
   'bound-form': { note: $('bound-form-note'), list: $('bound-form-list') },
-  'formula-issues': { note: $('formula-issues-note'), list: $('formula-issue-list') },
-  'array-preview': { note: $('array-note'), table: $('array-table') },
+  'formula-issues': {
+    note: $('formula-issues-note'),
+    list: $('formula-issue-list'),
+    empty: $('formula-issues-empty'),
+  },
+  'array-preview': {
+    note: $('array-note'),
+    table: $('array-table'),
+    scroll: $('array-scroll'),
+    empty: $('array-result-empty'),
+  },
 } as const;
 
 function buildFunctionReference() {
@@ -185,15 +196,43 @@ async function boot() {
   };
 
   // ---------- Side panel ----------
+  // Panel chrome follows the Formula Lab-internal view-composition companion
+  // (G-D stays open: not a public host API). Titles come from child manifests.
 
   const panel = $('panel');
   const panelTitle = $('panel-title');
   let boundFormTitle = 'Bound form';
+  const chrome = renderModule(chromeComposition, {
+    modules: {
+      'formula-lab-functions': parseManifest(functionsManifest),
+      'bound-form': generateBoundForm(emptyBoundFormSource()),
+      'formula-lab-issues': parseManifest(issuesManifest),
+      'formula-lab-array-preview': parseManifest(arrayPreviewManifest),
+    },
+  });
+  if (chrome.kind !== 'view-composition') {
+    throw new Error(`expected view-composition, got ${chrome.kind}`);
+  }
+  const panelTitleFromChrome = (panelName: PanelView, fallback: string) => {
+    const entry = chrome.model.entries.find((item) => item.panel === panelName);
+    return entry?.moduleTitle ?? fallback;
+  };
   const views: Record<PanelView, { section: HTMLElement; title: string; toggle?: HTMLElement }> = {
-    functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
+    functions: {
+      section: $('functions'),
+      title: panelTitleFromChrome('functions', functionsManifest.title),
+      toggle: $('functions-toggle'),
+    },
     bindings: { section: $('bound-form'), title: boundFormTitle, toggle: $('bindings-toggle') },
-    issues: { section: $('formula-issues'), title: issuesManifest.title, toggle: $('issues-toggle') },
-    array: { section: $('array-result'), title: arrayPreviewManifest.title },
+    issues: {
+      section: $('formula-issues'),
+      title: panelTitleFromChrome('issues', issuesManifest.title),
+      toggle: $('issues-toggle'),
+    },
+    array: {
+      section: $('array-result'),
+      title: panelTitleFromChrome('array', arrayPreviewManifest.title),
+    },
   };
   /** Give the keyboard back to the grid: Univer reads cell keys from its hidden cell editor. */
   const focusGrid = () => document.getElementById('__editor___INTERNAL_EDITOR__DOCS_NORMAL')?.focus({ preventScroll: true });
@@ -406,6 +445,8 @@ async function boot() {
   const clearFormulaIssuesMount = () => {
     moduleHosts['formula-issues'].note.textContent = '';
     moduleHosts['formula-issues'].list.replaceChildren();
+    moduleHosts['formula-issues'].empty.textContent = '';
+    moduleHosts['formula-issues'].empty.hidden = true;
     issueCount.textContent = '0';
     issuesToggle.hidden = true;
     issuesToggle.title = issuesManifest.title;
@@ -476,6 +517,10 @@ async function boot() {
   const clearArrayPreviewMount = () => {
     moduleHosts['array-preview'].note.textContent = '';
     moduleHosts['array-preview'].table.replaceChildren();
+    moduleHosts['array-preview'].table.hidden = true;
+    moduleHosts['array-preview'].scroll.hidden = true;
+    moduleHosts['array-preview'].empty.textContent = '';
+    moduleHosts['array-preview'].empty.hidden = true;
     arrayChip.hidden = true;
     arrayChip.textContent = '';
   };

@@ -93,15 +93,19 @@
         </section>
         <section id="bound-form" class="panel-body" data-testid="bound-form" hidden>
           <p id="bound-form-note" class="panel-note"></p>
-          <div id="bound-form-list"></div>
+          <div id="bound-form-list" aria-label="Bound form"></div>
         </section>
         <section id="formula-issues" class="panel-body" data-testid="formula-issues" hidden>
           <p id="formula-issues-note" class="panel-note"></p>
-          <ul id="formula-issue-list" class="issue-list vm-issue-list"></ul>
+          <ul id="formula-issue-list" class="issue-list vm-issue-list" aria-label="Formula issues"></ul>
+          <p id="formula-issues-empty" class="vm-empty empty" role="status" hidden></p>
         </section>
         <section id="array-result" class="panel-body" data-testid="array-result" hidden>
           <p id="array-note" class="panel-note"></p>
-          <div class="array-scroll vm-array-scroll"><table id="array-table" class="array-table vm-array-table"></table></div>
+          <p id="array-result-empty" class="vm-empty empty" role="status" hidden></p>
+          <div id="array-scroll" class="array-scroll vm-array-scroll">
+            <table id="array-table" class="array-table vm-array-table" aria-label="Array result preview"></table>
+          </div>
         </section>
       </aside>
     </main>

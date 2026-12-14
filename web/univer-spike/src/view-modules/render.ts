@@ -7,10 +7,12 @@ import {
   BOUND_FORM_KIND,
   FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
+  VIEW_COMPOSITION_KIND,
   type RenderedModule,
   type ViewContext,
 } from './types.ts';
 import { parseManifest } from './validate.ts';
+import { buildViewCompositionModel } from './view-composition.ts';
 
 /** Validate a manifest and build the registered kind's model. Does not calculate. */
 export function renderModule(manifest: unknown, context: ViewContext): RenderedModule {
@@ -34,6 +36,13 @@ export function renderModule(manifest: unknown, context: ViewContext): RenderedM
       kind: ARRAY_PREVIEW_KIND,
       manifest: parsed,
       model: buildArrayPreviewModel(parsed, context),
+    };
+  }
+  if (parsed.kind === VIEW_COMPOSITION_KIND) {
+    return {
+      kind: VIEW_COMPOSITION_KIND,
+      manifest: parsed,
+      model: buildViewCompositionModel(parsed, context),
     };
   }
   return {
