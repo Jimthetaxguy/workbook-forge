@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — reciprocal trigonometry
+- Changed: implemented `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH` and `ACOTH` in both engines. Catalog entries, semantic specs and Microsoft source records for all eight. Seventy-eight shared fixtures on top of main's 3,124 (→ 3,202), including Microsoft printed examples, reciprocal identities, the `|number| < 2^27` magnitude bound, `COT(0)=#DIV/0!`, `ACOTH` domain refusals, and hyperbolic overflow profiles. README/CONTEXT/status counts updated (206 → 214 implemented; 315 → 307 catalog-only). Catalog `coverage.note` counts match 214/307. Insights skipped-family list drops reciprocal trig.
+- Why: insights rank 6 second slice after hyperbolic trigonometry; clean scalar kernels with Microsoft pages.
+- Evidence: expected values from Microsoft's COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH pages (COT(30)=-0.156; COT(45)=0.617; CSC(15)=1.538; SEC(45)=1.90359; SEC(30)=6.48292; ACOT(2)=0.4636; COTH(2)=1.037; CSCH(1.5)=0.4696; SECH(45)=5.73E-20; SECH(30)=1.87E-13; ACOTH(6)=0.168) and independent reciprocal identities. Never from either engine.
+- Boundaries: `|number| >= 2^27` returns `#NUM!` as Microsoft documents. `COT(0)` is `#DIV/0!` as documented; `CSC(0)`, `COTH(0)` and `CSCH(0)` return `#DIV/0!` as Workbook Forge profiles. `ACOTH` outside `|number| > 1` returns `#NUM!`. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: `TEXT`/`FIXED`/`NUMBERVALUE`; simple financial leftovers; P0-6/P0-7.
+
 ### 2026-12-13 — cursor/Composer — Mount bound-form in Formula Lab chrome
 - Changed: Formula Lab Bindings panel mounts `bound-form` from `generateBoundForm` (companion manifest), shared `mountRenderedModule` dispatch, session observations via snapshot/calculate (view does not calculate), `viewModuleErrorText` on mount failure. Playwright and Node coverage. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
 - Why: proposed spec 15 next slice — show declared v1 inputs/outputs beside the sheet without hardcoding the form.

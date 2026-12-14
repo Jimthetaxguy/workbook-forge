@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 206 implemented / 315 catalog-only of
-521 inventory functions; 3,124 shared fixture cases; 206 semantic specs; every
+**Scope snapshot (from the appendix).** 214 implemented / 307 catalog-only of
+521 inventory functions; 3,202 shared fixture cases; 214 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -126,15 +126,12 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-315 catalog-only names. **Skipped families** (still catalog-only after hyperbolic
-trigonometry) from the appendix:
-
-| Family | Names |
-| --- | --- |
-| Reciprocal trig | `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH`, `ACOTH` |
+307 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
+reciprocal trigonometry (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`)
+shipped 2026-12-13.
 
 Catalog-only by category (appendix): Statistical 87, Engineering 49,
-Compatibility 37, Math 26, Financial 28, Text 24, Lookup 20, Information 8,
+Compatibility 37, Financial 28, Text 24, Math 18, Lookup 20, Information 8,
 Database 12, Logical 8, Cube 7, …
 
 ### Ranked implementation batches
@@ -146,7 +143,7 @@ Database 12, Logical 8, Cube 7, …
 | 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | `T` already shipped with TYPE. `CLEAN`/`UNICHAR`/`UNICODE` shipped 2026-12-13. Isolate `TEXT`/`FIXED`/`NUMBERVALUE` in a follow-up. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK` (if inventoried), `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | One shaping primitive per PR; shared shape fixtures; still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. |
-| 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Hyperbolic (`SINH`/`COSH`/`TANH`/`ASINH`/`ACOSH`/`ATANH`) shipped 2026-12-13. Reciprocal trig remains a follow-up PR. |
+| 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | One cash-rate PR; leave odd/price/yield for later. |
 | 8 | **Compatibility aliases** (37) | Mostly renames of Statistical modern names not yet implemented — **do not** add aliases before the modern function. | — | Track only; implement modern Statistical first when prioritized. |
 | 9 | **Statistical distributions / forecast** (87) | High Excel surface, high numeric-profile risk, low agent urgency vs lookups/text. | `L` | Defer until Excel observation capacity exists. |

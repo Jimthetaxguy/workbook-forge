@@ -291,7 +291,9 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
         "LOG10": (1, 1), "PI": (0, 0), "SIGN": (1, 1),
         "SIN": (1, 1), "COS": (1, 1), "TAN": (1, 1), "ASIN": (1, 1), "ACOS": (1, 1),
         "ATAN": (1, 1), "SINH": (1, 1), "COSH": (1, 1), "TANH": (1, 1), "ASINH": (1, 1),
-        "ACOSH": (1, 1), "ATANH": (1, 1), "ATAN2": (2, 2), "DEGREES": (1, 1), "RADIANS": (1, 1),
+        "ACOSH": (1, 1), "ATANH": (1, 1), "COT": (1, 1), "CSC": (1, 1), "SEC": (1, 1),
+        "ACOT": (1, 1), "COTH": (1, 1), "CSCH": (1, 1), "SECH": (1, 1), "ACOTH": (1, 1),
+        "ATAN2": (2, 2), "DEGREES": (1, 1), "RADIANS": (1, 1),
         "CEILING": (2, 2), "FLOOR": (2, 2),
         "CEILING.MATH": (1, 3), "FLOOR.MATH": (1, 3), "MROUND": (2, 2), "TRUE": (0, 0),
         "FALSE": (0, 0), "XOR": (1, 254),
@@ -340,6 +342,14 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
         "ASINH": "ASINH(-2.5)=-1.647231146",
         "ACOSH": "ACOSH(1)=0",
         "ATANH": "ATANH(0.76159416)=1.00000001",
+        "COT": "COT(30)=-0.156",
+        "CSC": "CSC(15)=1.538",
+        "SEC": "SEC(45)=1.90359",
+        "ACOT": "ACOT(2)=0.4636",
+        "COTH": "COTH(2)=1.037",
+        "CSCH": "CSCH(1.5)=0.4696",
+        "SECH": "SECH(45)=5.73E-20",
+        "ACOTH": "ACOTH(6)=0.168",
         "DEGREES": "DEGREES(PI())=180",
         "RADIANS": "RADIANS(270)=4.712389",
     }
@@ -355,6 +365,13 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
     atanh_domain = lookup_function("ATANH")["semantic_spec"]["semantics"]["domain_profile"]
     assert "excluding the endpoints" in atanh_domain
     assert "does not name the error" in atanh_domain
+    for name in ("COT", "CSC", "SEC", "COTH", "CSCH", "SECH"):
+        magnitude = lookup_function(name)["semantic_spec"]["semantics"]["magnitude_profile"]
+        assert "2^27" in magnitude
+    assert "#DIV/0!" in lookup_function("COT")["semantic_spec"]["semantics"]["documented_behavior"]
+    acoth_domain = lookup_function("ACOTH")["semantic_spec"]["semantics"]["domain_profile"]
+    assert "greater than 1" in acoth_domain
+    assert "#NUM!" in acoth_domain
     atan2 = lookup_function("ATAN2")["semantic_spec"]["semantics"]
     assert "#DIV/0!" in atan2["documented_behavior"]
     assert "x_num, then y_num" in atan2["argument_order"]

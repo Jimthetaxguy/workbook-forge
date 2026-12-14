@@ -3986,8 +3986,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }
         "SQRT" | "POWER" | "EXP" | "LN" | "LOG" | "LOG10" | "PI" | "SIGN" | "SIN" | "COS"
         | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH" | "ACOSH"
-        | "ATANH" | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING" | "FLOOR" | "CEILING.MATH"
-        | "FLOOR.MATH" | "MROUND" | "TRUE" | "FALSE" => {
+        | "ATANH" | "COT" | "CSC" | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH"
+        | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH"
+        | "MROUND" | "TRUE" | "FALSE" => {
             return worksheet_functions::scalar_math_call(name, args, env);
         }
         "BITAND" | "BITOR" | "BITXOR" | "BITLSHIFT" | "BITRSHIFT" | "BASE" | "DECIMAL" => {
