@@ -1,4 +1,5 @@
 import {
+  ARRAY_PREVIEW_KIND,
   BOUND_FORM_KIND,
   FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
@@ -25,7 +26,12 @@ const SLOT_TYPES = new Set<SlotValueType>([
   'number',
   'boolean',
 ]);
-const KINDS = new Set<ModuleKind>([FUNCTION_REFERENCE_KIND, BOUND_FORM_KIND, FORMULA_ISSUES_KIND]);
+const KINDS = new Set<ModuleKind>([
+  FUNCTION_REFERENCE_KIND,
+  BOUND_FORM_KIND,
+  FORMULA_ISSUES_KIND,
+  ARRAY_PREVIEW_KIND,
+]);
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 export const BINDING_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
@@ -199,6 +205,26 @@ function checkFormulaIssues(manifest: ModuleManifest) {
   }
 }
 
+function checkArrayPreview(manifest: ModuleManifest) {
+  const inputNames = Object.keys(manifest.slots.inputs);
+  const outputNames = Object.keys(manifest.slots.outputs);
+  if (inputNames.length !== 1 || inputNames[0] !== 'preview' || outputNames.length !== 0) {
+    refuse('invalid_manifest', 'slots', 'array-preview requires only input slot preview');
+  }
+  const slot = manifest.slots.inputs.preview;
+  if (slot.value_type !== 'array_preview' || slot.required === false) {
+    refuse('invalid_manifest', 'slots.inputs.preview', 'preview must be a required array_preview slot');
+  }
+  const source = manifest.bindings.preview?.source;
+  if (source?.kind !== 'session.array_result') {
+    refuse(
+      'incompatible_binding',
+      'bindings.preview',
+      'array-preview must bind preview to session.array_result',
+    );
+  }
+}
+
 /** Fail-closed parse of a module manifest. Matches schemas/ui-module-manifest.v1.schema.json. */
 export function parseManifest(value: unknown): ModuleManifest {
   if (!isPlainObject(value)) refuse('invalid_manifest', '', 'manifest must be an object');
@@ -240,5 +266,6 @@ export function parseManifest(value: unknown): ModuleManifest {
   if (kind === FUNCTION_REFERENCE_KIND) checkFunctionReference(manifest);
   if (kind === BOUND_FORM_KIND) checkBoundForm(manifest);
   if (kind === FORMULA_ISSUES_KIND) checkFormulaIssues(manifest);
+  if (kind === ARRAY_PREVIEW_KIND) checkArrayPreview(manifest);
   return manifest;
 }

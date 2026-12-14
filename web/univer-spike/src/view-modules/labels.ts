@@ -18,6 +18,10 @@ export const FORMULA_ISSUES_NOTE =
 export const FORMULA_ISSUES_FALLBACK =
   'formula could not be calculated';
 
+/** Spill is unsupported; values are session observations only. */
+export const ARRAY_PREVIEW_SPILL_NOTE =
+  'Workbook Forge does not place array results into neighboring cells yet, so the cell stays blank and the values are shown here.';
+
 /**
  * Format a ViewModuleError for a panel notice. Formula Lab uses this when a
  * view-module mount fails (`main.ts`). Does not invent engine text.

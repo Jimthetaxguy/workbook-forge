@@ -1,10 +1,12 @@
 // Kind-dispatch mount for Formula Lab view modules (proposed spec 15).
 // The page paints from renderModule's result; it does not hardcode field lists.
+import { mountArrayPreview } from './array-preview.ts';
 import { mountBoundForm } from './bound-form.ts';
 import type { El } from './dom.ts';
 import { mountFormulaIssues } from './formula-issues.ts';
 import { mountFunctionReference } from './function-reference.ts';
 import {
+  ARRAY_PREVIEW_KIND,
   BOUND_FORM_KIND,
   FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
@@ -28,10 +30,16 @@ export type FormulaIssuesHost = {
   list: Pick<HTMLElement, 'append' | 'replaceChildren'>;
 };
 
+export type ArrayPreviewHost = {
+  note: { textContent: string | null };
+  table: Pick<HTMLElement, 'replaceChildren'>;
+};
+
 export type MountHosts = {
   [FUNCTION_REFERENCE_KIND]: FunctionReferenceHost;
   [BOUND_FORM_KIND]: BoundFormHost;
   [FORMULA_ISSUES_KIND]: FormulaIssuesHost;
+  [ARRAY_PREVIEW_KIND]: ArrayPreviewHost;
 };
 
 export type MountOptions = {
@@ -41,7 +49,8 @@ export type MountOptions = {
 export type MountResult =
   | { kind: typeof FUNCTION_REFERENCE_KIND; entries: FunctionReferenceEntry[] }
   | { kind: typeof BOUND_FORM_KIND }
-  | { kind: typeof FORMULA_ISSUES_KIND; count: number };
+  | { kind: typeof FORMULA_ISSUES_KIND; count: number }
+  | { kind: typeof ARRAY_PREVIEW_KIND; rows: number; columns: number; chipLabel: string };
 
 /** Paint a validated render result into the kind's host slots. */
 export function mountRenderedModule(
@@ -60,6 +69,16 @@ export function mountRenderedModule(
     const host = hosts[FORMULA_ISSUES_KIND];
     mountFormulaIssues(host, rendered.model, el, options.onIssueSelect);
     return { kind: FORMULA_ISSUES_KIND, count: rendered.model.issues.length };
+  }
+  if (rendered.kind === ARRAY_PREVIEW_KIND) {
+    const host = hosts[ARRAY_PREVIEW_KIND];
+    mountArrayPreview(host, rendered.model, el);
+    return {
+      kind: ARRAY_PREVIEW_KIND,
+      rows: rendered.model.rows,
+      columns: rendered.model.columns,
+      chipLabel: rendered.model.chipLabel,
+    };
   }
   const host = hosts[FUNCTION_REFERENCE_KIND];
   host.list.replaceChildren();

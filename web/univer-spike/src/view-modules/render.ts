@@ -1,7 +1,9 @@
+import { buildArrayPreviewModel } from './array-preview.ts';
 import { buildBoundFormModel } from './bound-form.ts';
 import { buildFormulaIssuesModel } from './formula-issues.ts';
 import { buildFunctionReferenceModel } from './function-reference.ts';
 import {
+  ARRAY_PREVIEW_KIND,
   BOUND_FORM_KIND,
   FORMULA_ISSUES_KIND,
   FUNCTION_REFERENCE_KIND,
@@ -25,6 +27,13 @@ export function renderModule(manifest: unknown, context: ViewContext): RenderedM
       kind: FORMULA_ISSUES_KIND,
       manifest: parsed,
       model: buildFormulaIssuesModel(parsed, context),
+    };
+  }
+  if (parsed.kind === ARRAY_PREVIEW_KIND) {
+    return {
+      kind: ARRAY_PREVIEW_KIND,
+      manifest: parsed,
+      model: buildArrayPreviewModel(parsed, context),
     };
   }
   return {

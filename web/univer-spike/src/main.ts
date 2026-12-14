@@ -8,6 +8,7 @@
 import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
 import operatingScenarioWorkbook from '../../../fixtures/operating-scenario.workbook.json';
+import arrayPreviewManifest from '../../../fixtures/ui-modules/formula-lab-array-preview.v1.json';
 import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
 import issuesManifest from '../../../fixtures/ui-modules/formula-lab-issues.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
@@ -28,6 +29,7 @@ import { renderModule } from './view-modules/render';
 import { observationsFromSession } from './view-modules/session-observations';
 import {
   ViewModuleError,
+  type ArrayPreviewCell,
   type BoundFormSource,
   type FunctionReferenceEntry,
   type SessionDiagnostic,
@@ -131,6 +133,7 @@ const moduleHosts = {
   'function-reference': { coverage: $('function-coverage'), list: $('function-list') },
   'bound-form': { note: $('bound-form-note'), list: $('bound-form-list') },
   'formula-issues': { note: $('formula-issues-note'), list: $('formula-issue-list') },
+  'array-preview': { note: $('array-note'), table: $('array-table') },
 } as const;
 
 function buildFunctionReference() {
@@ -190,7 +193,7 @@ async function boot() {
     functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
     bindings: { section: $('bound-form'), title: boundFormTitle, toggle: $('bindings-toggle') },
     issues: { section: $('formula-issues'), title: issuesManifest.title, toggle: $('issues-toggle') },
-    array: { section: $('array-result'), title: 'Array result' },
+    array: { section: $('array-result'), title: arrayPreviewManifest.title },
   };
   /** Give the keyboard back to the grid: Univer reads cell keys from its hidden cell editor. */
   const focusGrid = () => document.getElementById('__editor___INTERNAL_EDITOR__DOCS_NORMAL')?.focus({ preventScroll: true });
@@ -461,14 +464,35 @@ async function boot() {
   };
 
   // ---------- Selection: totals and array preview ----------
+  // Array preview mounts from the array-preview view module over session
+  // observations (adapter.arrayResult). The view does not calculate or spill.
 
   const stats = $('selection-stats');
   const arrayChip = $('array-chip');
-  const arrayNote = $('array-note');
-  const arrayTable = $<HTMLTableElement>('array-table');
-  const MAX_PREVIEW = { rows: 200, columns: 50 };
   let selections: Range[] = [];
   let selectionFor = '';
+  let arrayPreviewFailedFor: string | null = null;
+
+  const clearArrayPreviewMount = () => {
+    moduleHosts['array-preview'].note.textContent = '';
+    moduleHosts['array-preview'].table.replaceChildren();
+    arrayChip.hidden = true;
+    arrayChip.textContent = '';
+  };
+
+  const asArrayPreviewCells = (rows: unknown[][]): ArrayPreviewCell[][] =>
+    rows.map((row) =>
+      row.map((value): ArrayPreviewCell => {
+        if (value === null || value === undefined) return null;
+        if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') return value;
+        if (typeof value === 'object' && value !== null && 'error' in value) {
+          const code = (value as { error?: unknown }).error;
+          return { error: typeof code === 'string' ? code : '' };
+        }
+        return null;
+      }),
+    );
+
   const paintSelection = () => {
     const sheet = adapter.activeSheetName();
     const key = `${source.name}#${adapter.revision}#${sheet}#${JSON.stringify(selections)}`;
@@ -488,35 +512,35 @@ async function boot() {
     const only = selections.length === 1 && selections[0].startRow === selections[0].endRow && selections[0].startColumn === selections[0].endColumn ? selections[0] : null;
     const address = only ? toA1(only.startRow, only.startColumn) : null;
     const rows = sheet && address ? adapter.arrayResult(sheet, address) : null;
-    if (!rows) {
-      arrayChip.hidden = true;
+    if (!rows || !address) {
+      clearArrayPreviewMount();
+      arrayPreviewFailedFor = null;
       if (panelView === 'array') showPanel(null);
       return;
     }
-    const columns = Math.max(0, ...rows.map((row) => row.length));
-    arrayChip.hidden = false;
-    arrayChip.textContent = `Array result: ${rows.length} by ${columns}`;
-    const clipped = rows.length > MAX_PREVIEW.rows || columns > MAX_PREVIEW.columns;
-    arrayNote.textContent =
-      `The formula in ${address} returns ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} by ${columns} ${columns === 1 ? 'column' : 'columns'}. ` +
-      'Workbook Forge does not place array results into neighboring cells yet, so the cell stays blank and the values are shown here.' +
-      (clipped ? ` Showing the first ${Math.min(rows.length, MAX_PREVIEW.rows)} rows and ${Math.min(columns, MAX_PREVIEW.columns)} columns.` : '');
-    arrayTable.replaceChildren(
-      ...rows.slice(0, MAX_PREVIEW.rows).map((row) =>
-        el(
-          'tr',
-          {},
-          Array.from({ length: Math.min(columns, MAX_PREVIEW.columns) }, (_, c) => {
-            const value = row[c] ?? null;
-            if (value === null) return el('td', { className: 'blank' });
-            if (typeof value === 'number') return el('td', { className: 'num', textContent: String(value) });
-            if (typeof value === 'boolean') return el('td', { textContent: value ? 'TRUE' : 'FALSE' });
-            return el('td', { textContent: typeof value === 'string' ? value : value.error });
-          }),
-        ),
-      ),
-    );
-    if (panelView === null) showPanel('array');
+    try {
+      const rendered = renderModule(arrayPreviewManifest, {
+        arrayResult: { address, rows: asArrayPreviewCells(rows) },
+      });
+      const mounted = mountRenderedModule(rendered, moduleHosts, el);
+      if (mounted.kind !== 'array-preview') {
+        throw new Error(`expected array-preview, got ${mounted.kind}`);
+      }
+      arrayPreviewFailedFor = null;
+      arrayChip.hidden = false;
+      arrayChip.textContent = mounted.chipLabel;
+      if (panelView === null) showPanel('array');
+    } catch (error) {
+      clearArrayPreviewMount();
+      if (error instanceof ViewModuleError) {
+        if (arrayPreviewFailedFor !== key) {
+          arrayPreviewFailedFor = key;
+          showNotice(viewModuleErrorText(error));
+        }
+        return;
+      }
+      throw error;
+    }
   };
   arrayChip.onclick = () => {
     panelOpener = arrayChip;
@@ -715,10 +739,13 @@ async function boot() {
       applyCompanionForName(next.name);
       clearBoundFormMount();
       clearFormulaIssuesMount();
+      clearArrayPreviewMount();
       keptRevision = adapter.revision;
       issuesFor = null;
       issuesFailedFor = null;
+      arrayPreviewFailedFor = null;
       boundFormFor = null;
+      selectionFor = '';
       if (panelView !== 'functions' && panelView !== 'bindings') showPanel(null);
       showStatus();
     } catch (error) {

@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "id": "formula-lab-array-preview",
+  "kind": "array-preview",
+  "title": "Array result",
+  "slots": {
+    "inputs": {
+      "preview": {
+        "value_type": "array_preview"
+      }
+    },
+    "outputs": {}
+  },
+  "bindings": {
+    "preview": {
+      "source": {
+        "kind": "session.array_result"
+      }
+    }
+  }
+}

@@ -32,9 +32,11 @@
   values come from session observations and the renderer does not calculate.
   The Formula issues panel mounts `formula-issues` from
   `fixtures/ui-modules/formula-lab-issues.v1.json` over `session.diagnostics`
-  (same observation rule). Shared panel list, empty and labeled meta markup
-  live under `univer-spike/src/view-modules/` with `vm-*` classes in
-  `shell.css`. Authoring contract:
+  (same observation rule). The Array result panel mounts `array-preview` from
+  `fixtures/ui-modules/formula-lab-array-preview.v1.json` over
+  `session.array_result` (display only; no spill). Shared panel list, empty
+  and labeled meta markup live under `univer-spike/src/view-modules/` with
+  `vm-*` classes in `shell.css`. Authoring contract:
   [`univer-spike/VIEW_MODULES.md`](univer-spike/VIEW_MODULES.md). That
   companion is not a host API.
 

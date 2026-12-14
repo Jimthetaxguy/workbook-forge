@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { mountArrayPreview } from '../src/view-modules/array-preview.ts';
 import { generateBoundForm, mountBoundForm } from '../src/view-modules/bound-form.ts';
 import {
   asWorkbookBindings,
@@ -13,6 +14,7 @@ import {
 import { mountFormulaIssues } from '../src/view-modules/formula-issues.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
 import {
+  ARRAY_PREVIEW_SPILL_NOTE,
   BOUND_FORM_EMPTY,
   BOUND_FORM_NOTE,
   BOUND_FORM_VALUE_MISSING,
@@ -30,6 +32,9 @@ const manifest = JSON.parse(
 );
 const issuesManifest = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-issues.v1.json', import.meta.url), 'utf8'),
+);
+const arrayPreviewManifest = JSON.parse(
+  readFileSync(new URL('../../../fixtures/ui-modules/formula-lab-array-preview.v1.json', import.meta.url), 'utf8'),
 );
 const boundForm = JSON.parse(
   readFileSync(new URL('../../../fixtures/ui-modules/operating-scenario-bound-form.v1.json', import.meta.url), 'utf8'),
@@ -110,7 +115,7 @@ test('the committed Functions manifest renders the catalog, grouped as today', (
 });
 
 test('an unknown kind is refused and does not render', () => {
-  const document = { ...manifest, kind: 'array-preview' };
+  const document = { ...manifest, kind: 'view-composition' };
   assert.throws(() => renderModule(document, context), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'unknown_kind');
@@ -415,6 +420,10 @@ function emptyHosts() {
       note: { textContent: null },
       list: { children: [], replaceChildren(...nodes) { this.children = nodes; }, append(...nodes) { this.children.push(...nodes); } },
     },
+    'array-preview': {
+      note: { textContent: null },
+      table: { children: [], replaceChildren(...nodes) { this.children = nodes; } },
+    },
   };
 }
 
@@ -493,6 +502,71 @@ test('a formula-issues manifest bound to the catalog is refused', () => {
   const document = structuredClone(issuesManifest);
   document.bindings.diagnostics.source = { kind: 'catalog.functions' };
   assert.throws(() => renderModule(document, { diagnostics: [] }), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'incompatible_binding');
+    return true;
+  });
+});
+
+test('the committed array-preview manifest renders session observations without inventing cells', () => {
+  const rows = [
+    [1, 2],
+    [null, { error: '#N/A' }],
+    [true, 'text'],
+  ];
+  const rendered = renderModule(arrayPreviewManifest, {
+    arrayResult: { address: 'A1', rows },
+  });
+  assert.equal(rendered.kind, 'array-preview');
+  assert.equal(rendered.model.title, 'Array result');
+  assert.equal(rendered.model.address, 'A1');
+  assert.equal(rendered.model.rows, 3);
+  assert.equal(rendered.model.columns, 2);
+  assert.equal(rendered.model.clipped, false);
+  assert.equal(rendered.model.chipLabel, 'Array result: 3 by 2');
+  assert.match(rendered.model.note, /The formula in A1 returns 3 rows by 2 columns/);
+  assert.match(rendered.model.note, new RegExp(ARRAY_PREVIEW_SPILL_NOTE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.deepEqual(rendered.model.cells, rows);
+
+  const note = { textContent: null };
+  const table = { children: [], replaceChildren(...nodes) { this.children = nodes; } };
+  mountArrayPreview({ note, table }, rendered.model, el);
+  assert.equal(note.textContent, rendered.model.note);
+  assert.equal(table.children.length, 3);
+  assert.equal(table.children[0].children[0].className, 'num');
+  assert.equal(table.children[0].children[0].textContent, '1');
+  assert.equal(table.children[1].children[0].className, 'blank');
+  assert.equal(table.children[1].children[1].textContent, '#N/A');
+  assert.equal(table.children[2].children[0].textContent, 'TRUE');
+  assert.equal(table.children[2].children[1].textContent, 'text');
+});
+
+test('a null arrayResult observation mounts an empty array-preview panel', () => {
+  const rendered = renderModule(arrayPreviewManifest, { arrayResult: null });
+  assert.equal(rendered.kind, 'array-preview');
+  assert.equal(rendered.model.rows, 0);
+  assert.equal(rendered.model.chipLabel, '');
+  const hosts = emptyHosts();
+  const mounted = mountRenderedModule(rendered, hosts, el);
+  assert.equal(mounted.kind, 'array-preview');
+  assert.equal(mounted.rows, 0);
+  assert.equal(hosts['array-preview'].note.textContent, '');
+  assert.equal(hosts['array-preview'].table.children.length, 0);
+});
+
+test('missing arrayResult context is missing_context, not an invented grid', () => {
+  assert.throws(() => renderModule(arrayPreviewManifest, {}), (error) => {
+    assert.equal(error instanceof ViewModuleError, true);
+    assert.equal(error.code, 'missing_context');
+    assert.equal(error.path, 'arrayResult');
+    return true;
+  });
+});
+
+test('an array-preview manifest bound to diagnostics is refused', () => {
+  const document = structuredClone(arrayPreviewManifest);
+  document.bindings.preview.source = { kind: 'session.diagnostics' };
+  assert.throws(() => renderModule(document, { arrayResult: null }), (error) => {
     assert.equal(error instanceof ViewModuleError, true);
     assert.equal(error.code, 'incompatible_binding');
     return true;

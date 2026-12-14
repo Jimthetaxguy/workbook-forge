@@ -7,11 +7,13 @@ export const MANIFEST_VERSION = 1;
 export const FUNCTION_REFERENCE_KIND = 'function-reference';
 export const BOUND_FORM_KIND = 'bound-form';
 export const FORMULA_ISSUES_KIND = 'formula-issues';
+export const ARRAY_PREVIEW_KIND = 'array-preview';
 
 export type ModuleKind =
   | typeof FUNCTION_REFERENCE_KIND
   | typeof BOUND_FORM_KIND
-  | typeof FORMULA_ISSUES_KIND;
+  | typeof FORMULA_ISSUES_KIND
+  | typeof ARRAY_PREVIEW_KIND;
 
 export type SlotValueType =
   | 'catalog_functions'
@@ -110,6 +112,20 @@ export type ViewContext = {
   };
   /** Session diagnostics for formula-issues. Missing means missing_context. */
   diagnostics?: SessionDiagnostic[];
+  /**
+   * Session array-result observation for array-preview.
+   * Missing key → missing_context; null → no preview for the current selection.
+   */
+  arrayResult?: SessionArrayResult | null;
+};
+
+/** One cell in a session array-result observation. */
+export type ArrayPreviewCell = number | string | boolean | { error: string } | null;
+
+/** Observed multi-cell formula result. Not worksheet spill placement. */
+export type SessionArrayResult = {
+  address: string;
+  rows: ArrayPreviewCell[][];
 };
 
 export type FunctionReferenceItem = {
@@ -166,6 +182,18 @@ export type FormulaIssuesModel = {
   issues: FormulaIssueItem[];
 };
 
+export type ArrayPreviewModel = {
+  title: string;
+  note: string;
+  chipLabel: string;
+  address: string;
+  rows: number;
+  columns: number;
+  clipped: boolean;
+  /** Display-clipped observation cells; never invented. */
+  cells: ArrayPreviewCell[][];
+};
+
 export type RenderedModule =
   | {
       kind: typeof FUNCTION_REFERENCE_KIND;
@@ -181,6 +209,11 @@ export type RenderedModule =
       kind: typeof FORMULA_ISSUES_KIND;
       manifest: ModuleManifest;
       model: FormulaIssuesModel;
+    }
+  | {
+      kind: typeof ARRAY_PREVIEW_KIND;
+      manifest: ModuleManifest;
+      model: ArrayPreviewModel;
     };
 
 export type FunctionReferenceEntry = {

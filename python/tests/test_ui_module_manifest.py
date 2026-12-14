@@ -17,6 +17,7 @@ import pytest
 from workbook_forge.model import hydrate
 from workbook_forge.ui_modules import (
     ViewModuleError,
+    check_array_preview,
     check_bound_form,
     check_formula_issues,
     check_manifest_bindings_declared,
@@ -29,11 +30,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "ui-module-manifest.v1.schema.json"
 FUNCTIONS_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-functions.v1.json"
 ISSUES_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-issues.v1.json"
+ARRAY_PREVIEW_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-array-preview.v1.json"
 BOUND_FORM_PATH = ROOT / "fixtures" / "ui-modules" / "operating-scenario-bound-form.v1.json"
 WORKBOOK_PATH = ROOT / "fixtures" / "operating-scenario.workbook.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 FUNCTIONS = json.loads(FUNCTIONS_PATH.read_text(encoding="utf-8"))
 ISSUES = json.loads(ISSUES_PATH.read_text(encoding="utf-8"))
+ARRAY_PREVIEW = json.loads(ARRAY_PREVIEW_PATH.read_text(encoding="utf-8"))
 BOUND_FORM = json.loads(BOUND_FORM_PATH.read_text(encoding="utf-8"))
 WORKBOOK = json.loads(WORKBOOK_PATH.read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
@@ -61,6 +64,7 @@ def test_schema_is_draft_2020_12_and_closed():
         "function-reference",
         "bound-form",
         "formula-issues",
+        "array-preview",
     ]
 
 
@@ -85,12 +89,23 @@ def test_issues_panel_manifest_validates():
     check_formula_issues(ISSUES)
 
 
+def test_array_preview_manifest_validates():
+    VALIDATOR.validate(ARRAY_PREVIEW)
+    assert ARRAY_PREVIEW["id"] == "formula-lab-array-preview"
+    assert ARRAY_PREVIEW["kind"] == "array-preview"
+    assert ARRAY_PREVIEW["title"] == "Array result"
+    assert ARRAY_PREVIEW["slots"]["inputs"]["preview"]["value_type"] == "array_preview"
+    assert ARRAY_PREVIEW["bindings"]["preview"]["source"]["kind"] == "session.array_result"
+    assert ARRAY_PREVIEW["slots"]["outputs"] == {}
+    check_array_preview(ARRAY_PREVIEW)
+
+
 def test_unknown_kind_is_refused():
     document = copy.deepcopy(FUNCTIONS)
-    document["kind"] = "array-preview"
+    document["kind"] = "view-composition"
     with pytest.raises(jsonschema.ValidationError) as raised:
         VALIDATOR.validate(document)
-    assert "array-preview" in raised.value.message or "kind" in list(raised.value.schema_path)
+    assert "view-composition" in raised.value.message or "kind" in list(raised.value.schema_path)
 
 
 def test_additional_property_is_refused():
@@ -133,11 +148,34 @@ def test_unknown_slot_on_function_reference_is_refused():
 
 def test_workbook_versions_must_not_appear():
     for field in ("schema_version", "model_version"):
-        for fixture in (FUNCTIONS, BOUND_FORM, ISSUES):
+        for fixture in (FUNCTIONS, BOUND_FORM, ISSUES, ARRAY_PREVIEW):
             document = copy.deepcopy(fixture)
             document[field] = 1
             with pytest.raises(jsonschema.ValidationError):
                 VALIDATOR.validate(document)
+
+
+def test_array_preview_requires_session_array_binding():
+    document = copy.deepcopy(ARRAY_PREVIEW)
+    document["bindings"]["preview"]["source"] = {"kind": "catalog.functions"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+
+
+def test_array_preview_cannot_add_extra_slots():
+    document = copy.deepcopy(ARRAY_PREVIEW)
+    document["slots"]["inputs"]["extra"] = {"value_type": "text"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+
+
+def test_array_preview_kind_correspondence_refuses_optional_preview():
+    document = copy.deepcopy(ARRAY_PREVIEW)
+    document["slots"]["inputs"]["preview"]["required"] = False
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_array_preview(document)
+    assert raised.value.code == "invalid_manifest"
 
 
 def test_formula_issues_requires_diagnostics_binding():

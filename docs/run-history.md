@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — Array-preview view module
+- Changed: additive `array-preview` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `array_preview` → `session.array_result`; fixture `fixtures/ui-modules/formula-lab-array-preview.v1.json`; TypeScript model/mount keeping `#array-note` / `#array-table` with `vm-array-table`; Formula Lab chrome mounts via `renderModule` + `mountRenderedModule` over session array observations (view does not calculate or spill). Python `check_array_preview`. Node and pytest coverage; docs/VIEW_MODULES/FLOWS. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
+- Why: proposed spec 15 next panel kind after formula-issues — same fail-closed companion path for multi-cell formula results already projected by the session.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype only; not a host API (G-D). View composition remains.
+- Next/remaining: James on G-D; view composition.
+
 ### 2026-12-13 — cursor/Composer — Formula-issues view module
 - Changed: additive `formula-issues` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `diagnostics` → `session.diagnostics`; fixture `fixtures/ui-modules/formula-lab-issues.v1.json`; TypeScript model/mount keeping `#formula-issue-list` / `.issue` with `vm-issue` / `vm-issue-list`; Formula Lab chrome mounts via `renderModule` + `mountRenderedModule` over calculate diagnostics (view does not calculate). Python `check_formula_issues`. Node and pytest coverage; docs/VIEW_MODULES/FLOWS. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
 - Why: proposed spec 15 next panel kind after Functions and Bindings — same fail-closed companion path for session diagnostics.

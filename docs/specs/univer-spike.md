@@ -46,7 +46,9 @@ web/univer-spike/   Univer adapter and demo, using only the command API
                     (fixtures/ui-modules/operating-scenario-bound-form.v1.json)
                     and mounted in the Bindings panel; Formula issues from
                     fixtures/ui-modules/formula-lab-issues.v1.json over
-                    session.diagnostics. Not a host API.
+                    session.diagnostics; Array result from
+                    fixtures/ui-modules/formula-lab-array-preview.v1.json
+                    over session.array_result. Not a host API.
   VIEW_MODULES.md                           authoring contract for new kinds
   src/function-notes.ts                     argument lists and one-line
                     descriptions for the Functions panel and suggestions
