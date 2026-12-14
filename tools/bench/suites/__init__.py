@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.bench.suites import calc, journey, memory, xml_parse, xlsx_read, xlsx_write
+from tools.bench.suites import calc, journey, memory, phases, xml_parse, xlsx_read, xlsx_write
 
 SUITE_RUNNERS = {
     "xml": xml_parse.run,
@@ -11,6 +11,7 @@ SUITE_RUNNERS = {
     "calc": calc.run,
     "journey": journey.run,
     "memory": memory.run,
+    "phases": phases.run,
 }
 
 __all__ = ["SUITE_RUNNERS"]
