@@ -2041,6 +2041,217 @@ pub(super) fn bit_base_call(
     }
 }
 
+fn radix_bits(radix: u32) -> u32 {
+    match radix {
+        2 => 10,
+        8 => 30,
+        16 => 40,
+        _ => unreachable!("engineering conversion radix is 2, 8, or 16"),
+    }
+}
+
+fn radix_digits(radix: u32) -> &'static [u8] {
+    match radix {
+        2 => b"01",
+        8 => b"01234567",
+        16 => b"0123456789ABCDEF",
+        _ => unreachable!("engineering conversion radix is 2, 8, or 16"),
+    }
+}
+
+fn radix_digit_text(value: &Value) -> Result<String, FormulaError> {
+    match value {
+        Value::Error(error) => Err(error.clone()),
+        Value::Bool(flag) => Ok(if *flag {
+            "TRUE".to_string()
+        } else {
+            "FALSE".to_string()
+        }),
+        Value::Number(number) => {
+            if !number.is_finite() || *number != number.floor() {
+                return Err(FormulaError::Num);
+            }
+            Ok(format!("{number:.0}"))
+        }
+        Value::Blank => Ok(String::new()),
+        Value::Text(text) => Ok(text.clone()),
+    }
+}
+
+fn parse_twos_complement(text: &str, radix: u32) -> Result<i64, FormulaError> {
+    let bits = radix_bits(radix);
+    if text.is_empty() || text.chars().count() > 10 {
+        return Err(FormulaError::Num);
+    }
+    let digits = radix_digits(radix);
+    let mut total: u64 = 0;
+    for ch in text.chars() {
+        let upper = ch.to_ascii_uppercase();
+        if !upper.is_ascii_alphanumeric() {
+            return Err(FormulaError::Num);
+        }
+        let upper = upper as u8;
+        let index = match digits.iter().position(|&digit| digit == upper) {
+            Some(index) => index as u64,
+            None => return Err(FormulaError::Num),
+        };
+        total = total
+            .checked_mul(radix as u64)
+            .and_then(|value| value.checked_add(index))
+            .ok_or(FormulaError::Num)?;
+    }
+    let mask = (1u64 << bits) - 1;
+    total &= mask;
+    let sign_bit = 1u64 << (bits - 1);
+    if total & sign_bit != 0 {
+        Ok((total as i64) - (1i64 << bits))
+    } else {
+        Ok(total as i64)
+    }
+}
+
+fn format_twos_complement(
+    value: i64,
+    radix: u32,
+    places: Option<usize>,
+) -> Result<String, FormulaError> {
+    let bits = radix_bits(radix);
+    let minimum = -(1i64 << (bits - 1));
+    let maximum = (1i64 << (bits - 1)) - 1;
+    if value < minimum || value > maximum {
+        return Err(FormulaError::Num);
+    }
+    let mask = (1u64 << bits) - 1;
+    let (unsigned, width) = if value < 0 {
+        ((value as u64) & mask, 10usize)
+    } else {
+        let unsigned = value as u64;
+        let width = match places {
+            None => {
+                if unsigned == 0 {
+                    1
+                } else {
+                    let mut width = 0usize;
+                    let mut probe = unsigned;
+                    while probe > 0 {
+                        probe /= radix as u64;
+                        width += 1;
+                    }
+                    width
+                }
+            }
+            Some(places) => places,
+        };
+        (unsigned, width)
+    };
+    let digits = radix_digits(radix);
+    let mut chars = Vec::with_capacity(width);
+    let mut remaining = unsigned;
+    for _ in 0..width {
+        let rem = (remaining % radix as u64) as usize;
+        chars.push(digits[rem] as char);
+        remaining /= radix as u64;
+    }
+    if remaining != 0 {
+        return Err(FormulaError::Num);
+    }
+    Ok(chars.into_iter().rev().collect())
+}
+
+fn optional_places(value: Option<&Value>) -> Result<Option<usize>, FormulaError> {
+    match value {
+        None => Ok(None),
+        Some(value) => {
+            propagate_value_error(value)?;
+            let number = to_number(value)?;
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            let places = number.trunc() as i64;
+            if !(1..=10).contains(&places) {
+                return Err(FormulaError::Num);
+            }
+            Ok(Some(places as usize))
+        }
+    }
+}
+
+fn dec_source_integer(value: &Value) -> Result<i64, FormulaError> {
+    propagate_value_error(value)?;
+    let number = to_number(value)?;
+    if !number.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(number.trunc() as i64)
+}
+
+fn conversion_source_radix(name: &str) -> Option<u32> {
+    match name {
+        "BIN2DEC" | "BIN2HEX" | "BIN2OCT" => Some(2),
+        "HEX2BIN" | "HEX2DEC" | "HEX2OCT" => Some(16),
+        "OCT2BIN" | "OCT2DEC" | "OCT2HEX" => Some(8),
+        _ => None,
+    }
+}
+
+fn conversion_dest_radix(name: &str) -> Option<u32> {
+    match name {
+        "BIN2HEX" | "DEC2HEX" | "OCT2HEX" => Some(16),
+        "BIN2OCT" | "DEC2OCT" | "HEX2OCT" => Some(8),
+        "DEC2BIN" | "HEX2BIN" | "OCT2BIN" => Some(2),
+        _ => None,
+    }
+}
+
+/// BIN2*/DEC2*/HEX2*/OCT2* conversions from Microsoft's engineering pages.
+#[inline(never)]
+pub(super) fn base_conversion_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "BIN2DEC" | "HEX2DEC" | "OCT2DEC" => (1, 1),
+        _ => (1, 2),
+    };
+    arity(name, args, min, max)?;
+    // Evaluate arguments left to right; omitted places stay absent.
+    let first = match argument(&args[0], env)? {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    propagate_value_error(&first)?;
+    let places = if max == 2 {
+        match args.get(1) {
+            None | Some(Expr::Missing) => None,
+            Some(expression) => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    propagate_value_error(&value)?;
+                    optional_places(Some(&value))?
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+            },
+        }
+    } else {
+        None
+    };
+    if let Some(dest) = conversion_dest_radix(name) {
+        if name.starts_with("DEC2") {
+            let number = dec_source_integer(&first)?;
+            return Ok(Value::Text(format_twos_complement(number, dest, places)?));
+        }
+        let text = radix_digit_text(&first)?;
+        let source = conversion_source_radix(name).expect("cross-base has a source radix");
+        let signed = parse_twos_complement(&text, source)?;
+        return Ok(Value::Text(format_twos_complement(signed, dest, places)?));
+    }
+    // *2DEC
+    let text = radix_digit_text(&first)?;
+    let source = conversion_source_radix(name).expect("*2DEC has a source radix");
+    let signed = parse_twos_complement(&text, source)?;
+    Ok(Value::Number(signed as f64))
+}
+
 /// HOUR, MINUTE, SECOND and TIME.
 ///
 /// Fractional serials keep the time-of-day fraction. TIME wraps by the day
@@ -3850,7 +4061,8 @@ pub(super) fn text_format_call(
 }
 
 /// Dynamic-array shaping: TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*,
-/// TAKE, DROP and EXPAND. Twin of Python `_array_shaping_call`.
+/// TAKE, DROP, EXPAND, WRAPCOLS, WRAPROWS, SORTBY and TRIMRANGE.
+/// Twin of Python `_array_shaping_call`.
 fn blank_to_zero(value: Value) -> Value {
     match value {
         Value::Blank => Value::Number(0.0),
@@ -4256,6 +4468,287 @@ pub(super) fn array_shaping_call(
                 }
                 result.push(out);
             }
+            finish_array(result)
+        }
+        "WRAPCOLS" | "WRAPROWS" => {
+            arity(name, args, 2, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            if height != 1 && width != 1 {
+                return Err(FormulaError::Value);
+            }
+            let wrap_value = match eval(&args[1], env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+            };
+            propagate_value_error(&wrap_value)?;
+            let wrap_number = to_number(&wrap_value)?;
+            if !wrap_number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            let wrap_count = wrap_number.trunc() as i64;
+            if wrap_count < 1 {
+                return Err(FormulaError::Num);
+            }
+            let wrap_count = wrap_count as usize;
+            let pad = match optional_expand_pad_arg(args, 2, env)? {
+                None => Value::Error(FormulaError::NA),
+                Some(value) => value,
+            };
+            let values: Vec<Value> = if height == 1 {
+                matrix[0].iter().cloned().map(blank_to_zero).collect()
+            } else {
+                matrix
+                    .iter()
+                    .map(|row| blank_to_zero(row[0].clone()))
+                    .collect()
+            };
+            let by_columns = name == "WRAPCOLS";
+            if wrap_count >= values.len() {
+                return if by_columns {
+                    finish_array(values.into_iter().map(|value| vec![value]).collect())
+                } else {
+                    finish_array(vec![values])
+                };
+            }
+            let groups = values.len().div_ceil(wrap_count);
+            let (rows, cols) = if by_columns {
+                (wrap_count, groups)
+            } else {
+                (groups, wrap_count)
+            };
+            if rows.saturating_mul(cols) > MAX_ARRAY_CELLS {
+                return Err(FormulaError::Num);
+            }
+            let mut result = vec![vec![pad.clone(); cols]; rows];
+            for (index, value) in values.into_iter().enumerate() {
+                if by_columns {
+                    result[index % wrap_count][index / wrap_count] = value;
+                } else {
+                    result[index / wrap_count][index % wrap_count] = value;
+                }
+            }
+            finish_array(result)
+        }
+        "SORTBY" => {
+            if args.len() < 2 {
+                return Err(FormulaError::Value);
+            }
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            #[derive(Clone)]
+            enum KeyKind {
+                Number(Vec<f64>),
+                Text(Vec<String>),
+            }
+            struct SortByKey {
+                sort_columns: bool,
+                values: KeyKind,
+                sort_order: i64,
+            }
+            let mut keys: Vec<SortByKey> = Vec::new();
+            let mut index = 1usize;
+            while index < args.len() {
+                if matches!(args[index], Expr::Missing) {
+                    return Err(FormulaError::Value);
+                }
+                let by_value = eval(&args[index], env)?;
+                if let CalcValue::Scalar(Value::Error(error)) = &by_value {
+                    return Err(error.clone());
+                }
+                let by_matrix = calc_value_matrix(by_value);
+                let by_h = by_matrix.len();
+                let by_w = by_matrix.first().map_or(0, Vec::len);
+                if by_h != 1 && by_w != 1 {
+                    return Err(FormulaError::Value);
+                }
+                let by_values: Vec<Value> = if by_h == 1 {
+                    by_matrix[0].clone()
+                } else {
+                    by_matrix.iter().map(|row| row[0].clone()).collect()
+                };
+                let sort_columns = if by_values.len() == height {
+                    false
+                } else if by_values.len() == width && by_h == 1 {
+                    true
+                } else {
+                    return Err(FormulaError::Value);
+                };
+                if keys
+                    .first()
+                    .is_some_and(|key| key.sort_columns != sort_columns)
+                {
+                    return Err(FormulaError::Value);
+                }
+                if let Some(Value::Error(error)) = by_values
+                    .iter()
+                    .find(|value| matches!(value, Value::Error(_)))
+                {
+                    return Err(error.clone());
+                }
+                let mut numbers = Vec::new();
+                let mut texts = Vec::new();
+                let mut kind: Option<bool> = None;
+                for value in &by_values {
+                    match value {
+                        Value::Number(number) if number.is_finite() => {
+                            if kind.is_some_and(|is_number| !is_number) {
+                                return Err(FormulaError::Value);
+                            }
+                            kind = Some(true);
+                            numbers.push(*number);
+                        }
+                        Value::Number(_) => return Err(FormulaError::Num),
+                        Value::Text(text) => {
+                            if kind.is_some_and(|is_number| is_number) {
+                                return Err(FormulaError::Value);
+                            }
+                            kind = Some(false);
+                            texts.push(text.to_ascii_lowercase());
+                        }
+                        _ => return Err(FormulaError::Value),
+                    }
+                }
+                let values = if kind == Some(true) {
+                    KeyKind::Number(numbers)
+                } else {
+                    KeyKind::Text(texts)
+                };
+                index += 1;
+                let mut sort_order = 1i64;
+                if index < args.len() && !matches!(args[index], Expr::Missing) {
+                    match eval(&args[index], env)? {
+                        CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                            propagate_value_error(&value)?;
+                            if !matches!(value, Value::Blank)
+                                && !matches!(&value, Value::Text(_))
+                                && !matches!(value, Value::Bool(_))
+                            {
+                                let number = to_number(&value)?;
+                                if number.is_finite() && (number == 1.0 || number == -1.0) {
+                                    sort_order = number as i64;
+                                    index += 1;
+                                } else if number.is_finite() && number.fract() == 0.0 {
+                                    return Err(FormulaError::Value);
+                                }
+                            }
+                        }
+                        CalcValue::Range(_) | CalcValue::Array(_) => {}
+                    }
+                }
+                keys.push(SortByKey {
+                    sort_columns,
+                    values,
+                    sort_order,
+                });
+            }
+            let sort_columns = keys[0].sort_columns;
+            let length = if sort_columns { width } else { height };
+            let mut order: Vec<usize> = (0..length).collect();
+            for key in keys.iter().rev() {
+                order.sort_by(|&left, &right| {
+                    let ordering = match &key.values {
+                        KeyKind::Number(values) => values[left]
+                            .partial_cmp(&values[right])
+                            .expect("SORTBY rejects non-finite numbers"),
+                        KeyKind::Text(values) => values[left].cmp(&values[right]),
+                    };
+                    if key.sort_order == -1 {
+                        ordering.reverse()
+                    } else {
+                        ordering
+                    }
+                });
+            }
+            let result = if sort_columns {
+                matrix
+                    .iter()
+                    .map(|row| order.iter().map(|&index| row[index].clone()).collect())
+                    .collect()
+            } else {
+                order
+                    .into_iter()
+                    .map(|index| matrix[index].clone())
+                    .collect()
+            };
+            finish_array(result)
+        }
+        "TRIMRANGE" => {
+            arity(name, args, 1, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            let mode = |arg_index: usize, default: i64| -> Result<i64, FormulaError> {
+                match optional_scalar_arg(args, arg_index, env)? {
+                    None => Ok(default),
+                    Some(value) => {
+                        propagate_value_error(&value)?;
+                        let number = to_number(&value)?;
+                        if !number.is_finite() || number.fract() != 0.0 {
+                            return Err(FormulaError::Value);
+                        }
+                        let mode = number as i64;
+                        if !matches!(mode, 0..=3) {
+                            return Err(FormulaError::Value);
+                        }
+                        Ok(mode)
+                    }
+                }
+            };
+            let trim_rows = mode(1, 3)?;
+            let trim_cols = mode(2, 3)?;
+            let row_blank = |row: usize| {
+                matrix[row]
+                    .iter()
+                    .all(|value| matches!(value, Value::Blank))
+            };
+            let col_blank =
+                |col: usize| (0..height).all(|row| matches!(matrix[row][col], Value::Blank));
+            let mut top = 0usize;
+            let mut bottom = height;
+            let mut left = 0usize;
+            let mut right = width;
+            if matches!(trim_rows, 1 | 3) {
+                while top < bottom && row_blank(top) {
+                    top += 1;
+                }
+            }
+            if matches!(trim_rows, 2 | 3) {
+                while bottom > top && row_blank(bottom - 1) {
+                    bottom -= 1;
+                }
+            }
+            if matches!(trim_cols, 1 | 3) {
+                while left < right && col_blank(left) {
+                    left += 1;
+                }
+            }
+            if matches!(trim_cols, 2 | 3) {
+                while right > left && col_blank(right - 1) {
+                    right -= 1;
+                }
+            }
+            if top >= bottom || left >= right {
+                return Err(FormulaError::Calc);
+            }
+            let result = matrix[top..bottom]
+                .iter()
+                .map(|row| row[left..right].to_vec())
+                .collect();
             finish_array(result)
         }
         _ => unreachable!("array_shaping_call name is an array-shaping function"),

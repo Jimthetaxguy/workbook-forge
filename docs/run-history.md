@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Base conversion + array-shaping follow-ons
+
+- **Change:** Dual-engine `BIN2DEC`/`BIN2HEX`/`BIN2OCT`, `DEC2BIN`/`DEC2HEX`/
+  `DEC2OCT`, `HEX2BIN`/`HEX2DEC`/`HEX2OCT`, `OCT2BIN`/`OCT2DEC`/`OCT2HEX`, plus
+  `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE`. Shared two's-complement parse/
+  format helpers in each engine; wrap/sortby/trim extend the existing array-
+  shaping path. Coverage 267→283 implemented; catalog-only 254→238; fixtures
+  3456→3510; sources 297→313; semantic specs 267→283. `BASE`/`DECIMAL` were
+  already on main and are unchanged.
+- **Deferred:** `ARRAYTOTEXT` (concise General-format rendering is locale/
+  display dependent); Engineering BESSEL/complex/CONVERT; odd first/last
+  (`ODDF*`/`ODDL*`); Statistical distributions; LAMBDA/Cube/Web; trim-ref
+  syntax (`.:.`).
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages or independent arithmetic only.
+
 ## 2026-12-14 — Math/engineering catalog batch + ACCRINT/COUNT fidelity
 
 - **Change:** Dual-engine `SQRTPI`, `ARABIC`, `ROMAN`, `MULTINOMIAL`, `SERIESSUM`,
@@ -32,10 +48,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   aligned Python `SERIESSUM` with `math.pow` / Rust so a negative base with a
   non-integer exponent returns `#NUM!` (not `#VALUE!` from a complex leak).
 - **Deferred:** Odd first/last (`ODDF*`/`ODDL*`); WRAPCOLS/WRAPROWS/SORTBY/
-  TRIMRANGE; Engineering BESSEL/complex/CONVERT and base-conversion families;
-  Statistical distributions; LAMBDA/Cube/Web/host-dependent names. ROMAN concise
-  forms use replacement tables that reproduce Microsoft's printed examples
-  (architecture informed by Apache-2.0 POI; no source copied).
+  TRIMRANGE and base-conversion (both closed later the same day); Engineering
+  BESSEL/complex/CONVERT; Statistical distributions; LAMBDA/Cube/Web/host-
+  dependent names. ROMAN concise forms use replacement tables that reproduce
+  Microsoft's printed examples (architecture informed by Apache-2.0 POI; no
+  source copied).
 - **Boundary:** No `schema_version`/`model_version` bump.
 
 ## 2026-12-14 — Typed-literal criteria + approximate MATCH order parity

@@ -1,10 +1,12 @@
 """Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
-coupon-bond, SUBTOTAL/AGGREGATE and array-shaping helpers.
+coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
+and array-shaping helpers.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
 (including trigonometry) and XOR stay in ``__init__`` until a later extract.
 FILTER/SORT/UNIQUE/SEQUENCE stay beside them in ``__init__``; TRANSPOSE and the
-dynamic-array shaping family live here. Public evaluate APIs remain on the package root.
+dynamic-array shaping family (including WRAP*/SORTBY/TRIMRANGE) live here.
+Public evaluate APIs remain on the package root.
 """
 
 from __future__ import annotations
@@ -114,7 +116,15 @@ _ARRAY_SHAPING_NAMES = frozenset({
     "TAKE",
     "DROP",
     "EXPAND",
+    "WRAPCOLS",
+    "WRAPROWS",
+    "SORTBY",
+    "TRIMRANGE",
 })
+_ASCII_SORT_LOWER = str.maketrans(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "abcdefghijklmnopqrstuvwxyz",
+)
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
@@ -2701,6 +2711,206 @@ def _math_engineering_call(
         return 1.0 if first == second else 0.0
     return 1.0 if first >= second else 0.0
 
+
+# Engineering base-conversion family (10-character two's-complement digit strings).
+# Twin of ``base_conversion_call`` in rust/src/worksheet_functions.rs.
+_BASE_CONVERSION_ARITY = {
+    "BIN2DEC": (1, 1),
+    "BIN2HEX": (1, 2),
+    "BIN2OCT": (1, 2),
+    "DEC2BIN": (1, 2),
+    "DEC2HEX": (1, 2),
+    "DEC2OCT": (1, 2),
+    "HEX2BIN": (1, 2),
+    "HEX2DEC": (1, 1),
+    "HEX2OCT": (1, 2),
+    "OCT2BIN": (1, 2),
+    "OCT2DEC": (1, 1),
+    "OCT2HEX": (1, 2),
+}
+_RADIX_BITS = {2: 10, 8: 30, 16: 40}
+_RADIX_DIGITS = {2: "01", 8: "01234567", 16: "0123456789ABCDEF"}
+_RADIX_FROM_NAME = {
+    "BIN2DEC": 2,
+    "BIN2HEX": 2,
+    "BIN2OCT": 2,
+    "HEX2BIN": 16,
+    "HEX2DEC": 16,
+    "HEX2OCT": 16,
+    "OCT2BIN": 8,
+    "OCT2DEC": 8,
+    "OCT2HEX": 8,
+}
+_RADIX_TO_NAME = {
+    "BIN2HEX": 16,
+    "BIN2OCT": 8,
+    "DEC2BIN": 2,
+    "DEC2HEX": 16,
+    "DEC2OCT": 8,
+    "HEX2BIN": 2,
+    "HEX2OCT": 8,
+    "OCT2BIN": 2,
+    "OCT2HEX": 16,
+}
+
+
+def _radix_digit_text(value: object) -> str | ErrorValue:
+    """Digit-string argument: text, or a whole number's decimal spelling."""
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, (int, float)):
+        try:
+            number = float(value)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "number is outside the supported numeric range")
+        if not math.isfinite(number) or number != math.floor(number):
+            return ErrorValue("#NUM!", "digit string number must be a whole number")
+        return str(int(number))
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    return ErrorValue("#VALUE!", "digit string must be text or a number")
+
+
+def _parse_twos_complement(text: str, radix: int) -> int | ErrorValue:
+    """Parse up to 10 digits in ``radix`` as a signed two's-complement integer."""
+    bits = _RADIX_BITS[radix]
+    max_chars = 10
+    if text == "" or len(text) > max_chars:
+        return ErrorValue("#NUM!", "digit string length is outside the supported range")
+    alphabet = _RADIX_DIGITS[radix]
+    total = 0
+    for char in text:
+        if not (char.isascii() and char.isalnum()):
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        index = alphabet.find(char.upper())
+        if index < 0:
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        total = total * radix + index
+    sign_bit = 1 << (bits - 1)
+    mask = (1 << bits) - 1
+    total &= mask
+    if total & sign_bit:
+        return total - (1 << bits)
+    return total
+
+
+def _format_twos_complement(value: int, radix: int, places: int | None) -> str | ErrorValue:
+    """Format a signed integer in ``radix`` with optional leading-zero places."""
+    bits = _RADIX_BITS[radix]
+    minimum = -(1 << (bits - 1))
+    maximum = (1 << (bits - 1)) - 1
+    if value < minimum or value > maximum:
+        return ErrorValue("#NUM!", "number is outside the conversion range")
+    mask = (1 << bits) - 1
+    if value < 0:
+        # Negatives ignore places and use the full 10-character width.
+        width = 10
+        unsigned = value & mask
+    else:
+        unsigned = value
+        if places is None:
+            width = 1 if unsigned == 0 else int(math.floor(math.log(unsigned) / math.log(radix))) + 1
+        else:
+            width = places
+    alphabet = _RADIX_DIGITS[radix]
+    chars: list[str] = []
+    remaining = unsigned
+    for _ in range(width):
+        remaining, rem = divmod(remaining, radix)
+        chars.append(alphabet[rem])
+    if remaining != 0:
+        return ErrorValue("#NUM!", "result needs more characters than places")
+    return "".join(reversed(chars))
+
+
+def _optional_places(value: object) -> int | None | ErrorValue:
+    """Optional places: omitted → None; truncated; zero or negative → #NUM!."""
+    if value is _OPTIONAL_OMITTED:
+        return None
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "places must be a single value")
+    number = _binary64(value)
+    if isinstance(number, ErrorValue):
+        return number
+    if not math.isfinite(number):
+        return ErrorValue("#NUM!", "places must be finite")
+    places = int(math.trunc(number))
+    if places < 1:
+        return ErrorValue("#NUM!", "places must be at least 1")
+    if places > 10:
+        return ErrorValue("#NUM!", "places exceeds 10")
+    return places
+
+
+def _dec_source_integer(value: object) -> int | ErrorValue:
+    """DEC2* number: truncate toward zero to a whole integer."""
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "number must be a single value")
+    number = _binary64(value)
+    if isinstance(number, ErrorValue):
+        return number
+    if not math.isfinite(number):
+        return ErrorValue("#NUM!", "number must be finite")
+    return int(math.trunc(number))
+
+
+def _base_conversion_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """BIN2*/DEC2*/HEX2*/OCT2* conversions from Microsoft's engineering pages."""
+    arity = _BASE_CONVERSION_ARITY[name]
+    arity_error = _arity_range(name, arity[0], arity[1], len(children))
+    if arity_error is not None:
+        return arity_error
+
+    def evaluated(index: int) -> object:
+        if index >= len(children) or children[index].kind == "missing":
+            return _OPTIONAL_OMITTED
+        return _eval_value(children[index], cells, sheet_name, budget)
+
+    first = evaluated(0)
+    if isinstance(first, ErrorValue):
+        return first
+    places_value = evaluated(1) if arity[1] == 2 else _OPTIONAL_OMITTED
+    if isinstance(places_value, ErrorValue):
+        return places_value
+    places = _optional_places(places_value) if arity[1] == 2 else None
+    if isinstance(places, ErrorValue):
+        return places
+
+    if name.startswith("DEC2"):
+        number = _dec_source_integer(first)
+        if isinstance(number, ErrorValue):
+            return number
+        return _format_twos_complement(number, _RADIX_TO_NAME[name], places)
+
+    text = _radix_digit_text(first)
+    if isinstance(text, ErrorValue):
+        return text
+    source_radix = _RADIX_FROM_NAME[name]
+    signed = _parse_twos_complement(text, source_radix)
+    if isinstance(signed, ErrorValue):
+        return signed
+    if name.endswith("2DEC"):
+        return float(signed)
+    # Cross-base and destination range checks (HEX2BIN/OCT2BIN fit 10-bit, etc.).
+    return _format_twos_complement(signed, _RADIX_TO_NAME[name], places)
+
+
 def _plain_number_text(text: str) -> float | None:
     """Text that an aggregate reads as a number when typed directly.
 
@@ -3497,6 +3707,118 @@ def _choose_axes(
     return _formula_array_result(result)
 
 
+def _wrap_vector(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    wrap_count: int,
+    pad: Scalar,
+    *,
+    by_columns: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    """WRAPCOLS / WRAPROWS: require a vector; pad the final partial group."""
+    height = len(matrix)
+    width = len(matrix[0])
+    if height != 1 and width != 1:
+        return ErrorValue("#VALUE!", f"{name} vector must be one row or one column")
+    values = (
+        [_blank_to_zero(value) for value in matrix[0]]
+        if height == 1
+        else [_blank_to_zero(matrix[row][0]) for row in range(height)]
+    )
+    if wrap_count < 1:
+        return ErrorValue("#NUM!", f"{name} wrap_count must be at least 1")
+    if wrap_count >= len(values):
+        if by_columns:
+            return _formula_array_result(tuple((value,) for value in values))
+        return _formula_array_result((tuple(values),))
+    groups = (len(values) + wrap_count - 1) // wrap_count
+    if by_columns:
+        rows, cols = wrap_count, groups
+    else:
+        rows, cols = groups, wrap_count
+    if rows * cols > 100_000:
+        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    result: list[list[Scalar]] = [[pad] * cols for _ in range(rows)]
+    for index, value in enumerate(values):
+        if by_columns:
+            result[index % wrap_count][index // wrap_count] = value
+        else:
+            result[index // wrap_count][index % wrap_count] = value
+    return _formula_array_result(tuple(tuple(row) for row in result))
+
+
+def _sortby_key_tuple(
+    values: list[Scalar],
+) -> tuple[str, list[float] | list[str]] | ErrorValue:
+    """One SORTBY key column/row: all finite numbers or all text."""
+    key_error = next((value for value in values if isinstance(value, ErrorValue)), None)
+    if key_error is not None:
+        return key_error
+    numeric: list[float] = []
+    text: list[str] = []
+    kind: str | None = None
+    for value in values:
+        if isinstance(value, bool):
+            return ErrorValue("#VALUE!", "SORTBY supports finite numeric or text sort keys")
+        if isinstance(value, (int, float)):
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", "SORTBY numeric keys must be finite")
+            if kind not in (None, "number"):
+                return ErrorValue("#VALUE!", "SORTBY keys must have one consistent value type")
+            kind = "number"
+            numeric.append(number)
+        elif isinstance(value, str):
+            if kind not in (None, "text"):
+                return ErrorValue("#VALUE!", "SORTBY keys must have one consistent value type")
+            kind = "text"
+            text.append(value.translate(_ASCII_SORT_LOWER))
+        else:
+            return ErrorValue("#VALUE!", "SORTBY supports finite numeric or text sort keys")
+    if kind == "number":
+        return ("number", numeric)
+    return ("text", text)
+
+
+def _trimrange_array(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    trim_rows: int,
+    trim_cols: int,
+) -> ArrayValue | ErrorValue:
+    """TRIMRANGE: drop leading/trailing all-blank outer edges."""
+    height = len(matrix)
+    width = len(matrix[0])
+
+    def row_blank(row: int) -> bool:
+        return all(_is_blank_cell(matrix[row][col]) for col in range(width))
+
+    def col_blank(col: int) -> bool:
+        return all(_is_blank_cell(matrix[row][col]) for row in range(height))
+
+    top, bottom = 0, height
+    left, right = 0, width
+    if trim_rows in {1, 3}:
+        while top < bottom and row_blank(top):
+            top += 1
+    if trim_rows in {2, 3}:
+        while bottom > top and row_blank(bottom - 1):
+            bottom -= 1
+    if trim_cols in {1, 3}:
+        while left < right and col_blank(left):
+            left += 1
+    if trim_cols in {2, 3}:
+        while right > left and col_blank(right - 1):
+            right -= 1
+    if top >= bottom or left >= right:
+        return ErrorValue("#CALC!", "TRIMRANGE produced an empty array")
+    result = tuple(
+        tuple(matrix[row][col] for col in range(left, right)) for row in range(top, bottom)
+    )
+    return _formula_array_result(result)
+
+
 def _array_shaping_call(
     name: str,
     children: tuple[_Node, ...],
@@ -3504,7 +3826,7 @@ def _array_shaping_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND."""
+    """TRANSPOSE, TOCOL/TOROW, stack/choose/take/drop/expand, wrap, SORTBY, TRIMRANGE."""
     if name == "TRANSPOSE":
         arity_error = _arity_range(name, 1, 1, len(children))
         if arity_error is not None:
@@ -3704,5 +4026,145 @@ def _array_shaping_call(
                     out_row.append(pad)
             result.append(tuple(out_row))
         return _formula_array_result(tuple(result))
+
+    if name in {"WRAPCOLS", "WRAPROWS"}:
+        arity_error = _arity_range(name, 2, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        count_value = _eval_value(children[1], cells, sheet_name, budget)
+        if isinstance(count_value, ErrorValue):
+            return count_value
+        if isinstance(count_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", f"{name} wrap_count must be scalar")
+        wrap_number = _binary64(count_value)
+        if isinstance(wrap_number, ErrorValue):
+            return wrap_number
+        if not math.isfinite(wrap_number):
+            return ErrorValue("#NUM!", f"{name} wrap_count must be finite")
+        wrap_count = int(math.trunc(wrap_number))
+        if len(children) < 3 or children[2].kind == "missing":
+            pad: Scalar = ErrorValue("#N/A", f"{name} default pad")
+        else:
+            pad_value = _eval_value(children[2], cells, sheet_name, budget)
+            if isinstance(pad_value, (_Range, ArrayValue)):
+                return ErrorValue("#VALUE!", f"{name} pad_with must be scalar")
+            if isinstance(pad_value, ErrorValue):
+                pad = pad_value
+            else:
+                pad = _dereference(pad_value)  # type: ignore[assignment]
+        return _wrap_vector(
+            matrix,
+            wrap_count,
+            pad,
+            by_columns=(name == "WRAPCOLS"),
+            name=name,
+        )
+
+    if name == "SORTBY":
+        if len(children) < 2:
+            return ErrorValue("#VALUE!", "SORTBY needs an array and at least one by_array")
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        height = len(matrix)
+        width = len(matrix[0])
+        # Each entry: (sort_columns, kind, values, sort_order)
+        keys: list[tuple[bool, str, list[float] | list[str], int]] = []
+        index = 1
+        while index < len(children):
+            if children[index].kind == "missing":
+                return ErrorValue("#VALUE!", "SORTBY by_array arguments cannot be omitted")
+            by_value = _eval_value(children[index], cells, sheet_name, budget)
+            if isinstance(by_value, ErrorValue):
+                return by_value
+            by_matrix = _filter_matrix(by_value)
+            by_h, by_w = len(by_matrix), len(by_matrix[0])
+            if by_h != 1 and by_w != 1:
+                return ErrorValue("#VALUE!", "SORTBY by_array must be one row or one column")
+            by_values = (
+                list(by_matrix[0])
+                if by_h == 1
+                else [by_matrix[row][0] for row in range(by_h)]
+            )
+            if len(by_values) == height:
+                sort_columns = False
+            elif len(by_values) == width and by_h == 1:
+                sort_columns = True
+            else:
+                return ErrorValue("#VALUE!", "SORTBY by_array length must match the sorted axis")
+            if keys and keys[0][0] != sort_columns:
+                return ErrorValue("#VALUE!", "SORTBY by_arrays must share one sort axis")
+            packed = _sortby_key_tuple(by_values)
+            if isinstance(packed, ErrorValue):
+                return packed
+            kind, values = packed
+            index += 1
+            sort_order = 1
+            if index < len(children) and children[index].kind != "missing":
+                order_probe = _eval_value(children[index], cells, sheet_name, budget)
+                if isinstance(order_probe, ErrorValue):
+                    return order_probe
+                if not isinstance(order_probe, (_Range, ArrayValue)):
+                    order_number = _binary64(order_probe)
+                    if isinstance(order_number, ErrorValue):
+                        return order_number
+                    if math.isfinite(order_number) and order_number in (1.0, -1.0):
+                        sort_order = int(order_number)
+                        index += 1
+                    elif math.isfinite(order_number) and order_number == math.floor(order_number):
+                        return ErrorValue("#VALUE!", "SORTBY sort_order must be 1 or -1")
+            keys.append((sort_columns, kind, values, sort_order))
+
+        sort_columns = keys[0][0]
+        length = width if sort_columns else height
+        order = list(range(length))
+        # Stable multi-key: apply the last key first.
+        for _, kind, values, sort_order in reversed(keys):
+            order.sort(key=lambda item, vals=values: vals[item], reverse=(sort_order == -1))
+        if sort_columns:
+            result = tuple(tuple(row[index] for index in order) for row in matrix)
+        else:
+            result = tuple(matrix[index] for index in order)
+        return _formula_array_result(result)
+
+    if name == "TRIMRANGE":
+        arity_error = _arity_range(name, 1, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+
+        def trim_mode(index: int, default: int) -> int | ErrorValue:
+            if index >= len(children) or children[index].kind == "missing":
+                return default
+            value = _eval_value(children[index], cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, (_Range, ArrayValue)):
+                return ErrorValue("#VALUE!", "TRIMRANGE modes must be scalar")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            if not math.isfinite(number) or number != math.floor(number):
+                return ErrorValue("#VALUE!", "TRIMRANGE mode must be 0, 1, 2 or 3")
+            mode = int(number)
+            if mode not in {0, 1, 2, 3}:
+                return ErrorValue("#VALUE!", "TRIMRANGE mode must be 0, 1, 2 or 3")
+            return mode
+
+        trim_rows = trim_mode(1, 3)
+        if isinstance(trim_rows, ErrorValue):
+            return trim_rows
+        trim_cols = trim_mode(2, 3)
+        if isinstance(trim_cols, ErrorValue):
+            return trim_cols
+        return _trimrange_array(matrix, trim_rows, trim_cols)
 
     return ErrorValue("#NAME?", f"unsupported array shaping function {name}")

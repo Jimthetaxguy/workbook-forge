@@ -452,16 +452,36 @@ must be supplied when importing XLSX; Excel defined names do not establish those
 bindings automatically.
 
 
-### Array shaping (TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND)
+### Array shaping (TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND, WRAPCOLS, WRAPROWS, SORTBY, TRIMRANGE)
 
 Bounded `ArrayValue` results only; worksheet spill is unsupported. Blank cells
-become 0 in TOCOL/TOROW (ignore 0) and in HSTACK/VSTACK source cells, as
-Microsoft's pages state. HSTACK/VSTACK pad shorter/narrower arrays with `#N/A`.
-TAKE(…,0) is `#CALC!`. DROP(…,0) keeps the array (Workbook Forge profile;
-Microsoft's DROP page copies TAKE's zero wording). EXPAND `pad_with` that
-evaluates to an Excel error (including `1/0`, `IF(TRUE,1/0)`, `"x"&1/0`) fills
-padded cells with that error value; rows/columns argument errors still fail the
-whole call. CHOOSECOLS/CHOOSEROWS accept scalar whole-number indices only in
-this slice; array-constant index packs are `#VALUE!`. Expected values come from
+become 0 in TOCOL/TOROW (ignore 0), in HSTACK/VSTACK source cells, and in
+WRAPCOLS/WRAPROWS vectors, as Microsoft's pages state for the stack/flatten
+family. HSTACK/VSTACK pad shorter/narrower arrays with `#N/A`. WRAPCOLS/
+WRAPROWS require a one-row or one-column vector; `wrap_count < 1` is `#NUM!`;
+the default pad is `#N/A`. TAKE(…,0) is `#CALC!`. DROP(…,0) keeps the array
+(Workbook Forge profile; Microsoft's DROP page copies TAKE's zero wording).
+EXPAND `pad_with` that evaluates to an Excel error (including `1/0`,
+`IF(TRUE,1/0)`, `"x"&1/0`) fills padded cells with that error value;
+rows/columns argument errors still fail the whole call. CHOOSECOLS/CHOOSEROWS
+accept scalar whole-number indices only in this slice; array-constant index
+packs are `#VALUE!`. SORTBY reuses SORT's numeric-or-text key rule and accepts
+repeated `by_array` / optional `sort_order` pairs. TRIMRANGE trims only true
+blank outer edges (empty text is kept); an all-blank result is `#CALC!`
+(Workbook Forge profile). Trim-ref syntax (`.:.`) is not parsed.
+`ARRAYTOTEXT` remains catalog-only: concise-format General rendering is
+locale/display dependent and is not claimed here. Expected values come from
 Microsoft examples or independent SEQUENCE/array-constant arithmetic.
+
+### Engineering base conversion (BIN2*, DEC2*, HEX2*, OCT2*)
+
+The twelve Analysis ToolPak conversions use Microsoft's 10-character
+two's-complement digit strings (10-bit binary, 30-bit octal, 40-bit hex).
+Expected values are Microsoft's printed examples and independent radix
+arithmetic. Negatives ignore `places` and return the full 10-character
+destination string. `places` is truncated; `places < 1` or a result that needs
+more characters than `places` returns `#NUM!`. Cross-base helpers share one
+parse/format path in each engine. `BASE`/`DECIMAL` (arbitrary radix 2–36)
+remain the earlier bitwise/base batch and are unchanged. None of this has been
+checked in Excel.
 
