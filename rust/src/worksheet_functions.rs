@@ -2673,22 +2673,26 @@ fn text_fraction_format(number: f64, format_text: &str) -> Option<Result<String,
     }
     let sign = if number < 0.0 { "-" } else { "" };
     let magnitude = number.abs();
-    let mut whole = magnitude.trunc() as i64;
-    let fractional = magnitude - whole as f64;
+    // Keep the whole part as f64 text (unsigned_integer_digits), never i64 —
+    // magnitudes above signed 64-bit must not saturate (same rule as TEXT/FIXED).
+    let mut whole = magnitude.trunc();
+    let fractional = magnitude - whole;
     let (mut numerator, mut denominator) = if fractional == 0.0 {
         (0, 1)
     } else {
         best_fraction(fractional, max_denominator)
     };
     if numerator == denominator {
-        whole += 1;
+        // Carry is only reachable when magnitude has a fractional part, so
+        // whole is below the binary64 integer-ulps boundary and +1 is exact.
+        whole += 1.0;
         numerator = 0;
         denominator = 1;
     }
     let (integer, spacer) = if integer_pat.is_empty() {
         (String::new(), "")
     } else {
-        let mut integer = whole.to_string();
+        let mut integer = unsigned_integer_digits(whole);
         let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
         if integer.len() < min_digits {
             integer = format!("{integer:0>min_digits$}");
