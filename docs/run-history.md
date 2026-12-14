@@ -20,21 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
-## 2026-12-14 — Typed-literal criteria range parity (COUNTIF/SUMIF)
+## 2026-12-14 — Typed-literal criteria + approximate MATCH order parity
 
 - **Change:** Python criteria/sum range args refuse typed literals (`#VALUE!`),
   matching Rust `criteria_grid` and Microsoft's range-of-cells wording. Cells,
   INDEX/OFFSET, and IF-family selected references still wrap as one-cell
-  ranges before `_function` strips `_Referenced`. Sparse `IS*`/`TYPE`/`N`/`T`
-  unit coverage added without touching catalog fixtures. Docs: P0-7 closed;
-  stale bloat notes trimmed toward the generated appendix.
-- **Tests:** `test_criteria_literal_range.py`, dual-engine
-  `test_typed_literal_criteria_ranges_are_value_error`,
-  `test_type_info_sparse_coverage.py`. Expected values from Microsoft range /
-  type-info pages and independent cell arithmetic.
+  ranges before `_function` strips `_Referenced`. Rust approximate `MATCH`
+  type ±1 and `VLOOKUP` TRUE now scan-and-break like Python (Microsoft
+  ascending/descending rule; `=MATCH(40,B2:B5,-1)` on ascending → `#N/A`).
+  Sparse `IS*`/`TYPE`/`N`/`T` unit coverage added without catalog fixtures.
+  Docs: P0-7 closed; stale bloat notes trimmed toward the generated appendix.
+- **Tests:** `test_criteria_literal_range.py`, `test_approximate_match_order.py`,
+  dual-engine criteria + approximate-order cases, Rust
+  `approximate_match_stops_on_unsorted_or_wrong_order`,
+  `test_type_info_sparse_coverage.py`. Expected values from Microsoft MATCH /
+  range / type-info pages and independent order arithmetic.
 - **Left:** P0-6 financial precedence (coupon/price helpers elsewhere);
   HLOOKUP still refuses typed scalar / one-cell INDEX tables. No catalog /
-  worksheet_functions / version bump.
+  worksheet_functions / shared fixture / version bump.
 
 ## 2026-12-14 — Coupon PRICE/YIELD/DURATION and SUBTOTAL/AGGREGATE batch
 

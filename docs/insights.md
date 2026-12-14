@@ -90,8 +90,8 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Status** | Closed end-to-end. Criteria INDEX and typed-scalar `MATCH`/`XMATCH`/`VLOOKUP`/`XLOOKUP` already agreed. Typed-literal criteria/sum ranges now refuse in both engines (`=COUNTIF(1,1)` → `#VALUE!`): Python wraps only worksheet cells, INDEX/OFFSET, and IF-family selected references before `_function` strips `_Referenced`, matching Rust `criteria_grid` and Microsoft's range-of-cells wording. HLOOKUP still refuses one-cell INDEX and typed scalar tables (both engines). |
-| **Evidence** | `test_criteria_literal_range.py`; dual-engine `test_typed_literal_criteria_ranges_are_value_error`; Rust `COUNTIF(1,1)` unit asserts; `docs/behavior-profiles.md`. |
+| **Status** | Closed end-to-end. Criteria INDEX and typed-scalar `MATCH`/`XMATCH`/`VLOOKUP`/`XLOOKUP` already agreed. Typed-literal criteria/sum ranges now refuse in both engines (`=COUNTIF(1,1)` → `#VALUE!`): Python wraps only worksheet cells, INDEX/OFFSET, and IF-family selected references before `_function` strips `_Referenced`, matching Rust `criteria_grid` and Microsoft's range-of-cells wording. Approximate `MATCH` type ±1 / `VLOOKUP` TRUE now share Python's scan-and-break (Microsoft ascending/descending rule; `=MATCH(40,B2:B5,-1)` on ascending → `#N/A`). HLOOKUP still refuses one-cell INDEX and typed scalar tables (both engines). |
+| **Evidence** | `test_criteria_literal_range.py`; `test_approximate_match_order.py`; dual-engine criteria + approximate-order cases; Rust unit asserts; `docs/behavior-profiles.md`. |
 
 ### P1-8 — `=""+1` empty-text numeric coercion
 

@@ -183,6 +183,54 @@ def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):
     assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
 
 
+def test_approximate_match_order_agrees_with_microsoft_examples(engine):
+    """MATCH type ±1 / VLOOKUP TRUE stop at the first out-of-order value.
+
+    Microsoft's MATCH page: type -1 needs descending order, and
+    ``=MATCH(40,B2:B5,-1)`` on ascending 25/38/40/41 is ``#N/A``. Type 1 and
+    VLOOKUP TRUE need ascending; an unsorted later cell must not replace an
+    earlier qualifying position. Expected values are from that page and
+    independent order arithmetic, not either engine.
+    """
+    cells = {
+        "B2": {"value": 25},
+        "B3": {"value": 38},
+        "B4": {"value": 40},
+        "B5": {"value": 41},
+        "C2": {"value": 41},
+        "C3": {"value": 40},
+        "C4": {"value": 38},
+        "C5": {"value": 25},
+        "D2": {"value": 25},
+        "D3": {"value": 40},
+        "D4": {"value": 30},
+        "D5": {"value": 20},
+        "E2": {"value": 1},
+        "E3": {"value": 2},
+        "E4": {"value": 3},
+        "E5": {"value": 4},
+        "F1": {"formula": "=MATCH(40,B2:B5,-1)"},
+        "F2": {"formula": "=MATCH(40,C2:C5,-1)"},
+        "F3": {"formula": "=MATCH(39,B2:B5,1)"},
+        "F4": {"formula": "=MATCH(35,D2:D5,1)"},
+        "F5": {"formula": "=VLOOKUP(35,D2:E5,2,TRUE)"},
+    }
+    outputs = {
+        "asc_minus": "F1",
+        "desc_minus": "F2",
+        "asc_type1": "F3",
+        "unsorted_type1": "F4",
+        "unsorted_vlookup": "F5",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["asc_minus"] == {"error": "#N/A"}
+    assert report["outputs"]["desc_minus"] == 2
+    assert report["outputs"]["asc_type1"] == 2
+    assert report["outputs"]["unsorted_type1"] == 1
+    assert report["outputs"]["unsorted_vlookup"] == 1
+
+
 def test_typed_literal_criteria_ranges_are_value_error(engine):
     """COUNTIF/SUMIF criteria (and sum) arguments require a cell range.
 

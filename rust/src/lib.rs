@@ -7275,24 +7275,51 @@ fn match_fn(
             }
         }
         found
-    } else if match_type == 1 {
-        list.iter()
-            .enumerate()
-            .filter(|(_, v)| compare(v, &lookup).is_ok_and(|o| o <= 0))
-            .map(|(i, _)| i)
-            .next_back()
-    } else if match_type == -1 {
-        list.iter()
-            .enumerate()
-            .filter(|(_, v)| compare(v, &lookup).is_ok_and(|o| o >= 0))
-            .map(|(i, _)| i)
-            .next_back()
+    } else if match_type == 1 || match_type == -1 {
+        // Microsoft: type 1 needs ascending order, type -1 descending. Scan
+        // left to right and stop at the first out-of-order value (Python and
+        // the MATCH page's #N/A example on an ascending range with -1). Taking
+        // the last qualifying value without that stop disagrees on unsorted
+        // and wrong-order ranges.
+        approximate_match_index(&list, &lookup, match_type == 1)?
     } else {
         return Err(FormulaError::Value);
     };
     found
         .map(|i| Value::Number((i + 1) as f64))
         .ok_or(FormulaError::NA)
+}
+
+/// Approximate MATCH/VLOOKUP position: last in-order qualifying index.
+///
+/// `ascending` is MATCH type 1 / VLOOKUP TRUE (largest value ≤ lookup).
+/// `!ascending` is MATCH type -1 (smallest value ≥ lookup). Error cells and
+/// other-type values are skipped; the first same-type value that breaks the
+/// required order ends the scan.
+fn approximate_match_index(
+    list: &[Value],
+    lookup: &Value,
+    ascending: bool,
+) -> Result<Option<usize>, FormulaError> {
+    let mut candidate = None;
+    for (index, value) in list.iter().enumerate() {
+        if matches!(value, Value::Error(_)) {
+            continue;
+        }
+        match compare(value, lookup) {
+            Ok(order) => {
+                let qualifies = if ascending { order <= 0 } else { order >= 0 };
+                if qualifies {
+                    candidate = Some(index);
+                } else {
+                    break;
+                }
+            }
+            Err(FormulaError::Value) => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(candidate)
 }
 
 fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue, FormulaError> {
@@ -7479,15 +7506,13 @@ fn vlookup_fn(
         }
         found
     } else {
-        table
+        // Same ascending scan-and-break as MATCH type 1 (Microsoft VLOOKUP
+        // approximate requires an ascending first column).
+        let first_column: Vec<Value> = table
             .iter()
-            .enumerate()
-            .filter(|(_, row)| {
-                row.first()
-                    .is_some_and(|v| compare(v, &lookup).is_ok_and(|o| o <= 0))
-            })
-            .map(|(i, _)| i)
-            .next_back()
+            .map(|row| row.first().cloned().unwrap_or(Value::Blank))
+            .collect();
+        approximate_match_index(&first_column, &lookup, true)?
     }
     .ok_or(FormulaError::NA)?;
     table
@@ -9006,6 +9031,76 @@ mod tests {
         assert_eq!(
             evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", &c, "Sheet1"),
             Err(FormulaError::Value)
+        );
+    }
+
+    #[test]
+    fn approximate_match_stops_on_unsorted_or_wrong_order() {
+        // Microsoft MATCH page: match_type -1 needs descending order; the
+        // published example MATCH(40,B2:B5,-1) on ascending 25/38/40/41 is
+        // #N/A. Type 1 needs ascending; an out-of-order later value must not
+        // replace an earlier qualifying position. Expected positions come
+        // from that page and independent order arithmetic, not either engine.
+        let ascending = cells(&[
+            ("B2", Value::Number(25.0)),
+            ("B3", Value::Number(38.0)),
+            ("B4", Value::Number(40.0)),
+            ("B5", Value::Number(41.0)),
+        ]);
+        assert_eq!(
+            evaluate("=MATCH(40,B2:B5,-1)", &ascending, "Sheet1"),
+            Err(FormulaError::NA)
+        );
+        assert_eq!(
+            evaluate("=MATCH(39,B2:B5,1)", &ascending, "Sheet1"),
+            Ok(Value::Number(2.0))
+        );
+        assert_eq!(
+            evaluate("=MATCH(40,B2:B5,1)", &ascending, "Sheet1"),
+            Ok(Value::Number(3.0))
+        );
+        let descending = cells(&[
+            ("B2", Value::Number(41.0)),
+            ("B3", Value::Number(40.0)),
+            ("B4", Value::Number(38.0)),
+            ("B5", Value::Number(25.0)),
+        ]);
+        assert_eq!(
+            evaluate("=MATCH(40,B2:B5,-1)", &descending, "Sheet1"),
+            Ok(Value::Number(2.0))
+        );
+        assert_eq!(
+            evaluate("=MATCH(39,B2:B5,-1)", &descending, "Sheet1"),
+            Ok(Value::Number(2.0))
+        );
+        let unsorted = cells(&[
+            ("B2", Value::Number(25.0)),
+            ("B3", Value::Number(40.0)),
+            ("B4", Value::Number(30.0)),
+            ("B5", Value::Number(20.0)),
+        ]);
+        assert_eq!(
+            evaluate("=MATCH(35,B2:B5,1)", &unsorted, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=MATCH(25,B2:B5,1)", &unsorted, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        // VLOOKUP TRUE uses the same ascending scan-and-break.
+        let table = cells(&[
+            ("A1", Value::Number(25.0)),
+            ("B1", Value::Number(1.0)),
+            ("A2", Value::Number(40.0)),
+            ("B2", Value::Number(2.0)),
+            ("A3", Value::Number(30.0)),
+            ("B3", Value::Number(3.0)),
+            ("A4", Value::Number(20.0)),
+            ("B4", Value::Number(4.0)),
+        ]);
+        assert_eq!(
+            evaluate("=VLOOKUP(35,A1:B4,2,TRUE)", &table, "Sheet1"),
+            Ok(Value::Number(1.0))
         );
     }
 
