@@ -21,6 +21,8 @@ EXAMPLES = """\
 examples:
   workbook-forge scenario --xlsx scenario.xlsx    write the synthetic example workbook
   workbook-forge intake scenario.xlsx --summary   versions, counts and what was not carried
+  workbook-forge intake scenario.xlsx --insights  compact agent overview (samples, not every cell)
+  workbook-forge intake scenario.xlsx --map --limit 40   paged cell map for agent context
   workbook-forge intake scenario.xlsx --markdown  a readable scan with cell coordinates
   workbook-forge calculate scenario.xlsx          calculate and print the shared report
   workbook-forge extract scenario.xlsx --pattern formula --limit 20
@@ -197,9 +199,32 @@ def build_parser() -> argparse.ArgumentParser:
     intake.add_argument("source", type=Path, help="the .xlsx workbook to read; it is never modified")
     intake_view = intake.add_mutually_exclusive_group()
     intake_view.add_argument("--summary", action="store_true", help="print versions and counts instead of the model")
+    intake_view.add_argument(
+        "--insights",
+        action="store_true",
+        help="print a compact agent overview (counts and address samples, not every cell)",
+    )
     intake_view.add_argument("--markdown", action="store_true", help="print a readable scan with cell coordinates")
     intake_view.add_argument("--map", action="store_true", help="print the coordinate-preserving cell map")
     intake_view.add_argument("--paired", action="store_true", help="print the scan, the cell map, and their cross-check")
+    intake.add_argument(
+        "--offset",
+        type=int,
+        default=0,
+        help="cell page offset for --markdown/--map/--paired (requires --limit)",
+    )
+    intake.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="max cells for --markdown/--map/--paired (1..100); omit for the full dump",
+    )
+    intake.add_argument(
+        "--sample-limit",
+        type=int,
+        default=None,
+        help="sample size for --insights (1..100; default 20)",
+    )
     calculate_command = commands.add_parser(
         "calculate", help="calculate a canonical workbook and print the shared report"
     )
@@ -254,20 +279,41 @@ def build_parser() -> argparse.ArgumentParser:
 def _cmd_intake(args: argparse.Namespace) -> int:
     from .intake import intake_workbook_model, summarize
     from .model import content_fingerprint
-    from .views import cell_map, markdown_scan, paired_views
+    from .views import cell_map, insights, markdown_scan, paired_views
 
     # The package reader applies its own size limits.
     raw = _bytes(args.source, "source", bounded=False)
     fingerprint = content_fingerprint(raw)
     model = intake_workbook_model(args.source)
+    page_kwargs: dict = {}
+    if args.limit is not None or args.offset:
+        page_kwargs["offset"] = args.offset
+        page_kwargs["limit"] = args.limit
     if args.summary:
         print(json.dumps(summarize(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+    elif args.insights:
+        insight_kwargs: dict = {"source_fingerprint": fingerprint}
+        if args.sample_limit is not None:
+            insight_kwargs["sample_limit"] = args.sample_limit
+        print(json.dumps(insights(model, **insight_kwargs), ensure_ascii=False, allow_nan=False))
     elif args.markdown:
-        sys.stdout.write(markdown_scan(model, source_fingerprint=fingerprint))
+        sys.stdout.write(markdown_scan(model, source_fingerprint=fingerprint, **page_kwargs))
     elif args.map:
-        print(json.dumps(cell_map(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+        print(
+            json.dumps(
+                cell_map(model, source_fingerprint=fingerprint, **page_kwargs),
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+        )
     elif args.paired:
-        print(json.dumps(paired_views(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+        print(
+            json.dumps(
+                paired_views(model, source_fingerprint=fingerprint, **page_kwargs),
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+        )
     else:
         sys.stdout.write(model.to_json() + "\n")
     return 0

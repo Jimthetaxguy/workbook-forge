@@ -2,8 +2,8 @@
 //!
 //! Formulas retain their source text. This module reuses the independent evaluator
 //! and never substitutes an imported cached value for a calculated dependency.
-use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::lookup_index::LookupCaches;
+use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::{
     DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
     evaluate_result_with_caches,

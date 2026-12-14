@@ -72,7 +72,10 @@ fn main() {
                 .iter()
                 .map(|sheet| sheet.cells.len())
                 .sum::<usize>();
-            println!("{}", json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms}));
+            println!(
+                "{}",
+                json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms})
+            );
         }
         "export-grid" => {
             let cells = args
@@ -86,7 +89,10 @@ fn main() {
             let start = Instant::now();
             export_xlsx(&model, &out).unwrap_or_else(|error| fail(error.to_string()));
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
-            println!("{}", json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":out}));
+            println!(
+                "{}",
+                json!({"ok":true,"cells":cells,"elapsed_ms":elapsed_ms,"path":out})
+            );
         }
         "calc" => {
             let path = args
@@ -98,7 +104,10 @@ fn main() {
             let first = imported.calculate(1);
             let initial_calc_ms = start.elapsed().as_secs_f64() * 1000.0;
             imported
-                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))], None)
+                .apply(
+                    vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))],
+                    None,
+                )
                 .unwrap_or_else(|error| fail(error.to_string()));
             let start = Instant::now();
             let second = imported.calculate(1);
@@ -140,7 +149,10 @@ fn main() {
 
             let start = Instant::now();
             imported
-                .apply(vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))], None)
+                .apply(
+                    vec![Edit::value("Inputs", "A1", CellValue::Number(7.0))],
+                    None,
+                )
                 .unwrap_or_else(|error| fail(error.to_string()));
             let report = imported.calculate(1);
             timings.insert(

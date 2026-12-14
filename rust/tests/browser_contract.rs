@@ -231,3 +231,31 @@ fn an_empty_legacy_apply_is_refused_and_the_log_replays() {
     assert_eq!(replayed["ok"], true);
     assert_eq!(replayed["revision"], "1");
 }
+
+#[test]
+fn describe_model_json_omits_cell_bodies() {
+    use workbook_forge::browser_contract::describe_model_json;
+    let workbook = fixture();
+    let snapshot = workbook.snapshot();
+    let described = describe_model_json(&snapshot, workbook.revision());
+    assert_eq!(described["revision"], "0");
+    assert_eq!(described["sheets"][0]["populated_cells"], 6);
+    assert!(described.get("sheets").unwrap()[0].get("cells").is_none());
+    assert!(described["limits"]["max_workbook_cells"].as_u64().unwrap() >= 100_000);
+}
+
+#[test]
+fn snapshot_page_json_pages_without_full_dump() {
+    use workbook_forge::browser_contract::snapshot_page_json;
+    let workbook = fixture();
+    let snapshot = workbook.snapshot();
+    let page = snapshot_page_json(&snapshot, workbook.revision(), 0, 2).expect("page");
+    assert_eq!(page["paging"]["total_cells"], 6);
+    assert_eq!(page["paging"]["truncated"], true);
+    assert_eq!(page["paging"]["next_offset"], 2);
+    let cells = page["sheets"][0]["cells"].as_object().unwrap();
+    assert_eq!(cells.len(), 2);
+    let next = snapshot_page_json(&snapshot, workbook.revision(), 2, 100).expect("rest");
+    assert_eq!(next["paging"]["truncated"], false);
+    assert!(next["paging"]["next_offset"].is_null());
+}

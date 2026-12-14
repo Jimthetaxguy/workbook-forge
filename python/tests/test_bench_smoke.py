@@ -17,6 +17,8 @@ SMOKE_SUITES = (
     "journey",
     "memory",
     "phases",
+    "agent-context",
+    "wasm",
 )
 
 
