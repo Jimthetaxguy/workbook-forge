@@ -3,9 +3,10 @@
 //! Formulas retain their source text. This module reuses the independent evaluator
 //! and never substitutes an imported cached value for a calculated dependency.
 use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
+use crate::lookup_index::LookupCaches;
 use crate::{
     DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
-    evaluate_result_with_names,
+    evaluate_result_with_caches,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value as JsonValue, json};
@@ -1754,6 +1755,7 @@ fn evaluate_node<'a>(
     lookup: impl Fn(&str) -> Option<&'a CalculatedValue>,
     context: &CalcContext,
     names: Option<&DefinedNames>,
+    lookup_caches: Option<&LookupCaches>,
 ) -> Result<CalculatedValue, ToolkitError> {
     if let Some(error) = graph.errors.get(current) {
         return Err(error.clone());
@@ -1789,7 +1791,15 @@ fn evaluate_node<'a>(
         }
     }
     let sheet = current.rsplit_once('!').unwrap().0;
-    match evaluate_result_with_names(formula, &environment, sheet, Some(context), current, names) {
+    match evaluate_result_with_caches(
+        formula,
+        &environment,
+        sheet,
+        Some(context),
+        current,
+        names,
+        lookup_caches,
+    ) {
         // Excel stores a scalar formula referring to an empty cell as numeric
         // zero. Authored blanks and array blanks remain distinct in the model.
         Ok(FormulaResult::Scalar(Value::Blank)) => {
@@ -1985,6 +1995,7 @@ fn calculate_inner(
     let worker_count = workers.clamp(1, MAX_WORKERS);
     let materialized = AtomicUsize::new(0);
     let exhausted = AtomicBool::new(false);
+    let lookup_caches = LookupCaches::default();
     let mut worker_failed = false;
     while !ready.is_empty() {
         ready.sort();
@@ -2015,6 +2026,7 @@ fn calculate_inner(
                     |key| report.values.get(key),
                     context,
                     names,
+                    Some(&lookup_caches),
                 ) {
                     Ok(value) => {
                         if let Err(error) = reserve_result(&value, &materialized, &exhausted) {
@@ -2044,6 +2056,7 @@ fn calculate_inner(
                     |key| report.values.get(key),
                     context,
                     names,
+                    Some(&lookup_caches),
                 )
                 .and_then(|value| {
                     reserve_result(&value, &materialized, &exhausted)?;
@@ -2660,6 +2673,7 @@ impl Session {
             revision,
             ..Default::default()
         };
+        let lookup_caches = LookupCaches::default();
         while let Some(current) = ready.pop() {
             let value = evaluate_node(
                 model,
@@ -2668,6 +2682,7 @@ impl Session {
                 |key| update.values.get(key).or_else(|| previous.values.get(key)),
                 context,
                 input.names.as_deref(),
+                Some(&lookup_caches),
             )
             .ok()?;
             if !matches!(value, CalculatedValue::Scalar(_)) {

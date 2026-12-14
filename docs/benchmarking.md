@@ -43,7 +43,7 @@ cargo build --release --manifest-path tools/bench/rust_writer/Cargo.toml
 
 ```sh
 python -m tools.bench generate --suite <name>
-python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|journey|memory|phases
+python -m tools.bench run --suite all|xml|xlsx-read|xlsx-write|calc|lookup|journey|memory|phases
 python -m tools.bench compare --baseline X --candidate Y
 python -m tools.bench report --format html --input path/to/results.json
 ```
@@ -63,6 +63,7 @@ XLSX files are generated on demand and must not be committed.
 | `xlsx-read` | python-calamine; openpyxl read-only and editable; Forge Python and Rust import |
 | `xlsx-write` | XlsxWriter; openpyxl write-only; rust_xlsxwriter (if built); Forge Python/Rust export; single-cell patch export with cProfile `_digest` call counts |
 | `calc` | Initial calculate and single-edit recalc on the journey workbook (Python and Rust) |
+| `lookup` | Exact VLOOKUP / XLOOKUP / SUMIF / COUNTIFS over a 50k-row table (smoke: 200 rows), comparing indexed vs unindexed Python evaluate medians via `workbook_forge.lookup_index.LookupCaches`; expectations from fixture arithmetic |
 | `journey` | Import → initial calc → edit+recalc → export → reimport (Python and Rust). After timing, openpyxl checks every exported formula and cached value against **fixture arithmetic** (not either engine) |
 | `memory` | Peak process RSS for 100K import+edit+export vs openpyxl |
 | `phases` | Opt-in Forge Python phase timings (import zip/XML/SST/styles/cells/formulas, calc, export serialize/zip/digest) with optional per-phase memory |

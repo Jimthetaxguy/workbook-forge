@@ -12,6 +12,7 @@ pub mod envelope;
 pub mod event_log;
 pub mod evidence;
 pub mod extraction;
+pub mod lookup_index;
 pub mod model;
 pub mod names;
 pub mod primitives;
@@ -34,6 +35,8 @@ pub use volatile::CalcContext;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+
+use lookup_index::LookupCaches;
 
 const MAX_EXCEL_DATE_SERIAL: i64 = 2_958_465;
 const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
@@ -188,6 +191,19 @@ pub fn evaluate_result_with_names(
     cell_key: &str,
     names: Option<&DefinedNames>,
 ) -> Result<FormulaResult, FormulaError> {
+    evaluate_result_with_caches(formula, cells, sheet_name, context, cell_key, names, None)
+}
+
+/// [`evaluate_result_with_names`] with a shared pass-level lookup/range cache.
+pub fn evaluate_result_with_caches(
+    formula: &str,
+    cells: &HashMap<String, Value>,
+    sheet_name: &str,
+    context: Option<&CalcContext>,
+    cell_key: &str,
+    names: Option<&DefinedNames>,
+    lookup_caches: Option<&LookupCaches>,
+) -> Result<FormulaResult, FormulaError> {
     let mut parser = Parser::with_names(formula, names.map(|names| names.scope(sheet_name)))?;
     let expression = parser.parse_expression(0)?;
     if parser.peek().is_some() {
@@ -195,6 +211,10 @@ pub fn evaluate_result_with_names(
     }
     let mut random_sites = HashMap::new();
     number_random_sites(&expression, &mut random_sites);
+    // A private cache still helps multiple lookups inside one formula when the
+    // caller did not supply a shared pass-level store.
+    let local_caches = LookupCaches::default();
+    let caches = lookup_caches.unwrap_or(&local_caches);
     let env = Environment {
         cells,
         sheet_name,
@@ -203,6 +223,7 @@ pub fn evaluate_result_with_names(
         context: Cell::new(context.copied()),
         cell_key,
         random_sites,
+        lookup_caches: Some(caches),
     };
     match eval(&expression, &env)? {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
@@ -310,6 +331,8 @@ struct Environment<'a> {
     cell_key: &'a str,
     /// RAND-family call node address -> its source-order ordinal.
     random_sites: HashMap<usize, u64>,
+    /// Pass-level range and exact-match caches; shared across formulas when set.
+    lookup_caches: Option<&'a LookupCaches>,
 }
 
 impl Environment<'_> {
@@ -2185,21 +2208,41 @@ fn read_range(
     start: &str,
     end: &str,
 ) -> Result<Vec<Vec<Value>>, FormulaError> {
+    let sheet_name = if sheet.is_empty() {
+        env.sheet_name
+    } else {
+        sheet
+    };
     let (c1, r1) = decode_ref(start)?;
     let (c2, r2) = decode_ref(end)?;
-    let rows = r1.min(r2)..=r1.max(r2);
-    let cols = c1.min(c2)..=c1.max(c2);
+    let row_lo = r1.min(r2);
+    let row_hi = r1.max(r2);
+    let col_lo = c1.min(c2);
+    let col_hi = c1.max(c2);
+    let origin_start = encode_ref(col_lo, row_lo);
+    let origin_end = encode_ref(col_hi, row_hi);
+    if let Some(caches) = env.lookup_caches
+        && let Some(cached) = caches.get_range(sheet_name, &origin_start, &origin_end)
+    {
+        return Ok(cached);
+    }
+    let rows = row_lo..=row_hi;
+    let cols = col_lo..=col_hi;
     let count = (rows.end() - rows.start() + 1).saturating_mul(cols.end() - cols.start() + 1);
     if count > 100_000 {
         return Err(FormulaError::Num);
     }
-    Ok(rows
+    let materialised: Vec<Vec<Value>> = rows
         .map(|r| {
             cols.clone()
                 .map(|c| read_cell(env, sheet, &encode_ref(c, r)))
                 .collect()
         })
-        .collect())
+        .collect();
+    if let Some(caches) = env.lookup_caches {
+        caches.put_range(sheet_name, &origin_start, &origin_end, materialised.clone());
+    }
+    Ok(materialised)
 }
 
 fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
@@ -4374,17 +4417,17 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 excel_ymd_to_serial(target_year, target_month, target_day)? as f64,
             ));
         }
-        "MATCH" => return match_fn(args, &values, name, &env.wildcard_work_remaining),
+        "MATCH" => return match_fn(args, &values, name, env),
         "INDEX" => {
             return match index_fn(args, &values, name)? {
                 CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(value),
                 CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
             };
         }
-        "VLOOKUP" => return vlookup_fn(args, &values, name, &env.wildcard_work_remaining),
+        "VLOOKUP" => return vlookup_fn(args, &values, name, env),
         "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MINIFS"
         | "MAXIFS" => {
-            return criteria_function(name, args, &values, &env.wildcard_work_remaining);
+            return criteria_function(name, args, &values, env);
         }
         other => Err(FormulaError::Unsupported(format!("function {other}"))),
     }
@@ -6258,6 +6301,22 @@ fn arity(name: &str, args: &[Expr], min: usize, max: usize) -> Result<(), Formul
     }
 }
 
+fn range_origin(expr: &Expr, sheet_name: &str) -> Option<(String, String, String)> {
+    match expr {
+        Expr::Range(sheet, start, end) => {
+            let sheet = if sheet.is_empty() { sheet_name } else { sheet.as_str() };
+            let (c1, r1) = decode_ref(start).ok()?;
+            let (c2, r2) = decode_ref(end).ok()?;
+            Some((
+                sheet.to_ascii_lowercase(),
+                encode_ref(c1.min(c2), r1.min(r2)),
+                encode_ref(c1.max(c2), r1.max(r2)),
+            ))
+        }
+        _ => None,
+    }
+}
+
 #[inline(never)]
 fn xlookup_family(
     name: &str,
@@ -6312,29 +6371,51 @@ fn xlookup_family(
         ));
     }
 
-    let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
-        Box::new(0..lookup_values.len())
-    } else {
-        Box::new((0..lookup_values.len()).rev())
-    };
     let mut found = None;
-    for index in indices {
-        let candidate = &lookup_values[index];
-        if let Value::Error(error) = candidate {
-            return Err(error.clone());
+    let mut indexed_resolved = false;
+    if let (Some(caches), Some((sheet, start, end))) =
+        (env.lookup_caches, range_origin(&args[1], env.sheet_name))
+        && let Some(indexed) = caches.exact_position(
+            &sheet,
+            &start,
+            &end,
+            "",
+            &lookup_values,
+            &lookup,
+            search_mode == -1,
+        )
+    {
+        indexed_resolved = true;
+        match indexed {
+            Ok(index) => found = Some(index),
+            Err(FormulaError::NA) => {}
+            Err(error) => return Err(error),
         }
-        let matches = match (&lookup, candidate) {
-            (Value::Blank, Value::Blank) => true,
-            (Value::Number(_), Value::Number(_))
-            | (Value::Text(_), Value::Text(_))
-            | (Value::Bool(_), Value::Bool(_)) => compare(candidate, &lookup)? == 0,
-            // An exact match never equates different types, so an empty or
-            // text-filled lookup range gives #N/A rather than #VALUE!.
-            _ => false,
+    }
+    if !indexed_resolved {
+        let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
+            Box::new(0..lookup_values.len())
+        } else {
+            Box::new((0..lookup_values.len()).rev())
         };
-        if matches {
-            found = Some(index);
-            break;
+        for index in indices {
+            let candidate = &lookup_values[index];
+            if let Value::Error(error) = candidate {
+                return Err(error.clone());
+            }
+            let matches = match (&lookup, candidate) {
+                (Value::Blank, Value::Blank) => true,
+                (Value::Number(_), Value::Number(_))
+                | (Value::Text(_), Value::Text(_))
+                | (Value::Bool(_), Value::Bool(_)) => compare(candidate, &lookup)? == 0,
+                // An exact match never equates different types, so an empty or
+                // text-filled lookup range gives #N/A rather than #VALUE!.
+                _ => false,
+            };
+            if matches {
+                found = Some(index);
+                break;
+            }
         }
     }
     if let Some(index) = found {
@@ -6499,6 +6580,8 @@ struct CriteriaGrid {
     rows: usize,
     columns: usize,
     cells: Vec<Value>,
+    /// Worksheet corners when this grid came from `Expr::Range`.
+    origin: Option<(String, String, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -6539,25 +6622,27 @@ fn criteria_function(
     name: &str,
     args: &[Expr],
     values: &[CalcValue],
-    wildcard_work_remaining: &Cell<usize>,
+    env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
+    let sheet = env.sheet_name;
+    let wildcard_work_remaining = &env.wildcard_work_remaining;
     // Each range and its criterion are read in argument order, so the first
     // failing argument decides the error, as in the Python engine.
     let (criteria_ranges, parsed_criteria, result_range) = match name {
         "COUNTIF" => {
             arity(name, args, 2, 2)?;
             (
-                vec![criteria_grid(&values[0], &args[0])?],
+                vec![criteria_grid(&values[0], &args[0], sheet)?],
                 vec![parse_criteria(&values[1])?],
                 None,
             )
         }
         "SUMIF" | "AVERAGEIF" => {
             arity(name, args, 2, 3)?;
-            let criteria = criteria_grid(&values[0], &args[0])?;
+            let criteria = criteria_grid(&values[0], &args[0], sheet)?;
             let criterion = parse_criteria(&values[1])?;
             let result = if values.len() == 3 {
-                criteria_grid(&values[2], &args[2])?
+                criteria_grid(&values[2], &args[2], sheet)?
             } else {
                 criteria.clone()
             };
@@ -6572,7 +6657,7 @@ fn criteria_function(
             let mut ranges = Vec::new();
             let mut criteria = Vec::new();
             for i in (0..values.len()).step_by(2) {
-                let range = criteria_grid(&values[i], &args[i])?;
+                let range = criteria_grid(&values[i], &args[i], sheet)?;
                 criteria.push(parse_criteria(&values[i + 1])?);
                 if let Some(first) = ranges.first() {
                     ensure_same_shape(first, &range)?;
@@ -6586,11 +6671,11 @@ fn criteria_function(
             if args.len().is_multiple_of(2) {
                 return Err(FormulaError::Value);
             }
-            let result = criteria_grid(&values[0], &args[0])?;
+            let result = criteria_grid(&values[0], &args[0], sheet)?;
             let mut ranges = Vec::new();
             let mut criteria = Vec::new();
             for i in (1..values.len()).step_by(2) {
-                let range = criteria_grid(&values[i], &args[i])?;
+                let range = criteria_grid(&values[i], &args[i], sheet)?;
                 criteria.push(parse_criteria(&values[i + 1])?);
                 if let Some(first) = ranges.first() {
                     ensure_same_shape(first, &range)?;
@@ -6605,11 +6690,11 @@ fn criteria_function(
             if args.len().is_multiple_of(2) {
                 return Err(FormulaError::Value);
             }
-            let result = criteria_grid(&values[0], &args[0])?;
+            let result = criteria_grid(&values[0], &args[0], sheet)?;
             let mut ranges = Vec::new();
             let mut criteria = Vec::new();
             for i in (1..values.len()).step_by(2) {
-                let range = criteria_grid(&values[i], &args[i])?;
+                let range = criteria_grid(&values[i], &args[i], sheet)?;
                 criteria.push(parse_criteria(&values[i + 1])?);
                 if let Some(first) = ranges.first() {
                     ensure_same_shape(first, &range)?;
@@ -6627,12 +6712,15 @@ fn criteria_function(
         ensure_same_shape(base, range)?;
     }
 
+    let positions = equality_candidate_positions(&criteria_ranges, &parsed_criteria, env);
     let mut count = 0usize;
     let mut sum = 0.0;
     let mut numeric_count = 0usize;
     let mut minimum = f64::INFINITY;
     let mut maximum = f64::NEG_INFINITY;
-    for index in 0..base.cells.len() {
+    let full: Vec<usize> = (0..base.cells.len()).collect();
+    let iter = positions.as_ref().unwrap_or(&full);
+    for &index in iter {
         let mut matches = true;
         for (range, criterion) in criteria_ranges.iter().zip(parsed_criteria.iter()) {
             if !criterion_matches(&range.cells[index], criterion, wildcard_work_remaining)? {
@@ -6678,7 +6766,42 @@ fn criteria_function(
     }
 }
 
-fn criteria_grid(value: &CalcValue, expression: &Expr) -> Result<CriteriaGrid, FormulaError> {
+fn equality_candidate_positions(
+    ranges: &[CriteriaGrid],
+    criteria: &[Criteria],
+    env: &Environment<'_>,
+) -> Option<Vec<usize>> {
+    let caches = env.lookup_caches?;
+    let mut best: Option<Vec<usize>> = None;
+    for (range, criterion) in ranges.iter().zip(criteria.iter()) {
+        if criterion.operator != CriteriaOperator::Equal
+            || criterion.wildcard_pattern.is_some()
+            || matches!(criterion.operand, Value::Error(_))
+        {
+            continue;
+        }
+        let blank_operand = matches!(criterion.operand, Value::Blank)
+            || matches!(&criterion.operand, Value::Text(text) if text.is_empty());
+        if blank_operand {
+            continue;
+        }
+        let key = lookup_index::index_key(&criterion.operand)?;
+        let (sheet, start, end) = range.origin.as_ref()?;
+        let hits = caches.equality_hits(sheet, start, end, &range.cells)?;
+        let positions = hits.get(&key).cloned().unwrap_or_default();
+        if best.as_ref().is_none_or(|current| positions.len() < current.len()) {
+            best = Some(positions);
+        }
+    }
+    best
+}
+
+fn criteria_grid(
+    value: &CalcValue,
+    expression: &Expr,
+    sheet_name: &str,
+) -> Result<CriteriaGrid, FormulaError> {
+    let origin = range_origin(expression, sheet_name);
     let rows = match value {
         CalcValue::Range(rows) => rows,
         CalcValue::Array(_) => return Err(FormulaError::Value),
@@ -6688,6 +6811,7 @@ fn criteria_grid(value: &CalcValue, expression: &Expr) -> Result<CriteriaGrid, F
                     rows: 1,
                     columns: 1,
                     cells: vec![value.clone()],
+                    origin: None,
                 }),
                 // A computed error where a range belongs is returned, as an
                 // error in any other argument is; an error cell is a range
@@ -6701,6 +6825,7 @@ fn criteria_grid(value: &CalcValue, expression: &Expr) -> Result<CriteriaGrid, F
                 rows: 1,
                 columns: 1,
                 cells: vec![value.clone()],
+                origin: None,
             });
         }
     };
@@ -6713,6 +6838,7 @@ fn criteria_grid(value: &CalcValue, expression: &Expr) -> Result<CriteriaGrid, F
         rows: row_count,
         columns: column_count,
         cells: rows.iter().flatten().cloned().collect(),
+        origin,
     })
 }
 
@@ -7048,7 +7174,7 @@ fn match_fn(
     args: &[Expr],
     values: &[CalcValue],
     name: &str,
-    wildcard_work_remaining: &Cell<usize>,
+    env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 2, 3)?;
     // A computed array is accepted only as lookup_array. One in another
@@ -7092,16 +7218,31 @@ fn match_fn(
     };
     let found = if match_type == 0 {
         let mut found = None;
-        let mut wildcard_pattern = None;
-        for (index, candidate) in list.iter().enumerate() {
-            if exact_lookup_equal(
-                candidate,
-                &lookup,
-                &mut wildcard_pattern,
-                wildcard_work_remaining,
-            )? {
-                found = Some(index);
-                break;
+        let mut indexed_resolved = false;
+        if let (Some(caches), Some((sheet, start, end))) =
+            (env.lookup_caches, range_origin(&args[1], env.sheet_name))
+            && let Some(indexed) =
+                caches.exact_position(&sheet, &start, &end, "", &list, &lookup, false)
+        {
+            indexed_resolved = true;
+            match indexed {
+                Ok(index) => found = Some(index),
+                Err(FormulaError::NA) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if !indexed_resolved {
+            let mut wildcard_pattern = None;
+            for (index, candidate) in list.iter().enumerate() {
+                if exact_lookup_equal(
+                    candidate,
+                    &lookup,
+                    &mut wildcard_pattern,
+                    &env.wildcard_work_remaining,
+                )? {
+                    found = Some(index);
+                    break;
+                }
             }
         }
         found
@@ -7246,7 +7387,7 @@ fn vlookup_fn(
     args: &[Expr],
     values: &[CalcValue],
     name: &str,
-    wildcard_work_remaining: &Cell<usize>,
+    env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 3, 4)?;
     // A computed array is accepted only as table_array.
@@ -7274,18 +7415,37 @@ fn vlookup_fn(
     let exact = values.len() == 4 && !truthy(&flatten(values[3].clone())[0])?;
     let found = if exact {
         let mut found = None;
-        let mut wildcard_pattern = None;
-        for (index, row) in table.iter().enumerate() {
-            if let Some(candidate) = row.first()
-                && exact_lookup_equal(
-                    candidate,
-                    &lookup,
-                    &mut wildcard_pattern,
-                    wildcard_work_remaining,
-                )?
-            {
-                found = Some(index);
-                break;
+        let mut indexed_resolved = false;
+        let first_column: Vec<Value> = table
+            .iter()
+            .map(|row| row.first().cloned().unwrap_or(Value::Blank))
+            .collect();
+        if let (Some(caches), Some((sheet, start, end))) =
+            (env.lookup_caches, range_origin(&args[1], env.sheet_name))
+            && let Some(indexed) =
+                caches.exact_position(&sheet, &start, &end, "col0", &first_column, &lookup, false)
+        {
+            indexed_resolved = true;
+            match indexed {
+                Ok(index) => found = Some(index),
+                Err(FormulaError::NA) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if !indexed_resolved {
+            let mut wildcard_pattern = None;
+            for (index, row) in table.iter().enumerate() {
+                if let Some(candidate) = row.first()
+                    && exact_lookup_equal(
+                        candidate,
+                        &lookup,
+                        &mut wildcard_pattern,
+                        &env.wildcard_work_remaining,
+                    )?
+                {
+                    found = Some(index);
+                    break;
+                }
             }
         }
         found

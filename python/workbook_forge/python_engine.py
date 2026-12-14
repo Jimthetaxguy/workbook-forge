@@ -31,6 +31,7 @@ from . import (
     defined_name_error_code,
     evaluate_result,
 )
+from .lookup_index import LookupCaches
 from .catalog import _catalog_file, unknown_function_hint
 from .expressions import a1_hint, analyze_formula as _analyze_formula, copy_formula
 from .suggest import unknown_name_hint
@@ -551,7 +552,13 @@ def _wire_scalar(value: Any) -> Any:
     return value
 
 
-def _evaluate_node(graph: _Graph, current: str, values: dict, context: CalcContext | None = None) -> Any:
+def _evaluate_node(
+    graph: _Graph,
+    current: str,
+    values: dict,
+    context: CalcContext | None = None,
+    lookup_caches: LookupCaches | None = None,
+) -> Any:
     if current in graph.errors:
         error = graph.errors[current]
         _fail(error.code, error.message)
@@ -567,7 +574,15 @@ def _evaluate_node(graph: _Graph, current: str, values: dict, context: CalcConte
             _fail("unsupported_array_reference", f"worksheet dependency {dependency} is an array; spill projection is unsupported")
         environment[dependency] = _engine_scalar(value)
     names = graph.names if graph.named and current in graph.named else None
-    result = evaluate_result(graph.formulas[current], environment, current.rsplit("!", 1)[0], context=context, cell_key=current, names=names)
+    result = evaluate_result(
+        graph.formulas[current],
+        environment,
+        current.rsplit("!", 1)[0],
+        context=context,
+        cell_key=current,
+        names=names,
+        lookup_caches=lookup_caches,
+    )
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:
         _fail("unsupported_formula", result.message)
     if isinstance(result, ArrayValue):
@@ -615,6 +630,7 @@ def _evaluate_formula_chunk(
     values: dict,
     context: CalcContext | None,
     budget: _ResultBudget,
+    lookup_caches: LookupCaches | None = None,
 ) -> list[tuple[str, Any, ToolkitError | None]]:
     """Evaluate one bounded chunk of formula cells against already-published values."""
     results = []
@@ -622,7 +638,7 @@ def _evaluate_formula_chunk(
         if budget.exhausted:
             break
         try:
-            value = _evaluate_node(graph, current, values, context)
+            value = _evaluate_node(graph, current, values, context, lookup_caches)
             budget.reserve(value)
             results.append((current, value, None))
         except ToolkitError as error:
@@ -679,10 +695,12 @@ def _refresh_scalars(
     remaining = {key: len(plan.graph.dependencies[key] & affected) for key in affected}
     ready = [key for key, count in remaining.items() if count == 0]
     finished: set[str] = set()
+    # Fresh caches: an edit may have changed a previously indexed range.
+    lookup_caches = LookupCaches()
     while ready:
         for current in ready:
             try:
-                value = _evaluate_node(plan.graph, current, values, context)
+                value = _evaluate_node(plan.graph, current, values, context, lookup_caches)
             except ToolkitError:
                 return None
             if isinstance(value, dict) and "rows" in value:
@@ -738,6 +756,7 @@ def _calculate_document(
     remaining = {current: len(graph.dependencies.get(current, ())) for current in selected}
     ready = sorted(current for current, count in remaining.items() if count == 0)
     finished, budget = set(), _ResultBudget()
+    lookup_caches = LookupCaches()
     executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="workbook-forge-python") if workers > 1 else None
     try:
         while ready:
@@ -755,7 +774,9 @@ def _calculate_document(
                     evaluate.append(current)
                 else:
                     try:
-                        value = _evaluate_node(graph, current, report["values"], context)
+                        value = _evaluate_node(
+                            graph, current, report["values"], context, lookup_caches
+                        )
                         budget.reserve(value)
                         report["values"][current] = value
                     except ToolkitError as error:
@@ -764,7 +785,9 @@ def _calculate_document(
                             return report
 
             def run_chunk(chunk: list[str]) -> list[tuple[str, Any, ToolkitError | None]]:
-                return _evaluate_formula_chunk(chunk, graph, report["values"], context, budget)
+                return _evaluate_formula_chunk(
+                    chunk, graph, report["values"], context, budget, lookup_caches
+                )
 
             if executor is None or len(evaluate) < 2:
                 chunks = [run_chunk(evaluate)]
