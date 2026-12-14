@@ -1,0 +1,51 @@
+{
+  "schema": "excel-desktop-receipt.v1",
+  "kind": "excel_desktop_observation",
+  "synthetic_label": "hand-authored fixture; NOT real Microsoft Excel output",
+  "status": "observed",
+  "harness": "excel_desktop.v1",
+  "event_time": "2026-12-14T00:00:00+00:00",
+  "excel": {
+    "product": "Microsoft Excel",
+    "version": "0.0-fixture",
+    "platform": "unknown",
+    "driver": "fixture"
+  },
+  "workbook": {
+    "id": "sample",
+    "relative_name": "sample.xlsx",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "manifest_id": "fixture-sample",
+  "full_recalc": true,
+  "cells": [
+    {
+      "ref": "Demo!B1",
+      "sheet": "Demo",
+      "address": "B1",
+      "type": "number",
+      "value": 40,
+      "error": null
+    },
+    {
+      "ref": "Demo!B2",
+      "sheet": "Demo",
+      "address": "B2",
+      "type": "number",
+      "value": 50,
+      "error": null
+    },
+    {
+      "ref": "Demo!B3",
+      "sheet": "Demo",
+      "address": "B3",
+      "type": "error",
+      "value": null,
+      "error": "#DIV/0!"
+    }
+  ],
+  "sanitized": true,
+  "notes": [
+    "synthetic fixture for schema and comparer tests"
+  ]
+}

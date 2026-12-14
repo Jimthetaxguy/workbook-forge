@@ -17,6 +17,8 @@ tools/bench/rust_writer/target/
 fixtures/.tmp-*
 # Generated accounting workload corpus (development-only; do not commit large files).
 fixtures/accounting_corpus/
+# Generated Excel Desktop observation bundles (workbooks + local receipts).
+.verification/excel_desktop/
 exports/
 exports-python/
 exports-rust/

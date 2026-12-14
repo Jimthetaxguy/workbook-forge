@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbook-forge.dev/schemas/excel-desktop-receipt.v1.json",
+  "title": "Workbook Forge Excel Desktop observation receipt",
+  "description": "Sanitized per-workbook receipt of cells observed after Excel Desktop full recalc. No usernames, home paths, machine names, or licence fields.",
+  "type": "object",
+  "required": [
+    "schema",
+    "kind",
+    "status",
+    "harness",
+    "workbook",
+    "cells",
+    "sanitized"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "excel-desktop-receipt.v1" },
+    "kind": { "const": "excel_desktop_observation" },
+    "status": {
+      "enum": ["prepared", "observed", "mismatch", "blocked", "failed"]
+    },
+    "harness": { "const": "excel_desktop.v1" },
+    "synthetic_label": {
+      "type": ["string", "null"],
+      "description": "Non-null when this receipt is a hand-authored fixture, not real Excel output."
+    },
+    "event_time": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "excel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product", "driver"],
+      "properties": {
+        "product": { "type": "string", "const": "Microsoft Excel" },
+        "version": { "type": ["string", "null"], "maxLength": 64 },
+        "platform": {
+          "enum": ["windows", "macos", "unknown", null]
+        },
+        "driver": {
+          "enum": [
+            "windows_com",
+            "macos_applescript",
+            "manual_vba",
+            "manual_office_script",
+            "fixture"
+          ]
+        }
+      }
+    },
+    "workbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "relative_name", "sha256"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "relative_name": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+\\.xlsx$",
+          "description": "Basename only; never a machine-local path."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "manifest_id": { "type": ["string", "null"], "maxLength": 128 },
+    "full_recalc": { "type": ["boolean", "null"] },
+    "cells": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/observedCell" }
+    },
+    "sanitized": { "const": true },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 500 }
+    }
+  },
+  "$defs": {
+    "observedCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "sheet", "address", "type"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^[^!]+![A-Z]{1,3}[1-9][0-9]{0,6}$"
+        },
+        "sheet": { "type": "string", "minLength": 1, "maxLength": 31 },
+        "address": {
+          "type": "string",
+          "pattern": "^[A-Z]{1,3}[1-9][0-9]{0,6}$"
+        },
+        "type": {
+          "enum": ["number", "text", "boolean", "blank", "error"]
+        },
+        "value": {
+          "type": ["null", "number", "string", "boolean"]
+        },
+        "error": {
+          "type": ["string", "null"],
+          "pattern": "^#(NULL!|DIV/0!|VALUE!|REF!|NAME\\?|NUM!|N/A|GETTING_DATA|SPILL!|CALC!|FIELD!|UNKNOWN!)$"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "error" } }, "required": ["type"] },
+          "then": { "required": ["error"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "blank" } }, "required": ["type"] },
+          "then": { "properties": { "value": { "type": "null" } } }
+        }
+      ]
+    }
+  }
+}

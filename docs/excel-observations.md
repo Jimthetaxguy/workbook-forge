@@ -10,6 +10,12 @@ summary: Two 2026-09-28 Excel runs are unreceipted local notes. They grade no fu
 ---
 # Excel observations
 
+For corpus- and bench-oriented Desktop observations (generate → local Excel
+recalc → compare receipts to independent expected values and both engines), use
+the harness in [`docs/excel-desktop-harness.md`](excel-desktop-harness.md)
+(`python -m tools.excel_desktop`). That path is what Jim runs on a machine with
+Excel; the cloud cannot host Excel Desktop.
+
 `tools/excel_oracle.py` generates a new public synthetic workbook and an evidence
 receipt. Its default mode does not start Excel:
 
