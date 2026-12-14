@@ -15,7 +15,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub const MAX_WORKBOOK_CELLS: usize = 100_000;
+pub const MAX_WORKBOOK_CELLS: usize = 1_000_000;
 pub const MAX_DEPENDENCIES: usize = 100_000;
 pub const MAX_EDIT_BATCH: usize = 10_000;
 pub const MAX_WORKERS: usize = 8;
@@ -23,6 +23,9 @@ pub const MAX_WORKERS: usize = 8;
 /// Output aliases share a separate equal budget, so total retained elements are
 /// bounded by twice this value; at most MAX_WORKERS arrays are in flight.
 pub const MAX_RESULT_CELLS: usize = 100_000;
+/// Rectangular formula ranges stay compact in the graph; evaluation still
+/// materializes them. Cap matches ``MAX_WORKBOOK_CELLS``.
+pub const MAX_RANGE_EVAL_CELLS: usize = 1_000_000;
 /// Catalog parity is checked by the regression suite.
 pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ABS",
@@ -1156,7 +1159,7 @@ impl WorkbookModel {
             if count > MAX_WORKBOOK_CELLS {
                 return Err(ToolkitError::new(
                     "resource_limit",
-                    "workbook exceeds 100000 populated cells",
+                    format!("workbook exceeds {MAX_WORKBOOK_CELLS} populated cells"),
                 ));
             }
             for (address, cell) in &sheet.cells {
@@ -1208,7 +1211,7 @@ impl WorkbookModel {
         if self.inputs.len() > MAX_WORKBOOK_CELLS || self.outputs.len() > MAX_WORKBOOK_CELLS {
             return Err(ToolkitError::new(
                 "resource_limit",
-                "input and output counts are capped at 100000 each",
+                format!("input and output counts are capped at {MAX_WORKBOOK_CELLS} each"),
             ));
         }
         let mut bound = BTreeSet::new();
@@ -1475,6 +1478,8 @@ struct Graph {
     dependencies: BTreeMap<String, BTreeSet<String>>,
     errors: BTreeMap<String, ToolkitError>,
     dependents: BTreeMap<String, BTreeSet<String>>,
+    /// Compact multi-cell ranges: formula → (sheet, row1, col1, row2, col2).
+    range_precedents: BTreeMap<String, Vec<(String, u32, u32, u32, u32)>>,
     /// Expanded reference cells per formula, before de-duplication. Only
     /// nonzero counts are stored.
     expanded: BTreeMap<String, u64>,
@@ -1484,6 +1489,7 @@ struct Graph {
 struct CellPrecedents {
     volatile: bool,
     deps: BTreeSet<String>,
+    ranges: Vec<(String, u32, u32, u32, u32)>,
     error: Option<ToolkitError>,
     expanded: u64,
 }
@@ -1496,6 +1502,7 @@ fn cell_precedents(
     let mut result = CellPrecedents {
         volatile: false,
         deps: BTreeSet::new(),
+        ranges: Vec::new(),
         error: None,
         expanded: 0,
     };
@@ -1532,20 +1539,20 @@ fn cell_precedents(
     for reference in refs {
         let ref_sheet = reference.start.sheet.as_deref().unwrap_or(sheet_name);
         let end = reference.end.as_ref().unwrap_or(&reference.start);
-        let rows = reference.start.row.min(end.row)..=reference.start.row.max(end.row);
-        let cols = reference.start.column.min(end.column)..=reference.start.column.max(end.column);
-        let count =
-            u64::from(rows.end() - rows.start() + 1) * u64::from(cols.end() - cols.start() + 1);
-        if count > MAX_DEPENDENCIES as u64 {
+        let row_lo = reference.start.row.min(end.row);
+        let row_hi = reference.start.row.max(end.row);
+        let col_lo = reference.start.column.min(end.column);
+        let col_hi = reference.start.column.max(end.column);
+        let count = u64::from(row_hi - row_lo + 1) * u64::from(col_hi - col_lo + 1);
+        if count > MAX_RANGE_EVAL_CELLS as u64 {
             result.error = Some(ToolkitError::new(
                 "resource_limit",
-                "reference range exceeds 100000 cells",
+                format!("reference range exceeds {MAX_RANGE_EVAL_CELLS} cells"),
             ));
             break;
         }
         result.expanded = result.expanded.saturating_add(count);
-        // The workbook total already fails; stop before expanding more.
-        if result.expanded > MAX_DEPENDENCIES as u64 {
+        if result.expanded > MAX_RANGE_EVAL_CELLS as u64 {
             break;
         }
         let Some(actual) = model
@@ -1560,17 +1567,32 @@ fn cell_precedents(
             ));
             break;
         };
-        for row in rows {
-            for col in cols.clone() {
-                result
-                    .deps
-                    .insert(key(actual, &crate::encode_ref(col as usize, row as usize)));
+        if count == 1 {
+            result.deps.insert(key(
+                actual,
+                &crate::encode_ref(col_lo as usize, row_lo as usize),
+            ));
+            continue;
+        }
+        result
+            .ranges
+            .push((actual.clone(), row_lo, col_lo, row_hi, col_hi));
+        // Formula cells inside the rectangle stay as ordinary precedents.
+        for row in row_lo..=row_hi {
+            for col in col_lo..=col_hi {
+                let address = crate::encode_ref(col as usize, row as usize);
+                if model
+                    .get_cell(&key(actual, &address))
+                    .is_some_and(|other| other.formula.is_some())
+                {
+                    result.deps.insert(key(actual, &address));
+                }
             }
         }
         if result.deps.len() > MAX_DEPENDENCIES {
             result.error = Some(ToolkitError::new(
                 "resource_limit",
-                "formula dependencies exceed 100000 cells",
+                format!("formula dependencies exceed {MAX_DEPENDENCIES} cells"),
             ));
             break;
         }
@@ -1582,6 +1604,9 @@ impl Graph {
         let mut graph = Self::default();
         for sheet in &model.sheets {
             for (address, cell) in &sheet.cells {
+                if cell.formula.is_none() && cell.blocked_reason.is_none() {
+                    continue;
+                }
                 graph.set_cell(
                     key(&sheet.name, address),
                     cell_precedents(model, &sheet.name, cell, names),
@@ -1629,6 +1654,7 @@ impl Graph {
     fn clear_cell(&mut self, current: &str) -> BTreeSet<String> {
         self.volatile.remove(current);
         self.errors.remove(current);
+        self.range_precedents.remove(current);
         self.expanded_total -= self.expanded.remove(current).unwrap_or(0);
         let deps = self
             .dependencies
@@ -1656,29 +1682,32 @@ impl Graph {
             self.expanded.insert(current.clone(), precedents.expanded);
             self.expanded_total = self.expanded_total.saturating_add(precedents.expanded);
         }
+        if !precedents.ranges.is_empty() {
+            self.range_precedents
+                .insert(current.clone(), precedents.ranges);
+        }
         self.edge_total = self.edge_total.saturating_add(precedents.deps.len());
         for dep in &precedents.deps {
             self.dependents
                 .entry(dep.clone())
                 .or_default()
                 .insert(current.clone());
+            // Single-cell precedents get placeholder nodes for closure walks.
             self.dependencies.entry(dep.clone()).or_default();
         }
         self.dependencies.insert(current, precedents.deps);
     }
-    // Every dependency comes from an expanded reference, so the expanded
-    // total reaches its limit no later than the edge total does.
     fn check_reference_limits(&self) -> Result<(), ToolkitError> {
-        if self.expanded_total > MAX_DEPENDENCIES as u64 {
+        if self.expanded_total > MAX_RANGE_EVAL_CELLS as u64 {
             return Err(ToolkitError::new(
                 "resource_limit",
-                "expanded workbook references exceed 100000 cells",
+                format!("expanded workbook references exceed {MAX_RANGE_EVAL_CELLS} cells"),
             ));
         }
         if self.edge_total > MAX_DEPENDENCIES {
             return Err(ToolkitError::new(
                 "resource_limit",
-                "workbook exceeds 100000 dependency edges",
+                format!("workbook exceeds {MAX_DEPENDENCIES} dependency edges"),
             ));
         }
         Ok(())
@@ -1687,30 +1716,85 @@ impl Graph {
         if self.dependencies.len() > MAX_WORKBOOK_CELLS {
             return Err(ToolkitError::new(
                 "resource_limit",
-                "populated and referenced workbook cells exceed 100000",
+                format!("populated and referenced workbook cells exceed {MAX_WORKBOOK_CELLS}"),
             ));
         }
         Ok(())
     }
-    fn closure(&self, model: &WorkbookModel) -> Result<BTreeSet<String>, ToolkitError> {
-        // Every precedent already has a node, including referenced blanks.
-        if model.outputs.is_empty() {
-            return Ok(self.dependencies.keys().cloned().collect());
+    fn expanded_deps(&self, current: &str) -> BTreeSet<String> {
+        let mut deps = self.dependencies.get(current).cloned().unwrap_or_default();
+        if let Some(ranges) = self.range_precedents.get(current) {
+            for (sheet, row_lo, col_lo, row_hi, col_hi) in ranges {
+                for row in *row_lo..=*row_hi {
+                    for col in *col_lo..=*col_hi {
+                        deps.insert(key(sheet, &crate::encode_ref(col as usize, row as usize)));
+                    }
+                }
+            }
         }
-        let mut pending = model
-            .outputs
-            .values()
-            .map(|address| model.resolve(&address.sheet, &address.address))
-            .collect::<Result<Vec<_>, _>>()?;
+        deps
+    }
+    fn closure(&self, model: &WorkbookModel) -> Result<BTreeSet<String>, ToolkitError> {
+        let (mut pending, expand_ranges) = if model.outputs.is_empty() {
+            (
+                self.dependencies
+                    .keys()
+                    .filter(|key| {
+                        self.errors.contains_key(*key)
+                            || model
+                                .get_cell(key)
+                                .is_some_and(|cell| cell.formula.is_some())
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                false,
+            )
+        } else {
+            (
+                model
+                    .outputs
+                    .values()
+                    .map(|address| model.resolve(&address.sheet, &address.address))
+                    .collect::<Result<Vec<_>, _>>()?,
+                true,
+            )
+        };
         let mut selected = BTreeSet::new();
         while let Some(current) = pending.pop() {
-            if selected.insert(current.clone())
-                && let Some(deps) = self.dependencies.get(&current)
-            {
-                pending.extend(deps.iter().cloned());
+            if selected.insert(current.clone()) {
+                if expand_ranges {
+                    pending.extend(self.expanded_deps(&current));
+                } else if let Some(deps) = self.dependencies.get(&current) {
+                    pending.extend(deps.iter().cloned());
+                }
             }
         }
         Ok(selected)
+    }
+    fn formulas_covering(&self, cell_key: &str) -> Vec<String> {
+        let Some((sheet, address)) = cell_key.rsplit_once('!') else {
+            return Vec::new();
+        };
+        let Ok((column, row)) = crate::decode_ref(address) else {
+            return Vec::new();
+        };
+        let row = row as u32;
+        let column = column as u32;
+        let mut hits = Vec::new();
+        for (formula, ranges) in &self.range_precedents {
+            for (range_sheet, r1, c1, r2, c2) in ranges {
+                if range_sheet == sheet
+                    && *r1 <= row
+                    && row <= *r2
+                    && *c1 <= column
+                    && column <= *c2
+                {
+                    hits.push(formula.clone());
+                    break;
+                }
+            }
+        }
+        hits
     }
     fn invalidated(&self, dirty: &BTreeSet<String>) -> BTreeSet<String> {
         let mut invalidated = dirty.clone();
@@ -1721,6 +1805,11 @@ impl Graph {
                     if invalidated.insert(dependent.clone()) {
                         pending.push(dependent.clone());
                     }
+                }
+            }
+            for dependent in self.formulas_covering(&current) {
+                if invalidated.insert(dependent.clone()) {
+                    pending.push(dependent);
                 }
             }
         }
@@ -1751,10 +1840,61 @@ pub fn inspect_with_names_at(
             json!({"revision":revision,"diagnostics":[Diagnostic::for_key(error,None)]})
         }
         Ok(graph) => {
-            json!({"revision":revision,"sheets":model.sheets.iter().map(|sheet|json!({"id":sheet.id,"name":sheet.name,"populated_cells":sheet.cells.len()})).collect::<Vec<_>>(),"dependencies":graph.dependencies,"diagnostics":graph.errors.into_iter().map(|(key,error)|Diagnostic::for_key(error,Some(&key))).collect::<Vec<_>>(),"inputs":model.inputs,"outputs":model.outputs})
+            let mut reported: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+            for current in graph.dependencies.keys() {
+                reported.insert(current.clone(), graph.expanded_deps(current));
+            }
+            for deps in reported.values().cloned().collect::<Vec<_>>() {
+                for dep in deps {
+                    reported.entry(dep).or_default();
+                }
+            }
+            json!({"revision":revision,"sheets":model.sheets.iter().map(|sheet|json!({"id":sheet.id,"name":sheet.name,"populated_cells":sheet.cells.len()})).collect::<Vec<_>>(),"dependencies":reported,"diagnostics":graph.errors.into_iter().map(|(key,error)|Diagnostic::for_key(error,Some(&key))).collect::<Vec<_>>(),"inputs":model.inputs,"outputs":model.outputs})
         }
     }
 }
+fn seed_environment_value<'a>(
+    model: &WorkbookModel,
+    graph: &Graph,
+    lookup: &impl Fn(&str) -> Option<&'a CalculatedValue>,
+    key: &str,
+    environment: &mut HashMap<String, crate::Value>,
+) -> Result<(), ToolkitError> {
+    if environment.contains_key(key) {
+        return Ok(());
+    }
+    if let Some(error) = graph.errors.get(key) {
+        return Err(error.clone());
+    }
+    match lookup(key) {
+        Some(CalculatedValue::Scalar(value)) => {
+            environment.insert(key.to_owned(), value.to_engine());
+            Ok(())
+        }
+        Some(CalculatedValue::Array { .. }) => Err(ToolkitError::new(
+            "unsupported_array_reference",
+            format!("worksheet dependency {key} is an array; spill projection is unsupported"),
+        )),
+        None => {
+            if model
+                .get_cell(key)
+                .is_some_and(|cell| cell.formula.is_some())
+            {
+                return Err(ToolkitError::new(
+                    "unsupported_dependency",
+                    format!("dependency {key} could not be calculated"),
+                ));
+            }
+            let value = model
+                .get_cell(key)
+                .map(|cell| cell.value.to_engine())
+                .unwrap_or(crate::Value::Blank);
+            environment.insert(key.to_owned(), value);
+            Ok(())
+        }
+    }
+}
+
 fn evaluate_node<'a>(
     model: &WorkbookModel,
     graph: &Graph,
@@ -1776,23 +1916,15 @@ fn evaluate_node<'a>(
     let mut environment = HashMap::new();
     if let Some(deps) = graph.dependencies.get(current) {
         for dep in deps {
-            match lookup(dep) {
-                Some(CalculatedValue::Scalar(value)) => {
-                    environment.insert(dep.clone(), value.to_engine());
-                }
-                Some(CalculatedValue::Array { .. }) => {
-                    return Err(ToolkitError::new(
-                        "unsupported_array_reference",
-                        format!(
-                            "worksheet dependency {dep} is an array; spill projection is unsupported"
-                        ),
-                    ));
-                }
-                None => {
-                    return Err(ToolkitError::new(
-                        "unsupported_dependency",
-                        format!("dependency {dep} could not be calculated"),
-                    ));
+            seed_environment_value(model, graph, &lookup, dep, &mut environment)?;
+        }
+    }
+    if let Some(ranges) = graph.range_precedents.get(current) {
+        for (sheet, row_lo, col_lo, row_hi, col_hi) in ranges {
+            for row in *row_lo..=*row_hi {
+                for col in *col_lo..=*col_hi {
+                    let dep = key(sheet, &crate::encode_ref(col as usize, row as usize));
+                    seed_environment_value(model, graph, &lookup, &dep, &mut environment)?;
                 }
             }
         }
@@ -4507,18 +4639,14 @@ mod tests {
         );
     }
     #[test]
-    fn rewriting_a_formula_releases_unreferenced_placeholders() {
+    fn rewriting_a_formula_releases_unreferenced_range_precedents() {
         let session = Session::new(model(&[("A1", Cell::formula("=SUM(B1:B3)"))], &[])).unwrap();
         session.calculate(1);
-        assert!(
-            session
-                .state()
-                .graph
-                .as_ref()
-                .unwrap()
-                .dependencies
-                .contains_key("Data!B3")
-        );
+        let graph = session.state().graph.as_ref().unwrap().as_ref().clone();
+        assert!(graph.range_precedents.contains_key("Data!A1"));
+        assert_eq!(graph.range_precedents["Data!A1"].len(), 1);
+        // Multi-cell ranges stay compact: B1:B3 is not expanded into nodes.
+        assert!(!graph.dependencies.contains_key("Data!B3"));
         session
             .apply(
                 vec![Edit::value("Data", "A1", CellValue::Number(1.0))],
@@ -4528,21 +4656,25 @@ mod tests {
         let state = session.state();
         let graph = state.graph.as_ref().unwrap();
         assert_eq!(graph.dependencies.keys().collect::<Vec<_>>(), ["Data!A1"]);
+        assert!(graph.range_precedents.is_empty());
         assert!(graph.dependents.is_empty());
         assert_eq!((graph.edge_total, graph.expanded_total), (0, 0));
     }
     #[test]
     fn an_edit_over_the_reference_limit_leaves_the_graph_unchanged() {
         let session =
-            Session::new(model(&[("A1", Cell::formula("=SUM(B1:B60000)"))], &[])).unwrap();
+            Session::new(model(&[("A1", Cell::formula("=SUM(B1:B600000)"))], &[])).unwrap();
         session.calculate(1);
         let before = session.state().graph.as_ref().unwrap().as_ref().clone();
         let error = session
-            .apply(vec![Edit::formula("Data", "C1", "=SUM(D1:D60000)")], None)
+            .apply(vec![Edit::formula("Data", "C1", "=SUM(D1:D600000)")], None)
             .unwrap_err();
         assert_eq!(
             error.message,
-            "expanded workbook references exceed 100000 cells"
+            format!(
+                "expanded workbook references exceed {} cells",
+                MAX_RANGE_EVAL_CELLS
+            )
         );
         assert_eq!(**session.state().graph.as_ref().unwrap(), before);
         assert_eq!(session.revision(), 0);
