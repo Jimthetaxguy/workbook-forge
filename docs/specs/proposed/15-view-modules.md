@@ -52,8 +52,9 @@ cells, or calculation behaviour the engines do not have.
   `dom.ts` / `labels.ts` mount helpers, DOM mount into the existing Functions
   panel body (`#function-coverage`, `#function-list`, `#function-empty`) and a
   bound-form mount that reuses `panel-note` and the shared `vm-*` / `fn-*`
-  list, empty and labeled meta styles. Bound-form is not wired into the page
-  chrome. Authoring contract: `web/univer-spike/VIEW_MODULES.md`.
+  list, empty and labeled meta styles. Bound-form is mounted in the Formula Lab
+  Bindings panel from a generated manifest. Authoring contract:
+  `web/univer-spike/VIEW_MODULES.md`.
 - Tests: schema + fixtures + generator in Python
   (`python/tests/test_ui_module_manifest.py`); renderer refusals, Functions
   panel, bound-form observations in Node
@@ -68,10 +69,10 @@ cells, or calculation behaviour the engines do not have.
   browser command API.
 - A public host contract, tagged release, or MCP view tool (**G-D**; this
   stays a Formula Lab prototype companion until James says otherwise).
-- New Playwright copy for chrome that is not mounted. Shared `vm-*` list,
-  empty and labeled meta styles are the Formula Lab panel pattern;
-  `function-reference` keeps its ids and also emits `vm-*`; `bound-form`
-  uses the same pattern and does not invent a second visual language.
+- Shared `vm-*` list, empty and labeled meta styles are the Formula Lab panel
+  pattern; `function-reference` keeps its ids and also emits `vm-*`;
+  `bound-form` uses the same pattern and does not invent a second visual
+  language.
 - Kinds not implemented here (`formula-issues`, `array-preview`) and a
   multi-module view composition document. Those are later additive members of
   this companion, not workbook fields.
@@ -142,9 +143,9 @@ interaction on that model; it does not go back to an engine.
 observation is shown as its error code. The mount writes a read-only list;
 it does not call `calculate` or `applyEdits`.
 
-The Functions mount writes only into the Functions panel body. It does not
-restyle the app bar, grid, or shared tokens. Bound-form is not mounted in
-the page chrome in this slice.
+The Functions mount writes only into the Functions panel body. Bound-form
+mounts into the Bindings panel body. Neither restyles the app bar, grid, or
+shared tokens.
 
 ### D5. Generation
 

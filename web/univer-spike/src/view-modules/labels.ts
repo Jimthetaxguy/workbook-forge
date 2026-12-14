@@ -12,7 +12,10 @@ export const BOUND_FORM_VALUE_MISSING = 'Missing';
 export const BOUND_FORM_EMPTY =
   'This workbook has no declared input or output bindings.';
 
-/** Format a ViewModuleError for a panel notice. Does not invent engine text. */
+/**
+ * Format a ViewModuleError for a panel notice. Formula Lab uses this when a
+ * view-module mount fails (`main.ts`). Does not invent engine text.
+ */
 export function viewModuleErrorText(error: { code: string; message: string }): string {
   return `${error.code}: ${error.message}`;
 }

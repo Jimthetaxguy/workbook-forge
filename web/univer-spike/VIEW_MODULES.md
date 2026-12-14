@@ -19,7 +19,7 @@ Registered kinds today:
 | Kind | Source | Mounted in Formula Lab chrome |
 | --- | --- | --- |
 | `function-reference` | `fixtures/ui-modules/formula-lab-functions.v1.json` | Yes — Functions panel |
-| `bound-form` | Generated from v1 `bindings.inputs` / `outputs` | No (mount helper only) |
+| `bound-form` | Generated from v1 `bindings.inputs` / `outputs` via `generateBoundForm` | Yes — Bindings panel |
 
 ## Authoring checklist
 
@@ -34,9 +34,10 @@ Registered kinds today:
 3. **Bind only to declared surfaces.** Do not invent `Sheet!A1` targets or
    promote cell labels into slots. `bound-form` names must match
    `workbook.bindings` keys.
-4. **Separate model from mount.** `renderModule` → kind model; `mount*` paints
-   DOM. Interaction (search filter) stays on the model; it does not call the
-   engine.
+4. **Separate model from mount.** `renderModule` → kind model; `mountRenderedModule`
+   (or kind `mount*`) paints DOM from that result. Bound-form fields come from
+   the generated manifest, not hardcoded HTML. Interaction (search filter)
+   stays on the model; it does not call the engine.
 5. **Reuse shared panel chrome.** Mounts use `src/view-modules/dom.ts` and
    `labels.ts`. Emit both `vm-*` and legacy `fn-*` / `empty` classes so
    `shell.css` and existing Playwright selectors stay aligned. Panel notes use
@@ -44,13 +45,14 @@ Registered kinds today:
    meta lines use `mountMetaLine` (Cell / Value) so screen readers hear the
    label.
 6. **Keep FLOWS.md wording.** Product claims say Workbook Forge; the demo name
-   is Formula Lab. Panel titles stay Functions / Formula issues / Inputs /
-   Outputs. Error notices use `viewModuleErrorText` / Python
-   `view_module_error_text` (`code: message`), never a leading `Error:`.
+   is Formula Lab. Panel titles stay Functions / Formula issues / Bound form
+   (with Inputs / Outputs groups). Error notices use `viewModuleErrorText` /
+   Python `view_module_error_text` (`code: message`), never a leading `Error:`.
+   Formula Lab calls `viewModuleErrorText` when a mount fails.
 7. **Tests.** Schema + fixture in `python/tests/test_ui_module_manifest.py`;
    model, refusals, mount markup and empty/missing states in
    `web/univer-spike/test/view-modules.node.test.mjs`. Playwright covers the
-   mounted Functions panel ids and copy.
+   mounted Functions and Bindings panels.
 
 ## Shared styling tokens
 
@@ -68,13 +70,16 @@ Do not invent a second list visual for a new kind. Extend these selectors.
 
 ```
 src/view-modules/
-  types.ts              manifests, context, models, ViewModuleError
-  validate.ts           fail-closed parse + correspondence
-  render.ts             dispatch on kind → model
-  labels.ts             shared copy and error text
-  dom.ts                shared mount helpers (group, item, meta, empty)
-  function-reference.ts Functions model + mount
-  bound-form.ts         generator, model + mount
+  types.ts                 manifests, context, models, ViewModuleError
+  validate.ts              fail-closed parse + correspondence
+  render.ts                dispatch on kind → model
+  mount.ts                 dispatch on kind → DOM mount
+  companion.ts             host-side BoundFormSource (no command-API change)
+  session-observations.ts  snapshot/calc → observation maps (read-only)
+  labels.ts                shared copy and error text
+  dom.ts                   shared mount helpers (group, item, meta, empty)
+  function-reference.ts    Functions model + mount
+  bound-form.ts            generator, model + mount
 ```
 
 Python twin: `python/workbook_forge/ui_modules.py` (`generate_bound_form`,

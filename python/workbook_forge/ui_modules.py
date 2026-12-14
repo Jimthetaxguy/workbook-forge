@@ -32,7 +32,10 @@ class ViewModuleError(ValueError):
 
 
 def view_module_error_text(error: ViewModuleError) -> str:
-    """Panel/notice wording: typed code then message. No leading ``Error:``."""
+    """Panel/notice wording: typed code then message. No leading ``Error:``.
+
+    Twin of Formula Lab ``viewModuleErrorText`` (used when a mount fails).
+    """
     return f"{error.code}: {error.message}"
 
 

@@ -43,8 +43,8 @@ web/univer-spike/   Univer adapter and demo, using only the command API
                     Functions panel from
                     fixtures/ui-modules/formula-lab-functions.v1.json;
                     bound-form generated from v1 workbook bindings
-                    (fixtures/ui-modules/operating-scenario-bound-form.v1.json).
-                    Not a host API. Bound-form is not mounted in the page chrome.
+                    (fixtures/ui-modules/operating-scenario-bound-form.v1.json)
+                    and mounted in the Bindings panel. Not a host API.
   VIEW_MODULES.md                           authoring contract for new kinds
   src/function-notes.ts                     argument lists and one-line
                     descriptions for the Functions panel and suggestions

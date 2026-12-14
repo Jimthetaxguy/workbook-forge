@@ -7,6 +7,7 @@
 // the mode selector, the raw revision and the source state.
 import { startForgeWorker } from '@workbook-forge/engine';
 import catalog from 'virtual:forge-catalog';
+import operatingScenarioWorkbook from '../../../fixtures/operating-scenario.workbook.json';
 import functionsManifest from '../../../fixtures/ui-modules/formula-lab-functions.v1.json';
 import fixtureDataUrl from '../../../fixtures/univer-spike-chain.xlsx?inline';
 import { toA1 } from './a1';
@@ -14,9 +15,21 @@ import { ForgeUniverAdapter, type NoticeKind } from './adapter';
 import { CATEGORY_LABELS, FUNCTION_NOTES, arityText, parseArguments } from './function-notes';
 import { installTouch } from './touch';
 import { MODES, createUniverHost, type Mode } from './univer-host';
-import { mountFunctionReference } from './view-modules/function-reference';
+import { generateBoundForm } from './view-modules/bound-form';
+import {
+  asWorkbookBindings,
+  companionForWorkbookName,
+  emptyBoundFormSource,
+} from './view-modules/companion';
+import { viewModuleErrorText } from './view-modules/labels';
+import { mountRenderedModule } from './view-modules/mount';
 import { renderModule } from './view-modules/render';
-import type { FunctionReferenceEntry } from './view-modules/types';
+import { observationsFromSession } from './view-modules/session-observations';
+import {
+  ViewModuleError,
+  type BoundFormSource,
+  type FunctionReferenceEntry,
+} from './view-modules/types';
 import './shell.css';
 
 const DEFAULT_MODE: Mode = 'not-execute';
@@ -54,7 +67,12 @@ paintTheme();
 
 type Diagnostic = { code?: string; message?: string; sheet?: string; address?: string };
 type Range = { startRow: number; endRow: number; startColumn: number; endColumn: number };
-type PanelView = 'functions' | 'issues' | 'array';
+type PanelView = 'functions' | 'bindings' | 'issues' | 'array';
+
+const OPERATING_SCENARIO_COMPANION: BoundFormSource = {
+  metadata: operatingScenarioWorkbook.metadata,
+  bindings: operatingScenarioWorkbook.bindings,
+};
 
 function decodeDataUrl(url: string): Uint8Array {
   const base64 = url.slice(url.indexOf(',') + 1);
@@ -103,11 +121,15 @@ function showNotice(text: string, kind: NoticeKind = 'error') {
 }
 $('notice-close').onclick = () => showNotice('');
 
-// ---------- Function reference ----------
+// ---------- View modules (proposed spec 15) ----------
 
 const functionSearch = $<HTMLInputElement>('function-search');
 const functionCount = $('function-count');
 const functionEntries: FunctionReferenceEntry[] = [];
+const moduleHosts = {
+  'function-reference': { coverage: $('function-coverage'), list: $('function-list') },
+  'bound-form': { note: $('bound-form-note'), list: $('bound-form-list') },
+} as const;
 
 function buildFunctionReference() {
   const rendered = renderModule(functionsManifest, {
@@ -115,14 +137,11 @@ function buildFunctionReference() {
     notes: FUNCTION_NOTES,
     categoryLabels: CATEGORY_LABELS,
   });
-  if (rendered.kind !== 'function-reference') {
-    throw new Error(`expected function-reference, got ${rendered.kind}`);
+  const mounted = mountRenderedModule(rendered, moduleHosts, el);
+  if (mounted.kind !== 'function-reference') {
+    throw new Error(`expected function-reference, got ${mounted.kind}`);
   }
-  const mounted = mountFunctionReference(
-    { coverage: $('function-coverage'), list: $('function-list') },
-    rendered.model,
-    el,
-  );
+  functionEntries.length = 0;
   functionEntries.push(...mounted.entries);
   filterFunctions();
 }
@@ -164,8 +183,10 @@ async function boot() {
 
   const panel = $('panel');
   const panelTitle = $('panel-title');
+  let boundFormTitle = 'Bound form';
   const views: Record<PanelView, { section: HTMLElement; title: string; toggle?: HTMLElement }> = {
     functions: { section: $('functions'), title: functionsManifest.title, toggle: $('functions-toggle') },
+    bindings: { section: $('bound-form'), title: boundFormTitle, toggle: $('bindings-toggle') },
     issues: { section: $('formula-issues'), title: 'Formula issues', toggle: $('issues-toggle') },
     array: { section: $('array-result'), title: 'Array result' },
   };
@@ -204,6 +225,9 @@ async function boot() {
     // focus on the button, so a phone keyboard stays closed.
     const fromKeyboard = event.detail === 0;
     if (fromKeyboard || matchMedia('(min-width: 721px)').matches) functionSearch.focus();
+  };
+  $('bindings-toggle').onclick = (event) => {
+    togglePanel('bindings', event.currentTarget as HTMLElement);
   };
   $('issues-toggle').onclick = (event) => {
     togglePanel('issues', event.currentTarget as HTMLElement);
@@ -278,8 +302,66 @@ async function boot() {
   const fixture = decodeDataUrl(fixtureDataUrl);
   // What the status line names, and the Developer strip's source state.
   let source = { name: 'univer-spike-chain.xlsx', kind: 'built-in sample (.xlsx)' };
+  // Companion bindings for bound-form. Not on the browser command API: the
+  // layout is generated from this document; values are session observations.
+  let boundFormSource: BoundFormSource = companionForWorkbookName(source.name, OPERATING_SCENARIO_COMPANION);
+  let boundFormFor: string | null = null;
+  let boundFormBusy = false;
+
+  const setBoundFormSource = (next: BoundFormSource) => {
+    boundFormSource = next;
+    boundFormFor = null;
+  };
+
+  const applyCompanionForName = (fileName: string) => {
+    setBoundFormSource(companionForWorkbookName(fileName, OPERATING_SCENARIO_COMPANION));
+  };
+
+  /** Drop painted fields so a replace does not leave the previous workbook's form up. */
+  const clearBoundFormMount = () => {
+    moduleHosts['bound-form'].note.textContent = '';
+    moduleHosts['bound-form'].list.replaceChildren();
+    boundFormTitle = 'Bound form';
+    views.bindings.title = boundFormTitle;
+    if (panelView === 'bindings') panelTitle.textContent = boundFormTitle;
+  };
+
+  /** Generate the bound-form manifest and mount observations from the session. */
+  const refreshBoundForm = async () => {
+    if (client.state.kind === 'failed' || client.state.kind === 'closed') return;
+    const key = `${source.name}#${adapter.revision}#${JSON.stringify(boundFormSource.bindings ?? null)}`;
+    if (boundFormBusy || adapter.pending > 0 || key === boundFormFor) return;
+    boundFormBusy = true;
+    try {
+      const [snapshot, calc] = await Promise.all([client.snapshot(), client.calculate()]);
+      if (!snapshot.ok || !calc.ok) return;
+      if (snapshot.value.revision !== adapter.revision || calc.value.revision !== adapter.revision) return;
+      const bindings = asWorkbookBindings(boundFormSource);
+      const manifest = generateBoundForm(boundFormSource);
+      const observations = observationsFromSession(bindings, snapshot.value.sheets, calc.value.values);
+      const rendered = renderModule(manifest, { workbook: { bindings }, observations });
+      const mounted = mountRenderedModule(rendered, moduleHosts, el);
+      if (mounted.kind !== 'bound-form') {
+        throw new Error(`expected bound-form, got ${mounted.kind}`);
+      }
+      boundFormTitle = rendered.model.title;
+      views.bindings.title = boundFormTitle;
+      if (panelView === 'bindings') panelTitle.textContent = boundFormTitle;
+      boundFormFor = key;
+    } catch (error) {
+      // Remember this key so showStatus (every 250ms) does not flood the live region.
+      boundFormFor = key;
+      clearBoundFormMount();
+      if (error instanceof ViewModuleError) showNotice(viewModuleErrorText(error));
+      else showNotice(`Could not mount bound form: ${reason(error)}`);
+    } finally {
+      boundFormBusy = false;
+    }
+  };
+
   await adapter.open(fixture, 'univer-spike-chain');
   touch.workbookLoaded();
+  await refreshBoundForm();
   // Where Forge is the calculator, the in-cell suggestions and argument help
   // list what Forge calculates, in the same words as the Functions panel. The
   // control mode keeps Univer's own list: there Univer calculates too.
@@ -502,6 +584,7 @@ async function boot() {
     readSelection();
     // Lifecycle failures already show in the status line.
     refreshIssues().catch(() => {});
+    refreshBoundForm().catch(() => {});
   };
   showStatus();
   setInterval(showStatus, 250);
@@ -596,9 +679,12 @@ async function boot() {
       await load();
       touch.workbookLoaded();
       source = next;
+      applyCompanionForName(next.name);
+      clearBoundFormMount();
       keptRevision = adapter.revision;
       issuesFor = null;
-      if (panelView !== 'functions') showPanel(null);
+      boundFormFor = null;
+      if (panelView !== 'functions' && panelView !== 'bindings') showPanel(null);
       showStatus();
     } catch (error) {
       showNotice(`${failure}: ${reason(error)}`);
@@ -671,7 +757,19 @@ async function boot() {
     else if (!/\.xlsx$/i.test(file.name)) showNotice(`Could not open ${file.name}: only .xlsx workbooks can be opened here.`);
     else void openFile(file);
   }, true);
-  return { adapter, host, client, fixture, mode, startForgeWorker, touch };
+  return {
+    adapter,
+    host,
+    client,
+    fixture,
+    mode,
+    startForgeWorker,
+    touch,
+    setBoundFormSource,
+    refreshBoundForm,
+    applyCompanionForName,
+    emptyBoundFormSource,
+  };
 }
 
 declare global {

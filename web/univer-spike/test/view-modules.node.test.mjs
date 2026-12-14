@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { generateBoundForm, mountBoundForm } from '../src/view-modules/bound-form.ts';
+import {
+  asWorkbookBindings,
+  companionForWorkbookName,
+  emptyBoundFormSource,
+} from '../src/view-modules/companion.ts';
 import { mountFunctionReference } from '../src/view-modules/function-reference.ts';
 import {
   BOUND_FORM_EMPTY,
@@ -12,7 +17,9 @@ import {
   BOUND_FORM_VALUE_MISSING,
   viewModuleErrorText,
 } from '../src/view-modules/labels.ts';
+import { mountRenderedModule } from '../src/view-modules/mount.ts';
 import { renderModule } from '../src/view-modules/render.ts';
+import { observationsFromSession } from '../src/view-modules/session-observations.ts';
 import { ViewModuleError } from '../src/view-modules/types.ts';
 
 const manifest = JSON.parse(
@@ -389,4 +396,68 @@ test('the generator refuses a name that is both an input and an output', () => {
       }),
     { code: 'duplicate_slot' },
   );
+});
+
+test('mountRenderedModule paints bound-form from a generated manifest, not hardcoded fields', () => {
+  const manifest = generateBoundForm(workbook);
+  const rendered = renderModule(manifest, {
+    workbook: { bindings: asWorkbookBindings(workbook) },
+    observations: {
+      inputs: { unit_price: { value: 20 } },
+      outputs: { revenue: { result: 4000 } },
+    },
+  });
+  const note = { textContent: null };
+  const list = { children: [], replaceChildren() { this.children = []; }, append(...nodes) { this.children.push(...nodes); } };
+  const hosts = {
+    'function-reference': { coverage: { textContent: null }, list: { replaceChildren() {}, append() {} } },
+    'bound-form': { note, list },
+  };
+  const mounted = mountRenderedModule(rendered, hosts, el);
+  assert.equal(mounted.kind, 'bound-form');
+  assert.equal(note.textContent, BOUND_FORM_NOTE);
+  assert.equal(list.children[0].children[0].children[0], 'Inputs');
+  assert.equal(list.children[0].children[0].children[1].textContent, '3');
+  assert.equal(list.children[1].children[0].children[0], 'Outputs');
+  assert.equal(list.children[1].children[0].children[1].textContent, '6');
+});
+
+test('companionForWorkbookName attaches operating-scenario bindings only for matching names', () => {
+  const known = { metadata: workbook.metadata, bindings: workbook.bindings };
+  const matched = companionForWorkbookName('operating-scenario.exported.xlsx', known);
+  assert.equal(matched.bindings.inputs.unit_price.address, 'B1');
+  const empty = companionForWorkbookName('univer-spike-chain.xlsx', known);
+  assert.deepEqual(empty.bindings, { inputs: {}, outputs: {} });
+  assert.equal(emptyBoundFormSource('blank').metadata.name, 'blank');
+});
+
+test('observationsFromSession maps snapshot and calculate values without inventing cells', () => {
+  const bindings = asWorkbookBindings(workbook);
+  const sheets = [
+    {
+      name: 'Assumptions',
+      cells: {
+        B1: { value: 20 },
+        B3: { value: 500 },
+      },
+    },
+    {
+      name: 'Forecast',
+      cells: {
+        F2: { formula: 'Assumptions!B1*B2' },
+        F5: { formula: '1/0' },
+      },
+    },
+  ];
+  const values = {
+    'Forecast!F2': 4000,
+    'Forecast!F5': { error: '#DIV/0!' },
+  };
+  const observations = observationsFromSession(bindings, sheets, values);
+  assert.equal(observations.inputs.unit_price.value, 20);
+  assert.equal(Object.hasOwn(observations.inputs, 'unit_cost'), false);
+  assert.equal(observations.inputs.fixed_cost.value, 500);
+  assert.equal(observations.outputs.revenue.result, 4000);
+  assert.deepEqual(observations.outputs.division_error.result, { error: '#DIV/0!' });
+  assert.equal(Object.hasOwn(observations.outputs, 'profit'), false);
 });
