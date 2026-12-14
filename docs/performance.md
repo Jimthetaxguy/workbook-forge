@@ -5,7 +5,7 @@ updated: 2026-12-14
 editor: Codex
 type: engineering-guide
 status: active
-scope: Session recalculation and agent paging
+scope: Session recalculation, agent paging, and XLSX patch export
 summary: How to measure edit latency, choose the appropriate API and verify revision isolation.
 next_steps: [Profile representative imported workbooks before predicting end-user latency.]
 ---
@@ -16,6 +16,33 @@ dependencies and prior results. Reopening the file for every change discards
 both. For a grid of independent rows, changing one price can require only three
 formula evaluations. An assumption referenced by every row still requires work
 across the sheet.
+
+## Imported XLSX patch export
+
+After `import_xlsx`, keep the model (and its preservation baseline) open and
+call `export_xlsx` for edits. The Python writer builds a typed change set once,
+reuses validated package parts, and rewrites only the affected worksheet cell
+spans when the edit does not insert new cells. It does not hash every cell to
+discover changes. Insertions still use the Workbook XML writer path.
+
+Measure a seeded 100,000-cell single-edit export with
+`python tools/xlsx_patch_profile.py` (sets `PYTHONPATH` itself when run from a
+checkout). Figures below are from one Linux cloud host on this change; Jim's
+Apple silicon M5 baseline for the same scenario was about 1,857 ms with
+400,004 `_digest` calls before the patch-writer change.
+
+| 100k-cell single-edit patch export | Before (main) | After (this change) |
+| --- | ---: | ---: |
+| Wall time (`tools/xlsx_patch_profile.py`) | ~5,400 ms | 903 ms |
+| `_digest` calls | 400,004 | 1 |
+| `Workbook.open` calls during export | 2 | 0 |
+| Peak RSS (MiB) | ~380 | ~283 |
+
+Before wall time is from an independent re-measure of `main` on a similar Linux
+host (~5.4 s), not the earlier 63 s claim (that run was distorted). After
+numbers are a fresh `tools/xlsx_patch_profile.py` run on this change. Jim's M5
+pre-change observation was ~1,857 ms with 400,004 digest calls; digest/open
+counts are host-stable. Re-run the profile script on M5 for the <600 ms check.
 
 ## Choose the path that matches your task
 
