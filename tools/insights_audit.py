@@ -29,10 +29,9 @@ INVENTORY = ROOT / "catalog" / "function_inventory.json"
 FIXTURES = ROOT / "fixtures" / "formula-cases.jsonl"
 APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 
-# Families deliberately left catalog-only after hyperbolic trigonometry landed.
-SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
-    "reciprocal_trig": ("COT", "CSC", "SEC", "ACOT", "COTH", "CSCH", "SECH", "ACOTH"),
-}
+# Families deliberately left catalog-only after reciprocal trigonometry landed.
+# Empty until the next skipped cohort is named.
+SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {}
 
 # Independent twins that should stay in step; line counts detect silent drift.
 PAIRED_MODULES: tuple[tuple[str, str], ...] = (
@@ -286,9 +285,12 @@ def render_markdown(data: dict[str, object]) -> str:
         lines.append(f"| {count} | {category} |")
 
     lines.extend(["", "### Skipped families still catalog-only", ""])
-    for family, names in catalog["skipped_families"].items():
-        joined = ", ".join(f"`{name}`" for name in names) or "(none)"
-        lines.append(f"- **{family}:** {joined}")
+    if catalog["skipped_families"]:
+        for family, names in catalog["skipped_families"].items():
+            joined = ", ".join(f"`{name}`" for name in names) or "(none)"
+            lines.append(f"- **{family}:** {joined}")
+    else:
+        lines.append("(none)")
 
     missing = catalog["implemented_without_semantic_spec"]
     lines.extend(

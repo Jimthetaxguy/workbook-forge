@@ -4254,6 +4254,14 @@ _SCALAR_MATH_ARITY = {
     "ASINH": (1, 1),
     "ACOSH": (1, 1),
     "ATANH": (1, 1),
+    "COT": (1, 1),
+    "CSC": (1, 1),
+    "SEC": (1, 1),
+    "ACOT": (1, 1),
+    "COTH": (1, 1),
+    "CSCH": (1, 1),
+    "SECH": (1, 1),
+    "ACOTH": (1, 1),
     "DEGREES": (1, 1),
     "RADIANS": (1, 1),
     "ATAN2": (2, 2),
@@ -4543,15 +4551,21 @@ def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
     return total
 
 
+_TRIG_MAGNITUDE_LIMIT = float(1 << 27)
+
+
 def _trig_call(name: str, numbers: list[float]) -> object:
-    """Circular and hyperbolic trigonometry and degree/radian conversion.
+    """Circular, hyperbolic and reciprocal trigonometry and degree/radian conversion.
 
     ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. ACOSH
     rejects a number below 1, and ATANH rejects a number outside the open
-    interval (-1, 1). Microsoft states those domains and does not name the
-    errors. ``ATAN2(0, 0)`` is ``#DIV/0!``, which Microsoft documents.
-    ``DEGREES`` and ``RADIANS`` use the same pi as ``PI()``. ``ATAN2`` takes
-    Excel's order, x then y.
+    interval (-1, 1). ACOTH rejects when the absolute value is not greater
+    than 1. Microsoft states those domains and does not always name the
+    errors. ``ATAN2(0, 0)`` and ``COT(0)`` are ``#DIV/0!``, which Microsoft
+    documents. Reciprocal and hyperbolic-reciprocal pages also require
+    ``|number| < 2^27``. ``DEGREES`` and ``RADIANS`` use the same pi as
+    ``PI()``. ``ATAN2`` takes Excel's order, x then y. ``ACOT`` returns an
+    angle in ``[0, pi]`` as ``pi/2 - atan(number)``.
     """
     if name in {"ASIN", "ACOS"} and not -1.0 <= numbers[0] <= 1.0:
         return ErrorValue("#NUM!", f"{name} argument must be from -1 to 1")
@@ -4559,8 +4573,16 @@ def _trig_call(name: str, numbers: list[float]) -> object:
         return ErrorValue("#NUM!", "ACOSH argument must be greater than or equal to 1")
     if name == "ATANH" and not -1.0 < numbers[0] < 1.0:
         return ErrorValue("#NUM!", "ATANH argument must be between -1 and 1, excluding the endpoints")
+    if name == "ACOTH" and not abs(numbers[0]) > 1.0:
+        return ErrorValue("#NUM!", "ACOTH argument absolute value must be greater than 1")
+    if name in {"COT", "CSC", "SEC", "COTH", "CSCH", "SECH"} and abs(numbers[0]) >= _TRIG_MAGNITUDE_LIMIT:
+        return ErrorValue("#NUM!", f"{name} argument absolute value must be less than 2^27")
     if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
         return ErrorValue("#DIV/0!", "ATAN2 of the origin")
+    if name in {"COT", "CSC"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
+    if name in {"COTH", "CSCH"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
     try:
         if name == "SIN":
             result = math.sin(numbers[0])
@@ -4586,6 +4608,39 @@ def _trig_call(name: str, numbers: list[float]) -> object:
             result = math.acosh(numbers[0])
         elif name == "ATANH":
             result = math.atanh(numbers[0])
+        elif name == "COT":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "COT of a multiple of pi")
+            result = math.cos(numbers[0]) / sine
+        elif name == "CSC":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "CSC of a multiple of pi")
+            result = 1.0 / sine
+        elif name == "SEC":
+            cosine = math.cos(numbers[0])
+            if cosine == 0.0:
+                return ErrorValue("#DIV/0!", "SEC where cosine is zero")
+            result = 1.0 / cosine
+        elif name == "ACOT":
+            # Microsoft: result in [0, pi]. pi/2 - atan(x) maps all reals into that range.
+            result = (math.pi / 2.0) - math.atan(numbers[0])
+        elif name == "COTH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "COTH of zero")
+            result = math.cosh(numbers[0]) / sinh
+        elif name == "CSCH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "CSCH of zero")
+            result = 1.0 / sinh
+        elif name == "SECH":
+            result = 1.0 / math.cosh(numbers[0])
+        elif name == "ACOTH":
+            # 0.5 * ln((x+1)/(x-1)) for |x| > 1.
+            result = 0.5 * math.log((numbers[0] + 1.0) / (numbers[0] - 1.0))
         elif name == "ATAN2":
             # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
             # A signed zero is the same coordinate as zero. Leaving the sign on
@@ -4598,7 +4653,7 @@ def _trig_call(name: str, numbers: list[float]) -> object:
             result = numbers[0] * (180.0 / math.pi)
         else:
             result = numbers[0] * (math.pi / 180.0)
-    except (OverflowError, ValueError):
+    except (OverflowError, ValueError, ZeroDivisionError):
         return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
     return _finite_number(result)
 
@@ -4707,6 +4762,14 @@ def _scalar_math_call(
         "ASINH",
         "ACOSH",
         "ATANH",
+        "COT",
+        "CSC",
+        "SEC",
+        "ACOT",
+        "COTH",
+        "CSCH",
+        "SECH",
+        "ACOTH",
         "ATAN2",
         "DEGREES",
         "RADIANS",
