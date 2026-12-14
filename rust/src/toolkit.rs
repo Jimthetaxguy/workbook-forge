@@ -1472,6 +1472,9 @@ pub struct CalculationReport {
     pub calc: Option<CalcContext>,
 }
 
+/// Compact multi-cell range: sheet name plus inclusive row/column bounds.
+type RangePrecedent = (String, u32, u32, u32, u32);
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Graph {
     volatile: BTreeSet<String>,
@@ -1479,7 +1482,7 @@ struct Graph {
     errors: BTreeMap<String, ToolkitError>,
     dependents: BTreeMap<String, BTreeSet<String>>,
     /// Compact multi-cell ranges: formula → (sheet, row1, col1, row2, col2).
-    range_precedents: BTreeMap<String, Vec<(String, u32, u32, u32, u32)>>,
+    range_precedents: BTreeMap<String, Vec<RangePrecedent>>,
     /// Expanded reference cells per formula, before de-duplication. Only
     /// nonzero counts are stored.
     expanded: BTreeMap<String, u64>,
@@ -1489,7 +1492,7 @@ struct Graph {
 struct CellPrecedents {
     volatile: bool,
     deps: BTreeSet<String>,
-    ranges: Vec<(String, u32, u32, u32, u32)>,
+    ranges: Vec<RangePrecedent>,
     error: Option<ToolkitError>,
     expanded: u64,
 }
@@ -4751,10 +4754,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.message,
-            format!(
-                "expanded workbook references exceed {} cells",
-                MAX_RANGE_EVAL_CELLS
-            )
+            format!("expanded workbook references exceed {MAX_RANGE_EVAL_CELLS} cells")
         );
         assert_eq!(**session.state().graph.as_ref().unwrap(), before);
         assert_eq!(session.revision(), 0);
