@@ -1665,22 +1665,31 @@ impl Graph {
                 if formula == *current {
                     continue;
                 }
-                if is_formula {
-                    let deps = self.dependencies.entry(formula.clone()).or_default();
-                    if deps.insert(current.clone()) {
-                        self.edge_total = self.edge_total.saturating_add(1);
-                        self.dependents
-                            .entry(current.clone())
+                match is_formula {
+                    true => {
+                        if self
+                            .dependencies
+                            .entry(formula.clone())
                             .or_default()
-                            .insert(formula);
+                            .insert(current.clone())
+                        {
+                            self.edge_total = self.edge_total.saturating_add(1);
+                            self.dependents
+                                .entry(current.clone())
+                                .or_default()
+                                .insert(formula);
+                        }
                     }
-                } else if let Some(deps) = self.dependencies.get_mut(&formula) {
-                    if deps.remove(current) {
-                        self.edge_total = self.edge_total.saturating_sub(1);
-                        if let Some(dependents) = self.dependents.get_mut(current) {
-                            dependents.remove(&formula);
-                            if dependents.is_empty() {
-                                self.dependents.remove(current);
+                    false => {
+                        if let Some(deps) = self.dependencies.get_mut(&formula)
+                            && deps.remove(current)
+                        {
+                            self.edge_total = self.edge_total.saturating_sub(1);
+                            if let Some(dependents) = self.dependents.get_mut(current) {
+                                dependents.remove(&formula);
+                                if dependents.is_empty() {
+                                    self.dependents.remove(current);
+                                }
                             }
                         }
                     }
@@ -2875,19 +2884,40 @@ impl Session {
             return None;
         }
         let pending = graph.invalidated(&input.dirty);
+        // Single-cell edges plus dirty compact-range members (mirror Python
+        // `_refresh_scalars.pending_deps`) so SUM(A1:A3) cannot evaluate in the
+        // same wave as a dirty A2 that is also published in previous.values.
+        let pending_deps = |cell_key: &str| -> BTreeSet<String> {
+            let mut deps = graph
+                .dependencies
+                .get(cell_key)
+                .into_iter()
+                .flatten()
+                .filter(|dep| pending.contains(*dep))
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            if let Some(ranges) = graph.range_precedents.get(cell_key) {
+                for (sheet, row_lo, col_lo, row_hi, col_hi) in ranges {
+                    for row in *row_lo..=*row_hi {
+                        for col in *col_lo..=*col_hi {
+                            let member = key(sheet, &crate::encode_ref(col as usize, row as usize));
+                            if pending.contains(&member) {
+                                deps.insert(member);
+                            }
+                        }
+                    }
+                }
+            }
+            deps
+        };
         let mut remaining = BTreeMap::new();
         let mut ready = Vec::new();
-        for key in &pending {
-            let count = graph
-                .dependencies
-                .get(key)?
-                .iter()
-                .filter(|dep| pending.contains(*dep))
-                .count();
+        for cell in &pending {
+            let count = pending_deps(cell).len();
             if count == 0 {
-                ready.push(key);
+                ready.push(cell.clone());
             }
-            remaining.insert(key, count);
+            remaining.insert(cell.clone(), count);
         }
         let mut update = CalculationReport {
             revision,
@@ -2898,7 +2928,7 @@ impl Session {
             let value = evaluate_node(
                 model,
                 graph,
-                current,
+                &current,
                 |key| update.values.get(key).or_else(|| previous.values.get(key)),
                 context,
                 input.names.as_deref(),
@@ -2908,17 +2938,25 @@ impl Session {
             if !matches!(value, CalculatedValue::Scalar(_)) {
                 return None;
             }
-            if model.get_cell(current)?.formula.is_some() {
+            if model
+                .get_cell(&current)
+                .is_some_and(|cell| cell.formula.is_some())
+            {
                 update.evaluated_cells.push(current.clone());
             }
             update.values.insert(current.clone(), value);
-            if let Some(dependents) = graph.dependents.get(current) {
-                for dependent in dependents {
-                    let count = remaining.get_mut(dependent)?;
-                    *count -= 1;
-                    if *count == 0 {
-                        ready.push(dependent);
-                    }
+            let mut woken = BTreeSet::new();
+            if let Some(dependents) = graph.dependents.get(&current) {
+                woken.extend(dependents.iter().cloned());
+            }
+            woken.extend(graph.formulas_covering(&current));
+            for dependent in woken {
+                let Some(count) = remaining.get_mut(&dependent) else {
+                    continue;
+                };
+                *count -= 1;
+                if *count == 0 {
+                    ready.push(dependent);
                 }
             }
         }

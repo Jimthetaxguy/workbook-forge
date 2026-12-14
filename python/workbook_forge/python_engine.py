@@ -501,6 +501,12 @@ class _Graph:
         for referenced in set().union(*graph.dependencies.values()) if graph.dependencies else ():
             if referenced not in graph.dependencies:
                 graph.dependencies[referenced] = set()
+        edge_total = sum(len(deps) for deps in graph.dependencies.values())
+        if edge_total > MAX_DEPENDENCIES:
+            _fail(
+                "resource_limit",
+                f"workbook exceeds {MAX_DEPENDENCIES} dependency edges",
+            )
         if len(graph.dependencies) > MAX_WORKBOOK_CELLS:
             _fail(
                 "resource_limit",

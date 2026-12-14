@@ -66,7 +66,7 @@ python -m pytest -q python/tests/test_bench_smoke.py
 | --- | ---: | --- |
 | Populated cells | `MAX_WORKBOOK_CELLS` = **1,000,000** | Import / validate refuse above this (raised in Wave 6 from 100,000) |
 | Compact range eval | `MAX_RANGE_EVAL_CELLS` = **1,000,000** | Multi-cell formula ranges stay compact in the graph; evaluation may materialize up to this many cells |
-| Single-cell dependency edges | `MAX_DEPENDENCIES` = 100,000 | Still applies to expanded *edges*, not compact rectangles |
+| Single-cell dependency edges | `MAX_DEPENDENCIES` = 100,000 | Enforced in Python `_Graph.build` and Rust `edge_total`; compact rectangles are not edges |
 | Materialized result cells | `MAX_RESULT_CELLS` = 100,000 | Array / report budget unchanged |
 | WASM | same 1,000,000 cell cap | Prefer `describeJson` / `snapshotPageJson` over full `snapshotJson` |
 | XML part / nodes | 256 MiB / 4,000,000 nodes | Local safety profile for OOXML parts (raised in Wave 6 for million-cell sheets) |
