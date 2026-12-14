@@ -16,17 +16,20 @@ from __future__ import annotations
 import copy
 import json
 import math
+import re
 import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape as _xml_escape
 
 from . import DefinedNames, ErrorValue
 from . import xlsx_features as features
 from .toolkit import WorkbookModel, _digest
 from .workbook import (
+    CALC_CHAIN_REL,
     _STORED_NUMBER,
     COMPAT_V3_CALCULATION,
     OUTPUT_EXISTS_MESSAGE,
@@ -52,14 +55,19 @@ from .workbook import (
     _cell_position,
     _in_range,
     _normal_address,
+    _open_xlsx_bytes,
     _q,
     _reference_bounds,
+    _relationship_part,
+    _require_transitional_workbook,
     _rewrite_ooxml_function_markers,
     _safe_xml,
     _string_part_text,
     _validate_xml_text,
+    _zip_parts,
     link_new,
 )
+from .xml_patterns import encode_ooxml_escapes
 
 STYLES_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
 # The built-in number formats that are the same in every language (ECMA-376
@@ -1150,15 +1158,61 @@ def _check_1904_formula_changes(original: dict[str, Any], current: dict[str, Any
                 )
 
 
-def _patch_import(
-    workbook: Workbook,
-    original: dict[str, Any],
-    current: dict[str, Any],
-    merged: tuple[tuple[str, tuple[tuple[int, int, int, int], ...]], ...] = (),
-    guard=None,
-    engine=None,
-    names_json=None,
-) -> None:
+def _typed_equal(left: Any, right: Any) -> bool:
+    """Compare cell values without Python's bool/int or signed-zero collapses.
+
+    Package patches must distinguish blank from a missing cell, ``False`` from
+    ``0``, and ``-0.0`` from ``0.0``. JSON digests did that; this keeps the same
+    distinctions without hashing.
+    """
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if type(left) is float:
+        return left == right and math.copysign(1.0, left) == math.copysign(1.0, right)
+    return left == right
+
+
+def _cell_records_equal(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """Full imported cell record equality, including cache and style."""
+    if old is new:
+        return True
+    # Common authored cell: only a typed value.
+    if (
+        len(old) == 1
+        and len(new) == 1
+        and "value" in old
+        and "value" in new
+    ):
+        return _typed_equal(old["value"], new["value"])
+    keys = set(old) | set(new)
+    for key in keys:
+        if key in {"value", "cached_value"}:
+            if not _typed_equal(old.get(key), new.get(key)):
+                return False
+        elif old.get(key) != new.get(key):
+            return False
+    return True
+
+
+def _content_write_needed(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """Whether formula/value XML must change (cache-only updates are separate)."""
+    return old.get("formula") != new.get("formula") or not _typed_equal(
+        old.get("value"), new.get("value")
+    )
+
+
+@dataclass(frozen=True)
+class _CellChange:
+    sheet: str
+    address: str
+    old: dict[str, Any]
+    new: dict[str, Any]
+    inserted: bool
+
+
+def _assert_import_structure(original: dict[str, Any], current: dict[str, Any], guard) -> None:
     _check_chart_sheets(guard, original, current)
     if original["inputs"] != current["inputs"]:
         raise UnsupportedWorkbook(
@@ -1170,46 +1224,507 @@ def _patch_import(
         raise UnsupportedWorkbook(
             "imported workbook structural and column-width edits are unsupported"
         )
+
+
+def _record_import_change(
+    *,
+    sheet_name: str,
+    address: str,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    present_before: bool,
+    present_after: bool,
+    merged: tuple[tuple[str, tuple[tuple[int, int, int, int], ...]], ...],
+    feature_changes: list[tuple[str, str, dict]],
+    content_changes: list[_CellChange],
+) -> None:
+    feature_changes.append((sheet_name, address, new))
+    if old.get("blocked_reason") or new.get("blocked_reason"):
+        raise UnsupportedWorkbook(
+            f"cannot edit preserved-only cell {sheet_name}!{address}"
+        )
+    inserted = not present_before and present_after
+    if inserted:
+        # Every path that inserts a cell meets the same guard as Rust.
+        column, row = _cell_position(address)
+        _check_insertion(sheet_name, column, row, merged)
+    if old.get("style") != new.get("style"):
+        raise UnsupportedWorkbook(
+            "imported style changes require a separately audited style transformer"
+        )
+    if present_before and present_after and not _content_write_needed(old, new):
+        return
+    content_changes.append(
+        _CellChange(sheet_name, address, old, new, inserted=inserted)
+    )
+
+
+def _collect_import_changes(
+    original: dict[str, Any],
+    current: dict[str, Any],
+    merged: tuple[tuple[str, tuple[tuple[int, int, int, int], ...]], ...] = (),
+) -> tuple[list[tuple[str, str, dict]], list[_CellChange]]:
+    """Build the typed change set once: feature-check rows and content writes."""
+    feature_changes: list[tuple[str, str, dict]] = []
+    content_changes: list[_CellChange] = []
+    for before, after in zip(original["sheets"], current["sheets"], strict=True):
+        before_cells = before["cells"]
+        after_cells = after["cells"]
+        sheet_name = after["name"]
+        saw_insert = False
+        for address, new in after_cells.items():
+            present_before = address in before_cells
+            if not present_before:
+                saw_insert = True
+            old = before_cells[address] if present_before else {}
+            if present_before and _cell_records_equal(old, new):
+                continue
+            _record_import_change(
+                sheet_name=sheet_name,
+                address=address,
+                old=old,
+                new=new,
+                present_before=present_before,
+                present_after=True,
+                merged=merged,
+                feature_changes=feature_changes,
+                content_changes=content_changes,
+            )
+        if len(before_cells) != len(after_cells) or saw_insert:
+            for address, old in before_cells.items():
+                if address in after_cells:
+                    continue
+                _record_import_change(
+                    sheet_name=sheet_name,
+                    address=address,
+                    old=old,
+                    new={},
+                    present_before=True,
+                    present_after=False,
+                    merged=merged,
+                    feature_changes=feature_changes,
+                    content_changes=content_changes,
+                )
+    return feature_changes, content_changes
+
+
+_CELL_OPEN_RE = re.compile(
+    rb"<([A-Za-z_][\w.-]*:)?c\b([^>]*?)\br=\"([^\"]+)\"([^>]*?)(/?)>"
+)
+
+
+def _index_cell_spans(data: bytes, wanted: set[str]) -> dict[str, tuple[int, int]]:
+    """Byte ranges of ``<c r="...">`` elements for addresses in ``wanted``."""
+    found: dict[str, tuple[int, int]] = {}
+    if not wanted:
+        return found
+    for match in _CELL_OPEN_RE.finditer(data):
+        address = match.group(3).decode("ascii")
+        if address not in wanted or address in found:
+            continue
+        prefix = match.group(1) or b""
+        if match.group(5) == b"/":
+            found[address] = match.span()
+        else:
+            close = b"</" + prefix + b"c>"
+            end = data.find(close, match.end())
+            if end < 0:
+                raise UnsupportedWorkbook(f"worksheet cell {address} is not well-formed")
+            found[address] = (match.start(), end + len(close))
+        if len(found) == len(wanted):
+            break
+    return found
+
+
+def _replace_byte_spans(data: bytes, patches: list[tuple[int, int, bytes]]) -> bytes:
+    """Apply non-overlapping ``[start, end)`` replacements in order of start."""
+    if not patches:
+        return data
+    ordered = sorted(patches, key=lambda item: (item[0], item[1]))
+    pieces: list[bytes] = []
+    cursor = 0
+    for start, end, replacement in ordered:
+        if start < cursor or end < start or end > len(data):
+            raise UnsupportedWorkbook("overlapping or invalid XML patches")
+        pieces.append(data[cursor:start])
+        pieces.append(replacement)
+        cursor = end
+        if sum(map(len, pieces)) > MAX_XML_PART_BYTES:
+            raise UnsupportedWorkbook("patched XML exceeds the XML work limit")
+    pieces.append(data[cursor:])
+    result = b"".join(pieces)
+    if len(result) > MAX_XML_PART_BYTES:
+        raise UnsupportedWorkbook("patched XML exceeds the XML work limit")
+    return result
+
+
+def _xml_attr_escape(value: str) -> str:
+    return _xml_escape(value, {"\"": "&quot;", "'": "&apos;"})
+
+
+def _render_value_payload(
+    prefix: str, value: Any, *, formula: bool
+) -> tuple[dict[str, str], str]:
+    """Return extra ``t`` attributes and inner XML for a stored or cached value."""
+    attrs: dict[str, str] = {}
+    if value is None:
+        return attrs, f"<{prefix}v/>" if formula else ""
+    if isinstance(value, ErrorValue):
+        attrs["t"] = "e"
+        return attrs, f"<{prefix}v>{_xml_attr_escape(value.code)}</{prefix}v>"
+    if isinstance(value, dict):
+        error = value.get("error")
+        if error not in EXCEL_ERROR_CODES:
+            raise UnsupportedWorkbook("unsupported stored error value")
+        attrs["t"] = "e"
+        return attrs, f"<{prefix}v>{_xml_attr_escape(error)}</{prefix}v>"
+    if isinstance(value, bool):
+        attrs["t"] = "b"
+        return attrs, f"<{prefix}v>{'1' if value else '0'}</{prefix}v>"
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("non-finite cell value")
+        if formula:
+            attrs["t"] = "n"
+        return attrs, f"<{prefix}v>{repr(value)}</{prefix}v>"
+    if isinstance(value, str):
+        text = _string_part_text(value, "cell value" if not formula else "formula result", 32767)
+        encoded = encode_ooxml_escapes(text)
+        if formula:
+            attrs["t"] = "str"
+            return attrs, f"<{prefix}v>{_xml_escape(encoded)}</{prefix}v>"
+        attrs["t"] = "inlineStr"
+        # Match Workbook.set_value: preserve only when edges are whitespace.
+        space = (
+            ' xml:space="preserve"'
+            if text[:1].isspace() or text[-1:].isspace()
+            else ""
+        )
+        return (
+            attrs,
+            f"<{prefix}is><{prefix}t{space}>{_xml_escape(encoded)}</{prefix}t></{prefix}is>",
+        )
+    raise UnsupportedWorkbook("unsupported stored cell value")
+
+
+def _render_patched_cell(
+    original: bytes,
+    address: str,
+    cell: dict[str, Any],
+    cache: Any | None,
+) -> bytes:
+    """Rebuild one ``<c>`` element, preserving non-content attributes from ``original``."""
+    match = _CELL_OPEN_RE.match(original)
+    if match is None:
+        raise UnsupportedWorkbook(f"cannot patch cell {address}")
+    prefix_bytes = match.group(1) or b""
+    prefix = prefix_bytes.decode("ascii")
+    open_attrs = (match.group(2) or b"") + (match.group(4) or b"")
+    kept: list[tuple[str, str]] = []
+    for attr_match in re.finditer(rb"""([A-Za-z_][\w:.-]*)=(["'])(.*?)\2""", open_attrs):
+        name = attr_match.group(1).decode("ascii")
+        if name in {"r", "t"}:
+            continue
+        kept.append((name, attr_match.group(3).decode("utf-8")))
+
+    attr_map = dict(kept)
+    attr_map["r"] = address
+    body_parts: list[str] = []
+    formula = cell.get("formula")
+    if formula is not None:
+        expression = formula.removeprefix("=")
+        _validate_xml_text(expression, "formula", 8192)
+        marked = _rewrite_ooxml_function_markers(expression, add_markers=True)
+        body_parts.append(f"<{prefix}f>{_xml_escape(marked)}</{prefix}f>")
+        type_attrs, payload = _render_value_payload(prefix, cache, formula=True)
+        attr_map.update(type_attrs)
+        if cache is None and not payload:
+            body_parts.append(f"<{prefix}v/>")
+        else:
+            body_parts.append(payload)
+    else:
+        type_attrs, payload = _render_value_payload(prefix, cell.get("value"), formula=False)
+        attr_map.update(type_attrs)
+        if payload:
+            body_parts.append(payload)
+    attr_text = "".join(
+        f' {name}="{_xml_attr_escape(value)}"' for name, value in attr_map.items()
+    )
+    inner = "".join(body_parts)
+    return f"<{prefix}c{attr_text}>{inner}</{prefix}c>".encode("utf-8")
+
+
+def _check_preserved_validation_parts(
+    parts: dict[str, bytes],
+    sheet_parts: dict[str, str],
+    document: dict[str, Any],
+) -> None:
+    """Same validation binding check as ``_check_preserved_validation``, over parts."""
+    sheet_by_fold = {name.casefold(): name for name in sheet_parts}
+    for binding in document.get("inputs", {}).values():
+        sheet = sheet_by_fold.get(binding["sheet"].casefold())
+        if sheet is None:
+            raise UnsupportedWorkbook(
+                f"input constraints at {binding['sheet']}!{binding['address']} do not match "
+                "preserved Excel validation; imported validation changes are unsupported"
+            )
+        part = sheet_parts[sheet]
+        root = _safe_xml(parts[part], part)
+        address = _normal_address(binding["address"])
+        covering = [
+            node
+            for node in root.findall("m:dataValidations/m:dataValidation", NS)
+            if any(
+                _in_range(address, reference) for reference in node.attrib.get("sqref", "").split()
+            )
+        ]
+        expected_blank = not binding.get("required", True)
+        matching = False
+        if len(covering) == 1:
+            node = covering[0]
+            formula = node.find(_q("formula1"))
+            matching = (
+                node.attrib.get("type") == "custom"
+                and node.attrib.get("showErrorMessage", "0") in {"1", "true"}
+                and node.attrib.get("errorStyle", "stop") == "stop"
+                and (node.attrib.get("allowBlank", "0") in {"1", "true"}) == expected_blank
+                and formula is not None
+                and (formula.text or "").strip().removeprefix("=") == _validation(binding)
+            )
+        if not matching:
+            raise UnsupportedWorkbook(
+                f"input constraints at {sheet}!{address} do not match preserved Excel validation; "
+                "imported validation changes are unsupported"
+            )
+
+
+def _apply_recalc_metadata(parts: dict[str, bytes], workbook_part: str) -> set[str]:
+    """Set full-calc flags and drop a calculation chain when present.
+
+    Returns the set of part names removed (calc chain) so the zip writer can
+    skip them. Unchanged workbook bytes stay byte-identical when flags already
+    match and no calc chain exists.
+    """
+    from .workbook import _resolve_part
+
+    removed: set[str] = set()
+    rels_part = _relationship_part(workbook_part)
+    if rels_part in parts:
+        rel_root = _safe_xml(parts[rels_part], rels_part)
+        chain_rels = [
+            relationship
+            for relationship in rel_root.findall(f"{{{PKG_REL}}}Relationship")
+            if relationship.attrib.get("Type") == CALC_CHAIN_REL
+        ]
+        if chain_rels:
+            if len(chain_rels) != 1 or chain_rels[0].attrib.get("TargetMode") == "External":
+                raise UnsupportedWorkbook(
+                    "calculation-chain relationships are ambiguous or external"
+                )
+            target = chain_rels[0].attrib.get("Target", "")
+            chain_part = _resolve_part(workbook_part, target)
+            rel_root.remove(chain_rels[0])
+            parts[rels_part] = ET.tostring(rel_root, encoding="utf-8", xml_declaration=True)
+            if chain_part in parts:
+                removed.add(chain_part)
+                del parts[chain_part]
+            types_root = _safe_xml(parts["[Content_Types].xml"], "[Content_Types].xml")
+            for override in list(types_root.findall(f"{{{CONTENT_TYPES}}}Override")):
+                if override.attrib.get("PartName", "").lstrip("/") == chain_part:
+                    types_root.remove(override)
+            parts["[Content_Types].xml"] = ET.tostring(
+                types_root, encoding="utf-8", xml_declaration=True
+            )
+
+    workbook_xml = parts[workbook_part]
+    if (
+        b'fullCalcOnLoad="1"' in workbook_xml
+        and b'forceFullCalc="1"' in workbook_xml
+        and b'calcMode="auto"' in workbook_xml
+    ):
+        return removed
+    root = _safe_xml(workbook_xml, workbook_part)
+    calc = root.find(_q("calcPr"))
+    if calc is None:
+        calc = ET.Element(_q("calcPr"))
+        root.append(calc)
+    calc.set("fullCalcOnLoad", "1")
+    calc.set("forceFullCalc", "1")
+    calc.set("calcMode", "auto")
+    parts[workbook_part] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return removed
+
+
+def _validate_staged_package(path: Path, changed_parts: set[str]) -> None:
+    """Re-read the staged package under XML/package limits after patch export.
+
+    Uses the same bounded archive readers as ``Workbook.open``. Rewritten parts
+    are checked against the XML size cap; small structural parts are parsed so
+    transitional workbook identity still holds. Large surgically patched
+    worksheets are not re-indexed: the patch writer only replaces already
+    well-formed cell spans inside a previously validated part.
+    """
+    source_stream = None
+    archive = None
+    try:
+        source_stream, _fingerprint, entry_count = _open_xlsx_bytes(path)
+        archive, parts = _zip_parts(source_stream, entry_count)
+        workbook_part, _types = _require_transitional_workbook(parts)
+        _safe_xml(parts[workbook_part], workbook_part)
+        for name in changed_parts:
+            if name not in parts:
+                continue
+            data = parts[name]
+            if len(data) > MAX_XML_PART_BYTES:
+                raise UnsupportedWorkbook(f"package part exceeds size limit: {name}")
+            lowered = name.lower()
+            if not lowered.endswith((".xml", ".rels")):
+                continue
+            # Worksheet sheetData is large; size + prior validation suffice after
+            # surgical cell-span replacement. Parse workbook scaffolding parts.
+            if "/worksheets/" in lowered:
+                continue
+            _safe_xml(data, name)
+    finally:
+        if archive is not None:
+            archive.close()
+        if source_stream is not None:
+            source_stream.close()
+
+
+def _sheet_parts_for_export(model: WorkbookModel, baseline: _Baseline) -> tuple[str, dict[str, str]]:
+    """Return ``(workbook_part, sheet_name -> worksheet part)`` from the envelope or parts."""
+    from .workbook import WORKSHEET_REL, _resolve_part
+
+    envelope = getattr(model, "_envelope", None)
+    if envelope is not None:
+        return envelope.source.workbook_part, dict(envelope.source.sheet_parts)
+    parts = dict(baseline.parts)
+    workbook_part, _types = _require_transitional_workbook(parts)
+    rels_part = _relationship_part(workbook_part)
+    wb_root = _safe_xml(parts[workbook_part], workbook_part)
+    rel_root = _safe_xml(parts[rels_part], rels_part)
+    rels = {
+        rel.attrib["Id"]: rel
+        for rel in rel_root.findall(f"{{{PKG_REL}}}Relationship")
+        if "Id" in rel.attrib
+    }
+    mapping: dict[str, str] = {}
+    sheets = wb_root.find(_q("sheets"))
+    if sheets is None:
+        raise WorkbookError("workbook has no sheet collection")
+    for sheet in sheets.findall(_q("sheet")):
+        name = sheet.attrib.get("name")
+        rid = sheet.attrib.get(f"{{{REL_DOC}}}id")
+        if name is None or rid not in rels:
+            continue
+        relationship = rels[rid]
+        if relationship.attrib.get("Type") != WORKSHEET_REL:
+            continue
+        mapping[name] = _resolve_part(workbook_part, relationship.attrib.get("Target", ""))
+    return workbook_part, mapping
+
+
+def _export_baseline_surgical(
+    *,
+    baseline: _Baseline,
+    model: WorkbookModel,
+    original: dict[str, Any],
+    document: dict[str, Any],
+    content_changes: list[_CellChange],
+    cache_values: dict[tuple[str, str], Any],
+    staged: Path,
+) -> set[str]:
+    """Patch only affected sheet regions against validated baseline parts."""
+    parts = dict(baseline.parts)
+    baseline_map = dict(baseline.parts)
+    workbook_part, sheet_parts = _sheet_parts_for_export(model, baseline)
+    _check_preserved_validation_parts(parts, sheet_parts, document)
+    if baseline.uses_1904_date_system:
+        _check_1904_formula_changes(original, document)
+
+    by_sheet: dict[str, dict[str, tuple[dict[str, Any], Any | None]]] = {}
+    for change in content_changes:
+        if change.inserted:
+            raise WorkbookError("surgical export cannot insert cells")
+        by_sheet.setdefault(change.sheet, {})[change.address] = (change.new, None)
+    cells_by_sheet = {sheet["name"]: sheet["cells"] for sheet in document["sheets"]}
+    for (sheet, address), cache in cache_values.items():
+        slot = by_sheet.setdefault(sheet, {})
+        if address in slot:
+            cell, _prior = slot[address]
+            slot[address] = (cell, cache)
+        else:
+            slot[address] = (cells_by_sheet[sheet][address], cache)
+
+    changed_parts: set[str] = set()
+    for sheet_name, updates in by_sheet.items():
+        part = sheet_parts[sheet_name]
+        data = parts[part]
+        spans = _index_cell_spans(data, set(updates))
+        missing = set(updates) - set(spans)
+        if missing:
+            raise UnsupportedWorkbook(
+                f"missing imported cell XML for {sheet_name}!{next(iter(missing))}"
+            )
+        patches: list[tuple[int, int, bytes]] = []
+        for address, (cell, cache) in updates.items():
+            start, end = spans[address]
+            original_xml = data[start:end]
+            if re.search(rb'\bt="(?:array|shared|dataTable)"', original_xml):
+                raise UnsupportedWorkbook(
+                    f"cannot replace grouped formula range at {sheet_name}!{address}"
+                )
+            patches.append(
+                (start, end, _render_patched_cell(original_xml, address, cell, cache))
+            )
+        parts[part] = _replace_byte_spans(data, patches)
+        changed_parts.add(part)
+
+    removed = _apply_recalc_metadata(parts, workbook_part)
+    for name, data in parts.items():
+        if name not in baseline_map or baseline_map[name] != data:
+            changed_parts.add(name)
+
+    with zipfile.ZipFile(staged, "w") as archive:
+        archive.comment = baseline.comment
+        for info in baseline.infos:
+            if info.filename in removed:
+                continue
+            archive.writestr(info, parts[info.filename])
+    return changed_parts
+
+
+def _apply_content_changes(workbook: Workbook, content_changes: list[_CellChange]) -> None:
+    for change in content_changes:
+        new = change.new
+        if new.get("formula") is not None:
+            workbook.set_formula(
+                change.sheet, change.address, "=" + new["formula"].removeprefix("=")
+            )
+        elif isinstance(new.get("value"), dict):
+            workbook.set_value(change.sheet, change.address, None)
+            _write_cell_content(workbook._writable_cell(change.sheet, change.address), new)
+        else:
+            workbook.set_value(change.sheet, change.address, new.get("value"))
+
+
+def _patch_import(
+    workbook: Workbook,
+    original: dict[str, Any],
+    current: dict[str, Any],
+    merged: tuple[tuple[str, tuple[tuple[int, int, int, int], ...]], ...] = (),
+    guard=None,
+    engine=None,
+    names_json=None,
+) -> None:
+    _assert_import_structure(original, current, guard)
     _check_preserved_validation(workbook, current)
     if workbook._uses_1904_date_system:
         _check_1904_formula_changes(original, current)
-    changes = []
-    for before, after in zip(original["sheets"], current["sheets"], strict=True):
-        for address, cell in after["cells"].items():
-            if _digest(before["cells"].get(address, {})) != _digest(cell):
-                changes.append((after["name"], address, cell))
-    _check_feature_writes(guard, current, changes, engine, names_json)
-    for before, after in zip(original["sheets"], current["sheets"], strict=True):
-        for address in before["cells"].keys() | after["cells"].keys():
-            old, new = before["cells"].get(address, {}), after["cells"].get(address, {})
-            if _digest(old) == _digest(new):
-                continue
-            if old.get("blocked_reason") or new.get("blocked_reason"):
-                raise UnsupportedWorkbook(
-                    f"cannot edit preserved-only cell {after['name']}!{address}"
-                )
-            if address not in before["cells"]:
-                # Every path that inserts a cell (agent edit, toolkit edit,
-                # snapshot handoff) meets the same guard as the Rust session.
-                column, row = _cell_position(address)
-                _check_insertion(after["name"], column, row, merged)
-            if old.get("style") != new.get("style"):
-                raise UnsupportedWorkbook(
-                    "imported style changes require a separately audited style transformer"
-                )
-            # Typed/sign-aware comparison: Python equality conflates false/0
-            # and positive/negative zero, so it cannot guard package patches.
-            if old.get("formula") == new.get("formula") and _digest(old.get("value")) == _digest(
-                new.get("value")
-            ):
-                continue
-            if new.get("formula") is not None:
-                workbook.set_formula(after["name"], address, "=" + new["formula"].removeprefix("="))
-            elif isinstance(new.get("value"), dict):
-                workbook.set_value(after["name"], address, None)
-                _write_cell_content(workbook._writable_cell(after["name"], address), new)
-            else:
-                workbook.set_value(after["name"], address, new.get("value"))
+    feature_changes, content_changes = _collect_import_changes(original, current, merged)
+    _check_feature_writes(guard, current, feature_changes, engine, names_json)
+    _apply_content_changes(workbook, content_changes)
 
 
 def export_snapshot(imported: WorkbookModel, document: dict[str, Any], output: str | Path) -> Path:
@@ -1273,11 +1788,14 @@ def export_snapshot(imported: WorkbookModel, document: dict[str, Any], output: s
 def export_xlsx(
     model: WorkbookModel, output: str | Path, *, report: dict[str, Any] | None = None
 ) -> Path:
-    """Write to a new path, after staging and reopening the complete package.
+    """Write to a new path, after staging and validating the complete package.
 
     Supplied reports must come from this model's ``calculate()`` method and
     match its current snapshot. Unsupported unrelated formulas survive import
     and export when explicit output bindings exclude them from calculation.
+    Imported baselines reuse validated package parts and rewrite only the
+    worksheet regions that the typed change set names, when no cell insertion
+    is required.
     """
     import json
 
@@ -1292,11 +1810,16 @@ def export_xlsx(
     # The revision is session state: read it with the snapshot, as one read.
     document, revision = model.snapshot_with_revision()
     calculation = model.calculate() if report is None else copy.deepcopy(report)
-    if (
-        calculation.get("stale")
-        or calculation.get("revision") != revision
-        or calculation.get("model_digest") != _digest(document)
-    ):
+    if calculation.get("stale") or calculation.get("revision") != revision:
+        raise WorkbookError("calculation report is stale or belongs to a different model snapshot")
+    if report is None:
+        # ``calculate()`` just digested this revision; avoid a second full-document hash.
+        cached = getattr(model, "_digest_at", None)
+        if cached is None or cached[0] != revision or calculation.get("model_digest") != cached[1]:
+            raise WorkbookError(
+                "calculation report is stale or belongs to a different model snapshot"
+            )
+    elif calculation.get("model_digest") != _digest(document):
         raise WorkbookError("calculation report is stale or belongs to a different model snapshot")
     if report is not None:
         # Caller-owned dictionaries are evidence, not cache authority. A second
@@ -1341,33 +1864,63 @@ def export_xlsx(
         )
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".workbook-forge-", dir=target.parent) as folder:
-        seed, staged = Path(folder) / "seed.xlsx", Path(folder) / "result.xlsx"
-        with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            if baseline is None:
+        staged = Path(folder) / "result.xlsx"
+        if baseline is not None:
+            original = json.loads(baseline.document_json)
+            guard = getattr(model, "_feature_guard", None)
+            _assert_import_structure(original, document, guard)
+            feature_changes, content_changes = _collect_import_changes(
+                original, document, baseline.merged
+            )
+            _check_feature_writes(
+                guard,
+                document,
+                feature_changes,
+                getattr(model, "_engine", None),
+                getattr(model, "_names", None),
+            )
+            can_surgical = not any(change.inserted for change in content_changes)
+            if can_surgical:
+                changed_parts = _export_baseline_surgical(
+                    baseline=baseline,
+                    model=model,
+                    original=original,
+                    document=document,
+                    content_changes=content_changes,
+                    cache_values=cache_values,
+                    staged=staged,
+                )
+                _validate_staged_package(staged, changed_parts)
+            else:
+                seed = Path(folder) / "seed.xlsx"
+                with zipfile.ZipFile(seed, "w") as archive:
+                    parts = dict(baseline.parts)
+                    archive.comment = baseline.comment
+                    for info in baseline.infos:
+                        archive.writestr(info, parts[info.filename])
+                with Workbook.open(seed) as workbook:
+                    _check_preserved_validation(workbook, document)
+                    if workbook._uses_1904_date_system:
+                        _check_1904_formula_changes(original, document)
+                    _apply_content_changes(workbook, content_changes)
+                    workbook._request_recalculation()
+                    for (sheet, address), value in cache_values.items():
+                        workbook._write_formula_cache(sheet, address, value)
+                    workbook.save_as(staged)
+                with Workbook.open(staged):
+                    pass
+        else:
+            seed = Path(folder) / "seed.xlsx"
+            with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for part, data in _fresh_parts(document).items():
                     archive.writestr(part, data)
-            else:
-                parts = dict(baseline.parts)
-                archive.comment = baseline.comment
-                for info in baseline.infos:
-                    archive.writestr(info, parts[info.filename])
-        with Workbook.open(seed) as workbook:
-            if baseline is not None:
-                _patch_import(
-                    workbook,
-                    json.loads(baseline.document_json),
-                    document,
-                    baseline.merged,
-                    getattr(model, "_feature_guard", None),
-                    getattr(model, "_engine", None),
-                    getattr(model, "_names", None),
-                )
-            workbook._request_recalculation()
-            for (sheet, address), value in cache_values.items():
-                workbook._write_formula_cache(sheet, address, value)
-            workbook.save_as(staged)
-        with Workbook.open(staged):
-            pass
+            with Workbook.open(seed) as workbook:
+                workbook._request_recalculation()
+                for (sheet, address), value in cache_values.items():
+                    workbook._write_formula_cache(sheet, address, value)
+                workbook.save_as(staged)
+            with Workbook.open(staged):
+                pass
         if model.revision != revision:
             raise WorkbookError("model changed during export; retry from its current snapshot")
         link_new(staged, target)

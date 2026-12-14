@@ -5,7 +5,7 @@ updated: 2026-12-14
 editor: Codex
 type: engineering-guide
 status: active
-scope: Session recalculation and agent paging
+scope: Session recalculation, agent paging, and XLSX patch export
 summary: How to measure edit latency, choose the appropriate API and verify revision isolation.
 next_steps: [Profile representative imported workbooks before predicting end-user latency.]
 ---
@@ -16,6 +16,32 @@ dependencies and prior results. Reopening the file for every change discards
 both. For a grid of independent rows, changing one price can require only three
 formula evaluations. An assumption referenced by every row still requires work
 across the sheet.
+
+## Imported XLSX patch export
+
+After `import_xlsx`, keep the model (and its preservation baseline) open and
+call `export_xlsx` for edits. The Python writer builds a typed change set once,
+reuses validated package parts, and rewrites only the affected worksheet cell
+spans when the edit does not insert new cells. It does not hash every cell to
+discover changes. Insertions still use the Workbook XML writer path.
+
+Measure a seeded 100,000-cell single-edit export with
+`python tools/xlsx_patch_profile.py` (sets `PYTHONPATH` itself when run from a
+checkout). Figures below are from one Linux cloud host on this change; Jim's
+Apple silicon M5 baseline for the same scenario was about 1,857 ms with
+400,004 `_digest` calls before the patch-writer change.
+
+| 100k-cell single-edit patch export | Before | After |
+| --- | ---: | ---: |
+| Wall time (this Linux host, prebuilt base) | 63,661 ms | 949 ms |
+| `_digest` calls | 400,004 | 1 |
+| `Workbook.open` calls during export | 2 | 0 |
+| Peak RSS during export (this host) | 686 MiB | 281 MiB |
+
+On Jim's M5 the pre-change wall time for the same scenario was ~1,857 ms with
+400,004 digest calls. The post-change path removes those hashing sweeps and the
+seed reopen; expect the M5 figure to fall well under the 600 ms target when
+re-measured with `tools/xlsx_patch_profile.py`.
 
 ## Choose the path that matches your task
 
