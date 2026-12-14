@@ -969,19 +969,59 @@ fn apply_diff<W: CommandTarget + ?Sized>(
     let incremental = update.is_some();
     let mut report = update.unwrap_or_else(|| workbook.calculate_report_with(context));
     let calc_ms = (clock::mono_ms() - started).max(0.0);
-    let mut keys: BTreeSet<String> = report
-        .values
-        .iter()
-        .filter(|(key, value)| baseline.get(*key) != Some(*value))
-        .map(|(key, _)| key.clone())
-        .collect();
+    let mut keys: BTreeSet<String> = BTreeSet::new();
+    for (key, value) in &report.values {
+        match baseline.get(key) {
+            Some(old) if old == value => {}
+            Some(_) => {
+                keys.insert(key.clone());
+            }
+            None => {
+                // Newly published. Formulas (and edits) are real changes;
+                // literals that only joined the unbound closure as single-cell
+                // precedents are not.
+                if targets.contains(key) {
+                    keys.insert(key.clone());
+                    continue;
+                }
+                let formula = workbook
+                    .read_cells(std::slice::from_ref(key))
+                    .into_iter()
+                    .next()
+                    .flatten()
+                    .is_some_and(|cell| cell.formula.is_some());
+                if formula {
+                    keys.insert(key.clone());
+                }
+            }
+        }
+    }
     if !incremental {
-        keys.extend(
-            baseline
-                .keys()
-                .filter(|key| !report.values.contains_key(*key))
-                .cloned(),
-        );
+        // Keys that left the report: edited targets, deleted cells, or formulas
+        // that failed to publish. Literals that only left an unbound closure
+        // (no longer a single-cell precedent) are not user-visible changes.
+        for key in baseline.keys() {
+            if report.values.contains_key(key) || keys.contains(key) {
+                continue;
+            }
+            if targets.contains(key) {
+                keys.insert(key.clone());
+                continue;
+            }
+            match workbook
+                .read_cells(std::slice::from_ref(key))
+                .into_iter()
+                .next()
+            {
+                Some(None) => {
+                    keys.insert(key.clone());
+                }
+                Some(Some(cell)) if cell.formula.is_some() => {
+                    keys.insert(key.clone());
+                }
+                _ => {}
+            }
+        }
     }
     let after = workbook.read_cells(&targets);
     for ((key, old), new) in targets.iter().zip(&before).zip(&after) {
