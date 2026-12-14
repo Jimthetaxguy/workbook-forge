@@ -86,15 +86,15 @@ Nothing here invents an Excel result.
 | **Effort** | `M` (sweep + shared helper). |
 | **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
 
-### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(criteria INDEX closed)~~
+### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(criteria INDEX + typed-scalar lookups closed)~~
 
 | | |
 | --- | --- |
-| **Status** | Criteria slice closed: Rust `criteria_grid` accepts `INDEX`/`OFFSET` (and other `returns_reference` expressions) as a one-cell criteria range, matching Python and Microsoft's INDEX reference form. `=COUNTIF(INDEX(A1:A2,1),1)` with `A1=1` is `1` in both engines. Typed-literal criteria ranges (`=COUNTIF(1,1)`) stay Rust `#VALUE!` / Python wrap; HLOOKUP still refuses one-cell INDEX as table. Remaining: classic lookups and XLOOKUP/XMATCH given scalar arrays. |
-| **Evidence** | Was: Rust `#VALUE!` for INDEX criteria. Now: Rust unit test `index_one_cell_is_a_criteria_range`; `docs/behavior-profiles.md`. |
-| **Impact** | Formula Lab (Rust) and Python SDK agree on INDEX-as-criteria; remaining scalar-array lookup gaps can still disagree by backend. |
-| **Effort** | Remaining `M`. |
-| **PR slice** | Next: classic lookups, then XLOOKUP/XMATCH scalar-array acceptance; document as profile until Excel-checked. |
+| **Status** | Criteria INDEX closed earlier. Typed-scalar lookup slice closed: Python `MATCH` / `XMATCH` / `VLOOKUP` accept a typed scalar as a one-element array via shared `_as_lookup_range`, matching Rust and the existing XLOOKUP profile (`=MATCH(1,1,0)` → `1`, `=VLOOKUP(1,1,1,FALSE)` → `1`). Typed-literal criteria ranges (`=COUNTIF(1,1)`) stay Rust `#VALUE!` / Python wrap (single-cell refs evaluate to scalars before criteria wrapping); HLOOKUP still refuses one-cell INDEX and typed scalar tables. |
+| **Evidence** | Rust unit test `typed_scalars_are_one_element_lookup_arrays`; Python `test_scalar_lookup_arrays.py`; dual-engine session test; `docs/behavior-profiles.md`. |
+| **Impact** | Formula Lab (Rust) and Python SDK agree on typed-scalar lookups; criteria typed-literal split remains a documented engine difference. |
+| **Effort** | Remaining criteria-literal alignment `S`–`M` (needs a Python reference mark or Rust scalar wrap decision). |
+| **PR slice** | Closed for classic lookups + XLOOKUP/XMATCH scalars. Next optional: settle `COUNTIF(1,1)` without breaking one-cell criteria. |
 
 ### P1-8 — `=""+1` empty-text numeric coercion
 
@@ -105,11 +105,11 @@ Nothing here invents an Excel result.
 | **Effort** | `S`. |
 | **PR slice** | Excel observation of `=""+1`, `=0+""`, `=--""`; if Excel disagrees, one coercion PR for both engines + fixtures. |
 
-### P1-9 — Zero Excel-observed evidence on 180 functions
+### P1-9 — Zero Excel-observed evidence on implemented functions
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: `evidence_grades = {dual_engine: 180}`, `profile_classes = {unclassified: 180}`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
+| **Evidence** | Appendix: all 249 implemented functions are `dual_engine` / `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
 | **Impact** | Strict export (`strict_evidence=True`) would refuse almost everything; marketing and agent claims cannot say "Excel-compatible". |
 | **Effort** | `L` as a program; first slice `S`. |
 | **PR slice** | Sanitize and commit the scalar operating-scenario receipt (spec 01); mark the bound cells `excel_observed`; leave function-wide grades for follow-ups. |
@@ -206,32 +206,28 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 ## 4. Documentation holes
 
-### P1-D1 — 37 implemented functions lack `semantic_specs`
+### P1-D1 — Implemented functions lack `semantic_specs` ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix list includes core surface: `SUM`, `ABS`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `INDEX`, `MATCH`, `VLOOKUP`, `XLOOKUP`, `XMATCH`, `TEXTJOIN`, volatiles, etc. |
-| **Impact** | Catalog claims conformance without the argument/limit contract used for newer batches. |
-| **Effort** | `M`. |
-| **PR slice** | Backfill semantic specs for text + lookup cores first (no evaluator change); follow with aggregates and volatiles. |
+| **Status** | Closed: appendix reports **0** implemented functions without a semantic spec (backfill batches landed). |
+| **Evidence** | `docs/insights-audit.generated.md` "Implemented without a semantic_spec (0)". |
 
 ### P1-D2 — Evidence / profile classification unused in practice
 
 | | |
 | --- | --- |
-| **Evidence** | All 180 functions `dual_engine` + `unclassified`. `docs/evidence-grades.md` describes grades the catalog never applies. |
+| **Evidence** | All 249 functions `dual_engine` + `unclassified`. `docs/evidence-grades.md` describes grades the catalog never applies. |
 | **Impact** | Strict export gate and reviewer tooling have nothing to rank. |
 | **Effort** | `S` for a pilot set. |
 | **PR slice** | Classify a small semantic set (`SUM`, `IF`, `DATE`, text helpers) as `semantic` vs `cosmetic`; attach `excel_observed` only with a committed receipt. |
 
-### P2-D3 — Public export / module mention gaps
+### P2-D3 — Public export / module mention gaps ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: `__all__` exports `FormulaAnalysis`, `FormulaReference`, `DefinedName`, `DefinedNames` absent from README/docs prose; modules `source_runtime_v3` / `v4` undocumented (those modules no longer exist after #204; the appendix now lists no unmentioned modules). |
-| **Impact** | Agents and humans discover APIs only by reading source. |
-| **Effort** | `S`. |
-| **PR slice** | Cross-link those exports from `docs/defined-names.md` / `docs/primitives.md`; add a one-line runtime-version pointer in the source-graph docs. |
+| **Status** | Closed: `docs/primitives.md` documents `FormulaAnalysis` / `FormulaReference`; `docs/defined-names.md` documents `DefinedName` / `DefinedNames`. Source-runtime v3/v4 full modules are gone after #204 (udiff layers). |
+| **Evidence** | Those doc sections; appendix unmentioned-modules list empty. |
 
 ### P2-D4 — CONTEXT / README count drift risk ~~(guard landed)~~
 
@@ -239,14 +235,12 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | --- | --- |
 | **Status** | `python/tests/test_context_counts.py` asserts README Status table and CONTEXT catalog/fixture sentences against `catalog/formulas.json` and `fixtures/formula-cases.jsonl`. Keep those sentences current when fixtures or catalog entries change. |
 
-### P2-D5 — Proposed-spec vs shipped behavior
+### P2-D5 — Proposed-spec vs shipped behavior ~~(index table landed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | Specs 09 steps 2+ unstarted; typed bindings still refused on `workbook-forge calculate --bindings` (`README.md`); spill contract is proposed spec 14. |
-| **Impact** | Contributors confuse proposals with accepted contracts (`docs/specs/proposed/README.md` already warns). |
-| **Effort** | `S`. |
-| **PR slice** | Add a one-row "shipped vs proposed" table to `docs/specs/proposed/README.md` pointing at CalculationSession / convert edges already on `main`. |
+| **Status** | `docs/specs/proposed/README.md` has a shipped-vs-proposed table (CalculationSession, convert edges, envelope, typed-bindings refusal, spill, view modules). Specs 09 steps 2+ and spill (14) remain proposed. |
+| **Evidence** | That README table; typed bindings still refused on `workbook-forge calculate --bindings`. |
 
 ---
 
@@ -254,10 +248,10 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
-3. **P0-6 / P0-7 remainder** financial precedence and scalar-array lookups (criteria INDEX slice closed).
-4. **ROW/COLUMN/ADDRESS** batch (separate worker / follow-up).
+3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ criteria INDEX + typed-scalar MATCH/XMATCH/VLOOKUP closed; optional `COUNTIF(1,1)` alignment remains.
+4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
 5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels.
-6. **Array shaping** only after observation capacity and spec 14 decisions.
+6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---
 

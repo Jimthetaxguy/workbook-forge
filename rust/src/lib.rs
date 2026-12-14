@@ -9011,6 +9011,54 @@ mod tests {
             Err(FormulaError::Value)
         );
     }
+
+    #[test]
+    fn typed_scalars_are_one_element_lookup_arrays() {
+        // Microsoft's MATCH/XMATCH/VLOOKUP/XLOOKUP pages describe the search
+        // argument as an array or range. One typed value is a one-element
+        // array: match position 1, VLOOKUP/XLOOKUP return that scalar.
+        // Expected values are that identity, not engine outputs. HLOOKUP
+        // still refuses a typed scalar table; COUNTIF typed literals stay
+        // `#VALUE!` (criteria ranges need a reference expression).
+        let empty = HashMap::new();
+        assert_eq!(
+            evaluate("=MATCH(1,1,0)", &empty, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=XMATCH(1,1)", &empty, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=VLOOKUP(1,1,1,FALSE)", &empty, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=XLOOKUP(1,1,10)", &empty, "Sheet1"),
+            Ok(Value::Number(10.0))
+        );
+        assert_eq!(
+            evaluate("=MATCH(\"a\",\"a\",0)", &empty, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=MATCH(1,TRUE,0)", &empty, "Sheet1"),
+            Err(FormulaError::NA)
+        );
+        assert_eq!(
+            evaluate("=VLOOKUP(1,1,2,FALSE)", &empty, "Sheet1"),
+            Err(FormulaError::Ref)
+        );
+        assert_eq!(
+            evaluate("=HLOOKUP(1,1,1)", &empty, "Sheet1"),
+            Err(FormulaError::Value)
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(1,1)", &empty, "Sheet1"),
+            Err(FormulaError::Value)
+        );
+    }
+
     #[test]
     fn lazy_conditionals_and_errors() {
         assert_eq!(

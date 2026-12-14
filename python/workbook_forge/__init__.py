@@ -3193,11 +3193,8 @@ def _eval(
                 if isinstance(value, ErrorValue):
                     return value
             # Microsoft's XLOOKUP page calls both "the array or range"; one
-            # cell or one typed value is an array of one element.
-            if not isinstance(lookup_array, (_Range, ArrayValue)):
-                lookup_array = _Range((lookup_array,), 1, 1)
-            if not isinstance(return_array, (_Range, ArrayValue)):
-                return_array = _Range((return_array,), 1, 1)
+            # cell or one typed value is an array of one element. Wrapping is
+            # in _as_lookup_range (shared with MATCH/XMATCH/VLOOKUP).
             found, result = _exact_lookup(
                 lookup_value,
                 lookup_array,
@@ -3936,19 +3933,25 @@ def _wildcard_lookup_match(
 
 
 def _as_lookup_range(value: object, function_name: str, role: str) -> object:
-    """A one-dimensional computed array is the same vector as a cell range.
+    """A range, one-dimensional computed array, or one typed value as a vector.
 
     Microsoft's XLOOKUP page calls lookup_array and return_array "the array or
-    range". A two-dimensional computed array stays #VALUE!, the same limit this
-    evaluator already applies to a two-dimensional range.
+    range"; MATCH, XMATCH and VLOOKUP use the same one-element profile for a
+    typed scalar (parity with Rust). A two-dimensional computed array stays
+    #VALUE!, the same limit this evaluator already applies to a range.
     """
-    if not isinstance(value, ArrayValue):
+    if isinstance(value, ErrorValue):
         return value
-    height, width = value.shape
-    if height != 1 and width != 1:
-        return ErrorValue("#VALUE!", f"{function_name} {role} must be one-dimensional")
-    flat = tuple(item for row in value.rows for item in row)
-    return _Range(flat, height, width)
+    if isinstance(value, _Range):
+        return value
+    if isinstance(value, ArrayValue):
+        height, width = value.shape
+        if height != 1 and width != 1:
+            return ErrorValue("#VALUE!", f"{function_name} {role} must be one-dimensional")
+        flat = tuple(item for row in value.rows for item in row)
+        return _Range(flat, height, width)
+    # Typed scalar: one-element array (Workbook Forge profile; Excel unchecked).
+    return _Range((value,), 1, 1)
 
 
 def _exact_match(
@@ -3969,8 +3972,7 @@ def _exact_match(
     lookup_array = _as_lookup_range(lookup_array, function_name, "lookup_array")
     if isinstance(lookup_array, ErrorValue):
         return lookup_array
-    if not isinstance(lookup_array, _Range):
-        return ErrorValue("#VALUE!", f"{function_name} lookup_array must be a cell range")
+    assert isinstance(lookup_array, _Range)
     if lookup_array.rows != 1 and lookup_array.columns != 1:
         return ErrorValue("#VALUE!", f"{function_name} lookup_array must be one-dimensional")
     match = _number(match_mode)
@@ -4053,15 +4055,13 @@ def _exact_lookup(
     return_array = _as_lookup_range(return_array, function_name, "return_array")
     if isinstance(return_array, ErrorValue):
         return False, return_array
-    if not isinstance(return_array, _Range):
-        return False, ErrorValue("#VALUE!", f"{function_name} return_array must be a cell range")
+    assert isinstance(return_array, _Range)
     if return_array.rows != 1 and return_array.columns != 1:
         return False, ErrorValue("#VALUE!", f"{function_name} return_array must be one-dimensional")
     lookup_array = _as_lookup_range(lookup_array, function_name, "lookup_array")
     if isinstance(lookup_array, ErrorValue):
         return False, lookup_array
-    if not isinstance(lookup_array, _Range):
-        return False, ErrorValue("#VALUE!", f"{function_name} lookup_array must be a cell range")
+    assert isinstance(lookup_array, _Range)
     if lookup_array.rows != 1 and lookup_array.columns != 1:
         return False, ErrorValue("#VALUE!", f"{function_name} lookup_array must be one-dimensional")
     if len(lookup_array.values) != len(return_array.values):
@@ -5833,18 +5833,16 @@ def _function(
             return ErrorValue(
                 "#VALUE!", "MATCH does not accept a computed array argument in this evaluator"
             )
-        origin: tuple[str, str, str] | None = None
-        if isinstance(source, ArrayValue):
-            if len(source.rows) != 1 and len(source.rows[0]) != 1:
-                return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
-            vector = tuple(item for row in source.rows for item in row)
-        elif isinstance(source, _Range):
-            if source.rows != 1 and source.columns != 1:
-                return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
-            vector = source.values
-            origin = source.origin
-        else:
-            return ErrorValue("#VALUE!", "MATCH lookup_array must be a cell range")
+        # Range, one-dimensional array, or typed scalar (one-element vector;
+        # Microsoft's MATCH page allows an array; Rust already accepts scalars).
+        source = _as_lookup_range(source, "MATCH", "lookup_array")
+        if isinstance(source, ErrorValue):
+            return source
+        assert isinstance(source, _Range)
+        if source.rows != 1 and source.columns != 1:
+            return ErrorValue("#VALUE!", "MATCH lookup_array must be one-dimensional")
+        vector = source.values
+        origin = source.origin
         match_type = 1 if len(args) < 3 else _number(args[2])
         if isinstance(match_type, ErrorValue):
             return match_type
@@ -5907,8 +5905,11 @@ def _function(
                 len(table.rows),
                 len(table.rows[0]),
             )
-        elif not isinstance(table, _Range):
-            return ErrorValue("#VALUE!", "VLOOKUP table_array must be a cell range")
+        elif isinstance(table, _Range):
+            pass
+        else:
+            # Typed scalar: one-by-one table (parity with Rust + XLOOKUP profile).
+            table = _Range((table,), 1, 1)
         column = _whole_number(args[2])
         if isinstance(column, ErrorValue):
             return column

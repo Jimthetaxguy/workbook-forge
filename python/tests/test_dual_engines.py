@@ -143,6 +143,46 @@ def test_index_one_cell_is_accepted_as_criteria_range(engine):
     assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
 
 
+def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):
+    """MATCH/XMATCH/VLOOKUP/XLOOKUP accept a typed scalar as a one-cell array.
+
+    Microsoft's pages call the search argument an array or range; one typed
+    value is a one-element array. Expected results are identity on that
+    element (match at position 1, VLOOKUP/XLOOKUP return the same scalar),
+    not copied from either engine. HLOOKUP still refuses a typed scalar table.
+    """
+    cells = {
+        "A1": {"formula": "=MATCH(1,1,0)"},
+        "B1": {"formula": "=XMATCH(1,1)"},
+        "C1": {"formula": "=VLOOKUP(1,1,1,FALSE)"},
+        "D1": {"formula": "=XLOOKUP(1,1,10)"},
+        "E1": {"formula": '=MATCH("a","a",0)'},
+        "F1": {"formula": "=MATCH(1,TRUE,0)"},
+        "G1": {"formula": "=VLOOKUP(1,1,2,FALSE)"},
+        "H1": {"formula": "=HLOOKUP(1,1,1)"},
+    }
+    outputs = {
+        "match": "A1",
+        "xmatch": "B1",
+        "vlookup": "C1",
+        "xlookup": "D1",
+        "match_text": "E1",
+        "match_miss": "F1",
+        "vlookup_col": "G1",
+        "hlookup": "H1",
+    }
+    report = _calculate(_session(engine, _model(cells, outputs)))
+    assert report["diagnostics"] == []
+    assert report["outputs"]["match"] == 1
+    assert report["outputs"]["xmatch"] == 1
+    assert report["outputs"]["vlookup"] == 1
+    assert report["outputs"]["xlookup"] == 10
+    assert report["outputs"]["match_text"] == 1
+    assert report["outputs"]["match_miss"] == {"error": "#N/A"}
+    assert report["outputs"]["vlookup_col"] == {"error": "#REF!"}
+    assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
+
+
 @pytest.mark.parametrize("sheet_name", ["Q1", "A1", "XFD1048576"])
 def test_cell_shaped_sheet_names_resolve_and_invalidate(engine, sheet_name):
     source = f"={sheet_name}!A1+1"
