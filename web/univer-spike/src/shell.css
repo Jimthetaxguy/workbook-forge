@@ -709,6 +709,7 @@ select:focus-visible {
 
 .vm-group ul,
 .fn-group ul,
+.vm-issue-list,
 .issue-list {
   margin: 0;
   padding: 0;

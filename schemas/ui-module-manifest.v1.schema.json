@@ -14,7 +14,7 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "kind": {
-      "enum": ["function-reference", "bound-form"]
+      "enum": ["function-reference", "bound-form", "formula-issues"]
     },
     "title": {"type": "string", "minLength": 1},
     "slots": {"$ref": "#/$defs/slots"},
@@ -103,6 +103,66 @@
               "outputs": {
                 "type": "object",
                 "additionalProperties": {"$ref": "#/$defs/boundFormSlot"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"kind": {"const": "formula-issues"}},
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["inputs", "outputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["diagnostics"],
+                "properties": {
+                  "diagnostics": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["value_type"],
+                    "properties": {
+                      "value_type": {"const": "diagnostics"},
+                      "required": {"type": "boolean"}
+                    }
+                  }
+                }
+              },
+              "outputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["diagnostics"],
+            "properties": {
+              "diagnostics": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source"],
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind"],
+                    "properties": {
+                      "kind": {"const": "session.diagnostics"}
+                    }
+                  }
+                }
               }
             }
           }

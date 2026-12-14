@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — Formula-issues view module
+- Changed: additive `formula-issues` kind on the Formula Lab UI module companion. Schema enum and `if`/`then` for `diagnostics` → `session.diagnostics`; fixture `fixtures/ui-modules/formula-lab-issues.v1.json`; TypeScript model/mount keeping `#formula-issue-list` / `.issue` with `vm-issue` / `vm-issue-list`; Formula Lab chrome mounts via `renderModule` + `mountRenderedModule` over calculate diagnostics (view does not calculate). Python `check_formula_issues`. Node and pytest coverage; docs/VIEW_MODULES/FLOWS. No `schema_version` / `model_version` change. Did not touch `rust/src/lib.rs` or Python formula evaluators.
+- Why: proposed spec 15 next panel kind after Functions and Bindings — same fail-closed companion path for session diagnostics.
+- Evidence: `bash tools/gate.sh` on the working tree (see the pull request).
+- Boundaries: Formula Lab prototype only; not a host API (G-D). `array-preview` and view composition remain.
+- Next/remaining: James on G-D; `array-preview` / view composition.
+
 ### 2026-12-13 — cursor/Composer — reciprocal trigonometry
 - Changed: implemented `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH` and `ACOTH` in both engines. Catalog entries, semantic specs and Microsoft source records for all eight. Seventy-eight shared fixtures on top of main's 3,124 (→ 3,202), including Microsoft printed examples, reciprocal identities, the `|number| < 2^27` magnitude bound, `COT(0)=#DIV/0!`, `ACOTH` domain refusals, and hyperbolic overflow profiles. README/CONTEXT/status counts updated (206 → 214 implemented; 315 → 307 catalog-only). Catalog `coverage.note` counts match 214/307. Insights skipped-family list drops reciprocal trig.
 - Why: insights rank 6 second slice after hyperbolic trigonometry; clean scalar kernels with Microsoft pages.

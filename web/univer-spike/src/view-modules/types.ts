@@ -6,8 +6,12 @@ export { BOUND_FORM_NOTE } from './labels.ts';
 export const MANIFEST_VERSION = 1;
 export const FUNCTION_REFERENCE_KIND = 'function-reference';
 export const BOUND_FORM_KIND = 'bound-form';
+export const FORMULA_ISSUES_KIND = 'formula-issues';
 
-export type ModuleKind = typeof FUNCTION_REFERENCE_KIND | typeof BOUND_FORM_KIND;
+export type ModuleKind =
+  | typeof FUNCTION_REFERENCE_KIND
+  | typeof BOUND_FORM_KIND
+  | typeof FORMULA_ISSUES_KIND;
 
 export type SlotValueType =
   | 'catalog_functions'
@@ -87,6 +91,14 @@ export type BindingObservation = {
   origin?: string | null;
 };
 
+/** One calculation diagnostic from the session report. Observation only. */
+export type SessionDiagnostic = {
+  code?: string;
+  message?: string;
+  sheet?: string;
+  address?: string;
+};
+
 export type ViewContext = {
   catalog?: FunctionCatalog;
   notes?: Record<string, FunctionNote>;
@@ -96,6 +108,8 @@ export type ViewContext = {
     inputs?: Record<string, BindingObservation>;
     outputs?: Record<string, BindingObservation>;
   };
+  /** Session diagnostics for formula-issues. Missing means missing_context. */
+  diagnostics?: SessionDiagnostic[];
 };
 
 export type FunctionReferenceItem = {
@@ -137,6 +151,21 @@ export type BoundFormModel = {
   outputs: BoundFormField[];
 };
 
+export type FormulaIssueItem = {
+  sheet?: string;
+  address?: string;
+  code?: string;
+  message: string;
+  /** Sheet!A1 or sheet-only location shown in the list. */
+  location: string;
+};
+
+export type FormulaIssuesModel = {
+  title: string;
+  note: string;
+  issues: FormulaIssueItem[];
+};
+
 export type RenderedModule =
   | {
       kind: typeof FUNCTION_REFERENCE_KIND;
@@ -147,6 +176,11 @@ export type RenderedModule =
       kind: typeof BOUND_FORM_KIND;
       manifest: ModuleManifest;
       model: BoundFormModel;
+    }
+  | {
+      kind: typeof FORMULA_ISSUES_KIND;
+      manifest: ModuleManifest;
+      model: FormulaIssuesModel;
     };
 
 export type FunctionReferenceEntry = {

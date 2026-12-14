@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "id": "formula-lab-issues",
+  "kind": "formula-issues",
+  "title": "Formula issues",
+  "slots": {
+    "inputs": {
+      "diagnostics": {
+        "value_type": "diagnostics"
+      }
+    },
+    "outputs": {}
+  },
+  "bindings": {
+    "diagnostics": {
+      "source": {
+        "kind": "session.diagnostics"
+      }
+    }
+  }
+}

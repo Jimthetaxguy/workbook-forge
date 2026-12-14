@@ -18,6 +18,7 @@ from workbook_forge.model import hydrate
 from workbook_forge.ui_modules import (
     ViewModuleError,
     check_bound_form,
+    check_formula_issues,
     check_manifest_bindings_declared,
     declared_binding_names,
     generate_bound_form,
@@ -27,10 +28,12 @@ from workbook_forge.ui_modules import (
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "ui-module-manifest.v1.schema.json"
 FUNCTIONS_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-functions.v1.json"
+ISSUES_PATH = ROOT / "fixtures" / "ui-modules" / "formula-lab-issues.v1.json"
 BOUND_FORM_PATH = ROOT / "fixtures" / "ui-modules" / "operating-scenario-bound-form.v1.json"
 WORKBOOK_PATH = ROOT / "fixtures" / "operating-scenario.workbook.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 FUNCTIONS = json.loads(FUNCTIONS_PATH.read_text(encoding="utf-8"))
+ISSUES = json.loads(ISSUES_PATH.read_text(encoding="utf-8"))
 BOUND_FORM = json.loads(BOUND_FORM_PATH.read_text(encoding="utf-8"))
 WORKBOOK = json.loads(WORKBOOK_PATH.read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
@@ -54,7 +57,11 @@ def test_schema_is_draft_2020_12_and_closed():
     assert SCHEMA["properties"]["manifest_version"]["const"] == 1
     assert "schema_version" not in SCHEMA["properties"]
     assert "model_version" not in SCHEMA["properties"]
-    assert SCHEMA["properties"]["kind"]["enum"] == ["function-reference", "bound-form"]
+    assert SCHEMA["properties"]["kind"]["enum"] == [
+        "function-reference",
+        "bound-form",
+        "formula-issues",
+    ]
 
 
 def test_functions_panel_manifest_validates():
@@ -67,12 +74,23 @@ def test_functions_panel_manifest_validates():
     assert FUNCTIONS["slots"]["outputs"] == {}
 
 
+def test_issues_panel_manifest_validates():
+    VALIDATOR.validate(ISSUES)
+    assert ISSUES["id"] == "formula-lab-issues"
+    assert ISSUES["kind"] == "formula-issues"
+    assert ISSUES["title"] == "Formula issues"
+    assert ISSUES["slots"]["inputs"]["diagnostics"]["value_type"] == "diagnostics"
+    assert ISSUES["bindings"]["diagnostics"]["source"]["kind"] == "session.diagnostics"
+    assert ISSUES["slots"]["outputs"] == {}
+    check_formula_issues(ISSUES)
+
+
 def test_unknown_kind_is_refused():
     document = copy.deepcopy(FUNCTIONS)
-    document["kind"] = "formula-issues"
+    document["kind"] = "array-preview"
     with pytest.raises(jsonschema.ValidationError) as raised:
         VALIDATOR.validate(document)
-    assert "formula-issues" in raised.value.message or "kind" in list(raised.value.schema_path)
+    assert "array-preview" in raised.value.message or "kind" in list(raised.value.schema_path)
 
 
 def test_additional_property_is_refused():
@@ -115,11 +133,39 @@ def test_unknown_slot_on_function_reference_is_refused():
 
 def test_workbook_versions_must_not_appear():
     for field in ("schema_version", "model_version"):
-        for fixture in (FUNCTIONS, BOUND_FORM):
+        for fixture in (FUNCTIONS, BOUND_FORM, ISSUES):
             document = copy.deepcopy(fixture)
             document[field] = 1
             with pytest.raises(jsonschema.ValidationError):
                 VALIDATOR.validate(document)
+
+
+def test_formula_issues_requires_diagnostics_binding():
+    document = copy.deepcopy(ISSUES)
+    document["bindings"]["diagnostics"]["source"] = {"kind": "catalog.functions"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+
+
+def test_formula_issues_cannot_add_extra_slots():
+    document = copy.deepcopy(ISSUES)
+    document["slots"]["inputs"]["extra"] = {"value_type": "text"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+
+
+def test_formula_issues_kind_correspondence_refuses_wrong_source():
+    document = copy.deepcopy(ISSUES)
+    # Schema if/then already pins session.diagnostics; correspondence repeats it.
+    document["bindings"]["diagnostics"]["source"] = {"kind": "session.array_result"}
+    with pytest.raises(jsonschema.ValidationError):
+        VALIDATOR.validate(document)
+    document = copy.deepcopy(ISSUES)
+    document["slots"]["inputs"]["diagnostics"]["required"] = False
+    VALIDATOR.validate(document)
+    with pytest.raises(ViewModuleError) as raised:
+        check_formula_issues(document)
+    assert raised.value.code == "invalid_manifest"
 
 
 def test_bound_form_fixture_validates():
