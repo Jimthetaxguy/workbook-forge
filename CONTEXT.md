@@ -3,6 +3,8 @@ author: Codex
 created: 2026-09-24
 agent: claude-code/Claude Fable 5.2
 date: '2026-11-14'
+updated: '2026-12-14'
+editor: Codex
 type: project-context
 task: Build an SDK for Excel in agent-ready formats using independent Python and Rust implementations
 status: active
@@ -47,7 +49,8 @@ Build an **SDK for Excel in agent-ready formats**: expose supported workbook dat
 - **Derived shared formula:** an inspection expression copied from a validated shared-group master; it does not enable calculation or editing of grouped cells.
 - **Agent-ready format:** a structured representation with explicit types, identities, operations, revisions and diagnostics, preserving the supported workbook meaning needed for an agent task. JSON alone does not establish that contract.
 - **Agent tool adapter:** a thin interface mapping tool calls to SDK operations. Python and Rust independently implement nine operations, discovery schemas, focused views and JSON-lines runners; neither adapter owns new calculation semantics. MCP remains future work.
-- **Persistent dependency graph:** Rust sessions keep dependency edges across edits. Eligible single-cell browser edits recalculate affected cells against a complete scalar baseline. Replay retains full comparison. See [eligibility and measurements](docs/specs/persistent-graph-spike.md#integration-on-2026-12-13).
+- **Persistent dependency graph:** Python and Rust sessions reuse dependencies across edits. A complete, nonvolatile scalar baseline allows eligible changes to refresh only affected results. Structural edits and replay use the general path. See [performance and eligibility](docs/performance.md).
+- **Agent read index:** The adapter retains inspection data for a single revision and the order of the latest selection. It never reuses calculated explanations. A revision conflict requires restarting pagination.
 - **Input preview:** a detached calculation of proposed inputs, with before/after outputs and cell changes; it never changes the owned session or writes files.
 - **Calculation provenance:** source formulas, references, explicit bindings and model revision attached to a result; imported caches are never evidence that Forge calculated a value.
 - **Workbook model:** sparse sheets, authored content, formulas, styles, and explicit input/output bindings, implemented independently in each language and separate from XML.

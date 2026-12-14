@@ -3,6 +3,8 @@ author: Codex
 created: 2026-09-28
 agent: codex/Codex
 date: 2026-09-28
+updated: 2026-12-14
+editor: Codex
 type: interface-contract
 status: implemented
 summary: Agent operation contract over independently implemented workbook SDKs.
@@ -52,6 +54,20 @@ Order is worksheet order, then row, then column. Return at most 100 direct
 dependencies per cell with dependency_count and dependencies_truncated. Report
 diagnostic_count and diagnostics_truncated when clipping diagnostics to 100.
 Large individual values can still exceed the response budget and fail explicitly.
+
+Both adapters reuse the inspection and ordering of the most recent selection
+at the same revision. Keep the same selector on subsequent pages. If a write
+changes the revision, restart the traversal so every page shows the same
+snapshot. The following example assumes revision 0 and a first response with
+`next_offset` equal to 2.
+
+```jsonl
+{"operation":"read","arguments":{"sheet":"Forecast","limit":2}}
+{"operation":"read","arguments":{"sheet":"Forecast","limit":2,"offset":2,"expected_revision":0}}
+```
+
+A revision identifies the workbook contents. It does not pin the clock or
+random seed between `explain` calls. See [performance and measurement](performance.md).
 
 ## Operations
 

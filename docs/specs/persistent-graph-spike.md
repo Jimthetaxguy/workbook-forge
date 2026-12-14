@@ -4,11 +4,19 @@ created: 2026-10-25
 updated: 2026-12-14
 editor: Codex
 type: spike-report
-status: experiment — not proposed for merge as-is
+status: historical experiment with an integrated subset
 branch: spike/persistent-graph
 summary: "The Rust session keeps its dependency graph between edits and, after a second pass, no longer does whole-workbook work on a small edit. Through the browser command path on main 79b3db2, a one-row edit drops from 118 ms (15K-cell model) and 211 ms (50K cells) to about 20 µs. Edits that invalidate thousands of formulas now cost only their evaluation. calculate() still returns a full report, so the legacy calculateJson path keeps one O(n) copy and serialization."
 ---
 # Persistent dependency graph spike
+
+## Current behavior
+
+The integration now handles eligible batches of literal edits in the browser
+and the Rust session. The Python engine independently reuses a calculation
+plan. See [current eligibility and measurements](../performance.md) for
+the implementation after this experiment. The original branch tip is
+`9c913f9` and is reachable from the merge of PR #240.
 
 ## Integration on 2026-12-13
 

@@ -1,0 +1,121 @@
+---
+author: Codex
+created: 2026-12-14
+updated: 2026-12-14
+editor: Codex
+type: engineering-guide
+status: active
+scope: Session recalculation and agent paging
+summary: How to measure edit latency, choose the appropriate API and verify revision isolation.
+next_steps: [Profile representative imported workbooks before predicting end-user latency.]
+---
+# Editing and reading large workbooks
+
+Keep one session open while editing a workbook. A session can reuse validated
+dependencies and prior results. Reopening the file for every change discards
+both. For a grid of independent rows, changing one price can require only three
+formula evaluations. An assumption referenced by every row still requires work
+across the sheet.
+
+## Choose the path that matches your task
+
+| Task | Recommended path | Work still required |
+| --- | --- | --- |
+| Edit an input and inspect results in Python | Keep a [WorkbookModel](../README.md#programmable-workbooks), set inputs together, then call `calculate()` | Serialize results and fingerprint each new model revision |
+| Compare a scenario before committing it | Use [preview_inputs](agent-protocol.md#operations) with an expected revision | Two calculation passes on detached state |
+| Traverse a sheet or trace dependencies | Page through `read` on the same agent, keeping the selector and revision | Initial inspection, sorting and serialization of each returned page |
+| Recalculate a Rust workbook | Reuse a [Session](../rust/src/toolkit.rs) and apply one atomic batch | Return a complete owned report even if few cells change |
+| Update the browser view | Use the [command session](../rust/src/browser_contract.rs) | Send changed cells and record the event. Rendering is separate |
+
+To fetch the next page, copy the response's top-level `revision` and
+`result.next_offset` into the next request. Stop when `next_offset` is null.
+On `revision_conflict`, discard the partial traversal and start at offset zero.
+Changing a selector starts a different traversal even within the same revision.
+
+## What a revision can reuse
+
+- **Python** keeps a calculation plan covering dependencies, dependents and
+  selected outputs. A value edit copies the changed sheet's cell map and
+  affected records. In-flight readers and forks retain their earlier views.
+  Formula changes and insertions rebuild the plan. Single-worker passes with
+  a complete scalar baseline can refresh just the affected results.
+- **Rust** shares immutable snapshots and prevalidates a batch of edits to
+  existing literal cells before changing any of them. The scalar shortcut
+  requires a complete prior report at the immediately preceding revision,
+  no input or output bindings, and no volatile formulas. It applies to the
+  single-worker session report and eligible browser commands. The provenance
+  report and replay retain their full paths.
+- **Both engines** keep the general calculation path for arrays, diagnostics
+  and volatile workbooks. If a scalar result becomes an array, the general
+  pass checks materialization limits. A calculation overtaken by an edit
+  returns its original revision marked stale and cannot publish over the edit.
+- **Agent reads** retain one revision's inspection and the most recent ordered
+  selection. This trades memory for faster pagination. Changing the selection
+  replaces its order. Editing the model invalidates the inspection. The Python
+  adapter also checks for independent host edits. Explanations calculate their
+  values afresh, including volatile functions. The index never treats a stored
+  Excel cache as a calculation.
+
+Updating three cells can still involve copying maps, a full result or a
+serialized workbook. Use `evaluated_cells` to understand the affected formulas
+and time the entire call your application uses.
+
+## Measured examples
+
+Local measurements on Apple silicon, Python 3.13.14 and Rust 1.98.1 in release
+mode. The baseline is `f38fb14`. Both versions used the same benchmark drivers.
+These are synthetic examples from one host. Compare columns within a row.
+The Python and Rust workloads and return formats differ.
+
+| Operation on a 10,000-cell model | Before (ms) | After (ms) |
+| --- | ---: | ---: |
+| Python engine, set price and decode complete report | 245.89 | 1.75 |
+| Python SDK, set price and return report with model digest | 249.28 | 7.05 |
+| Python SDK, repeat calculation with no edit | 129.15 | 1.54 |
+| Rust session, edit a value in one row | 8.256 | 0.108 |
+| Rust session, replace a formula in one row | 10.541 | 7.363 |
+| Rust session, edit the first cell in a 10,000-cell chain | 17.661 | 13.793 |
+| Python JSON-lines agent, first 40-cell page | 159.76 | 131.04 |
+| Python JSON-lines agent, subsequent 40-cell page | 161.40 | 0.14 |
+| Rust JSON-lines agent, first 40-cell page | 21.51 | 16.28 |
+| Rust JSON-lines agent, subsequent 40-cell page | 17.30 | 0.11 |
+
+After an edit the next page rebuilt the index and took 130.60 ms in Python
+and 13.92 ms in Rust. Factor that cost into workflows that alternate writes
+and reads. The table excludes file import, Excel Desktop and browser rendering.
+
+## Reproduce the measurements
+
+Run from the repository root with the development environment activated.
+For a baseline comparison, use the same three benchmark files in a separate
+checkout of the baseline. Keep the toolchain, build mode and host fixed.
+
+```sh
+export PYTHONPATH="$PWD/python"
+export CARGO_TARGET_DIR="$PWD/rust/target"
+cargo build --locked --release --manifest-path rust/Cargo.toml \
+  --example agent_workbook --example incremental_benchmark --example command_latency
+python tools/session_benchmark.py
+python tools/agent_page_benchmark.py
+"$CARGO_TARGET_DIR/release/examples/incremental_benchmark"
+"$CARGO_TARGET_DIR/release/examples/command_latency"
+```
+
+- [Python session benchmark](../tools/session_benchmark.py) warms the model,
+  then reports medians for five price changes and five unchanged passes.
+  It checks the row total, recalculated addresses and repeated values.
+- [Agent page benchmark](../tools/agent_page_benchmark.py) opens each JSON-lines
+  runner, sends discovery to exclude startup, reads one first page and ten
+  subsequent pages, then replaces a formula and reads again. It checks row
+  order, page boundaries and dependencies. Each first and post-edit number
+  is one observation. Follow-up latency is the median of ten observations.
+- [Rust incremental benchmark](../rust/examples/incremental_benchmark.rs)
+  reports microseconds for 25 edits per workload. Each end-to-end sample
+  spans application and calculation together. Final values must agree with
+  a fresh calculation. [Command latency](../rust/examples/command_latency.rs)
+  separately checks seven workloads through the browser command API.
+
+For historical context, see the [original experiment](specs/persistent-graph-spike.md)
+and [independent reproduction](performance-spike-reproduction.md). Those reports
+cover earlier commits. For the production of executable source, use the
+[compiler benchmark guide](compiler-benchmarks.md).

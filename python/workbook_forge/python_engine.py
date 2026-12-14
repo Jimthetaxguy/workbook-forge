@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import json
 import math
@@ -326,12 +326,14 @@ def _read_document(source: Any) -> tuple[dict, int]:
     return model, revision
 
 
-def _input_edits(model: dict, values: dict) -> list[dict]:
+def _input_edits(model: dict, values: dict, *, cells: dict | None = None) -> list[dict]:
     _object(values)
     for name in values:
         if name not in model["inputs"]:
             _fail("unknown_input", f"unknown input {name}" + unknown_name_hint(name, model["inputs"], "inputs"))
-    populated, edits = _cells(model), []
+    if not model["inputs"]:
+        return []
+    populated, edits = _cells(model) if cells is None else cells, []
     for name, binding in model["inputs"].items():
         target = _resolve(model, binding["sheet"], binding["address"])
         value = _scalar(values[name]) if name in values else populated.get(target, {}).get("value")
@@ -426,7 +428,8 @@ class _Graph:
             except _GlobalGraphLimit:
                 raise
             except ToolkitError as error:
-                graph.errors[current] = error
+                # A cached graph must not retain a parser traceback and its model.
+                graph.errors[current] = ToolkitError(error.code, error.message)
         for referenced in set().union(*graph.dependencies.values()) if graph.dependencies else ():
             graph.dependencies.setdefault(referenced, set())
         if len(graph.dependencies) > MAX_WORKBOOK_CELLS:
@@ -434,7 +437,9 @@ class _Graph:
         return graph
 
     def closure(self, model: dict) -> set[str]:
-        pending = [_resolve(model, binding["sheet"], binding["address"]) for binding in model["outputs"].values()] if model["outputs"] else list(self.dependencies)
+        if not model["outputs"]:
+            return set(self.dependencies)
+        pending = [_resolve(model, binding["sheet"], binding["address"]) for binding in model["outputs"].values()]
         selected: set[str] = set()
         while pending:
             current = pending.pop()
@@ -453,6 +458,29 @@ class _Graph:
 
 class _GlobalGraphLimit(ToolkitError):
     pass
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """Validated graph and its selected outputs, read-only across concurrent passes."""
+
+    graph: _Graph
+    selected: set[str]
+    reverse: dict[str, set[str]]
+    formulas: set[str]
+
+    @classmethod
+    def build(cls, model: dict, names: DefinedNames | None) -> _Plan:
+        _input_edits(model, {})
+        graph = _Graph.build(model, names)
+        selected = graph.closure(model)
+        formulas = {key for key in selected if "formula" in graph.cells.get(key, {})}
+        return cls(graph, selected, graph.reverse(), formulas)
+
+    def with_literals(self, model: dict, updates: dict[str, dict]) -> _Plan:
+        cells = self.graph.cells | updates
+        _input_edits(model, {}, cells=cells)
+        return replace(self, graph=replace(self.graph, cells=cells))
 
 
 def _diagnostic(error: ToolkitError, current: str | None = None) -> dict:
@@ -489,7 +517,8 @@ def _wire_scalar(value: Any) -> Any:
 
 def _evaluate_node(graph: _Graph, current: str, values: dict, context: CalcContext | None = None) -> Any:
     if current in graph.errors:
-        raise graph.errors[current]
+        error = graph.errors[current]
+        _fail(error.code, error.message)
     cell = graph.cells.get(current, {})
     if "formula" not in cell:
         return deepcopy(cell.get("value"))
@@ -598,7 +627,42 @@ def _collect_named_outputs(model: dict, report: dict) -> None:
             report["outputs"][name] = deepcopy(value)
 
 
-def _calculate_document(model: dict, workers: int = 1, previous: dict | None = None, dirty: set[str] | None = None, context: CalcContext | None = None, names: DefinedNames | None = None, *, revision: int = 0, trace: dict | None = None) -> dict:
+def _refresh_scalars(
+    plan: _Plan, previous: dict, invalidated: set[str], context: CalcContext | None,
+) -> tuple[dict, list[str]] | None:
+    """Update a complete scalar pass on an unchanged graph.
+
+    Each replacement costs exactly one result cell, so the published pass's
+    budget still holds. Arrays and diagnostics need the regular pass to preserve
+    partial results, refusal ordering and materialization limits.
+    """
+    affected = invalidated & plan.selected
+    if not affected:
+        return previous["values"], []
+    values = previous["values"].copy()
+    remaining = {key: len(plan.graph.dependencies[key] & affected) for key in affected}
+    ready = [key for key, count in remaining.items() if count == 0]
+    finished: set[str] = set()
+    while ready:
+        for current in ready:
+            try:
+                value = _evaluate_node(plan.graph, current, values, context)
+            except ToolkitError:
+                return None
+            if isinstance(value, dict) and "rows" in value:
+                return None
+            values[current] = value
+        ready = _advance_ready(ready, plan.reverse, remaining, finished)
+    if len(finished) != len(affected):
+        return None
+    return values, sorted(affected & plan.formulas)
+
+
+def _calculate_document(
+    model: dict, workers: int = 1, previous: dict | None = None, dirty: set[str] | None = None,
+    context: CalcContext | None = None, names: DefinedNames | None = None, *,
+    revision: int = 0, trace: dict | None = None, plan: _Plan | None = None, scalar_base: bool = False,
+) -> dict:
     """Run one pass and return its legacy report.
 
     ``revision`` is the session revision the pass read. ``trace``, when given,
@@ -614,13 +678,13 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
     # Every early return below leaves this set; only the completed path clears it.
     trace.update(ended_early=True, formulas=None)
     try:
-        _input_edits(model, {})
-        graph = _Graph.build(model, names)
+        if plan is None:
+            plan = _Plan.build(model, names)
     except ToolkitError as error:
         report["diagnostics"].append(_diagnostic(error))
         return report
-    selected, reverse = graph.closure(model), graph.reverse()
-    trace["formulas"] = {current for current in selected if "formula" in graph.cells.get(current, {})}
+    graph, selected, reverse = plan.graph, plan.selected, plan.reverse
+    trace.update(formulas=plan.formulas, plan=plan)
     # A volatile formula is dirty on every pass; one context serves the pass.
     if graph.volatile & selected:
         if context is None:
@@ -628,6 +692,13 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
         report["calc"] = context.to_dict()
     dirty = set(dirty or ()) | graph.volatile
     invalidated = _invalidated_from_dirty(dirty, reverse)
+    if scalar_base and previous is not None and workers == 1 and not graph.volatile:
+        refreshed = _refresh_scalars(plan, previous, invalidated, context)
+        if refreshed is not None:
+            report["values"], report["evaluated_cells"] = refreshed
+            _collect_named_outputs(model, report)
+            trace.update(ended_early=False, scalar_base=True)
+            return report
     remaining = {current: len(graph.dependencies.get(current, ())) for current in selected}
     ready = sorted(current for current, count in remaining.items() if count == 0)
     finished, budget = set(), _ResultBudget()
@@ -643,7 +714,7 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
                     except ToolkitError as error:
                         report["diagnostics"].append(_diagnostic(error, current))
                         return report
-                    report["values"][current] = deepcopy(value)
+                    report["values"][current] = value
                 elif graph.cells.get(current, {}).get("formula") is not None and current not in graph.errors:
                     evaluate.append(current)
                 else:
@@ -680,6 +751,9 @@ def _calculate_document(model: dict, workers: int = 1, previous: dict | None = N
             report["diagnostics"].append(_diagnostic(ToolkitError("dependency_cycle", "cell is part of, or depends on, a circular reference"), current))
         _collect_named_outputs(model, report)
         trace["ended_early"] = False
+        trace["scalar_base"] = not report["diagnostics"] and not any(
+            isinstance(value, dict) and "rows" in value for value in report["values"].values()
+        )
         return report
     finally:
         if executor is not None:
@@ -705,6 +779,8 @@ class Session:
         self._revision = legacy if revision is None else revision
         self._names = _names(names_json)
         self._published: dict | None = None
+        self._plan: _Plan | None = None
+        self._scalar_base = False
         self._dirty: set[str] = set()
         # Cells whose value or formula this session (or the one it was forked
         # from) wrote; calculation-report.v2 reports them as "authored".
@@ -741,16 +817,17 @@ class Session:
             return _encode(self._model), self._revision
 
     def fork(self) -> Session:
-        """A detached session at the same revision; nothing is shared but the
-        read-only name table. It has no published pass of its own."""
+        """Fork the immutable snapshot at this revision, without a published pass."""
         fork = object.__new__(Session)
         with self._lock:
-            fork._model = deepcopy(self._model)
+            fork._model = self._model
+            fork._plan = self._plan
             fork._revision = self._revision
             fork._authored = set(self._authored)
             fork._utc_offset_minutes = self._utc_offset_minutes
         fork._names = self._names
         fork._published = None
+        fork._scalar_base = False
         fork._dirty = set()
         fork._lock = RLock()
         return fork
@@ -768,8 +845,13 @@ class Session:
                 _fail("revision_conflict", f"expected revision does not match {self._revision}")
             if not edits:
                 return self._revision
-            candidate, changed, authored = deepcopy(self._model), set(), set()
-            sheets = {sheet["name"]: sheet for sheet in candidate["sheets"]}
+            # Copy just the modified sheet maps and cells. A fork or a pass
+            # running without this lock can still read the old version.
+            sheets = {sheet["name"]: sheet.copy() for sheet in self._model["sheets"]}
+            candidate = dict(self._model, sheets=list(sheets.values()))
+            copied_sheets: set[str] = set()
+            changed, authored = {}, set()
+            plan = self._plan
             for edit in edits:
                 _object(edit, {"sheet", "address", "value", "formula", "style"})
                 has_value, has_formula, has_style = "value" in edit, edit.get("formula") is not None, edit.get("style") is not None
@@ -778,11 +860,17 @@ class Session:
                 target = _resolve(candidate, edit.get("sheet"), edit.get("address"))
                 if target in changed:
                     _fail("invalid_edit", "a batch may edit each cell only once")
-                changed.add(target)
                 if has_value or has_formula:
                     authored.add(target)
                 sheet, address = target.rsplit("!", 1)
-                cell = sheets[sheet]["cells"].setdefault(address, {"value": None})
+                if sheet not in copied_sheets:
+                    sheets[sheet]["cells"] = sheets[sheet]["cells"].copy()
+                    copied_sheets.add(sheet)
+                cells = sheets[sheet]["cells"]
+                if address not in cells or has_formula or "formula" in cells[address]:
+                    plan = None
+                cell = cells.get(address, {"value": None}).copy()
+                cells[address] = changed[target] = cell
                 if cell.get("blocked_reason") is not None:
                     _fail("unsupported_edit", f"{target} contains preserved-only content")
                 if has_value:
@@ -796,12 +884,17 @@ class Session:
                     cell.pop("cached_value", None)
                 if has_style:
                     cell["style"] = _style(edit["style"])
-            candidate = _normalize_model(candidate)
-            _input_edits(candidate, {})
-            _Graph.build(candidate, self._names)
+            same_topology = plan is not None
+            if plan is None:
+                candidate = _normalize_model(candidate)
+                plan = _Plan.build(candidate, self._names)
+            else:
+                plan = plan.with_literals(candidate, changed)
             if self._revision == _UINT64_MAX:
                 _fail("resource_limit", "revision counter exhausted")
             self._model = candidate
+            self._scalar_base = self._scalar_base and same_topology
+            self._plan = plan
             self._revision += 1
             self._dirty.update(changed)
             self._authored.update(authored)
@@ -814,7 +907,8 @@ class Session:
         with self._lock:
             if expected_revision is not None and expected_revision != self._revision:
                 _fail("revision_conflict", "model revision conflict")
-            edits = _input_edits(self._model, values)
+            cells = self._plan.graph.cells if self._plan is not None else None
+            edits = _input_edits(self._model, values, cells=cells)
             return self.apply(_encode(edits), expected_revision=self._revision)
 
     def _pass(self, workers: int, context: CalcContext | None) -> dict:
@@ -827,20 +921,28 @@ class Session:
         publishes nothing").
         """
         with self._lock:
-            model, previous, dirty = deepcopy(self._model), deepcopy(self._published), self._dirty.copy()
+            model, previous, dirty = self._model, self._published, self._dirty.copy()
+            plan, scalar_base = self._plan, self._scalar_base
             offset, revision, authored = self._utc_offset_minutes, self._revision, set(self._authored)
         if context is None:
             context = CalcContext.capture(offset)
         trace: dict = {}
         # trace is filled in place; a wrapper that forwards its keyword
         # arguments sees the same dict.
-        report = _calculate_document(model, workers, previous, dirty, context, self._names, revision=revision, trace=trace)
+        report = _calculate_document(
+            model, workers, previous, dirty, context, self._names, revision=revision,
+            trace=trace, plan=plan, scalar_base=scalar_base,
+        )
         ended_early = trace.get("ended_early", False)
         with self._lock:
             if self._revision != report["revision"]:
                 report["stale"] = True
             elif not ended_early:
-                self._published = deepcopy(report)
+                # Reports leave the session only as JSON. Never mutate a
+                # published report or a shared cell in a later revision.
+                self._published = report
+                self._plan = trace["plan"]
+                self._scalar_base = trace["scalar_base"]
                 self._dirty.clear()
         return {
             "model": model,

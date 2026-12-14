@@ -1,7 +1,7 @@
 //! Edit-to-result latency for a session on ~10K-cell workbooks.
 //! Run in release mode; compare timings only on the same machine and build.
 use std::time::{Duration, Instant};
-use workbook_forge::toolkit::{Cell, CellValue, Edit, Session, Sheet, WorkbookModel};
+use workbook_forge::toolkit::{Cell, CellValue, Edit, Session, Sheet, WorkbookModel, calculate};
 
 const ROWS: usize = 2500;
 const EDITS: usize = 25;
@@ -65,13 +65,23 @@ fn measure(workload: &str, kind: &str, model: WorkbookModel, edit: impl Fn(usize
     let initial = start.elapsed();
     assert!(first.diagnostics.is_empty(), "{:?}", first.diagnostics);
     let (mut apply, mut calc, mut evaluated) = (Vec::new(), Vec::new(), 0);
+    let mut totals = Vec::with_capacity(EDITS);
     for i in 0..EDITS {
         let start = Instant::now();
         session.apply(vec![edit(i)], None).unwrap();
-        apply.push(start.elapsed());
-        let start = Instant::now();
+        let applied = Instant::now();
         let report = session.calculate(1);
-        calc.push(start.elapsed());
+        let finished = Instant::now();
+        apply.push(applied.duration_since(start));
+        calc.push(finished.duration_since(applied));
+        totals.push(finished.duration_since(start));
+        if i + 1 == EDITS {
+            assert_eq!(
+                report.values,
+                calculate(&session.snapshot(), 1).values,
+                "{workload} {kind}"
+            );
+        }
         assert!(report.diagnostics.is_empty() && !report.stale);
         evaluated = report.evaluated_cells.len();
     }
@@ -80,7 +90,7 @@ fn measure(workload: &str, kind: &str, model: WorkbookModel, edit: impl Fn(usize
         "{}",
         serde_json::json!({"workload":workload,"edit":kind,"cells":cells,
             "initial_calculate_us":initial.as_micros(),"median_apply_us":apply_us,
-            "median_calculate_us":calc_us,"median_edit_to_result_us":apply_us+calc_us,
+            "median_calculate_us":calc_us,"median_edit_to_result_us":median(totals),
             "evaluated_per_edit":evaluated})
     );
 }

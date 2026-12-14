@@ -1,24 +1,20 @@
 # Workbook Forge
 
-**North Star:** [docs/vision.md](docs/vision.md). Compiler stages and shared-model contract: [docs/specs/compiler-pipeline.md](docs/specs/compiler-pipeline.md). Red-flag specs: [docs/specs/red-flags.md](docs/specs/red-flags.md).
+Workbook Forge is an Excel SDK for Python, Rust and agents. It reads supported
+`.xlsx` files, traces formula dependencies, previews edits and writes editable
+workbooks. The Python and Rust engines calculate independently. You can run
+both without installing Excel.
 
-Current state: the versioned workbook model, the operating-scenario calculation binding, Python/Rust calculation, canonical export, and Python intake are in place. Both engines write the canonical binding's calculation report (`schemas/calculation-report.v1.schema.json`). `CalculationSession` in each lane writes the session report (`schemas/calculation-report.v2.schema.json`). Python intake can also print a summary, a Markdown scan, a cell map, or those two views together. Serialized models, those views, and the report name a file by a `sha256` fingerprint and by package-part names. They do not copy the path you passed. A target-gated Rust/WASM byte API now opens, edits, calculates, and exports imported workbooks in a browser runtime; it is still a library prototype, not an MCP endpoint. Main now has a browser canvas at `web/univer-spike`. The browser command session keeps an append-only event log (schema v1) in memory for edit, undo, and redo intents and for replay. That log is not durable, not the sealed cell-store log in the North Star, not a third workbook schema, and not an Excel observation. Replay of an imported workbook checks the baseline sha256 and byte length, and checks that the engine's recomputed calc deltas match the recorded ones. Excel Desktop evidence exists but none of it is committed. On 2026-10-14, Excel 16.113.4 observed the canonical scalar operating scenario (open, edit, full recalculation, save, reimport); that receipt is uncommitted because the saved package held a machine-local path. The earlier SDK export round trip of 12 of 12 cell checks (Excel 16.113.2, 2026-09-28) has no receipt in this tree either. Next: sanitise and commit the scalar receipt with a value-level regression link, then close the full red-flag Spec 2 (export parity) gate, including spill placement, volatile, iterative and quirk cases. The receipt harness is `tools/excel_oracle.py`, driven by `tools/canonical_excel_receipt.py`. The joined headless workflow waits until that gate is closed. See the [compiler pipeline spec](docs/specs/compiler-pipeline.md) and [model versioning](docs/specs/model-versioning.md).
+[Run a formula](#python-quick-start) · [Edit an XLSX](#programmable-workbooks) ·
+[Connect an agent](#agent-sdk-quick-start) · [Check coverage](#status) ·
+[Verify a change](#verification)
 
-**Workbook Forge is an SDK for Excel in formats agents can use.** Its goal is to
-make supported workbook data, formulas, dependencies, presentation, and business
-inputs available as structured objects that agents can inspect, calculate,
-compose, and deliver back as editable Excel workbooks.
+## Try a price change
 
-The SDK implements spreadsheet primitives and workbook calculation independently
-in Python and Rust. Each language has its own formula evaluator, typed
-expressions, workbook validation, dependency calculation, editing sessions, and
-conservative `.xlsx` reader, generator, and patch writer.
-
-The Python distribution, import package, and Rust crate use the consistent name `workbook_forge`.
-
-Workbook workflows connect sheets and named inputs, calculate dependent outputs,
-apply validated input changes, and exchange supported workbook content with Excel.
-The operating scenario demonstrates the behavior with public synthetic data:
+The synthetic operating scenario sells 370 units across three periods. What
+happens if the price rises from 20 to 25? With costs unchanged, the extra
+5 per unit adds 1,850 to both revenue and profit. If the contribution margin
+falls to zero or below, the scenario returns `#N/A` for break-even units.
 
 | Named output | Unit price 20 | Unit price 25 |
 | --- | ---: | ---: |
@@ -26,78 +22,95 @@ The operating scenario demonstrates the behavior with public synthetic data:
 | Total profit | 1,440 | 3,290 |
 | Break-even units per period | 83.3333 | 58.8235 |
 
-Each language computes those results using its own code. Shared test data checks
-agreement and established expected values; it does not replace either implementation.
+Choose either path below. Run the commands from the repository root in a
+POSIX shell. Both use a fresh temporary directory so you can repeat the run.
 
-## Choose an entry point
+### Python and the agent SDK
 
-| Task | Start here |
-| --- | --- |
-| Read the North Star (Excel compiler, three directions, build rules) | [Vision](docs/vision.md) |
-| Understand how intake, Python/Rust, agents/apps and OOXML fit as one compiler | [Compiler pipeline and shared-model contract](docs/specs/compiler-pipeline.md) |
-| Compile supported workbook formulas to executable Rust/Python, translate edited source, and export it | [Source compiler profile 6](docs/source-graph-v6.md) and [four-route benchmarks](docs/compiler-benchmarks.md) |
-| Inspect every pinned function's Python/Rust implementation and translation status | [Versioned compiler coverage mapping](catalog/compiler-coverage.v1.json) |
-| Red-flag build contracts (schema, export parity, detectors, model versioning) | [Red-flag specs](docs/specs/red-flags.md) |
-| Run a formula against supplied cell values | [Python evaluator](#python-quick-start) |
-| Compose calculations with named inputs and no workbook | [Native primitives](docs/primitives.md) |
-| Author or modify a workbook and calculate its outputs | [Programmable workbooks](#programmable-workbooks) |
-| Inspect XML records, formulas and source locations | [Extraction guide](docs/extraction-patterns.md) |
-| See which XLSX shapes and features are supported, kept as-is, or refused | [XLSX capabilities](docs/capabilities-xlsx.md) and [corpus report](docs/corpus-report.md) |
-| Give an agent bounded workbook operations | [Agent quick start](#agent-sdk-quick-start) and [operation contract](docs/agent-protocol.md) |
-| Understand product goals and planned behavior | [Product specifications](docs/product-specifications.md) |
-| Assess behavior and verification limits | [Behavior profiles](docs/behavior-profiles.md) and [delivery evidence](docs/toolkit-delivery.md#current-state-findings) |
-
-Use Python 3.12 or later for the Python package. From a source checkout:
+Use a Python 3.12 or newer interpreter for `python3`. The base package has no
+runtime dependencies beyond the standard library.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+demo="$(mktemp -d)"
+python examples/agent_scenario.py "$demo/run"
 ```
 
-Rust consumers need Rust 1.88 or later. The standalone examples under `rust/examples/`
-run with Cargo; they do not require Python. The examples below use synthetic data
-and write only to new output paths.
+Look for `"status": "passed"` and profit of 3,290. The script reads the
+dependencies of profit, previews and applies the change, exports
+`$demo/run/agent-scenario.xlsx`, and checks the outputs after reimport.
+Open `$demo/run/transcript.json` to inspect each request and response.
+The script calls the SDK directly and uses no language model.
+
+### Standalone Rust
+
+Use Rust 1.88 or newer. These examples need only Cargo and the Rust toolchain.
+
+```sh
+demo="$(mktemp -d)"
+cargo run --locked --manifest-path rust/Cargo.toml --example xlsx_scenario -- generate "$demo/base.xlsx"
+cargo run --locked --manifest-path rust/Cargo.toml --example xlsx_scenario -- edit "$demo/base.xlsx" "$demo/updated.xlsx" 25
+cargo run --locked --manifest-path rust/Cargo.toml --example xlsx_scenario -- inspect "$demo/updated.xlsx"
+```
+
+Check `report.outputs.profit` in the last response. It should be 3,290.
+The two files let you compare the original and edited workbooks.
+
+**Compatibility boundary.** These examples check Workbook Forge's own
+calculations. For an existing file, review the [XLSX capabilities](docs/capabilities-xlsx.md)
+and [Excel evidence](#status) before relying on the result. Worksheet spill
+placement is unsupported.
+
+## Choose an entry point
+
+[Install Python](#python-and-the-agent-sdk) or [use Cargo](#standalone-rust)
+from a source checkout. The package name in either language is `workbook_forge`.
+
+| Goal | Use | What to check |
+| --- | --- | --- |
+| Inspect an unfamiliar file | `intake --summary`, then `intake --paired` | Review `not_carried` before rebuilding a workbook. |
+| Recalculate a canonical model | `calculate` with a JSON or XLSX source | Check diagnostics, unresolved formulas and output origins. |
+| Keep unrelated parts of an existing file | [`import_xlsx` and `export_xlsx`](#what-survives-an-imported-edit) | Supply named bindings again on import. Keep the original file for comparison. |
+| Compare alternative inputs | [CalculationSession](#compare-inputs-with-a-fixed-clock-and-seed) | Use the same revision and calculation context for the comparison. |
+| Let an agent make approved edits | [AgentWorkbook](#agent-sdk-quick-start) | Read a bounded view, preview changes and submit the revision you reviewed. |
+| Inspect XML records and formula sources | [Extraction patterns](docs/extraction-patterns.md) | Match worksheet locations and namespace paths. |
+| Build a calculation without cells | [Native primitives](docs/primitives.md) | Bind inputs by name. |
+| Translate formulas into executable source | [Source compiler profile 6](docs/source-graph-v6.md) | Check the [compiler coverage map](catalog/compiler-coverage.v1.json) for your functions. |
+| Explore a workbook in the browser | [Formula Lab](web/README.md) | The browser runs Rust/WASM in a worker. The in-memory command log lasts for the session. |
+
+The [compiler pipeline](docs/specs/compiler-pipeline.md) and
+[model versioning rules](docs/specs/model-versioning.md) describe how the
+representations fit together. Canonical JSON, intake views and reports use a
+source fingerprint and package-part names for provenance. The browser
+[command log](web/README.md) records edit, undo and redo intents. Imported
+replay checks the source hash and byte length and compares recomputed changes
+with those in the log.
 
 ## What agent-ready means
 
-The product contract is to preserve workbook meaning across three surfaces:
+The host selects one workbook, names business inputs such as `unit_price`
+and chooses an export directory. The adapter exposes nine
+[schema-defined operations](catalog/agent-operations.json).
 
-| Surface | Purpose | Current status |
+| Stage | Operations | What the caller receives |
 | --- | --- | --- |
-| Python and Rust SDKs | Construct and execute workbook operations through typed primitives | Independent implementations for the supported profile |
-| Structured interchange and reports | Give agents cell identities, formulas, named bindings, constraints, calculated values, revisions, and diagnostics | Versioned workbook JSON, a shared calculation report, intake views, and a JSON CLI exist |
-| Editable Excel files | Exchange workbooks with people and existing Excel workflows | Bounded generation/import/export exist; complete live Excel roundtrip acceptance remains outstanding |
+| Inspect | `discover`, `describe`, `read` | Tool schemas, bindings and a page of cells or dependencies |
+| Evaluate | `calculate`, `explain`, `preview_inputs` | Values, source formulas, diagnostics and proposed changes |
+| Apply | `set_inputs`, `edit`, `export` | A revision-checked update or a new workbook file |
 
-The agent SDK exposes nine schema-described operations through independent
-Python and Rust adapters: discover, describe, read, calculate, explain,
-preview_inputs, set_inputs, edit, and export. Focused views page through a sheet,
-range, or output's dependency closure. Previews calculate before/after results
-without mutating the session; edits and exports require an expected revision.
-Explanations retain source formulas and distinguish calculated values from
-imported caches. Application names such as `unit_price` remain explicit bindings
-supplied by the author or caller.
-
-Both implementations provide a JSON-lines tool transport, and Python exposes
-the same operations as callable dictionaries for agent-framework integration.
-An MCP server and automatic business meaning inference remain future work.
-
-The core promise is a workbook's supported meaning and executable behavior,
-with clear reports for features that can only be preserved. JSON, human-readable
-views, and tool calls are interfaces to that meaning, not separate calculation
-implementations. See the [agent interface direction](docs/toolkit-delivery.md#agent-interface-direction)
-and the [versioned operation contract](docs/agent-protocol.md) for the interface
-and its acceptance evidence.
+The adapter distinguishes imported caches from newly calculated values.
+[Python and Rust](docs/agent-protocol.md) both accept JSON lines. Python
+hosts can also call the adapter in process. An MCP server and automatic
+inference of business bindings remain [future work](docs/toolkit-delivery.md#agent-interface-direction).
 
 ## Native spreadsheet primitives
 
-Spreadsheet calculations are also available without creating a workbook. The
-`primitives` modules expose nine native functions in each language and
-inspectable compositions of calls, named inputs and operators. They reuse each
-language's independent evaluator directly; no Excel file, cell addresses or
-formula-string translation is required. Native compositions and cell-based
-workbook expressions are currently separate APIs. Explicit transformation between
-them is the [next proposed milestone](docs/toolkit-delivery.md#next-integration-milestone-one-authored-calculation).
+The [primitive API](docs/primitives.md) combines calls, named inputs and
+operators without a workbook. It uses the engine directly. Conversion
+between these compositions and cell expressions is a
+[proposed feature](docs/toolkit-delivery.md#next-integration-milestone-one-authored-calculation).
 
 ```python
 from workbook_forge import primitives as xl
@@ -109,65 +122,86 @@ assert result == 9250
 assert "excel.SUM" in revenue.inspect()["operations"]
 ```
 
-The [primitive contract](docs/primitives.md) explains direct calls, composition,
-value types and known compatibility differences. The catalog identifies both
-public language entry points and distinguishes inherited reference documentation
-from the implemented behavior. Extraction, programmatic workbook creation and
-editable Excel output remain part of the platform; a spreadsheet-like interface
-is a later use of the same foundation.
-
 ## Agent SDK quick start
 
-After installing the Python package, an agent host can register the schemas from
-`operation_catalog()` and route chosen calls through one owned adapter:
+A host registers the schemas from `operation_catalog()` and owns the workbook
+and export directory. The example below checks the proposed profit before
+applying the edit. In an interactive host, pause at that point for approval.
 
 ```python
+from pathlib import Path
+from tempfile import mkdtemp
+
 from workbook_forge.agent import AgentWorkbook, operation_catalog
 from workbook_forge.toolkit import operating_scenario
 
 tools = operation_catalog()["operations"]
-workbook = AgentWorkbook(operating_scenario(), output_dir="exports")
-context = workbook.call("read", {"output": "profit", "limit": 10})
-proposal = {"values": {"unit_price": 25}, "expected_revision": 0}
+directory = Path(mkdtemp())
+workbook = AgentWorkbook(operating_scenario(), output_dir=directory)
+page = workbook.call("read", {"output": "profit", "limit": 10})
+assert page["ok"]
+proposal = {"values": {"unit_price": 25}, "expected_revision": page["revision"]}
 preview = workbook.call("preview_inputs", proposal)
 assert preview["ok"] and not preview["result"]["applied"]
+assert preview["result"]["before"]["outputs"]["profit"] == 1440
+assert preview["result"]["after"]["outputs"]["profit"] == 3290
+
 changed = workbook.call("set_inputs", proposal)
 assert changed["ok"]
-result = workbook.call("explain", {"output": "profit", "expected_revision": 1})
+revision = changed["revision"]
+result = workbook.call("explain", {"output": "profit", "expected_revision": revision})
 assert result["ok"] and result["result"]["value"] == 3290
-exported = workbook.call("export", {"filename": "scenario.xlsx", "expected_revision": 1})
+exported = workbook.call("export", {"filename": "scenario.xlsx", "expected_revision": revision})
 assert exported["ok"]
+print(directory / exported["result"]["filename"])
 ```
 
-For a process boundary, start either independent runner and write one JSON
-request per line to stdin. Replies carry the call ID, revision, and either a
-structured result or an error. EOF closes the transient session.
+### Run the JSON-lines protocol
+
+Start **one** runner and paste the requests below, one complete line at a
+time. Each runner owns a separate session. EOF closes the session. For
+example, use Ctrl+D on an empty line in a POSIX terminal.
 
 ```sh
 workbook-forge agent --scenario --output-dir exports-python
-cargo run --manifest-path rust/Cargo.toml --example agent_workbook -- --scenario --output-dir exports-rust
+```
+
+```sh
+cargo run --locked --manifest-path rust/Cargo.toml --example agent_workbook -- --scenario --output-dir exports-rust
 ```
 
 ```json
 {"id":"step-1","operation":"discover","arguments":{}}
 {"id":"step-2","operation":"describe","arguments":{}}
 {"id":"step-3","operation":"read","arguments":{"output":"profit","limit":10}}
+{"id":"step-4","operation":"preview_inputs","arguments":{"values":{"unit_price":25},"expected_revision":0}}
+{"id":"step-5","operation":"set_inputs","arguments":{"values":{"unit_price":25},"expected_revision":0}}
+{"id":"step-6","operation":"explain","arguments":{"output":"profit","expected_revision":1}}
 ```
 
-To load a workbook, replace `--scenario` with its path and add `--bindings` with
-an explicit input/output JSON file. The host selects the source and export
-directory; tool calls cannot read arbitrary paths. Imported agent edits allow
-value/formula changes to existing cells and to absent cells inside Excel's
-grid (inserted on export). Style edits, grouped or table results,
-preserved-only cells, merged non-anchor cells, and addresses outside the grid
-are rejected before committing. Requests are bounded to 1 MiB, responses to 256 KiB, and context
-pages to 100 cells, with explicit continuation and truncation metadata.
+The preview leaves the session at revision 0. Step 5 advances it to 1, and
+step 6 returns `result.value` of 3,290. Send step 5 twice to see a
+`revision_conflict`. The rejected request leaves revision 1 intact.
+
+| Response | How to continue |
+| --- | --- |
+| `next_offset` is an integer | Read the next page with that offset and the previous response's revision as `expected_revision`. |
+| `error.code` is `revision_conflict` | Read the current state and preview the proposal again before approving it. |
+| `error.code` is `invalid_input` | Use `describe` to check the binding name, type and constraints. |
+| `error.code` is `export_error` | Check the configured directory, choose a fresh filename and review unsupported workbook features. |
+
+### Connect your own workbook
+
+Replace `--scenario` with the source file and pass a bindings file with
+`--bindings`. The host controls file paths. Requests are limited to 1 MiB,
+responses to 256 KiB and pages to 100 cells. See
+[imported edit rules](#what-survives-an-imported-edit) before writing changes.
 
 A bindings file for `agent`, `run` and `inspect` names each input and output
 cell. Inputs need a `kind` (`number`, `text` or `boolean`) and may add
 `required` (default `true`), `min`, `max` (numbers only) and `choices` (1 to 32
-values). Save this as `bindings.json` beside a `scenario.xlsx` from
-`workbook-forge scenario --xlsx scenario.xlsx`:
+values). For the sample, run `workbook-forge scenario --xlsx scenario.xlsx`
+in a fresh directory. Save this as `bindings.json` beside the workbook.
 
 ```json
 {
@@ -185,14 +219,14 @@ workbook-forge run scenario.xlsx --bindings bindings.json --inputs '{"unit_price
 workbook-forge agent scenario.xlsx --bindings bindings.json --output-dir exports-python
 ```
 
-`workbook-forge calculate --bindings` reads the canonical model's bindings
-instead, which carry only `sheet` and `address`; it refuses `kind` and the
+`workbook-forge calculate --bindings` reads the canonical model's bindings,
+which carry only `sheet` and `address`. It refuses `kind` and the
 other input fields with `unknown_field` until typed bindings land
 ([spec 06](docs/specs/proposed/06-typed-bindings-model-v2.md)).
 
-`python examples/agent_scenario.py NEW_DIRECTORY` records a deterministic replay
-and verifies the exported workbook by reimport. It is a reproducible SDK example,
-not an LLM agent. Live-agent evidence is tracked separately in the delivery record.
+The [agent protocol](docs/agent-protocol.md) defines request limits, error
+codes and field semantics. The [TypeScript client](docs/typescript-client.md)
+uses the same protocol with either runner.
 
 ## Formula-aware XML extraction
 
@@ -202,7 +236,7 @@ names, tables and their column formulas, validations, merged ranges and columns.
 A formula record retains original text and source location, then uses the existing
 formula parser to expose typed references, function categories and implementation
 status from the 521-function catalog. Catalogued functions can remain unsupported.
-Generate a new input with `workbook-forge scenario --xlsx scenario.xlsx`, then inspect it:
+Generate a new input with `workbook-forge scenario --xlsx scenario.xlsx`, then inspect it.
 
 ```python
 from workbook_forge.extraction import extract_xlsx, pattern_catalog
@@ -215,31 +249,28 @@ for record in report["records"]:
 
 ```sh
 workbook-forge extract scenario.xlsx --pattern formula --pattern validation --limit 20
-cargo run --manifest-path rust/Cargo.toml --example extract_xlsx -- scenario.xlsx --pattern formula --limit 20
+cargo run --locked --manifest-path rust/Cargo.toml --example extract_xlsx -- scenario.xlsx --pattern formula --limit 20
 ```
 
 Shared-formula followers can expose a derived expression using the master's
 relative and absolute references. This is inspection only: the existing grouped
 formula calculation/edit protections remain. Invalid groups return diagnostics
-and original text. Extraction is read-only, paginated, and bounded; extension XML
+and original text. Extraction is read-only, paginated, and bounded. Extension XML
 with cell-shaped tags cannot become worksheet data. See the [extraction contract](docs/extraction-patterns.md)
 and [report schema](catalog/extraction-report.schema.json).
 
 ## Programmable workbooks
 
-The toolkit supports three connected workflows: extract a supported model from
-Excel, build and execute a tool without Excel, and produce an editable workbook.
-Python runs its own implementation by default and does not call Rust. The Rust
-crate independently implements the same model and calculation contract. Shared
-cases compare their behavior. Application input names bind to cells and are
-distinct from Excel defined-name formulas.
+Use the toolkit for authoring and patching a workbook. Use the canonical
+model for interchange, inspection and calculation reports. A business binding
+maps an application name to a cell. An [Excel defined name](docs/defined-names.md)
+belongs to the workbook and can appear in its formulas.
 
-Install the pure Python package with `pip install .`; no Rust toolchain or native
-extension is required. The Python example below is the older toolkit form:
-`operating_scenario()` generates the workbook, and `export_xlsx` and
-`import_xlsx` apply a preservation-aware patch. The canonical path is
-`workbook-forge intake` and `workbook-forge calculate`, in the command
-examples that follow.
+### Generate a workbook and check the round trip
+
+The toolkit example starts with a new model. It exports a new file and
+reimports it with the original input and output bindings. Use an empty working
+directory for file-writing Python examples, or choose fresh output paths.
 
 ```python
 from workbook_forge.toolkit import operating_scenario
@@ -254,7 +285,19 @@ export_xlsx(model, "scenario.xlsx", report=result)  # requires a new path
 definition = model.to_dict()
 restored = import_xlsx("scenario.xlsx", inputs=definition["inputs"], outputs=definition["outputs"])
 assert restored.calculate()["outputs"] == result["outputs"]
+
+restored.set_inputs({"unit_price": 20})
+revised = restored.calculate()
+assert revised["outputs"]["profit"] == 1440
+export_xlsx(restored, "revised.xlsx", report=revised)
 ```
+
+### Inspect and rebuild from the command line
+
+Run these commands in a fresh directory with the Python environment active.
+The scenario has 33 cells and 12 formulas. The summary lists package features
+that canonical intake leaves out. Review them before choosing a canonical
+rebuild over a preservation-aware edit.
 
 ```sh
 workbook-forge scenario --inputs '{"unit_price":25}' --xlsx scenario.xlsx
@@ -262,28 +305,69 @@ workbook-forge inspect scenario.xlsx
 workbook-forge capabilities
 workbook-forge intake scenario.xlsx --summary
 workbook-forge intake scenario.xlsx --paired
-workbook-forge calculate fixtures/operating-scenario.workbook.json
-cargo run --manifest-path rust/Cargo.toml --example operating_scenario
-cargo run --manifest-path rust/Cargo.toml --example xlsx_scenario -- generate rust-scenario.xlsx
-cargo run --manifest-path rust/Cargo.toml --example xlsx_scenario -- edit rust-scenario.xlsx rust-updated.xlsx 25
+workbook-forge calculate scenario.xlsx --model calculated.json
 ```
 
-`workbook-forge intake` and `workbook-forge calculate` are the canonical path. The
-`scenario`, `inspect`, and `capabilities` commands, and the Rust examples in
-the block above, are the older toolkit form (generate and preservation-aware
-patch). `intake` prints the canonical model. `--summary`, `--markdown`, `--map`,
-and `--paired` are views of that same model. `calculate` prints the shared
-report for a canonical JSON file or an `.xlsx` file. `--model` and `--xlsx`
-write new files and do not replace the input. `workbook-forge --help` lists the
-commands with examples, `workbook-forge COMMAND --help` describes each option, and
-`workbook-forge --version` prints the installed version. A failure on stderr is one JSON
-object with `error` and, when the failure has a stable name, `code`; the message
-names the argument at fault (`source`, `--bindings file`, `--inputs`, `--xlsx file`)
-but never its path. Duplicate
-keys in a canonical document or in an agent request are refused. A document
-nested deeper than 128 containers is refused with `resource_limit`.
+The last command should report 12 calculated formulas and zero unresolved
+formulas. Empty named outputs are expected when the source carries no
+application bindings. To generate a new workbook on the same pass, add
+`--xlsx rebuilt.xlsx` to the last command.
 
-Python typed expressions expose separate copy anchors and use the Python parser:
+From the repository root, compare the supplied canonical fixture and the
+standalone Rust toolkit scenario.
+
+```sh
+workbook-forge calculate fixtures/operating-scenario.workbook.json --xlsx fixture-rebuilt.xlsx
+cargo run --locked --manifest-path rust/Cargo.toml --example operating_scenario
+```
+
+Without an option, `intake` prints the canonical model. `--summary`,
+`--markdown`, `--map` and `--paired` give views of that model. `calculate`
+accepts a canonical JSON file or a workbook. Its `--model` and `--xlsx`
+options require new paths.
+
+Run `workbook-forge COMMAND --help` for command options. On failure, inspect
+the JSON object on stderr for `error` and an optional [code](docs/refusal-codes.md).
+It identifies the argument without exposing a local path. The canonical
+reader and agent refuse duplicate keys. Canonical documents nested deeper
+than 128 containers fail with `resource_limit`.
+
+### Compare inputs with a fixed clock and seed
+
+Use `CalculationSession` for repeated calculation with a revision check.
+The default preview can capture a different clock and seed for each pass.
+For workbooks with [volatile functions](docs/volatile-functions.md), pass
+one context to keep the comparison reproducible.
+
+```python
+from workbook_forge.session import CalculationSession
+from workbook_forge.toolkit import operating_scenario
+from workbook_forge.volatile import CalcContext
+
+session = CalculationSession(operating_scenario().to_dict())
+context = CalcContext(now_ms=0, seed=7)
+inputs = {"unit_price": 25}
+preview = session.preview_inputs(inputs, session.revision, context=context)
+assert session.revision == preview["base_revision"] == 0
+assert preview["before"]["values"]["Forecast!F3"] == 1440
+assert preview["after"]["values"]["Forecast!F3"] == 3290
+
+revision = session.set_inputs(inputs, expected_revision=preview["base_revision"])
+report = session.calculate(context=context)
+assert report["revision"] == revision == 1
+assert not report["diagnostics"] and not report["stale"]
+assert report["values"]["Forecast!F3"] == 3290
+```
+
+A session uses [calculation report v2](schemas/calculation-report.v2.schema.json).
+The canonical `calculate` command produces [report v1](schemas/calculation-report.v1.schema.json).
+The version numbers describe report shapes. See [model versioning](docs/specs/model-versioning.md)
+for the separate workbook versions.
+
+### Copy a formula
+
+Python typed expressions let you choose which row and column references stay
+fixed when copying a formula.
 
 ```python
 from workbook_forge.expressions import CellReference, Expression
@@ -291,92 +375,82 @@ from workbook_forge.expressions import CellReference, Expression
 price = Expression.reference(CellReference(1, 2, "Assumptions", True, True))
 quantity = Expression.reference(CellReference(2, 2))
 formula = price * quantity
-print(formula.copy(rows=1).formula)
+assert formula.copy(rows=1).formula == "=('Assumptions'!$B$1*B3)"
 ```
 
 `WorkbookModel` accepts a versioned interchange document or a sequence of sheet
 names, explicit input/output bindings, and atomic cell edits. `to_dict()` returns
 a detached snapshot. Calculation reports identify their model revision,
 evaluated cells, diagnostics, and stale status. Incremental sessions operate in
-process; there is no durable database or distributed synchronization promise.
+process. Save a snapshot or export the workbook to retain your work.
+
+### Select the Rust engine from Python
 
 An optional PyO3 bridge permits explicit comparison with the Rust implementation.
 Install development requirements first, then build the bridge with
 `WORKBOOK_FORGE_BUILD_NATIVE=1 pip install --no-build-isolation -e .`.
 Select it with `operating_scenario(backend="rust")`,
 `WorkbookModel(..., backend="rust")`, or `workbook-forge scenario --backend rust`.
-Selecting an unavailable Rust bridge raises an explicit error; Python never
-silently substitutes Rust for its own implementation.
+If the bridge is missing, the explicit Rust selection raises an error.
 
-Rust's `workbook_forge::xlsx` module is the same older toolkit form: it generates
-a workbook and applies a preservation-aware patch. It provides its own
-import/export workflow and uses only low-level ZIP/XML libraries. The Rust
-examples run without Python. Fresh generation supports sparse authored models
-in either language. Rust's preservation-aware imported editing accepts
-existing-cell content edits and absent-cell value/formula insertion within
-the session grid bound. It refuses insertion into merged non-anchor cells or
-outside that bound (`out_of_bounds`), imported style/layout/validation changes,
-1904 formula calculation and edits, and grouped/table result edits. Python's
-imported export follows the same insertion rules against Excel's grid; its
-agent reports an address outside the grid as `invalid_reference`. An inserted
-cell grows the worksheet dimension and row spans and takes the row or column
-style; it does not extend a table, defined name, merged range, or validation
-range to cover it. Defined names are read-only and calculated
-([docs/defined-names.md](docs/defined-names.md)).
+### What survives an imported edit
 
-In this older toolkit form, imported packages retain an immutable baseline.
-Supported edits and results are patched into a private reconstruction,
-preserving untouched part payloads.
-Unsupported formulas outside the selected output closure remain preserved;
-dependencies on unsupported content fail explicitly. Export refuses array spill
-placement, stale results, and unsupported changes to imported structure/styles.
-Input bindings are explicit application metadata and must be supplied again
-when importing an XLSX. Nonpositive scenario contribution margin produces
-`#N/A` for break-even units. Imported 1904-date workbooks preserve formula text
-but cannot receive new formulas or calculated caches through this toolkit.
+The toolkit keeps an immutable baseline of an imported package and patches
+a private reconstruction. Untouched part payloads survive export. Supply
+business bindings again when reimporting the file.
 
-See [toolkit delivery](docs/toolkit-delivery.md), the
-[capability map](catalog/workbook-capabilities.json), and
-[Excel observations](docs/excel-observations.md) for supported boundaries and evidence.
+| Edit | Result |
+| --- | --- |
+| Write a value or formula | Accepted in supported cells, including missing cells inside the grid. |
+| Insert a missing cell | The worksheet dimension and row spans grow as needed. The cell inherits the row or column style. Tables, merged ranges, names and validation ranges keep their boundaries. |
+| Edit a grouped or table result, a preserved-only cell or a merged non-anchor | Refused before committing the edit. |
+| Change imported styling, layout or validation | Outside the supported patch operations. |
+| Calculate an output that depends on unsupported content | The calculation reports a diagnostic. Unrelated unsupported formulas remain preserved. |
+| Write new formulas or calculated caches into a 1904-date import | Refused. The original formulas remain in the package. |
+| Export stale results or project an array into worksheet cells | Refused. |
 
-The Microsoft function index currently contributes 521 named entries across its published categories. That inventory is a vocabulary and discovery aid, not a claim that every function has a complete behavioral specification or is supported by the evaluator. Availability labels are preserved when the source exposes them; desktop availability can vary by Excel build and rollout.
+The Rust session can impose a narrower grid bound and reports
+`out_of_bounds` beyond it. The Python agent reports `invalid_reference`
+outside Excel's grid. See [XLSX capabilities](docs/capabilities-xlsx.md),
+[defined names](docs/defined-names.md) and [corpus results](docs/corpus-report.md).
+
+## Source compiler profiles
+
+The [source compiler](docs/source-graph-v6.md) generates executable Python
+or Rust for a smaller set of formulas than the evaluators support. Check
+the [coverage map](catalog/compiler-coverage.v1.json) before choosing this path.
+
+| Profile | Added behavior |
+| --- | --- |
+| [2](docs/source-graph-v2.md) | Executable formula graphs |
+| [3](docs/source-graph-v3.md) | Multiple sheets, quoted references, scalar errors, lazy `IF` and `IFERROR` |
+| [4](docs/source-graph-v4.md) | Six comparison operators and [validation checks](docs/source-compiler-review-stage4.md) |
+| [5](docs/source-graph-v5.md) | Origin-aware `AVERAGE` and the packaged CLI, with a [review brief](docs/compiler-review-brief.md) |
+| [6](docs/source-graph-v6.md) | `XLOOKUP` with six argument positions, exact one-dimensional lookup, lazy scalar fallback and forward or reverse linear search |
+
+The packaged `workbook-forge-compile` defaults to profile 6. It excludes
+approximate, wildcard and binary lookup modes and multi-cell spill results.
+Profile versions are independent of workbook model versions.
 
 ## Project map
 
-- `catalog/function_inventory.json` — dated snapshot of function names, source categories, and linked provenance.
-- `catalog/formulas.json` — implementation statuses, source links, and detailed semantic specs for the current evaluator slices.
-- `catalog/open_source_patterns.json` — permissively licensed (no copyleft) architecture references, license evidence, adaptation decisions, and provenance; no source code is copied.
-- `catalog/open-source-patterns.schema.json` — schema for the permitted-source pattern catalog.
-- `catalog/formula-support.schema.json` — JSON Schema for the support catalog and semantic glossary.
-- `fixtures/formula-cases.jsonl` — language-neutral expected outcomes loaded by both evaluators.
-- `python/workbook_forge/` — independent standard-library formula and workbook engines, typed expressions, catalog API, and `.xlsx` adapter.
-- `rust/` — standalone Rust formula evaluator, typed model, calculation sessions, independent `.xlsx` adapter, and examples.
-- `native/` — optional PyO3 bridge to the Rust engine; pure Python does not require it.
-- `catalog/primitive-catalog.json` and `docs/primitives.md` — native operation identities, language entry points, composition and explicit behavior profiles.
-- `catalog/workbook-capabilities.json` — primitive support across read, construct, calculate, transform, and export.
-- `catalog/agent-operations.json` — versioned operation descriptions and request/response schemas; a checked identical copy is embedded in the Rust crate.
-- `catalog/extraction-patterns.json` and `catalog/extraction-report.schema.json` — structural patterns, formula mappings, and the extraction report contract.
-- `docs/agent-protocol.md` — agent operation semantics, provenance, pagination, errors, and transport limits.
-- `docs/extraction-patterns.md` — extraction semantics, provenance, shared-formula inspection, and resource limits.
-- `docs/toolkit-delivery.md` — architecture, delivery evidence, dependency audit, and remaining acceptance gates.
-- `docs/excel-observations.md` — independent Excel observation harness and its recorded evidence.
-- `tools/gate.sh` — the one command that decides whether a commit is acceptable; `tools/` also holds installed-package checks, Excel observations, the review protocol tools, and catalog synchronization.
-- `docs/behavior-profiles.md` — behavior notes and Workbook Forge profiles by function family, plus workbook adapter limits.
-- `docs/run-history.md` — dated project activity and what each autoresearch run added, preserving the facts at each checkpoint.
-- `.autoresearch/` — loop configuration (`config.json`) and the accepted-run ledger (`state.json`).
-- `docs/specs/` — the specs in force: the compiler pipeline, the red-flag specs, model versioning rules and the model changelog; `schemas/` holds the canonical workbook schema.
-- `docs/specs/proposed/` — proposed specs 01–15, not yet accepted contracts; its README gives the working order and the decisions waiting on James. Where a proposal conflicts with `CONTEXT.md`, `README.md` or a spec in force, those win.
-- `docs/history/` — superseded briefs, notes and Jev advisory receipts, kept for the record.
-- `receipts/` — preflight packages for the Excel round-trip harness.
+Start with the [vision](docs/vision.md), [product specifications](docs/product-specifications.md)
+and [compiler pipeline](docs/specs/compiler-pipeline.md) for design decisions.
 
-Catalogs under `catalog/` are the maintained sources. Rust embeds the agent-operation,
-extraction and primitive catalogs, along with the primitive expression schema,
-so the crate works independently of this checkout. Contract tests check the
-embedded copies for drift. After changing formula mappings, run
+| Location | Contents |
+| --- | --- |
+| [Python](python/workbook_forge/), [Rust](rust/) and [native bridge](native/) | Independent engines, workbook models, OOXML adapters and optional PyO3 integration |
+| [Catalogs](catalog/) | Function inventory, primitive definitions, agent operations, extraction patterns, licenses and schemas |
+| [Shared cases](fixtures/formula-cases.jsonl) | Expected outcomes for both evaluators |
+| [Specifications](docs/specs/) and [schemas](schemas/) | Current contracts and machine-readable formats |
+| [Proposals](docs/specs/proposed/README.md) | Proposed changes, dependencies and open decisions. Current contracts take precedence. |
+| [Delivery record](docs/toolkit-delivery.md), [run history](docs/run-history.md) and [receipts](receipts/) | Checkpoints, implementation evidence and Excel preflight packages |
+
+Rust embeds copies of the agent, extraction and primitive catalogs and the
+primitive expression schema. After changing formula mappings, run
 `python tools/sync_extraction_catalog.py --write` and
-`python tools/sync_primitive_catalog.py --write` to refresh their projections
-and Rust copies. Build outputs, local verification receipts, and
-archives are ignored; they are not part of the distributed source.
+`python tools/sync_primitive_catalog.py --write` to refresh the projections.
+Contract tests check the embedded copies for drift.
 
 ## Status
 
@@ -390,28 +464,76 @@ archives are ignored; they are not part of the distributed source.
 | XML extraction patterns | 10 |
 | Detailed semantic specs | 222 |
 | Formula and compatibility source records | 251 |
-| Direct Excel Desktop observations | two runs, no committed receipt: the SDK export round trip of 12 of 12 cell checks (Excel 16.113.2, 2026-09-28) and the canonical scalar operating scenario (Excel 16.113.4, 2026-10-14). The scalar receipt is uncommitted because the saved package held a machine-local path; committing it with a value-level regression link is the next step |
+| Committed Excel Desktop observations for the scenario | 0 |
 
-The Python and Rust evaluators currently cover 222 functions, including scalar arithmetic, references, text and logical functions, the periodic financial functions FV, PV, PMT, NPER, IPMT, PPMT, CUMIPMT, CUMPRINC, EFFECT, NOMINAL, RRI, PDURATION, FVSCHEDULE, DOLLARDE, DOLLARFR, ISPMT, SLN, SYD, DB, DDB, VDB, AMORLINC, and AMORDEGRC (deprecated legacy), dates, lookups, `TEXTBEFORE`/`TEXTAFTER`, error predicates (`ISNA`, `ISERR`, `ISERROR`), `NA`, `COUNTBLANK`, six conditional aggregations (`COUNTIF(S)`, `SUMIF(S)`, `AVERAGEIF(S)`), conditional extrema (`MINIFS`, `MAXIFS`), date/time functions (`HOUR`, `MINUTE`, `SECOND`, `TIME`, `WEEKDAY`, `WEEKNUM`, `ISOWEEKNUM`, `DAYS360`, `YEARFRAC`, `WORKDAY`, `NETWORKDAYS`, `WORKDAY.INTL`, `NETWORKDAYS.INTL`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`), `DATEDIF` and the text readers `DATEVALUE` and `TIMEVALUE` (unambiguous forms only, see [docs/date-text-functions.md](docs/date-text-functions.md)), the volatile `NOW`, `TODAY`, `RAND`, `RANDBETWEEN` and `RANDARRAY` (one pinned clock and seed per recalculation, see [docs/volatile-functions.md](docs/volatile-functions.md)), and scalar rounding/remainder functions (`EVEN`, `ODD`, `INT`, `TRUNC`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `MOD`, and `QUOTIENT`), plus parity predicates (`ISEVEN` and `ISODD`), plus factorial and combinatorics (`FACT`, `FACTDOUBLE`, `COMBIN`, `COMBINA`, `PERMUT`, and `PERMUTATIONA`), plus integer math (`GCD` and `LCM`), and bounded array generation with `SEQUENCE`, row/column ordering with `SORT`, and stable distinct-row/column selection with `UNIQUE`. Function batch 1 (2026-11-12) added scalar math and logical constants (`SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `PI`, `SIGN`, `CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`, `TRUE`, `FALSE`, `XOR`), range statistics (`PRODUCT`, `SUMSQ`, `SUMPRODUCT`, `MEDIAN`, `LARGE`, `SMALL`, `RANK.EQ`, `RANK`, `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P`, `AVERAGEA`, `MODE.SNGL`), text, selection and dimensions (`CONCATENATE`, `EXACT`, `PROPER`, `REPT`, `REPLACE`, `VALUE`, `CHAR`, `CODE`, `CHOOSE`, `HLOOKUP`, `ROWS`, `COLUMNS`), and cash-flow finance (`NPV`, `IRR`, `XNPV`, `XIRR`, `RATE`, `MIRR`). `IRR`, `XIRR` and `RATE` use Newton's method as a Workbook Forge profile, because Microsoft documents their accuracy and number of tries but not their technique; see [docs/behavior-profiles.md](docs/behavior-profiles.md#cash-flow-finance). Circular trigonometry adds `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `DEGREES` and `RADIANS`. Hyperbolic trigonometry adds `SINH`, `COSH`, `TANH`, `ASINH`, `ACOSH` and `ATANH`; expected values are Microsoft's printed examples and independent hyperbolic identities, with `ACOSH` below 1 and `ATANH` outside (-1, 1) returning `#NUM!` as Workbook Forge profiles. Reciprocal trigonometry adds `COT`, `CSC`, `SEC`, `ACOT`, `COTH`, `CSCH`, `SECH` and `ACOTH`; expected values are Microsoft's printed examples and independent reciprocal identities, with `|number| >= 2^27` returning `#NUM!` as documented, `COT(0)` returning `#DIV/0!` as documented, and `ACOTH` outside `|number| > 1` returning `#NUM!`. Simple financial leftovers add `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR` and `ISPMT`; expected values are Microsoft's printed examples and independent closed-form arithmetic, with `npery`/`fraction` truncation and even-principal `ISPMT` profiles recorded where Microsoft is silent or conflicting. Type and information predicates add `TYPE`, `N`, `T`, `ERROR.TYPE` and `ISNONTEXT`; expected values are Microsoft's printed examples and table codes, with blank `TYPE`=1 and `T` over an error documented as Workbook Forge profiles. Bitwise operators and base conversion add `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `BASE` and `DECIMAL`; expected values are Microsoft's printed examples and independent binary arithmetic, with a left-shift result above `(2^48)-1` returning `#NUM!` as a Workbook Forge profile. Grid identity adds `ROW`, `COLUMN` and `ADDRESS`; expected values are Microsoft's printed examples and independent worksheet-bound arithmetic, with scalar first-row/leftmost-column results for multi-cell ranges and toward-zero truncation of fractional ADDRESS arguments as Workbook Forge profiles. Lookup and reference add `AREAS` and `OFFSET`; expected values are Microsoft's printed examples and independent arithmetic over the shifted cells. Union references are not parsed, so Microsoft's multi-area `AREAS` example cannot be entered; `OFFSET` requires a cell or range written in the formula. Text cleanup adds `CLEAN`, `UNICHAR` and `UNICODE`; expected values are Microsoft's printed examples, Microsoft's 0-through-31 and surrogate remarks, and independent Unicode code points. `CLEAN` keeps character 127; `UNICHAR` returns `#N/A` for UTF-16 surrogates; empty `UNICODE` is `#VALUE!` as a Workbook Forge profile.
+### How to interpret coverage
 
-Formulas may use the workbook's Excel defined names. Every engine (Python and Rust toolkit, Python and Rust canonical model) reads `definedName` from `xl/workbook.xml`, resolves workbook and sheet scopes case-insensitively, and calculates names that refer to absolute sheet-qualified cells or ranges, constants, formulas or other names, with dependencies through the name. Cycles, hidden and built-in `_xlnm.` names, external links, relative references and dynamic `INDIRECT` names are typed refusals; a name that uses `OFFSET` is calculated; `#REF!` targets give `#REF!` and unknown names `#NAME?`. Names are read-only: no edit or protocol operation changes them. The toolkit export writes `xl/workbook.xml` back byte-for-byte; the canonical writer writes each name back and renumbers `localSheetId` to the fresh sheet order. See [docs/defined-names.md](docs/defined-names.md).
+The [function catalog](catalog/formulas.json) records the implemented
+functions and their sources. The [behavior profiles](docs/behavior-profiles.md)
+explain choices that can change the result. Some common cases deserve a
+closer look.
 
-Catalog status means:
+| If the workbook uses | Check |
+| --- | --- |
+| Dates and business calendars | [Date text](docs/date-text-functions.md) accepts unambiguous forms. Review the workbook's date system before editing. |
+| `NOW`, `TODAY`, `RAND`, `RANDBETWEEN`, `RANDARRAY` | [Calculation context](docs/volatile-functions.md) controls time and randomness for one pass. |
+| `IRR`, `XIRR`, `RATE` | Both engines use Newton's method under the [cash-flow profile](docs/behavior-profiles.md#cash-flow-finance). |
+| `SEQUENCE`, `FILTER`, `SORT`, `UNIQUE` | [Formula results](#python-quick-start) retain their shape in memory. Worksheet spills and [Excel in-cell arrays](docs/in-cell-arrays.md) have separate limits. |
+| `OFFSET` and `AREAS` | `OFFSET` needs a written cell or range. The parser rejects union references. |
+| Conditional aggregation, text or numeric conversions | Check [criteria rules](docs/behavior-profiles.md#criteria-and-conditional-aggregation) and [text limits](docs/behavior-profiles.md#text-limits-and-number-to-text-conversion) against your inputs. |
 
-- `catalogued`: included in the source-derived inventory.
-- `parsed`: syntax is recognized, but evaluation is incomplete.
-- `evaluated`: implemented in the language engine, but lacks a shared golden fixture.
-- `conformance-tested`: both engines pass at least one shared golden fixture for the feature/function.
+### Excel evidence
 
-`conformance-tested` means fixture parity only; it is not a claim of full Excel compatibility. `semantic_specs` records arguments, return shape, behavior, known implementation limits, and source IDs where that detail has been researched.
+The [committed scenario receipt](receipts/canonical-operating-scenario/receipt.md)
+records package preparation. Its Excel Desktop step is pending. Two historical
+checks are described in the [delivery record](docs/toolkit-delivery.md) and
+[Excel observation notes](docs/excel-observations.md). The September 28,
+2026 SDK run reported 12 of 12 cell checks in Excel 16.113.2. The October 14
+scalar scenario used Excel 16.113.4. Neither run has a committed receipt.
+The October file contained a machine-local path.
+
+The [export acceptance criteria](docs/specs/red-flags.md) also cover spill
+placement, volatile functions, iteration and Excel-specific behavior. The
+combined headless workflow is pending that verification. For details, see
+the [evidence grades](docs/evidence-grades.md) and the receipt tools
+[`canonical_excel_receipt.py`](tools/canonical_excel_receipt.py) and
+[`excel_oracle.py`](tools/excel_oracle.py).
+
+### Defined names and support labels
+
+Both engines resolve [Excel defined names](docs/defined-names.md) at workbook
+or sheet scope, including dependencies through other names. The names are
+read-only. Use the linked guide for supported references, typed refusals,
+and how the two export paths handle `xl/workbook.xml`.
+
+| Catalog label | Meaning |
+| --- | --- |
+| `catalogued` | The inventory includes the function. |
+| `parsed` | The parser recognizes the syntax. Evaluation is incomplete. |
+| `evaluated` | The language engine implements the operation. A shared fixture is still missing. |
+| `conformance-tested` | Both engines pass at least one shared fixture for the feature or function. |
+
+The `semantic_specs` entries record arguments, return shape, behavior, known
+limits and source IDs. A fixture establishes agreement on that case. A
+current Excel observation requires a separate receipt.
 
 ## Evaluator resource limits
 
-Both evaluators cap formulas at 8,192 UTF-16 code units and function nesting at 64 levels, matching documented Excel limits. Workbook Forge also caps parenthesis nesting at 96 levels and wildcard matching at 5,000,000 matching-state steps per formula evaluation. The latter two are local safety profiles. Long unary, postfix, and left-associated arithmetic chains are processed iteratively. Wildcard literal comparisons use per-character Unicode lowercase expansion; locale-specific Excel collation remains unmodeled. These limits and profiles protect evaluator resources and keep the engines aligned; shared fixtures establish parity, not Excel compatibility.
+| Limit | Maximum |
+| --- | ---: |
+| Formula length in UTF-16 code units | 8,192 |
+| Nested function calls | 64 |
+| Nested parentheses | 96 |
+| Wildcard matching steps per evaluation | 5,000,000 |
+
+Both engines process long unary, postfix and left-associated arithmetic
+chains iteratively. Wildcard literals use per-character Unicode lowercase
+expansion. Locale-specific Excel collation remains unmodeled.
 
 ## Python quick start
 
-From the repository root, install the package with `python -m pip install .`, then:
+After [installing the package](#python-and-the-agent-sdk), call `evaluate`
+with an Excel formula and a mapping of cell addresses to values.
 
 ```python
 from workbook_forge import evaluate
@@ -420,7 +542,7 @@ result = evaluate("=IF(A1>2, SUM(A1:A3), 0)", {"A1": 3, "A2": 4, "A3": 5})
 print(result)  # 12
 ```
 
-For formulas that return rectangular arrays, use the shape-preserving API:
+For formulas that return rectangular arrays, use the shape-preserving API.
 
 ```python
 from workbook_forge import ArrayValue, evaluate_result
@@ -430,7 +552,7 @@ assert isinstance(result, ArrayValue)
 print(result.shape, result.rows)  # (2, 3), ((10.0, 20.0, 30.0), (40.0, 50.0, 60.0))
 ```
 
-FILTER works with a vertical row mask or horizontal column mask. Binary comparisons and arithmetic build elementwise masks, with scalar operands broadcast across the array shape:
+FILTER works with a vertical row mask or horizontal column mask. Binary comparisons and arithmetic build elementwise masks, with scalar operands broadcast across the array shape.
 
 ```python
 result = evaluate_result(
@@ -444,9 +566,9 @@ result = evaluate_result(
 print(result.rows)  # (("east", "apples"),)
 ```
 
-`evaluate_result` also materializes a top-level cell range as an `ArrayValue`. The scalar `evaluate` API returns `#VALUE!` for top-level arrays or ranges. FILTER, SORT, and UNIQUE return bounded, shape-preserving formula results; worksheet spill placement remains outside the evaluator.
+`evaluate_result` also materializes a top-level cell range as an `ArrayValue`. The scalar `evaluate` API returns `#VALUE!` for top-level arrays or ranges. FILTER, SORT, and UNIQUE return bounded, shape-preserving formula results. Worksheet spill placement remains outside the evaluator.
 
-To inspect the function glossary:
+Look up a function’s category and implementation status in the catalog.
 
 ```python
 from workbook_forge.catalog import function_status, implementation_patterns, lookup_function
@@ -458,7 +580,7 @@ patterns = implementation_patterns()
 print(patterns["patterns"][0]["id"])
 ```
 
-The `.xlsx` adapter uses only Python's standard library:
+The `.xlsx` adapter uses only Python's standard library.
 
 ```python
 from workbook_forge.toolkit import operating_scenario
@@ -487,23 +609,70 @@ Package limits, dependency-closure bounds, and the adapter's supported scope are
 
 ## Verification
 
-One command decides whether a commit is acceptable:
+The full local check uses the checkout's `.venv`, Rust with `rustfmt` and
+`clippy`, the `wasm32-unknown-unknown` target, and Node.js with npm and
+`--experimental-strip-types` support. The `wasm-bindgen` CLI must match
+the version pinned in [rust/Cargo.lock](rust/Cargo.lock). From the repository
+root with the Python environment activated, install the development packages
+and check the tool versions.
+
+```sh
+python -m pip install -r requirements-dev.lock
+rustup target list --installed
+wasm-bindgen --version
+node --version
+```
+
+Run the full gate before submitting a change.
 
 ```sh
 bash tools/gate.sh
 ```
 
-It rebuilds the native bridge from the checkout's `.venv`, runs both test suites,
-ruff, clippy and rustfmt, builds the headless browser engine for wasm32 and runs
-its Node tests (the `web/forge-engine` wasm32 build and its `npm test`), fails
-on a skipped test, and files its log under
-`.verification/gates/` by commit. The pieces it runs, for working on one side:
+The gate rebuilds the native bridge, checks Python and Rust, builds the WASM
+engine, runs the browser engine and Formula Lab Node suites, and compares
+function notes with the catalog. It rejects unapproved Python test skips
+and records logs by commit under `.verification/gates/`. Browser interaction
+tests and Excel Desktop observations are separate.
+
+For a focused check during development, choose the relevant command.
 
 ```sh
-python -m pytest -q
+python -m pytest -q python/tests/test_readme_examples.py python/tests/test_context_counts.py
 python -m ruff check python tools examples setup.py
-(cd rust && cargo fmt --check && CARGO_TARGET_DIR="$PWD/target" cargo check --locked && CARGO_TARGET_DIR="$PWD/target" cargo test --locked && CARGO_TARGET_DIR="$PWD/target" cargo clippy --all-targets --locked -- -D warnings)
+(cd rust && cargo fmt --check && CARGO_TARGET_DIR="$PWD/target" cargo check --locked)
+(cd rust && CARGO_TARGET_DIR="$PWD/target" cargo test --locked)
+(cd rust && CARGO_TARGET_DIR="$PWD/target" cargo clippy --all-targets --locked -- -D warnings)
 ```
+
+### Performance checks
+
+Follow the [performance guide](docs/performance.md) for benchmark scope and
+interpretation. To measure agent reads, build the Rust JSON-lines example
+and run the [page benchmark](tools/agent_page_benchmark.py) from the repository
+root. It checks both adapters on a 10,000-cell model before and after an edit.
+
+```sh
+(cd rust && CARGO_TARGET_DIR="$PWD/target" cargo build --locked --release --example agent_workbook)
+python tools/agent_page_benchmark.py
+```
+
+The Rust [dependency graph](docs/specs/persistent-graph-spike.md#integration-on-2026-12-13)
+keeps edges across edits. Compare a one-row edit with a change that affects
+thousands of formulas. Run both release examples on the same machine.
+
+```sh
+cargo run --locked --release --manifest-path rust/Cargo.toml --example incremental_benchmark
+cargo run --locked --release --manifest-path rust/Cargo.toml --example command_latency
+```
+
+The first measures session edits and calculation. The second measures the
+Rust command path after a warm-up and compares final values with a fresh
+calculation. Browser rendering and opening the file occur outside that timed
+path. The [source compiler benchmarks](docs/compiler-benchmarks.md) measure
+a different workflow.
+
+### Dependencies and packaging
 
 The Rust core uses Serde for the typed interchange model and quick-xml/zip for
 low-level file decoding. The optional Python extension uses PyO3. The default
@@ -511,11 +680,11 @@ Python runtime uses only the standard library. Exact dependency versions,
 permissive licenses, and source checksums are
 recorded in `catalog/dependency-licenses.json` and checked against both lockfiles.
 Before bumping a crate, run `python tools/review_crate_licenses.py` (add `--all`
-to list every locked package). It is read-only: it reports version or checksum
+to list every locked package). It reports version or checksum
 drift, missing reviews, and non-permissive SPDX expressions without editing the
 catalog.
 `tools/verify_toolkit.sh` is the part of the gate that compares both engines. To run it alone, install the
-verified development lock and explicitly build the optional bridge first:
+verified development lock and explicitly build the optional bridge first.
 
 ```sh
 python -m pip install -r requirements-dev.lock
@@ -523,14 +692,10 @@ WORKBOOK_FORGE_BUILD_NATIVE=1 python -m pip install --no-build-isolation -e .
 WORKBOOK_PYTHON=python bash tools/verify_toolkit.sh
 ```
 
-The Python tests need the `test` extra in `pyproject.toml`, including build tools
-for the dependency-license checks. Pure Python tests also run without the bridge;
-only cross-engine comparisons are skipped then. `rust/Cargo.toml` declares Rust 1.88 as the
-minimum supported version; the suite passes on 1.88.0 and 1.98.1. Build the optional
-native extension when running comparisons between language engines.
-Installed-wheel smoke checks use a fresh environment containing the built wheel,
-with no editable installation. With that environment activated, copy the checker
-out of the source checkout and run it there:
+Pure Python examples work without the bridge. Install the bridge before
+running cross-engine comparisons. For a wheel smoke check, activate a fresh
+environment containing the installed wheel, then copy the checker outside
+the source checkout and run it there.
 
 ```sh
 WORKBOOK_SMOKE_DIR="$(mktemp -d)"
@@ -546,14 +711,25 @@ come from the installed package and exercises its bundled catalogs.
 Dependency updates target current stable releases. Refresh the development lock
 with `uv pip compile pyproject.toml --extra test --upgrade --generate-hashes -o requirements-dev.lock`,
 refresh both Cargo lockfiles, review changed licenses, and rerun the complete gate.
-The lockfiles identify tested versions; minimum Python/Rust language versions
-describe compatibility and do not mean old dependency packages are selected.
+The lockfiles identify tested dependencies. The Python and Rust manifests
+state the minimum supported language versions.
 
 ## License and source policy
 
-Original project code is MIT. Workbook Forge must stay usable in enterprise settings, so third-party components, whether used at runtime or only in development and including transitive dependencies, must carry a permissive open-source license with no copyleft terms. The accepted SPDX licenses are MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, PSF-2.0, Unicode-3.0, Unicode-DFS-2016, BSL-1.0, CC0-1.0, and Unlicense. A dual-licensed package qualifies when one of its options is on that list. Copyleft licenses (GPL, LGPL, AGPL, MPL, EPL, EUPL, CDDL) and source-available licenses (SSPL, BUSL) are excluded. `python/tests/test_project_policy.py` checks the installed Python dependency tree against this list, and it fails if a Rust crate is added without a license review. The original Python formula evaluator remains standard-library-only; the native workbook engine and bridge use the reviewed dependencies recorded with the catalog. Microsoft documentation is linked as provenance; the catalog records names and categories rather than copying function descriptions. Open-source implementation patterns are separately catalogued with license evidence and an explicit adopt/defer decision; no third-party implementation code is copied. The Python wheel installs catalog JSON into `share/workbook_forge/catalog` and the API reads the source-tree copy during development. Jev is an advisory development-time critic and is not part of either package runtime.
+[MIT](LICENSE) covers the original project code. All runtime, development
+and transitive dependencies require a permissive license. A dual-licensed
+package qualifies when at least one option appears on the accepted list.
 
-Source compiler [profile 3](docs/source-graph-v3.md) adds multiple sheets, quoted references, nine scalar errors and independent lazy IF/IFERROR code generation.
-Source compiler [profile 4](docs/source-graph-v4.md) adds six typed comparison operators; [stage-four review](docs/source-compiler-review-stage4.md) records adversarial validation and fidelity fixes.
-Source compiler [profile 5](docs/source-graph-v5.md) adds origin-aware AVERAGE, a packaged `workbook-forge-compile` CLI and verified writer publication. Its [cumulative review brief](docs/compiler-review-brief.md) records interfaces and unresolved evidence, including conflicting AVERAGE documentation.
-Source compiler [profile 6](docs/source-graph-v6.md) adds bounded XLOOKUP source generation with all six positional arguments, lazy scalar fallback, exact one-dimensional lookup arrays, and forward/reverse linear search. Approximate/wildcard/binary modes and multi-cell spill results remain unsupported; generated agreement is not Excel compatibility evidence.
+- Accepted SPDX licenses are MIT, MIT-0, Apache-2.0, BSD-2-Clause,
+  BSD-3-Clause, 0BSD, ISC, Zlib, PSF-2.0, Unicode-3.0, Unicode-DFS-2016,
+  BSL-1.0, CC0-1.0 and Unlicense.
+- Excluded licenses include GPL, LGPL, AGPL, MPL, EPL, EUPL, CDDL, SSPL and BUSL.
+- [Project policy tests](python/tests/test_project_policy.py) check installed
+  Python dependencies, Rust crate reviews and npm lockfiles.
+
+The catalogs link to Microsoft sources for provenance. They record names
+and categories without copying function descriptions. The [open-source
+patterns](catalog/open_source_patterns.json) record license evidence and
+adoption decisions. The Python wheel installs catalogs in
+`share/workbook_forge/catalog`. Development uses the source-tree copy.
+Jev is an advisory development reviewer and has no runtime role.

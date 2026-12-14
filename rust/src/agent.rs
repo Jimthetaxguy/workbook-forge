@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value, json};
 
@@ -38,10 +38,10 @@ impl OwnedWorkbook {
         }
     }
     /// The model and its revision, read under one lock: the model holds none.
-    fn snapshot_with_revision(&self) -> (WorkbookModel, u64) {
+    fn shared_snapshot(&self) -> (Arc<WorkbookModel>, u64) {
         match self {
-            Self::Authored(session) => session.snapshot_with_revision(),
-            Self::Imported(imported) => imported.snapshot_with_revision(),
+            Self::Authored(session) => session.shared_snapshot(),
+            Self::Imported(imported) => imported.shared_snapshot(),
         }
     }
     fn revision(&self) -> u64 {
@@ -68,10 +68,24 @@ impl OwnedWorkbook {
     }
 }
 
+struct AgentState {
+    workbook: OwnedWorkbook,
+    index: Option<ReadIndex>,
+}
+
+impl AgentState {
+    fn new(workbook: OwnedWorkbook) -> Self {
+        Self {
+            workbook,
+            index: None,
+        }
+    }
+}
+
 /// Owns a transient session. Calls are serialized, including preview and export,
 /// so every response and file refers to a coherent revision of this adapter.
 pub struct AgentWorkbook {
-    workbook: Mutex<OwnedWorkbook>,
+    state: Mutex<AgentState>,
     output_dir: PathBuf,
 }
 impl AgentWorkbook {
@@ -88,26 +102,27 @@ impl AgentWorkbook {
     ) -> Result<Self> {
         let session = Session::with_names_at(model, None, revision)?;
         Ok(Self {
-            workbook: Mutex::new(OwnedWorkbook::Authored(session)),
+            state: Mutex::new(AgentState::new(OwnedWorkbook::Authored(session))),
             output_dir: export_directory(output_dir.as_ref())?,
         })
     }
     pub fn from_imported(imported: ImportedWorkbook, output_dir: impl AsRef<Path>) -> Result<Self> {
         Ok(Self {
-            workbook: Mutex::new(OwnedWorkbook::Imported(Box::new(imported))),
+            state: Mutex::new(AgentState::new(OwnedWorkbook::Imported(Box::new(imported)))),
             output_dir: export_directory(output_dir.as_ref())?,
         })
     }
     /// Handle one JSON envelope. Malformed requests and operation failures are
     /// responses, rather than panics, and leave the adapter available for reuse.
     pub fn handle(&self, request: Value) -> Value {
-        let workbook = match self.workbook.lock() {
+        let mut state = match self.state.lock() {
             Ok(workbook) => workbook,
             Err(_) => {
                 return failure(None, None, 0, "session_failure", "agent lock poisoned");
             }
         };
-        let (model, revision) = workbook.snapshot_with_revision();
+        let AgentState { workbook, index } = &mut *state;
+        let (model, revision) = workbook.shared_snapshot();
         if serde_json::to_vec(&request).map_or(true, |bytes| bytes.len() > MAX_REQUEST_BYTES) {
             return failure(
                 None,
@@ -131,7 +146,17 @@ impl AgentWorkbook {
                 return failure(id, operation, revision, &error.code, &error.message);
             }
         };
-        let outcome = self.execute(&workbook, (&model, revision), operation, arguments, id);
+        let outcome = self.execute(
+            workbook,
+            (&model, revision),
+            operation,
+            arguments,
+            id,
+            index,
+        );
+        if workbook.revision() != revision {
+            *index = None;
+        }
         match outcome {
             Ok(result) => bounded_response(success(id, operation, workbook.revision(), result)),
             Err(error) => failure(
@@ -145,7 +170,11 @@ impl AgentWorkbook {
     }
     /// Return a transport error with the current revision and no request identity.
     pub fn transport_error(&self, code: &str, message: &str) -> Value {
-        let revision = self.workbook.lock().map(|w| w.revision()).unwrap_or(0);
+        let revision = self
+            .state
+            .lock()
+            .map(|w| w.workbook.revision())
+            .unwrap_or(0);
         failure(None, None, revision, code, message)
     }
     fn execute(
@@ -155,6 +184,7 @@ impl AgentWorkbook {
         operation: &str,
         arguments: &Arguments,
         id: Option<&str>,
+        index: &mut Option<ReadIndex>,
     ) -> Result<Value> {
         // The model and the revision it was read at, as one pair.
         let (model, revision) = snapshot;
@@ -172,12 +202,9 @@ impl AgentWorkbook {
                     "source":{"kind":if matches!(workbook,OwnedWorkbook::Imported(_)){"xlsx"}else{"authored"}}
                 }))
             }
-            "read" | "explain" => read_page(
-                snapshot,
-                workbook.names(),
-                arguments,
-                operation == "explain",
-            ),
+            "read" | "explain" => {
+                read_page(snapshot, workbook, arguments, operation == "explain", index)
+            }
             "calculate" => {
                 only(arguments, &["outputs", "workers"])?;
                 let workers = integer(arguments, "workers", Some(1), "invalid_request")?;
@@ -540,11 +567,148 @@ fn calculate_with_names(
 ) -> Result<CalculationReport> {
     Ok(Session::with_names_at(model, names, revision)?.calculate(workers))
 }
+
+// A page token is valid for one revision. Retain one inspection and one
+// ordered selection, never calculated values (even at an unchanged revision).
+struct ReadIndex {
+    revision: u64,
+    inspection: Value,
+    selection: Option<Selection>,
+}
+struct Selection {
+    selector: Arguments,
+    ordered: Vec<Position>,
+    diagnostics: Vec<usize>,
+}
+type Position = (usize, u32, u32, String);
+
+fn order_selection(
+    model: &WorkbookModel,
+    inspection: &Value,
+    arguments: &Arguments,
+) -> Result<Vec<Position>> {
+    let dependencies = inspection.get("dependencies").and_then(Value::as_object);
+    let mut ordered = Vec::new();
+    if arguments.contains_key("output") {
+        let mut selected = BTreeSet::new();
+        let output = text(arguments, "output", "invalid_input")?;
+        let output_binding = model
+            .outputs
+            .get(output)
+            .ok_or_else(|| error("invalid_input", "unknown output binding"))?;
+        let mut pending = vec![label(
+            model,
+            &output_binding.sheet,
+            &output_binding.address,
+        )?];
+        while let Some(current) = pending.pop() {
+            if selected.insert(current.clone())
+                && let Some(direct) = dependencies
+                    .and_then(|d| d.get(&current))
+                    .and_then(Value::as_array)
+            {
+                pending.extend(direct.iter().filter_map(Value::as_str).map(str::to_owned));
+            }
+        }
+        let sheet_indices: BTreeMap<_, _> = model
+            .sheets
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.name.as_str(), i))
+            .collect();
+        ordered = selected
+            .into_iter()
+            .map(|key| {
+                let (sheet, address) = key.rsplit_once('!').expect("engine cell label");
+                let index = sheet_indices[sheet];
+                let cell = CellReference::parse(None, address).expect("engine reference");
+                (index, cell.row, cell.column, key)
+            })
+            .collect::<Vec<_>>();
+    } else {
+        let sheet_name = text(arguments, "sheet", "invalid_reference")?;
+        let (index, sheet) = model
+            .sheets
+            .iter()
+            .enumerate()
+            .find(|(_, s)| s.name.eq_ignore_ascii_case(sheet_name))
+            .ok_or_else(|| error("invalid_reference", "unknown worksheet"))?;
+        let range = if arguments.contains_key("range") {
+            let range = text(arguments, "range", "invalid_reference")?;
+            let (start, end) = range.split_once(':').unwrap_or((range, range));
+            let start = CellReference::parse(None, start)?;
+            let end = CellReference::parse(None, end)?;
+            if start.row > end.row || start.column > end.column {
+                return Err(error("invalid_reference", "range bounds are reversed"));
+            }
+            Some((start, end))
+        } else {
+            None
+        };
+        for address in sheet.cells.keys() {
+            let cell = CellReference::parse(None, address)?;
+            if range.as_ref().is_none_or(|(start, end)| {
+                cell.row >= start.row
+                    && cell.row <= end.row
+                    && cell.column >= start.column
+                    && cell.column <= end.column
+            }) {
+                ordered.push((
+                    index,
+                    cell.row,
+                    cell.column,
+                    format!("{}!{address}", sheet.name),
+                ));
+            }
+        }
+    }
+    ordered.sort_unstable();
+    Ok(ordered)
+}
+
+// Store diagnostic positions rather than copying unbounded messages into the
+// page index. Global diagnostics belong to every selection.
+fn relevant_diagnostics(
+    model: &WorkbookModel,
+    ordered: &[Position],
+    diagnostics: &[Value],
+) -> Vec<usize> {
+    if diagnostics.is_empty() {
+        return Vec::new();
+    }
+    let sheets: BTreeMap<_, _> = model
+        .sheets
+        .iter()
+        .enumerate()
+        .map(|(i, sheet)| (sheet.name.as_str(), i))
+        .collect();
+    diagnostics
+        .iter()
+        .enumerate()
+        .filter_map(|(index, diagnostic)| {
+            let (Some(sheet), Some(address)) =
+                (diagnostic["sheet"].as_str(), diagnostic["address"].as_str())
+            else {
+                return Some(index);
+            };
+            let sheet_index = *sheets.get(sheet)?;
+            let cell = CellReference::parse(None, address).ok()?;
+            ordered
+                .binary_search_by_key(&(sheet_index, cell.row, cell.column), |(i, r, c, _)| {
+                    (*i, *r, *c)
+                })
+                .ok()?;
+            Some(index)
+        })
+        .collect()
+}
+
 fn read_page(
     snapshot: (&WorkbookModel, u64),
-    names: Option<crate::DefinedNames>,
+    workbook: &OwnedWorkbook,
     arguments: &Arguments,
     explain: bool,
+    cache: &mut Option<ReadIndex>,
 ) -> Result<Value> {
     let (model, revision) = snapshot;
     only(
@@ -577,127 +741,113 @@ fn read_page(
     if arguments.contains_key("range") && !arguments.contains_key("sheet") {
         return Err(error("invalid_request", "range requires sheet"));
     }
-    let inspection = toolkit::inspect_with_names(model, names.as_ref());
-    let dependencies = inspection.get("dependencies").and_then(Value::as_object);
-    let mut selected = BTreeSet::new();
-    let mut report = None;
-    let mut binding = None;
-    if arguments.contains_key("output") {
-        let output = text(arguments, "output", "invalid_input")?;
-        let output_binding = model
-            .outputs
-            .get(output)
-            .ok_or_else(|| error("invalid_input", "unknown output binding"))?;
-        binding = Some(output_binding);
-        let mut pending = vec![label(
-            model,
-            &output_binding.sheet,
-            &output_binding.address,
-        )?];
-        while let Some(current) = pending.pop() {
-            if selected.insert(current.clone())
-                && let Some(direct) = dependencies
-                    .and_then(|d| d.get(&current))
-                    .and_then(Value::as_array)
-            {
-                pending.extend(direct.iter().filter_map(Value::as_str).map(str::to_owned));
-            }
-        }
-        if explain {
-            let selected_model = select_outputs(model, Some(&json!([output])))?;
-            report = Some(calculate_with_names(selected_model, names, 1, revision)?);
-        }
-    } else {
-        let sheet_name = text(arguments, "sheet", "invalid_reference")?;
-        let sheet = model
-            .sheets
-            .iter()
-            .find(|s| s.name.eq_ignore_ascii_case(sheet_name))
-            .ok_or_else(|| error("invalid_reference", "unknown worksheet"))?;
-        let range = if arguments.contains_key("range") {
-            let range = text(arguments, "range", "invalid_reference")?;
-            let (start, end) = range.split_once(':').unwrap_or((range, range));
-            let start = CellReference::parse(None, start)?;
-            let end = CellReference::parse(None, end)?;
-            if start.row > end.row || start.column > end.column {
-                return Err(error("invalid_reference", "range bounds are reversed"));
-            }
-            Some((start, end))
-        } else {
-            None
-        };
-        for address in sheet.cells.keys() {
-            let cell = CellReference::parse(None, address)?;
-            if range.as_ref().is_none_or(|(start, end)| {
-                cell.row >= start.row
-                    && cell.row <= end.row
-                    && cell.column >= start.column
-                    && cell.column <= end.column
-            }) {
-                selected.insert(format!("{}!{address}", sheet.name));
-            }
-        }
+
+    if cache
+        .as_ref()
+        .is_none_or(|index| index.revision != revision)
+    {
+        *cache = Some(ReadIndex {
+            revision,
+            inspection: toolkit::inspect_with_names(model, workbook.names().as_ref()),
+            selection: None,
+        });
     }
-    let mut ordered = selected
-        .iter()
-        .map(|key| {
-            let (sheet, address) = key.rsplit_once('!').expect("engine cell label");
-            let index = model
-                .sheets
-                .iter()
-                .position(|s| s.name == sheet)
-                .expect("engine sheet");
-            let cell = CellReference::parse(None, address).expect("engine reference");
-            (index, cell.row, cell.column, key)
-        })
-        .collect::<Vec<_>>();
-    ordered.sort_unstable();
+    let index = cache.as_mut().expect("initialized read index");
+    let diagnostics = index.inspection["diagnostics"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let selector = ["sheet", "range", "output"]
+        .into_iter()
+        .filter_map(|k| arguments.get(k).map(|v| (k.to_owned(), v.clone())))
+        .collect::<Arguments>();
+    if index
+        .selection
+        .as_ref()
+        .is_none_or(|s| s.selector != selector)
+    {
+        let ordered = order_selection(model, &index.inspection, arguments)?;
+        let diagnostics = relevant_diagnostics(model, &ordered, diagnostics);
+        index.selection = Some(Selection {
+            selector,
+            ordered,
+            diagnostics,
+        });
+    }
+    let selection = index.selection.as_ref().expect("validated selection");
+    let ordered = &selection.ordered;
+    let dependencies = index
+        .inspection
+        .get("dependencies")
+        .and_then(Value::as_object);
+    let report = if explain {
+        let output = text(arguments, "output", "invalid_input")?;
+        let selected_model = select_outputs(model, Some(&json!([output])))?;
+        Some(calculate_with_names(
+            selected_model,
+            workbook.names(),
+            1,
+            revision,
+        )?)
+    } else {
+        None
+    };
     let start = usize::try_from(offset)
         .unwrap_or(usize::MAX)
         .min(ordered.len());
     let end = start.saturating_add(limit as usize).min(ordered.len());
-    let cells=ordered[start..end].iter().map(|(index,_,_,key)| {
-        let sheet=&model.sheets[*index];
-        let address=key.rsplit_once('!').unwrap().1;
-        let cell=sheet.cells.get(address);
-        let direct=dependencies.and_then(|d|d.get(*key)).and_then(Value::as_array);
-        let count=direct.map_or(0,Vec::len);
-        let mut record=json!({"sheet_id":sheet.id,"sheet":sheet.name,"address":address,
-            "content":cell.map(|cell|json!(cell)).unwrap_or_else(||json!({"value":null})),
-            "dependencies":direct.map(|d|d.iter().take(MAX_ITEMS).cloned().collect::<Vec<_>>()).unwrap_or_default(),
-            "dependency_count":count,"dependencies_truncated":count>MAX_ITEMS});
-        if let Some(report)=&report {
-            let value=report.values.get(*key);
-            let origin=if value.is_none(){"unavailable"} else if cell.is_some_and(|cell|cell.formula.is_some()) {"calculated"}
-                else if cell.is_none_or(|cell|cell.value==CellValue::Blank){"blank"}else{"authored"};
-            record["calculated_value"]=json!(value);
-            record["value_origin"]=json!(origin);
+    let mut cells = Vec::with_capacity(end - start);
+    for (sheet_index, _, _, key) in &ordered[start..end] {
+        let sheet = &model.sheets[*sheet_index];
+        let address = key.rsplit_once('!').unwrap().1;
+        let cell = sheet.cells.get(address);
+        let direct = dependencies
+            .and_then(|d| d.get(key))
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let mut record = json!({
+            "sheet_id": sheet.id, "sheet": sheet.name, "address": address,
+            "content": cell.map(|c| json!(c)).unwrap_or_else(|| json!({"value":null})),
+            "dependencies": &direct[..direct.len().min(MAX_ITEMS)],
+            "dependency_count": direct.len(), "dependencies_truncated": direct.len() > MAX_ITEMS
+        });
+        if let Some(report) = &report {
+            let value = report.values.get(key);
+            let origin = if value.is_none() {
+                "unavailable"
+            } else if cell.is_some_and(|cell| cell.formula.is_some()) {
+                "calculated"
+            } else if cell.is_none_or(|cell| cell.value == CellValue::Blank) {
+                "blank"
+            } else {
+                "authored"
+            };
+            record["calculated_value"] = json!(value);
+            record["value_origin"] = json!(origin);
         }
-        record
-    }).collect::<Vec<_>>();
-    let diagnostics = if let Some(report) = &report {
-        json!(report.diagnostics)
+        cells.push(record);
+    }
+    let calculated;
+    let matches;
+    let (diagnostics, relevant) = if let Some(report) = &report {
+        calculated = json!(report.diagnostics);
+        let items = calculated.as_array().expect("diagnostic list").as_slice();
+        matches = relevant_diagnostics(model, ordered, items);
+        (items, &matches)
     } else {
-        inspection["diagnostics"].clone()
+        (diagnostics, &selection.diagnostics)
     };
-    let diagnostics = diagnostics
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(
-            |diagnostic| match (diagnostic["sheet"].as_str(), diagnostic["address"].as_str()) {
-                (Some(sheet), Some(address)) => selected.contains(&format!("{sheet}!{address}")),
-                _ => true,
-            },
-        )
-        .collect::<Vec<_>>();
-    let mut page = json!({"cells":cells,"offset":offset,"limit":limit,"total_cells":ordered.len(),
-        "next_offset":if end<ordered.len(){Some(end)}else{None},"truncated":end<ordered.len(),
-        "diagnostics":diagnostics.iter().take(MAX_ITEMS).collect::<Vec<_>>(),"diagnostic_count":diagnostics.len(),"diagnostics_truncated":diagnostics.len()>MAX_ITEMS});
+    let mut page = json!({
+        "cells": cells, "offset": offset, "limit": limit, "total_cells": ordered.len(),
+        "next_offset": (end < ordered.len()).then_some(end), "truncated": end < ordered.len(),
+        "diagnostics": relevant.iter().take(MAX_ITEMS).map(|&i| &diagnostics[i]).collect::<Vec<_>>(),
+        "diagnostic_count": relevant.len(), "diagnostics_truncated": relevant.len() > MAX_ITEMS
+    });
     if let Some(report) = report {
         let output = text(arguments, "output", "invalid_input")?;
         page["output"] = json!(output);
-        page["binding"] = json!(binding);
+        page["binding"] = json!(model.outputs.get(output));
         page["value"] = json!(report.outputs.get(output));
     }
     Ok(page)

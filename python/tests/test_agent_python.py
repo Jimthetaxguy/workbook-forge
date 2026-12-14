@@ -288,3 +288,25 @@ def test_error_response_keeps_each_valid_correlation_field(tmp_path):
         assert response["error"]["code"] == "invalid_request"
     invalid_operation = agent.handle({"id": "trace-2", "operation": ""})
     assert invalid_operation["id"] == "trace-2" and invalid_operation["operation"] is None
+
+
+def test_host_edit_invalidates_index_and_pages_reuse_one_inspection(tmp_path, monkeypatch):
+    agent, model = adapter(tmp_path, cells={"A1": {"value": 3}, "B1": {"formula": "=A1"}})
+    inspect = model._inspect_snapshot
+    calls = []
+
+    def observe(snapshot):
+        calls.append(snapshot["sheets"][0]["cells"]["A1"]["value"])
+        return inspect(snapshot)
+
+    monkeypatch.setattr(model, "_inspect_snapshot", observe)
+    agent.call("read", {"sheet": "Data", "limit": 1})
+    success(agent, "read", {"sheet": "Data", "offset": 1, "expected_revision": 0})
+    success(agent, "read", {"sheet": "Data", "range": "A1"})
+    assert calls == [3]
+    model.apply([{"sheet": "Data", "address": "A1", "value": 7}], expected_revision=0)
+    stale = agent.call("read", {"sheet": "Data", "offset": 1, "expected_revision": 0})
+    assert stale["error"]["code"] == "revision_conflict"
+    fresh = success(agent, "read", {"sheet": "Data", "range": "A1"})
+    assert fresh["revision"] == 1 and fresh["result"]["cells"][0]["content"]["value"] == 7
+    assert calls == [3, 7]
