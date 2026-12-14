@@ -202,6 +202,22 @@ def test_every_rust_source_runtime_ships_as_package_data():
     assert required <= declared, f"missing from package-data: {sorted(required - declared)}"
 
 
+def test_cargo_manifests_set_only_one_license_field():
+    """Cargo warns when both license and license-file are set (proposed spec 04)."""
+    for relative in ("rust/Cargo.toml", "native/Cargo.toml"):
+        path = ROOT / relative
+        manifest = tomllib.loads(path.read_text(encoding="utf-8"))
+        package = manifest["package"]
+        has_license = "license" in package
+        has_license_file = "license-file" in package
+        assert has_license ^ has_license_file, (
+            f"{relative} must set exactly one of license / license-file; "
+            f"got license={has_license} license-file={has_license_file}"
+        )
+        if has_license:
+            assert package["license"] == "MIT"
+
+
 def test_crate_license_review_reports_clean_tree():
     import importlib.util
 

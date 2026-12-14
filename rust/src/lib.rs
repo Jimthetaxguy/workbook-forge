@@ -6825,6 +6825,9 @@ fn criteria_grid(
         CalcValue::Array(_) => return Err(FormulaError::Value),
         CalcValue::Scalar(_) => {
             return match (value, expression) {
+                // A cell named where a range belongs is a one-cell criteria
+                // range, including when that cell holds an error (matched
+                // against the criterion rather than returned as the call).
                 (CalcValue::Scalar(value), Expr::Ref(_, _)) => Ok(CriteriaGrid {
                     rows: 1,
                     columns: 1,
@@ -6832,9 +6835,20 @@ fn criteria_grid(
                     origin: None,
                 }),
                 // A computed error where a range belongs is returned, as an
-                // error in any other argument is; an error cell is a range
-                // of one cell and is matched against the criterion.
+                // error in any other argument is. INDEX/OFFSET that select an
+                // error cell evaluate to that error before criteria wrapping
+                // (Python `_as_range` propagates ErrorValue the same way).
                 (CalcValue::Scalar(Value::Error(error)), _) => Err(error.clone()),
+                // INDEX or OFFSET that select a non-error cell are a one-cell
+                // criteria range (Microsoft INDEX reference form; Python
+                // `_as_range` wraps those scalars). Typed literals stay
+                // `#VALUE!`.
+                (CalcValue::Scalar(value), expr) if returns_reference(expr) => Ok(CriteriaGrid {
+                    rows: 1,
+                    columns: 1,
+                    cells: vec![value.clone()],
+                    origin: None,
+                }),
                 _ => Err(FormulaError::Value),
             };
         }
@@ -8949,6 +8963,53 @@ mod tests {
                 "{formula}"
             );
         }
+    }
+
+    #[test]
+    fn index_one_cell_is_a_criteria_range() {
+        // Microsoft INDEX reference form returns the selected cell's reference.
+        // COUNTIF/SUMIF criteria ranges already accept a one-cell Ref; INDEX
+        // and OFFSET that select one cell must do the same. Expected counts
+        // and sums are independent arithmetic on the named cells (A1 holds 1
+        // and matches criterion 1 → count 1; B1 holds 10 → sum 10), not engine
+        // outputs. Typed literals where a range belongs stay `#VALUE!`.
+        let c = cells(&[
+            ("A1", Value::Number(1.0)),
+            ("A2", Value::Number(2.0)),
+            ("B1", Value::Number(10.0)),
+            ("C1", Value::Error(FormulaError::NA)),
+        ]);
+        assert_eq!(
+            evaluate("=COUNTIF(INDEX(A1:A2,1),1)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(INDEX(A1:A2,2),2)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=SUMIF(INDEX(A1:A2,1),1,B1)", &c, "Sheet1"),
+            Ok(Value::Number(10.0))
+        );
+        // INDEX of an error cell evaluates to that error before criteria
+        // wrapping; a direct error cell still matches (existing profile).
+        assert_eq!(
+            evaluate("=COUNTIF(INDEX(C1,1),NA())", &c, "Sheet1"),
+            Err(FormulaError::NA)
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(C1,NA())", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(1,1)", &HashMap::new(), "Sheet1"),
+            Err(FormulaError::Value)
+        );
+        // HLOOKUP still refuses a one-cell INDEX as table_array (both engines).
+        assert_eq!(
+            evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", &c, "Sheet1"),
+            Err(FormulaError::Value)
+        );
     }
     #[test]
     fn lazy_conditionals_and_errors() {

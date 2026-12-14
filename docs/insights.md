@@ -86,14 +86,15 @@ Nothing here invents an Excel result.
 | **Effort** | `M` (sweep + shared helper). |
 | **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
 
-### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups
+### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(criteria INDEX closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `docs/behavior-profiles.md`: Rust `=COUNTIF(INDEX(A1:A2,1),1)` → `#VALUE!`, Python → `1`. Audits still note criteria functions given a scalar or `INDEX` range, and `MATCH` / `XMATCH` / `VLOOKUP` / `XLOOKUP` / `INDEX` given scalar arrays, as known differences. |
-| **Impact** | Formula Lab (Rust) refuses shapes Python accepts; agent previews can disagree by backend. |
-| **Effort** | `M`. |
-| **PR slice** | Decide range-vs-scalar acceptance per function family (one PR per family: criteria, then classic lookups, then XLOOKUP/XMATCH); document as profile until Excel-checked. |
+| **Status** | Criteria slice closed: Rust `criteria_grid` accepts `INDEX`/`OFFSET` (and other `returns_reference` expressions) as a one-cell criteria range, matching Python and Microsoft's INDEX reference form. `=COUNTIF(INDEX(A1:A2,1),1)` with `A1=1` is `1` in both engines. Typed-literal criteria ranges (`=COUNTIF(1,1)`) stay Rust `#VALUE!` / Python wrap; HLOOKUP still refuses one-cell INDEX as table. Remaining: classic lookups and XLOOKUP/XMATCH given scalar arrays. |
+| **Evidence** | Was: Rust `#VALUE!` for INDEX criteria. Now: Rust unit test `index_one_cell_is_a_criteria_range`; `docs/behavior-profiles.md`. |
+| **Impact** | Formula Lab (Rust) and Python SDK agree on INDEX-as-criteria; remaining scalar-array lookup gaps can still disagree by backend. |
+| **Effort** | Remaining `M`. |
+| **PR slice** | Next: classic lookups, then XLOOKUP/XMATCH scalar-array acceptance; document as profile until Excel-checked. |
 
 ### P1-8 — `=""+1` empty-text numeric coercion
 
@@ -253,7 +254,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
-3. **P0-6 / P0-7** financial precedence and scalar/`INDEX` criteria / scalar-array lookups.
+3. **P0-6 / P0-7 remainder** financial precedence and scalar-array lookups (criteria INDEX slice closed).
 4. **ROW/COLUMN/ADDRESS** batch (separate worker / follow-up).
 5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels.
 6. **Array shaping** only after observation capacity and spec 14 decisions.
