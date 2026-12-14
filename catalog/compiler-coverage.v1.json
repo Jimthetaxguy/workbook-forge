@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "2bda980705cd7fadecdcc70ae0dca49324637523d9a0d9490563214d90ea8790",
+  "formula_fixture_sha256": "fc44b0993290e35b1d9474cdc159b1da3088ba5b33215543750adff5eddf18a3",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1079,6 +1079,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "averageifs-blank-criterion",
         "averageifs-logical-values-coerce-to-numbers",
         "averageifs-multiple-criteria",
         "counting-err-averageifs-ignores-unmatched-error-profile"
@@ -3402,6 +3403,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "countifs-blank-criterion",
         "countifs-computed-error-criterion-profile",
         "countifs-range-criterion-before-later-computed-error",
         "countifs-range-shape-mismatch",
@@ -4383,7 +4385,12 @@
         "networkdays-subtracts-holiday",
         "networkdays-unique-weekday-holidays-only",
         "second-date-time-high-boundary",
+        "text-date-d-mmm-yy",
         "text-microsoft-date-mm-dd-yy",
+        "text-month-abbrev-mmm",
+        "text-month-full-mmmm",
+        "text-weekday-abbrev-ddd",
+        "text-weekday-full-dddd",
         "today-minus-date",
         "weekday-fractional-selector-truncates-profile",
         "weekday-ignores-time-fraction",
@@ -16836,6 +16843,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "counting-err-sumifs-ignores-unmatched-error-profile",
+        "sumifs-blank-and-numeric-criteria",
+        "sumifs-blank-criterion",
         "sumifs-computed-error-criterion-profile",
         "sumifs-multiple-criteria"
       ],
@@ -17611,17 +17620,28 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "text-date-d-mmm-yy",
+        "text-hash-dot-zero-hash-integer",
+        "text-hash-dot-zero-hash-rounded",
         "text-large-magnitude-integer-pattern",
         "text-microsoft-currency",
         "text-microsoft-date-mm-dd-yy",
+        "text-microsoft-fraction",
+        "text-microsoft-fraction-leading-space",
+        "text-microsoft-fraction-trimmed",
         "text-microsoft-leading-zeros",
         "text-microsoft-percent",
+        "text-mixed-hash-zero-fraction-trim",
+        "text-mixed-hash-zero-keep-forced-zero",
+        "text-month-abbrev-mmm",
+        "text-month-full-mmmm",
         "text-unsupported-date-at-placeholder-profile",
         "text-unsupported-date-closing-bracket-profile",
         "text-unsupported-date-fraction-placeholder-profile",
         "text-unsupported-date-section-separator-profile",
-        "text-unsupported-fraction-profile",
-        "text-unsupported-scientific-profile"
+        "text-unsupported-scientific-profile",
+        "text-weekday-abbrev-ddd",
+        "text-weekday-full-dddd"
       ],
       "languages": {
         "python": {
@@ -18133,6 +18153,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "text-microsoft-fraction-trimmed",
         "trim"
       ],
       "languages": {
