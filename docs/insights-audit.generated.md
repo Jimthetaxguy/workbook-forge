@@ -47,15 +47,15 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 8226 | `rust/src/lib.rs` | 9828 | 0.837 |
-| `python/workbook_forge/model.py` | 1261 | `rust/src/model.rs` | 2342 | 0.538 |
-| `python/workbook_forge/xlsx.py` | 1344 | `rust/src/xlsx/mod.rs` | 2811 | 0.478 |
+| `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
+| `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2811 | 0.489 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
 | `python/workbook_forge/agent.py` | 510 | `rust/src/agent.rs` | 1311 | 0.389 |
-| `python/workbook_forge/convert.py` | 382 | `rust/src/convert.rs` | 566 | 0.675 |
+| `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1406 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
 | `python/workbook_forge/python_engine.py` | 1009 | `rust/src/toolkit.rs` | 3862 | 0.261 |
-| `python/workbook_forge/canonical_xlsx.py` | 636 | `rust/src/xlsx/mod.rs` | 2811 | 0.226 |
+| `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2811 | 0.222 |
 
 ## Largest modules by area
 
@@ -64,20 +64,20 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 8226 | `python/workbook_forge/__init__.py` |
-| 2278 | `python/workbook_forge/workbook.py` |
-| 1344 | `python/workbook_forge/xlsx.py` |
-| 1261 | `python/workbook_forge/model.py` |
+| 2309 | `python/workbook_forge/workbook.py` |
+| 1374 | `python/workbook_forge/xlsx.py` |
+| 1284 | `python/workbook_forge/model.py` |
 | 1009 | `python/workbook_forge/python_engine.py` |
 | 890 | `python/workbook_forge/source_graph.py` |
-| 769 | `python/workbook_forge/xlsx_features.py` |
-| 636 | `python/workbook_forge/canonical_xlsx.py` |
+| 771 | `python/workbook_forge/xlsx_features.py` |
+| 625 | `python/workbook_forge/canonical_xlsx.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 510 | `python/workbook_forge/agent.py` |
 | 435 | `python/workbook_forge/expressions.py` |
+| 418 | `python/workbook_forge/cli.py` |
 | 395 | `python/workbook_forge/canonical_roundtrip.py` |
 | 395 | `python/workbook_forge/evidence.py` |
-| 382 | `python/workbook_forge/convert.py` |
-| 377 | `python/workbook_forge/cli.py` |
+| 374 | `python/workbook_forge/convert.py` |
 
 ### rust
 

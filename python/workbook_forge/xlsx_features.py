@@ -23,8 +23,8 @@ agree on.
   references valid. Structural changes to a sheet a chart reads refuse with
   ``chart_reference_protected``.
 
-A1 column letters (``column_name``) are ``workbook._column_name``, the same
-encoder CSV import uses.
+A1 column letters use ``workbook._column_name`` / ``workbook._letters_to_column``,
+the same encoder and decoder CSV import and the OOXML package writer use.
 """
 from __future__ import annotations
 
@@ -34,7 +34,12 @@ import re
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from .workbook import UnsupportedWorkbook, WorkbookError, _column_name as column_name
+from .workbook import (
+    UnsupportedWorkbook,
+    WorkbookError,
+    _column_name as column_name,
+    _letters_to_column,
+)
 from .xml_patterns import XMLLimitError, XMLPatternError, parse_xml
 
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -80,10 +85,7 @@ def _bool(value: str | None, default: bool) -> bool:
 
 
 def column_number(letters: str) -> int:
-    number = 0
-    for char in letters.upper():
-        number = number * 26 + ord(char) - 64
-    return number
+    return _letters_to_column(letters)
 
 
 def _row_number(digits: str) -> int | None:

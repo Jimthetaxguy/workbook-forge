@@ -1,4 +1,9 @@
-"""Command-line access to independent Python and optional Rust engines."""
+"""Command-line access to independent Python and optional Rust engines.
+
+``main`` dispatches to one command helper per subcommand (intake, calculate,
+extract, agent, run/scenario) so argument handling stays next to the work it
+runs.
+"""
 
 from __future__ import annotations
 
@@ -246,6 +251,119 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _cmd_intake(args: argparse.Namespace) -> int:
+    from .intake import intake_workbook_model, summarize
+    from .model import content_fingerprint
+    from .views import cell_map, markdown_scan, paired_views
+
+    # The package reader applies its own size limits.
+    raw = _bytes(args.source, "source", bounded=False)
+    fingerprint = content_fingerprint(raw)
+    model = intake_workbook_model(args.source)
+    if args.summary:
+        print(json.dumps(summarize(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+    elif args.markdown:
+        sys.stdout.write(markdown_scan(model, source_fingerprint=fingerprint))
+    elif args.map:
+        print(json.dumps(cell_map(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+    elif args.paired:
+        print(json.dumps(paired_views(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
+    else:
+        sys.stdout.write(model.to_json() + "\n")
+    return 0
+
+
+def _cmd_calculate(args: argparse.Namespace) -> int:
+    from .canonical_xlsx import export_canonical
+    from .intake import intake_workbook_model
+    from .model import calculate as calculate_model
+    from .model import calculation_report, hydrate
+
+    raw = _bytes(args.source, "source")
+    if args.source.suffix.lower() == ".xlsx":
+        workbook = intake_workbook_model(args.source)
+    else:
+        workbook = hydrate(raw)
+    if args.bindings is not None:
+        selected = _bindings(_read(args.bindings, "--bindings file"))
+        document = workbook.to_dict()
+        document["bindings"] = selected
+        workbook = hydrate(json.dumps(document))
+    workbook = calculate_model(workbook)
+    if args.model is not None:
+        with _Output("--model file"), args.model.open("x", encoding="utf-8") as stream:
+            stream.write(workbook.to_json())
+            stream.write("\n")
+    if args.xlsx is not None:
+        with _Output("--xlsx file"):
+            export_canonical(workbook, args.xlsx)
+    print(json.dumps(calculation_report(workbook, raw), ensure_ascii=False, allow_nan=False))
+    return 0
+
+
+def _cmd_extract(args: argparse.Namespace) -> int:
+    from .extraction import extract_xlsx
+
+    result = extract_xlsx(
+        args.source, patterns=args.patterns, sheet=args.sheet, offset=args.offset, limit=args.limit
+    )
+    # Keep the wire encoding within the extractor's checked byte budget.
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
+    return 0
+
+
+def _cmd_agent(args: argparse.Namespace) -> int:
+    from .agent import AgentWorkbook
+    from .toolkit import operating_scenario
+
+    if bool(args.source) == args.scenario:
+        raise ValueError("agent requires exactly one source or --scenario")
+    if args.scenario and args.bindings:
+        raise ValueError("--bindings requires a source workbook")
+    model = (
+        operating_scenario(backend=args.backend)
+        if args.scenario
+        else _model(args.source, args.bindings, args.backend)
+    )
+    adapter = AgentWorkbook(model, output_dir=args.output_dir)
+    if sys.stdin.isatty():
+        # Only a person at a terminal sees this; a host's pipe never does.
+        print(
+            'workbook-forge agent: reading one JSON request per line, for example '
+            '{"id":"1","operation":"discover","arguments":{}}; end with Ctrl-D',
+            file=sys.stderr,
+        )
+    return _agent_loop(adapter, sys.stdin.buffer, sys.stdout)
+
+
+def _cmd_run_or_scenario(args: argparse.Namespace) -> int:
+    from .toolkit import operating_scenario
+    from .xlsx import export_xlsx
+
+    model = (
+        operating_scenario(backend=args.backend)
+        if args.command == "scenario"
+        else _model(args.source, args.bindings, args.backend)
+    )
+    inputs = _object(args.inputs, "--inputs")
+    if inputs:
+        model.set_inputs(inputs)
+    result = model.calculate(workers=args.workers)
+    if result["diagnostics"] or result["stale"]:
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+        return 1
+    if args.xlsx:
+        with _Output("--xlsx file"):
+            export_xlsx(model, args.xlsx, report=result)
+    if args.command == "scenario" and args.model:
+        # This is a portable interchange artifact, not a live state store.
+        with _Output("--model file"), args.model.open("x", encoding="utf-8") as stream:
+            json.dump(model.to_dict(), stream, indent=2, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -256,103 +374,26 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "intake":
-            from .intake import intake_workbook_model, summarize
-            from .model import content_fingerprint
-            from .views import cell_map, markdown_scan, paired_views
-
-            # The package reader applies its own size limits.
-            raw = _bytes(args.source, "source", bounded=False)
-            fingerprint = content_fingerprint(raw)
-            model = intake_workbook_model(args.source)
-            if args.summary:
-                print(json.dumps(summarize(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
-            elif args.markdown:
-                sys.stdout.write(markdown_scan(model, source_fingerprint=fingerprint))
-            elif args.map:
-                print(json.dumps(cell_map(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
-            elif args.paired:
-                print(json.dumps(paired_views(model, source_fingerprint=fingerprint), ensure_ascii=False, allow_nan=False))
-            else:
-                sys.stdout.write(model.to_json() + "\n")
-            return 0
+            return _cmd_intake(args)
         if args.command == "calculate":
-            from .canonical_xlsx import export_canonical
-            from .intake import intake_workbook_model
-            from .model import calculate as calculate_model
-            from .model import calculation_report, hydrate
-
-            raw = _bytes(args.source, "source")
-            if args.source.suffix.lower() == ".xlsx":
-                workbook = intake_workbook_model(args.source)
-            else:
-                workbook = hydrate(raw)
-            if args.bindings is not None:
-                selected = _bindings(_read(args.bindings, "--bindings file"))
-                document = workbook.to_dict()
-                document["bindings"] = selected
-                workbook = hydrate(json.dumps(document))
-            workbook = calculate_model(workbook)
-            if args.model is not None:
-                with _Output("--model file"), args.model.open("x", encoding="utf-8") as stream:
-                    stream.write(workbook.to_json())
-                    stream.write("\n")
-            if args.xlsx is not None:
-                with _Output("--xlsx file"):
-                    export_canonical(workbook, args.xlsx)
-            print(json.dumps(calculation_report(workbook, raw), ensure_ascii=False, allow_nan=False))
-            return 0
+            return _cmd_calculate(args)
         if args.command == "extract":
-            from .extraction import extract_xlsx
-
-            result = extract_xlsx(args.source, patterns=args.patterns, sheet=args.sheet,
-                                  offset=args.offset, limit=args.limit)
-            # Keep the wire encoding within the extractor's checked byte budget.
-            print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
-            return 0
+            return _cmd_extract(args)
         if args.command == "agent":
-            from .agent import AgentWorkbook
-            from .toolkit import operating_scenario
-
-            if bool(args.source) == args.scenario:
-                raise ValueError("agent requires exactly one source or --scenario")
-            if args.scenario and args.bindings:
-                raise ValueError("--bindings requires a source workbook")
-            model = operating_scenario(backend=args.backend) if args.scenario else _model(args.source, args.bindings, args.backend)
-            adapter = AgentWorkbook(model, output_dir=args.output_dir)
-            if sys.stdin.isatty():
-                # Only a person at a terminal sees this; a host's pipe never does.
-                print(
-                    'workbook-forge agent: reading one JSON request per line, for example '
-                    '{"id":"1","operation":"discover","arguments":{}}; end with Ctrl-D',
-                    file=sys.stderr,
-                )
-            return _agent_loop(adapter, sys.stdin.buffer, sys.stdout)
+            return _cmd_agent(args)
         if args.command == "capabilities":
-            result = workbook_capabilities()
-        elif args.command == "inspect":
-            result = _model(args.source, args.bindings, args.backend).inspect()
-        else:
-            from .toolkit import operating_scenario
-            from .xlsx import export_xlsx
-
-            model = operating_scenario(backend=args.backend) if args.command == "scenario" else _model(args.source, args.bindings, args.backend)
-            inputs = _object(args.inputs, "--inputs")
-            if inputs:
-                model.set_inputs(inputs)
-            result = model.calculate(workers=args.workers)
-            if result["diagnostics"] or result["stale"]:
-                print(json.dumps(result, ensure_ascii=False, allow_nan=False))
-                return 1
-            if args.xlsx:
-                with _Output("--xlsx file"):
-                    export_xlsx(model, args.xlsx, report=result)
-            if args.command == "scenario" and args.model:
-                # This is a portable interchange artifact, not a live state store.
-                with _Output("--model file"), args.model.open("x", encoding="utf-8") as stream:
-                    json.dump(model.to_dict(), stream, indent=2, ensure_ascii=False, allow_nan=False)
-                    stream.write("\n")
-        print(json.dumps(result, ensure_ascii=False, allow_nan=False))
-        return 0
+            print(json.dumps(workbook_capabilities(), ensure_ascii=False, allow_nan=False))
+            return 0
+        if args.command == "inspect":
+            print(
+                json.dumps(
+                    _model(args.source, args.bindings, args.backend).inspect(),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                )
+            )
+            return 0
+        return _cmd_run_or_scenario(args)
     except (
         ValueError,
         OSError,

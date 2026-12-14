@@ -29,6 +29,7 @@ from workbook_forge.model import (
     Sheet,
     Workbook,
     calculate,
+    cell_map_dimensions,
     workbook_defined_names,
 )
 from workbook_forge.workbook import (
@@ -203,7 +204,7 @@ def import_canonical(path: str | Path) -> Workbook:
                 formula,
                 Provenance("imported", item["part"]),
             )
-        sheets.append(Sheet(name, cells, _dimensions(cells)))
+        sheets.append(Sheet(name, cells, cell_map_dimensions(cells)))
     return Workbook(
         SCHEMA_VERSION,
         MODEL_VERSION,
@@ -613,18 +614,6 @@ def _stored_value(value: Any) -> tuple[Any, str]:
         "unsupported_package",
         f"stored cell value type {type(value).__name__} is outside the v1 canonical profile",
     )
-
-
-def _dimensions(cells: dict[str, Cell]) -> tuple[int, int, int, int] | None:
-    if not cells:
-        return None
-    columns: list[int] = []
-    rows: list[int] = []
-    for address in cells:
-        column, row = _cell_position(address)
-        columns.append(column)
-        rows.append(row)
-    return (min(rows), max(rows), min(columns), max(columns))
 
 
 def _formula_key(expression: str | None) -> str | None:

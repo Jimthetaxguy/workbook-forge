@@ -14,6 +14,7 @@ import heapq
 import json
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -967,6 +968,28 @@ def _parts(address: str) -> tuple[int, int]:
     for character in match.group(1).upper():
         column = column * 26 + ord(character) - ord("A") + 1
     return int(match.group(2)), column
+
+
+def cell_map_dimensions(cells: Mapping[str, Any]) -> tuple[int, int, int, int] | None:
+    """``(min_row, max_row, min_col, max_col)`` for a sparse A1 cell map, or None if empty.
+
+    Shared by toolkit→canonical conversion and the canonical package importer so
+    both derive the same sheet footprint from the same addresses. Parsing matches
+    the former convert path's grid bound (Excel's last row and column): out-of-grid
+    addresses raise ``ValueError``. Callers still validate cells before conversion;
+    this bound keeps the shared helper from silently accepting a past-grid key.
+    """
+    if not cells:
+        return None
+    rows: list[int] = []
+    columns: list[int] = []
+    for address in cells:
+        row, column = _parts(address)
+        if row > MAX_ROW or column > MAX_COLUMN:
+            raise ValueError(address)
+        rows.append(row)
+        columns.append(column)
+    return (min(rows), max(rows), min(columns), max(columns))
 
 
 def _encode(row: int, column: int) -> str:

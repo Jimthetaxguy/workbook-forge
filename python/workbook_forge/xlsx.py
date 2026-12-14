@@ -5,10 +5,10 @@ Imported bytes form an immutable baseline; export never reloads a mutable input
 file and never lets stored formula caches become calculation inputs.
 
 Import, fresh generation and preservation-aware patch stay in this module.
-``import_xlsx`` is the orchestrator; sheet reading, inspect metadata and the
-preservation envelope live in named helpers below it. ``_fresh_parts`` is
-generation; ``_patch_import`` is the imported rewrite. The same seams exist in
-``rust/src/xlsx/``.
+``import_xlsx`` is the orchestrator; ``_import_one_sheet`` and the inspect
+metadata helpers feed it. ``_fresh_parts`` is generation, with
+``_fresh_worksheet_part`` for each sheet; ``_patch_import`` is the imported
+rewrite. The same seams exist in ``rust/src/xlsx/``.
 """
 
 from __future__ import annotations
@@ -585,6 +585,56 @@ def _attach_imported_companions(
     )
 
 
+def _import_one_sheet(
+    workbook: Workbook,
+    sheet: str,
+    index: int,
+    styles: list[dict[str, Any]],
+    names: dict[tuple[str | None, str], str],
+    budget: list[int],
+    width_work: int,
+) -> tuple[dict[str, Any], dict[str, Any], tuple[tuple[int, int, int, int], ...], TextLayout | None, list[dict[str, Any]], int]:
+    """Read one worksheet into model cells, merge ranges, text layout and validations."""
+    part = workbook._sheet_parts[sheet]
+    root = _safe_xml(workbook._parts[part], part)
+    cells, groups = _import_sheet_cells(workbook, sheet, styles)
+    for bounds, reason in groups:
+        _block_range(cells, bounds, reason, budget)
+    for (
+        first_row,
+        last_row,
+        first_column,
+        last_column,
+        owner,
+    ) in workbook._table_formula_ranges.get(sheet.casefold(), []):
+        _block_range(
+            cells,
+            (first_row, last_row, first_column, last_column),
+            f"table formula result region {owner}",
+            budget,
+        )
+    widths, width_work = _import_column_widths(root, width_work)
+    sheet_document = {"id": f"sheet-{index}", "name": sheet, "cells": cells, "column_widths": widths}
+    sheet_metadata = {
+        "name": sheet,
+        "part": part,
+        "stored_cells": len(workbook._cells[sheet]),
+        "blocked_cells": sum(bool(cell.get("blocked_reason")) for cell in cells.values()),
+        "validation": [
+            ET.tostring(item, encoding="unicode")
+            for item in root.findall("m:dataValidations/m:dataValidation", NS)
+        ],
+    }
+    return (
+        sheet_document,
+        sheet_metadata,
+        _worksheet_merges(root),
+        _text_layout(root, styles),
+        features.read_validations(sheet, root, names),
+        width_work,
+    )
+
+
 def import_xlsx(
     path: str | Path, *, inputs=None, outputs=None, backend: str = "python"
 ) -> WorkbookModel:
@@ -612,47 +662,15 @@ def import_xlsx(
         text_layouts: dict[str, TextLayout] = {}
         validations: list[dict[str, Any]] = []
         for index, sheet in enumerate(workbook.sheet_names, 1):
-            part = workbook._sheet_parts[sheet]
-            root = _safe_xml(workbook._parts[part], part)
-            cells, groups = _import_sheet_cells(workbook, sheet, styles)
-            for bounds, reason in groups:
-                _block_range(cells, bounds, reason, budget)
-            for (
-                first_row,
-                last_row,
-                first_column,
-                last_column,
-                owner,
-            ) in workbook._table_formula_ranges.get(sheet.casefold(), []):
-                _block_range(
-                    cells,
-                    (first_row, last_row, first_column, last_column),
-                    f"table formula result region {owner}",
-                    budget,
-                )
-            widths, width_work = _import_column_widths(root, width_work)
-            document["sheets"].append(
-                {"id": f"sheet-{index}", "name": sheet, "cells": cells, "column_widths": widths}
+            sheet_document, sheet_metadata, merges, layout, sheet_validations, width_work = (
+                _import_one_sheet(workbook, sheet, index, styles, names, budget, width_work)
             )
-            merged.append((sheet, _worksheet_merges(root)))
-            layout = _text_layout(root, styles)
+            document["sheets"].append(sheet_document)
+            merged.append((sheet, merges))
             if layout is not None:
                 text_layouts[sheet.casefold()] = layout
-            validations += features.read_validations(sheet, root, names)
-            metadata["sheets"].append(
-                {
-                    "name": sheet,
-                    "part": part,
-                    "stored_cells": len(workbook._cells[sheet]),
-                    "blocked_cells": sum(
-                        bool(cell.get("blocked_reason")) for cell in cells.values()
-                    ),
-                    "validation": [
-                        ET.tostring(item, encoding="unicode")
-                        for item in root.findall("m:dataValidations/m:dataValidation", NS)
-                    ],
-                }
-            )
+            validations += sheet_validations
+            metadata["sheets"].append(sheet_metadata)
         sheet_parts = {name: workbook._sheet_parts[name] for name in workbook.sheet_names}
         pivots = features.read_pivots(workbook._parts, sheet_parts)
         charts = features.read_charts(workbook._parts, sheet_parts, workbook.chartsheets)
@@ -868,6 +886,86 @@ def _write_cell_content(element: ET.Element, cell: dict[str, Any]) -> None:
         raise UnsupportedWorkbook("unsupported stored cell value")
 
 
+def _fresh_worksheet_part(
+    sheet: dict[str, Any],
+    *,
+    style_ids: dict[str, int],
+    input_bindings: dict[str, Any],
+) -> bytes:
+    """One worksheet part for a freshly generated package."""
+    name = sheet["name"]
+    worksheet = ET.Element(_q("worksheet"))
+    if sheet.get("column_widths"):
+        columns = ET.SubElement(worksheet, _q("cols"))
+        for column, width in sorted(
+            sheet["column_widths"].items(), key=lambda item: _cell_position(item[0] + "1")[0]
+        ):
+            column_number, _ = _cell_position(column + "1")
+            ET.SubElement(
+                columns,
+                _q("col"),
+                {
+                    "min": str(column_number),
+                    "max": str(column_number),
+                    "width": str(width),
+                    "customWidth": "1",
+                },
+            )
+    data = ET.SubElement(worksheet, _q("sheetData"))
+    rows: dict[int, ET.Element] = {}
+    sheet_work = 512
+    for address, cell in sorted(
+        sheet["cells"].items(), key=lambda item: _cell_position(item[0])[::-1]
+    ):
+        address = _normal_address(address)
+        _, row_number = _cell_position(address)
+        if row_number not in rows:
+            rows[row_number] = ET.SubElement(data, _q("row"), {"r": str(row_number)})
+        style_key = json.dumps(
+            {
+                key: value
+                for key, value in (cell.get("style") or {}).items()
+                if value is not None
+            },
+            sort_keys=True,
+        )
+        element = ET.SubElement(
+            rows[row_number], _q("c"), {"r": address, "s": str(style_ids[style_key])}
+        )
+        _write_cell_content(element, cell)
+        sheet_work += len(ET.tostring(element, encoding="utf-8")) + 40
+        if sheet_work > MAX_XML_PART_BYTES:
+            raise UnsupportedWorkbook("generated worksheet exceeds the XML work limit")
+    validations = [
+        binding
+        for binding in input_bindings.values()
+        if binding["sheet"].casefold() == name.casefold()
+    ]
+    if validations:
+        validation_nodes = ET.SubElement(
+            worksheet, _q("dataValidations"), {"count": str(len(validations))}
+        )
+        for binding in validations:
+            validation = ET.SubElement(
+                validation_nodes,
+                _q("dataValidation"),
+                {
+                    "type": "custom",
+                    "allowBlank": "0" if binding.get("required", True) else "1",
+                    "showErrorMessage": "1",
+                    "errorStyle": "stop",
+                    "errorTitle": "Invalid input",
+                    "error": "Enter a value allowed by this model.",
+                    "sqref": _normal_address(binding["address"]),
+                },
+            )
+            ET.SubElement(validation, _q("formula1")).text = _validation(binding)
+            sheet_work += len(ET.tostring(validation, encoding="utf-8"))
+            if sheet_work > MAX_XML_PART_BYTES:
+                raise UnsupportedWorkbook("generated validation exceeds the XML work limit")
+    return _xml(worksheet)
+
+
 def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
     types = ET.Element(f"{{{CONTENT_TYPES}}}Types")
     ET.SubElement(
@@ -891,7 +989,7 @@ def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
     ET.SubElement(root, _q("workbookPr"), {"date1904": "0"})
     sheets_node = ET.SubElement(root, _q("sheets"))
     rels = ET.Element(f"{{{PKG_REL}}}Relationships")
-    parts = {}
+    parts: dict[str, bytes] = {}
     style_bytes, style_ids = _style_table(document["sheets"])
     parts["xl/styles.xml"] = style_bytes
     ET.SubElement(
@@ -908,6 +1006,7 @@ def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
             f"{{{CONTENT_TYPES}}}Override",
             {"PartName": "/" + part, "ContentType": content_type},
         )
+    input_bindings = document.get("inputs", {})
     for index, sheet in enumerate(document["sheets"], 1):
         name = sheet["name"]
         _validate_xml_text(name, "worksheet name", 31)
@@ -931,76 +1030,7 @@ def _fresh_parts(document: dict[str, Any]) -> dict[str, bytes]:
             f"{{{CONTENT_TYPES}}}Override",
             {"PartName": "/" + part, "ContentType": WORKSHEET_CONTENT_TYPE},
         )
-        worksheet = ET.Element(_q("worksheet"))
-        if sheet.get("column_widths"):
-            columns = ET.SubElement(worksheet, _q("cols"))
-            for column, width in sorted(
-                sheet["column_widths"].items(), key=lambda item: _cell_position(item[0] + "1")[0]
-            ):
-                column_number, _ = _cell_position(column + "1")
-                ET.SubElement(
-                    columns,
-                    _q("col"),
-                    {
-                        "min": str(column_number),
-                        "max": str(column_number),
-                        "width": str(width),
-                        "customWidth": "1",
-                    },
-                )
-        data = ET.SubElement(worksheet, _q("sheetData"))
-        rows = {}
-        sheet_work = 512
-        for address, cell in sorted(
-            sheet["cells"].items(), key=lambda item: _cell_position(item[0])[::-1]
-        ):
-            address = _normal_address(address)
-            _, row_number = _cell_position(address)
-            if row_number not in rows:
-                rows[row_number] = ET.SubElement(data, _q("row"), {"r": str(row_number)})
-            style_key = json.dumps(
-                {
-                    key: value
-                    for key, value in (cell.get("style") or {}).items()
-                    if value is not None
-                },
-                sort_keys=True,
-            )
-            element = ET.SubElement(
-                rows[row_number], _q("c"), {"r": address, "s": str(style_ids[style_key])}
-            )
-            _write_cell_content(element, cell)
-            sheet_work += len(ET.tostring(element, encoding="utf-8")) + 40
-            if sheet_work > MAX_XML_PART_BYTES:
-                raise UnsupportedWorkbook("generated worksheet exceeds the XML work limit")
-        validations = [
-            binding
-            for binding in document.get("inputs", {}).values()
-            if binding["sheet"].casefold() == name.casefold()
-        ]
-        if validations:
-            validation_nodes = ET.SubElement(
-                worksheet, _q("dataValidations"), {"count": str(len(validations))}
-            )
-            for binding in validations:
-                validation = ET.SubElement(
-                    validation_nodes,
-                    _q("dataValidation"),
-                    {
-                        "type": "custom",
-                        "allowBlank": "0" if binding.get("required", True) else "1",
-                        "showErrorMessage": "1",
-                        "errorStyle": "stop",
-                        "errorTitle": "Invalid input",
-                        "error": "Enter a value allowed by this model.",
-                        "sqref": _normal_address(binding["address"]),
-                    },
-                )
-                ET.SubElement(validation, _q("formula1")).text = _validation(binding)
-                sheet_work += len(ET.tostring(validation, encoding="utf-8"))
-                if sheet_work > MAX_XML_PART_BYTES:
-                    raise UnsupportedWorkbook("generated validation exceeds the XML work limit")
-        parts[part] = _xml(worksheet)
+        parts[part] = _fresh_worksheet_part(sheet, style_ids=style_ids, input_bindings=input_bindings)
         if sum(map(len, parts.values())) > MAX_PACKAGE_BYTES:
             raise UnsupportedWorkbook("generated XLSX exceeds package resource limits")
     parts["xl/workbook.xml"] = _xml(root)
