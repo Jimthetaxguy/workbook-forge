@@ -84,24 +84,24 @@ impl ExactMatchIndex {
             }
         });
         if reverse {
-            for (position, error) in self
+            if let Some((position, error)) = self
                 .error_positions
                 .iter()
                 .rev()
                 .zip(self.error_values.iter().rev())
+                .next()
+                && match_at.is_none_or(|matched| *position > matched)
             {
-                if match_at.is_none_or(|matched| *position > matched) {
-                    return Some(Err(error.clone()));
-                }
-                break;
+                return Some(Err(error.clone()));
             }
-        } else {
-            for (position, error) in self.error_positions.iter().zip(self.error_values.iter()) {
-                if match_at.is_none_or(|matched| *position < matched) {
-                    return Some(Err(error.clone()));
-                }
-                break;
-            }
+        } else if let Some((position, error)) = self
+            .error_positions
+            .iter()
+            .zip(self.error_values.iter())
+            .next()
+            && match_at.is_none_or(|matched| *position < matched)
+        {
+            return Some(Err(error.clone()));
         }
         Some(match_at.ok_or(FormulaError::NA))
     }
@@ -165,6 +165,7 @@ impl LookupCaches {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn exact_position(
         &self,
         sheet: &str,

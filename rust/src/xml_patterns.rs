@@ -110,7 +110,7 @@ impl Xml {
                         }
                         Rc::new(namespaces)
                     } else {
-                        parent_ns.expect("parent namespace map")
+                        parent_ns.clone().expect("parent namespace map")
                     };
                     let (prefix, local) = name.split_once(':').unwrap_or(("", &name));
                     let ns = namespaces.get(prefix).cloned().unwrap_or_default();
