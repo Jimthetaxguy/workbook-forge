@@ -96,6 +96,7 @@ Build an **SDK for Excel in agent-ready formats**: expose supported workbook dat
 - **Boundary allowance:** the two binary64 values either side of a rounding boundary within which a number is taken as lying on the boundary.
 - **Finding:** one defect claim with a location, a command that shows it, and the command's output. It is confirmed only when an independent refuter fails to knock it down and the coordinator reproduces it on unchanged code.
 ## Boundaries
+- Layer ownership (Core engines, SDK adapters, Formula Lab UI), allowed dependency directions, crossing contracts, and recorded seams: [docs/architecture-boundaries.md](docs/architecture-boundaries.md).
 - Target: Excel for Microsoft 365 desktop, with availability/version metadata retained.
 - Languages: independent hand-written Python and Rust implementations of formula primitives, workbook models, validation, dependency calculation, editing sessions and OOXML adapters. Shared fixtures compare behavior; neither engine calls the other. The optional native bridge is explicit interoperability.
 - Primary workbook format: `.xlsx`; other formats require separately audited adapters.
@@ -125,6 +126,7 @@ The Excel round-trip harness is `tools/excel_oracle.py`, with `tools/canonical_e
 - `catalog/formulas.json` records per-language status; a function is `conformance-tested` only when shared fixture coverage passes in both engines.
 - The Python wheel installs the JSON catalogs under `share/workbook_forge/catalog`; the API resolves either installed data or the source-tree catalog. `catalog/open_source_patterns.json` records only permissively licensed (no copyleft) implementation references, license evidence, and adoption decisions; no third-party source code is copied.
 ## Where things are
+- `docs/architecture-boundaries.md`: Core vs SDK vs Formula Lab ownership, dependency directions, public crossing contracts, and follow-up seams.
 - `docs/primitives.md`: native function calls, inspectable compositions, package discovery and explicit behavior limits.
 - `docs/toolkit-delivery.md`: architecture, ownership, milestone checklist, acceptance model and implementation evidence.
 - `docs/product-specifications.md`: product outcomes, intake/compiler/agent/formula-hypothesis specifications, research questions and executable dependency order.
