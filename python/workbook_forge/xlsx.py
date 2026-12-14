@@ -389,6 +389,7 @@ def _record_defined_names_and_tables(
             )
 
 
+
 def _import_one_model_cell(
     workbook: Workbook,
     sheet: str,
@@ -399,7 +400,8 @@ def _import_one_model_cell(
     groups: list[tuple[tuple[int, int, int, int], str]],
 ) -> None:
     """Hydrate one stored cell into the model; append grouped ranges when needed."""
-    source = workbook.get(sheet, address)
+    source = workbook._decode_cell(sheet, address, element)
+    formula_kind = source.formula_kind
     node = element.find(_q("f"))
     cell: dict[str, Any] = {
         "value": None if node is not None else _scalar(source.value)
@@ -409,15 +411,15 @@ def _import_one_model_cell(
             node.text or "", add_markers=False
         )
         cell["cached_value"] = _scalar(source.value)
-        if not node.text or source.formula_kind not in {None, "normal"}:
-            cell["blocked_reason"] = f"unsupported formula kind {source.formula_kind!r}"
+        if not node.text or formula_kind not in {None, "normal"}:
+            cell["blocked_reason"] = f"unsupported formula kind {formula_kind!r}"
         if workbook._uses_1904_date_system:
             cell["blocked_reason"] = (
                 "1904 date-system formula calculation is unsupported"
             )
         if workbook._compatibility_version >= 3:
             cell["blocked_reason"] = COMPAT_V3_CALCULATION
-        if source.formula_kind in {"shared", "array", "dataTable"}:
+        if formula_kind in {"shared", "array", "dataTable"}:
             reference = node.attrib.get("ref")
             if reference:
                 match = RANGE_RE.fullmatch(reference)
@@ -437,7 +439,7 @@ def _import_one_model_cell(
                         f"grouped formula region {sheet}!{reference}",
                     )
                 )
-            elif source.formula_kind != "shared" or not node.attrib.get("si"):
+            elif formula_kind != "shared" or not node.attrib.get("si"):
                 raise UnsupportedWorkbook(
                     "unbounded grouped formula cannot be imported safely"
                 )
@@ -653,8 +655,9 @@ def _import_one_sheet(
 ) -> tuple[dict[str, Any], dict[str, Any], tuple[tuple[int, int, int, int], ...], TextLayout | None, list[dict[str, Any]], int]:
     """Read one worksheet into model cells, merge ranges, text layout and validations."""
     part = workbook._sheet_parts[sheet]
+    # Reuse the root parsed during Workbook.load; phase stays for timing when cold.
     with phase(IMPORT_XML_PARSE):
-        root = _safe_xml(workbook._parts[part], part)
+        root = workbook.worksheet_root(sheet)
     cells, groups = _import_sheet_cells(workbook, sheet, styles)
     for bounds, reason in groups:
         _block_range(cells, bounds, reason, budget)
