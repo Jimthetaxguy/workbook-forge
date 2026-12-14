@@ -5,8 +5,8 @@ updated: 2026-12-14
 editor: Codex
 type: engineering-guide
 status: active
-scope: Session recalculation, agent paging, and XLSX patch export
-summary: How to measure edit latency, choose the appropriate API and verify revision isolation.
+scope: Session recalculation, agent paging, XLSX import, and XLSX patch export
+summary: How to measure edit latency, import cost, choose the appropriate API and verify revision isolation.
 next_steps: [Profile representative imported workbooks before predicting end-user latency.]
 ---
 # Editing and reading large workbooks
@@ -16,6 +16,33 @@ dependencies and prior results. Reopening the file for every change discards
 both. For a grid of independent rows, changing one price can require only three
 formula evaluations. An assumption referenced by every row still requires work
 across the sheet.
+
+## Imported XLSX / XML read
+
+Python import was dominated by parsing each worksheet twice, a second
+sheetData walk while indexing cells, per-cell style revalidation after the
+JSON session boundary, and retaining the full shared-string element tree.
+This change keeps the parsed worksheet root for import/edit, indexes cells in
+one walk, streams shared-string items, rejects DTD tokens without copying the
+part, and memoizes validated styles by content. Rust XML parsing shares
+namespace maps across sibling elements until an `xmlns*` rebind.
+
+Measure with `python -m tools.bench run --suite xml`, `--suite xlsx-read`, and
+`--suite memory` on the seeded 100,000-cell grid fixture. Figures below are
+from one Linux cloud host (Intel Xeon); they are not comparable to Apple
+silicon M5 numbers.
+
+| 100k-cell grid | Before (`main` @ #249) | After (this change) |
+| --- | ---: | ---: |
+| Forge Python import (`xlsx-read`) | 3,095 ms | 2,235 ms |
+| Forge Rust import (`xlsx-read`) | 822 ms | 865 ms |
+| Forge `_safe_xml` worksheet parse (`xml`) | 308 ms | 301 ms |
+| Forge Python peak RSS (`memory`, import+edit+export) | 283 MiB | 277 MiB |
+
+Rust import is within run-to-run noise on this host (spread ~24 ms). Re-check
+on M5 before treating the Rust column as a regression or win. Expected cell
+values in the grid and accounting-corpus checks come from fixture arithmetic,
+never from either engine.
 
 ## Imported XLSX patch export
 

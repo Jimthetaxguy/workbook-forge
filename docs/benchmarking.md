@@ -137,6 +137,14 @@ present.
 
 For memory rows, the numeric “median” field is **MiB** of peak RSS (`unit: MiB`).
 
+## Read-path note (Wave 2)
+
+On one Linux cloud host after the import optimizations, the seeded 100K grid
+reported about **2.2 s** Forge Python import (was ~3.1 s on the same host
+before the change), ~0.86 s Forge Rust import, and ~277 MiB Forge peak RSS for
+import+edit+export. Use `compare` against a baseline `results.json` from the
+same machine; cloud VM numbers are not comparable to M5.
+
 ## Smoke test
 
 ```sh

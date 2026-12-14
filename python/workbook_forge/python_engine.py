@@ -170,6 +170,20 @@ def _address(row: int, column: int) -> str:
 
 
 def _canonical(address: Any) -> str:
+    # Import keys are already canonical A1; avoid rebuilding the same string.
+    if isinstance(address, str) and address.isascii() and "$" not in address:
+        match = _CELL.fullmatch(address)
+        if match is not None and match[1].isupper() and match[1].isalpha():
+            column = 0
+            for letter in match[1]:
+                column = column * 26 + ord(letter) - 64
+                if column > 16_384:
+                    break
+            else:
+                if len(match[2]) <= 7:
+                    row = int(match[2])
+                    if column and row <= 1_048_576:
+                        return address
     return _address(*_coordinates(address))
 
 
@@ -238,6 +252,9 @@ def _read_document(source: Any) -> tuple[dict, int]:
         _fail("resource_limit", "at most 1024 worksheets")
     model = {"schema_version": 1, "sheets": [], "inputs": {}, "outputs": {}}
     names, identifiers, populated = set(), set(), 0
+    # Many cells share one style after import/JSON decode; validate each shape once.
+    style_by_id: dict[int, dict] = {}
+    style_by_key: dict[tuple, dict] = {}
     for sheet in sheets:
         _object(sheet, {"id", "name", "cells", "column_widths"})
         identifier, name = _string(sheet.get("id"), "sheet ID"), _string(sheet.get("name"), "sheet name")
@@ -251,7 +268,8 @@ def _read_document(source: Any) -> tuple[dict, int]:
         if populated > MAX_WORKBOOK_CELLS:
             _fail("resource_limit", "workbook exceeds 100000 populated cells")
         normalized = {"id": identifier, "name": name, "cells": {}, "column_widths": {}}
-        for address, cell in sorted(cells.items()):
+        # Address order is not semantic; digest/export sort when they need stability.
+        for address, cell in cells.items():
             if _canonical(address) != address:
                 _fail("invalid_reference", "cell map keys must be canonical uppercase unanchored A1 addresses")
             _object(cell, {"value", "formula", "cached_value", "style", "blocked_reason"})
@@ -267,12 +285,30 @@ def _read_document(source: Any) -> tuple[dict, int]:
                 item["formula"] = formula
             if cell.get("cached_value") is not None:
                 item["cached_value"] = _scalar(cell["cached_value"])
-            if cell.get("style") is not None:
-                item["style"] = _style(cell["style"])
+            style = cell.get("style")
+            if style is not None:
+                cached = None
+                raw_key = None
+                if isinstance(style, dict):
+                    cached = style_by_id.get(id(style))
+                    if cached is None:
+                        raw_key = tuple(
+                            sorted((key, value) for key, value in style.items() if value is not None)
+                        )
+                        cached = style_by_key.get(raw_key)
+                if cached is None:
+                    cached = _style(style)
+                    key = tuple(sorted(cached.items()))
+                    cached = style_by_key.setdefault(key, cached)
+                    if raw_key is not None:
+                        style_by_key.setdefault(raw_key, cached)
+                if isinstance(style, dict):
+                    style_by_id[id(style)] = cached
+                item["style"] = cached
             if cell.get("blocked_reason") is not None:
                 item["blocked_reason"] = _string(cell["blocked_reason"], "blocked reason")
             normalized["cells"][address] = item
-        for column, width in sorted(widths.items()):
+        for column, width in widths.items():
             if not re.fullmatch(r"[A-Z]+", column) or _coordinates(column + "1")[1] > 16384 or type(width) not in (int, float):
                 _fail("invalid_layout", "column widths require A-XFD keys and finite widths in (0,255]")
             width = _scalar(width)
