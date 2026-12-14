@@ -70,6 +70,7 @@ from a source checkout. The package name in either language is `workbook_forge`.
 
 | Goal | Use | What to check |
 | --- | --- | --- |
+| See what Core, the SDK adapters, and Formula Lab each own | [Architecture boundaries](docs/architecture-boundaries.md) | Dependency directions and crossing contracts before changing layers. |
 | Inspect an unfamiliar file | `intake --summary`, then `intake --paired` | Review `not_carried` before rebuilding a workbook. |
 | Recalculate a canonical model | `calculate` with a JSON or XLSX source | Check diagnostics, unresolved formulas and output origins. |
 | Keep unrelated parts of an existing file | [`import_xlsx` and `export_xlsx`](#what-survives-an-imported-edit) | Supply named bindings again on import. Keep the original file for comparison. |
@@ -439,6 +440,7 @@ and [compiler pipeline](docs/specs/compiler-pipeline.md) for design decisions.
 
 | Location | Contents |
 | --- | --- |
+| [Architecture boundaries](docs/architecture-boundaries.md) | Core, SDK adapters, and Formula Lab ownership, dependency directions, and crossing contracts |
 | [Python](python/workbook_forge/), [Rust](rust/) and [native bridge](native/) | Independent engines, workbook models, OOXML adapters and optional PyO3 integration |
 | [Catalogs](catalog/) | Function inventory, primitive definitions, agent operations, extraction patterns, licenses and schemas |
 | [Shared cases](fixtures/formula-cases.jsonl) | Expected outcomes for both evaluators |
