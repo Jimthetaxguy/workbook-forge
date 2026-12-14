@@ -20,6 +20,16 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Discount/maturity securities catalog batch
+
+- **Change:** Dual-engine `TBILLPRICE`, `TBILLYIELD`, `TBILLEQ`, `DISC`, `INTRATE`,
+  `RECEIVED`, `PRICEDISC`, `YIELDDISC`, `PRICEMAT` and `YIELDMAT` with Microsoft/
+  independent-arithmetic fixtures. Coverage 239→249 implemented; catalog-only
+  282→272; fixtures 3343→3374; sources 268→278; semantic specs 239→249.
+- **Boundary:** Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and odd
+  first/last remain catalog-only. TBILLEQ DSM>182 uses the longer bond-equivalent
+  branch as a Workbook Forge profile. No `schema_version`/`model_version` bump.
+
 ## 2026-12-14 — Array shaping batch (TRANSPOSE…EXPAND)
 
 Adds ten lookup/reference array-shaping functions in both engines with shared

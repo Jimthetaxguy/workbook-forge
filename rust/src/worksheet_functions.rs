@@ -1,7 +1,7 @@
 //! Everyday worksheet functions: scalar math, aggregates (including SUM,
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
-//! predicates, clock parts, cash-flow finance and the simple closed-form
-//! financial leftovers.
+//! predicates, clock parts, cash-flow finance, simple closed-form financial
+//! leftovers and discount/maturity securities.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -2311,6 +2311,256 @@ pub(super) fn simple_financial_call(
     }
 }
 
+/// DaysInYear for Actual/Actual security formulas (ExcelFinancialFunctions).
+fn security_days_in_year(start: i64, end: i64) -> Result<f64, FormulaError> {
+    let (sy, sm, sd) = excel_serial_ymd(start as f64)?;
+    let (ey, em, ed) = excel_serial_ymd(end as f64)?;
+    let within_one_year = sy == ey || (ey == sy + 1 && (sm > em || (sm == em && sd >= ed)));
+    if within_one_year {
+        let leap = if sy == ey {
+            sy == 1900 || is_gregorian_leap_year(sy)
+        } else if em == 2 && ed == 29 {
+            true
+        } else if ey != sy + 1 {
+            false
+        } else if sy == 1900 || is_gregorian_leap_year(sy) {
+            sm <= 2
+        } else if ey == 1900 || is_gregorian_leap_year(ey) {
+            em > 2
+        } else {
+            false
+        };
+        return Ok(if leap { 366.0 } else { 365.0 });
+    }
+    let tot_years = (ey - sy) + 1;
+    if tot_years <= 0 {
+        return Ok(365.0);
+    }
+    let tot_days = excel_ymd_to_serial(ey + 1, 1, 1)? - excel_ymd_to_serial(sy, 1, 1)?;
+    Ok(tot_days as f64 / tot_years as f64)
+}
+
+fn security_day_count(start: i64, end: i64, basis: i32) -> Result<(f64, f64), FormulaError> {
+    match basis {
+        0 | 4 => Ok((days_360_between(start, end, basis == 4) as f64, 360.0)),
+        1 => Ok(((end - start) as f64, security_days_in_year(start, end)?)),
+        2 => Ok(((end - start) as f64, 360.0)),
+        3 => Ok(((end - start) as f64, 365.0)),
+        _ => Err(FormulaError::Num),
+    }
+}
+
+fn maturity_day_count(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    basis: i32,
+) -> Result<(f64, f64, f64, f64), FormulaError> {
+    let (dim, _) = security_day_count(issue, maturity, basis)?;
+    let (a, _) = security_day_count(issue, settlement, basis)?;
+    let b = match basis {
+        1 => security_days_in_year(issue, settlement)?,
+        0 | 2 | 4 => 360.0,
+        3 => 365.0,
+        _ => return Err(FormulaError::Num),
+    };
+    Ok((b, dim, a, dim - a))
+}
+
+fn add_years_serial(serial: i64, years: i32) -> Result<i64, FormulaError> {
+    let (year, month, day) = excel_serial_ymd(serial as f64)?;
+    let target_year = year + years;
+    if !(1..=9999).contains(&target_year) {
+        return Err(FormulaError::Num);
+    }
+    let day = day.min(days_in_month(target_year, month));
+    excel_ymd_to_serial(target_year, month, day)
+}
+
+fn discount_maturity_parts(
+    args: &[Expr],
+    env: &Environment<'_>,
+    date_count: usize,
+    number_count: usize,
+    optional_basis: bool,
+) -> Result<(Vec<i64>, Vec<f64>, i32), FormulaError> {
+    let required = date_count + number_count;
+    let mut values = Vec::with_capacity(args.len() + 1);
+    for (index, expression) in args.iter().enumerate() {
+        if optional_basis && index == required && matches!(expression, Expr::Missing) {
+            values.push(Value::Number(0.0));
+            continue;
+        }
+        if matches!(expression, Expr::Missing) {
+            return Err(FormulaError::Value);
+        }
+        match argument(expression, env)? {
+            CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
+            CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+        }
+    }
+    if optional_basis && args.len() == required {
+        values.push(Value::Number(0.0));
+    }
+    for value in &values {
+        propagate_value_error(value)?;
+    }
+    let mut dates = Vec::with_capacity(date_count);
+    for value in &values[..date_count] {
+        dates.push(day_count_serial(value, FormulaError::Value)?);
+    }
+    let mut numbers = Vec::with_capacity(number_count);
+    for value in &values[date_count..date_count + number_count] {
+        let number = to_number(value)?;
+        if !number.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        numbers.push(number);
+    }
+    if !optional_basis {
+        return Ok((dates, numbers, 0));
+    }
+    let basis_number = to_number(&values[date_count + number_count])?;
+    if !basis_number.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let basis = basis_number.trunc() as i32;
+    if !(0..=4).contains(&basis) {
+        return Err(FormulaError::Num);
+    }
+    Ok((dates, numbers, basis))
+}
+
+/// TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT.
+#[inline(never)]
+pub(super) fn discount_maturity_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "TBILLPRICE" | "TBILLYIELD" | "TBILLEQ" => {
+            arity(name, args, 3, 3)?;
+            let (dates, numbers, _) = discount_maturity_parts(args, env, 2, 1, false)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let rate = numbers[0];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            let limit = add_years_serial(settlement, 1)?;
+            if maturity > limit {
+                return Err(FormulaError::Num);
+            }
+            if rate <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let dsm = (maturity - settlement) as f64;
+            let result = match name {
+                "TBILLPRICE" => {
+                    let price = 100.0 * (1.0 - rate * dsm / 360.0);
+                    if price <= 0.0 {
+                        return Err(FormulaError::Num);
+                    }
+                    price
+                }
+                "TBILLYIELD" => (100.0 - rate) / rate * 360.0 / dsm,
+                _ => {
+                    if dsm > 182.0 {
+                        let price = (100.0 - rate * 100.0 * dsm / 360.0) / 100.0;
+                        let days = if dsm == 366.0 { 366.0 } else { 365.0 };
+                        let term =
+                            (dsm / days).powi(2) - (2.0 * dsm / days - 1.0) * (1.0 - 1.0 / price);
+                        if term < 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        let denom = 2.0 * dsm / days - 1.0;
+                        if denom == 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        2.0 * (term.sqrt() - dsm / days) / denom
+                    } else {
+                        let denom = 360.0 - rate * dsm;
+                        if denom == 0.0 {
+                            return Err(FormulaError::Num);
+                        }
+                        365.0 * rate / denom
+                    }
+                }
+            };
+            finite_number(result)
+        }
+        "PRICEMAT" | "YIELDMAT" => {
+            arity(name, args, 5, 6)?;
+            let (dates, numbers, basis) = discount_maturity_parts(args, env, 3, 2, true)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let issue = dates[2];
+            let rate = numbers[0];
+            let second = numbers[1];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            if name == "PRICEMAT" {
+                if rate < 0.0 || second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+            } else if rate < 0.0 || second <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (b, dim, a, dsm) = maturity_day_count(settlement, maturity, issue, basis)?;
+            if dsm == 0.0 || b == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = if name == "PRICEMAT" {
+                (100.0 + (dim / b * rate * 100.0)) / (1.0 + (dsm / b * second))
+                    - (a / b * rate * 100.0)
+            } else {
+                let term1 = dim / b * rate + 1.0 - second / 100.0 - a / b * rate;
+                let term2 = second / 100.0 + a / b * rate;
+                if term2 == 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                term1 / term2 * (b / dsm)
+            };
+            finite_number(result)
+        }
+        "DISC" | "INTRATE" | "RECEIVED" | "PRICEDISC" | "YIELDDISC" => {
+            arity(name, args, 4, 5)?;
+            let (dates, numbers, basis) = discount_maturity_parts(args, env, 2, 2, true)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let first = numbers[0];
+            let second = numbers[1];
+            if settlement >= maturity {
+                return Err(FormulaError::Num);
+            }
+            if first <= 0.0 || second <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (dim, b) = security_day_count(settlement, maturity, basis)?;
+            if dim == 0.0 || b == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let result = match name {
+                "DISC" => (1.0 - first / second) * b / dim,
+                "INTRATE" => (second - first) / first * b / dim,
+                "RECEIVED" => {
+                    let discount_factor = second * dim / b;
+                    if discount_factor >= 1.0 {
+                        return Err(FormulaError::Num);
+                    }
+                    first / (1.0 - discount_factor)
+                }
+                "PRICEDISC" => second - first * second * dim / b,
+                _ => (second - first) / first * b / dim,
+            };
+            finite_number(result)
+        }
+        _ => unreachable!("discount_maturity_call name is a closed discount/maturity security"),
+    }
+}
+
 fn commas_integer(digits: &str) -> String {
     if digits.len() <= 3 {
         return digits.to_string();
@@ -3022,7 +3272,11 @@ fn take_drop_slice(
             if dropping {
                 return Err(FormulaError::Calc);
             }
-            count = if count > 0 { size as i64 } else { -(size as i64) };
+            count = if count > 0 {
+                size as i64
+            } else {
+                -(size as i64)
+            };
         }
         if dropping {
             if count > 0 {
