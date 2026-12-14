@@ -20,6 +20,15 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Array shaping batch (TRANSPOSE…EXPAND)
+
+Adds ten lookup/reference array-shaping functions in both engines with shared
+fixtures from Microsoft pages and independent SEQUENCE/array-constant
+arithmetic: `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`,
+`CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND`. Coverage 229→239 implemented;
+fixtures 3,299→3,339. Worksheet spill projection remains unsupported.
+DROP(array,0) keeps the array (profile vs Microsoft's TAKE-copied wording).
+
 ## Project activity
 
 ### 2026-12-14 — cursor/Composer — TEXT month/weekday, mixed #/0, fractions, IFS blanks

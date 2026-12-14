@@ -1,8 +1,9 @@
-"""Text, lookup, aggregate/stat, cash-flow and simple-financial helpers.
+"""Text, lookup, aggregate/stat, cash-flow, simple-financial and array-shaping helpers.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
 (including trigonometry) and XOR stay in ``__init__`` until a later extract.
-Public evaluate APIs remain on the package root.
+FILTER/SORT/UNIQUE/SEQUENCE stay beside them in ``__init__``; TRANSPOSE and the
+dynamic-array shaping family live here. Public evaluate APIs remain on the package root.
 """
 
 from __future__ import annotations
@@ -34,8 +35,11 @@ from . import (
     _eval,
     _eval_value,
     _excel_text_length_units,
+    _OPTIONAL_OMITTED,
+    _filter_matrix,
     _finite_number,
     _flatten,
+    _formula_array_result,
     _join_text_bounded,
     _keeps_reference,
     _number_argument,
@@ -91,6 +95,19 @@ _TEXT_FORMAT_ARITY = {
     "NUMBERVALUE": (1, 3),
     "TEXT": (2, 2),
 }
+
+_ARRAY_SHAPING_NAMES = frozenset({
+    "TRANSPOSE",
+    "TOCOL",
+    "TOROW",
+    "HSTACK",
+    "VSTACK",
+    "CHOOSECOLS",
+    "CHOOSEROWS",
+    "TAKE",
+    "DROP",
+    "EXPAND",
+})
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
@@ -2118,3 +2135,408 @@ def _cash_flow_call(
     if cost == 0.0 or not math.isfinite(cost) or not math.isfinite(income):
         return ErrorValue("#NUM!", "MIRR is outside the supported numeric range")
     return _finite_number(_real_power(-income / cost, 1.0 / (len(flows) - 1)) - 1.0)
+
+
+def _blank_to_zero(value: Scalar) -> Scalar:
+    """Blank cells become 0 in TOCOL/TOROW/HSTACK/VSTACK (Microsoft pages)."""
+    return 0.0 if value is None else value
+
+
+def _is_blank_cell(value: Scalar) -> bool:
+    return value is None
+
+
+def _is_error_cell(value: Scalar) -> bool:
+    return isinstance(value, ErrorValue)
+
+
+def _array_shaping_count(
+    value: object,
+    *,
+    name: str,
+    label: str,
+) -> int | None | ErrorValue:
+    """Optional TAKE/DROP/EXPAND count: omitted → None; blank cell → 0."""
+    if value is _OPTIONAL_OMITTED:
+        return None
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} {label} must be scalar")
+    if value is None:
+        return 0
+    number = _binary64(value)
+    if isinstance(number, ErrorValue):
+        return number
+    if not math.isfinite(number):
+        return ErrorValue("#NUM!", f"{name} {label} must be finite")
+    return int(math.trunc(number))
+
+
+def _resolve_axis_index(index: int, length: int, *, name: str) -> int | ErrorValue:
+    """1-based index; negatives count from the end (CHOOSECOLS/CHOOSEROWS)."""
+    if index == 0 or abs(index) > length:
+        return ErrorValue("#VALUE!", f"{name} index is outside the array")
+    return index - 1 if index > 0 else length + index
+
+
+def _take_drop_slice(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    rows: int | None,
+    columns: int | None,
+    *,
+    name: str,
+    dropping: bool,
+) -> ArrayValue | ErrorValue:
+    """Shared TAKE/DROP axis slicing. Empty result is #CALC!."""
+    height = len(matrix)
+    width = len(matrix[0])
+    if rows is None and columns is None:
+        return ErrorValue("#VALUE!", f"{name} needs rows or columns")
+
+    def axis(count: int | None, size: int) -> tuple[int, int] | ErrorValue:
+        if count is None:
+            return 0, size
+        if not dropping and count == 0:
+            return ErrorValue("#CALC!", f"{name} produced an empty array")
+        if dropping and count == 0:
+            # DROP(array, 0) keeps the axis. Microsoft's DROP page copies TAKE's
+            # "0 → #CALC!" wording; keep-all matches the verb and is a profile.
+            return 0, size
+        if abs(count) >= size:
+            if dropping:
+                return ErrorValue("#CALC!", f"{name} produced an empty array")
+            # TAKE more than available returns the whole axis (Excel).
+            count = size if count > 0 else -size
+        if dropping:
+            if count > 0:
+                return count, size
+            return 0, size + count
+        if count > 0:
+            return 0, count
+        return size + count, size
+
+    row_span = axis(rows, height)
+    if isinstance(row_span, ErrorValue):
+        return row_span
+    col_span = axis(columns, width)
+    if isinstance(col_span, ErrorValue):
+        return col_span
+    row_start, row_end = row_span
+    col_start, col_end = col_span
+    if row_start >= row_end or col_start >= col_end:
+        return ErrorValue("#CALC!", f"{name} produced an empty array")
+    result = tuple(
+        tuple(matrix[row][col] for col in range(col_start, col_end))
+        for row in range(row_start, row_end)
+    )
+    return _formula_array_result(result)
+
+
+def _stack_arrays(
+    matrices: list[tuple[tuple[Scalar, ...], ...]],
+    *,
+    horizontal: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    """HSTACK / VSTACK with #N/A padding and blank→0 (Microsoft examples)."""
+    if not matrices:
+        return ErrorValue("#VALUE!", f"{name} needs at least one array")
+    na = ErrorValue("#N/A", f"{name} pad")
+    if horizontal:
+        height = max(len(matrix) for matrix in matrices)
+        width = sum(len(matrix[0]) for matrix in matrices)
+        if height * width > 100_000:
+            return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+        rows: list[list[Scalar]] = [[na] * width for _ in range(height)]
+        col_offset = 0
+        for matrix in matrices:
+            block_h = len(matrix)
+            block_w = len(matrix[0])
+            for row in range(block_h):
+                for col in range(block_w):
+                    rows[row][col_offset + col] = _blank_to_zero(matrix[row][col])
+            col_offset += block_w
+        return _formula_array_result(tuple(tuple(row) for row in rows))
+
+    width = max(len(matrix[0]) for matrix in matrices)
+    height = sum(len(matrix) for matrix in matrices)
+    if height * width > 100_000:
+        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    rows = []
+    for matrix in matrices:
+        block_w = len(matrix[0])
+        for row in matrix:
+            out = [_blank_to_zero(value) for value in row]
+            if block_w < width:
+                out.extend([na] * (width - block_w))
+            rows.append(tuple(out))
+    return _formula_array_result(tuple(rows))
+
+
+def _flatten_scan(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    *,
+    ignore: int,
+    by_column: bool,
+    as_row: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    """TOCOL / TOROW scan with ignore blanks/errors."""
+    height = len(matrix)
+    width = len(matrix[0])
+    values: list[Scalar] = []
+    if by_column:
+        order = ((row, col) for col in range(width) for row in range(height))
+    else:
+        order = ((row, col) for row in range(height) for col in range(width))
+    for row, col in order:
+        value = matrix[row][col]
+        blank = _is_blank_cell(value)
+        error = _is_error_cell(value)
+        if ignore in {1, 3} and blank:
+            continue
+        if ignore in {2, 3} and error:
+            continue
+        values.append(_blank_to_zero(value))
+    if not values:
+        return ErrorValue("#CALC!", f"{name} produced an empty array")
+    if len(values) > 100_000:
+        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    if as_row:
+        return _formula_array_result((tuple(values),))
+    return _formula_array_result(tuple((value,) for value in values))
+
+
+def _choose_axes(
+    matrix: tuple[tuple[Scalar, ...], ...],
+    indices: list[int],
+    *,
+    by_column: bool,
+    name: str,
+) -> ArrayValue | ErrorValue:
+    height = len(matrix)
+    width = len(matrix[0])
+    length = width if by_column else height
+    resolved: list[int] = []
+    for index in indices:
+        position = _resolve_axis_index(index, length, name=name)
+        if isinstance(position, ErrorValue):
+            return position
+        resolved.append(position)
+    if by_column:
+        result = tuple(tuple(row[index] for index in resolved) for row in matrix)
+    else:
+        result = tuple(matrix[index] for index in resolved)
+    return _formula_array_result(result)
+
+
+def _array_shaping_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND."""
+    if name == "TRANSPOSE":
+        arity_error = _arity_range(name, 1, 1, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        height = len(matrix)
+        width = len(matrix[0])
+        transposed = tuple(
+            tuple(matrix[row][col] for row in range(height)) for col in range(width)
+        )
+        return _formula_array_result(transposed)
+
+    if name in {"HSTACK", "VSTACK"}:
+        if len(children) < 1:
+            return ErrorValue("#VALUE!", f"{name} needs at least one array")
+        if len(children) > 254:
+            return ErrorValue("#VALUE!", f"{name} accepts at most 254 arrays")
+        matrices: list[tuple[tuple[Scalar, ...], ...]] = []
+        for child in children:
+            if child.kind == "missing":
+                return ErrorValue("#VALUE!", f"{name} array arguments cannot be omitted")
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            matrices.append(_filter_matrix(value))
+        return _stack_arrays(matrices, horizontal=(name == "HSTACK"), name=name)
+
+    if name in {"TOCOL", "TOROW"}:
+        arity_error = _arity_range(name, 1, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+
+        def optional_scalar(index: int, default: object) -> object | ErrorValue:
+            if index >= len(children) or children[index].kind == "missing":
+                return default
+            value = _eval_value(children[index], cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, (_Range, ArrayValue)):
+                return ErrorValue("#VALUE!", f"{name} selectors must be scalar")
+            return value
+
+        ignore_value = optional_scalar(1, 0)
+        scan_value = optional_scalar(2, False)
+        for value in (ignore_value, scan_value):
+            if isinstance(value, ErrorValue):
+                return value
+        ignore_number = _binary64(ignore_value)
+        if isinstance(ignore_number, ErrorValue):
+            return ignore_number
+        if not math.isfinite(ignore_number) or not float(ignore_number).is_integer():
+            return ErrorValue("#VALUE!", f"{name} ignore must be 0, 1, 2 or 3")
+        ignore = int(ignore_number)
+        if ignore not in {0, 1, 2, 3}:
+            return ErrorValue("#VALUE!", f"{name} ignore must be 0, 1, 2 or 3")
+        if isinstance(scan_value, bool):
+            by_column = scan_value
+        else:
+            truth = _truth(scan_value)
+            if isinstance(truth, ErrorValue):
+                return truth
+            by_column = truth
+        return _flatten_scan(
+            matrix,
+            ignore=ignore,
+            by_column=by_column,
+            as_row=(name == "TOROW"),
+            name=name,
+        )
+
+    if name in {"CHOOSECOLS", "CHOOSEROWS"}:
+        if len(children) < 2:
+            return ErrorValue("#VALUE!", f"{name} needs an array and at least one index")
+        if len(children) > 254:
+            return ErrorValue("#VALUE!", f"{name} accepts at most 253 indices")
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        indices: list[int] = []
+        for child in children[1:]:
+            if child.kind == "missing":
+                return ErrorValue("#VALUE!", f"{name} index arguments cannot be omitted")
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            if isinstance(value, (_Range, ArrayValue)):
+                # Array-constant index packs are refused in this slice.
+                return ErrorValue("#VALUE!", f"{name} indices must be scalar")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            if not math.isfinite(number) or not float(number).is_integer():
+                return ErrorValue("#VALUE!", f"{name} index must be a whole number")
+            indices.append(int(number))
+        return _choose_axes(
+            matrix,
+            indices,
+            by_column=(name == "CHOOSECOLS"),
+            name=name,
+        )
+
+    if name in {"TAKE", "DROP"}:
+        arity_error = _arity_range(name, 2, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+
+        def evaluated(index: int) -> object:
+            if index >= len(children) or children[index].kind == "missing":
+                return _OPTIONAL_OMITTED
+            return _eval_value(children[index], cells, sheet_name, budget)
+
+        rows_value = evaluated(1)
+        columns_value = evaluated(2) if len(children) >= 3 else _OPTIONAL_OMITTED
+        for value in (rows_value, columns_value):
+            if isinstance(value, ErrorValue):
+                return value
+        rows = _array_shaping_count(rows_value, name=name, label="rows")
+        if isinstance(rows, ErrorValue):
+            return rows
+        columns = _array_shaping_count(columns_value, name=name, label="columns")
+        if isinstance(columns, ErrorValue):
+            return columns
+        return _take_drop_slice(
+            matrix,
+            rows,
+            columns,
+            name=name,
+            dropping=(name == "DROP"),
+        )
+
+    if name == "EXPAND":
+        arity_error = _arity_range(name, 2, 4, len(children))
+        if arity_error is not None:
+            return arity_error
+        source = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(source, ErrorValue):
+            return source
+        matrix = _filter_matrix(source)
+        height = len(matrix)
+        width = len(matrix[0])
+
+        def evaluated(index: int) -> object:
+            if index >= len(children) or children[index].kind == "missing":
+                return _OPTIONAL_OMITTED
+            return _eval_value(children[index], cells, sheet_name, budget)
+
+        rows_value = evaluated(1)
+        columns_value = evaluated(2)
+        pad_value = evaluated(3)
+        for value in (rows_value, columns_value):
+            if isinstance(value, ErrorValue):
+                return value
+        rows = _array_shaping_count(rows_value, name=name, label="rows")
+        if isinstance(rows, ErrorValue):
+            return rows
+        columns = _array_shaping_count(columns_value, name=name, label="columns")
+        if isinstance(columns, ErrorValue):
+            return columns
+        if rows is None:
+            rows = height
+        if columns is None:
+            columns = width
+        if rows < height or columns < width:
+            return ErrorValue("#VALUE!", "EXPAND cannot shrink an array")
+        if rows <= 0 or columns <= 0:
+            return ErrorValue("#VALUE!", "EXPAND dimensions must be positive")
+        if rows * columns > 100_000:
+            return ErrorValue("#NUM!", "EXPAND exceeds the 100000-cell evaluation limit")
+        # pad_with error values (including #N/A) stay as the pad cell content.
+        if pad_value is _OPTIONAL_OMITTED:
+            pad: Scalar = ErrorValue("#N/A", "EXPAND default pad")
+        elif isinstance(pad_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "EXPAND pad_with must be scalar")
+        elif isinstance(pad_value, ErrorValue):
+            pad = pad_value
+        else:
+            pad = _dereference(pad_value)  # type: ignore[assignment]
+        result = []
+        for row in range(rows):
+            out_row: list[Scalar] = []
+            for col in range(columns):
+                if row < height and col < width:
+                    out_row.append(matrix[row][col])
+                else:
+                    out_row.append(pad)
+            result.append(tuple(out_row))
+        return _formula_array_result(tuple(result))
+
+    return ErrorValue("#NAME?", f"unsupported array shaping function {name}")

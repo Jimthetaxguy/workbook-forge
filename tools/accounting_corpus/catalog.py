@@ -23,11 +23,6 @@ UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
         "workaround": "Use fixed sheet-qualified ranges per entity",
     },
     {
-        "name": "TRANSPOSE",
-        "want": "Flip allocation matrices",
-        "workaround": "Author the transposed layout explicitly",
-    },
-    {
         "name": "MMULT",
         "want": "Matrix multiply for multi-factor apportionment",
         "workaround": "SUMPRODUCT over explicit factor columns",

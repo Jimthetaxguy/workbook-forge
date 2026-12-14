@@ -604,15 +604,15 @@
       "name": "CHOOSECOLS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHOOSEROWS": {
       "name": "CHOOSEROWS",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CLEAN": {
       "name": "CLEAN",
@@ -1122,8 +1122,8 @@
       "name": "DROP",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSTDEV": {
       "name": "DSTDEV",
@@ -1262,8 +1262,8 @@
       "name": "EXPAND",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EXPON.DIST": {
       "name": "EXPON.DIST",
@@ -1640,8 +1640,8 @@
       "name": "HSTACK",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HYPERLINK": {
       "name": "HYPERLINK",
@@ -3348,8 +3348,8 @@
       "name": "TAKE",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TAN": {
       "name": "TAN",
@@ -3453,8 +3453,8 @@
       "name": "TOCOL",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TODAY": {
       "name": "TODAY",
@@ -3467,8 +3467,8 @@
       "name": "TOROW",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRANSLATE": {
       "name": "TRANSLATE",
@@ -3481,8 +3481,8 @@
       "name": "TRANSPOSE",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TREND": {
       "name": "TREND",
@@ -3642,8 +3642,8 @@
       "name": "VSTACK",
       "known": true,
       "category": "Look and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "WEBSERVICE": {
       "name": "WEBSERVICE",

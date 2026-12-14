@@ -444,3 +444,16 @@ formula API. That does not imply that the workbook adapters can place or edit
 worksheet spill cells. Input bindings remain explicit application metadata and
 must be supplied when importing XLSX; Excel defined names do not establish those
 bindings automatically.
+
+
+### Array shaping (TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*, TAKE, DROP, EXPAND)
+
+Bounded `ArrayValue` results only; worksheet spill is unsupported. Blank cells
+become 0 in TOCOL/TOROW (ignore 0) and in HSTACK/VSTACK source cells, as
+Microsoft's pages state. HSTACK/VSTACK pad shorter/narrower arrays with `#N/A`.
+TAKE(…,0) is `#CALC!`. DROP(…,0) keeps the array (Workbook Forge profile;
+Microsoft's DROP page copies TAKE's zero wording). CHOOSECOLS/CHOOSEROWS accept
+scalar whole-number indices only in this slice; array-constant index packs are
+`#VALUE!`. Expected values come from Microsoft examples or independent
+SEQUENCE/array-constant arithmetic.
+

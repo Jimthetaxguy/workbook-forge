@@ -3037,6 +3037,8 @@ def _eval(
             return _sort_call(node.children, cells, sheet_name, budget)
         if name == "UNIQUE":
             return _unique_call(node.children, cells, sheet_name, budget)
+        if name in _ARRAY_SHAPING_NAMES:
+            return _array_shaping_call(name, node.children, cells, sheet_name, budget)
         if name in {"NETWORKDAYS", "WORKDAY", "NETWORKDAYS.INTL", "WORKDAY.INTL"}:
             return _working_day_call(name, node.children, cells, sheet_name, budget)
         if name in {"WEEKDAY", "WEEKNUM", "ISOWEEKNUM"}:
@@ -5016,6 +5018,7 @@ def _number_argument(
 # (see worksheet_functions.py).
 from .worksheet_functions import (  # noqa: E402
     _AGGREGATE_FUNCTIONS,
+    _ARRAY_SHAPING_NAMES,
     _CASH_FLOW_ARITY,
     _SIMPLE_FINANCIAL_ARITY,
     _TEXT_FORMAT_ARITY,
@@ -5023,6 +5026,7 @@ from .worksheet_functions import (  # noqa: E402
     _address_call,
     _aggregate_call,
     _areas_call,
+    _array_shaping_call,
     _averagea_call,
     _cash_flow_call,
     _choose_call,
