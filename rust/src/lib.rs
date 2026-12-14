@@ -4015,119 +4015,16 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
             return worksheet_functions::cash_flow_call(name, args, env);
         }
-        "HOUR" | "MINUTE" | "SECOND" => {
-            arity(name, args, 1, 1)?;
-            let serial = to_number(&eval_scalar(&args[0], env)?)?;
-            let (hour, minute, second) = excel_time_hms(serial)?;
-            let value = match name {
-                "HOUR" => hour,
-                "MINUTE" => minute,
-                _ => second,
-            };
-            return Ok(Value::Number(value as f64));
+        "HOUR" | "MINUTE" | "SECOND" | "TIME" => {
+            return worksheet_functions::clock_call(name, args, env);
         }
-        "TIME" => {
-            arity(name, args, 3, 3)?;
-            let mut units = [0_i64; 3];
-            for (index, argument) in args.iter().enumerate() {
-                let number = to_number(&eval_scalar(argument, env)?)?;
-                if !number.is_finite() || !(0.0..=32_767.0).contains(&number) {
-                    return Err(FormulaError::Num);
-                }
-                units[index] = number.trunc() as i64;
-            }
-            let total_seconds = units[0] * 3_600 + units[1] * 60 + units[2];
-            return Ok(Value::Number(
-                total_seconds.rem_euclid(86_400) as f64 / 86_400.0,
-            ));
-        }
-        "TRUNC" => {
-            arity(name, args, 1, 2)?;
-            let number = to_number(&eval_scalar(&args[0], env)?)?;
-            let digits = match args.get(1) {
-                None | Some(Expr::Missing) => 0,
-                Some(expression) => decimal_digits(&eval_scalar(expression, env)?)?,
-            };
-            return Ok(Value::Number(round_to_precision(
-                number,
-                digits,
-                "toward-zero",
-            )?));
-        }
-        "EVEN" | "ODD" | "ISEVEN" | "ISODD" => {
-            arity(name, args, 1, 1)?;
-            let evaluated = eval(&args[0], env)?;
-            let value = match evaluated {
-                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
-            };
-            if matches!(name, "EVEN" | "ODD") {
-                let number = to_number(&value)?;
-                return Ok(Value::Number(round_to_parity(number, name == "ODD")?));
-            }
-            let number = match value {
-                Value::Number(number) => number,
-                Value::Error(error) => return Err(error),
-                _ => return Err(FormulaError::Value),
-            };
-            return Ok(Value::Bool(test_integer_parity(number, name == "ISODD")?));
+        "TRUNC" | "EVEN" | "ODD" | "ISEVEN" | "ISODD" => {
+            return worksheet_functions::trunc_parity_call(name, args, env);
         }
         "TEXTBEFORE" | "TEXTAFTER" => return text_extract(name, args, env),
         "ISBLANK" | "ISNUMBER" | "ISNONTEXT" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR"
         | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => {
-            arity(name, args, 1, 1)?;
-            let evaluated = match eval(&args[0], env) {
-                Ok(value) => value,
-                Err(error) if error.excel_code().is_some() => {
-                    // TYPE, ERROR.TYPE and IS* inspect error values. N and T
-                    // propagate them. is_excel_value_error omits #NULL!,
-                    // #CALC! and #SPILL!, so this path uses excel_code.
-                    return match name {
-                        "TYPE" => Ok(Value::Number(16.0)),
-                        "ERROR.TYPE" => Ok(error_type_code(&error)?),
-                        "ISNONTEXT" => Ok(Value::Bool(true)),
-                        "N" | "T" => Err(error),
-                        "ISERR" | "ISERROR" | "ISNA" => {
-                            Ok(Value::Bool(error_predicate_matches(name, &error)))
-                        }
-                        _ => Ok(Value::Bool(false)),
-                    };
-                }
-                Err(error) => return Err(error),
-            };
-            if name == "TYPE" && matches!(evaluated, CalcValue::Array(_)) {
-                return Ok(Value::Number(64.0));
-            }
-            let value = match evaluated {
-                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
-            };
-            return match name {
-                "TYPE" => Ok(Value::Number(type_code(&value))),
-                "ERROR.TYPE" => match value {
-                    Value::Error(error) => Ok(error_type_code(&error)?),
-                    _ => Err(FormulaError::NA),
-                },
-                "N" => match value {
-                    Value::Error(error) => Err(error),
-                    other => Ok(Value::Number(n_value(&other))),
-                },
-                "T" => match value {
-                    Value::Error(error) => Err(error),
-                    Value::Text(text) => Ok(Value::Text(text)),
-                    _ => Ok(Value::Text(String::new())),
-                },
-                "ISERR" | "ISERROR" | "ISNA" => Ok(Value::Bool(match value {
-                    Value::Error(error) => error_predicate_matches(name, &error),
-                    _ => false,
-                })),
-                "ISBLANK" => Ok(Value::Bool(matches!(value, Value::Blank))),
-                "ISNUMBER" => Ok(Value::Bool(matches!(value, Value::Number(_)))),
-                "ISTEXT" => Ok(Value::Bool(matches!(value, Value::Text(_)))),
-                "ISNONTEXT" => Ok(Value::Bool(!matches!(value, Value::Text(_)))),
-                "ISLOGICAL" => Ok(Value::Bool(matches!(value, Value::Bool(_)))),
-                _ => unreachable!(),
-            };
+            return worksheet_functions::type_info_call(name, args, env);
         }
         "COUNTBLANK" => {
             arity(name, args, 1, 1)?;

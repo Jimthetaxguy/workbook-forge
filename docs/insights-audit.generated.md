@@ -46,7 +46,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 8289 | `rust/src/lib.rs` | 9829 | 0.843 |
+| `python/workbook_forge/__init__.py` | 7556 | `rust/src/lib.rs` | 9726 | 0.777 |
+| `python/workbook_forge/worksheet_functions.py` | 819 | `rust/src/worksheet_functions.rs` | 2012 | 0.407 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1374 | `rust/src/xlsx/mod.rs` | 2811 | 0.489 |
 | `python/workbook_forge/session.py` | 364 | `rust/src/session.rs` | 590 | 0.617 |
@@ -63,12 +64,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 8289 | `python/workbook_forge/__init__.py` |
+| 7556 | `python/workbook_forge/__init__.py` |
 | 2309 | `python/workbook_forge/workbook.py` |
 | 1374 | `python/workbook_forge/xlsx.py` |
 | 1284 | `python/workbook_forge/model.py` |
 | 1009 | `python/workbook_forge/python_engine.py` |
 | 890 | `python/workbook_forge/source_graph.py` |
+| 819 | `python/workbook_forge/worksheet_functions.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
 | 512 | `python/workbook_forge/primitives.py` |
@@ -77,17 +79,16 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 418 | `python/workbook_forge/cli.py` |
 | 395 | `python/workbook_forge/canonical_roundtrip.py` |
 | 395 | `python/workbook_forge/evidence.py` |
-| 374 | `python/workbook_forge/convert.py` |
 
 ### rust
 
 | Lines | Path |
 | ---: | --- |
-| 9829 | `rust/src/lib.rs` |
+| 9726 | `rust/src/lib.rs` |
 | 3870 | `rust/src/toolkit.rs` |
 | 2811 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
-| 1863 | `rust/src/worksheet_functions.rs` |
+| 2012 | `rust/src/worksheet_functions.rs` |
 | 1406 | `rust/src/primitives.rs` |
 | 1316 | `rust/src/browser_contract.rs` |
 | 1311 | `rust/src/agent.rs` |
@@ -131,8 +132,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 627 | `tools/corpus/generate_corpus.py` |
 | 591 | `tools/sanitize_receipt.py` |
 | 489 | `tools/jev_critic.py` |
+| 425 | `tools/insights_audit.py` |
 | 424 | `tools/capability_matrix.py` |
-| 421 | `tools/insights_audit.py` |
 | 298 | `tools/corpus/capabilities.py` |
 | 270 | `tools/review/build_packet.py` |
 | 243 | `tools/compiler_phase_benchmark.py` |

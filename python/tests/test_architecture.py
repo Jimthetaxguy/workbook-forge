@@ -35,6 +35,10 @@ PYTHON_ORDER = [
     "volatile",
     "source_contract",
     "xml_patterns",
+    # Twin of rust/src/worksheet_functions.rs: below the evaluator root, with
+    # a recorded upward import of shared types from ``__init__`` (Rust uses
+    # ``use super::*`` for the same seam).
+    "worksheet_functions",
     "__init__",
     "expressions",
     "primitives",
@@ -64,6 +68,10 @@ PYTHON_ORDER = [
 
 # (module, the later module it uses). Each is a real cycle to remove.
 PYTHON_UPWARD = {
+    # Text/lookup helpers import shared evaluator types from the package root;
+    # ``__init__`` dispatches into those helpers. Same seam as Rust
+    # ``worksheet_functions`` + ``use super::*``.
+    ("worksheet_functions", "__init__"),
     # The envelope is assembled from what the importer holds, and the
     # importer hands back an envelope.
     ("envelope", "xlsx"),
@@ -75,7 +83,14 @@ PYTHON_STANDALONE_IMPORTS = {"__future__", "math", "re", "sys"}
 
 # The evaluator and the calculation session do arithmetic on values they are
 # handed. Reading packages, files and processes belongs to the modules above.
-PYTHON_EVALUATOR = ["__init__", "expressions", "primitives", "volatile", "python_engine"]
+PYTHON_EVALUATOR = [
+    "__init__",
+    "worksheet_functions",
+    "expressions",
+    "primitives",
+    "volatile",
+    "python_engine",
+]
 PYTHON_FILE_WORK = {
     "argparse", "pathlib", "shutil", "socket", "subprocess", "tempfile", "urllib", "xml", "zipfile",
 }
