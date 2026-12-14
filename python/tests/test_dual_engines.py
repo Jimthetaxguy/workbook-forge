@@ -304,6 +304,12 @@ def test_array_constant_copy_keeps_the_constant(engine):
     assert copied == '=SUM((A2*{1,-2.5;"a""b",#N/A}))'
 
 
+def test_array_constant_copy_shifts_only_a_following_reference(engine):
+    # The case above puts the reference left of the constant. One to the right
+    # takes the caller's column delta, not the array's width.
+    assert engine.copy_formula("={1,2}+A1", 0, 1) == "=({1,2}+B1)"
+
+
 @pytest.mark.parametrize("change", [
     lambda d: d.pop("schema_version"),
     lambda d: d.update(schema_version=0),
