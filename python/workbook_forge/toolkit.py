@@ -329,7 +329,13 @@ class WorkbookModel:
             # Store the pair together. A concurrent reader can replace it,
             # but a digest can only be attached to its own revision.
             self._digest_at = revision, digest
-        report = self._engine_report(workers, context=context)
+        # Pass context only when pinned so monkeypatched _engine_report helpers
+        # that take just workers (digest-race tests) keep working.
+        report = (
+            self._engine_report(workers)
+            if context is None
+            else self._engine_report(workers, context=context)
+        )
         report["backend"] = self.backend
         if report["revision"] == revision:
             report["model_digest"] = digest
