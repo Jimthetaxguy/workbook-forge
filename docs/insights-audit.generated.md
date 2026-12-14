@@ -106,19 +106,19 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 2020 | `web/univer-spike/tests/edit-export.spec.ts` |
 | 1369 | `web/univer-spike/src/adapter.ts` |
-| 842 | `web/univer-spike/src/main.ts` |
+| 887 | `web/univer-spike/src/main.ts` |
 | 743 | `web/univer-spike/tests/fill-clipboard.spec.ts` |
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 571 | `web/forge-engine/src/engine.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
+| 326 | `web/univer-spike/src/view-modules/validate.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 301 | `web/univer-spike/src/function-notes.ts` |
-| 271 | `web/univer-spike/src/view-modules/validate.ts` |
+| 291 | `web/univer-spike/src/view-modules/types.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
-| 243 | `web/univer-spike/src/view-modules/types.ts` |
-| 184 | `web/univer-spike/src/view-modules/bound-form.ts` |
+| 175 | `web/univer-spike/src/view-modules/bound-form.ts` |
 
 ### tools
 
