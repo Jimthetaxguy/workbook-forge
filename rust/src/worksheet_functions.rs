@@ -2954,3 +2954,412 @@ pub(super) fn text_format_call(
         _ => unreachable!("text_format_call name is a ledger text-format function"),
     }
 }
+
+/// Dynamic-array shaping: TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*,
+/// TAKE, DROP and EXPAND. Twin of Python `_array_shaping_call`.
+fn blank_to_zero(value: Value) -> Value {
+    match value {
+        Value::Blank => Value::Number(0.0),
+        other => other,
+    }
+}
+
+fn shaping_count(value: Option<&Value>, name: &str) -> Result<Option<i64>, FormulaError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    propagate_value_error(value)?;
+    let number = to_number(value)?;
+    if !number.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let _ = name;
+    Ok(Some(number.trunc() as i64))
+}
+
+fn resolve_axis_index(index: i64, length: usize) -> Result<usize, FormulaError> {
+    if index == 0 || index.unsigned_abs() as usize > length {
+        return Err(FormulaError::Value);
+    }
+    if index > 0 {
+        Ok((index - 1) as usize)
+    } else {
+        Ok(length - (-index as usize))
+    }
+}
+
+fn finish_array(rows: Vec<Vec<Value>>) -> Result<CalcValue, FormulaError> {
+    validate_finite_array_numbers(&rows)?;
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+fn take_drop_slice(
+    matrix: &[Vec<Value>],
+    rows: Option<i64>,
+    columns: Option<i64>,
+    dropping: bool,
+) -> Result<CalcValue, FormulaError> {
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    if rows.is_none() && columns.is_none() {
+        return Err(FormulaError::Value);
+    }
+
+    let axis = |count: Option<i64>, size: usize| -> Result<(usize, usize), FormulaError> {
+        let Some(count) = count else {
+            return Ok((0, size));
+        };
+        if !dropping && count == 0 {
+            return Err(FormulaError::Calc);
+        }
+        if dropping && count == 0 {
+            // DROP(array, 0) keeps the axis; Microsoft's DROP page copies TAKE's
+            // "0 → #CALC!" wording. Keep-all matches the verb (profile).
+            return Ok((0, size));
+        }
+        let mut count = count;
+        if count.unsigned_abs() as usize >= size {
+            if dropping {
+                return Err(FormulaError::Calc);
+            }
+            count = if count > 0 { size as i64 } else { -(size as i64) };
+        }
+        if dropping {
+            if count > 0 {
+                Ok((count as usize, size))
+            } else {
+                Ok((0, size - (-count as usize)))
+            }
+        } else if count > 0 {
+            Ok((0, count as usize))
+        } else {
+            Ok((size - (-count as usize), size))
+        }
+    };
+
+    let (row_start, row_end) = axis(rows, height)?;
+    let (col_start, col_end) = axis(columns, width)?;
+    if row_start >= row_end || col_start >= col_end {
+        return Err(FormulaError::Calc);
+    }
+    let result = matrix[row_start..row_end]
+        .iter()
+        .map(|row| row[col_start..col_end].to_vec())
+        .collect();
+    finish_array(result)
+}
+
+fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcValue, FormulaError> {
+    if matrices.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let na = Value::Error(FormulaError::NA);
+    if horizontal {
+        let height = matrices.iter().map(Vec::len).max().unwrap_or(0);
+        let width = matrices
+            .iter()
+            .map(|matrix| matrix.first().map_or(0, Vec::len))
+            .sum::<usize>();
+        if height.saturating_mul(width) > MAX_ARRAY_CELLS {
+            return Err(FormulaError::Num);
+        }
+        let mut rows = vec![vec![na.clone(); width]; height];
+        let mut col_offset = 0usize;
+        for matrix in matrices {
+            let block_h = matrix.len();
+            let block_w = matrix.first().map_or(0, Vec::len);
+            for row in 0..block_h {
+                for col in 0..block_w {
+                    rows[row][col_offset + col] = blank_to_zero(matrix[row][col].clone());
+                }
+            }
+            col_offset += block_w;
+        }
+        return finish_array(rows);
+    }
+
+    let width = matrices
+        .iter()
+        .map(|matrix| matrix.first().map_or(0, Vec::len))
+        .max()
+        .unwrap_or(0);
+    let height = matrices.iter().map(Vec::len).sum::<usize>();
+    if height.saturating_mul(width) > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    let mut rows = Vec::with_capacity(height);
+    for matrix in matrices {
+        let block_w = matrix.first().map_or(0, Vec::len);
+        for row in matrix {
+            let mut out: Vec<Value> = row.iter().cloned().map(blank_to_zero).collect();
+            if block_w < width {
+                out.extend(std::iter::repeat_n(na.clone(), width - block_w));
+            }
+            rows.push(out);
+        }
+    }
+    finish_array(rows)
+}
+
+fn flatten_scan(
+    matrix: &[Vec<Value>],
+    ignore: i64,
+    by_column: bool,
+    as_row: bool,
+) -> Result<CalcValue, FormulaError> {
+    let width = matrix.first().map_or(0, Vec::len);
+    let mut values = Vec::new();
+    let push = |values: &mut Vec<Value>, value: Value| {
+        let blank = matches!(value, Value::Blank);
+        let error = matches!(value, Value::Error(_));
+        if (ignore == 1 || ignore == 3) && blank {
+            return;
+        }
+        if (ignore == 2 || ignore == 3) && error {
+            return;
+        }
+        values.push(blank_to_zero(value));
+    };
+    if by_column {
+        for col in 0..width {
+            for row in matrix {
+                push(&mut values, row[col].clone());
+            }
+        }
+    } else {
+        for row in matrix {
+            for value in row {
+                push(&mut values, value.clone());
+            }
+        }
+    }
+    if values.is_empty() {
+        return Err(FormulaError::Calc);
+    }
+    if values.len() > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    if as_row {
+        finish_array(vec![values])
+    } else {
+        finish_array(values.into_iter().map(|value| vec![value]).collect())
+    }
+}
+
+fn choose_axes(
+    matrix: &[Vec<Value>],
+    indices: &[i64],
+    by_column: bool,
+) -> Result<CalcValue, FormulaError> {
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    let length = if by_column { width } else { height };
+    let mut resolved = Vec::with_capacity(indices.len());
+    for index in indices {
+        resolved.push(resolve_axis_index(*index, length)?);
+    }
+    if by_column {
+        let result = matrix
+            .iter()
+            .map(|row| resolved.iter().map(|index| row[*index].clone()).collect())
+            .collect();
+        finish_array(result)
+    } else {
+        let result = resolved
+            .into_iter()
+            .map(|index| matrix[index].clone())
+            .collect();
+        finish_array(result)
+    }
+}
+
+fn optional_scalar_arg(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Option<Value>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(None),
+        Some(expression) => match eval(expression, env)? {
+            CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(Some(value)),
+            CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
+        },
+    }
+}
+
+/// EXPAND pad_with: Excel-code evaluation errors become pad *values* (like
+/// `NA()` / `#N/A` / an error cell). Twin of Python keeping `ErrorValue` pad
+/// content. Rows/columns still use [`optional_scalar_arg`] and propagate.
+fn optional_expand_pad_arg(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Option<Value>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(None),
+        Some(expression) => match eval(expression, env) {
+            Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => Ok(Some(value)),
+            Ok(CalcValue::Range(_) | CalcValue::Array(_)) => Err(FormulaError::Value),
+            Err(error) if error.excel_code().is_some() => Ok(Some(Value::Error(error))),
+            Err(error) => Err(error),
+        },
+    }
+}
+
+#[inline(never)]
+pub(super) fn array_shaping_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "TRANSPOSE" => {
+            arity(name, args, 1, 1)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            let mut transposed = vec![Vec::with_capacity(height); width];
+            for row in matrix {
+                for (col_index, value) in row.into_iter().enumerate() {
+                    transposed[col_index].push(value);
+                }
+            }
+            finish_array(transposed)
+        }
+        "HSTACK" | "VSTACK" => {
+            if args.is_empty() || args.len() > 254 {
+                return Err(FormulaError::Value);
+            }
+            let mut matrices = Vec::with_capacity(args.len());
+            for expression in args {
+                if matches!(expression, Expr::Missing) {
+                    return Err(FormulaError::Value);
+                }
+                let value = eval(expression, env)?;
+                if let CalcValue::Scalar(Value::Error(error)) = &value {
+                    return Err(error.clone());
+                }
+                matrices.push(calc_value_matrix(value));
+            }
+            stack_arrays(&matrices, name == "HSTACK")
+        }
+        "TOCOL" | "TOROW" => {
+            arity(name, args, 1, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let ignore_value = optional_scalar_arg(args, 1, env)?;
+            let scan_value = optional_scalar_arg(args, 2, env)?;
+            let ignore = match ignore_value {
+                None => 0,
+                Some(value) => {
+                    propagate_value_error(&value)?;
+                    let number = to_number(&value)?;
+                    if !number.is_finite() || number.fract() != 0.0 {
+                        return Err(FormulaError::Value);
+                    }
+                    let ignore = number as i64;
+                    if !matches!(ignore, 0..=3) {
+                        return Err(FormulaError::Value);
+                    }
+                    ignore
+                }
+            };
+            let by_column = match scan_value {
+                None => false,
+                Some(value) => truthy(&value)?,
+            };
+            flatten_scan(&matrix, ignore, by_column, name == "TOROW")
+        }
+        "CHOOSECOLS" | "CHOOSEROWS" => {
+            if args.len() < 2 || args.len() > 254 {
+                return Err(FormulaError::Value);
+            }
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let mut indices = Vec::with_capacity(args.len() - 1);
+            for expression in &args[1..] {
+                if matches!(expression, Expr::Missing) {
+                    return Err(FormulaError::Value);
+                }
+                match eval(expression, env)? {
+                    CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                        propagate_value_error(&value)?;
+                        let number = to_number(&value)?;
+                        if !number.is_finite() || number.fract() != 0.0 {
+                            return Err(FormulaError::Value);
+                        }
+                        indices.push(number as i64);
+                    }
+                    CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+                }
+            }
+            choose_axes(&matrix, &indices, name == "CHOOSECOLS")
+        }
+        "TAKE" | "DROP" => {
+            arity(name, args, 2, 3)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let rows_value = optional_scalar_arg(args, 1, env)?;
+            let columns_value = optional_scalar_arg(args, 2, env)?;
+            let rows = shaping_count(rows_value.as_ref(), name)?;
+            let columns = shaping_count(columns_value.as_ref(), name)?;
+            take_drop_slice(&matrix, rows, columns, name == "DROP")
+        }
+        "EXPAND" => {
+            arity(name, args, 2, 4)?;
+            let source = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &source {
+                return Err(error.clone());
+            }
+            let matrix = calc_value_matrix(source);
+            let height = matrix.len();
+            let width = matrix.first().map_or(0, Vec::len);
+            let rows_value = optional_scalar_arg(args, 1, env)?;
+            let columns_value = optional_scalar_arg(args, 2, env)?;
+            let pad_value = optional_expand_pad_arg(args, 3, env)?;
+            let rows = shaping_count(rows_value.as_ref(), name)?.unwrap_or(height as i64);
+            let columns = shaping_count(columns_value.as_ref(), name)?.unwrap_or(width as i64);
+            if rows < height as i64 || columns < width as i64 {
+                return Err(FormulaError::Value);
+            }
+            if rows <= 0 || columns <= 0 {
+                return Err(FormulaError::Value);
+            }
+            let rows = rows as usize;
+            let columns = columns as usize;
+            if rows.saturating_mul(columns) > MAX_ARRAY_CELLS {
+                return Err(FormulaError::Num);
+            }
+            let pad = match pad_value {
+                None => Value::Error(FormulaError::NA),
+                Some(value) => value,
+            };
+            let mut result = Vec::with_capacity(rows);
+            for row_idx in 0..rows {
+                let mut out = Vec::with_capacity(columns);
+                for col in 0..columns {
+                    match matrix.get(row_idx).and_then(|row| row.get(col)) {
+                        Some(value) => out.push(value.clone()),
+                        None => out.push(pad.clone()),
+                    }
+                }
+                result.push(out);
+            }
+            finish_array(result)
+        }
+        _ => unreachable!("array_shaping_call name is an array-shaping function"),
+    }
+}

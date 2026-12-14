@@ -1257,6 +1257,10 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "FILTER" => filter_call(args, env),
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
+                "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
+                | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" => {
+                    worksheet_functions::array_shaping_call(name, args, env)
+                }
                 "IF" | "IFERROR" | "IFNA" | "IFS" | "SWITCH" => selection_call(name, args, env),
                 "XLOOKUP" | "XMATCH" => xlookup_family(name, args, env),
                 "INDEX" => index_call(name, args, env),
