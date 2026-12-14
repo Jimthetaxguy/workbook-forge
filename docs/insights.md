@@ -163,7 +163,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
 | **Impact** | Review cost and merge conflicts drop for text/lookup edits; further family extracts still needed. |
 | **Effort** | Remaining program `M`–`L`. |
-| **PR slice** | Next: move Python aggregates + cash-flow into `worksheet_functions.py`, or peel another Rust `eval_call` family; keep trig additions out of overlapping hunks when a reciprocal-trig PR is open. |
+| **PR slice** | Next: move Python aggregates + cash-flow into `worksheet_functions.py`, or peel another Rust `eval_call` family; scalar math (including reciprocal trig) still lives in `__init__.py` / Rust `trig_call` until a later extract. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
