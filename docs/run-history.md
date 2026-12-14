@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Math/engineering catalog batch + ACCRINT/COUNT fidelity
+
+- **Change:** Dual-engine `SQRTPI`, `ARABIC`, `ROMAN`, `MULTINOMIAL`, `SERIESSUM`,
+  `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `DELTA` and `GESTEP` with Microsoft /
+  independent-arithmetic fixtures. Also fixed three post-#264 Excel gaps both
+  engines shared: SUBTOTAL/AGGREGATE COUNT/COUNTA on error cells; ACCRINT basis 2
+  NL=`360/frequency`; ACCRINT first_interest day-of-month anchor on multi-period
+  walks. Coverage 257→267 implemented; catalog-only 264→254; fixtures
+  3420→3455; sources 286→297; semantic specs 257→267.
+- **Deferred:** Odd first/last (`ODDF*`/`ODDL*`); WRAPCOLS/WRAPROWS/SORTBY/
+  TRIMRANGE; Engineering BESSEL/complex/CONVERT and base-conversion families;
+  Statistical distributions; LAMBDA/Cube/Web/host-dependent names. ROMAN concise
+  forms use replacement tables that reproduce Microsoft's printed examples
+  (architecture informed by Apache-2.0 POI; no source copied).
+- **Boundary:** No `schema_version`/`model_version` bump.
+
 ## 2026-12-14 — Typed-literal criteria + approximate MATCH order parity
 
 - **Change:** Python criteria/sum range args refuse typed literals (`#VALUE!`),

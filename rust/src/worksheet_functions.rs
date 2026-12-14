@@ -2714,12 +2714,16 @@ fn yield_newton(
 }
 
 fn accrint_period_days(start: i64, end: i64, frequency: i64, basis: i32) -> f64 {
+    // NL matches the PRICE/COUPDAYS denominator: Actual/Actual uses the actual
+    // period length; Actual/365 uses 365/frequency; 30/360 and Actual/360 use
+    // 360/frequency. Basis 2 previously used DAYS360 of the endpoints.
     if basis == 1 {
         (end - start) as f64
     } else if basis == 3 {
         365.0 / frequency as f64
     } else {
-        days_360_between(start, end, basis == 4) as f64
+        let _ = (start, end);
+        (360 / frequency) as f64
     }
 }
 
@@ -2861,19 +2865,21 @@ pub(super) fn coupon_bond_call(
                 accrint_accrued_days(previous, settlement, basis) / period_days;
             let mut cursor_end = previous;
             let period_months = 12 / frequency;
+            // Anchor every backward step on first_interest's day / EOM flag.
+            let (fi_year, fi_month, fi_day) = excel_serial_ymd(first_interest as f64)?;
+            let anchor_is_eom = fi_day == days_in_month(fi_year, fi_month);
             let mut walked = false;
             for _ in 0..512 {
-                let (end_year, end_month, end_day) = excel_serial_ymd(cursor_end as f64)?;
+                let (end_year, end_month, _end_day) = excel_serial_ymd(cursor_end as f64)?;
                 let end_index = end_year as i64 * 12 + end_month as i64 - 1;
                 let start_index = end_index - period_months;
                 let start_year = start_index.div_euclid(12) as i32;
                 let start_month = start_index.rem_euclid(12) as i32 + 1;
                 let last = days_in_month(start_year, start_month);
-                let maturity_eom = end_day == days_in_month(end_year, end_month);
-                let start_day = if maturity_eom {
+                let start_day = if anchor_is_eom {
                     last
                 } else {
-                    end_day.min(last)
+                    fi_day.min(last)
                 };
                 let cursor_start = excel_ymd_to_serial(start_year, start_month, start_day)?;
                 if issue > cursor_start {
@@ -2980,6 +2986,14 @@ fn collect_subtotal_values(
         let evaluated = match eval(expression, env) {
             Ok(value) => value,
             Err(error) if error.excel_code().is_some() => {
+                // Match COUNT/COUNTA: expression errors are skipped / counted.
+                if mode == "count" {
+                    continue;
+                }
+                if mode == "counta" {
+                    counta += 1;
+                    continue;
+                }
                 if ignore_errors {
                     continue;
                 }
@@ -2991,6 +3005,14 @@ fn collect_subtotal_values(
         for value in flatten(evaluated) {
             match value {
                 Value::Error(error) => {
+                    // COUNT skips errors; COUNTA counts them (Excel / COUNT parity).
+                    if mode == "count" {
+                        continue;
+                    }
+                    if mode == "counta" {
+                        counta += 1;
+                        continue;
+                    }
                     if ignore_errors {
                         continue;
                     }
@@ -4237,5 +4259,292 @@ pub(super) fn array_shaping_call(
             finish_array(result)
         }
         _ => unreachable!("array_shaping_call name is an array-shaping function"),
+    }
+}
+
+const ROMAN_VALUES: [i64; 13] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+const ROMAN_CLASSIC: [&str; 13] = [
+    "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I",
+];
+/// Concise-form replacements matching Microsoft ROMAN examples (architecture
+/// informed by Apache-2.0 POI; tables rewritten here).
+const ROMAN_REPLACEMENTS: [&[&str]; 5] = [
+    &[
+        "XLV", "VL", "XCV", "VC", "CDL", "LD", "CML", "LM", "CMVC", "LMVL",
+    ],
+    &[
+        "CDXC", "LDXL", "CDVC", "LDVL", "CMXC", "LMXL", "XCIX", "VCIV", "XLIX", "VLIV",
+    ],
+    &[
+        "XLIX", "IL", "XCIX", "IC", "CDXC", "XD", "CDVC", "XDV", "CDIC", "XDIX", "LMVL", "XMV",
+        "CMIC", "XMIX", "CMXC", "XM",
+    ],
+    &["XDV", "VD", "XDIX", "VDIV", "XMV", "VM", "XMIX", "VMIV"],
+    &["VDIV", "ID", "VMIV", "IM"],
+];
+
+fn roman_classic(mut number: i64) -> String {
+    let mut parts = String::new();
+    for (value, numeral) in ROMAN_VALUES.iter().zip(ROMAN_CLASSIC.iter()) {
+        while number >= *value {
+            number -= *value;
+            parts.push_str(numeral);
+        }
+    }
+    parts
+}
+
+fn roman_concise(classic: &str, form: i64) -> String {
+    let mut result = classic.to_string();
+    for level in 0..=form {
+        if level == 1 && form > 1 {
+            continue;
+        }
+        let replacements = ROMAN_REPLACEMENTS[level as usize];
+        let mut index = 0;
+        while index + 1 < replacements.len() {
+            result = result.replace(replacements[index], replacements[index + 1]);
+            index += 2;
+        }
+    }
+    result
+}
+
+fn arabic_letter_value(letter: char) -> Option<i64> {
+    match letter {
+        'M' => Some(1000),
+        'D' => Some(500),
+        'C' => Some(100),
+        'L' => Some(50),
+        'X' => Some(10),
+        'V' => Some(5),
+        'I' => Some(1),
+        _ => None,
+    }
+}
+
+fn multinomial_float(parts: &[u64]) -> Result<f64, FormulaError> {
+    let total: u64 = parts.iter().sum();
+    if total > 170 {
+        return Err(FormulaError::Num);
+    }
+    let mut result = 1.0_f64;
+    let mut pool = total;
+    for (index, &part) in parts.iter().enumerate() {
+        if index + 1 == parts.len() {
+            break;
+        }
+        let mut choose = 1.0_f64;
+        for step in 0..part {
+            choose *= (pool - step) as f64;
+            choose /= (step + 1) as f64;
+        }
+        result *= choose;
+        pool -= part;
+    }
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(result)
+}
+
+fn sumx_pairs(
+    left: &Expr,
+    right: &Expr,
+    env: &Environment<'_>,
+) -> Result<Vec<(f64, f64)>, FormulaError> {
+    let left_matrix = calc_value_matrix(argument(left, env)?);
+    let right_matrix = calc_value_matrix(argument(right, env)?);
+    let left_values: Vec<Value> = left_matrix.into_iter().flatten().collect();
+    let right_values: Vec<Value> = right_matrix.into_iter().flatten().collect();
+    if left_values.len() != right_values.len() {
+        return Err(FormulaError::NA);
+    }
+    let mut pairs = Vec::new();
+    for (left_value, right_value) in left_values.into_iter().zip(right_values) {
+        propagate_value_error(&left_value)?;
+        propagate_value_error(&right_value)?;
+        let left_number = match left_value {
+            Value::Number(number) => number,
+            _ => continue,
+        };
+        let right_number = match right_value {
+            Value::Number(number) => number,
+            _ => continue,
+        };
+        pairs.push((left_number, right_number));
+    }
+    Ok(pairs)
+}
+
+/// SQRTPI, ARABIC, ROMAN, MULTINOMIAL, SERIESSUM, SUMX*, DELTA and GESTEP.
+#[inline(never)]
+pub(super) fn math_engineering_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "SQRTPI" | "ARABIC" => (1, 1),
+        "ROMAN" | "DELTA" | "GESTEP" => (1, 2),
+        "MULTINOMIAL" => (1, 255),
+        "SERIESSUM" => (4, 4),
+        "SUMX2MY2" | "SUMX2PY2" | "SUMXMY2" => (2, 2),
+        _ => unreachable!("math_engineering_call name is closed"),
+    };
+    arity(name, args, min, max)?;
+
+    match name {
+        "SQRTPI" => {
+            let number = number_argument(&args[0], env)?;
+            if number < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number((number * std::f64::consts::PI).sqrt())
+        }
+        "ARABIC" => {
+            let value = match argument(&args[0], env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+                CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+            };
+            propagate_value_error(&value)?;
+            let text = match value {
+                Value::Blank => String::new(),
+                Value::Text(text) => text,
+                _ => return Err(FormulaError::Value),
+            };
+            let trimmed = text.trim();
+            let (sign, body) = if let Some(rest) = trimmed.strip_prefix('-') {
+                (-1_i64, rest.trim_start())
+            } else {
+                (1_i64, trimmed)
+            };
+            let body = body.to_ascii_uppercase();
+            if body.chars().count() > 255 {
+                return Err(FormulaError::Value);
+            }
+            if body.chars().any(|ch| arabic_letter_value(ch).is_none()) {
+                return Err(FormulaError::Value);
+            }
+            let letters: Vec<char> = body.chars().collect();
+            let mut total = 0_i64;
+            for (index, letter) in letters.iter().enumerate() {
+                let current = arabic_letter_value(*letter).unwrap();
+                let later = letters
+                    .get(index + 1)
+                    .and_then(|ch| arabic_letter_value(*ch))
+                    .unwrap_or(0);
+                total += if current < later { -current } else { current };
+            }
+            Ok(Value::Number((sign * total) as f64))
+        }
+        "ROMAN" => {
+            let number = number_argument(&args[0], env)?;
+            let mut form = 0_i64;
+            if args.len() > 1 && !matches!(args[1], Expr::Missing) {
+                match argument(&args[1], env)? {
+                    CalcValue::Scalar(Value::Bool(flag))
+                    | CalcValue::Referenced(Value::Bool(flag)) => {
+                        form = if flag { 0 } else { 4 };
+                    }
+                    CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                        propagate_value_error(&value)?;
+                        let form_number = to_number(&value)?;
+                        if !form_number.is_finite() {
+                            return Err(FormulaError::Value);
+                        }
+                        form = form_number.trunc() as i64;
+                    }
+                    CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+                }
+            }
+            if !number.is_finite() {
+                return Err(FormulaError::Value);
+            }
+            let truncated = number.trunc() as i64;
+            if !(0..=3999).contains(&truncated) || !(0..=4).contains(&form) {
+                return Err(FormulaError::Value);
+            }
+            if truncated == 0 {
+                return Ok(Value::Text(String::new()));
+            }
+            let classic = roman_classic(truncated);
+            let text = if form == 0 {
+                classic
+            } else {
+                roman_concise(&classic, form)
+            };
+            Ok(Value::Text(text))
+        }
+        "MULTINOMIAL" => {
+            let numbers = number_arguments(args, env)?;
+            let mut parts = Vec::with_capacity(numbers.len());
+            for number in numbers {
+                if !number.is_finite() {
+                    return Err(FormulaError::Num);
+                }
+                let truncated = number.trunc();
+                if truncated < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                parts.push(truncated as u64);
+            }
+            finite_number(multinomial_float(&parts)?)
+        }
+        "SERIESSUM" => {
+            let scalars = number_arguments(&args[..3], env)?;
+            let x = scalars[0];
+            let n = scalars[1];
+            let m = scalars[2];
+            let mut coefficients = Vec::new();
+            for value in flatten(argument(&args[3], env)?) {
+                propagate_value_error(&value)?;
+                match value {
+                    Value::Number(number) => coefficients.push(number),
+                    Value::Bool(_) => return Err(FormulaError::Value),
+                    _ => return Err(FormulaError::Value),
+                }
+            }
+            if coefficients.is_empty() {
+                return Err(FormulaError::Value);
+            }
+            let mut total = 0.0_f64;
+            for (index, coefficient) in coefficients.iter().enumerate() {
+                total += coefficient * x.powf(n + (index as f64) * m);
+            }
+            finite_number(total)
+        }
+        "SUMX2MY2" | "SUMX2PY2" | "SUMXMY2" => {
+            let pairs = sumx_pairs(&args[0], &args[1], env)?;
+            let mut total = 0.0_f64;
+            for (left, right) in pairs {
+                total += match name {
+                    "SUMX2MY2" => left * left - right * right,
+                    "SUMX2PY2" => left * left + right * right,
+                    _ => {
+                        let delta = left - right;
+                        delta * delta
+                    }
+                };
+            }
+            finite_number(total)
+        }
+        "DELTA" | "GESTEP" => {
+            let first = number_argument(&args[0], env)?;
+            let second = if args.len() > 1 && !matches!(args[1], Expr::Missing) {
+                number_argument(&args[1], env)?
+            } else {
+                0.0
+            };
+            let result = if name == "DELTA" {
+                if first == second { 1.0 } else { 0.0 }
+            } else if first >= second {
+                1.0
+            } else {
+                0.0
+            };
+            Ok(Value::Number(result))
+        }
+        _ => unreachable!("math_engineering_call name is closed"),
     }
 }

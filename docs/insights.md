@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 257 implemented / 264 catalog-only of
-521 inventory functions; 3,420 shared fixture cases; 257 semantic specs; every
+**Scope snapshot (from the appendix).** 267 implemented / 254 catalog-only of
+521 inventory functions; 3,455 shared fixture cases; 267 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,7 +124,7 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-264 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
+254 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
 reciprocal trigonometry and rank 7 simple financial leftovers
 (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
 shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
@@ -133,11 +133,14 @@ shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
 Discount/maturity securities (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/
 `YIELDDISC`/`PRICEMAT`/`YIELDMAT`) shipped 2026-12-14. Coupon
 `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT`/`ACCRINTM` plus
-`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain.
+`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain. Math/
+engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
+`SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
+and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
 
-Catalog-only by category (appendix): Statistical 87, Engineering 49,
-Compatibility 37, Text 20, Math 13, Financial 4, Lookup 10, Information 8,
-Database 12, Logical 8, Cube 7, …
+Catalog-only by category (appendix): Statistical 87, Engineering 47,
+Compatibility 37, Text 20, Database 12, Lookup and reference 11, Logical 8,
+Information 8, Cube 7, Math and trigonometry 5, Financial 4, …
 
 ### Ranked implementation batches
 
