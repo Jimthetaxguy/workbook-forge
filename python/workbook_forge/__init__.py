@@ -4248,6 +4248,12 @@ _SCALAR_MATH_ARITY = {
     "ASIN": (1, 1),
     "ACOS": (1, 1),
     "ATAN": (1, 1),
+    "SINH": (1, 1),
+    "COSH": (1, 1),
+    "TANH": (1, 1),
+    "ASINH": (1, 1),
+    "ACOSH": (1, 1),
+    "ATANH": (1, 1),
     "DEGREES": (1, 1),
     "RADIANS": (1, 1),
     "ATAN2": (2, 2),
@@ -4538,15 +4544,21 @@ def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
 
 
 def _trig_call(name: str, numbers: list[float]) -> object:
-    """Circular trigonometry and degree/radian conversion.
+    """Circular and hyperbolic trigonometry and degree/radian conversion.
 
-    ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. Microsoft
-    states that domain and does not name the error. ``ATAN2(0, 0)`` is
-    ``#DIV/0!``, which Microsoft documents. ``DEGREES`` and ``RADIANS`` use the
-    same pi as ``PI()``. ``ATAN2`` takes Excel's order, x then y.
+    ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. ACOSH
+    rejects a number below 1, and ATANH rejects a number outside the open
+    interval (-1, 1). Microsoft states those domains and does not name the
+    errors. ``ATAN2(0, 0)`` is ``#DIV/0!``, which Microsoft documents.
+    ``DEGREES`` and ``RADIANS`` use the same pi as ``PI()``. ``ATAN2`` takes
+    Excel's order, x then y.
     """
     if name in {"ASIN", "ACOS"} and not -1.0 <= numbers[0] <= 1.0:
         return ErrorValue("#NUM!", f"{name} argument must be from -1 to 1")
+    if name == "ACOSH" and numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ACOSH argument must be greater than or equal to 1")
+    if name == "ATANH" and not -1.0 < numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ATANH argument must be between -1 and 1, excluding the endpoints")
     if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
         return ErrorValue("#DIV/0!", "ATAN2 of the origin")
     try:
@@ -4562,6 +4574,18 @@ def _trig_call(name: str, numbers: list[float]) -> object:
             result = math.acos(numbers[0])
         elif name == "ATAN":
             result = math.atan(numbers[0])
+        elif name == "SINH":
+            result = math.sinh(numbers[0])
+        elif name == "COSH":
+            result = math.cosh(numbers[0])
+        elif name == "TANH":
+            result = math.tanh(numbers[0])
+        elif name == "ASINH":
+            result = math.asinh(numbers[0])
+        elif name == "ACOSH":
+            result = math.acosh(numbers[0])
+        elif name == "ATANH":
+            result = math.atanh(numbers[0])
         elif name == "ATAN2":
             # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
             # A signed zero is the same coordinate as zero. Leaving the sign on
@@ -4677,6 +4701,12 @@ def _scalar_math_call(
         "ASIN",
         "ACOS",
         "ATAN",
+        "SINH",
+        "COSH",
+        "TANH",
+        "ASINH",
+        "ACOSH",
+        "ATANH",
         "ATAN2",
         "DEGREES",
         "RADIANS",

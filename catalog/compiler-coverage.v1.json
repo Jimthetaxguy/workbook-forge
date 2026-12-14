@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "68dbc6f5c7853a0d1975a54269805752dd96848b1086081f8e139b2521f53f69",
+  "formula_fixture_sha256": "221793ef75f77e896397439fd11920f3d3fd52719d53040e5cf5e1e8c1fa457e",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -155,27 +155,38 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "acosh-below-domain-profile",
+        "acosh-blank-reference-domain-profile",
+        "acosh-error-propagates",
+        "acosh-microsoft-one",
+        "acosh-microsoft-ten",
+        "acosh-nonnumeric-text-profile",
+        "acosh-range-argument-profile",
+        "acosh-roundtrip-profile",
+        "acosh-too-many-arguments-profile",
+        "acosh-zero-domain-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -659,27 +670,37 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "asinh-blank-reference-profile",
+        "asinh-error-propagates",
+        "asinh-microsoft-neg-two-five",
+        "asinh-microsoft-ten",
+        "asinh-nonnumeric-text-profile",
+        "asinh-range-argument-profile",
+        "asinh-roundtrip-profile",
+        "asinh-too-many-arguments-profile",
+        "asinh-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -782,27 +803,40 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "atanh-above-domain-profile",
+        "atanh-blank-reference-profile",
+        "atanh-endpoint-neg-one-profile",
+        "atanh-endpoint-one-profile",
+        "atanh-error-propagates",
+        "atanh-microsoft-near-one",
+        "atanh-microsoft-neg-tenth",
+        "atanh-nonnumeric-text-profile",
+        "atanh-range-argument-profile",
+        "atanh-roundtrip-profile",
+        "atanh-too-many-arguments-profile",
+        "atanh-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -3042,27 +3076,39 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "acosh-roundtrip-profile",
+        "cosh-blank-reference-profile",
+        "cosh-error-propagates",
+        "cosh-identity-even",
+        "cosh-microsoft-exp-one",
+        "cosh-microsoft-four",
+        "cosh-nonnumeric-text-profile",
+        "cosh-overflow-profile",
+        "cosh-range-argument-profile",
+        "cosh-too-many-arguments-profile",
+        "cosh-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -6031,6 +6077,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "cosh-microsoft-exp-one",
         "exp-arity-profile",
         "exp-inverse-of-ln",
         "exp-large-negative-underflows",
@@ -14649,11 +14696,16 @@
         "acos-microsoft-degrees-function",
         "acos-microsoft-neg-half",
         "acos-negative-one",
+        "acosh-microsoft-ten",
+        "acosh-roundtrip-profile",
         "asin-microsoft-degrees",
         "asin-microsoft-degrees-function",
         "asin-microsoft-neg-half",
         "asin-negative-one",
         "asin-one",
+        "asinh-microsoft-neg-two-five",
+        "asinh-microsoft-ten",
+        "asinh-roundtrip-profile",
         "atan-microsoft-degrees",
         "atan-microsoft-degrees-function",
         "atan-microsoft-one",
@@ -14665,9 +14717,15 @@
         "atan2-positive-y-axis",
         "atan2-signed-zero-y",
         "atan2-unary-negative-zero",
+        "atanh-microsoft-near-one",
+        "atanh-microsoft-neg-tenth",
+        "atanh-roundtrip-profile",
         "cos-microsoft-1-047",
         "cos-microsoft-60-degrees",
         "cos-microsoft-radians-60",
+        "cosh-identity-even",
+        "cosh-microsoft-exp-one",
+        "cosh-microsoft-four",
         "cum-payment-boolean-type-coercion-profile",
         "cum-payment-fractional-endpoints-select-enclosed-periods",
         "cum-payment-fractional-nper-profile-identity",
@@ -14855,6 +14913,8 @@
         "sin-microsoft-half-pi",
         "sin-microsoft-pi",
         "sin-microsoft-radians-30",
+        "sinh-identity-negation",
+        "sinh-microsoft-probability",
         "sqrt-two-rounded",
         "stdev-p-microsoft-example",
         "stdev-s-microsoft-example",
@@ -14871,6 +14931,9 @@
         "tan-microsoft-0-785",
         "tan-microsoft-45-degrees",
         "tan-microsoft-radians-45",
+        "tanh-identity-negation",
+        "tanh-microsoft-half",
+        "tanh-microsoft-neg-two",
         "tvm-fractional-period-equation-profile",
         "tvm-negative-rate-profile",
         "tvm-pv-fv-roundtrip-profile",
@@ -15684,27 +15747,39 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "asinh-roundtrip-profile",
+        "sinh-blank-reference-profile",
+        "sinh-error-propagates",
+        "sinh-identity-negation",
+        "sinh-microsoft-probability",
+        "sinh-no-arguments-profile",
+        "sinh-nonnumeric-text-profile",
+        "sinh-overflow-profile",
+        "sinh-range-argument-profile",
+        "sinh-too-many-arguments-profile",
+        "sinh-zero"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"
@@ -17166,27 +17241,38 @@
       "category": "Math and trigonometry",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "atanh-roundtrip-profile",
+        "tanh-blank-reference-profile",
+        "tanh-error-propagates",
+        "tanh-identity-negation",
+        "tanh-microsoft-half",
+        "tanh-microsoft-neg-two",
+        "tanh-microsoft-zero",
+        "tanh-nonnumeric-text-profile",
+        "tanh-range-argument-profile",
+        "tanh-too-many-arguments-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target"

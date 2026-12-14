@@ -22,6 +22,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 ## Project activity
 
+### 2026-12-13 — cursor/Composer — hyperbolic trigonometry
+- Changed: implemented `SINH`, `COSH`, `TANH`, `ASINH`, `ACOSH` and `ATANH` in both engines. Catalog entries, semantic specs and Microsoft source records for all six. Sixty shared fixtures on top of main's 3,064 (→ 3,124), including Microsoft printed examples, odd/even identities, inverse round-trips, and domain refusals. README/CONTEXT/status counts updated (200 → 206 implemented; 321 → 315 catalog-only). Catalog `coverage.note` counts match 206/315. Insights skipped-family list drops hyperbolic; reciprocal trig remains.
+- Why: insights rank 6 first slice after circular trigonometry; clean scalar kernels with Microsoft pages.
+- Evidence: expected values from Microsoft's SINH, COSH, TANH, ASINH, ACOSH and ATANH pages (2.868*SINH(0.0342*1.03)=0.1010491; COSH(4)=27.308233; COSH(EXP(1))=7.6101251; TANH(-2)=-0.964028; TANH(0)=0; TANH(0.5)=0.462117; ASINH(-2.5)=-1.647231146; ASINH(10)=2.99822295; ACOSH(1)=0; ACOSH(10)=2.9932228; ATANH(0.76159416)=1.00000001; ATANH(-0.1)=-0.100335348) and independent hyperbolic identities. Never from either engine.
+- Boundaries: `ACOSH` below 1 and `ATANH` outside (-1, 1) return `#NUM!` as Workbook Forge profiles (Microsoft states the domains and does not name the errors). Non-finite results return `#NUM!`. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: reciprocal trig (`COT`/`CSC`/`SEC`/…); `TEXT`/`FIXED`/`NUMBERVALUE`; P0-6/P0-7.
+
 ### 2026-12-13 — cursor/Grok — Formula Lab view-module UI consistency
 - Changed: shared `vm-*` panel list, empty and labeled meta styles for view modules; `dom.ts` / `labels.ts` helpers used by `function-reference` and `bound-form`; accessibility labels on bound-form Cell/Value lines; empty-state for a form with no slots; authoring contract `web/univer-spike/VIEW_MODULES.md`; Python `view_module_error_text` for notice wording. No `schema_version` or `model_version` change. Bound-form still not mounted in page chrome. Did not touch `rust/src/lib.rs` or Python formula evaluators.
 - Why: bound-form and Functions painted with different markup and no shared empty/error copy; review asked for labeled fields and a documented authoring path.
