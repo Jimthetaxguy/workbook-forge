@@ -1555,6 +1555,229 @@ pub(super) fn areas_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, 
     }
 }
 
+fn formula_bar_text(text: &str) -> String {
+    let body = text.trim();
+    if body.starts_with('=') {
+        body.to_string()
+    } else {
+        format!("={body}")
+    }
+}
+
+fn reference_within_grid(address: &str) -> bool {
+    match decode_ref(address) {
+        Ok((column, row)) => {
+            (1..=EXCEL_MAX_ROW).contains(&row) && (1..=EXCEL_MAX_COLUMN).contains(&column)
+        }
+        Err(_) => false,
+    }
+}
+
+fn reference_sheet_and_corner(expression: &Expr) -> Result<Option<(&str, String)>, FormulaError> {
+    match expression {
+        Expr::Ref(sheet, address) => {
+            if !reference_within_grid(address) {
+                return Err(FormulaError::Ref);
+            }
+            Ok(Some((sheet.as_str(), address.clone())))
+        }
+        Expr::Range(sheet, start, end) => {
+            if !reference_within_grid(start) || !reference_within_grid(end) {
+                return Err(FormulaError::Ref);
+            }
+            let (first_column, first_row) = decode_ref(start)?;
+            let (last_column, last_row) = decode_ref(end)?;
+            let corner = format!(
+                "{}{}",
+                column_letters(first_column.min(last_column)),
+                first_row.min(last_row)
+            );
+            Ok(Some((sheet.as_str(), corner)))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn authored_formula(address: &str, sheet: &str, env: &Environment<'_>) -> Option<String> {
+    let local = address.replace('$', "").to_ascii_uppercase();
+    let origin = if sheet.is_empty() {
+        env.sheet_name
+    } else {
+        sheet
+    };
+    let qualified = format!("{}!{local}", origin.to_ascii_lowercase());
+    if let Some(formulas) = env.cell_formulas {
+        for key in [&qualified, &local] {
+            if let Some(text) = formulas.get(key) {
+                if !text.trim().is_empty() {
+                    return Some(formula_bar_text(text));
+                }
+            }
+        }
+        // Toolkit keys keep the sheet's authored casing; try an exact Sheet!A1.
+        let exact = format!("{origin}!{local}");
+        if let Some(text) = formulas.get(&exact) {
+            if !text.trim().is_empty() {
+                return Some(formula_bar_text(text));
+            }
+        }
+        // Case-insensitive scan for Sheet!A1 when casing differs.
+        let folded_sheet = origin.to_ascii_lowercase();
+        for (key, text) in formulas {
+            if let Some((key_sheet, key_address)) = key.rsplit_once('!') {
+                if key_sheet.eq_ignore_ascii_case(&folded_sheet)
+                    && key_address.eq_ignore_ascii_case(&local)
+                    && !text.trim().is_empty()
+                {
+                    return Some(formula_bar_text(text));
+                }
+            }
+        }
+    }
+    if !env.cell_key.is_empty() {
+        if let Some((key_sheet, key_address)) = env.cell_key.rsplit_once('!') {
+            if key_sheet.eq_ignore_ascii_case(origin)
+                && key_address.replace('$', "").eq_ignore_ascii_case(&local)
+                && !env.formula_source.trim().is_empty()
+            {
+                return Some(formula_bar_text(env.formula_source));
+            }
+        } else if env.cell_key.replace('$', "").eq_ignore_ascii_case(&local)
+            && sheet.is_empty()
+            && !env.formula_source.trim().is_empty()
+        {
+            return Some(formula_bar_text(env.formula_source));
+        }
+    }
+    None
+}
+
+fn workbook_sheet_names<'a>(env: &'a Environment<'_>) -> Vec<&'a str> {
+    if let Some(names) = env.sheet_names {
+        if !names.is_empty() {
+            return names.iter().map(String::as_str).collect();
+        }
+    }
+    vec![env.sheet_name]
+}
+
+fn sheet_number(name: &str, env: &Environment<'_>) -> Result<Value, FormulaError> {
+    for (index, candidate) in workbook_sheet_names(env).into_iter().enumerate() {
+        if candidate.eq_ignore_ascii_case(name) {
+            return Ok(Value::Number((index + 1) as f64));
+        }
+    }
+    Err(FormulaError::NA)
+}
+
+/// ISREF: TRUE when the argument is a reference (Microsoft IS functions).
+pub(super) fn isref_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("ISREF", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression) {
+            Err(FormulaError::Ref) => Ok(Value::Bool(false)),
+            Err(error) => Err(error),
+            Ok(Some(_)) => Ok(Value::Bool(true)),
+            Ok(None) => match eval(expression, env) {
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Bool(true)),
+                Ok(CalcValue::Array(_)) => Ok(Value::Bool(false)),
+                Ok(CalcValue::Scalar(Value::Error(_))) => Ok(Value::Bool(false)),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Bool(true)),
+                Ok(CalcValue::Scalar(_)) => Ok(Value::Bool(false)),
+                Err(_) => Ok(Value::Bool(false)),
+            },
+        },
+    }
+}
+
+/// FORMULATEXT: formula-bar text of the referenced cell (Microsoft).
+pub(super) fn formulatext_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity("FORMULATEXT", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression)? {
+            Some((sheet, address)) => match authored_formula(&address, sheet, env) {
+                Some(text) if text.chars().count() <= 8192 => Ok(Value::Text(text)),
+                Some(_) => Err(FormulaError::NA),
+                None => Err(FormulaError::NA),
+            },
+            None => match eval(expression, env) {
+                Ok(CalcValue::Scalar(Value::Error(error))) => Err(error),
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) | Ok(CalcValue::Scalar(_))
+                    if returns_reference(expression) =>
+                {
+                    Err(FormulaError::NA)
+                }
+                Ok(_) => Err(FormulaError::Value),
+                Err(error) => Err(error),
+            },
+        },
+    }
+}
+
+/// ISFORMULA: TRUE when the referenced cell holds a formula (Microsoft).
+pub(super) fn isformula_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("ISFORMULA", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression) {
+            Err(_) => Err(FormulaError::Value),
+            Ok(Some((sheet, address))) => Ok(Value::Bool(
+                authored_formula(&address, sheet, env).is_some(),
+            )),
+            Ok(None) => Err(FormulaError::Value),
+        },
+    }
+}
+
+/// SHEET: 1-based sheet number of a reference, name, or the formula cell.
+pub(super) fn sheet_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SHEET", args, 0, 1)?;
+    match args.first() {
+        None => sheet_number(env.sheet_name, env),
+        Some(Expr::Missing) => Err(FormulaError::Value),
+        Some(expression) => match reference_sheet_and_corner(expression)? {
+            Some((sheet, _)) => {
+                let name = if sheet.is_empty() {
+                    env.sheet_name
+                } else {
+                    sheet
+                };
+                sheet_number(name, env)
+            }
+            None => match scalar_argument(expression, env)? {
+                Value::Error(FormulaError::Ref) => Err(FormulaError::Ref),
+                Value::Error(error) => Err(error),
+                Value::Text(name) => sheet_number(&name, env),
+                _ => Err(FormulaError::NA),
+            },
+        },
+    }
+}
+
+/// SHEETS: workbook sheet count, or 1 for a single-sheet reference.
+pub(super) fn sheets_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SHEETS", args, 0, 1)?;
+    match args.first() {
+        None => Ok(Value::Number(workbook_sheet_names(env).len() as f64)),
+        Some(Expr::Missing) => Err(FormulaError::Value),
+        Some(expression) => match reference_sheet_and_corner(expression)? {
+            Some(_) => Ok(Value::Number(1.0)),
+            None => match eval(expression, env) {
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Number(1.0)),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
+                Ok(CalcValue::Scalar(Value::Error(_))) => Err(FormulaError::Ref),
+                Ok(_) => Err(FormulaError::Ref),
+                Err(_) => Err(FormulaError::Ref),
+            },
+        },
+    }
+}
+
 fn trunc_grid_offset(value: f64) -> Result<i64, FormulaError> {
     if !value.is_finite() {
         return Err(FormulaError::Num);

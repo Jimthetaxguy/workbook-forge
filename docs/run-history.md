@@ -20,6 +20,26 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Workbook metadata pack: FORMULATEXT / ISFORMULA / SHEET / SHEETS / ISREF
+
+- **Change:** Dual-engine workbook-metadata functions over authored formula
+  text and sheet identity: `FORMULATEXT`, `ISFORMULA`, `SHEET`, `SHEETS`, and
+  `ISREF`. Evaluate gains optional `formulas=` / `sheet_names=`; toolkit /
+  session passes graph formula text and workbook sheet order. Coverage
+  460→465 implemented; catalog-only 61→56; fixtures 3945→3966 (on top of the
+  thin-fixture densification below); sources 490→495; semantic specs
+  460→465. Expected values from Microsoft pages
+  (FORMULATEXT/ISFORMULA/SHEET/SHEETS/IS examples) or hand reasoning
+  (out-of-grid ISREF, single-sheet SHEETS). Remaining catalog-only names keep
+  a precise `unsupported_reason` in `catalog/compiler-coverage.v1.json` and
+  `tools/compiler_coverage.py`.
+- **Deferred / skipped:** `BESSELJ`, `ARRAYTOTEXT`, `TEXTSPLIT`, `REGEX*`,
+  `FORECAST.ETS*`, cube, web, LAMBDA closures, locale/DBCS, host `CELL`/`INFO`.
+  3-D `SHEETS` spans stay unparsed.
+- **Boundary:** No `schema_version`/`model_version` bump. Out-of-grid A1
+  tokens such as `XYZ1` still fail workbook graph analysis before ISREF runs;
+  standalone evaluate covers Microsoft's `ISREF(XYZ1)=FALSE`.
+
 ## 2026-12-15 — Thin-fixture densification + docs hygiene
 
 - **Change:** Added 37 shared fixture cases for the twelve implemented names that

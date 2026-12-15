@@ -430,10 +430,13 @@ class _Graph:
     # those evaluate their source formula with the names, not a rendering.
     names: DefinedNames | None = None
     named: set[str] | None = None
+    # Workbook sheet order for SHEET / SHEETS (1-based).
+    sheet_names: tuple[str, ...] = ()
 
     @classmethod
     def build(cls, model: dict, names: DefinedNames | None = None) -> _Graph:
-        graph = cls({}, {}, _cells(model), {}, set(), {}, names, set())
+        sheet_names = tuple(sheet["name"] for sheet in model["sheets"])
+        graph = cls({}, {}, _cells(model), {}, set(), {}, names, set(), sheet_names)
         expanded = 0
         for current, cell in graph.cells.items():
             if cell.get("blocked_reason") is not None:
@@ -690,6 +693,8 @@ def _evaluate_node(
         cell_key=current,
         names=names,
         lookup_caches=lookup_caches,
+        formulas=graph.formulas,
+        sheet_names=graph.sheet_names,
     )
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:
         _fail("unsupported_formula", result.message)

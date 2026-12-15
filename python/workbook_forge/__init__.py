@@ -162,6 +162,12 @@ class _WildcardBudget:
     # Runtime bindings for LET name/value pairs (uppercase keys); nested LET
     # pushes/pops by replacing the dict around the inner evaluation.
     let_bindings: dict[str, object] = field(default_factory=dict)
+    # Authored formula text (Sheet!A1 / A1 → body) for FORMULATEXT / ISFORMULA.
+    cell_formulas: dict[str, str] = field(default_factory=dict)
+    # Workbook sheet order (1-based SHEET / SHEETS). Empty means only sheet_name.
+    sheet_names: tuple[str, ...] = ()
+    # Formula text under evaluation (with or without leading "="); self-ref path.
+    formula_source: str = ""
 
     def calc_context(self) -> CalcContext:
         if self.context is None:
@@ -3180,6 +3186,16 @@ def _eval(
             return _address_call(node.children, cells, sheet_name, budget)
         if name == "AREAS":
             return _areas_call(node.children, cells, sheet_name, budget)
+        if name == "ISREF":
+            return _isref_call(node.children, cells, sheet_name, budget)
+        if name == "FORMULATEXT":
+            return _formulatext_call(node.children, cells, sheet_name, budget)
+        if name == "ISFORMULA":
+            return _isformula_call(node.children, cells, sheet_name, budget)
+        if name == "SHEET":
+            return _sheet_call(node.children, cells, sheet_name, budget)
+        if name == "SHEETS":
+            return _sheets_call(node.children, cells, sheet_name, budget)
         if name == "OFFSET":
             return _offset_call(node.children, cells, sheet_name, budget)
         if name == "HLOOKUP":
@@ -5234,6 +5250,11 @@ from .worksheet_functions import (  # noqa: E402
     _aggregate_call,
     _aggregate_excel_call,
     _areas_call,
+    _formulatext_call,
+    _isformula_call,
+    _isref_call,
+    _sheet_call,
+    _sheets_call,
     _array_shaping_call,
     _averagea_call,
     _base_conversion_call,
@@ -7224,6 +7245,37 @@ def _number_random_sites(root: _Node, sites: dict[int, int]) -> None:
         pending.extend(reversed(node.children))
 
 
+def _normalize_formula_map(
+    formulas: Mapping[str, str] | None,
+) -> dict[str, str] | ErrorValue:
+    """Normalize authored formula keys the same way cell value keys are."""
+    if formulas is None:
+        return {}
+    if not isinstance(formulas, Mapping):
+        return ErrorValue("#VALUE!", "formulas must be a mapping of A1 addresses to formula text")
+    normalized: dict[str, str] = {}
+    for address, text in formulas.items():
+        if not isinstance(address, str):
+            return ErrorValue("#REF!", f"invalid formula address {address!r}")
+        if not isinstance(text, str):
+            return ErrorValue("#VALUE!", f"formula at {address!r} must be a string")
+        if "!" in address:
+            sheet, cell = address.rsplit("!", 1)
+            if (
+                not sheet
+                or _CELL_RE.fullmatch(cell) is None
+                or any(character in sheet for character in "[]")
+            ):
+                return ErrorValue("#REF!", f"invalid qualified formula address {address!r}")
+            key = f"{sheet.casefold()}!{cell.replace('$', '').upper()}"
+        elif _CELL_RE.fullmatch(address) is not None:
+            key = address.replace("$", "").upper()
+        else:
+            return ErrorValue("#REF!", f"invalid formula address {address!r}")
+        normalized[key] = text
+    return normalized
+
+
 def evaluate_result(
     formula: str,
     cells: Mapping[str, Scalar] | None = None,
@@ -7233,6 +7285,8 @@ def evaluate_result(
     cell_key: str = "",
     names: DefinedNames | None = None,
     lookup_caches: LookupCaches | None = None,
+    formulas: Mapping[str, str] | None = None,
+    sheet_names: tuple[str, ...] | list[str] | None = None,
 ) -> FormulaResult:
     """Evaluate a formula and preserve any rectangular result shape.
 
@@ -7245,6 +7299,9 @@ def evaluate_result(
     workbook's defined names; without it a name is refused as unsupported.
     ``lookup_caches`` is an optional pass-level exact-match index store shared
     across formulas in one workbook calculation.
+    ``formulas`` maps A1 addresses to authored formula text for FORMULATEXT and
+    ISFORMULA. ``sheet_names`` is workbook sheet order for SHEET and SHEETS;
+    when omitted the workbook is treated as the single ``sheet_name``.
     """
 
     if not isinstance(formula, str):
@@ -7275,6 +7332,17 @@ def evaluate_result(
         if value is not None and not isinstance(value, (int, float, str, bool, ErrorValue)):
             return ErrorValue("#VALUE!", f"cell {address!r} is not a scalar value")
         normalized[key] = value
+    formula_map = _normalize_formula_map(formulas)
+    if isinstance(formula_map, ErrorValue):
+        return formula_map
+    if sheet_names is None:
+        ordered_sheets: tuple[str, ...] = ()
+    else:
+        if not isinstance(sheet_names, (tuple, list)) or not all(
+            isinstance(name, str) and name for name in sheet_names
+        ):
+            return ErrorValue("#VALUE!", "sheet_names must be a sequence of non-empty strings")
+        ordered_sheets = tuple(sheet_names)
     source = formula.strip()
     if source.startswith("="):
         source = source[1:]
@@ -7286,6 +7354,9 @@ def evaluate_result(
             context=context,
             cell_key=cell_key,
             lookup_caches=lookup_caches if lookup_caches is not None else LookupCaches(),
+            cell_formulas=formula_map,
+            sheet_names=ordered_sheets,
+            formula_source=formula if formula.strip().startswith("=") else "=" + formula.strip(),
         )
         _number_random_sites(tree, budget.random_sites)
         value = _dereference(_eval(tree, normalized, sheet_name, budget))
@@ -7316,6 +7387,8 @@ def evaluate(
     cell_key: str = "",
     names: DefinedNames | None = None,
     lookup_caches: LookupCaches | None = None,
+    formulas: Mapping[str, str] | None = None,
+    sheet_names: tuple[str, ...] | list[str] | None = None,
 ) -> Scalar | ErrorValue:
     """Evaluate a scalar formula; use :func:`evaluate_result` for arrays."""
     result = evaluate_result(
@@ -7326,6 +7399,8 @@ def evaluate(
         cell_key=cell_key,
         names=names,
         lookup_caches=lookup_caches,
+        formulas=formulas,
+        sheet_names=sheet_names,
     )
     if isinstance(result, ArrayValue):
         return ErrorValue(

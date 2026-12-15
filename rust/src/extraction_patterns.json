@@ -1465,8 +1465,8 @@
       "name": "FORMULATEXT",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FREQUENCY": {
       "name": "FREQUENCY",
@@ -1962,8 +1962,8 @@
       "name": "ISFORMULA",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISLOGICAL": {
       "name": "ISLOGICAL",
@@ -2032,8 +2032,8 @@
       "name": "ISREF",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISTEXT": {
       "name": "ISTEXT",
@@ -3054,15 +3054,15 @@
       "name": "SHEET",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SHEETS": {
       "name": "SHEETS",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SIGN": {
       "name": "SIGN",
