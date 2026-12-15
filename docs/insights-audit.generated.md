@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **370**
 - Catalog-only: **151**
 - Semantic specs: **370**
-- Shared fixture cases: **3630**
+- Shared fixture cases: **3652**
 - Evidence grades: `{'dual_engine': 370}`
 - Profile classes: `{'unclassified': 370}`
 
@@ -49,7 +49,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7198 | `rust/src/lib.rs` | 10039 | 0.717 |
-| `python/workbook_forge/worksheet_functions.py` | 5719 | `rust/src/worksheet_functions.rs` | 7641 | 0.748 |
+| `python/workbook_forge/worksheet_functions.py` | 5788 | `rust/src/worksheet_functions.rs` | 7684 | 0.753 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -67,7 +67,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 7198 | `python/workbook_forge/__init__.py` |
-| 5719 | `python/workbook_forge/worksheet_functions.py` |
+| 5788 | `python/workbook_forge/worksheet_functions.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1324 | `python/workbook_forge/python_engine.py` |
@@ -87,7 +87,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 10039 | `rust/src/lib.rs` |
-| 7641 | `rust/src/worksheet_functions.rs` |
+| 7684 | `rust/src/worksheet_functions.rs` |
 | 4986 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -153,41 +153,32 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Mentions | Function |
 | ---: | --- |
 | 0 | `BETADIST` |
-| 0 | `BINOMDIST` |
-| 0 | `CHIDIST` |
 | 0 | `CHIINV` |
-| 0 | `CONFIDENCE` |
-| 0 | `CRITBINOM` |
 | 0 | `F.DIST.RT` |
 | 0 | `F.INV` |
 | 0 | `F.INV.RT` |
-| 0 | `FDIST` |
 | 0 | `FINV` |
 | 0 | `GAMMADIST` |
 | 0 | `GAMMAINV` |
 | 0 | `LOGNORMDIST` |
-| 0 | `NORMINV` |
-| 0 | `NORMSINV` |
-| 0 | `POISSON` |
-| 0 | `T.DIST.2T` |
 | 0 | `T.DIST.RT` |
 | 0 | `T.INV.2T` |
-| 0 | `TDIST` |
 | 0 | `TINV` |
-| 0 | `WEIBULL` |
 | 1 | `BETA.DIST` |
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
+| 1 | `BINOMDIST` |
 | 1 | `BITOR` |
 | 1 | `BITXOR` |
+| 1 | `CHIDIST` |
 | 1 | `CHISQ.INV` |
-| 1 | `CHISQ.INV.RT` |
+| 1 | `CONFIDENCE` |
 | 1 | `CONFIDENCE.NORM` |
 | 1 | `CONFIDENCE.T` |
-| 1 | `ERFC` |
+| 1 | `CRITBINOM` |
 | 1 | `ERFC.PRECISE` |
 | 1 | `EXPONDIST` |
-| 1 | `F.DIST` |
+| 1 | `FDIST` |
 | 1 | `GAMMA.INV` |
 | 1 | `GAMMALN.PRECISE` |
 | 1 | `GAUSS` |
@@ -212,20 +203,24 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
-| 1 | `LOGNORM.INV` |
 | 1 | `NORMDIST` |
+| 1 | `NORMINV` |
 | 1 | `NORMSDIST` |
+| 1 | `NORMSINV` |
 | 1 | `PHI` |
+| 1 | `POISSON` |
 | 1 | `STANDARDIZE` |
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
+| 1 | `T.DIST.2T` |
 | 1 | `T.INV` |
+| 1 | `TDIST` |
+| 1 | `WEIBULL` |
 | 2 | `ABS` |
-| 2 | `BINOM.DIST` |
 | 2 | `BITLSHIFT` |
 | 2 | `BITRSHIFT` |
-| 2 | `CHISQ.DIST` |
 | 2 | `CHISQ.DIST.RT` |
+| 2 | `CHISQ.INV.RT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `DEC2OCT` |
 | 2 | `ERF.PRECISE` |
@@ -238,6 +233,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `IMREAL` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
+| 2 | `LOGNORM.INV` |
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
 | 2 | `MULTINOMIAL` |
@@ -263,10 +259,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `YIELDMAT` |
 | 3 | `AVERAGEIF` |
 | 3 | `BIN2OCT` |
+| 3 | `BINOM.DIST` |
 | 3 | `CHOOSECOLS` |
 | 3 | `COUNTBLANK` |
 | 3 | `DELTA` |
 | 3 | `ERF` |
+| 3 | `ERFC` |
 | 3 | `FLOOR.PRECISE` |
 | 3 | `HEX2OCT` |
 | 3 | `IMPRODUCT` |
@@ -282,7 +280,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `OCT2BIN` |
 | 3 | `SQRTPI` |
 | 3 | `SUBSTITUTE` |
-| 3 | `T.DIST` |
 | 3 | `TBILLEQ` |
 | 3 | `TRIMRANGE` |
 | 3 | `WRAPCOLS` |
@@ -292,9 +289,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BIN2HEX` |
 | 4 | `BITAND` |
 | 4 | `CEILING.PRECISE` |
+| 4 | `CHISQ.DIST` |
 | 4 | `DAY` |
 | 4 | `DEC2HEX` |
 | 4 | `DOLLARFR` |
+| 4 | `F.DIST` |
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FVSCHEDULE` |
@@ -308,6 +307,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
+| 4 | `T.DIST` |
 | 4 | `YIELD` |
 
 ## Documentation mention gaps

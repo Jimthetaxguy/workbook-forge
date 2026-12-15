@@ -31,7 +31,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   and aliases, `BETA.DIST`/`BETADIST`/`BETAINV`, `BINOM.DIST`/`BINOM.INV`/
   `BINOMDIST`/`CRITBINOM`, `POISSON.DIST`/`POISSON`, `CHISQ.*`/`CHI*`,
   `T.*`/`TDIST`/`TINV`, `F.*`/`FDIST`/`FINV`, `CONFIDENCE.*`/`CONFIDENCE`.
-  Coverage 310→370 implemented; catalog-only 211→151; fixtures 3574→3630;
+  Coverage 310→370 implemented; catalog-only 211→151; fixtures 3574→3652;
   sources 340→400; semantic specs 310→370.
 - **Deferred / skipped:** `BESSEL*`, `ARRAYTOTEXT`; `CHISQ.TEST`/`T.TEST`/
   `F.TEST` (array hypothesis tests); `BINOM.DIST.RANGE`. Microsoft printed

@@ -493,12 +493,17 @@ checked in Excel.
 `ERF`/`ERF.PRECISE`/`ERFC`/`ERFC.PRECISE` and the normal / lognormal /
 exponential / Weibull / gamma / beta / binomial / Poisson / chi-square /
 Student-t / F / confidence / standardize family share hand-written kernels:
-erf via the regularized incomplete gamma \(P(1/2,x^2)\), Lanczos \(\ln|\Gamma|\),
+erf via the regularized incomplete gamma \(P(1/2,x^2)\), complementary erf via
+\(Q(1/2,x^2)\) (so large positive `ERFC` does not cancel through `1-P`),
+Lanczos \(\ln|\Gamma|\) in Rust (Python uses the language `lgamma`/`gamma`),
 incomplete beta/gamma continued fractions, and Acklam's normal quantile.
 Compatibility aliases (`NORMDIST`, `NORMSDIST`, `BINOMDIST`, `POISSON`, …)
-dispatch to the same kernels. `CHISQ.TEST`/`T.TEST`/`F.TEST` and
-`BINOM.DIST.RANGE` remain catalog-only. Where a Microsoft inverse example's
-printed digits could not be matched to fixture tolerance (`LOGNORM.INV`,
-`CHISQ.INV.RT`), fixtures use independent CDF round-trips instead. None of
+dispatch to the same kernels. Degrees of freedom for chi-square / t / F are
+truncated toward zero as Microsoft documents; `CHISQ.*` also refuses
+`deg_freedom > 10^10`. `T.DIST.2T` refuses negative `x` with `#NUM!`.
+`BINOM.*` / `POISSON.*` truncate non-negative count arguments.
+`CHISQ.TEST`/`T.TEST`/`F.TEST` and `BINOM.DIST.RANGE` remain catalog-only.
+Inverse Microsoft examples for `LOGNORM.INV` and `CHISQ.INV.RT` are pinned with
+`ROUND` fixtures; CDF round-trip fixtures remain as independent checks. None of
 this has been spot-checked in Excel.
 

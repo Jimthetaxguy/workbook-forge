@@ -4882,11 +4882,18 @@ _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
 
 
 def _special_erf(x: float) -> float:
-    return math.erf(x)
+    """erf(x) = sign(x) * P(1/2, x^2) via the shared incomplete-gamma kernel."""
+    if x == 0.0:
+        return 0.0
+    p = _gamma_p(0.5, x * x)
+    return p if x > 0.0 else -p
 
 
 def _special_erfc(x: float) -> float:
-    return math.erfc(x)
+    """erfc via Q(1/2, x^2) for x>=0 to avoid 1-P cancellation in the tail."""
+    if x >= 0.0:
+        return _gamma_q(0.5, x * x)
+    return 1.0 + _gamma_p(0.5, x * x)
 
 
 def _normal_pdf(z: float) -> float:
@@ -4955,20 +4962,20 @@ def _gamma_value(x: float) -> float:
     return math.gamma(x)
 
 
-def _gamma_p(s: float, x: float) -> float:
-    """Regularized lower incomplete gamma P(s, x) = γ(s,x)/Γ(s)."""
-    if x == 0.0:
-        return 0.0
-    if x < s + 1.0:
-        term = 1.0 / s
-        total = term
-        for n in range(1, 400):
-            term *= x / (s + n)
-            total += term
-            if abs(term) <= abs(total) * 1e-16:
-                break
-        return math.exp(-x + s * math.log(x) - _log_gamma(s)) * total
-    # Upper continued fraction for Q, then 1-Q.
+def _gamma_series_p(s: float, x: float) -> float:
+    """Series for regularized lower incomplete gamma P(s, x)."""
+    term = 1.0 / s
+    total = term
+    for n in range(1, 400):
+        term *= x / (s + n)
+        total += term
+        if abs(term) <= abs(total) * 1e-16:
+            break
+    return math.exp(-x + s * math.log(x) - _log_gamma(s)) * total
+
+
+def _gamma_cf_q(s: float, x: float) -> float:
+    """Continued fraction for regularized upper incomplete gamma Q(s, x)."""
     b0 = x + 1.0 - s
     c = 1.0e300
     d = 1.0 / b0
@@ -4987,12 +4994,25 @@ def _gamma_p(s: float, x: float) -> float:
         h *= delta
         if abs(delta - 1.0) < 1.0e-16:
             break
-    q = math.exp(-x + s * math.log(x) - _log_gamma(s)) * h
-    return 1.0 - q
+    return math.exp(-x + s * math.log(x) - _log_gamma(s)) * h
+
+
+def _gamma_p(s: float, x: float) -> float:
+    """Regularized lower incomplete gamma P(s, x) = γ(s,x)/Γ(s)."""
+    if x == 0.0:
+        return 0.0
+    if x < s + 1.0:
+        return _gamma_series_p(s, x)
+    return 1.0 - _gamma_cf_q(s, x)
 
 
 def _gamma_q(s: float, x: float) -> float:
-    return 1.0 - _gamma_p(s, x)
+    """Regularized upper incomplete gamma Q(s, x) = Γ(s,x)/Γ(s)."""
+    if x == 0.0:
+        return 1.0
+    if x < s + 1.0:
+        return 1.0 - _gamma_series_p(s, x)
+    return _gamma_cf_q(s, x)
 
 
 def _betacf(a: float, b: float, x: float) -> float:
@@ -5053,6 +5073,18 @@ def _truncate_nonneg_int(value: float, name: str) -> int | ErrorValue:
     if not math.isfinite(value) or value < 0:
         return ErrorValue("#NUM!", f"{name} requires a non-negative number")
     return int(math.floor(value))
+
+
+def _truncate_df(value: float, name: str, *, max_df: float | None = None) -> float | ErrorValue:
+    """Truncate degrees of freedom toward zero per Microsoft remarks."""
+    if not math.isfinite(value):
+        return ErrorValue("#NUM!", f"{name} deg_freedom is out of domain")
+    df = float(math.trunc(value))
+    if df < 1:
+        return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+    if max_df is not None and df > max_df:
+        return ErrorValue("#NUM!", f"{name} deg_freedom is out of domain")
+    return df
 
 
 def _inv_monotone(
@@ -5494,9 +5526,12 @@ def _stat_dist_call(
             numbers = _number_arguments(children[:2], cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df = numbers
-            if x < 0 or df < 1:
+            x, df_raw = numbers
+            if x < 0:
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df = _truncate_df(df_raw, name, max_df=1.0e10)
+            if isinstance(df, ErrorValue):
+                return df
             cum = cumulative_at(2)
             if isinstance(cum, ErrorValue):
                 return cum
@@ -5512,26 +5547,35 @@ def _stat_dist_call(
             numbers = _number_arguments(children, cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df = numbers
-            if x < 0 or df < 1:
+            x, df_raw = numbers
+            if x < 0:
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df = _truncate_df(df_raw, name, max_df=1.0e10)
+            if isinstance(df, ErrorValue):
+                return df
             return _finite_number(_gamma_q(df / 2.0, x / 2.0))
         if name == "CHISQ.INV":
             numbers = _number_arguments(children, cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            p, df = numbers
-            if not (0.0 < p < 1.0) or df < 1:
+            p, df_raw = numbers
+            if not (0.0 < p < 1.0):
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df = _truncate_df(df_raw, name, max_df=1.0e10)
+            if isinstance(df, ErrorValue):
+                return df
             y = _inv_monotone(lambda t: _gamma_p(df / 2.0, t / 2.0), p, 0.0, max(1.0, df))
             return _finite_number(y)
         # CHISQ.INV.RT / CHIINV: inverse of the right-tail probability.
         numbers = _number_arguments(children, cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
             return numbers
-        p, df = numbers
-        if not (0.0 < p < 1.0) or df < 1:
+        p, df_raw = numbers
+        if not (0.0 < p < 1.0):
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        df = _truncate_df(df_raw, name, max_df=1.0e10)
+        if isinstance(df, ErrorValue):
+            return df
         y = _inv_monotone(lambda t: _gamma_p(df / 2.0, t / 2.0), 1.0 - p, 0.0, max(1.0, df))
         return _finite_number(y)
 
@@ -5541,17 +5585,15 @@ def _stat_dist_call(
             numbers = _number_arguments(children[:2], cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df = numbers
-            if df < 1:
-                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            x, df_raw = numbers
+            df = _truncate_df(df_raw, name)
+            if isinstance(df, ErrorValue):
+                return df
             cum = cumulative_at(2)
             if isinstance(cum, ErrorValue):
                 return cum
             # CDF via regularized beta
             t2 = x * x
-            cdf_pos = 1.0 - 0.5 * _betai(df / 2.0, 0.5, df / (df + t2))
-            # For x>=0, F=cdf_pos; for x<0, F=1-cdf_pos(|x|)+pdf adjustment:
-            # Actually F(x) = 1/2 * I_{df/(df+x^2)}(df/2, 1/2) for the two-sided building block
             # Standard: P(T <= x) = 1 - 0.5 * I_{df/(df+x^2)}(df/2, 1/2) when x >= 0
             # and 0.5 * I_{df/(df+x^2)}(df/2, 1/2) when x < 0
             ib = _betai(df / 2.0, 0.5, df / (df + t2))
@@ -5570,9 +5612,10 @@ def _stat_dist_call(
             numbers = _number_arguments(children[:2], cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df = numbers
-            if df < 1:
-                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            x, df_raw = numbers
+            df = _truncate_df(df_raw, name)
+            if isinstance(df, ErrorValue):
+                return df
             if name == "TDIST":
                 # TDIST(x,df,tails) with tails 1 or 2; x is |x| documented
                 if len(children) != 3:
@@ -5586,21 +5629,23 @@ def _stat_dist_call(
                 ib = _betai(df / 2.0, 0.5, df / (df + x * x))
                 one_tail = 0.5 * ib
                 return _finite_number(one_tail if tails == 1 else 2.0 * one_tail)
+            if name == "T.DIST.2T":
+                # Microsoft: x < 0 returns #NUM! (two-tailed uses |x| after the gate).
+                if x < 0:
+                    return ErrorValue("#NUM!", "T.DIST.2T requires a non-negative x")
+                return _finite_number(_betai(df / 2.0, 0.5, df / (df + x * x)))
             ib = _betai(df / 2.0, 0.5, df / (df + x * x))
-            one_tail = 0.5 * ib
-            if name == "T.DIST.RT":
-                # right-tail from x (signed): P(T > x)
-                cdf = 1.0 - 0.5 * ib if x >= 0 else 0.5 * ib
-                return _finite_number(1.0 - cdf)
-            # T.DIST.2T: two-tailed using |x|
-            return _finite_number(ib)  # 2 * (0.5 * I) = I
+            # T.DIST.RT: right-tail from x (signed): P(T > x)
+            cdf = 1.0 - 0.5 * ib if x >= 0 else 0.5 * ib
+            return _finite_number(1.0 - cdf)
         if name in {"T.INV", "T.INV.2T", "TINV"}:
             numbers = _number_arguments(children, cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            p, df = numbers
-            if df < 1:
-                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            p, df_raw = numbers
+            df = _truncate_df(df_raw, name)
+            if isinstance(df, ErrorValue):
+                return df
             if name == "T.INV":
                 if not (0.0 < p < 1.0):
                     return ErrorValue("#NUM!", f"{name} probability out of domain")
@@ -5628,9 +5673,15 @@ def _stat_dist_call(
             numbers = _number_arguments(children[:3], cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df1, df2 = numbers
-            if x < 0 or df1 < 1 or df2 < 1:
+            x, df1_raw, df2_raw = numbers
+            if x < 0:
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df1 = _truncate_df(df1_raw, name)
+            if isinstance(df1, ErrorValue):
+                return df1
+            df2 = _truncate_df(df2_raw, name)
+            if isinstance(df2, ErrorValue):
+                return df2
             cum = cumulative_at(3)
             if isinstance(cum, ErrorValue):
                 return cum
@@ -5658,18 +5709,30 @@ def _stat_dist_call(
             numbers = _number_arguments(children, cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            x, df1, df2 = numbers
-            if x < 0 or df1 < 1 or df2 < 1:
+            x, df1_raw, df2_raw = numbers
+            if x < 0:
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df1 = _truncate_df(df1_raw, name)
+            if isinstance(df1, ErrorValue):
+                return df1
+            df2 = _truncate_df(df2_raw, name)
+            if isinstance(df2, ErrorValue):
+                return df2
             y = (df1 * x) / (df1 * x + df2)
             return _finite_number(1.0 - _betai(df1 / 2.0, df2 / 2.0, y))
         if name == "F.INV":
             numbers = _number_arguments(children, cells, sheet_name, budget)
             if isinstance(numbers, ErrorValue):
                 return numbers
-            p, df1, df2 = numbers
-            if not (0.0 < p < 1.0) or df1 < 1 or df2 < 1:
+            p, df1_raw, df2_raw = numbers
+            if not (0.0 < p < 1.0):
                 return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            df1 = _truncate_df(df1_raw, name)
+            if isinstance(df1, ErrorValue):
+                return df1
+            df2 = _truncate_df(df2_raw, name)
+            if isinstance(df2, ErrorValue):
+                return df2
 
             def cdf(t: float) -> float:
                 y = (df1 * t) / (df1 * t + df2)
@@ -5680,9 +5743,15 @@ def _stat_dist_call(
         numbers = _number_arguments(children, cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
             return numbers
-        p, df1, df2 = numbers
-        if not (0.0 < p < 1.0) or df1 < 1 or df2 < 1:
+        p, df1_raw, df2_raw = numbers
+        if not (0.0 < p < 1.0):
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        df1 = _truncate_df(df1_raw, name)
+        if isinstance(df1, ErrorValue):
+            return df1
+        df2 = _truncate_df(df2_raw, name)
+        if isinstance(df2, ErrorValue):
+            return df2
 
         def cdf(t: float) -> float:
             y = (df1 * t) / (df1 * t + df2)

@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f4c0364bc4f1baf45c8c14987dbe7a726b302ae83f6c1f181b8a5bbc2b50e00d",
+  "formula_fixture_sha256": "5ea379e06103100360e518ee7995e53509699f199082ec0d08a4b37be6c2a351",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1557,7 +1557,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "binom-dist-cdf-half",
-        "binom-dist-ms-pdf"
+        "binom-dist-ms-pdf",
+        "binom-dist-truncates-number-s"
       ],
       "languages": {
         "python": {
@@ -1650,7 +1651,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "binomdist-alias-pdf"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -1658,7 +1661,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -1668,7 +1671,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -2149,7 +2152,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "chidist-alias-rt"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -2157,7 +2162,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -2167,7 +2172,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -2210,8 +2215,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "chisq-dist-df-above-1e10",
         "chisq-dist-ms-cdf",
-        "chisq-dist-ms-pdf"
+        "chisq-dist-ms-pdf",
+        "chisq-dist-truncates-fractional-df"
       ],
       "languages": {
         "python": {
@@ -2308,6 +2315,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "chisq-inv-rt-ms",
         "chisq-inv-rt-roundtrip"
       ],
       "languages": {
@@ -2984,7 +2992,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "confidence-alias"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -2992,7 +3002,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -3002,7 +3012,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -3864,7 +3874,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "critbinom-alias"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -3872,7 +3884,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -3882,7 +3894,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -6162,7 +6174,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "erfc-ms-1"
+        "erfc-large-positive-nonzero",
+        "erfc-ms-1",
+        "erfc-three"
       ],
       "languages": {
         "python": {
@@ -6536,6 +6550,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "f-dist-ms-cdf",
+        "f-dist-ms-pdf",
+        "f-dist-truncates-fractional-df",
         "f-dist-zero-cdf"
       ],
       "languages": {
@@ -6822,7 +6839,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "fdist-alias-rt"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -6830,7 +6849,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -6840,7 +6859,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -11081,6 +11100,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "lognorm-inv-ms",
         "lognorm-inv-roundtrip"
       ],
       "languages": {
@@ -12617,7 +12637,9 @@
       "category": "Statistical",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "norminv-alias"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -12625,7 +12647,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -12635,7 +12657,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -12679,7 +12701,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "normsinv-alias"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -12687,7 +12711,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -12697,7 +12721,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -13881,7 +13905,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "poisson-alias-cdf"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -13889,7 +13915,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -13899,7 +13925,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -15283,11 +15309,17 @@
         "atanh-microsoft-neg-tenth",
         "atanh-roundtrip-profile",
         "binom-dist-ms-pdf",
+        "binom-dist-truncates-number-s",
+        "binomdist-alias-pdf",
+        "chidist-alias-rt",
         "chisq-dist-ms-cdf",
         "chisq-dist-ms-pdf",
         "chisq-dist-rt-ms",
+        "chisq-dist-truncates-fractional-df",
         "chisq-inv-ms",
+        "chisq-inv-rt-ms",
         "chisq-inv-rt-roundtrip",
+        "confidence-alias",
         "confidence-norm-ms",
         "confidence-t-ms",
         "cos-microsoft-1-047",
@@ -15360,6 +15392,7 @@
         "erf-two-limits-0-1",
         "erfc-ms-1",
         "erfc-precise-ms-1",
+        "erfc-three",
         "exp-inverse-of-ln",
         "exp-microsoft-example-1",
         "exp-microsoft-example-2",
@@ -15367,6 +15400,10 @@
         "expon-dist-ms-cdf",
         "expon-dist-ms-pdf",
         "expondist-alias",
+        "f-dist-ms-cdf",
+        "f-dist-ms-pdf",
+        "f-dist-truncates-fractional-df",
+        "fdist-alias-rt",
         "fv-microsoft-omitted-pv-slot",
         "fv-microsoft-payment-due",
         "fv-microsoft-periodic-payments",
@@ -15425,6 +15462,7 @@
         "log10-microsoft-example-86",
         "lognorm-dist-ms-cdf",
         "lognorm-dist-ms-pdf",
+        "lognorm-inv-ms",
         "lognorm-inv-roundtrip",
         "mduration-microsoft-example",
         "mirr-microsoft-five-years",
@@ -15439,6 +15477,8 @@
         "norm-s-dist-ms-pdf",
         "norm-s-inv-ms",
         "normdist-alias-cdf",
+        "norminv-alias",
+        "normsinv-alias",
         "nper-blank-type-coercion-profile",
         "nper-boolean-type-coercion-profile",
         "nper-default-zero-fv-and-type-profile",
@@ -15468,6 +15508,7 @@
         "pmt-microsoft-annuity-due",
         "pmt-microsoft-future-value-example",
         "pmt-microsoft-ordinary-annuity",
+        "poisson-alias-cdf",
         "poisson-dist-ms-cdf",
         "poisson-dist-ms-pdf",
         "power-microsoft-example-4-5-4",
@@ -15572,6 +15613,7 @@
         "syd-tiny-life-scaled-before-weight-profile",
         "t-dist-ms-cdf",
         "t-dist-ms-pdf",
+        "t-dist-truncates-fractional-df",
         "t-inv-ms",
         "tan-microsoft-0-785",
         "tan-microsoft-45-degrees",
@@ -15581,6 +15623,7 @@
         "tanh-microsoft-neg-two",
         "tbilleq-microsoft-example",
         "tbillyield-microsoft-example",
+        "tdist-alias-two-tail",
         "tvm-fractional-period-equation-profile",
         "tvm-negative-rate-profile",
         "tvm-pv-fv-roundtrip-profile",
@@ -15616,6 +15659,7 @@
         "vdb-subnormal-factor-amount-profile",
         "vdb-subperiod-life-switch-profile",
         "vdb-switch-crossing-fractional-interval",
+        "weibull-alias-cdf",
         "weibull-dist-ms-cdf",
         "weibull-dist-ms-pdf",
         "xirr-dates-are-truncated",
@@ -17722,6 +17766,7 @@
       "shared_case_ids": [
         "t-dist-ms-cdf",
         "t-dist-ms-pdf",
+        "t-dist-truncates-fractional-df",
         "t-dist-zero-cdf"
       ],
       "languages": {
@@ -17753,7 +17798,9 @@
       "category": "Statistical",
       "availability": "unknown",
       "introduced_version_marker": "2010",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "t-dist-2t-negative-x"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -17761,7 +17808,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -17771,7 +17818,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -18132,7 +18179,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "tdist-alias-two-tail"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -18140,7 +18189,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -18150,7 +18199,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }
@@ -19734,7 +19783,9 @@
       "category": "Compatibility",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "weibull-alias-cdf"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
@@ -19742,7 +19793,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         },
@@ -19752,7 +19803,7 @@
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
           "executable": "implemented_profile",
-          "tested_against_reference": "not_established",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
           "unsupported_now": false
         }

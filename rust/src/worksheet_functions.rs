@@ -6837,22 +6837,20 @@ fn special_gamma(x: f64) -> Result<f64, FormulaError> {
     }
 }
 
-fn gamma_p(s: f64, x: f64) -> f64 {
-    if x == 0.0 {
-        return 0.0;
-    }
-    if x < s + 1.0 {
-        let mut term = 1.0 / s;
-        let mut total = term;
-        for n in 1..400 {
-            term *= x / (s + n as f64);
-            total += term;
-            if term.abs() <= total.abs() * 1e-16 {
-                break;
-            }
+fn gamma_series_p(s: f64, x: f64) -> f64 {
+    let mut term = 1.0 / s;
+    let mut total = term;
+    for n in 1..400 {
+        term *= x / (s + n as f64);
+        total += term;
+        if term.abs() <= total.abs() * 1e-16 {
+            break;
         }
-        return (-x + s * x.ln() - special_lgamma(s)).exp() * total;
     }
+    (-x + s * x.ln() - special_lgamma(s)).exp() * total
+}
+
+fn gamma_cf_q(s: f64, x: f64) -> f64 {
     let b0 = x + 1.0 - s;
     let mut c = 1.0e300;
     let mut d = 1.0 / b0;
@@ -6875,12 +6873,29 @@ fn gamma_p(s: f64, x: f64) -> f64 {
             break;
         }
     }
-    let q = (-x + s * x.ln() - special_lgamma(s)).exp() * h;
-    1.0 - q
+    (-x + s * x.ln() - special_lgamma(s)).exp() * h
+}
+
+fn gamma_p(s: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.0;
+    }
+    if x < s + 1.0 {
+        gamma_series_p(s, x)
+    } else {
+        1.0 - gamma_cf_q(s, x)
+    }
 }
 
 fn gamma_q(s: f64, x: f64) -> f64 {
-    1.0 - gamma_p(s, x)
+    if x == 0.0 {
+        return 1.0;
+    }
+    if x < s + 1.0 {
+        1.0 - gamma_series_p(s, x)
+    } else {
+        gamma_cf_q(s, x)
+    }
 }
 
 fn special_erf(x: f64) -> f64 {
@@ -6892,7 +6907,11 @@ fn special_erf(x: f64) -> f64 {
 }
 
 fn special_erfc(x: f64) -> f64 {
-    1.0 - special_erf(x)
+    if x >= 0.0 {
+        gamma_q(0.5, x * x)
+    } else {
+        1.0 + gamma_p(0.5, x * x)
+    }
 }
 
 fn normal_pdf(z: f64) -> f64 {
@@ -7053,6 +7072,22 @@ fn truncate_nonneg_int(value: f64) -> Result<i64, FormulaError> {
     } else {
         Ok(value.floor() as i64)
     }
+}
+
+fn truncate_df(value: f64, max_df: Option<f64>) -> Result<f64, FormulaError> {
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let df = value.trunc();
+    if df < 1.0 {
+        return Err(FormulaError::Num);
+    }
+    if let Some(limit) = max_df {
+        if df > limit {
+            return Err(FormulaError::Num);
+        }
+    }
+    Ok(df)
 }
 
 pub(super) fn is_distribution_function(name: &str) -> bool {
@@ -7405,10 +7440,11 @@ pub(super) fn distribution_call(
         }
         "CHISQ.DIST" => {
             let n = number_arguments(&args[..2], env)?;
-            let (x, df) = (n[0], n[1]);
-            if x < 0.0 || df < 1.0 {
+            let x = n[0];
+            if x < 0.0 {
                 return Err(FormulaError::Num);
             }
+            let df = truncate_df(n[1], Some(1.0e10))?;
             let cum = truthy(&scalar_value(&args[2], env)?)?;
             if cum {
                 finite_number(gamma_p(df / 2.0, x / 2.0))
@@ -7429,45 +7465,46 @@ pub(super) fn distribution_call(
         }
         "CHISQ.DIST.RT" | "CHIDIST" => {
             let n = number_arguments(args, env)?;
-            if n[0] < 0.0 || n[1] < 1.0 {
+            if n[0] < 0.0 {
                 return Err(FormulaError::Num);
             }
-            finite_number(gamma_q(n[1] / 2.0, n[0] / 2.0))
+            let df = truncate_df(n[1], Some(1.0e10))?;
+            finite_number(gamma_q(df / 2.0, n[0] / 2.0))
         }
         "CHISQ.INV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
+            let df = truncate_df(n[1], Some(1.0e10))?;
             let y = inv_monotone(
-                |t| gamma_p(n[1] / 2.0, t / 2.0),
+                |t| gamma_p(df / 2.0, t / 2.0),
                 n[0],
                 0.0,
-                1.0_f64.max(n[1]),
+                1.0_f64.max(df),
                 true,
             );
             finite_number(y)
         }
         "CHISQ.INV.RT" | "CHIINV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
+            let df = truncate_df(n[1], Some(1.0e10))?;
             let y = inv_monotone(
-                |t| gamma_p(n[1] / 2.0, t / 2.0),
+                |t| gamma_p(df / 2.0, t / 2.0),
                 1.0 - n[0],
                 0.0,
-                1.0_f64.max(n[1]),
+                1.0_f64.max(df),
                 true,
             );
             finite_number(y)
         }
         "T.DIST" => {
             let n = number_arguments(&args[..2], env)?;
-            let (x, df) = (n[0], n[1]);
-            if df < 1.0 {
-                return Err(FormulaError::Num);
-            }
+            let x = n[0];
+            let df = truncate_df(n[1], None)?;
             let cum = truthy(&scalar_value(&args[2], env)?)?;
             if cum {
                 finite_number(t_cdf(x, df))
@@ -7477,42 +7514,42 @@ pub(super) fn distribution_call(
         }
         "T.DIST.RT" => {
             let n = number_arguments(args, env)?;
-            if n[1] < 1.0 {
-                return Err(FormulaError::Num);
-            }
-            finite_number(1.0 - t_cdf(n[0], n[1]))
+            let df = truncate_df(n[1], None)?;
+            finite_number(1.0 - t_cdf(n[0], df))
         }
         "T.DIST.2T" => {
             let n = number_arguments(args, env)?;
-            if n[1] < 1.0 {
+            if n[0] < 0.0 {
                 return Err(FormulaError::Num);
             }
-            let ib = betai(n[1] / 2.0, 0.5, n[1] / (n[1] + n[0] * n[0]));
+            let df = truncate_df(n[1], None)?;
+            let ib = betai(df / 2.0, 0.5, df / (df + n[0] * n[0]));
             finite_number(ib)
         }
         "TDIST" => {
             let n = number_arguments(&args[..2], env)?;
             let tails = to_number(&scalar_value(&args[2], env)?)?.floor() as i64;
-            if n[1] < 1.0 || n[0] < 0.0 || (tails != 1 && tails != 2) {
+            let df = truncate_df(n[1], None)?;
+            if n[0] < 0.0 || (tails != 1 && tails != 2) {
                 return Err(FormulaError::Num);
             }
-            let one_tail = 0.5 * betai(n[1] / 2.0, 0.5, n[1] / (n[1] + n[0] * n[0]));
+            let one_tail = 0.5 * betai(df / 2.0, 0.5, df / (df + n[0] * n[0]));
             finite_number(if tails == 1 { one_tail } else { 2.0 * one_tail })
         }
         "T.INV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
-            let df = n[1];
+            let df = truncate_df(n[1], None)?;
             finite_number(inv_monotone(|t| t_cdf(t, df), n[0], -1.0, 1.0, true))
         }
         "T.INV.2T" | "TINV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
-            let df = n[1];
+            let df = truncate_df(n[1], None)?;
             let target = 1.0 - n[0] / 2.0;
             finite_number(inv_monotone(
                 |t| {
@@ -7527,10 +7564,12 @@ pub(super) fn distribution_call(
         }
         "F.DIST" => {
             let n = number_arguments(&args[..3], env)?;
-            let (x, df1, df2) = (n[0], n[1], n[2]);
-            if x < 0.0 || df1 < 1.0 || df2 < 1.0 {
+            let x = n[0];
+            if x < 0.0 {
                 return Err(FormulaError::Num);
             }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
             let cum = truthy(&scalar_value(&args[3], env)?)?;
             let y = if df1 * x + df2 == 0.0 {
                 0.0
@@ -7561,19 +7600,22 @@ pub(super) fn distribution_call(
         }
         "F.DIST.RT" | "FDIST" => {
             let n = number_arguments(args, env)?;
-            let (x, df1, df2) = (n[0], n[1], n[2]);
-            if x < 0.0 || df1 < 1.0 || df2 < 1.0 {
+            let x = n[0];
+            if x < 0.0 {
                 return Err(FormulaError::Num);
             }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
             let y = (df1 * x) / (df1 * x + df2);
             finite_number(1.0 - betai(df1 / 2.0, df2 / 2.0, y))
         }
         "F.INV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 || n[2] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
-            let (df1, df2) = (n[1], n[2]);
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
             finite_number(inv_monotone(
                 |t| {
                     let y = (df1 * t) / (df1 * t + df2);
@@ -7587,10 +7629,11 @@ pub(super) fn distribution_call(
         }
         "F.INV.RT" | "FINV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] < 1.0 || n[2] < 1.0 {
+            if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
-            let (df1, df2) = (n[1], n[2]);
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
             finite_number(inv_monotone(
                 |t| {
                     let y = (df1 * t) / (df1 * t + df2);
