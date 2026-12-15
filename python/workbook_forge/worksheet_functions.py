@@ -2924,6 +2924,630 @@ def _plain_number_text(text: str) -> float | None:
     return number if math.isfinite(number) else None
 
 
+
+
+# Engineering complex-number family + CONVERT.
+# Twin of ``complex_call`` / ``convert_call`` in rust/src/worksheet_functions.rs.
+
+_COMPLEX_ARITY = {
+    "COMPLEX": (2, 3),
+    "IMABS": (1, 1),
+    "IMAGINARY": (1, 1),
+    "IMARGUMENT": (1, 1),
+    "IMCONJUGATE": (1, 1),
+    "IMCOS": (1, 1),
+    "IMCOSH": (1, 1),
+    "IMCOT": (1, 1),
+    "IMCSC": (1, 1),
+    "IMCSCH": (1, 1),
+    "IMDIV": (2, 2),
+    "IMEXP": (1, 1),
+    "IMLN": (1, 1),
+    "IMLOG10": (1, 1),
+    "IMLOG2": (1, 1),
+    "IMPOWER": (2, 2),
+    "IMPRODUCT": (1, 255),
+    "IMREAL": (1, 1),
+    "IMSEC": (1, 1),
+    "IMSECH": (1, 1),
+    "IMSIN": (1, 1),
+    "IMSINH": (1, 1),
+    "IMSQRT": (1, 1),
+    "IMSUB": (2, 2),
+    "IMSUM": (1, 255),
+    "IMTAN": (1, 1),
+}
+
+
+def _excel_general_number(number: float) -> str:
+    """Format a finite float like Excel General for complex text components."""
+    if number == 0.0:
+        return "0"
+    if math.isfinite(number) and number == math.trunc(number) and abs(number) < 1e15:
+        return str(int(number))
+    text = format(number, ".15g")
+    if "e" in text or "E" in text:
+        return text
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def _format_complex(real: float, imag: float, suffix: str) -> str:
+    """Excel COMPLEX / IM* text form with General components."""
+    if real == 0.0:
+        real = 0.0
+    if imag == 0.0:
+        imag = 0.0
+    if real == 0.0 and imag == 0.0:
+        return "0"
+    if real == 0.0:
+        if imag == 1.0:
+            return suffix
+        if imag == -1.0:
+            return "-" + suffix
+        return _excel_general_number(imag) + suffix
+    if imag == 0.0:
+        return _excel_general_number(real)
+    # Excel writes 8+i / 8-i, not 8+1i / 8-1i.
+    if imag == 1.0:
+        return _excel_general_number(real) + "+" + suffix
+    if imag == -1.0:
+        return _excel_general_number(real) + "-" + suffix
+    imag_text = _excel_general_number(imag)
+    if imag_text.startswith("-"):
+        return _excel_general_number(real) + imag_text + suffix
+    return _excel_general_number(real) + "+" + imag_text + suffix
+
+
+def _parse_complex(value: object) -> tuple[float, float, str | None] | ErrorValue:
+    """Parse inumber → (real, imag, suffix or None for a pure real)."""
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "complex argument must be a single value")
+    if isinstance(value, bool):
+        return ErrorValue("#VALUE!", "complex argument must not be a logical value")
+    if value is None:
+        return (0.0, 0.0, None)
+    if isinstance(value, (int, float)):
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        if not math.isfinite(number):
+            return ErrorValue("#NUM!", "complex number must be finite")
+        return (number, 0.0, None)
+    if not isinstance(value, str):
+        return ErrorValue("#VALUE!", "complex argument must be text or a number")
+    text = value.strip()
+    if text == "":
+        return (0.0, 0.0, None)
+    plain = _plain_number_text(text)
+    if plain is not None:
+        return (plain, 0.0, None)
+    if not text.endswith(("i", "j")):
+        return ErrorValue("#NUM!", "complex text must end with i or j")
+    suffix = text[-1]
+    body = text[:-1]
+    if body == "" or body == "+":
+        return (0.0, 1.0, suffix)
+    if body == "-":
+        return (0.0, -1.0, suffix)
+    split = -1
+    for index in range(len(body) - 1, 0, -1):
+        char = body[index]
+        if char in "+-" and body[index - 1].lower() not in "e":
+            split = index
+            break
+    if split < 0:
+        imag = _plain_number_text(body)
+        if imag is None:
+            return ErrorValue("#NUM!", "complex text is not recognized")
+        return (0.0, imag, suffix)
+    real_text = body[:split]
+    imag_text = body[split:]
+    if real_text == "":
+        real = 0.0
+    else:
+        real = _plain_number_text(real_text)
+        if real is None:
+            return ErrorValue("#NUM!", "complex real part is not recognized")
+    if imag_text in ("+", "-"):
+        imag = 1.0 if imag_text == "+" else -1.0
+    else:
+        imag = _plain_number_text(imag_text)
+        if imag is None:
+            return ErrorValue("#NUM!", "complex imaginary part is not recognized")
+    return (real, imag, suffix)
+
+
+def _resolve_suffix(items: list[tuple[float, float, str | None]]) -> str | ErrorValue:
+    """Microsoft: all explicit i/j suffixes on multi-arg calls must match."""
+    suffix: str | None = None
+    for _, _, item_suffix in items:
+        if item_suffix is None:
+            continue
+        if suffix is None:
+            suffix = item_suffix
+        elif item_suffix != suffix:
+            return ErrorValue("#VALUE!", "complex suffixes must match")
+    return suffix or "i"
+
+
+def _complex_out(real: float, imag: float, suffix: str) -> object:
+    if not (math.isfinite(real) and math.isfinite(imag)):
+        return ErrorValue("#NUM!", "complex result is outside the supported numeric range")
+    return _format_complex(real, imag, suffix)
+
+
+def _complex_div(a: float, b: float, c: float, d: float) -> tuple[float, float] | ErrorValue:
+    denom = c * c + d * d
+    if denom == 0.0:
+        return ErrorValue("#NUM!", "complex division by zero")
+    return ((a * c + b * d) / denom, (b * c - a * d) / denom)
+
+
+def _complex_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """COMPLEX and IM* engineering functions."""
+    low, high = _COMPLEX_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "COMPLEX":
+        real = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(real, ErrorValue):
+            return real
+        imag = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(imag, ErrorValue):
+            return imag
+        suffix = "i"
+        if len(children) > 2 and children[2].kind != "missing":
+            raw = _dereference(_eval(children[2], cells, sheet_name, budget))
+            if isinstance(raw, ErrorValue):
+                return raw
+            if isinstance(raw, (_Range, ArrayValue)):
+                return ErrorValue("#VALUE!", "COMPLEX suffix must be a single value")
+            if raw is None:
+                suffix = "i"
+            elif isinstance(raw, str):
+                suffix = raw
+            else:
+                return ErrorValue("#VALUE!", "COMPLEX suffix must be text")
+            if suffix not in ("i", "j"):
+                return ErrorValue("#VALUE!", "COMPLEX suffix must be i or j")
+        return _complex_out(real, imag, suffix)
+
+    if name == "IMPOWER":
+        base_value = _eval_value(children[0], cells, sheet_name, budget)
+        if isinstance(base_value, ErrorValue):
+            return base_value
+        base = _parse_complex(base_value)
+        if isinstance(base, ErrorValue):
+            return base
+        power = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(power, ErrorValue):
+            return power
+        real, imag, item_suffix = base
+        suffix = item_suffix or "i"
+        if real == 0.0 and imag == 0.0:
+            if power > 0.0:
+                return _complex_out(0.0, 0.0, suffix)
+            return ErrorValue("#NUM!", "IMPOWER of zero with non-positive power")
+        try:
+            modulus = math.hypot(real, imag)
+            rooted = math.pow(modulus, power)
+            angle = math.atan2(imag, real) * power
+            return _complex_out(rooted * math.cos(angle), rooted * math.sin(angle), suffix)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "IMPOWER result is outside the supported numeric range")
+
+    items: list[tuple[float, float, str | None]] = []
+    # IMSUM / IMPRODUCT accept ranges and arrays (Microsoft multi-inumber form).
+    # Other IM* functions stay on the scalar / one-cell boundary.
+    if name in {"IMSUM", "IMPRODUCT"}:
+        for child in children:
+            evaluated = _eval(child, cells, sheet_name, budget)
+            if isinstance(evaluated, ErrorValue):
+                return evaluated
+            for value in _flatten((_dereference(evaluated),)):
+                if isinstance(value, ErrorValue):
+                    return value
+                parsed = _parse_complex(value)
+                if isinstance(parsed, ErrorValue):
+                    return parsed
+                items.append(parsed)
+        if not items:
+            return ErrorValue("#VALUE!", f"{name} requires at least one complex value")
+    else:
+        for child in children:
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            parsed = _parse_complex(value)
+            if isinstance(parsed, ErrorValue):
+                return parsed
+            items.append(parsed)
+    suffix = _resolve_suffix(items)
+    if isinstance(suffix, ErrorValue):
+        return suffix
+
+    if name == "IMREAL":
+        return items[0][0]
+    if name == "IMAGINARY":
+        return items[0][1]
+    if name == "IMABS":
+        return _finite_number(math.hypot(items[0][0], items[0][1]))
+    if name == "IMARGUMENT":
+        real, imag, _ = items[0]
+        if real == 0.0 and imag == 0.0:
+            return ErrorValue("#DIV/0!", "IMARGUMENT of zero is undefined")
+        return _finite_number(math.atan2(imag, real))
+    if name == "IMCONJUGATE":
+        return _complex_out(items[0][0], -items[0][1], suffix)
+    if name == "IMSUM":
+        return _complex_out(sum(i[0] for i in items), sum(i[1] for i in items), suffix)
+    if name == "IMSUB":
+        return _complex_out(items[0][0] - items[1][0], items[0][1] - items[1][1], suffix)
+    if name == "IMPRODUCT":
+        total_r, total_i = 1.0, 0.0
+        for real, imag, _ in items:
+            total_r, total_i = total_r * real - total_i * imag, total_r * imag + total_i * real
+        return _complex_out(total_r, total_i, suffix)
+    if name == "IMDIV":
+        divided = _complex_div(items[0][0], items[0][1], items[1][0], items[1][1])
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+
+    real, imag, _ = items[0]
+    if name == "IMSQRT":
+        if real == 0.0 and imag == 0.0:
+            return _complex_out(0.0, 0.0, suffix)
+        root = math.sqrt(math.hypot(real, imag))
+        theta = math.atan2(imag, real) / 2.0
+        return _complex_out(root * math.cos(theta), root * math.sin(theta), suffix)
+    if name == "IMEXP":
+        scale = math.exp(real)
+        return _complex_out(scale * math.cos(imag), scale * math.sin(imag), suffix)
+    if name in {"IMLN", "IMLOG10", "IMLOG2"}:
+        if real == 0.0 and imag == 0.0:
+            return ErrorValue("#NUM!", f"{name} of zero is undefined")
+        ln_r = math.log(math.hypot(real, imag))
+        theta = math.atan2(imag, real)
+        if name == "IMLN":
+            return _complex_out(ln_r, theta, suffix)
+        base = math.log(10.0) if name == "IMLOG10" else math.log(2.0)
+        return _complex_out(ln_r / base, theta / base, suffix)
+    if name == "IMSIN":
+        return _complex_out(math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag), suffix)
+    if name == "IMCOS":
+        return _complex_out(math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag), suffix)
+    if name == "IMSINH":
+        return _complex_out(math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag), suffix)
+    if name == "IMCOSH":
+        return _complex_out(math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag), suffix)
+    if name == "IMTAN":
+        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
+        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
+        divided = _complex_div(sin_r, sin_i, cos_r, cos_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    if name == "IMCOT":
+        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
+        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
+        divided = _complex_div(cos_r, cos_i, sin_r, sin_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    if name == "IMSEC":
+        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
+        divided = _complex_div(1.0, 0.0, cos_r, cos_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    if name == "IMCSC":
+        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
+        divided = _complex_div(1.0, 0.0, sin_r, sin_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    if name == "IMSECH":
+        cosh_r, cosh_i = math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag)
+        divided = _complex_div(1.0, 0.0, cosh_r, cosh_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    if name == "IMCSCH":
+        sinh_r, sinh_i = math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag)
+        divided = _complex_div(1.0, 0.0, sinh_r, sinh_i)
+        if isinstance(divided, ErrorValue):
+            return divided
+        return _complex_out(divided[0], divided[1], suffix)
+    return ErrorValue("#NAME?", f"unsupported complex function {name}")
+
+
+# CONVERT: Microsoft unit table. Ratios are independent SI definitions
+# (international yard/pound). Temperature uses Kelvin with offsets.
+# Prefixes apply only to metric base units (ISU), as Microsoft documents.
+
+_CONVERT_METRIC = frozenset({
+    "g", "m", "Pa", "p", "N", "J", "W", "w", "T", "l", "L", "lt",
+    "m3", "m^3", "m2", "m^2", "m/s", "m/sec", "bit", "byte",
+})
+# Unit symbol → (quantity, ratio_to_si). Aliases expand into the same entry.
+_CONVERT_UNITS: dict[str, tuple[str, float]] = {}
+
+
+def _convert_register(symbol: str, quantity: str, ratio: float, *aliases: str) -> None:
+    _CONVERT_UNITS[symbol] = (quantity, ratio)
+    for alias in aliases:
+        _CONVERT_UNITS[alias] = (quantity, ratio)
+
+
+def _init_convert_units() -> None:
+    if _CONVERT_UNITS:
+        return
+    # Mass → kg
+    _convert_register("g", "mass", 0.001)
+    _convert_register("sg", "mass", 14.59390294)
+    _convert_register("lbm", "mass", 0.45359237)
+    _convert_register("u", "mass", 1.66053886e-27)
+    _convert_register("ozm", "mass", 0.028349523125)
+    _convert_register("grain", "mass", 6.479891e-5)
+    _convert_register("cwt", "mass", 45.359237, "shweight")
+    _convert_register("uk_cwt", "mass", 50.802345, "lcwt", "hweight")
+    _convert_register("stone", "mass", 6.35029318)
+    _convert_register("ton", "mass", 907.18474)
+    _convert_register("uk_ton", "mass", 1016.0469088, "LTON", "brton")
+    # Length → m
+    _convert_register("m", "length", 1.0)
+    _convert_register("mi", "length", 1609.344)
+    _convert_register("Nmi", "length", 1852.0)
+    _convert_register("in", "length", 0.0254)
+    _convert_register("ft", "length", 0.3048)
+    _convert_register("yd", "length", 0.9144)
+    _convert_register("ang", "length", 1e-10)
+    _convert_register("ell", "length", 1.143)
+    _convert_register("ly", "length", 9_460_730_472_580_800.0)
+    _convert_register("parsec", "length", 3.0856775814671916e16, "pc")
+    _convert_register("Picapt", "length", 0.004233333333333333, "Pica")
+    _convert_register("pica", "length", 0.0003527777777777778)
+    _convert_register("survey_mi", "length", 1609.3472186944373)
+    # Time → s
+    _convert_register("yr", "time", 31_557_600.0)
+    _convert_register("day", "time", 86_400.0, "d")
+    _convert_register("hr", "time", 3600.0)
+    _convert_register("mn", "time", 60.0, "min")
+    _convert_register("sec", "time", 1.0, "s")
+    # Pressure → Pa
+    _convert_register("Pa", "pressure", 1.0, "p")
+    _convert_register("atm", "pressure", 101_325.0, "at")
+    _convert_register("mmHg", "pressure", 133.322)
+    _convert_register("psi", "pressure", 6894.757293168361)
+    _convert_register("Torr", "pressure", 133.322)
+    # Force → N
+    _convert_register("N", "force", 1.0)
+    _convert_register("dyn", "force", 1e-5, "dy")
+    _convert_register("lbf", "force", 4.4482216152605)
+    # Energy → J  (thermo cal "c" is case-distinct from Celsius "C")
+    _convert_register("J", "energy", 1.0)
+    _convert_register("e", "energy", 1e-7)
+    _convert_register("c", "energy", 4.184)
+    _convert_register("cal", "energy", 4.1868)
+    _convert_register("eV", "energy", 1.602176565e-19, "ev")
+    _convert_register("HPh", "energy", 2_684_519.538, "hh")
+    _convert_register("Wh", "energy", 3600.0, "wh")
+    _convert_register("flb", "energy", 1.3558179483314004)
+    _convert_register("BTU", "energy", 1055.05585262, "btu")
+    # Power → W
+    _convert_register("HP", "power", 745.6998715822702, "h")
+    _convert_register("PS", "power", 735.49875)
+    _convert_register("W", "power", 1.0, "w")
+    # Magnetism → T
+    _convert_register("T", "magnetism", 1.0)
+    _convert_register("ga", "magnetism", 1e-4)
+    # Volume → m^3; teaspoon chosen so 3 tsp = 1 tbs exactly
+    _convert_register("tbs", "volume", 1.478676478125e-5)
+    _convert_register("tsp", "volume", 1.478676478125e-5 / 3.0)
+    _convert_register("tspm", "volume", 5e-6)
+    _convert_register("oz", "volume", 2.95735295625e-5)
+    _convert_register("cup", "volume", 0.0002365882365)
+    _convert_register("pt", "volume", 0.000473176473, "us_pt")
+    _convert_register("uk_pt", "volume", 0.00056826125)
+    _convert_register("qt", "volume", 0.000946352946)
+    _convert_register("uk_qt", "volume", 0.0011365225)
+    _convert_register("gal", "volume", 0.003785411784)
+    _convert_register("uk_gal", "volume", 0.00454609)
+    _convert_register("l", "volume", 0.001, "L", "lt")
+    _convert_register("ang3", "volume", 1e-30, "ang^3")
+    _convert_register("barrel", "volume", 0.158987294928)
+    _convert_register("bushel", "volume", 0.03523907016688)
+    _convert_register("ft3", "volume", 0.028316846592, "ft^3")
+    _convert_register("in3", "volume", 1.6387064e-5, "in^3")
+    _convert_register("ly3", "volume", 8.46786664623715e47, "ly^3")
+    _convert_register("m3", "volume", 1.0, "m^3")
+    _convert_register("mi3", "volume", 4_168_181_825.4405794, "mi^3")
+    _convert_register("yd3", "volume", 0.764554857984, "yd^3")
+    _convert_register("Nmi3", "volume", 6_352_182_208.0, "Nmi^3")
+    _convert_register("Picapt3", "volume", 7.58660370370369e-8, "Picapt^3", "Pica3", "Pica^3")
+    _convert_register("GRT", "volume", 2.8316846592, "regton")
+    _convert_register("MTON", "volume", 1.13267386368)
+    # Area → m^2
+    _convert_register("uk_acre", "area", 4046.8564224)
+    _convert_register("us_acre", "area", 4046.872609874252)
+    _convert_register("ang2", "area", 1e-20, "ang^2")
+    _convert_register("ar", "area", 100.0)
+    _convert_register("ft2", "area", 0.09290304, "ft^2")
+    _convert_register("ha", "area", 10_000.0)
+    _convert_register("in2", "area", 0.00064516, "in^2")
+    _convert_register("ly2", "area", 8.95054210748189e31, "ly^2")
+    _convert_register("m2", "area", 1.0, "m^2")
+    _convert_register("Morgen", "area", 2500.0)
+    _convert_register("mi2", "area", 2_589_988.110336, "mi^2")
+    _convert_register("Nmi2", "area", 3_429_904.0, "Nmi^2")
+    _convert_register("Picapt2", "area", 1.7921111111111e-5, "Pica2", "Pica^2", "Picapt^2")
+    _convert_register("yd2", "area", 0.83612736, "yd^2")
+    # Information → bit
+    _convert_register("bit", "information", 1.0)
+    _convert_register("byte", "information", 8.0)
+    # Speed → m/s
+    _convert_register("admkn", "speed", 0.514773333)
+    _convert_register("kn", "speed", 0.514444444444444)
+    _convert_register("m/h", "speed", 1.0 / 3600.0, "m/hr")
+    _convert_register("m/s", "speed", 1.0, "m/sec")
+    _convert_register("mph", "speed", 0.44704)
+    # Temperature markers (ratio unused; Kelvin path below)
+    for symbol in ("C", "cel", "F", "fah", "K", "kel", "Rank", "Reau"):
+        _CONVERT_UNITS[symbol] = ("temperature", 0.0)
+
+
+_CONVERT_PREFIXES = {
+    "Y": 1e24, "Z": 1e21, "E": 1e18, "P": 1e15, "T": 1e12, "G": 1e9,
+    "M": 1e6, "k": 1e3, "h": 1e2, "da": 1e1, "e": 1e1, "d": 1e-1,
+    "c": 1e-2, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15,
+    "a": 1e-18, "z": 1e-21, "y": 1e-24,
+}
+_CONVERT_BINARY_PREFIXES = {
+    "Yi": 2.0 ** 80, "Zi": 2.0 ** 70, "Ei": 2.0 ** 60, "Pi": 2.0 ** 50,
+    "Ti": 2.0 ** 40, "Gi": 2.0 ** 30, "Mi": 2.0 ** 20, "ki": 2.0 ** 10,
+}
+
+
+def _convert_lookup(unit: str) -> tuple[str, float, float] | ErrorValue:
+    """Return (quantity, si_ratio, prefix_multiplier) for a unit token."""
+    _init_convert_units()
+    if unit in _CONVERT_UNITS:
+        quantity, ratio = _CONVERT_UNITS[unit]
+        return (quantity, ratio, 1.0)
+    # Binary prefixes first (Yi before Y).
+    for prefix, multiplier in _CONVERT_BINARY_PREFIXES.items():
+        if unit.startswith(prefix):
+            base = unit[len(prefix):]
+            if base not in _CONVERT_UNITS:
+                return ErrorValue("#N/A", "CONVERT unit is not recognized")
+            quantity, ratio = _CONVERT_UNITS[base]
+            if quantity != "information":
+                return ErrorValue("#N/A", "CONVERT binary prefixes require information units")
+            return (quantity, ratio, multiplier)
+    # Longest textual metric prefix first ("da" before "d").
+    for prefix in ("da", "Y", "Z", "E", "P", "T", "G", "M", "k", "h", "e", "d", "c", "m", "u", "n", "p", "f", "a", "z", "y"):
+        if not unit.startswith(prefix):
+            continue
+        base = unit[len(prefix):]
+        if base not in _CONVERT_UNITS:
+            continue
+        quantity, ratio = _CONVERT_UNITS[base]
+        # Microsoft: prefixes attach to metric bases.
+        if base not in _CONVERT_METRIC and base not in {"g", "m", "l", "L", "lt", "Pa", "p", "N", "J", "W", "w", "T", "m3", "m^3", "m2", "m^2", "m/s", "m/sec", "bit", "byte"}:
+            # Allow prefix on gram/meter/liter and other metric symbols above.
+            if base not in {"g", "m", "ang", "l", "L", "lt"} and not base.startswith(("m", "l", "L", "P", "N", "J", "W", "T", "a")):
+                # Keep lean: only bases Excel documents as metric-prefixable.
+                if base not in _CONVERT_METRIC:
+                    return ErrorValue("#N/A", "CONVERT prefix is not supported on this unit")
+        return (quantity, ratio, _CONVERT_PREFIXES[prefix])
+    return ErrorValue("#N/A", "CONVERT unit is not recognized")
+
+
+def _to_kelvin(value: float, unit: str) -> float | ErrorValue:
+    if unit in ("C", "cel"):
+        return value + 273.15
+    if unit in ("F", "fah"):
+        return (value + 459.67) * (5.0 / 9.0)
+    if unit in ("K", "kel"):
+        return value
+    if unit == "Rank":
+        return value * (5.0 / 9.0)
+    if unit == "Reau":
+        return value * 1.25 + 273.15
+    return ErrorValue("#N/A", "CONVERT temperature unit is not recognized")
+
+
+def _from_kelvin(value: float, unit: str) -> float | ErrorValue:
+    if unit in ("C", "cel"):
+        return value - 273.15
+    if unit in ("F", "fah"):
+        return value * (9.0 / 5.0) - 459.67
+    if unit in ("K", "kel"):
+        return value
+    if unit == "Rank":
+        return value * (9.0 / 5.0)
+    if unit == "Reau":
+        return (value - 273.15) / 1.25
+    return ErrorValue("#N/A", "CONVERT temperature unit is not recognized")
+
+
+def _convert_unit_text(value: object) -> str | ErrorValue:
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "CONVERT unit must be a single value")
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    return ErrorValue("#VALUE!", "CONVERT unit must be text")
+
+
+def _convert_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """CONVERT: Microsoft measurement-system conversion with prefixes."""
+    del name
+    arity_error = _arity_range("CONVERT", 3, 3, len(children))
+    if arity_error is not None:
+        return arity_error
+    number = _number_argument(children[0], cells, sheet_name, budget)
+    if isinstance(number, ErrorValue):
+        return number
+    from_raw = _eval_value(children[1], cells, sheet_name, budget)
+    if isinstance(from_raw, ErrorValue):
+        return from_raw
+    to_raw = _eval_value(children[2], cells, sheet_name, budget)
+    if isinstance(to_raw, ErrorValue):
+        return to_raw
+    from_unit = _convert_unit_text(from_raw)
+    if isinstance(from_unit, ErrorValue):
+        return from_unit
+    to_unit = _convert_unit_text(to_raw)
+    if isinstance(to_unit, ErrorValue):
+        return to_unit
+    _init_convert_units()
+    # Temperature path (no metric prefixes on C/F/K/Rank/Reau).
+    if from_unit in _CONVERT_UNITS and _CONVERT_UNITS[from_unit][0] == "temperature":
+        if to_unit not in _CONVERT_UNITS or _CONVERT_UNITS[to_unit][0] != "temperature":
+            return ErrorValue("#N/A", "CONVERT units are in different groups")
+        kelvin = _to_kelvin(number, from_unit)
+        if isinstance(kelvin, ErrorValue):
+            return kelvin
+        result = _from_kelvin(kelvin, to_unit)
+        if isinstance(result, ErrorValue):
+            return result
+        return _finite_number(result)
+    source = _convert_lookup(from_unit)
+    if isinstance(source, ErrorValue):
+        return source
+    target = _convert_lookup(to_unit)
+    if isinstance(target, ErrorValue):
+        return target
+    if source[0] != target[0]:
+        return ErrorValue("#N/A", "CONVERT units are in different groups")
+    if source[0] == "temperature":
+        return ErrorValue("#N/A", "CONVERT temperature units do not take prefixes")
+    value = number * source[1] * source[2] / (target[1] * target[2])
+    return _finite_number(value)
+
 def _collect_numbers(
     child: _Node,
     cells: Mapping[str, Scalar],

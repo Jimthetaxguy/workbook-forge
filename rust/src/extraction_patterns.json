@@ -660,8 +660,8 @@
       "name": "COMPLEX",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CONCAT": {
       "name": "CONCAT",
@@ -702,8 +702,8 @@
       "name": "CONVERT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CORREL": {
       "name": "CORREL",
@@ -1696,8 +1696,8 @@
       "name": "IMABS",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMAGE": {
       "name": "IMAGE",
@@ -1710,169 +1710,169 @@
       "name": "IMAGINARY",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMARGUMENT": {
       "name": "IMARGUMENT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCONJUGATE": {
       "name": "IMCONJUGATE",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCOS": {
       "name": "IMCOS",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCOSH": {
       "name": "IMCOSH",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCOT": {
       "name": "IMCOT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCSC": {
       "name": "IMCSC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMCSCH": {
       "name": "IMCSCH",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMDIV": {
       "name": "IMDIV",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMEXP": {
       "name": "IMEXP",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMLN": {
       "name": "IMLN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMLOG10": {
       "name": "IMLOG10",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMLOG2": {
       "name": "IMLOG2",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMPOWER": {
       "name": "IMPOWER",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMPRODUCT": {
       "name": "IMPRODUCT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMREAL": {
       "name": "IMREAL",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSEC": {
       "name": "IMSEC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSECH": {
       "name": "IMSECH",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSIN": {
       "name": "IMSIN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSINH": {
       "name": "IMSINH",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSQRT": {
       "name": "IMSQRT",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSUB": {
       "name": "IMSUB",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMSUM": {
       "name": "IMSUM",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IMTAN": {
       "name": "IMTAN",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "INDEX": {
       "name": "INDEX",

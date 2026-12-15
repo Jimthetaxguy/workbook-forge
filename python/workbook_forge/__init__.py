@@ -3098,6 +3098,10 @@ def _eval(
             return _math_engineering_call(name, node.children, cells, sheet_name, budget)
         if name in _BASE_CONVERSION_ARITY:
             return _base_conversion_call(name, node.children, cells, sheet_name, budget)
+        if name in _COMPLEX_ARITY:
+            return _complex_call(name, node.children, cells, sheet_name, budget)
+        if name == "CONVERT":
+            return _convert_call(name, node.children, cells, sheet_name, budget)
         if name == "SUBTOTAL":
             return _subtotal_call(node.children, cells, sheet_name, budget)
         if name == "AGGREGATE":
@@ -5075,6 +5079,7 @@ from .worksheet_functions import (  # noqa: E402
     _AGGREGATE_FUNCTIONS,
     _ARRAY_SHAPING_NAMES,
     _BASE_CONVERSION_ARITY,
+    _COMPLEX_ARITY,
     _CASH_FLOW_ARITY,
     _COUPON_BOND_ARITY,
     _DISCOUNT_MATURITY_ARITY,
@@ -5089,6 +5094,8 @@ from .worksheet_functions import (  # noqa: E402
     _array_shaping_call,
     _averagea_call,
     _base_conversion_call,
+    _complex_call,
+    _convert_call,
     _cash_flow_call,
     _choose_call,
     _coupon_bond_call,
