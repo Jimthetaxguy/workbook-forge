@@ -8999,11 +8999,15 @@ fn linest_stats_array(
     mean_x: f64,
     count: f64,
     const_term: bool,
-) -> Result<Vec<Vec<Value>>, FormulaError> {
+) -> Vec<Vec<Value>> {
     let df = count - if const_term { 2.0 } else { 1.0 };
     let ssreg = sstotal - ssresid;
+    // When df is non-positive, still return coefficients and pad the stats
+    // block with #NUM! (Excel keeps the array shape; a top-level #NUM! would
+    // disagree with Python and with INDEX into the stats block).
     let (sey, se_m, se_b, f_stat) = if df <= 0.0 || ssresid < 0.0 {
-        return Err(FormulaError::Num);
+        let num = Value::Error(FormulaError::Num);
+        (num.clone(), num.clone(), num.clone(), num)
     } else if ssresid == 0.0 {
         (
             Value::Number(0.0),
@@ -9035,13 +9039,13 @@ fn linest_stats_array(
         (Value::Number(sey), se_m, se_b, f_stat)
     };
     let r2 = if sstotal == 0.0 { 1.0 } else { ssreg / sstotal };
-    Ok(vec![
+    vec![
         vec![Value::Number(slope), Value::Number(intercept)],
         vec![se_m, se_b],
         vec![Value::Number(r2), sey],
         vec![f_stat, Value::Number(df)],
         vec![Value::Number(ssreg), Value::Number(ssresid)],
-    ])
+    ]
 }
 
 /// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x).
@@ -9111,7 +9115,7 @@ pub(super) fn regression_array_call(
         }
         let mut rows = linest_stats_array(
             log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
-        )?;
+        );
         rows[0] = vec![Value::Number(slope), Value::Number(intercept)];
         return ArrayValue::new(rows).map(CalcValue::Array);
     }
@@ -9123,6 +9127,6 @@ pub(super) fn regression_array_call(
     }
     let rows = linest_stats_array(
         slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
-    )?;
+    );
     ArrayValue::new(rows).map(CalcValue::Array)
 }

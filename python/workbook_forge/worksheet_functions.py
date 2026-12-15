@@ -6790,7 +6790,6 @@ def _database_matching_values(
         for criteria_row in range(1, criteria_range.rows):
             criteria_offset = criteria_row * criteria_range.columns
             and_match = True
-            saw_constraint = False
             for column, db_column in enumerate(header_map):
                 if db_column is None:
                     continue
@@ -6801,7 +6800,6 @@ def _database_matching_values(
                     return criterion
                 if criterion is None:
                     continue
-                saw_constraint = True
                 result = _criterion_matches(
                     database_range.values[record_offset + db_column],
                     criterion,
@@ -6812,7 +6810,7 @@ def _database_matching_values(
                 if not result:
                     and_match = False
                     break
-            if and_match and (saw_constraint or True):
+            if and_match:
                 # A fully blank criteria row matches every record (entire-column ops).
                 row_matches = True
                 break

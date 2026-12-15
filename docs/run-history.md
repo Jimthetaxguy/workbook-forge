@@ -26,8 +26,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `DCOUNTA`/`DGET`/`DMAX`/`DMIN`/`DPRODUCT`/`DSTDEV`/`DSTDEVP`/`DVAR`/
   `DVARP` and single-variable array regression `LINEST`/`LOGEST`/`TREND`/
   `GROWTH` (with LINEST stats layout). Coverage 429→445 implemented;
-  catalog-only 92→76; fixtures 3771→3793; sources 459→475; semantic specs
-  429→445.
+  catalog-only 92→76; fixtures 3771→3793 (independent review later 3793→3823);
+  sources 459→475; semantic specs 429→445.
 - **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
   printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
   (General-format array rendering); `ODDF*`/`ODDL*` (odd coupon cash-flows
