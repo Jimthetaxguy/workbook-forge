@@ -1,16 +1,17 @@
 """Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
 coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
-and array-shaping helpers.
+array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, and
+XOR.
 
-Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
-(including trigonometry) and XOR stay in ``__init__`` until a later extract.
-FILTER/SORT/UNIQUE/SEQUENCE stay beside them in ``__init__``; TRANSPOSE and the
+Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
+FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
 dynamic-array shaping family (including WRAP*/SORTBY/TRIMRANGE) live here.
 Public evaluate APIs remain on the package root.
 """
 
 from __future__ import annotations
 
+import decimal
 import math
 import re
 from collections.abc import Callable, Mapping
@@ -31,6 +32,9 @@ from . import (
     _arity_range,
     _as_range,
     _binary64,
+    _number,
+    _steps_to,
+    _BOUNDARY_STEPS,
     _canonical_function_name,
     _cell_value,
     _column_name,
@@ -8239,3 +8243,511 @@ def _regression_array_call(
         _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
     )
 
+
+# Scalar math, bitwise/BASE, and XOR (peeled from __init__).
+# Each states its Workbook Forge profile in the catalog's semantic spec.
+# The Rust evaluator implements the same rules by hand.
+
+_SCALAR_MATH_ARITY = {
+    "PI": (0, 0),
+    "TRUE": (0, 0),
+    "FALSE": (0, 0),
+    "SQRT": (1, 1),
+    "EXP": (1, 1),
+    "LN": (1, 1),
+    "LOG10": (1, 1),
+    "SIGN": (1, 1),
+    "SIN": (1, 1),
+    "COS": (1, 1),
+    "TAN": (1, 1),
+    "ASIN": (1, 1),
+    "ACOS": (1, 1),
+    "ATAN": (1, 1),
+    "SINH": (1, 1),
+    "COSH": (1, 1),
+    "TANH": (1, 1),
+    "ASINH": (1, 1),
+    "ACOSH": (1, 1),
+    "ATANH": (1, 1),
+    "COT": (1, 1),
+    "CSC": (1, 1),
+    "SEC": (1, 1),
+    "ACOT": (1, 1),
+    "COTH": (1, 1),
+    "CSCH": (1, 1),
+    "SECH": (1, 1),
+    "ACOTH": (1, 1),
+    "DEGREES": (1, 1),
+    "RADIANS": (1, 1),
+    "ATAN2": (2, 2),
+    "LOG": (1, 2),
+    "POWER": (2, 2),
+    "CEILING": (2, 2),
+    "FLOOR": (2, 2),
+    "MROUND": (2, 2),
+    "CEILING.MATH": (1, 3),
+    "FLOOR.MATH": (1, 3),
+    "CEILING.PRECISE": (1, 2),
+    "FLOOR.PRECISE": (1, 2),
+    "ISO.CEILING": (1, 2),
+}
+
+
+_BIT_MAX = (1 << 48) - 1
+_BASE_NUM_MAX = 1 << 53
+_SHIFT_ABS_MAX = 53
+_BASE_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _coerce_finite_number(value: object) -> float | ErrorValue:
+    """A finite scalar number, or the usual coercion error."""
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        numeric = float(number)
+    except (OverflowError, TypeError, ValueError):
+        return ErrorValue("#NUM!", "number is outside the supported numeric range")
+    if not math.isfinite(numeric):
+        return ErrorValue("#NUM!", "number must be finite")
+    return numeric
+
+
+def _bit_integer(
+    value: object, *, allow_negative: bool = False, truncate: bool = False
+) -> int | ErrorValue:
+    """A whole number for a bitwise or base argument.
+
+    Non-numeric values are ``#VALUE!``. Without ``truncate``, a non-integer is
+    ``#NUM!`` (bitwise). With ``truncate``, Microsoft's BASE rule applies.
+    """
+    numeric = _coerce_finite_number(value)
+    if isinstance(numeric, ErrorValue):
+        return numeric
+    # Microsoft requires these arguments to be at least 0, so a negative
+    # fraction such as -0.5 is refused before truncation can turn it into 0.
+    if not allow_negative and numeric < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
+    if truncate:
+        whole = int(math.trunc(numeric))
+    else:
+        if numeric != math.floor(numeric):
+            return ErrorValue("#NUM!", "argument must be a whole number")
+        whole = int(numeric)
+    if not allow_negative and whole < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
+    return whole
+
+
+def _bit_operand(value: object) -> int | ErrorValue:
+    """A bitwise number: whole, >= 0, and at most (2^48)-1."""
+    whole = _bit_integer(value)
+    if isinstance(whole, ErrorValue):
+        return whole
+    if whole > _BIT_MAX:
+        return ErrorValue("#NUM!", "argument exceeds (2^48)-1")
+    return whole
+
+
+def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
+    """Bitwise operators and BASE/DECIMAL conversions from Microsoft's pages."""
+    if name in {"BITAND", "BITOR", "BITXOR"}:
+        left = _bit_operand(args[0])
+        if isinstance(left, ErrorValue):
+            return left
+        right = _bit_operand(args[1])
+        if isinstance(right, ErrorValue):
+            return right
+        if name == "BITAND":
+            return left & right
+        if name == "BITOR":
+            return left | right
+        return left ^ right
+    if name in {"BITLSHIFT", "BITRSHIFT"}:
+        number = _bit_operand(args[0])
+        if isinstance(number, ErrorValue):
+            return number
+        shift = _bit_integer(args[1], allow_negative=True)
+        if isinstance(shift, ErrorValue):
+            return shift
+        if abs(shift) > _SHIFT_ABS_MAX:
+            return ErrorValue("#NUM!", "shift_amount absolute value exceeds 53")
+        # A negative shift amount reverses direction (Microsoft BITLSHIFT/BITRSHIFT).
+        if name == "BITRSHIFT":
+            shift = -shift
+        if shift >= 0:
+            if shift and number > (_BIT_MAX >> shift):
+                return ErrorValue("#NUM!", "shifted result exceeds (2^48)-1")
+            return number << shift
+        return number >> (-shift)
+    if name == "BASE":
+        number = _bit_integer(args[0], truncate=True)
+        if isinstance(number, ErrorValue):
+            return number
+        if number >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "BASE number must be less than 2^53")
+        radix = _bit_integer(args[1], truncate=True)
+        if isinstance(radix, ErrorValue):
+            return radix
+        if radix < 2 or radix > 36:
+            return ErrorValue("#NUM!", "BASE radix must be from 2 to 36")
+        min_length = 0
+        if len(args) == 3:
+            min_length = _bit_integer(args[2], truncate=True)
+            if isinstance(min_length, ErrorValue):
+                return min_length
+            if min_length > 255:
+                return ErrorValue("#NUM!", "BASE min_length must be from 0 to 255")
+        if number == 0:
+            digits = "0"
+        else:
+            chars: list[str] = []
+            value = number
+            while value:
+                value, rem = divmod(value, radix)
+                chars.append(_BASE_DIGITS[rem])
+            digits = "".join(reversed(chars))
+        if len(digits) < min_length:
+            digits = ("0" * (min_length - len(digits))) + digits
+        return digits
+    # DECIMAL
+    text_arg, radix_arg = args[0], args[1]
+    if isinstance(text_arg, (_Range, ArrayValue)) or isinstance(radix_arg, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    if isinstance(radix_arg, ErrorValue):
+        return radix_arg
+    if isinstance(text_arg, bool):
+        text = "TRUE" if text_arg else "FALSE"
+    elif isinstance(text_arg, (int, float)):
+        if isinstance(text_arg, float) and not math.isfinite(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL text is outside the supported range")
+        if isinstance(text_arg, float) and text_arg != math.floor(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL numeric text must be a whole number")
+        text = str(int(text_arg))
+    elif text_arg is None:
+        text = ""
+    elif isinstance(text_arg, str):
+        text = text_arg
+    else:
+        return ErrorValue("#VALUE!", "DECIMAL text must be text or a number")
+    if _excel_text_length_units(text) > 255:
+        return ErrorValue("#VALUE!", "DECIMAL text exceeds 255 characters")
+    radix = _bit_integer(radix_arg, truncate=True)
+    if isinstance(radix, ErrorValue):
+        return radix
+    if radix < 2 or radix > 36:
+        return ErrorValue("#NUM!", "DECIMAL radix must be from 2 to 36")
+    if text == "":
+        return ErrorValue("#NUM!", "DECIMAL text is empty")
+    total = 0
+    digits = _BASE_DIGITS[:radix]
+    for char in text:
+        # Only ASCII letters and digits can be digits. Unicode case mapping
+        # would otherwise turn characters such as "ı" or "ſ" into "I" or "S".
+        if not (char.isascii() and char.isalnum()):
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        upper = char.upper()
+        index = digits.find(upper)
+        if index < 0:
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        total = total * radix + index
+        if total >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "DECIMAL result must be less than 2^53")
+    return total
+_TRIG_MAGNITUDE_LIMIT = float(1 << 27)
+
+
+def _trig_call(name: str, numbers: list[float]) -> object:
+    """Circular, hyperbolic and reciprocal trigonometry and degree/radian conversion.
+
+    ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. ACOSH
+    rejects a number below 1, and ATANH rejects a number outside the open
+    interval (-1, 1). ACOTH rejects when the absolute value is not greater
+    than 1. Microsoft states those domains and does not always name the
+    errors. ``ATAN2(0, 0)`` and ``COT(0)`` are ``#DIV/0!``, which Microsoft
+    documents. Reciprocal and hyperbolic-reciprocal pages also require
+    ``|number| < 2^27``. ``DEGREES`` and ``RADIANS`` use the same pi as
+    ``PI()``. ``ATAN2`` takes Excel's order, x then y. ``ACOT`` returns an
+    angle in ``[0, pi]`` as ``pi/2 - atan(number)``.
+    """
+    if name in {"ASIN", "ACOS"} and not -1.0 <= numbers[0] <= 1.0:
+        return ErrorValue("#NUM!", f"{name} argument must be from -1 to 1")
+    if name == "ACOSH" and numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ACOSH argument must be greater than or equal to 1")
+    if name == "ATANH" and not -1.0 < numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ATANH argument must be between -1 and 1, excluding the endpoints")
+    if name == "ACOTH" and not abs(numbers[0]) > 1.0:
+        return ErrorValue("#NUM!", "ACOTH argument absolute value must be greater than 1")
+    if name in {"COT", "CSC", "SEC", "COTH", "CSCH", "SECH"} and abs(numbers[0]) >= _TRIG_MAGNITUDE_LIMIT:
+        return ErrorValue("#NUM!", f"{name} argument absolute value must be less than 2^27")
+    if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
+        return ErrorValue("#DIV/0!", "ATAN2 of the origin")
+    if name in {"COT", "CSC"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
+    if name in {"COTH", "CSCH"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
+    try:
+        if name == "SIN":
+            result = math.sin(numbers[0])
+        elif name == "COS":
+            result = math.cos(numbers[0])
+        elif name == "TAN":
+            result = math.tan(numbers[0])
+        elif name == "ASIN":
+            result = math.asin(numbers[0])
+        elif name == "ACOS":
+            result = math.acos(numbers[0])
+        elif name == "ATAN":
+            result = math.atan(numbers[0])
+        elif name == "SINH":
+            result = math.sinh(numbers[0])
+        elif name == "COSH":
+            result = math.cosh(numbers[0])
+        elif name == "TANH":
+            result = math.tanh(numbers[0])
+        elif name == "ASINH":
+            result = math.asinh(numbers[0])
+        elif name == "ACOSH":
+            result = math.acosh(numbers[0])
+        elif name == "ATANH":
+            result = math.atanh(numbers[0])
+        elif name == "COT":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "COT of a multiple of pi")
+            result = math.cos(numbers[0]) / sine
+        elif name == "CSC":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "CSC of a multiple of pi")
+            result = 1.0 / sine
+        elif name == "SEC":
+            cosine = math.cos(numbers[0])
+            if cosine == 0.0:
+                return ErrorValue("#DIV/0!", "SEC where cosine is zero")
+            result = 1.0 / cosine
+        elif name == "ACOT":
+            # Microsoft: result in [0, pi]. pi/2 - atan(x) maps all reals into that range.
+            result = (math.pi / 2.0) - math.atan(numbers[0])
+        elif name == "COTH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "COTH of zero")
+            result = math.cosh(numbers[0]) / sinh
+        elif name == "CSCH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "CSCH of zero")
+            result = 1.0 / sinh
+        elif name == "SECH":
+            result = 1.0 / math.cosh(numbers[0])
+        elif name == "ACOTH":
+            # 0.5 * ln((x+1)/(x-1)) for |x| > 1.
+            result = 0.5 * math.log((numbers[0] + 1.0) / (numbers[0] - 1.0))
+        elif name == "ATAN2":
+            # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
+            # A signed zero is the same coordinate as zero. Leaving the sign on
+            # would make atan2 return -pi, which Microsoft's range excludes.
+            x = 0.0 if numbers[0] == 0.0 else numbers[0]
+            y = 0.0 if numbers[1] == 0.0 else numbers[1]
+            result = math.atan2(y, x)
+        elif name == "DEGREES":
+            # Form 180/pi first. angle * 180 can overflow when the conversion fits.
+            result = numbers[0] * (180.0 / math.pi)
+        else:
+            result = numbers[0] * (math.pi / 180.0)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
+    return _finite_number(result)
+def _multiple_count(number: float, significance: float, upward: bool) -> float | ErrorValue:
+    """How many whole multiples of `significance` the rounded number holds.
+
+    The quotient is rounded to a whole number by the evaluator's directed
+    rounding rule, so a quotient within `_BOUNDARY_STEPS` binary64 values of a
+    whole number is that whole number: 0.3/0.1 is three multiples, not 2.99.
+    """
+    quotient = number / significance
+    if not math.isfinite(quotient):
+        return ErrorValue("#NUM!", "quotient is outside the supported numeric range")
+    mode = "away-from-zero" if (quotient > 0) == upward else "toward-zero"
+    return _round_to_precision(quotient, 0, mode)
+
+
+def _multiple_product(count: float | ErrorValue, significance: float) -> float | ErrorValue:
+    """`count` multiples of `significance` as one binary64 product.
+
+    A product that is not a whole number and lies within `_BOUNDARY_STEPS`
+    binary64 values of its own 15-significant-digit decimal is returned as
+    that decimal, so 15 multiples of 0.1 are 1.5 and not 1.5000000000000002.
+    """
+    if isinstance(count, ErrorValue):
+        return count
+    product = count * significance
+    if not math.isfinite(product):
+        return ErrorValue("#NUM!", "result is outside the supported numeric range")
+    if product == 0 or product == math.floor(product):
+        return _finite_number(product)
+    magnitude = abs(product)
+    written = decimal.Decimal(f"{magnitude:.14e}")
+    if _steps_to(magnitude, written) <= _BOUNDARY_STEPS:
+        return _finite_number(math.copysign(float(written), product))
+    return _finite_number(product)
+
+
+def _rounded_multiple(name: str, numbers: list[float]) -> float | ErrorValue:
+    number = numbers[0]
+    if name in {"CEILING", "FLOOR"}:
+        significance = numbers[1]
+        if significance == 0:
+            if name == "CEILING":
+                return 0.0
+            return ErrorValue("#DIV/0!", "FLOOR significance is zero")
+        if number > 0 and significance < 0:
+            return ErrorValue("#NUM!", f"{name} of a positive number needs positive significance")
+        count = _multiple_count(number, significance, name == "CEILING")
+        return _multiple_product(count, significance)
+    if name in {"CEILING.MATH", "FLOOR.MATH", "CEILING.PRECISE", "FLOOR.PRECISE", "ISO.CEILING"}:
+        significance = abs(numbers[1]) if len(numbers) > 1 else 1.0
+        mode = numbers[2] if name in {"CEILING.MATH", "FLOOR.MATH"} and len(numbers) > 2 else 0.0
+        if significance == 0:
+            return 0.0
+        # PRECISE / ISO.CEILING always use abs(significance) and no mode.
+        # A nonzero MATH mode reverses the direction for negative numbers only.
+        reverse = number < 0 and mode != 0
+        ceiling = name in {"CEILING.MATH", "CEILING.PRECISE", "ISO.CEILING"}
+        upward = ceiling != reverse
+        return _multiple_product(_multiple_count(number, significance, upward), significance)
+    # MROUND rounds the computed binary64 quotient half away from zero.
+    multiple = numbers[1]
+    if (number > 0 and multiple < 0) or (number < 0 and multiple > 0):
+        return ErrorValue("#NUM!", "MROUND number and multiple must have the same sign")
+    if number == 0 or multiple == 0:
+        return 0.0
+    quotient = number / multiple
+    if not math.isfinite(quotient):
+        return ErrorValue("#NUM!", "quotient is outside the supported numeric range")
+    lower = float(math.floor(quotient))
+    count = lower + 1.0 if quotient - lower >= 0.5 else lower
+    return _multiple_product(count, multiple)
+
+
+def _scalar_math_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    low, high = _SCALAR_MATH_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+    numbers = _number_arguments(children, cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
+    if name in {
+        "SIN",
+        "COS",
+        "TAN",
+        "ASIN",
+        "ACOS",
+        "ATAN",
+        "SINH",
+        "COSH",
+        "TANH",
+        "ASINH",
+        "ACOSH",
+        "ATANH",
+        "COT",
+        "CSC",
+        "SEC",
+        "ACOT",
+        "COTH",
+        "CSCH",
+        "SECH",
+        "ACOTH",
+        "ATAN2",
+        "DEGREES",
+        "RADIANS",
+    }:
+        return _trig_call(name, numbers)
+    if name == "PI":
+        return math.pi
+    if name in {"TRUE", "FALSE"}:
+        return name == "TRUE"
+    if name == "SIGN":
+        return 1.0 if numbers[0] > 0 else (-1.0 if numbers[0] < 0 else 0.0)
+    if name in {
+        "CEILING",
+        "FLOOR",
+        "CEILING.MATH",
+        "FLOOR.MATH",
+        "CEILING.PRECISE",
+        "FLOOR.PRECISE",
+        "ISO.CEILING",
+        "MROUND",
+    }:
+        return _rounded_multiple(name, numbers)
+    try:
+        if name == "SQRT":
+            if numbers[0] < 0:
+                return ErrorValue("#NUM!", "SQRT of a negative number")
+            return _finite_number(math.sqrt(numbers[0]))
+        if name == "POWER":
+            return _finite_number(math.pow(numbers[0], numbers[1]))
+        if name == "EXP":
+            return _finite_number(math.exp(numbers[0]))
+        if name in {"LN", "LOG10"}:
+            if numbers[0] <= 0:
+                return ErrorValue("#NUM!", f"{name} needs a positive number")
+            return _finite_number(math.log(numbers[0]) if name == "LN" else math.log10(numbers[0]))
+        number = numbers[0]
+        base = numbers[1] if len(numbers) > 1 else 10.0
+        if number <= 0 or base <= 0:
+            return ErrorValue("#NUM!", "LOG needs a positive number and a positive base")
+        if base == 1:
+            return ErrorValue("#DIV/0!", "LOG base 1 has no logarithm")
+        if base == 10:
+            return _finite_number(math.log10(number))
+        if base == 2:
+            return _finite_number(math.log2(number))
+        return _finite_number(math.log(number) / math.log(base))
+    except (OverflowError, ValueError):
+        # math raises where binary64 arithmetic gives an infinity or a NaN.
+        return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
+
+
+def _xor_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """XOR: TRUE when an odd number of logical values are TRUE.
+
+    Text and empty cells inside an array or reference are ignored, as for AND
+    and OR. Every argument is evaluated, in order.
+    """
+    arity_error = _arity_range("XOR", 1, 254, len(children))
+    if arity_error is not None:
+        return arity_error
+    tested = False
+    result = False
+    for child in children:
+        evaluated = _eval(child, cells, sheet_name, budget)
+        referenced = _keeps_reference(child, evaluated)
+        for value in _flatten((_dereference(evaluated),)):
+            if referenced and (value is None or isinstance(value, str)):
+                continue
+            tested = True
+            truth = _truth(value)
+            if isinstance(truth, ErrorValue):
+                return truth
+            result = result != truth
+    if not tested:
+        return ErrorValue("#VALUE!", "XOR has no logical values to test")
+    return result

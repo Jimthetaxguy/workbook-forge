@@ -173,15 +173,15 @@ hypothesis/descriptive batch (2026-12-15).
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths ~~(text/lookup extract landed)~~
+### P1-B1 — Evaluator monoliths ~~(scalar math / TVM peels landed)~~
 
 | | |
 | --- | --- |
-| **Status** | Second extract: Python aggregates/stat (`PRODUCT`…`SUMPRODUCT`) and iterative cash-flow (`NPV`…`MIRR`) join text/lookup/type-info/simple-financial in `python/workbook_forge/worksheet_functions.py`. Rust `eval_call` also peels `SUM`/`AVERAGE`/`COUNT`/`COUNTBLANK`/`AND`/`OR` into `rust/src/worksheet_functions.rs` (alongside the earlier clock/trunc/type-info peels). Paired audit lists both modules. Remaining debt: Python scalar math and XOR still in `__init__.py`; Rust `lib.rs` still holds the large positional text/date/lookup and TVM/depreciation tails. |
+| **Status** | Third extract: Python scalar math (including reciprocal trig), bitwise/BASE helpers, and XOR join aggregates/cash-flow/text/lookup in `python/workbook_forge/worksheet_functions.py`. Rust `eval_call` peels the TVM payment family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUMIPMT`/`CUMPRINC` plus stable log helpers) into `rust/src/worksheet_functions.rs` (alongside earlier SUM/COUNT/clock/trunc/type-info peels). Paired audit lists both modules. Remaining debt: Rust `lib.rs` still holds positional text/date tails and depreciation/NPER/working-day helpers; further family extracts still optional. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for aggregate/cash-flow and core SUM/COUNT edits; further family extracts still needed. |
-| **Effort** | Remaining program `M`–`L`. |
-| **PR slice** | Next: move Python scalar math (including reciprocal trig) + XOR into `worksheet_functions.py`, or peel Rust positional text/date/lookup or TVM/depreciation from `eval_call`. |
+| **Impact** | Review cost and merge conflicts drop for scalar-math and TVM edits; further family extracts still available. |
+| **Effort** | Remaining program `M`. |
+| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH`) or depreciation/`NPER`/`WORKINGDAY*` from `lib.rs`. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -260,7 +260,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels (coordinate with catalog batches).
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, then scalar math/XOR/bit + Rust TVM peel landed; optional further Rust `eval_call` peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---
