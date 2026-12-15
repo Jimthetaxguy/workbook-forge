@@ -29,10 +29,12 @@ INVENTORY = ROOT / "catalog" / "function_inventory.json"
 FIXTURES = ROOT / "fixtures" / "formula-cases.jsonl"
 APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 
-# Families deliberately left catalog-only after the complex/CONVERT batch.
+# Families deliberately left catalog-only after the statistical/ERF batch.
 SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
     "BESSEL*": ("BESSELI", "BESSELJ", "BESSELK", "BESSELY"),
     "ARRAYTOTEXT": ("ARRAYTOTEXT",),
+    "CHISQ.TEST/T.TEST/F.TEST": ("CHISQ.TEST", "CHITEST", "T.TEST", "TTEST", "F.TEST", "FTEST"),
+    "BINOM.DIST.RANGE": ("BINOM.DIST.RANGE",),
 }
 
 # Independent twins that should stay in step; line counts detect silent drift.

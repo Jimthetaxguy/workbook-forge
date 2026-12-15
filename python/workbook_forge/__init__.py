@@ -3102,6 +3102,8 @@ def _eval(
             return _complex_call(name, node.children, cells, sheet_name, budget)
         if name == "CONVERT":
             return _convert_call(name, node.children, cells, sheet_name, budget)
+        if name in _STAT_DIST_ARITY:
+            return _stat_dist_call(name, node.children, cells, sheet_name, budget)
         if name == "SUBTOTAL":
             return _subtotal_call(node.children, cells, sheet_name, budget)
         if name == "AGGREGATE":
@@ -5085,6 +5087,7 @@ from .worksheet_functions import (  # noqa: E402
     _DISCOUNT_MATURITY_ARITY,
     _MATH_ENGINEERING_ARITY,
     _SIMPLE_FINANCIAL_ARITY,
+    _STAT_DIST_ARITY,
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
     _address_call,
@@ -5096,6 +5099,7 @@ from .worksheet_functions import (  # noqa: E402
     _base_conversion_call,
     _complex_call,
     _convert_call,
+    _stat_dist_call,
     _cash_flow_call,
     _choose_call,
     _coupon_bond_call,

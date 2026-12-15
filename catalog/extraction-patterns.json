@@ -373,8 +373,8 @@
       "name": "BETA.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BETA.INVN": {
       "name": "BETA.INVN",
@@ -387,15 +387,15 @@
       "name": "BETADIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BETAINV": {
       "name": "BETAINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BIN2DEC": {
       "name": "BIN2DEC",
@@ -422,8 +422,8 @@
       "name": "BINOM.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BINOM.DIST.RANGE": {
       "name": "BINOM.DIST.RANGE",
@@ -436,15 +436,15 @@
       "name": "BINOM.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BINOMDIST": {
       "name": "BINOMDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BITAND": {
       "name": "BITAND",
@@ -541,43 +541,43 @@
       "name": "CHIDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHIINV": {
       "name": "CHIINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHISQ.DIST": {
       "name": "CHISQ.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHISQ.DIST.RT": {
       "name": "CHISQ.DIST.RT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHISQ.INV": {
       "name": "CHISQ.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHISQ.INV.RT": {
       "name": "CHISQ.INV.RT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHISQ.TEST": {
       "name": "CHISQ.TEST",
@@ -681,22 +681,22 @@
       "name": "CONFIDENCE",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CONFIDENCE.NORM": {
       "name": "CONFIDENCE.NORM",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CONFIDENCE.T": {
       "name": "CONFIDENCE.T",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CONVERT": {
       "name": "CONVERT",
@@ -842,8 +842,8 @@
       "name": "CRITBINOM",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CSC": {
       "name": "CSC",
@@ -1199,29 +1199,29 @@
       "name": "ERF",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ERF.PRECISE": {
       "name": "ERF.PRECISE",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ERFC": {
       "name": "ERFC",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ERFC.PRECISE": {
       "name": "ERFC.PRECISE",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ERROR.TYPE": {
       "name": "ERROR.TYPE",
@@ -1269,43 +1269,43 @@
       "name": "EXPON.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EXPONDIST": {
       "name": "EXPONDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "F.DIST": {
       "name": "F.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "F.DIST.RT": {
       "name": "F.DIST.RT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "F.INV": {
       "name": "F.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "F.INV.RT": {
       "name": "F.INV.RT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "F.TEST": {
       "name": "F.TEST",
@@ -1339,8 +1339,8 @@
       "name": "FDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FILTER": {
       "name": "FILTER",
@@ -1374,8 +1374,8 @@
       "name": "FINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FISHER": {
       "name": "FISHER",
@@ -1500,57 +1500,57 @@
       "name": "GAMMA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMA.DIST": {
       "name": "GAMMA.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMA.INV": {
       "name": "GAMMA.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMADIST": {
       "name": "GAMMADIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMAINV": {
       "name": "GAMMAINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMALN": {
       "name": "GAMMALN",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAMMALN.PRECISE": {
       "name": "GAMMALN.PRECISE",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GAUSS": {
       "name": "GAUSS",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GCD": {
       "name": "GCD",
@@ -2158,22 +2158,22 @@
       "name": "LOGNORM.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOGNORM.INV": {
       "name": "LOGNORM.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOGNORMDIST": {
       "name": "LOGNORMDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOOKUP": {
       "name": "LOOKUP",
@@ -2424,57 +2424,57 @@
       "name": "NORM.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORM.INV": {
       "name": "NORM.INV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORM.S.DIST": {
       "name": "NORM.S.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORM.S.INV": {
       "name": "NORM.S.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORMDIST": {
       "name": "NORMDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORMINV": {
       "name": "NORMINV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORMSDIST": {
       "name": "NORMSDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NORMSINV": {
       "name": "NORMSINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NOT": {
       "name": "NOT",
@@ -2662,8 +2662,8 @@
       "name": "PHI",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PHONETIC": {
       "name": "PHONETIC",
@@ -2697,15 +2697,15 @@
       "name": "POISSON",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "POISSON.DIST": {
       "name": "POISSON.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "POWER": {
       "name": "POWER",
@@ -3152,8 +3152,8 @@
       "name": "STANDARDIZE",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STDEV": {
       "name": "STDEV",
@@ -3306,36 +3306,36 @@
       "name": "T.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.DIST.2T": {
       "name": "T.DIST.2T",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.DIST.RT": {
       "name": "T.DIST.RT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.INV": {
       "name": "T.INV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.INV.2T": {
       "name": "T.INV.2T",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "T.TEST": {
       "name": "T.TEST",
@@ -3390,8 +3390,8 @@
       "name": "TDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TEXT": {
       "name": "TEXT",
@@ -3446,8 +3446,8 @@
       "name": "TINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TOCOL": {
       "name": "TOCOL",
@@ -3670,15 +3670,15 @@
       "name": "WEIBULL",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "WEIBULL.DIST": {
       "name": "WEIBULL.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "WORKDAY": {
       "name": "WORKDAY",

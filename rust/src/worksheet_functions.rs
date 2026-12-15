@@ -6789,3 +6789,896 @@ pub(super) fn math_engineering_call(
         _ => unreachable!("math_engineering_call name is closed"),
     }
 }
+
+// ---------------------------------------------------------------------------
+// Statistical distributions + engineering ERF family.
+// Twin of `_stat_dist_call` in python/workbook_forge/worksheet_functions.py.
+// Shared kernels: erf via P(1/2, x^2), Lanczos lgamma, incomplete gamma/beta,
+// Acklam normal quantile. Fixture expected values are Microsoft / independent.
+// ---------------------------------------------------------------------------
+
+const SQRT2PI: f64 = 2.5066282746310002;
+
+fn special_lgamma(x: f64) -> f64 {
+    if x < 0.5 {
+        let sin_px = (std::f64::consts::PI * x).sin();
+        return std::f64::consts::PI.ln() - sin_px.abs().ln() - special_lgamma(1.0 - x);
+    }
+    const G: f64 = 7.0;
+    const COEFF: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.5203681218851,
+        -1259.1392167224028,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507343278686905,
+        -0.13857109526572012,
+        9.984_369_654_078_71e-6,
+        1.5056327351493116e-7,
+    ];
+    let z = x - 1.0;
+    let mut a = COEFF[0];
+    for (i, c) in COEFF.iter().enumerate().skip(1) {
+        a += c / (z + i as f64);
+    }
+    let t = z + G + 0.5;
+    0.5 * std::f64::consts::TAU.ln() + (z + 0.5) * t.ln() - t + a.ln()
+}
+
+fn special_gamma(x: f64) -> Result<f64, FormulaError> {
+    if x <= 0.0 && x == x.floor() {
+        return Err(FormulaError::Num);
+    }
+    let value = special_lgamma(x).exp();
+    if !value.is_finite() {
+        Err(FormulaError::Num)
+    } else {
+        Ok(value)
+    }
+}
+
+fn gamma_series_p(s: f64, x: f64) -> f64 {
+    let mut term = 1.0 / s;
+    let mut total = term;
+    for n in 1..400 {
+        term *= x / (s + n as f64);
+        total += term;
+        if term.abs() <= total.abs() * 1e-16 {
+            break;
+        }
+    }
+    (-x + s * x.ln() - special_lgamma(s)).exp() * total
+}
+
+fn gamma_cf_q(s: f64, x: f64) -> f64 {
+    let b0 = x + 1.0 - s;
+    let mut c = 1.0e300;
+    let mut d = 1.0 / b0;
+    let mut h = d;
+    for i in 1..400 {
+        let an = -(i as f64) * (i as f64 - s);
+        let b = b0 + 2.0 * i as f64;
+        d = an * d + b;
+        if d.abs() < 1.0e-300 {
+            d = 1.0e-300;
+        }
+        d = 1.0 / d;
+        c = b + an / c;
+        if c.abs() < 1.0e-300 {
+            c = 1.0e-300;
+        }
+        let delta = c * d;
+        h *= delta;
+        if (delta - 1.0).abs() < 1.0e-16 {
+            break;
+        }
+    }
+    (-x + s * x.ln() - special_lgamma(s)).exp() * h
+}
+
+fn gamma_p(s: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.0;
+    }
+    if x < s + 1.0 {
+        gamma_series_p(s, x)
+    } else {
+        1.0 - gamma_cf_q(s, x)
+    }
+}
+
+fn gamma_q(s: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 1.0;
+    }
+    if x < s + 1.0 {
+        1.0 - gamma_series_p(s, x)
+    } else {
+        gamma_cf_q(s, x)
+    }
+}
+
+fn special_erf(x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.0;
+    }
+    let p = gamma_p(0.5, x * x);
+    if x > 0.0 { p } else { -p }
+}
+
+fn special_erfc(x: f64) -> f64 {
+    if x >= 0.0 {
+        gamma_q(0.5, x * x)
+    } else {
+        1.0 + gamma_p(0.5, x * x)
+    }
+}
+
+fn normal_pdf(z: f64) -> f64 {
+    (-0.5 * z * z).exp() / SQRT2PI
+}
+
+fn normal_cdf(z: f64) -> f64 {
+    0.5 * (1.0 + special_erf(z / std::f64::consts::SQRT_2))
+}
+
+fn normal_inv(p: f64) -> f64 {
+    const A: [f64; 6] = [
+        -3.969683028665376e1,
+        2.209460984245205e2,
+        -2.759285104469687e2,
+        1.383_577_518_672_69e2,
+        -3.066479806614716e1,
+        2.506628277459239e0,
+    ];
+    const B: [f64; 5] = [
+        -5.447609879822406e1,
+        1.615858368580409e2,
+        -1.556989798598866e2,
+        6.680131188771972e1,
+        -1.328068155288572e1,
+    ];
+    const C: [f64; 6] = [
+        -7.784894002430293e-3,
+        -3.223964580411365e-1,
+        -2.400758277161838e0,
+        -2.549732539343734e0,
+        4.374664141464968e0,
+        2.938163982698783e0,
+    ];
+    const D: [f64; 4] = [
+        7.784695709041462e-3,
+        3.224671290700398e-1,
+        2.445134137142996e0,
+        3.754408661907416e0,
+    ];
+    let plow = 0.02425;
+    let phigh = 1.0 - plow;
+    if p < plow {
+        let q = (-2.0 * p.ln()).sqrt();
+        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+    }
+    if p > phigh {
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        return -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+    }
+    let q = p - 0.5;
+    let r = q * q;
+    (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+        / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
+}
+
+fn betacf(a: f64, b: f64, x: f64) -> f64 {
+    let qab = a + b;
+    let qap = a + 1.0;
+    let qam = a - 1.0;
+    let mut c = 1.0;
+    let mut d = 1.0 - qab * x / qap;
+    if d.abs() < 1.0e-300 {
+        d = 1.0e-300;
+    }
+    d = 1.0 / d;
+    let mut h = d;
+    for m in 1..400 {
+        let m2 = (2 * m) as f64;
+        let mut aa = m as f64 * (b - m as f64) * x / ((qam + m2) * (a + m2));
+        d = 1.0 + aa * d;
+        if d.abs() < 1.0e-300 {
+            d = 1.0e-300;
+        }
+        c = 1.0 + aa / c;
+        if c.abs() < 1.0e-300 {
+            c = 1.0e-300;
+        }
+        d = 1.0 / d;
+        h *= d * c;
+        aa = -(a + m as f64) * (qab + m as f64) * x / ((a + m2) * (qap + m2));
+        d = 1.0 + aa * d;
+        if d.abs() < 1.0e-300 {
+            d = 1.0e-300;
+        }
+        c = 1.0 + aa / c;
+        if c.abs() < 1.0e-300 {
+            c = 1.0e-300;
+        }
+        d = 1.0 / d;
+        let delta = d * c;
+        h *= delta;
+        if (delta - 1.0).abs() < 1.0e-15 {
+            break;
+        }
+    }
+    h
+}
+
+fn betai(a: f64, b: f64, x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 {
+        return 1.0;
+    }
+    let bt = (special_lgamma(a + b) - special_lgamma(a) - special_lgamma(b)
+        + a * x.ln()
+        + b * (1.0 - x).ln())
+    .exp();
+    if x < (a + 1.0) / (a + b + 2.0) {
+        bt * betacf(a, b, x) / a
+    } else {
+        1.0 - bt * betacf(b, a, 1.0 - x) / b
+    }
+}
+
+fn inv_monotone<F>(mut cdf: F, target: f64, mut lo: f64, mut hi: f64, expand: bool) -> f64
+where
+    F: FnMut(f64) -> f64,
+{
+    if expand {
+        for _ in 0..60 {
+            if cdf(hi) >= target {
+                break;
+            }
+            hi = if hi > 0.0 { hi * 2.0 } else { 1.0 };
+            if !hi.is_finite() {
+                break;
+            }
+        }
+        for _ in 0..60 {
+            if cdf(lo) <= target {
+                break;
+            }
+            lo = if lo > 0.0 { lo * 0.5 } else { -1.0 };
+            if !lo.is_finite() {
+                break;
+            }
+        }
+    }
+    for _ in 0..100 {
+        let mid = 0.5 * (lo + hi);
+        if cdf(mid) < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+fn truncate_nonneg_int(value: f64) -> Result<i64, FormulaError> {
+    if !value.is_finite() || value < 0.0 {
+        Err(FormulaError::Num)
+    } else {
+        Ok(value.floor() as i64)
+    }
+}
+
+fn truncate_df(value: f64, max_df: Option<f64>) -> Result<f64, FormulaError> {
+    if !value.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let df = value.trunc();
+    if df < 1.0 {
+        return Err(FormulaError::Num);
+    }
+    if let Some(limit) = max_df {
+        if df > limit {
+            return Err(FormulaError::Num);
+        }
+    }
+    Ok(df)
+}
+
+pub(super) fn is_distribution_function(name: &str) -> bool {
+    distribution_arity(name).is_some()
+}
+
+fn distribution_arity(name: &str) -> Option<(usize, usize)> {
+    Some(match name {
+        "ERF" => (1, 2),
+        "ERF.PRECISE" | "ERFC" | "ERFC.PRECISE" => (1, 1),
+        "NORM.DIST" | "NORMDIST" => (4, 4),
+        "NORM.INV" | "NORMINV" => (3, 3),
+        "NORM.S.DIST" => (2, 2),
+        "NORMSDIST" | "NORM.S.INV" | "NORMSINV" | "GAUSS" | "PHI" => (1, 1),
+        "STANDARDIZE" => (3, 3),
+        "LOGNORM.DIST" => (4, 4),
+        "LOGNORMDIST" | "LOGNORM.INV" => (3, 3),
+        "EXPON.DIST" | "EXPONDIST" => (3, 3),
+        "WEIBULL.DIST" | "WEIBULL" => (4, 4),
+        "GAMMA" | "GAMMALN" | "GAMMALN.PRECISE" => (1, 1),
+        "GAMMA.DIST" | "GAMMADIST" => (4, 4),
+        "GAMMA.INV" | "GAMMAINV" => (3, 3),
+        "BETA.DIST" => (4, 6),
+        "BETADIST" | "BETAINV" => (3, 5),
+        "BINOM.DIST" | "BINOMDIST" => (4, 4),
+        "BINOM.INV" | "CRITBINOM" => (3, 3),
+        "POISSON.DIST" | "POISSON" => (3, 3),
+        "CHISQ.DIST" => (3, 3),
+        "CHISQ.DIST.RT" | "CHIDIST" | "CHISQ.INV" | "CHISQ.INV.RT" | "CHIINV" => (2, 2),
+        "T.DIST" | "TDIST" => (3, 3),
+        "T.DIST.2T" | "T.DIST.RT" | "T.INV" | "T.INV.2T" | "TINV" => (2, 2),
+        "F.DIST" => (4, 4),
+        "F.DIST.RT" | "FDIST" | "F.INV" | "F.INV.RT" | "FINV" => (3, 3),
+        "CONFIDENCE.NORM" | "CONFIDENCE" | "CONFIDENCE.T" => (3, 3),
+        _ => return None,
+    })
+}
+
+fn t_cdf(x: f64, df: f64) -> f64 {
+    let ib = betai(df / 2.0, 0.5, df / (df + x * x));
+    if x >= 0.0 { 1.0 - 0.5 * ib } else { 0.5 * ib }
+}
+
+fn t_pdf(x: f64, df: f64) -> f64 {
+    (special_lgamma((df + 1.0) / 2.0)
+        - special_lgamma(df / 2.0)
+        - 0.5 * (df * std::f64::consts::PI).ln()
+        - ((df + 1.0) / 2.0) * (1.0 + x * x / df).ln())
+    .exp()
+}
+
+/// ERF family and statistical distribution functions.
+#[inline(never)]
+pub(super) fn distribution_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = distribution_arity(name).ok_or_else(|| {
+        FormulaError::Unsupported(format!("unsupported statistical function {name}"))
+    })?;
+    arity(name, args, min, max)?;
+
+    match name {
+        "ERF" | "ERF.PRECISE" | "ERFC" | "ERFC.PRECISE" => {
+            let numbers = number_arguments(args, env)?;
+            match name {
+                "ERF" if numbers.len() == 1 => finite_number(special_erf(numbers[0])),
+                "ERF" => finite_number(special_erf(numbers[1]) - special_erf(numbers[0])),
+                "ERF.PRECISE" => finite_number(special_erf(numbers[0])),
+                _ => finite_number(special_erfc(numbers[0])),
+            }
+        }
+        "NORM.S.DIST" => {
+            let z = to_number(&scalar_value(&args[0], env)?)?;
+            let cum = truthy(&scalar_value(&args[1], env)?)?;
+            finite_number(if cum { normal_cdf(z) } else { normal_pdf(z) })
+        }
+        "NORMSDIST" => finite_number(normal_cdf(to_number(&scalar_value(&args[0], env)?)?)),
+        "NORM.S.INV" | "NORMSINV" => {
+            let p = to_number(&scalar_value(&args[0], env)?)?;
+            if !(0.0 < p && p < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            finite_number(normal_inv(p))
+        }
+        "GAUSS" => finite_number(normal_cdf(to_number(&scalar_value(&args[0], env)?)?) - 0.5),
+        "PHI" => finite_number(normal_pdf(to_number(&scalar_value(&args[0], env)?)?)),
+        "NORM.DIST" | "NORMDIST" => {
+            let numbers = number_arguments(&args[..3], env)?;
+            if numbers[2] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[3], env)?)?;
+            let z = (numbers[0] - numbers[1]) / numbers[2];
+            if cum {
+                finite_number(normal_cdf(z))
+            } else {
+                finite_number(normal_pdf(z) / numbers[2])
+            }
+        }
+        "NORM.INV" | "NORMINV" => {
+            let numbers = number_arguments(args, env)?;
+            if !(0.0 < numbers[0] && numbers[0] < 1.0) || numbers[2] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number(numbers[1] + numbers[2] * normal_inv(numbers[0]))
+        }
+        "STANDARDIZE" => {
+            let numbers = number_arguments(args, env)?;
+            if numbers[2] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number((numbers[0] - numbers[1]) / numbers[2])
+        }
+        "LOGNORM.DIST" | "LOGNORMDIST" => {
+            let (x, mean, sd, cum) = if name == "LOGNORMDIST" {
+                let n = number_arguments(args, env)?;
+                (n[0], n[1], n[2], true)
+            } else {
+                let n = number_arguments(&args[..3], env)?;
+                (n[0], n[1], n[2], truthy(&scalar_value(&args[3], env)?)?)
+            };
+            if x <= 0.0 || sd <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let z = (x.ln() - mean) / sd;
+            if cum {
+                finite_number(normal_cdf(z))
+            } else {
+                finite_number(normal_pdf(z) / (x * sd))
+            }
+        }
+        "LOGNORM.INV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) || n[2] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number((n[1] + n[2] * normal_inv(n[0])).exp())
+        }
+        "EXPON.DIST" | "EXPONDIST" => {
+            let n = number_arguments(&args[..2], env)?;
+            if n[0] < 0.0 || n[1] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[2], env)?)?;
+            if cum {
+                finite_number(1.0 - (-n[1] * n[0]).exp())
+            } else {
+                finite_number(n[1] * (-n[1] * n[0]).exp())
+            }
+        }
+        "WEIBULL.DIST" | "WEIBULL" => {
+            let n = number_arguments(&args[..3], env)?;
+            let (x, alpha, beta) = (n[0], n[1], n[2]);
+            if x < 0.0 || alpha <= 0.0 || beta <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[3], env)?)?;
+            let xb = (x / beta).powf(alpha);
+            if cum {
+                finite_number(1.0 - (-xb).exp())
+            } else if x == 0.0 && alpha < 1.0 {
+                Err(FormulaError::Num)
+            } else {
+                finite_number((alpha / beta.powf(alpha)) * x.powf(alpha - 1.0) * (-xb).exp())
+            }
+        }
+        "GAMMALN" | "GAMMALN.PRECISE" => {
+            let x = to_number(&scalar_value(&args[0], env)?)?;
+            if x <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            finite_number(special_lgamma(x))
+        }
+        "GAMMA" => finite_number(special_gamma(to_number(&scalar_value(&args[0], env)?)?)?),
+        "GAMMA.DIST" | "GAMMADIST" => {
+            let n = number_arguments(&args[..3], env)?;
+            let (x, alpha, beta) = (n[0], n[1], n[2]);
+            if x < 0.0 || alpha <= 0.0 || beta <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[3], env)?)?;
+            let y = x / beta;
+            if cum {
+                finite_number(gamma_p(alpha, y))
+            } else if x == 0.0 && alpha < 1.0 {
+                Err(FormulaError::Num)
+            } else if y > 0.0 {
+                finite_number(((-y + (alpha - 1.0) * y.ln() - special_lgamma(alpha)).exp()) / beta)
+            } else if (alpha - 1.0).abs() < f64::EPSILON {
+                finite_number(1.0 / (beta * special_gamma(alpha)?))
+            } else {
+                finite_number(0.0)
+            }
+        }
+        "GAMMA.INV" | "GAMMAINV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) || n[1] <= 0.0 || n[2] <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let y = inv_monotone(|t| gamma_p(n[1], t), n[0], 0.0, 1.0_f64.max(n[1]), true);
+            finite_number(y * n[2])
+        }
+        "BETA.DIST" | "BETADIST" => {
+            let x = to_number(&scalar_value(&args[0], env)?)?;
+            let alpha = to_number(&scalar_value(&args[1], env)?)?;
+            let beta = to_number(&scalar_value(&args[2], env)?)?;
+            if alpha <= 0.0 || beta <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let (cum, a, b) = if name == "BETA.DIST" {
+                let cum = truthy(&scalar_value(&args[3], env)?)?;
+                let a = if args.len() >= 5 {
+                    to_number(&scalar_value(&args[4], env)?)?
+                } else {
+                    0.0
+                };
+                let b = if args.len() >= 6 {
+                    to_number(&scalar_value(&args[5], env)?)?
+                } else {
+                    1.0
+                };
+                (cum, a, b)
+            } else {
+                let a = if args.len() >= 4 {
+                    to_number(&scalar_value(&args[3], env)?)?
+                } else {
+                    0.0
+                };
+                let b = if args.len() >= 5 {
+                    to_number(&scalar_value(&args[4], env)?)?
+                } else {
+                    1.0
+                };
+                (true, a, b)
+            };
+            if b <= a || x < a || x > b {
+                return Err(FormulaError::Num);
+            }
+            let z = (x - a) / (b - a);
+            if cum {
+                finite_number(betai(alpha, beta, z))
+            } else if z <= 0.0 || z >= 1.0 {
+                finite_number(0.0)
+            } else {
+                finite_number(
+                    (special_lgamma(alpha + beta) - special_lgamma(alpha) - special_lgamma(beta)
+                        + (alpha - 1.0) * z.ln()
+                        + (beta - 1.0) * (1.0 - z).ln())
+                    .exp()
+                        / (b - a),
+                )
+            }
+        }
+        "BETAINV" => {
+            let p = to_number(&scalar_value(&args[0], env)?)?;
+            let alpha = to_number(&scalar_value(&args[1], env)?)?;
+            let beta = to_number(&scalar_value(&args[2], env)?)?;
+            if !(0.0 < p && p < 1.0) || alpha <= 0.0 || beta <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let a = if args.len() >= 4 {
+                to_number(&scalar_value(&args[3], env)?)?
+            } else {
+                0.0
+            };
+            let b = if args.len() >= 5 {
+                to_number(&scalar_value(&args[4], env)?)?
+            } else {
+                1.0
+            };
+            if b <= a {
+                return Err(FormulaError::Num);
+            }
+            let z = inv_monotone(|t| betai(alpha, beta, t), p, 0.0, 1.0, false);
+            finite_number(a + (b - a) * z)
+        }
+        "BINOM.DIST" | "BINOMDIST" => {
+            let n = number_arguments(&args[..3], env)?;
+            let ks = truncate_nonneg_int(n[0])?;
+            let trials = truncate_nonneg_int(n[1])?;
+            let prob = n[2];
+            if ks > trials || !(0.0..=1.0).contains(&prob) {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[3], env)?)?;
+            if cum {
+                if ks >= trials {
+                    finite_number(1.0)
+                } else {
+                    finite_number(betai((trials - ks) as f64, (ks + 1) as f64, 1.0 - prob))
+                }
+            } else if prob == 0.0 {
+                finite_number(if ks == 0 { 1.0 } else { 0.0 })
+            } else if (prob - 1.0).abs() == 0.0 {
+                finite_number(if ks == trials { 1.0 } else { 0.0 })
+            } else {
+                let log_pmf = special_lgamma((trials + 1) as f64)
+                    - special_lgamma((ks + 1) as f64)
+                    - special_lgamma((trials - ks + 1) as f64)
+                    + ks as f64 * prob.ln()
+                    + (trials - ks) as f64 * (1.0 - prob).ln();
+                finite_number(log_pmf.exp())
+            }
+        }
+        "BINOM.INV" | "CRITBINOM" => {
+            let n = number_arguments(args, env)?;
+            let trials = truncate_nonneg_int(n[0])?;
+            let (prob, alpha) = (n[1], n[2]);
+            if !((0.0..=1.0).contains(&prob) && 0.0 < alpha && alpha < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let mut cumulative = 0.0;
+            for k in 0..=trials {
+                let pmf = if prob == 0.0 {
+                    if k == 0 { 1.0 } else { 0.0 }
+                } else if (prob - 1.0).abs() == 0.0 {
+                    if k == trials { 1.0 } else { 0.0 }
+                } else {
+                    (special_lgamma((trials + 1) as f64)
+                        - special_lgamma((k + 1) as f64)
+                        - special_lgamma((trials - k + 1) as f64)
+                        + k as f64 * prob.ln()
+                        + (trials - k) as f64 * (1.0 - prob).ln())
+                    .exp()
+                };
+                cumulative += pmf;
+                if cumulative >= alpha {
+                    return finite_number(k as f64);
+                }
+            }
+            finite_number(trials as f64)
+        }
+        "POISSON.DIST" | "POISSON" => {
+            let n = number_arguments(&args[..2], env)?;
+            let k = truncate_nonneg_int(n[0])?;
+            let lam = n[1];
+            if lam < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let cum = truthy(&scalar_value(&args[2], env)?)?;
+            if cum {
+                finite_number(gamma_q((k + 1) as f64, lam))
+            } else if lam == 0.0 {
+                finite_number(if k == 0 { 1.0 } else { 0.0 })
+            } else {
+                finite_number((-lam + k as f64 * lam.ln() - special_lgamma((k + 1) as f64)).exp())
+            }
+        }
+        "CHISQ.DIST" => {
+            let n = number_arguments(&args[..2], env)?;
+            let x = n[0];
+            if x < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], Some(1.0e10))?;
+            let cum = truthy(&scalar_value(&args[2], env)?)?;
+            if cum {
+                finite_number(gamma_p(df / 2.0, x / 2.0))
+            } else if x > 0.0 {
+                finite_number(
+                    (-x / 2.0 + (df / 2.0 - 1.0) * x.ln()
+                        - (df / 2.0) * 2.0_f64.ln()
+                        - special_lgamma(df / 2.0))
+                    .exp(),
+                )
+            } else {
+                finite_number(if (df - 2.0).abs() < f64::EPSILON {
+                    0.5
+                } else {
+                    0.0
+                })
+            }
+        }
+        "CHISQ.DIST.RT" | "CHIDIST" => {
+            let n = number_arguments(args, env)?;
+            if n[0] < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], Some(1.0e10))?;
+            finite_number(gamma_q(df / 2.0, n[0] / 2.0))
+        }
+        "CHISQ.INV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], Some(1.0e10))?;
+            let y = inv_monotone(
+                |t| gamma_p(df / 2.0, t / 2.0),
+                n[0],
+                0.0,
+                1.0_f64.max(df),
+                true,
+            );
+            finite_number(y)
+        }
+        "CHISQ.INV.RT" | "CHIINV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], Some(1.0e10))?;
+            let y = inv_monotone(
+                |t| gamma_p(df / 2.0, t / 2.0),
+                1.0 - n[0],
+                0.0,
+                1.0_f64.max(df),
+                true,
+            );
+            finite_number(y)
+        }
+        "T.DIST" => {
+            let n = number_arguments(&args[..2], env)?;
+            let x = n[0];
+            let df = truncate_df(n[1], None)?;
+            let cum = truthy(&scalar_value(&args[2], env)?)?;
+            if cum {
+                finite_number(t_cdf(x, df))
+            } else {
+                finite_number(t_pdf(x, df))
+            }
+        }
+        "T.DIST.RT" => {
+            let n = number_arguments(args, env)?;
+            let df = truncate_df(n[1], None)?;
+            finite_number(1.0 - t_cdf(n[0], df))
+        }
+        "T.DIST.2T" => {
+            let n = number_arguments(args, env)?;
+            if n[0] < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], None)?;
+            let ib = betai(df / 2.0, 0.5, df / (df + n[0] * n[0]));
+            finite_number(ib)
+        }
+        "TDIST" => {
+            let n = number_arguments(&args[..2], env)?;
+            let tails = to_number(&scalar_value(&args[2], env)?)?.floor() as i64;
+            let df = truncate_df(n[1], None)?;
+            if n[0] < 0.0 || (tails != 1 && tails != 2) {
+                return Err(FormulaError::Num);
+            }
+            let one_tail = 0.5 * betai(df / 2.0, 0.5, df / (df + n[0] * n[0]));
+            finite_number(if tails == 1 { one_tail } else { 2.0 * one_tail })
+        }
+        "T.INV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], None)?;
+            finite_number(inv_monotone(|t| t_cdf(t, df), n[0], -1.0, 1.0, true))
+        }
+        "T.INV.2T" | "TINV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df = truncate_df(n[1], None)?;
+            let target = 1.0 - n[0] / 2.0;
+            finite_number(inv_monotone(
+                |t| {
+                    let ib = betai(df / 2.0, 0.5, df / (df + t * t));
+                    1.0 - 0.5 * ib
+                },
+                target,
+                0.0,
+                1.0,
+                true,
+            ))
+        }
+        "F.DIST" => {
+            let n = number_arguments(&args[..3], env)?;
+            let x = n[0];
+            if x < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
+            let cum = truthy(&scalar_value(&args[3], env)?)?;
+            let y = if df1 * x + df2 == 0.0 {
+                0.0
+            } else {
+                (df1 * x) / (df1 * x + df2)
+            };
+            if cum {
+                finite_number(betai(df1 / 2.0, df2 / 2.0, y))
+            } else if x == 0.0 {
+                if df1 > 2.0 {
+                    finite_number(0.0)
+                } else if (df1 - 2.0).abs() < f64::EPSILON {
+                    finite_number(1.0)
+                } else {
+                    Err(FormulaError::Num)
+                }
+            } else {
+                finite_number(
+                    (special_lgamma((df1 + df2) / 2.0)
+                        - special_lgamma(df1 / 2.0)
+                        - special_lgamma(df2 / 2.0)
+                        + (df1 / 2.0) * (df1 / df2).ln()
+                        + (df1 / 2.0 - 1.0) * x.ln()
+                        - ((df1 + df2) / 2.0) * (1.0 + df1 * x / df2).ln())
+                    .exp(),
+                )
+            }
+        }
+        "F.DIST.RT" | "FDIST" => {
+            let n = number_arguments(args, env)?;
+            let x = n[0];
+            if x < 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
+            let y = (df1 * x) / (df1 * x + df2);
+            finite_number(1.0 - betai(df1 / 2.0, df2 / 2.0, y))
+        }
+        "F.INV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
+            finite_number(inv_monotone(
+                |t| {
+                    let y = (df1 * t) / (df1 * t + df2);
+                    betai(df1 / 2.0, df2 / 2.0, y)
+                },
+                n[0],
+                0.0,
+                1.0,
+                true,
+            ))
+        }
+        "F.INV.RT" | "FINV" => {
+            let n = number_arguments(args, env)?;
+            if !(0.0 < n[0] && n[0] < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            let df1 = truncate_df(n[1], None)?;
+            let df2 = truncate_df(n[2], None)?;
+            finite_number(inv_monotone(
+                |t| {
+                    let y = (df1 * t) / (df1 * t + df2);
+                    betai(df1 / 2.0, df2 / 2.0, y)
+                },
+                1.0 - n[0],
+                0.0,
+                1.0,
+                true,
+            ))
+        }
+        "CONFIDENCE.NORM" | "CONFIDENCE" | "CONFIDENCE.T" => {
+            let n = number_arguments(args, env)?;
+            let (alpha, sigma, size) = (n[0], n[1], n[2]);
+            if !(0.0 < alpha && alpha < 1.0) || sigma <= 0.0 || size < 1.0 {
+                return Err(FormulaError::Num);
+            }
+            let nn = size.floor();
+            if nn < 1.0 {
+                return Err(FormulaError::Num);
+            }
+            let se = sigma / nn.sqrt();
+            if name == "CONFIDENCE.T" {
+                if nn < 2.0 {
+                    return Err(FormulaError::Num);
+                }
+                let df = nn - 1.0;
+                let target = 1.0 - alpha / 2.0;
+                let crit = inv_monotone(
+                    |t| {
+                        let ib = betai(df / 2.0, 0.5, df / (df + t * t));
+                        1.0 - 0.5 * ib
+                    },
+                    target,
+                    0.0,
+                    1.0,
+                    true,
+                );
+                finite_number(crit * se)
+            } else {
+                finite_number(normal_inv(1.0 - alpha / 2.0) * se)
+            }
+        }
+        _ => Err(FormulaError::Unsupported(format!(
+            "unsupported statistical function {name}"
+        ))),
+    }
+}

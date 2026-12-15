@@ -604,6 +604,68 @@ def test_math_engineering_glossary_separates_documented_rules_from_profiles():
     ]
 
 
+def test_stat_dist_erf_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "ERF": (1, 2),
+        "ERF.PRECISE": (1, 1),
+        "ERFC": (1, 1),
+        "ERFC.PRECISE": (1, 1),
+        "NORM.DIST": (4, 4),
+        "NORM.INV": (3, 3),
+        "NORM.S.DIST": (2, 2),
+        "NORM.S.INV": (1, 1),
+        "STANDARDIZE": (3, 3),
+        "GAMMA": (1, 1),
+        "GAMMALN": (1, 1),
+        "GAMMA.DIST": (4, 4),
+        "BINOM.DIST": (4, 4),
+        "POISSON.DIST": (3, 3),
+        "CHISQ.DIST.RT": (2, 2),
+        "CONFIDENCE.NORM": (3, 3),
+        "CONFIDENCE.T": (3, 3),
+        "WEIBULL.DIST": (4, 4),
+        "EXPON.DIST": (3, 3),
+        "T.DIST": (3, 3),
+        "F.DIST": (4, 4),
+        "BETA.DIST": (4, 6),
+    }
+    printed = {
+        "ERF": "ERF(0.745)=0.70792892",
+        "ERF.PRECISE": "ERF.PRECISE(0.745)=0.70792892",
+        "ERFC": "ERFC(1)=0.15729921",
+        "ERFC.PRECISE": "ERFC.PRECISE(1)=0.15729921",
+        "NORM.DIST": "NORM.DIST(42,40,1.5,TRUE)=0.9087888",
+        "NORM.INV": "NORM.INV(0.908789,40,1.5)=42.000002",
+        "NORM.S.DIST": "NORM.S.DIST(1.333333,TRUE)=0.908788726",
+        "NORM.S.INV": "NORM.S.INV(0.908789)=1.3333347",
+        "STANDARDIZE": "STANDARDIZE(42,40,1.5)=1.33333333",
+        "GAMMA": "GAMMA(2.5)=1.329",
+        "GAMMALN": "GAMMALN(4)=1.7917595",
+        "GAMMA.DIST": "GAMMA.DIST(10.00001131,9,2,FALSE)=0.032639",
+        "BINOM.DIST": "BINOM.DIST(6,10,0.5,FALSE)=0.2050781",
+        "POISSON.DIST": "POISSON.DIST(2,5,FALSE)=0.084224",
+        "CHISQ.DIST.RT": "CHISQ.DIST.RT(18.307,10)=0.0500006",
+        "CONFIDENCE.NORM": "CONFIDENCE.NORM(0.05,2.5,50)=0.692951912",
+        "CONFIDENCE.T": "CONFIDENCE.T(0.05,1,50)=0.284196855",
+        "WEIBULL.DIST": "WEIBULL.DIST(105,20,100,TRUE)=0.92958139",
+        "EXPON.DIST": "EXPON.DIST(0.2,10,TRUE)=0.86466472",
+        "T.DIST": "T.DIST(60,1,TRUE)=0.99469533",
+        "F.DIST": "F.DIST returns the F density or CDF",
+        "BETA.DIST": "BETA.DIST returns the beta density or CDF",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        assert "ms-" + name.lower().replace(".", "-") in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert printed[name] in semantics["documented_behavior"]
+        assert "numeric_kernel_profile" in semantics
+
+
 def test_complex_convert_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "COMPLEX": (2, 3),
