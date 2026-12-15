@@ -8685,8 +8685,8 @@ fn parse_database_criterion(value: &Value) -> Result<Option<Criteria>, FormulaEr
                 || text.starts_with("<>")
                 || text.starts_with('=')
                 || text.starts_with('<')
-                || text.starts_with('>'))
-                && !text.contains(['*', '?', '~']) =>
+                || text.starts_with('>')
+                || text.contains(['*', '?', '~'])) =>
         {
             parse_criteria(&CalcValue::Scalar(Value::Text(format!("{text}*")))).map(Some)
         }
@@ -8734,9 +8734,7 @@ fn database_matching_values(
     let field_index = database_field_index(&field, &db_headers)?;
     let header_map: Vec<Option<usize>> = (0..criteria.columns)
         .map(|column| {
-            let Some(key) = header_key(&criteria.cells[column]) else {
-                return None;
-            };
+            let key = header_key(&criteria.cells[column])?;
             db_headers
                 .iter()
                 .position(|header| header_key(header).as_deref() == Some(key.as_str()))
@@ -8946,6 +8944,7 @@ fn collect_regression_vector(
     Ok(numbers)
 }
 
+#[allow(clippy::type_complexity)]
 fn fit_line(
     ys: &[f64],
     xs: &[f64],
@@ -8990,6 +8989,7 @@ fn fit_line(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn linest_stats_array(
     slope: f64,
     intercept: f64,
