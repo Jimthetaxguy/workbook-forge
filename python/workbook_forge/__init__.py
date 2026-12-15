@@ -3229,10 +3229,12 @@ def _eval(
                     if name_node.kind != "ident":
                         return ErrorValue("#VALUE!", "LET name must be an identifier")
                     binding = str(name_node.value).upper()
-                    value = _eval(children[index + 1], cells, sheet_name, budget)
-                    if isinstance(value, ErrorValue):
-                        return value
-                    budget.let_bindings[binding] = value
+                    # Bind Excel errors as values so later pairs / the calculation
+                    # can catch them with IFERROR/IFNA (Microsoft LET stores
+                    # intermediate results, including errors).
+                    budget.let_bindings[binding] = _eval(
+                        children[index + 1], cells, sheet_name, budget
+                    )
                 return _eval(children[-1], cells, sheet_name, budget)
             finally:
                 budget.let_bindings = saved_bindings

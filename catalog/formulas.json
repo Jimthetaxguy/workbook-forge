@@ -26282,7 +26282,7 @@
       },
       "semantics": {
         "definition": "Assigns names to calculation results inside a formula.",
-        "documented_behavior": "Microsoft documents LET(name1, name_value1, calculation_or_name2, ...) with up to 126 name/value pairs and LET(x, 5, SUM(x, 1))=6. Names are case-insensitive; inner LET shadows outer. LAMBDA/MAP/REDUCE remain unsupported.",
+        "documented_behavior": "Microsoft documents LET(name1, name_value1, calculation_or_name2, ...) with up to 126 name/value pairs and LET(x, 5, SUM(x, 1))=6. Names are case-insensitive; inner LET shadows outer. Name values that are Excel errors are stored as values so IFERROR/IFNA in a later pair or the calculation can catch them; an unused error binding does not poison the result. LAMBDA/MAP/REDUCE remain unsupported.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },

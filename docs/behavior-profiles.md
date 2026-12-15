@@ -546,7 +546,11 @@ warns they may be wrong) and skips error cells in the lookup vector.
 examples compared after `ROUND`). `BESSELJ` stays catalog-only: Microsoft's
 printed `BESSELJ(1.9,2)=0.329925829` disagrees with independent
 `J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it. `LET`
-binds names at runtime (not LAMBDA closures). `ARRAYTOTEXT`, `FORECAST.ETS*`,
+binds names at runtime (not LAMBDA closures); name values that are Excel
+errors are stored as values so `IFERROR`/`IFNA` in a later pair or the
+calculation can catch them, and an unused error binding does not poison the
+result. `VALUETOTEXT` General digits use uppercase `E` exponents (shared with
+`COMPLEX` / `xlsx_features.general_text`). `ARRAYTOTEXT`, `FORECAST.ETS*`,
 cube, web, and LAMBDA runtime remain catalog-only. None of this has been
 spot-checked in Excel.
 

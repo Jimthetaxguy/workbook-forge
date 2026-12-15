@@ -3772,14 +3772,21 @@ _COMPLEX_ARITY = {
 
 
 def _excel_general_number(number: float) -> str:
-    """Format a finite float like Excel General for complex text components."""
+    """Format a finite float like Excel General for complex / VALUETOTEXT.
+
+    Twin of Rust ``excel_general_number`` and ``xlsx_features.general_text``:
+    scientific exponents use uppercase ``E`` with a two-digit absolute exponent.
+    """
     if number == 0.0:
         return "0"
     if math.isfinite(number) and number == math.trunc(number) and abs(number) < 1e15:
         return str(int(number))
     text = format(number, ".15g")
     if "e" in text or "E" in text:
-        return text
+        text = text.replace("E", "e")
+        mantissa, exponent = text.split("e", 1)
+        sign = "-" if exponent.startswith("-") else "+"
+        return f"{mantissa}E{sign}{exponent.lstrip('+-').rjust(2, '0')}"
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text

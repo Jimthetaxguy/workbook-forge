@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **460**
 - Catalog-only: **61**
 - Semantic specs: **460**
-- Shared fixture cases: **3892**
+- Shared fixture cases: **3904**
 - Evidence grades: `{'dual_engine': 455, 'expected_value': 5}`
 - Profile classes: `{'unclassified': 460}`
 
@@ -42,8 +42,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7348 | `rust/src/lib.rs` | 10217 | 0.719 |
-| `python/workbook_forge/worksheet_functions.py` | 8021 | `rust/src/worksheet_functions.rs` | 10095 | 0.795 |
+| `python/workbook_forge/__init__.py` | 7350 | `rust/src/lib.rs` | 10224 | 0.719 |
+| `python/workbook_forge/worksheet_functions.py` | 8028 | `rust/src/worksheet_functions.rs` | 10092 | 0.795 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -60,8 +60,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 8021 | `python/workbook_forge/worksheet_functions.py` |
-| 7348 | `python/workbook_forge/__init__.py` |
+| 8028 | `python/workbook_forge/worksheet_functions.py` |
+| 7350 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1324 | `python/workbook_forge/python_engine.py` |
@@ -80,8 +80,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 10217 | `rust/src/lib.rs` |
-| 10095 | `rust/src/worksheet_functions.rs` |
+| 10224 | `rust/src/lib.rs` |
+| 10092 | `rust/src/worksheet_functions.rs` |
 | 5077 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -159,7 +159,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 0 | `T.INV.2T` |
 | 0 | `TINV` |
 | 1 | `AVEDEV` |
-| 1 | `BESSELY` |
 | 1 | `BETA.DIST` |
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
@@ -253,8 +252,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
 | 2 | `ABS` |
-| 2 | `BESSELI` |
-| 2 | `BESSELK` |
+| 2 | `BESSELY` |
 | 2 | `BITLSHIFT` |
 | 2 | `BITRSHIFT` |
 | 2 | `CHISQ.DIST.RT` |
@@ -311,6 +309,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `YIELDDISC` |
 | 2 | `YIELDMAT` |
 | 3 | `AVERAGEIF` |
+| 3 | `BESSELK` |
 | 3 | `BIN2OCT` |
 | 3 | `BINOM.DIST` |
 | 3 | `CHOOSECOLS` |
@@ -342,6 +341,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `WRAPCOLS` |
 | 4 | `ACCRINTM` |
 | 4 | `AVERAGEIFS` |
+| 4 | `BESSELI` |
 | 4 | `BIN2DEC` |
 | 4 | `BIN2HEX` |
 | 4 | `BINOM.DIST.RANGE` |

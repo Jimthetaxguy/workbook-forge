@@ -6188,7 +6188,16 @@ fn let_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaEr
             let Expr::Ident(name) = &args[index] else {
                 return Err(FormulaError::Value);
             };
-            let value = eval(&args[index + 1], env)?;
+            // Bind Excel errors as values so later pairs / the calculation can
+            // catch them with IFERROR/IFNA (Microsoft LET stores intermediate
+            // results, including errors). Match the IFERROR / array paths.
+            let value = match eval(&args[index + 1], env) {
+                Ok(value) => value,
+                Err(error) if error.excel_code().is_some() => {
+                    CalcValue::Scalar(Value::Error(error))
+                }
+                Err(error) => return Err(error),
+            };
             env.let_bindings.borrow_mut().insert(name.clone(), value);
             index += 2;
         }

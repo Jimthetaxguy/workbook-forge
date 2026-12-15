@@ -29,6 +29,10 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   fixtures 3876→3892; sources 485→490; semantic specs 455→460. Remaining
   catalog-only names keep a precise `unsupported_reason` in
   `catalog/compiler-coverage.v1.json` and `tools/compiler_coverage.py`.
+  Independent review (PR #275) fixed LET error-value binding (store errors so
+  `IFERROR` can catch them; unused error bindings do not poison the result)
+  and Python General/`VALUETOTEXT` uppercase-`E` parity with Rust; fixtures
+  3892→3904.
 - **Deferred / skipped:** `BESSELJ` (Microsoft `BESSELJ(1.9,2)=0.329925829`
   disagrees with independent `J_2(1.9)≈0.329925728` at ~1e-7; needs Excel
   observation); `ARRAYTOTEXT` (concise General+thousands grouping /

@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "da0f99b739510e6b8f5cd6dbe28d4f1c594959b510342b958e6586dca3ca556e",
+  "formula_fixture_sha256": "f00445e4957e3394e1cc597d302a668e6952f5a465b5b1d84bcf4951e3d5f503",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1214,7 +1214,9 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "besseli-microsoft-1.5-1",
-        "besseli-negative-order"
+        "besseli-negative-order",
+        "besseli-order-zero",
+        "besseli-truncates-order"
       ],
       "languages": {
         "python": {
@@ -1269,7 +1271,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent power-series J_2(1.9)\u22480.329925728 at ~1e-7; needs an Excel observation receipt before pinning (BESSELI/K/Y are implemented)"
+      "unsupported_reason": "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent power-series J_2(1.9)≈0.329925728 at ~1e-7; needs an Excel observation receipt before pinning (BESSELI/K/Y are implemented)"
     },
     {
       "name": "BESSELK",
@@ -1278,6 +1280,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "besselk-microsoft-1.5-1",
+        "besselk-negative-order",
         "besselk-nonpositive-x"
       ],
       "languages": {
@@ -1310,7 +1313,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "bessely-microsoft-2.5-1"
+        "bessely-microsoft-2.5-1",
+        "bessely-negative-x"
       ],
       "languages": {
         "python": {
@@ -8747,6 +8751,8 @@
         "iferror-lazy-fallback-division",
         "iferror-null-scalar",
         "iferror-spill-scalar",
+        "let-iferror-catches-bound-div0",
+        "let-iferror-catches-bound-na",
         "na-error-literal-iferror",
         "sum-iferror-fallback-direct-logical-profile",
         "sum-iferror-fallback-reference-profile",
@@ -11007,10 +11013,15 @@
       "availability": "unknown",
       "introduced_version_marker": "2021",
       "shared_case_ids": [
+        "let-iferror-catches-bound-div0",
+        "let-iferror-catches-bound-na",
+        "let-later-pair-after-error",
         "let-microsoft-sum",
         "let-nested-dependent",
         "let-nested-shadow",
-        "let-two-pairs"
+        "let-shadow-uses-outer",
+        "let-two-pairs",
+        "let-unused-error-binding"
       ],
       "languages": {
         "python": {
@@ -12477,6 +12488,7 @@
         "iserr-na-function",
         "iserror-na-function",
         "isna-na-function",
+        "let-iferror-catches-bound-na",
         "na-rejects-arguments",
         "na-zero-arity",
         "rank-eq-error-function-as-ref-profile",
@@ -15660,6 +15672,8 @@
         "atanh-microsoft-neg-tenth",
         "atanh-roundtrip-profile",
         "besseli-microsoft-1.5-1",
+        "besseli-order-zero",
+        "besseli-truncates-order",
         "besselk-microsoft-1.5-1",
         "bessely-microsoft-2.5-1",
         "binom-dist-ms-pdf",
@@ -19705,12 +19719,15 @@
       "introduced_version_marker": "2021",
       "shared_case_ids": [
         "valuetotext-bad-format",
+        "valuetotext-error-cell-concise",
+        "valuetotext-format-truncates",
         "valuetotext-microsoft-hello-concise",
         "valuetotext-microsoft-hello-strict",
         "valuetotext-microsoft-int",
         "valuetotext-microsoft-number-concise",
         "valuetotext-microsoft-true-concise",
-        "valuetotext-microsoft-true-strict"
+        "valuetotext-microsoft-true-strict",
+        "valuetotext-scientific-general"
       ],
       "languages": {
         "python": {
