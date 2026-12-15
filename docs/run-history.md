@@ -20,6 +20,25 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Evaluator peels: Python scalar math/XOR + Rust TVM
+
+- **Change:** Behavior-preserving extract only. Python moves scalar math
+  (including reciprocal trig), bitwise/BASE helpers, and XOR from
+  `python/workbook_forge/__init__.py` into
+  `python/workbook_forge/worksheet_functions.py`. Rust peels the TVM payment
+  family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUMIPMT`/`CUMPRINC` and the stable
+  log helpers) from `rust/src/lib.rs` into `rust/src/worksheet_functions.rs`.
+  Docs: `docs/insights.md` P1-B1 status advanced; appendix regenerated.
+  Docs hygiene items from the ranked audit (stale “249 dual_engine”,
+  `function.let` / `function.lambda` grammar split) were already on `main`
+  via the thin-fixture densification pass.
+- **Deferred:** P0-6 financial error-precedence helper — not a safe zero-
+  behavior peel (engines can still disagree on mixed `#NUM!`/`#VALUE!`; needs
+  a differential harness + profile/fixture decisions). Optional further Rust
+  peels: positional text/date tails and depreciation/`NPER`/`WORKINGDAY*`.
+- **Boundary:** No fixture changes; no `schema_version`/`model_version` bump;
+  no intentional evaluator behavior change.
+
 ## 2026-12-15 — Workbook metadata pack: FORMULATEXT / ISFORMULA / SHEET / SHEETS / ISREF
 
 - **Change:** Dual-engine workbook-metadata functions over authored formula
