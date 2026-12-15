@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **460**
 - Catalog-only: **61**
 - Semantic specs: **460**
-- Shared fixture cases: **3904**
+- Shared fixture cases: **3945**
 - Evidence grades: `{'dual_engine': 455, 'expected_value': 5}`
 - Profile classes: `{'unclassified': 460}`
 
@@ -146,20 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Mentions | Function |
 | ---: | --- |
-| 0 | `BETADIST` |
-| 0 | `CHIINV` |
-| 0 | `F.DIST.RT` |
-| 0 | `F.INV` |
-| 0 | `F.INV.RT` |
-| 0 | `FINV` |
-| 0 | `GAMMADIST` |
-| 0 | `GAMMAINV` |
-| 0 | `LOGNORMDIST` |
-| 0 | `T.DIST.RT` |
-| 0 | `T.INV.2T` |
-| 0 | `TINV` |
 | 1 | `AVEDEV` |
-| 1 | `BETA.DIST` |
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
 | 1 | `BINOMDIST` |
@@ -185,12 +172,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `DVARP` |
 | 1 | `ERFC.PRECISE` |
 | 1 | `EXPONDIST` |
-| 1 | `FDIST` |
 | 1 | `FISHERINV` |
 | 1 | `FORECAST` |
 | 1 | `FORECAST.LINEAR` |
 | 1 | `FTEST` |
-| 1 | `GAMMA.INV` |
 | 1 | `GAMMALN.PRECISE` |
 | 1 | `GAUSS` |
 | 1 | `GEOMEAN` |
@@ -243,7 +228,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
 | 1 | `T.DIST.2T` |
-| 1 | `T.INV` |
 | 1 | `TDIST` |
 | 1 | `TTEST` |
 | 1 | `VAR` |
@@ -251,12 +235,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `VARP` |
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
-| 2 | `ABS` |
 | 2 | `BESSELY` |
 | 2 | `BITLSHIFT` |
 | 2 | `BITRSHIFT` |
 | 2 | `CHISQ.DIST.RT` |
-| 2 | `CHISQ.INV.RT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `CORREL` |
 | 2 | `DCOUNT` |
@@ -265,8 +247,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `ERF.PRECISE` |
 | 2 | `EXPON.DIST` |
 | 2 | `F.TEST` |
+| 2 | `FDIST` |
 | 2 | `GAMMA` |
-| 2 | `GAMMA.DIST` |
+| 2 | `GAMMA.INV` |
 | 2 | `GAMMALN` |
 | 2 | `IMARGUMENT` |
 | 2 | `IMDIV` |
@@ -296,6 +279,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
 | 2 | `SUMX2MY2` |
+| 2 | `T.INV` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
@@ -308,17 +292,24 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `WRAPROWS` |
 | 2 | `YIELDDISC` |
 | 2 | `YIELDMAT` |
+| 3 | `ABS` |
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
 | 3 | `BIN2OCT` |
 | 3 | `BINOM.DIST` |
+| 3 | `CHIINV` |
+| 3 | `CHISQ.INV.RT` |
 | 3 | `CHOOSECOLS` |
 | 3 | `COUNTBLANK` |
 | 3 | `DAVERAGE` |
 | 3 | `DELTA` |
 | 3 | `ERF` |
 | 3 | `ERFC` |
+| 3 | `F.INV` |
+| 3 | `FINV` |
 | 3 | `FLOOR.PRECISE` |
+| 3 | `GAMMA.DIST` |
+| 3 | `GAMMAINV` |
 | 3 | `HEX2OCT` |
 | 3 | `IMPRODUCT` |
 | 3 | `IMSUM` |
@@ -327,8 +318,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `ISNA` |
 | 3 | `ISO.CEILING` |
 | 3 | `LOGINV` |
-| 3 | `LOGNORM.DIST` |
 | 3 | `LOGNORM.INV` |
+| 3 | `LOGNORMDIST` |
 | 3 | `MAX` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
@@ -336,12 +327,15 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `QUARTILE.EXC` |
 | 3 | `SQRTPI` |
 | 3 | `SUBSTITUTE` |
+| 3 | `T.DIST.RT` |
 | 3 | `TBILLEQ` |
 | 3 | `TRIMRANGE` |
 | 3 | `WRAPCOLS` |
 | 4 | `ACCRINTM` |
 | 4 | `AVERAGEIFS` |
 | 4 | `BESSELI` |
+| 4 | `BETA.DIST` |
+| 4 | `BETADIST` |
 | 4 | `BIN2DEC` |
 | 4 | `BIN2HEX` |
 | 4 | `BINOM.DIST.RANGE` |
@@ -354,10 +348,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `DGET` |
 | 4 | `DOLLARFR` |
 | 4 | `F.DIST` |
+| 4 | `F.DIST.RT` |
+| 4 | `F.INV.RT` |
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FISHER` |
 | 4 | `FVSCHEDULE` |
+| 4 | `GAMMADIST` |
 | 4 | `GESTEP` |
 | 4 | `GROWTH` |
 | 4 | `HEX2BIN` |
@@ -365,6 +362,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HSTACK` |
 | 4 | `IMAGINARY` |
 | 4 | `ISPMT` |
+| 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |
 | 4 | `MINVERSE` |
 | 4 | `MUNIT` |
@@ -374,7 +372,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `SEARCH` |
 | 4 | `STDEVA` |
 | 4 | `T.DIST` |
+| 4 | `T.INV.2T` |
 | 4 | `T.TEST` |
+| 4 | `TINV` |
 | 4 | `YIELD` |
 
 ## Documentation mention gaps

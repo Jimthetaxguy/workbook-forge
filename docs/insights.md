@@ -15,7 +15,7 @@ dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
 **Scope snapshot (from the appendix).** 460 implemented / 61 catalog-only of
-521 inventory functions; 3,904 shared fixture cases; 460 semantic specs;
+521 inventory functions; 3,945 shared fixture cases; 460 semantic specs;
 455 remain `evidence_grade: dual_engine` and five (`LET`, `VALUETOTEXT`,
 `BESSELI`/`BESSELK`/`BESSELY`) are `expected_value`; all are still
 `profile_class: unclassified`; zero `excel_observed`.
@@ -107,7 +107,7 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: all 249 implemented functions are `dual_engine` / `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
+| **Evidence** | Appendix: 455 `dual_engine` + five `expected_value` (`LET`, `VALUETOTEXT`, `BESSELI`/`K`/`Y`); all 460 `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
 | **Impact** | Strict export (`strict_evidence=True`) would refuse almost everything; marketing and agent claims cannot say "Excel-compatible". |
 | **Effort** | `L` as a program; first slice `S`. |
 | **PR slice** | Sanitize and commit the scalar operating-scenario receipt (spec 01); mark the bound cells `excel_observed`; leave function-wide grades for follow-ups. |
@@ -226,7 +226,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Evidence** | All 249 functions `dual_engine` + `unclassified`. `docs/evidence-grades.md` describes grades the catalog never applies. |
+| **Evidence** | 455 `dual_engine` + five `expected_value`; all 460 `unclassified`. `docs/evidence-grades.md` describes grades the catalog rarely applies. |
 | **Impact** | Strict export gate and reviewer tooling have nothing to rank. |
 | **Effort** | `S` for a pilot set. |
 | **PR slice** | Classify a small semantic set (`SUM`, `IF`, `DATE`, text helpers) as `semantic` vs `cosmetic`; attach `excel_observed` only with a committed receipt. |

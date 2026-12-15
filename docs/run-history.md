@@ -20,6 +20,26 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Thin-fixture densification + docs hygiene
+
+- **Change:** Added 37 shared fixture cases for the twelve implemented names that
+  previously had zero formula mentions (`BETADIST`, `CHIINV`, `FINV`,
+  `GAMMADIST`, `GAMMAINV`, `LOGNORMDIST`, `TINV`, `F.DIST.RT`, `F.INV`,
+  `F.INV.RT`, `T.DIST.RT`, `T.INV.2T`), plus one densifying `BETA.DIST` case.
+  Expected values from Microsoft function pages (via `ROUND` where printed
+  digits are truncated) or independent arithmetic / published Student-t
+  tables — never from either engine. Independent review (PR #277) added four
+  coverage fills: `BETADIST` domain `#NUM!`, `BETA.DIST` bounded PDF,
+  `GAMMADIST`↔`GAMMA.DIST` alias identity, and `TINV`≠ left-tailed `T.INV`.
+  Fixtures 3904→3945. Split catalog grammar `function.let-lambda` into
+  `function.let` (conformance-tested) and `function.lambda` (catalogued).
+  Fixed stale “249 dual_engine” wording in `docs/insights.md` and the
+  `LET`/`uncatalogued` example in `docs/evidence-grades.md`.
+- **Boundary:** No evaluator behavior change intended; no
+  `schema_version`/`model_version` bump. Microsoft `T.INV.2T` remark digit
+  2.28139 for `(0.05,10)` was not used (disagrees with published t tables
+  ≈2.228).
+
 ## 2026-12-15 — Feasibility re-audit: LET, VALUETOTEXT, BESSELI/K/Y
 
 - **Change:** Dual-engine `LET` (parser Ident + runtime bindings),

@@ -3013,7 +3013,14 @@
       }
     },
     {
-      "id": "function.let-lambda",
+      "id": "function.let",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      }
+    },
+    {
+      "id": "function.lambda",
       "status": {
         "python": "catalogued",
         "rust": "catalogued"
