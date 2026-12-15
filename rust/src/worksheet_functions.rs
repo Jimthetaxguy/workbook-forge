@@ -2558,11 +2558,7 @@ fn excel_general_number(number: f64) -> String {
         return format!("{}E{sign}{:02}", trim(mantissa.to_string()), exponent.abs());
     }
     let text = trim(format!("{number:.*}", (14 - exponent).max(0) as usize));
-    if text == "-0" {
-        "0".to_string()
-    } else {
-        text
-    }
+    if text == "-0" { "0".to_string() } else { text }
 }
 
 fn format_complex(real: f64, imag: f64, suffix: &str) -> String {
@@ -7060,11 +7056,7 @@ pub(super) fn math_engineering_call(
                 0.0
             };
             let result = if name == "DELTA" {
-                if first == second {
-                    1.0
-                } else {
-                    0.0
-                }
+                if first == second { 1.0 } else { 0.0 }
             } else if first >= second {
                 1.0
             } else {
@@ -7189,11 +7181,7 @@ fn special_erf(x: f64) -> f64 {
         return 0.0;
     }
     let p = gamma_p(0.5, x * x);
-    if x > 0.0 {
-        p
-    } else {
-        -p
-    }
+    if x > 0.0 { p } else { -p }
 }
 
 fn special_erfc(x: f64) -> f64 {
@@ -7423,11 +7411,7 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
 
 fn t_cdf(x: f64, df: f64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + x * x));
-    if x >= 0.0 {
-        1.0 - 0.5 * ib
-    } else {
-        0.5 * ib
-    }
+    if x >= 0.0 { 1.0 - 0.5 * ib } else { 0.5 * ib }
 }
 
 fn t_pdf(x: f64, df: f64) -> f64 {
@@ -7731,17 +7715,9 @@ pub(super) fn distribution_call(
             let mut cumulative = 0.0;
             for k in 0..=trials {
                 let pmf = if prob == 0.0 {
-                    if k == 0 {
-                        1.0
-                    } else {
-                        0.0
-                    }
+                    if k == 0 { 1.0 } else { 0.0 }
                 } else if (prob - 1.0).abs() == 0.0 {
-                    if k == trials {
-                        1.0
-                    } else {
-                        0.0
-                    }
+                    if k == trials { 1.0 } else { 0.0 }
                 } else {
                     (special_lgamma((trials + 1) as f64)
                         - special_lgamma((k + 1) as f64)
@@ -7836,11 +7812,7 @@ pub(super) fn distribution_call(
                 if prob == 0.0 {
                     0.0
                 } else if (prob - 1.0).abs() == 0.0 {
-                    if failures == 0 {
-                        1.0
-                    } else {
-                        0.0
-                    }
+                    if failures == 0 { 1.0 } else { 0.0 }
                 } else {
                     (special_lgamma((failures + number_s) as f64)
                         - special_lgamma((failures + 1) as f64)
@@ -8363,11 +8335,7 @@ pub(super) fn regression_call(
 fn student_p_value(t_abs: f64, df: f64, tails: i64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + t_abs * t_abs));
     let one_tail = 0.5 * ib;
-    if tails == 1 {
-        one_tail
-    } else {
-        2.0 * one_tail
-    }
+    if tails == 1 { one_tail } else { 2.0 * one_tail }
 }
 
 /// CHISQ.TEST, T.TEST, F.TEST, Z.TEST and compatibility aliases.
