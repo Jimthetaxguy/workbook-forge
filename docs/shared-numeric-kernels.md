@@ -12,11 +12,13 @@ published tables, or hand arithmetic — never from either engine.
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
 | A-coercion flatten | `_collect_a_numbers` | `collect_a_numbers` | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |
-| Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, odd-coupon twins | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, odd aliases | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT |
-| ERF / incomplete gamma / beta | `_special_erf` … `_betai` | `special_erf` … `betai` | Stat distributions, ERF |
+| Variance / stdev | `_variance_or_stdev` | `variance_or_stdev` | `SUBTOTAL` / `AGGREGATE` cores, `STDEV*` / `VAR*` / `*A`, `DSTDEV*` / `DVAR*` |
+| Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, `_optional_basis` | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, `parse_basis` | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT (ACCRINT and odd coupons call the same period / accrued helpers) |
+| Yield Newton | `_newton_yield` (+ thin `_yield_newton` / `_oddf_yield_newton`) | `newton_yield` (+ thin `yield_newton` / `oddf_yield_newton`) | `YIELD`, `ODDFYIELD` |
+| ERF / incomplete gamma / beta | `_special_erf` … `_betai`, `_binom_pmf` | `special_erf` … `betai`, `binom_pmf` | Stat distributions, ERF, `BINOM.DIST` / `BINOM.INV` |
 | Bessel I / K / Y | `_bessel_*` next to ERF | `bessel_*` next to ERF | `BESSELI`, `BESSELK`, `BESSELY` |
 | Inverse monotone | `_inv_monotone` | `inv_monotone` | `*INV` distributions |
-| Complex parse/format | `_parse_complex` … `_complex_div`, `_excel_general_number` | `parse_complex` … `complex_div`, `excel_general_number` | `IM*`, `VALUETOTEXT` General digits |
+| Complex parse/format | `_parse_complex` … `_complex_div`, `_excel_general_number` | `parse_complex` … `complex_div`, `excel_general_number` | `IM*` (reciprocal trig shares one sin/cos pair), `VALUETOTEXT` General digits |
 | Twos-complement base | `_parse_twos_complement` … | `parse_twos_complement` … | `BIN2*` / `DEC2*` / `HEX2*` / `OCT2*` |
 | CONVERT units | `_init_convert_units` | `convert_units` | `CONVERT` |
 | Matrix | `_numeric_matrix` … `_matrix_inverse` | `numeric_matrix` … `matrix_inverse` | `MMULT` / `MINVERSE` / `MDETERM` / `MUNIT` |

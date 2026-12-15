@@ -832,26 +832,11 @@ pub(super) fn aggregate_call(
                     - 3.0 * (n - 1.0).powi(2) / ((n - 2.0) * (n - 3.0)),
             )
         }
-        _ => {
-            let sample = matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR");
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let total = numbers.iter().fold(0.0, |total, number| total + number);
-            let mean = total / count as f64;
-            let squares = numbers.iter().fold(0.0, |total, number| {
-                let deviation = number - mean;
-                total + deviation * deviation
-            });
-            let divisor = if sample { count - 1 } else { count };
-            let variance = squares / divisor as f64;
-            finite_number(if name.starts_with("STDEV") {
-                variance.sqrt()
-            } else {
-                variance
-            })
-        }
+        _ => variance_or_stdev(
+            &numbers,
+            matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR"),
+            name.starts_with("STDEV"),
+        ),
     }
 }
 
@@ -1009,27 +994,11 @@ pub(super) fn a_aggregate_call(
                 numbers.into_iter().reduce(f64::min).expect("non-empty")
             })
         }
-        _ => {
-            let sample = matches!(name, "STDEVA" | "VARA");
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let mean = numbers.iter().sum::<f64>() / count as f64;
-            let squares = numbers
-                .iter()
-                .map(|number| {
-                    let deviation = number - mean;
-                    deviation * deviation
-                })
-                .sum::<f64>();
-            let variance = squares / if sample { count - 1 } else { count } as f64;
-            finite_number(if name.starts_with("STDEV") {
-                variance.sqrt()
-            } else {
-                variance
-            })
-        }
+        _ => variance_or_stdev(
+            &numbers,
+            matches!(name, "STDEVA" | "VARA"),
+            name.starts_with("STDEV"),
+        ),
     }
 }
 
@@ -2869,44 +2838,32 @@ pub(super) fn complex_call(
             items[0].0.sinh() * items[0].1.sin(),
             &suffix_text,
         ),
-        "IMTAN" => {
+        "IMTAN" | "IMCOT" | "IMSEC" | "IMCSC" => {
             let sin_r = items[0].0.sin() * items[0].1.cosh();
             let sin_i = items[0].0.cos() * items[0].1.sinh();
             let cos_r = items[0].0.cos() * items[0].1.cosh();
             let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(sin_r, sin_i, cos_r, cos_i)?;
+            let (real, imag) = match name {
+                "IMTAN" => complex_div(sin_r, sin_i, cos_r, cos_i)?,
+                "IMCOT" => complex_div(cos_r, cos_i, sin_r, sin_i)?,
+                "IMSEC" => complex_div(1.0, 0.0, cos_r, cos_i)?,
+                _ => complex_div(1.0, 0.0, sin_r, sin_i)?,
+            };
             complex_out(real, imag, &suffix_text)
         }
-        "IMCOT" => {
-            let sin_r = items[0].0.sin() * items[0].1.cosh();
-            let sin_i = items[0].0.cos() * items[0].1.sinh();
-            let cos_r = items[0].0.cos() * items[0].1.cosh();
-            let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(cos_r, cos_i, sin_r, sin_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMSEC" => {
-            let cos_r = items[0].0.cos() * items[0].1.cosh();
-            let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(1.0, 0.0, cos_r, cos_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMCSC" => {
-            let sin_r = items[0].0.sin() * items[0].1.cosh();
-            let sin_i = items[0].0.cos() * items[0].1.sinh();
-            let (real, imag) = complex_div(1.0, 0.0, sin_r, sin_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMSECH" => {
-            let cosh_r = items[0].0.cosh() * items[0].1.cos();
-            let cosh_i = items[0].0.sinh() * items[0].1.sin();
-            let (real, imag) = complex_div(1.0, 0.0, cosh_r, cosh_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMCSCH" => {
-            let sinh_r = items[0].0.sinh() * items[0].1.cos();
-            let sinh_i = items[0].0.cosh() * items[0].1.sin();
-            let (real, imag) = complex_div(1.0, 0.0, sinh_r, sinh_i)?;
+        "IMSECH" | "IMCSCH" => {
+            let (den_r, den_i) = if name == "IMSECH" {
+                (
+                    items[0].0.cosh() * items[0].1.cos(),
+                    items[0].0.sinh() * items[0].1.sin(),
+                )
+            } else {
+                (
+                    items[0].0.sinh() * items[0].1.cos(),
+                    items[0].0.cosh() * items[0].1.sin(),
+                )
+            };
+            let (real, imag) = complex_div(1.0, 0.0, den_r, den_i)?;
             complex_out(real, imag, &suffix_text)
         }
         _ => unreachable!("complex_call name is closed"),
@@ -4659,7 +4616,15 @@ fn discount_maturity_parts(
     if !optional_basis {
         return Ok((dates, numbers, 0));
     }
-    let basis_number = to_number(&values[date_count + number_count])?;
+    Ok((
+        dates,
+        numbers,
+        parse_basis(&values[date_count + number_count])?,
+    ))
+}
+
+fn parse_basis(value: &Value) -> Result<i32, FormulaError> {
+    let basis_number = to_number(value)?;
     if !basis_number.is_finite() {
         return Err(FormulaError::Num);
     }
@@ -4667,7 +4632,7 @@ fn discount_maturity_parts(
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
     }
-    Ok((dates, numbers, basis))
+    Ok(basis)
 }
 
 /// TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT.
@@ -4916,26 +4881,19 @@ fn coupon_duration_value(
     Ok(mac)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn yield_newton(
-    n: i64,
-    a: f64,
-    e: f64,
-    dsc: f64,
-    rate: f64,
-    price: f64,
-    redemption: f64,
-    frequency: i64,
-) -> Result<f64, FormulaError> {
+fn newton_yield<F>(mut price_at: F, price: f64, redemption: f64) -> Result<f64, FormulaError>
+where
+    F: FnMut(f64) -> Result<f64, FormulaError>,
+{
     let mut yld = if price < redemption { 0.1 } else { 0.05 };
     for _ in 0..YIELD_NEWTON_MAX_ITERATIONS {
-        let estimated = coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)?;
+        let estimated = price_at(yld)?;
         let residual = estimated - price;
         if residual.abs() < YIELD_NEWTON_TOLERANCE {
             return Ok(yld);
         }
         let bump = (yld.abs() * 1e-6).max(1e-6);
-        let up = coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)?;
+        let up = price_at(yld + bump)?;
         let derivative = (up - estimated) / bump;
         if derivative == 0.0 || !derivative.is_finite() {
             return Err(FormulaError::Num);
@@ -4951,26 +4909,22 @@ fn yield_newton(
     Err(FormulaError::Num)
 }
 
-fn accrint_period_days(start: i64, end: i64, frequency: i64, basis: i32) -> f64 {
-    // NL matches the PRICE/COUPDAYS denominator: Actual/Actual uses the actual
-    // period length; Actual/365 uses 365/frequency; 30/360 and Actual/360 use
-    // 360/frequency. Basis 2 previously used DAYS360 of the endpoints.
-    if basis == 1 {
-        (end - start) as f64
-    } else if basis == 3 {
-        365.0 / frequency as f64
-    } else {
-        let _ = (start, end);
-        (360 / frequency) as f64
-    }
-}
-
-fn accrint_accrued_days(start: i64, end: i64, basis: i32) -> f64 {
-    if basis == 0 || basis == 4 {
-        days_360_between(start, end, basis == 4) as f64
-    } else {
-        (end - start) as f64
-    }
+#[allow(clippy::too_many_arguments)]
+fn yield_newton(
+    n: i64,
+    a: f64,
+    e: f64,
+    dsc: f64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+) -> Result<f64, FormulaError> {
+    newton_yield(
+        |yld| coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency),
+        price,
+        redemption,
+    )
 }
 
 #[allow(clippy::type_complexity)]
@@ -5025,18 +4979,8 @@ fn coupon_bond_parts(
     }
     let mut basis = 0;
     if optional_basis {
-        match &values[date_count + number_count] {
-            None => basis = 0,
-            Some(value) => {
-                let basis_number = to_number(value)?;
-                if !basis_number.is_finite() {
-                    return Err(FormulaError::Num);
-                }
-                basis = basis_number.trunc() as i32;
-                if !(0..=4).contains(&basis) {
-                    return Err(FormulaError::Num);
-                }
-            }
+        if let Some(value) = &values[date_count + number_count] {
+            basis = parse_basis(value)?;
         }
     }
     let trailing_start = date_count + number_count + usize::from(optional_basis);
@@ -5091,16 +5035,15 @@ pub(super) fn coupon_bond_call(
             let schedule = coupon_schedule(settlement, first_interest, frequency)?;
             let previous = schedule.previous;
             let next_coupon = schedule.next;
-            let period_days = accrint_period_days(previous, next_coupon, frequency, basis);
+            let period_days = coupon_period_days(previous, next_coupon, frequency, basis);
             if period_days == 0.0 {
                 return Err(FormulaError::Num);
             }
             if issue > previous {
-                let accrued = accrint_accrued_days(issue, settlement, basis);
+                let accrued = coupon_days_bs(issue, settlement, basis);
                 return finite_number(par * rate / frequency as f64 * accrued / period_days);
             }
-            let mut accrued_fraction =
-                accrint_accrued_days(previous, settlement, basis) / period_days;
+            let mut accrued_fraction = coupon_days_bs(previous, settlement, basis) / period_days;
             let mut cursor_end = previous;
             let period_months = 12 / frequency;
             // Anchor every backward step on first_interest's day / EOM flag.
@@ -5121,11 +5064,11 @@ pub(super) fn coupon_bond_call(
                 };
                 let cursor_start = excel_ymd_to_serial(start_year, start_month, start_day)?;
                 if issue > cursor_start {
-                    let part_len = accrint_period_days(cursor_start, cursor_end, frequency, basis);
+                    let part_len = coupon_period_days(cursor_start, cursor_end, frequency, basis);
                     if part_len == 0.0 {
                         return Err(FormulaError::Num);
                     }
-                    accrued_fraction += accrint_accrued_days(issue, cursor_end, basis) / part_len;
+                    accrued_fraction += coupon_days_bs(issue, cursor_end, basis) / part_len;
                     walked = true;
                     break;
                 }
@@ -5206,18 +5149,6 @@ pub(super) fn coupon_bond_call(
 
 const MATRIX_MAX_DIM: usize = 64;
 
-fn odd_day_count(start: i64, end: i64, basis: i32) -> f64 {
-    if basis == 0 || basis == 4 {
-        days_360_between(start, end, basis == 4) as f64
-    } else {
-        (end - start) as f64
-    }
-}
-
-fn odd_normal_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
-    coupon_period_days(previous, next_coupon, frequency, basis)
-}
-
 fn coupon_date_by_periods(anchor: i64, periods: i64, frequency: i64) -> Result<i64, FormulaError> {
     let (year, month, day) = excel_serial_ymd(anchor as f64)?;
     let period_months = 12 / frequency;
@@ -5247,13 +5178,13 @@ fn oddf_short_price(
     if n < 1 {
         return Err(FormulaError::Num);
     }
-    let e = odd_normal_period_days(schedule.previous, schedule.next, frequency, basis);
+    let e = coupon_period_days(schedule.previous, schedule.next, frequency, basis);
     if e == 0.0 {
         return Err(FormulaError::Num);
     }
-    let dfc = odd_day_count(issue, first_coupon, basis);
-    let accrued = odd_day_count(issue, settlement, basis);
-    let dsc = odd_day_count(settlement, first_coupon, basis);
+    let dfc = coupon_days_bs(issue, first_coupon, basis);
+    let accrued = coupon_days_bs(issue, settlement, basis);
+    let dsc = coupon_days_bs(settlement, first_coupon, basis);
     let coupon = 100.0 * rate / frequency as f64;
     let y = yld / frequency as f64;
     let mut price = redemption / (1.0 + y).powf((n - 1) as f64 + dsc / e);
@@ -5301,7 +5232,7 @@ fn oddf_long_price(
     if dates.len() < 2 {
         return Err(FormulaError::Num);
     }
-    let e = odd_normal_period_days(
+    let e = coupon_period_days(
         dates[dates.len() - 2],
         dates[dates.len() - 1],
         frequency,
@@ -5323,29 +5254,29 @@ fn oddf_long_price(
     }
     let settle_index = settle_index.ok_or(FormulaError::Num)?;
     let next_coupon = dates[settle_index];
-    let dsc = odd_day_count(settlement, next_coupon, basis);
+    let dsc = coupon_days_bs(settlement, next_coupon, basis);
     let nq = (dates.len() - 1 - settle_index) as i64;
     let mut dc_over_nl = 0.0;
     let mut a_over_nl = 0.0;
     for index in 1..dates.len() {
         let start = dates[index - 1];
         let end = dates[index];
-        let nl = odd_normal_period_days(start, end, frequency, basis);
+        let nl = coupon_period_days(start, end, frequency, basis);
         if nl == 0.0 {
             return Err(FormulaError::Num);
         }
         let dc = if index == 1 && issue > start {
-            odd_day_count(issue, end, basis)
+            coupon_days_bs(issue, end, basis)
         } else {
-            odd_day_count(start, end, basis)
+            coupon_days_bs(start, end, basis)
         };
         dc_over_nl += dc / nl;
         let accrued = if settlement <= start {
             0.0
         } else if settlement >= end {
-            odd_day_count(start, end, basis)
+            coupon_days_bs(start, end, basis)
         } else {
-            odd_day_count(start, settlement, basis)
+            coupon_days_bs(start, settlement, basis)
         };
         a_over_nl += accrued / nl;
     }
@@ -5412,13 +5343,13 @@ fn oddl_period_fractions(
     basis: i32,
 ) -> Result<(f64, f64, f64), FormulaError> {
     let next_coupon = coupon_date_by_periods(last_interest, 1, frequency)?;
-    let e = odd_normal_period_days(last_interest, next_coupon, frequency, basis);
+    let e = coupon_period_days(last_interest, next_coupon, frequency, basis);
     if e == 0.0 {
         return Err(FormulaError::Num);
     }
-    let dsu = odd_day_count(last_interest, maturity, basis);
-    let dsr = odd_day_count(settlement, maturity, basis);
-    let accrued = odd_day_count(last_interest, settlement, basis);
+    let dsu = coupon_days_bs(last_interest, maturity, basis);
+    let dsr = coupon_days_bs(settlement, maturity, basis);
+    let accrued = coupon_days_bs(last_interest, settlement, basis);
     Ok((dsu / e, dsr / e, accrued / e))
 }
 
@@ -5490,48 +5421,23 @@ fn oddf_yield_newton(
     frequency: i64,
     basis: i32,
 ) -> Result<f64, FormulaError> {
-    let mut yld = if price < redemption { 0.1 } else { 0.05 };
-    for _ in 0..YIELD_NEWTON_MAX_ITERATIONS {
-        let estimated = oddf_price_value(
-            settlement,
-            maturity,
-            issue,
-            first_coupon,
-            rate,
-            yld,
-            redemption,
-            frequency,
-            basis,
-        )?;
-        let residual = estimated - price;
-        if residual.abs() < YIELD_NEWTON_TOLERANCE {
-            return Ok(yld);
-        }
-        let bump = (yld.abs() * 1e-6).max(1e-6);
-        let up = oddf_price_value(
-            settlement,
-            maturity,
-            issue,
-            first_coupon,
-            rate,
-            yld + bump,
-            redemption,
-            frequency,
-            basis,
-        )?;
-        let derivative = (up - estimated) / bump;
-        if derivative == 0.0 || !derivative.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        yld -= residual / derivative;
-        if !yld.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        if yld < -0.99 {
-            yld = -0.99;
-        }
-    }
-    Err(FormulaError::Num)
+    newton_yield(
+        |yld| {
+            oddf_price_value(
+                settlement,
+                maturity,
+                issue,
+                first_coupon,
+                rate,
+                yld,
+                redemption,
+                frequency,
+                basis,
+            )
+        },
+        price,
+        redemption,
+    )
 }
 
 pub(super) fn odd_coupon_call(
@@ -6058,33 +5964,32 @@ fn finish_subtotal_stat(core: i64, numbers: &[f64]) -> Result<Value, FormulaErro
         }
         9 => finite_number(numbers.iter().sum()),
         7 | 8 | 10 | 11 => {
-            let sample = core == 7 || core == 10;
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let mean = numbers.iter().sum::<f64>() / count as f64;
-            let squares = numbers
-                .iter()
-                .map(|number| {
-                    let delta = number - mean;
-                    delta * delta
-                })
-                .sum::<f64>();
-            let denom = if sample {
-                (count - 1) as f64
-            } else {
-                count as f64
-            };
-            let variance = squares / denom;
-            if core == 7 || core == 8 {
-                finite_number(variance.sqrt())
-            } else {
-                finite_number(variance)
-            }
+            variance_or_stdev(numbers, core == 7 || core == 10, core == 7 || core == 8)
         }
         _ => Err(FormulaError::Value),
     }
+}
+
+fn variance_or_stdev(numbers: &[f64], sample: bool, as_stdev: bool) -> Result<Value, FormulaError> {
+    let count = numbers.len();
+    if count < if sample { 2 } else { 1 } {
+        return Err(FormulaError::Div0);
+    }
+    let mean = numbers.iter().sum::<f64>() / count as f64;
+    let squares = numbers
+        .iter()
+        .map(|number| {
+            let delta = number - mean;
+            delta * delta
+        })
+        .sum::<f64>();
+    let variance = squares
+        / if sample {
+            (count - 1) as f64
+        } else {
+            count as f64
+        };
+    finite_number(if as_stdev { variance.sqrt() } else { variance })
 }
 
 /// SUBTOTAL(function_num, ref1, ...). Hidden-row 101-111 match 1-11 here.
@@ -7904,6 +7809,21 @@ fn special_gamma(x: f64) -> Result<f64, FormulaError> {
     }
 }
 
+fn binom_pmf(k: i64, n: i64, p: f64) -> f64 {
+    if p == 0.0 {
+        return if k == 0 { 1.0 } else { 0.0 };
+    }
+    if (p - 1.0).abs() == 0.0 {
+        return if k == n { 1.0 } else { 0.0 };
+    }
+    (special_lgamma((n + 1) as f64)
+        - special_lgamma((k + 1) as f64)
+        - special_lgamma((n - k + 1) as f64)
+        + k as f64 * p.ln()
+        + (n - k) as f64 * (1.0 - p).ln())
+    .exp()
+}
+
 fn gamma_series_p(s: f64, x: f64) -> f64 {
     let mut term = 1.0 / s;
     let mut total = term;
@@ -8624,17 +8544,8 @@ pub(super) fn distribution_call(
                 } else {
                     finite_number(betai((trials - ks) as f64, (ks + 1) as f64, 1.0 - prob))
                 }
-            } else if prob == 0.0 {
-                finite_number(if ks == 0 { 1.0 } else { 0.0 })
-            } else if (prob - 1.0).abs() == 0.0 {
-                finite_number(if ks == trials { 1.0 } else { 0.0 })
             } else {
-                let log_pmf = special_lgamma((trials + 1) as f64)
-                    - special_lgamma((ks + 1) as f64)
-                    - special_lgamma((trials - ks + 1) as f64)
-                    + ks as f64 * prob.ln()
-                    + (trials - ks) as f64 * (1.0 - prob).ln();
-                finite_number(log_pmf.exp())
+                finite_number(binom_pmf(ks, trials, prob))
             }
         }
         "BINOM.DIST.RANGE" => {
@@ -8674,19 +8585,7 @@ pub(super) fn distribution_call(
             }
             let mut cumulative = 0.0;
             for k in 0..=trials {
-                let pmf = if prob == 0.0 {
-                    if k == 0 { 1.0 } else { 0.0 }
-                } else if (prob - 1.0).abs() == 0.0 {
-                    if k == trials { 1.0 } else { 0.0 }
-                } else {
-                    (special_lgamma((trials + 1) as f64)
-                        - special_lgamma((k + 1) as f64)
-                        - special_lgamma((trials - k + 1) as f64)
-                        + k as f64 * prob.ln()
-                        + (trials - k) as f64 * (1.0 - prob).ln())
-                    .exp()
-                };
-                cumulative += pmf;
+                cumulative += binom_pmf(k, trials, prob);
                 if cumulative >= alpha {
                     return finite_number(k as f64);
                 }
@@ -9808,44 +9707,8 @@ pub(super) fn database_call(
                         finite_number(numbers.into_iter().fold(f64::INFINITY, f64::min))
                     }
                 }
-                "DSTDEV" | "DVAR" => {
-                    if numbers.len() < 2 {
-                        return Err(FormulaError::Div0);
-                    }
-                    let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
-                    let variance = numbers
-                        .iter()
-                        .map(|number| {
-                            let delta = number - mean;
-                            delta * delta
-                        })
-                        .sum::<f64>()
-                        / (numbers.len() as f64 - 1.0);
-                    finite_number(if name == "DSTDEV" {
-                        variance.sqrt()
-                    } else {
-                        variance
-                    })
-                }
-                "DSTDEVP" | "DVARP" => {
-                    if numbers.is_empty() {
-                        return Err(FormulaError::Div0);
-                    }
-                    let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
-                    let variance = numbers
-                        .iter()
-                        .map(|number| {
-                            let delta = number - mean;
-                            delta * delta
-                        })
-                        .sum::<f64>()
-                        / numbers.len() as f64;
-                    finite_number(if name == "DSTDEVP" {
-                        variance.sqrt()
-                    } else {
-                        variance
-                    })
-                }
+                "DSTDEV" | "DVAR" => variance_or_stdev(&numbers, true, name == "DSTDEV"),
+                "DSTDEVP" | "DVARP" => variance_or_stdev(&numbers, false, name == "DSTDEVP"),
                 _ => unreachable!("database_call name is closed"),
             }
         }

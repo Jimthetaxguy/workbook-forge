@@ -1696,6 +1696,19 @@ def _add_years_serial(serial: int, years: int) -> int | ErrorValue:
     return _excel_ymd_to_serial(target_year, month, day)
 
 
+def _optional_basis(value: object) -> int | ErrorValue:
+    """Truncate a bond day-count basis to the integer 0..4 range."""
+    basis_number = _binary64(value)
+    if isinstance(basis_number, ErrorValue):
+        return basis_number
+    if not math.isfinite(basis_number):
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = math.trunc(basis_number)
+    if not 0 <= basis <= 4:
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    return basis
+
+
 def _discount_maturity_values(
     children: tuple[_Node, ...],
     cells: Mapping[str, Scalar],
@@ -1739,15 +1752,9 @@ def _discount_maturity_values(
         numbers.append(float(number))
     if not optional_basis:
         return dates, numbers, 0
-    basis_value = values[date_count + number_count]
-    basis_number = _binary64(basis_value)
-    if isinstance(basis_number, ErrorValue):
-        return basis_number
-    if not math.isfinite(basis_number):
-        return ErrorValue("#NUM!", "basis must be from 0 through 4")
-    basis = math.trunc(basis_number)
-    if not 0 <= basis <= 4:
-        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = _optional_basis(values[date_count + number_count])
+    if isinstance(basis, ErrorValue):
+        return basis
     return dates, numbers, basis
 
 
@@ -2001,53 +2008,47 @@ def _coupon_duration_value(
         return ErrorValue("#NUM!", "DURATION result is outside the supported numeric range")
 
 
-def _yield_newton(
-    n: int, a: float, e: float, dsc: float, rate: float, price: float, redemption: float, frequency: int
+def _newton_yield(
+    price_at: Callable[[float], float | ErrorValue],
+    price: float,
+    redemption: float,
+    *,
+    label: str,
 ) -> float | ErrorValue:
-    """Newton search for YIELD when more than one coupon remains."""
+    """Shared Newton search used by YIELD and ODDFYIELD."""
     yld = 0.1 if price < redemption else 0.05
     for _ in range(_YIELD_NEWTON_MAX_ITERATIONS):
-        estimated = _coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)
+        estimated = price_at(yld)
         if isinstance(estimated, ErrorValue):
             return estimated
         residual = estimated - price
         if abs(residual) < _YIELD_NEWTON_TOLERANCE:
             return yld
         bump = max(1e-6, abs(yld) * 1e-6)
-        up = _coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)
+        up = price_at(yld + bump)
         if isinstance(up, ErrorValue):
             return up
         derivative = (up - estimated) / bump
         if derivative == 0.0 or not math.isfinite(derivative):
-            return ErrorValue("#NUM!", "YIELD search derivative is zero")
+            return ErrorValue("#NUM!", f"{label} search derivative is zero")
         yld -= residual / derivative
         if not math.isfinite(yld):
-            return ErrorValue("#NUM!", "YIELD search left the finite range")
+            return ErrorValue("#NUM!", f"{label} search left the finite range")
         if yld < -0.99:
             yld = -0.99
-    return ErrorValue("#NUM!", "YIELD search did not converge")
+    return ErrorValue("#NUM!", f"{label} search did not converge")
 
 
-def _accrint_period_days(start: int, end: int, frequency: int, basis: int) -> float:
-    """Normal length NL of a first-interest-anchored quasi-coupon period.
-
-    Matches the PRICE/COUPDAYS denominator profile: Actual/Actual uses the
-    actual period length; Actual/365 uses 365/frequency; US 30/360, Actual/360
-    and European 30/360 use 360/frequency. Basis 2 previously used DAYS360 of
-    the period endpoints, which disagreed with independent Actual/360 arithmetic
-    (``par*rate*actual_days/360``).
-    """
-    if basis == 1:
-        return float(end - start)
-    if basis == 3:
-        return 365.0 / frequency
-    return float(360 // frequency)
-
-
-def _accrint_accrued_days(start: int, end: int, basis: int) -> float:
-    if basis in (0, 4):
-        return float(_days360_serials(start, end, european=(basis == 4)))
-    return float(end - start)
+def _yield_newton(
+    n: int, a: float, e: float, dsc: float, rate: float, price: float, redemption: float, frequency: int
+) -> float | ErrorValue:
+    """Newton search for YIELD when more than one coupon remains."""
+    return _newton_yield(
+        lambda yld: _coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency),
+        price,
+        redemption,
+        label="YIELD",
+    )
 
 
 def _coupon_bond_values(
@@ -2100,17 +2101,11 @@ def _coupon_bond_values(
     basis = 0
     if optional_basis:
         basis_value = values[date_count + number_count]
-        if basis_value is None:
-            basis = 0
-        else:
-            basis_number = _binary64(basis_value)
-            if isinstance(basis_number, ErrorValue):
-                return basis_number
-            if not math.isfinite(basis_number):
-                return ErrorValue("#NUM!", "basis must be from 0 through 4")
-            basis = math.trunc(basis_number)
-            if not 0 <= basis <= 4:
-                return ErrorValue("#NUM!", "basis must be from 0 through 4")
+        if basis_value is not None:
+            parsed = _optional_basis(basis_value)
+            if isinstance(parsed, ErrorValue):
+                return parsed
+            basis = parsed
     trailing_start = date_count + number_count + (1 if optional_basis else 0)
     return dates, numbers, basis, values[trailing_start:]
 
@@ -2181,18 +2176,18 @@ def _coupon_bond_call(
         schedule = _coupon_schedule(settlement, first_interest, frequency)
         previous = schedule.previous
         next_coupon = schedule.next
-        period_days = _accrint_period_days(previous, next_coupon, frequency, basis)
+        period_days = _coupon_period_days(previous, next_coupon, frequency, basis)
         if period_days == 0.0:
             return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
         if issue > previous:
-            accrued = _accrint_accrued_days(issue, settlement, basis)
+            accrued = _coupon_days_bs(issue, settlement, basis)
             return _finite_number(par * rate / frequency * accrued / period_days)
         # Issue on or before the previous coupon: count full periods back to
         # issue. Anchor every step on first_interest's day-of-month / EOM flag
         # (same rule as the maturity-anchored coupon schedule). Walking from
         # each cursor's own EOM-ness treated Nov-30 as month-end and stepped to
         # May-31 instead of the first_interest day (May-30).
-        accrued_fraction = _accrint_accrued_days(previous, settlement, basis) / period_days
+        accrued_fraction = _coupon_days_bs(previous, settlement, basis) / period_days
         cursor_end = previous
         period_months = 12 // frequency
         fi_year, fi_month, fi_day = _excel_serial_ymd(first_interest)
@@ -2212,10 +2207,10 @@ def _coupon_bond_call(
             if isinstance(cursor_start, ErrorValue):
                 return cursor_start
             if issue > cursor_start:
-                part_len = _accrint_period_days(cursor_start, cursor_end, frequency, basis)
+                part_len = _coupon_period_days(cursor_start, cursor_end, frequency, basis)
                 if part_len == 0.0:
                     return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
-                accrued_fraction += _accrint_accrued_days(issue, cursor_end, basis) / part_len
+                accrued_fraction += _coupon_days_bs(issue, cursor_end, basis) / part_len
                 break
             accrued_fraction += 1.0
             if issue == cursor_start:
@@ -2299,22 +2294,6 @@ def _coupon_bond_call(
     return _finite_number(result)
 
 
-def _odd_day_count(start: int, end: int, basis: int) -> float:
-    """Days from start to end under the bond day-count basis."""
-    if basis in (0, 4):
-        return float(_days360_serials(start, end, european=(basis == 4)))
-    return float(end - start)
-
-
-def _odd_normal_period_days(previous: int, next_coupon: int, frequency: int, basis: int) -> float:
-    """Normal coupon length E for odd first/last period formulas."""
-    if basis == 1:
-        return float(next_coupon - previous)
-    if basis == 3:
-        return 365.0 / frequency
-    return float(360 // frequency)
-
-
 def _coupon_date_by_periods(anchor: int, periods: int, frequency: int) -> int | ErrorValue:
     """Shift an Excel serial by ``periods`` coupon periods (negative = earlier)."""
     year, month, day = _excel_serial_ymd(anchor)
@@ -2347,12 +2326,12 @@ def _oddf_short_price(
     n = int(schedule.coupons_remaining)
     if n < 1:
         return ErrorValue("#NUM!", "ODDFPRICE has no remaining coupons")
-    e = _odd_normal_period_days(schedule.previous, schedule.next, frequency, basis)
+    e = _coupon_period_days(schedule.previous, schedule.next, frequency, basis)
     if e == 0.0:
         return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
-    dfc = _odd_day_count(issue, first_coupon, basis)
-    accrued = _odd_day_count(issue, settlement, basis)
-    dsc = _odd_day_count(settlement, first_coupon, basis)
+    dfc = _coupon_days_bs(issue, first_coupon, basis)
+    accrued = _coupon_days_bs(issue, settlement, basis)
+    dsc = _coupon_days_bs(settlement, first_coupon, basis)
     coupon = 100.0 * rate / frequency
     try:
         y = yld / frequency
@@ -2397,7 +2376,7 @@ def _oddf_long_price(
     if len(dates) < 2:
         return ErrorValue("#NUM!", "ODDFPRICE long first period has no quasi-coupons")
 
-    e = _odd_normal_period_days(dates[-2], dates[-1], frequency, basis)
+    e = _coupon_period_days(dates[-2], dates[-1], frequency, basis)
     if e == 0.0:
         return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
 
@@ -2413,7 +2392,7 @@ def _oddf_long_price(
         return ErrorValue("#NUM!", "ODDFPRICE settlement is outside the odd first period")
 
     next_coupon = dates[settle_index]
-    dsc = _odd_day_count(settlement, next_coupon, basis)
+    dsc = _coupon_days_bs(settlement, next_coupon, basis)
     nq = len(dates) - 1 - settle_index
 
     dc_over_nl = 0.0
@@ -2421,20 +2400,20 @@ def _oddf_long_price(
     for index in range(1, len(dates)):
         start = dates[index - 1]
         end = dates[index]
-        nl = _odd_normal_period_days(start, end, frequency, basis)
+        nl = _coupon_period_days(start, end, frequency, basis)
         if nl == 0.0:
             return ErrorValue("#NUM!", "ODDFPRICE quasi-coupon length is zero")
         if index == 1 and issue > start:
-            dc = _odd_day_count(issue, end, basis)
+            dc = _coupon_days_bs(issue, end, basis)
         else:
-            dc = _odd_day_count(start, end, basis)
+            dc = _coupon_days_bs(start, end, basis)
         dc_over_nl += dc / nl
         if settlement <= start:
             accrued = 0.0
         elif settlement >= end:
-            accrued = _odd_day_count(start, end, basis)
+            accrued = _coupon_days_bs(start, end, basis)
         else:
-            accrued = _odd_day_count(start, settlement, basis)
+            accrued = _coupon_days_bs(start, settlement, basis)
         a_over_nl += accrued / nl
 
     coupon = 100.0 * rate / frequency
@@ -2485,12 +2464,12 @@ def _oddl_period_fractions(
     next_coupon = _coupon_date_by_periods(last_interest, 1, frequency)
     if isinstance(next_coupon, ErrorValue):
         return next_coupon
-    e = _odd_normal_period_days(last_interest, next_coupon, frequency, basis)
+    e = _coupon_period_days(last_interest, next_coupon, frequency, basis)
     if e == 0.0:
         return ErrorValue("#NUM!", "ODDL coupon period length is zero")
-    dsu = _odd_day_count(last_interest, maturity, basis)
-    dsr = _odd_day_count(settlement, maturity, basis)
-    accrued = _odd_day_count(last_interest, settlement, basis)
+    dsu = _coupon_days_bs(last_interest, maturity, basis)
+    dsr = _coupon_days_bs(settlement, maturity, basis)
+    accrued = _coupon_days_bs(last_interest, settlement, basis)
     return dsu / e, dsr / e, accrued / e
 
 
@@ -2560,39 +2539,14 @@ def _oddf_yield_newton(
     basis: int,
 ) -> float | ErrorValue:
     """Newton search for ODDFYIELD against ODDFPRICE (Microsoft: 100 tries)."""
-    yld = 0.1 if price < redemption else 0.05
-    for _ in range(_YIELD_NEWTON_MAX_ITERATIONS):
-        estimated = _oddf_price_value(
+    return _newton_yield(
+        lambda yld: _oddf_price_value(
             settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
-        )
-        if isinstance(estimated, ErrorValue):
-            return estimated
-        residual = estimated - price
-        if abs(residual) < _YIELD_NEWTON_TOLERANCE:
-            return yld
-        bump = max(1e-6, abs(yld) * 1e-6)
-        up = _oddf_price_value(
-            settlement,
-            maturity,
-            issue,
-            first_coupon,
-            rate,
-            yld + bump,
-            redemption,
-            frequency,
-            basis,
-        )
-        if isinstance(up, ErrorValue):
-            return up
-        derivative = (up - estimated) / bump
-        if derivative == 0.0 or not math.isfinite(derivative):
-            return ErrorValue("#NUM!", "ODDFYIELD search derivative is zero")
-        yld -= residual / derivative
-        if not math.isfinite(yld):
-            return ErrorValue("#NUM!", "ODDFYIELD search left the finite range")
-        if yld < -0.99:
-            yld = -0.99
-    return ErrorValue("#NUM!", "ODDFYIELD search did not converge")
+        ),
+        price,
+        redemption,
+        label="ODDFYIELD",
+    )
 
 
 def _odd_coupon_call(
@@ -3062,17 +3016,39 @@ def _finish_subtotal_stat(core: int, numbers: list[float]) -> object:
         return _finite_number(product)
     if core == 9:  # SUM
         return _finite_number(sum(numbers))
-    sample = core in (7, 10)
+    return _variance_or_stdev(
+        numbers,
+        sample=core in (7, 10),
+        as_stdev=core in (7, 8),
+        empty_error=ErrorValue("#DIV/0!", "SUBTOTAL variance needs more numbers"),
+    )
+
+
+def _variance_or_stdev(
+    numbers: list[float],
+    *,
+    sample: bool,
+    as_stdev: bool,
+    empty_error: ErrorValue,
+) -> object:
+    """Sample/population variance or stdev; shared by SUBTOTAL/aggregates/database.
+
+    Use ``delta * delta`` (not ``** 2``): extreme float powers raise
+    ``OverflowError`` → ``#VALUE!`` in ``evaluate_result``, while multiply
+    overflows to infinity → ``#NUM!`` (Rust and the former STDEV/VAR path).
+    """
     count = len(numbers)
     if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", "SUBTOTAL variance needs more numbers")
+        return empty_error
     mean = sum(numbers) / count
-    squares = sum((number - mean) ** 2 for number in numbers)
-    denom = (count - 1) if sample else count
-    variance = squares / denom
-    if core in (7, 8):
-        return _finite_number(math.sqrt(variance))
-    return _finite_number(variance)
+    squares = 0.0
+    for number in numbers:
+        delta = number - mean
+        squares += delta * delta
+    variance = squares / (count - 1 if sample else count)
+    if not math.isfinite(variance):
+        return ErrorValue("#NUM!", "result is outside the supported numeric range")
+    return _finite_number(math.sqrt(variance) if as_stdev else variance)
 
 
 def _subtotal_call(
@@ -4052,41 +4028,26 @@ def _complex_call(
         return _complex_out(math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag), suffix)
     if name == "IMCOSH":
         return _complex_out(math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag), suffix)
-    if name == "IMTAN":
+    if name in {"IMTAN", "IMCOT", "IMSEC", "IMCSC"}:
         sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
         cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(sin_r, sin_i, cos_r, cos_i)
+        if name == "IMTAN":
+            divided = _complex_div(sin_r, sin_i, cos_r, cos_i)
+        elif name == "IMCOT":
+            divided = _complex_div(cos_r, cos_i, sin_r, sin_i)
+        elif name == "IMSEC":
+            divided = _complex_div(1.0, 0.0, cos_r, cos_i)
+        else:
+            divided = _complex_div(1.0, 0.0, sin_r, sin_i)
         if isinstance(divided, ErrorValue):
             return divided
         return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCOT":
-        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
-        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(cos_r, cos_i, sin_r, sin_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMSEC":
-        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(1.0, 0.0, cos_r, cos_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCSC":
-        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
-        divided = _complex_div(1.0, 0.0, sin_r, sin_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMSECH":
-        cosh_r, cosh_i = math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag)
-        divided = _complex_div(1.0, 0.0, cosh_r, cosh_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCSCH":
-        sinh_r, sinh_i = math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag)
-        divided = _complex_div(1.0, 0.0, sinh_r, sinh_i)
+    if name in {"IMSECH", "IMCSCH"}:
+        if name == "IMSECH":
+            den_r, den_i = math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag)
+        else:
+            den_r, den_i = math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag)
+        divided = _complex_div(1.0, 0.0, den_r, den_i)
         if isinstance(divided, ErrorValue):
             return divided
         return _complex_out(divided[0], divided[1], suffix)
@@ -4515,23 +4476,12 @@ def _aggregate_call(
             - 3.0 * (count - 1) ** 2 / ((count - 2) * (count - 3))
         )
         return _finite_number(kurtosis)
-    sample = name in {"STDEV.S", "VAR.S", "STDEV", "VAR"}
-    count = len(numbers)
-    if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-    total = 0.0
-    for number in numbers:
-        total += number
-    mean = total / count
-    squares = 0.0
-    for number in numbers:
-        deviation = number - mean
-        squares += deviation * deviation
-    variance = squares / (count - 1 if sample else count)
-    if not math.isfinite(variance):
-        return ErrorValue("#NUM!", "result is outside the supported numeric range")
-    stdev_name = name.startswith("STDEV")
-    return _finite_number(math.sqrt(variance) if stdev_name else variance)
+    return _variance_or_stdev(
+        numbers,
+        sample=name in {"STDEV.S", "VAR.S", "STDEV", "VAR"},
+        as_stdev=name.startswith("STDEV"),
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs more numbers"),
+    )
 
 
 def _order_statistic_call(
@@ -4702,18 +4652,12 @@ def _a_aggregate_call(
         if not numbers:
             return 0.0
         return _finite_number(max(numbers) if name == "MAXA" else min(numbers))
-    sample = name in {"STDEVA", "VARA"}
-    count = len(numbers)
-    if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-    mean = sum(numbers) / count
-    squares = sum((number - mean) ** 2 for number in numbers)
-    variance = squares / (count - 1 if sample else count)
-    if not math.isfinite(variance):
-        return ErrorValue("#NUM!", "result is outside the supported numeric range")
-    if name.startswith("STDEV"):
-        return _finite_number(math.sqrt(variance))
-    return _finite_number(variance)
+    return _variance_or_stdev(
+        numbers,
+        sample=name in {"STDEVA", "VARA"},
+        as_stdev=name.startswith("STDEV"),
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs more numbers"),
+    )
 
 
 def _prob_call(
@@ -6142,6 +6086,21 @@ def _log_gamma(x: float) -> float:
     return math.lgamma(x)
 
 
+def _binom_pmf(k: int, n: int, p: float) -> float:
+    """Binomial PMF via log-gamma; handles the p∈{0,1} edge cases."""
+    if p == 0.0:
+        return 1.0 if k == 0 else 0.0
+    if p == 1.0:
+        return 1.0 if k == n else 0.0
+    return math.exp(
+        _log_gamma(n + 1)
+        - _log_gamma(k + 1)
+        - _log_gamma(n - k + 1)
+        + k * math.log(p)
+        + (n - k) * math.log(1.0 - p)
+    )
+
+
 def _gamma_value(x: float) -> float:
     return math.gamma(x)
 
@@ -6642,19 +6601,7 @@ def _stat_dist_call(
             if ks >= trials:
                 return _finite_number(1.0)
             return _finite_number(_betai(trials - ks, ks + 1, 1.0 - prob))
-        # PMF via log space
-        if prob == 0.0:
-            return _finite_number(1.0 if ks == 0 else 0.0)
-        if prob == 1.0:
-            return _finite_number(1.0 if ks == trials else 0.0)
-        log_pmf = (
-            _log_gamma(trials + 1)
-            - _log_gamma(ks + 1)
-            - _log_gamma(trials - ks + 1)
-            + ks * math.log(prob)
-            + (trials - ks) * math.log(1.0 - prob)
-        )
-        return _finite_number(math.exp(log_pmf))
+        return _finite_number(_binom_pmf(ks, trials, prob))
 
     if name in {"BINOM.INV", "CRITBINOM"}:
         numbers = _number_arguments(children, cells, sheet_name, budget)
@@ -6669,19 +6616,7 @@ def _stat_dist_call(
         # Smallest k such that CDF(k) >= alpha
         cumulative = 0.0
         for k in range(trials + 1):
-            if prob == 0.0:
-                pmf = 1.0 if k == 0 else 0.0
-            elif prob == 1.0:
-                pmf = 1.0 if k == trials else 0.0
-            else:
-                pmf = math.exp(
-                    _log_gamma(trials + 1)
-                    - _log_gamma(k + 1)
-                    - _log_gamma(trials - k + 1)
-                    + k * math.log(prob)
-                    + (trials - k) * math.log(1.0 - prob)
-                )
-            cumulative += pmf
+            cumulative += _binom_pmf(k, trials, prob)
             if cumulative >= alpha:
                 return _finite_number(float(k))
         return _finite_number(float(trials))
@@ -7771,16 +7706,18 @@ def _database_call(
     if name == "DMIN":
         return _finite_number(min(numbers)) if numbers else 0.0
     if name in {"DSTDEV", "DVAR"}:
-        if len(numbers) < 2:
-            return ErrorValue("#DIV/0!", f"{name} needs at least two numbers")
-        mean = sum(numbers) / len(numbers)
-        variance = sum((number - mean) ** 2 for number in numbers) / (len(numbers) - 1)
-        return _finite_number(math.sqrt(variance) if name == "DSTDEV" else variance)
-    if len(numbers) < 1:
-        return ErrorValue("#DIV/0!", f"{name} needs at least one number")
-    mean = sum(numbers) / len(numbers)
-    variance = sum((number - mean) ** 2 for number in numbers) / len(numbers)
-    return _finite_number(math.sqrt(variance) if name == "DSTDEVP" else variance)
+        return _variance_or_stdev(
+            numbers,
+            sample=True,
+            as_stdev=name == "DSTDEV",
+            empty_error=ErrorValue("#DIV/0!", f"{name} needs at least two numbers"),
+        )
+    return _variance_or_stdev(
+        numbers,
+        sample=False,
+        as_stdev=name == "DSTDEVP",
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs at least one number"),
+    )
 
 
 def _optional_logical_argument(
