@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 415 implemented / 106 catalog-only of
-521 inventory functions; 3,725 shared fixture cases; 415 semantic specs; every
+**Scope snapshot (from the appendix).** 429 implemented / 92 catalog-only of
+521 inventory functions; 3,771 shared fixture cases; 429 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,7 +124,7 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-106 catalog-only names. **Skipped families** from the appendix: BESSEL*,
+92 catalog-only names. **Skipped families** from the appendix: BESSEL*,
 ARRAYTOTEXT, ODDF*/ODDL*. Rank 6 reciprocal trigonometry and rank 7 simple
 financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/
 `DOLLARDE`/`DOLLARFR`/`ISPMT`) shipped 2026-12-13 / 2026-12-14. Rank 3 ledger
@@ -139,7 +139,9 @@ engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
 `SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
 and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
 Hypothesis tests, `BINOM.DIST.RANGE`, regression/correlation/covariance,
-percentiles/ranks, and descriptive aggregates shipped 2026-12-15.
+percentiles/ranks, and descriptive aggregates shipped 2026-12-15. `KURT`,
+`PROB`, `FREQUENCY`, hypergeometric/negative binomial, `*A` aggregates, and
+`LOGINV` shipped 2026-12-15 (batch eleven).
 
 Catalog-only by category: see the regenerated appendix
 (`docs/insights-audit.generated.md`); Statistical shrank again after the

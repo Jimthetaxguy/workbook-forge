@@ -3076,6 +3076,12 @@ def _eval(
             )
         if name == "AVERAGEA":
             return _averagea_call(node.children, cells, sheet_name, budget)
+        if name in _A_AGGREGATE_FUNCTIONS:
+            return _a_aggregate_call(name, node.children, cells, sheet_name, budget)
+        if name == "PROB":
+            return _prob_call(node.children, cells, sheet_name, budget)
+        if name == "FREQUENCY":
+            return _frequency_call(node.children, cells, sheet_name, budget)
         if name == "SUMPRODUCT":
             return _sumproduct_call(node.children, cells, sheet_name, budget)
         if name in _TEXT_FUNCTION_ARITY:
@@ -5089,6 +5095,7 @@ def _number_argument(
 # (see worksheet_functions.py).
 from .worksheet_functions import (  # noqa: E402
     _AGGREGATE_FUNCTIONS,
+    _A_AGGREGATE_FUNCTIONS,
     _ARRAY_SHAPING_NAMES,
     _BASE_CONVERSION_ARITY,
     _COMPLEX_ARITY,
@@ -5105,6 +5112,7 @@ from .worksheet_functions import (  # noqa: E402
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
     _address_call,
+    _a_aggregate_call,
     _aggregate_call,
     _aggregate_excel_call,
     _areas_call,
@@ -5114,8 +5122,10 @@ from .worksheet_functions import (  # noqa: E402
     _complex_call,
     _convert_call,
     _fisher_trimmean_mode_mult_call,
+    _frequency_call,
     _hypothesis_call,
     _percentile_call,
+    _prob_call,
     _regression_call,
     _stat_dist_call,
     _cash_flow_call,

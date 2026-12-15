@@ -1472,8 +1472,8 @@
       "name": "FREQUENCY",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FTEST": {
       "name": "FTEST",
@@ -1654,15 +1654,15 @@
       "name": "HYPGEOM.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HYPGEOMDIST": {
       "name": "HYPGEOMDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "IF": {
       "name": "IF",
@@ -2053,8 +2053,8 @@
       "name": "KURT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LAMBDA": {
       "name": "LAMBDA",
@@ -2151,8 +2151,8 @@
       "name": "LOGINV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOGNORM.DIST": {
       "name": "LOGNORM.DIST",
@@ -2221,8 +2221,8 @@
       "name": "MAXA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MAXIFS": {
       "name": "MAXIFS",
@@ -2277,8 +2277,8 @@
       "name": "MINA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MINIFS": {
       "name": "MINIFS",
@@ -2389,15 +2389,15 @@
       "name": "NEGBINOM.DIST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NEGBINOMDIST": {
       "name": "NEGBINOMDIST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "NETWORKDAYS": {
       "name": "NETWORKDAYS",
@@ -2746,8 +2746,8 @@
       "name": "PROB",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PRODUCT": {
       "name": "PRODUCT",
@@ -3180,8 +3180,8 @@
       "name": "STDEVA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STDEVP": {
       "name": "STDEVP",
@@ -3194,8 +3194,8 @@
       "name": "STDEVPA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STEYX": {
       "name": "STEYX",
@@ -3607,8 +3607,8 @@
       "name": "VARA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VARP": {
       "name": "VARP",
@@ -3621,8 +3621,8 @@
       "name": "VARPA",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VDB": {
       "name": "VDB",
