@@ -4794,3 +4794,926 @@ def _array_shaping_call(
         return _trimrange_array(matrix, trim_rows, trim_cols)
 
     return ErrorValue("#NAME?", f"unsupported array shaping function {name}")
+
+# ---------------------------------------------------------------------------
+# Statistical distributions + engineering ERF family.
+# Twin of ``distribution_call`` / special helpers in rust/src/worksheet_functions.rs.
+# Shared kernels: erf/erfc, normal CDF/INV (Acklam), Lanczos-free lgamma via
+# math.lgamma, regularized incomplete gamma/beta. Expected fixture values come
+# from Microsoft pages or independent arithmetic, never from either engine.
+# ---------------------------------------------------------------------------
+
+_SQRT2 = math.sqrt(2.0)
+_SQRT2PI = math.sqrt(2.0 * math.pi)
+_TWOPI = 2.0 * math.pi
+
+_STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
+    # Engineering error function
+    "ERF": (1, 2),
+    "ERF.PRECISE": (1, 1),
+    "ERFC": (1, 1),
+    "ERFC.PRECISE": (1, 1),
+    # Normal
+    "NORM.DIST": (4, 4),
+    "NORMDIST": (4, 4),
+    "NORM.INV": (3, 3),
+    "NORMINV": (3, 3),
+    "NORM.S.DIST": (2, 2),
+    "NORMSDIST": (1, 1),
+    "NORM.S.INV": (1, 1),
+    "NORMSINV": (1, 1),
+    "GAUSS": (1, 1),
+    "PHI": (1, 1),
+    "STANDARDIZE": (3, 3),
+    # Lognormal / exponential / Weibull
+    "LOGNORM.DIST": (4, 4),
+    "LOGNORMDIST": (3, 3),
+    "LOGNORM.INV": (3, 3),
+    "EXPON.DIST": (3, 3),
+    "EXPONDIST": (3, 3),
+    "WEIBULL.DIST": (4, 4),
+    "WEIBULL": (4, 4),
+    # Gamma
+    "GAMMA": (1, 1),
+    "GAMMALN": (1, 1),
+    "GAMMALN.PRECISE": (1, 1),
+    "GAMMA.DIST": (4, 4),
+    "GAMMADIST": (4, 4),
+    "GAMMA.INV": (3, 3),
+    "GAMMAINV": (3, 3),
+    # Beta
+    "BETA.DIST": (4, 6),
+    "BETADIST": (3, 5),
+    "BETAINV": (3, 5),
+    # Binomial / Poisson
+    "BINOM.DIST": (4, 4),
+    "BINOMDIST": (4, 4),
+    "BINOM.INV": (3, 3),
+    "CRITBINOM": (3, 3),
+    "POISSON.DIST": (3, 3),
+    "POISSON": (3, 3),
+    # Chi-square
+    "CHISQ.DIST": (3, 3),
+    "CHISQ.DIST.RT": (2, 2),
+    "CHIDIST": (2, 2),
+    "CHISQ.INV": (2, 2),
+    "CHISQ.INV.RT": (2, 2),
+    "CHIINV": (2, 2),
+    # Student t
+    "T.DIST": (3, 3),
+    "T.DIST.2T": (2, 2),
+    "T.DIST.RT": (2, 2),
+    "TDIST": (3, 3),
+    "T.INV": (2, 2),
+    "T.INV.2T": (2, 2),
+    "TINV": (2, 2),
+    # F
+    "F.DIST": (4, 4),
+    "F.DIST.RT": (3, 3),
+    "FDIST": (3, 3),
+    "F.INV": (3, 3),
+    "F.INV.RT": (3, 3),
+    "FINV": (3, 3),
+    # Confidence
+    "CONFIDENCE.NORM": (3, 3),
+    "CONFIDENCE": (3, 3),
+    "CONFIDENCE.T": (3, 3),
+}
+
+
+def _special_erf(x: float) -> float:
+    return math.erf(x)
+
+
+def _special_erfc(x: float) -> float:
+    return math.erfc(x)
+
+
+def _normal_pdf(z: float) -> float:
+    return math.exp(-0.5 * z * z) / _SQRT2PI
+
+
+def _normal_cdf(z: float) -> float:
+    return 0.5 * (1.0 + _special_erf(z / _SQRT2))
+
+
+def _normal_inv(p: float) -> float:
+    """Acklam's rational approximation for the standard normal quantile."""
+    a = (
+        -3.969683028665376e01,
+        2.209460984245205e02,
+        -2.759285104469687e02,
+        1.383577518672690e02,
+        -3.066479806614716e01,
+        2.506628277459239e00,
+    )
+    b = (
+        -5.447609879822406e01,
+        1.615858368580409e02,
+        -1.556989798598866e02,
+        6.680131188771972e01,
+        -1.328068155288572e01,
+    )
+    c = (
+        -7.784894002430293e-03,
+        -3.223964580411365e-01,
+        -2.400758277161838e00,
+        -2.549732539343734e00,
+        4.374664141464968e00,
+        2.938163982698783e00,
+    )
+    d = (
+        7.784695709041462e-03,
+        3.224671290700398e-01,
+        2.445134137142996e00,
+        3.754408661907416e00,
+    )
+    plow = 0.02425
+    phigh = 1.0 - plow
+    if p < plow:
+        q = math.sqrt(-2.0 * math.log(p))
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / (
+            (((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0
+        )
+    if p > phigh:
+        q = math.sqrt(-2.0 * math.log(1.0 - p))
+        return -(
+            ((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]
+        ) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
+    q = p - 0.5
+    r = q * q
+    return (
+        ((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]
+    ) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0)
+
+
+def _log_gamma(x: float) -> float:
+    return math.lgamma(x)
+
+
+def _gamma_value(x: float) -> float:
+    return math.gamma(x)
+
+
+def _gamma_p(s: float, x: float) -> float:
+    """Regularized lower incomplete gamma P(s, x) = γ(s,x)/Γ(s)."""
+    if x == 0.0:
+        return 0.0
+    if x < s + 1.0:
+        term = 1.0 / s
+        total = term
+        for n in range(1, 400):
+            term *= x / (s + n)
+            total += term
+            if abs(term) <= abs(total) * 1e-16:
+                break
+        return math.exp(-x + s * math.log(x) - _log_gamma(s)) * total
+    # Upper continued fraction for Q, then 1-Q.
+    b0 = x + 1.0 - s
+    c = 1.0e300
+    d = 1.0 / b0
+    h = d
+    for i in range(1, 400):
+        an = -i * (i - s)
+        b = b0 + 2.0 * i
+        d = an * d + b
+        if abs(d) < 1.0e-300:
+            d = 1.0e-300
+        d = 1.0 / d
+        c = b + an / c
+        if abs(c) < 1.0e-300:
+            c = 1.0e-300
+        delta = c * d
+        h *= delta
+        if abs(delta - 1.0) < 1.0e-16:
+            break
+    q = math.exp(-x + s * math.log(x) - _log_gamma(s)) * h
+    return 1.0 - q
+
+
+def _gamma_q(s: float, x: float) -> float:
+    return 1.0 - _gamma_p(s, x)
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < 1.0e-300:
+        d = 1.0e-300
+    d = 1.0 / d
+    h = d
+    for m in range(1, 400):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1.0e-300:
+            d = 1.0e-300
+        c = 1.0 + aa / c
+        if abs(c) < 1.0e-300:
+            c = 1.0e-300
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1.0e-300:
+            d = 1.0e-300
+        c = 1.0 + aa / c
+        if abs(c) < 1.0e-300:
+            c = 1.0e-300
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 1.0e-15:
+            break
+    return h
+
+
+def _betai(a: float, b: float, x: float) -> float:
+    """Regularized incomplete beta I_x(a, b)."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    bt = math.exp(
+        _log_gamma(a + b)
+        - _log_gamma(a)
+        - _log_gamma(b)
+        + a * math.log(x)
+        + b * math.log(1.0 - x)
+    )
+    if x < (a + 1.0) / (a + b + 2.0):
+        return bt * _betacf(a, b, x) / a
+    return 1.0 - bt * _betacf(b, a, 1.0 - x) / b
+
+
+def _truncate_nonneg_int(value: float, name: str) -> int | ErrorValue:
+    if not math.isfinite(value) or value < 0:
+        return ErrorValue("#NUM!", f"{name} requires a non-negative number")
+    return int(math.floor(value))
+
+
+def _inv_monotone(
+    cdf,
+    target: float,
+    low: float,
+    high: float,
+    *,
+    expand: bool = True,
+) -> float:
+    """Bisection inverse for an increasing CDF on (low, high)."""
+    lo, hi = low, high
+    if expand:
+        for _ in range(60):
+            if cdf(hi) >= target:
+                break
+            hi = hi * 2.0 if hi > 0 else 1.0
+            if not math.isfinite(hi):
+                break
+        for _ in range(60):
+            if cdf(lo) <= target:
+                break
+            lo = lo * 0.5 if lo > 0 else -1.0
+            if not math.isfinite(lo):
+                break
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if cdf(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def _stat_dist_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ERF family and statistical distribution functions."""
+    low, high = _STAT_DIST_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    # ---- ERF family ----
+    if name in {"ERF", "ERF.PRECISE", "ERFC", "ERFC.PRECISE"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        if name == "ERF":
+            lower = numbers[0]
+            if len(numbers) == 1:
+                return _finite_number(_special_erf(lower))
+            return _finite_number(_special_erf(numbers[1]) - _special_erf(lower))
+        if name == "ERF.PRECISE":
+            return _finite_number(_special_erf(numbers[0]))
+        return _finite_number(_special_erfc(numbers[0]))
+
+    # ---- helpers for cumulative bool ----
+    def cumulative_at(index: int) -> bool | ErrorValue:
+        value = _eval_value(children[index], cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", f"{name} cumulative must be scalar")
+        return _truth(value)
+
+    # ---- Normal / standardize / gauss / phi ----
+    if name == "NORM.S.DIST":
+        numbers = _number_arguments(children[:1], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        cum = cumulative_at(1)
+        if isinstance(cum, ErrorValue):
+            return cum
+        z = numbers[0]
+        return _finite_number(_normal_cdf(z) if cum else _normal_pdf(z))
+    if name == "NORMSDIST":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        return _finite_number(_normal_cdf(numbers[0]))
+    if name in {"NORM.S.INV", "NORMSINV"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p = numbers[0]
+        if not (0.0 < p < 1.0):
+            return ErrorValue("#NUM!", f"{name} probability must be between 0 and 1")
+        return _finite_number(_normal_inv(p))
+    if name == "GAUSS":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        return _finite_number(_normal_cdf(numbers[0]) - 0.5)
+    if name == "PHI":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        return _finite_number(_normal_pdf(numbers[0]))
+
+    if name in {"NORM.DIST", "NORMDIST"}:
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x, mean, sd = numbers
+        if sd <= 0:
+            return ErrorValue("#NUM!", f"{name} standard_dev must be positive")
+        cum = cumulative_at(3)
+        if isinstance(cum, ErrorValue):
+            return cum
+        z = (x - mean) / sd
+        if cum:
+            return _finite_number(_normal_cdf(z))
+        return _finite_number(_normal_pdf(z) / sd)
+
+    if name in {"NORM.INV", "NORMINV"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p, mean, sd = numbers
+        if not (0.0 < p < 1.0) or sd <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        return _finite_number(mean + sd * _normal_inv(p))
+
+    if name == "STANDARDIZE":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x, mean, sd = numbers
+        if sd <= 0:
+            return ErrorValue("#NUM!", "STANDARDIZE standard_dev must be positive")
+        return _finite_number((x - mean) / sd)
+
+    # ---- Lognormal ----
+    if name in {"LOGNORM.DIST", "LOGNORMDIST"}:
+        if name == "LOGNORMDIST":
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, mean, sd = numbers
+            cum = True
+        else:
+            numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, mean, sd = numbers
+            cum = cumulative_at(3)
+            if isinstance(cum, ErrorValue):
+                return cum
+        if x <= 0 or sd <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        z = (math.log(x) - mean) / sd
+        if cum:
+            return _finite_number(_normal_cdf(z))
+        return _finite_number(_normal_pdf(z) / (x * sd))
+
+    if name == "LOGNORM.INV":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p, mean, sd = numbers
+        if not (0.0 < p < 1.0) or sd <= 0:
+            return ErrorValue("#NUM!", "LOGNORM.INV arguments are out of domain")
+        return _finite_number(math.exp(mean + sd * _normal_inv(p)))
+
+    # ---- Exponential ----
+    if name in {"EXPON.DIST", "EXPONDIST"}:
+        numbers = _number_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x, lam = numbers
+        if x < 0 or lam <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        cum = cumulative_at(2)
+        if isinstance(cum, ErrorValue):
+            return cum
+        if cum:
+            return _finite_number(1.0 - math.exp(-lam * x))
+        return _finite_number(lam * math.exp(-lam * x))
+
+    # ---- Weibull ----
+    if name in {"WEIBULL.DIST", "WEIBULL"}:
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x, alpha, beta = numbers
+        if x < 0 or alpha <= 0 or beta <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        cum = cumulative_at(3)
+        if isinstance(cum, ErrorValue):
+            return cum
+        xb = (x / beta) ** alpha
+        if cum:
+            return _finite_number(1.0 - math.exp(-xb))
+        if x == 0 and alpha < 1:
+            return ErrorValue("#NUM!", f"{name} density is undefined at zero for alpha < 1")
+        pdf = (alpha / (beta**alpha)) * (x ** (alpha - 1.0)) * math.exp(-xb)
+        return _finite_number(pdf)
+
+    # ---- Gamma / gammaln ----
+    if name in {"GAMMALN", "GAMMALN.PRECISE"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x = numbers[0]
+        if x <= 0:
+            return ErrorValue("#NUM!", f"{name} requires a positive argument")
+        return _finite_number(_log_gamma(x))
+
+    if name == "GAMMA":
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x = numbers[0]
+        if x <= 0 and x == math.floor(x):
+            return ErrorValue("#NUM!", "GAMMA is undefined at non-positive integers")
+        try:
+            return _finite_number(_gamma_value(x))
+        except ValueError:
+            return ErrorValue("#NUM!", "GAMMA argument is out of domain")
+
+    if name in {"GAMMA.DIST", "GAMMADIST"}:
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        x, alpha, beta = numbers
+        if x < 0 or alpha <= 0 or beta <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        cum = cumulative_at(3)
+        if isinstance(cum, ErrorValue):
+            return cum
+        y = x / beta
+        if cum:
+            return _finite_number(_gamma_p(alpha, y))
+        if x == 0 and alpha < 1:
+            return ErrorValue("#NUM!", f"{name} density is undefined at zero for alpha < 1")
+        pdf = math.exp(-y + (alpha - 1.0) * math.log(y) - _log_gamma(alpha)) / beta if y > 0 else (
+            1.0 / (beta * _gamma_value(alpha)) if alpha == 1 else 0.0
+        )
+        return _finite_number(pdf)
+
+    if name in {"GAMMA.INV", "GAMMAINV"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p, alpha, beta = numbers
+        if not (0.0 < p < 1.0) or alpha <= 0 or beta <= 0:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        y = _inv_monotone(lambda t: _gamma_p(alpha, t), p, 0.0, max(1.0, alpha))
+        return _finite_number(y * beta)
+
+    # ---- Beta ----
+    if name in {"BETA.DIST", "BETADIST"}:
+        # BETA.DIST(x,alpha,beta,cumulative,[A],[B]); BETADIST(x,alpha,beta,[A],[B]) cumulative always.
+        nums = []
+        for child in children[:3]:
+            n = _number_argument(child, cells, sheet_name, budget)
+            if isinstance(n, ErrorValue):
+                return n
+            nums.append(n)
+        x, alpha, beta = nums
+        if alpha <= 0 or beta <= 0:
+            return ErrorValue("#NUM!", f"{name} alpha and beta must be positive")
+        if name == "BETA.DIST":
+            cum = cumulative_at(3)
+            if isinstance(cum, ErrorValue):
+                return cum
+            a = 0.0
+            b = 1.0
+            if len(children) >= 5:
+                a_val = _number_argument(children[4], cells, sheet_name, budget)
+                if isinstance(a_val, ErrorValue):
+                    return a_val
+                a = a_val
+            if len(children) >= 6:
+                b_val = _number_argument(children[5], cells, sheet_name, budget)
+                if isinstance(b_val, ErrorValue):
+                    return b_val
+                b = b_val
+        else:
+            cum = True
+            a = 0.0
+            b = 1.0
+            if len(children) >= 4:
+                a_val = _number_argument(children[3], cells, sheet_name, budget)
+                if isinstance(a_val, ErrorValue):
+                    return a_val
+                a = a_val
+            if len(children) >= 5:
+                b_val = _number_argument(children[4], cells, sheet_name, budget)
+                if isinstance(b_val, ErrorValue):
+                    return b_val
+                b = b_val
+        if b <= a:
+            return ErrorValue("#NUM!", f"{name} requires B > A")
+        if x < a or x > b:
+            return ErrorValue("#NUM!", f"{name} x must be between A and B")
+        z = (x - a) / (b - a)
+        if cum:
+            return _finite_number(_betai(alpha, beta, z))
+        if z <= 0.0 or z >= 1.0:
+            # Density at endpoints: 0 when parameters > 1.
+            return _finite_number(0.0)
+        density = math.exp(
+            _log_gamma(alpha + beta)
+            - _log_gamma(alpha)
+            - _log_gamma(beta)
+            + (alpha - 1.0) * math.log(z)
+            + (beta - 1.0) * math.log(1.0 - z)
+        ) / (b - a)
+        return _finite_number(density)
+
+    if name == "BETAINV":
+        numbers = []
+        for child in children[:3]:
+            n = _number_argument(child, cells, sheet_name, budget)
+            if isinstance(n, ErrorValue):
+                return n
+            numbers.append(n)
+        p, alpha, beta = numbers
+        if not (0.0 < p < 1.0) or alpha <= 0 or beta <= 0:
+            return ErrorValue("#NUM!", "BETAINV arguments are out of domain")
+        a = 0.0
+        b = 1.0
+        if len(children) >= 4:
+            a_val = _number_argument(children[3], cells, sheet_name, budget)
+            if isinstance(a_val, ErrorValue):
+                return a_val
+            a = a_val
+        if len(children) >= 5:
+            b_val = _number_argument(children[4], cells, sheet_name, budget)
+            if isinstance(b_val, ErrorValue):
+                return b_val
+            b = b_val
+        if b <= a:
+            return ErrorValue("#NUM!", "BETAINV requires B > A")
+        z = _inv_monotone(lambda t: _betai(alpha, beta, t), p, 0.0, 1.0, expand=False)
+        return _finite_number(a + (b - a) * z)
+
+    # ---- Binomial ----
+    if name in {"BINOM.DIST", "BINOMDIST"}:
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        ks = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(ks, ErrorValue):
+            return ks
+        trials = _truncate_nonneg_int(numbers[1], name)
+        if isinstance(trials, ErrorValue):
+            return trials
+        prob = numbers[2]
+        if ks > trials or not (0.0 <= prob <= 1.0):
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        cum = cumulative_at(3)
+        if isinstance(cum, ErrorValue):
+            return cum
+        if cum:
+            # Relation: CDF = 1 - I_p(k+1, n-k) = I_{1-p}(n-k, k+1) wait:
+            # Regularized: F(k;n,p) = I_{1-p}(n-k, k+1) ? Standard:
+            # P(X <= k) = (n-k) * C(n,k) * integral... = I_{1-p}(n-k, k+1)
+            # Actually: P(X <= k) = I_{1-p}(n-k, k+1) is wrong for k=n.
+            # Correct: P(X <= k) = 1 - I_p(k+1, n-k) = I_{1-p}(n-k, k+1) when k < n
+            # For k == n: 1.0
+            if ks >= trials:
+                return _finite_number(1.0)
+            return _finite_number(_betai(trials - ks, ks + 1, 1.0 - prob))
+        # PMF via log space
+        if prob == 0.0:
+            return _finite_number(1.0 if ks == 0 else 0.0)
+        if prob == 1.0:
+            return _finite_number(1.0 if ks == trials else 0.0)
+        log_pmf = (
+            _log_gamma(trials + 1)
+            - _log_gamma(ks + 1)
+            - _log_gamma(trials - ks + 1)
+            + ks * math.log(prob)
+            + (trials - ks) * math.log(1.0 - prob)
+        )
+        return _finite_number(math.exp(log_pmf))
+
+    if name in {"BINOM.INV", "CRITBINOM"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        trials = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(trials, ErrorValue):
+            return trials
+        prob, alpha = numbers[1], numbers[2]
+        if not (0.0 <= prob <= 1.0) or not (0.0 < alpha < 1.0):
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        # Smallest k such that CDF(k) >= alpha
+        cumulative = 0.0
+        for k in range(trials + 1):
+            if prob == 0.0:
+                pmf = 1.0 if k == 0 else 0.0
+            elif prob == 1.0:
+                pmf = 1.0 if k == trials else 0.0
+            else:
+                pmf = math.exp(
+                    _log_gamma(trials + 1)
+                    - _log_gamma(k + 1)
+                    - _log_gamma(trials - k + 1)
+                    + k * math.log(prob)
+                    + (trials - k) * math.log(1.0 - prob)
+                )
+            cumulative += pmf
+            if cumulative >= alpha:
+                return _finite_number(float(k))
+        return _finite_number(float(trials))
+
+    # ---- Poisson ----
+    if name in {"POISSON.DIST", "POISSON"}:
+        numbers = _number_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        k = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(k, ErrorValue):
+            return k
+        lam = numbers[1]
+        if lam < 0:
+            return ErrorValue("#NUM!", f"{name} mean must be non-negative")
+        cum = cumulative_at(2)
+        if isinstance(cum, ErrorValue):
+            return cum
+        if cum:
+            # CDF = Q(k+1, lam) = 1 - P(k+1, lam)  (upper incomplete)
+            return _finite_number(_gamma_q(k + 1.0, lam))
+        if lam == 0.0:
+            return _finite_number(1.0 if k == 0 else 0.0)
+        return _finite_number(math.exp(-lam + k * math.log(lam) - _log_gamma(k + 1)))
+
+    # ---- Chi-square ----
+    if name in {"CHISQ.DIST", "CHISQ.DIST.RT", "CHIDIST", "CHISQ.INV", "CHISQ.INV.RT", "CHIINV"}:
+        if name == "CHISQ.DIST":
+            numbers = _number_arguments(children[:2], cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df = numbers
+            if x < 0 or df < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            cum = cumulative_at(2)
+            if isinstance(cum, ErrorValue):
+                return cum
+            if cum:
+                return _finite_number(_gamma_p(df / 2.0, x / 2.0))
+            # density
+            return _finite_number(
+                math.exp(-x / 2.0 + (df / 2.0 - 1.0) * math.log(x) - (df / 2.0) * math.log(2.0) - _log_gamma(df / 2.0))
+                if x > 0
+                else (0.0 if df != 2 else 0.5)
+            )
+        if name in {"CHISQ.DIST.RT", "CHIDIST"}:
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df = numbers
+            if x < 0 or df < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            return _finite_number(_gamma_q(df / 2.0, x / 2.0))
+        if name == "CHISQ.INV":
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            p, df = numbers
+            if not (0.0 < p < 1.0) or df < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            y = _inv_monotone(lambda t: _gamma_p(df / 2.0, t / 2.0), p, 0.0, max(1.0, df))
+            return _finite_number(y)
+        # CHISQ.INV.RT / CHIINV: inverse of the right-tail probability.
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p, df = numbers
+        if not (0.0 < p < 1.0) or df < 1:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        y = _inv_monotone(lambda t: _gamma_p(df / 2.0, t / 2.0), 1.0 - p, 0.0, max(1.0, df))
+        return _finite_number(y)
+
+    # ---- Student t ----
+    if name in {"T.DIST", "T.DIST.2T", "T.DIST.RT", "TDIST", "T.INV", "T.INV.2T", "TINV"}:
+        if name == "T.DIST":
+            numbers = _number_arguments(children[:2], cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df = numbers
+            if df < 1:
+                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            cum = cumulative_at(2)
+            if isinstance(cum, ErrorValue):
+                return cum
+            # CDF via regularized beta
+            t2 = x * x
+            cdf_pos = 1.0 - 0.5 * _betai(df / 2.0, 0.5, df / (df + t2))
+            # For x>=0, F=cdf_pos; for x<0, F=1-cdf_pos(|x|)+pdf adjustment:
+            # Actually F(x) = 1/2 * I_{df/(df+x^2)}(df/2, 1/2) for the two-sided building block
+            # Standard: P(T <= x) = 1 - 0.5 * I_{df/(df+x^2)}(df/2, 1/2) when x >= 0
+            # and 0.5 * I_{df/(df+x^2)}(df/2, 1/2) when x < 0
+            ib = _betai(df / 2.0, 0.5, df / (df + t2))
+            cdf = 1.0 - 0.5 * ib if x >= 0 else 0.5 * ib
+            if cum:
+                return _finite_number(cdf)
+            # PDF
+            pdf = math.exp(
+                _log_gamma((df + 1.0) / 2.0)
+                - _log_gamma(df / 2.0)
+                - 0.5 * math.log(df * math.pi)
+                - ((df + 1.0) / 2.0) * math.log(1.0 + t2 / df)
+            )
+            return _finite_number(pdf)
+        if name in {"T.DIST.RT", "T.DIST.2T", "TDIST"}:
+            numbers = _number_arguments(children[:2], cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df = numbers
+            if df < 1:
+                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            if name == "TDIST":
+                # TDIST(x,df,tails) with tails 1 or 2; x is |x| documented
+                if len(children) != 3:
+                    return ErrorValue("#VALUE!", "TDIST requires 3 arguments")
+                tails_n = _number_argument(children[2], cells, sheet_name, budget)
+                if isinstance(tails_n, ErrorValue):
+                    return tails_n
+                tails = int(math.floor(tails_n))
+                if tails not in (1, 2) or x < 0:
+                    return ErrorValue("#NUM!", "TDIST tails must be 1 or 2 and x >= 0")
+                ib = _betai(df / 2.0, 0.5, df / (df + x * x))
+                one_tail = 0.5 * ib
+                return _finite_number(one_tail if tails == 1 else 2.0 * one_tail)
+            ib = _betai(df / 2.0, 0.5, df / (df + x * x))
+            one_tail = 0.5 * ib
+            if name == "T.DIST.RT":
+                # right-tail from x (signed): P(T > x)
+                cdf = 1.0 - 0.5 * ib if x >= 0 else 0.5 * ib
+                return _finite_number(1.0 - cdf)
+            # T.DIST.2T: two-tailed using |x|
+            return _finite_number(ib)  # 2 * (0.5 * I) = I
+        if name in {"T.INV", "T.INV.2T", "TINV"}:
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            p, df = numbers
+            if df < 1:
+                return ErrorValue("#NUM!", f"{name} deg_freedom must be >= 1")
+            if name == "T.INV":
+                if not (0.0 < p < 1.0):
+                    return ErrorValue("#NUM!", f"{name} probability out of domain")
+                # Inverse left-tailed
+                def cdf(t: float) -> float:
+                    ib = _betai(df / 2.0, 0.5, df / (df + t * t))
+                    return 1.0 - 0.5 * ib if t >= 0 else 0.5 * ib
+
+                return _finite_number(_inv_monotone(cdf, p, -1.0, 1.0))
+            # two-tailed: p is two-tail probability; return positive critical value
+            if not (0.0 < p < 1.0):
+                return ErrorValue("#NUM!", f"{name} probability out of domain")
+            # Find x>0 such that 2*P(T>x) = p => P(T>x)=p/2 => CDF = 1 - p/2
+            target = 1.0 - p / 2.0
+
+            def cdf_pos(t: float) -> float:
+                ib = _betai(df / 2.0, 0.5, df / (df + t * t))
+                return 1.0 - 0.5 * ib
+
+            return _finite_number(_inv_monotone(cdf_pos, target, 0.0, 1.0))
+
+    # ---- F ----
+    if name in {"F.DIST", "F.DIST.RT", "FDIST", "F.INV", "F.INV.RT", "FINV"}:
+        if name == "F.DIST":
+            numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df1, df2 = numbers
+            if x < 0 or df1 < 1 or df2 < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            cum = cumulative_at(3)
+            if isinstance(cum, ErrorValue):
+                return cum
+            # CDF = I_{df1*x/(df1*x+df2)}(df1/2, df2/2)
+            y = (df1 * x) / (df1 * x + df2) if x > 0 or df1 * x + df2 != 0 else 0.0
+            if cum:
+                return _finite_number(_betai(df1 / 2.0, df2 / 2.0, y))
+            if x == 0:
+                if df1 > 2:
+                    return _finite_number(0.0)
+                if df1 == 2:
+                    return _finite_number(1.0)
+                return ErrorValue("#NUM!", f"{name} density diverges at zero for df1 < 2")
+            # PDF
+            pdf = math.exp(
+                _log_gamma((df1 + df2) / 2.0)
+                - _log_gamma(df1 / 2.0)
+                - _log_gamma(df2 / 2.0)
+                + (df1 / 2.0) * math.log(df1 / df2)
+                + (df1 / 2.0 - 1.0) * math.log(x)
+                - ((df1 + df2) / 2.0) * math.log(1.0 + df1 * x / df2)
+            )
+            return _finite_number(pdf)
+        if name in {"F.DIST.RT", "FDIST"}:
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            x, df1, df2 = numbers
+            if x < 0 or df1 < 1 or df2 < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+            y = (df1 * x) / (df1 * x + df2)
+            return _finite_number(1.0 - _betai(df1 / 2.0, df2 / 2.0, y))
+        if name == "F.INV":
+            numbers = _number_arguments(children, cells, sheet_name, budget)
+            if isinstance(numbers, ErrorValue):
+                return numbers
+            p, df1, df2 = numbers
+            if not (0.0 < p < 1.0) or df1 < 1 or df2 < 1:
+                return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+
+            def cdf(t: float) -> float:
+                y = (df1 * t) / (df1 * t + df2)
+                return _betai(df1 / 2.0, df2 / 2.0, y)
+
+            return _finite_number(_inv_monotone(cdf, p, 0.0, 1.0))
+        # F.INV.RT / FINV
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        p, df1, df2 = numbers
+        if not (0.0 < p < 1.0) or df1 < 1 or df2 < 1:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+
+        def cdf(t: float) -> float:
+            y = (df1 * t) / (df1 * t + df2)
+            return _betai(df1 / 2.0, df2 / 2.0, y)
+
+        return _finite_number(_inv_monotone(cdf, 1.0 - p, 0.0, 1.0))
+
+    # ---- Confidence ----
+    if name in {"CONFIDENCE.NORM", "CONFIDENCE", "CONFIDENCE.T"}:
+        numbers = _number_arguments(children, cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        alpha, sigma, size = numbers
+        if not (0.0 < alpha < 1.0) or sigma <= 0 or size < 1:
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        n = math.floor(size)
+        if n < 1:
+            return ErrorValue("#NUM!", f"{name} size must be at least 1")
+        se = sigma / math.sqrt(n)
+        if name == "CONFIDENCE.T":
+            if n < 2:
+                return ErrorValue("#NUM!", "CONFIDENCE.T requires size >= 2")
+            df = n - 1.0
+            target = 1.0 - alpha / 2.0
+
+            def cdf_pos(t: float) -> float:
+                ib = _betai(df / 2.0, 0.5, df / (df + t * t))
+                return 1.0 - 0.5 * ib
+
+            crit = _inv_monotone(cdf_pos, target, 0.0, 1.0)
+            return _finite_number(crit * se)
+        return _finite_number(_normal_inv(1.0 - alpha / 2.0) * se)
+
+    return ErrorValue("#NAME?", f"unsupported statistical function {name}")

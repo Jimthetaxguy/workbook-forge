@@ -3966,6 +3966,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             return worksheet_functions::complex_call(name, args, env);
         }
         "CONVERT" => return worksheet_functions::convert_call(name, args, env),
+        _ if worksheet_functions::is_distribution_function(name) => {
+            return worksheet_functions::distribution_call(name, args, env);
+        }
         "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
         "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
         "HOUR" | "MINUTE" | "SECOND" | "TIME" => {

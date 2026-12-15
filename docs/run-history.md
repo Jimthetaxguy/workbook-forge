@@ -20,6 +20,26 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Statistical distributions + ERF catalog batch
+
+- **Change:** Dual-engine `ERF`/`ERF.PRECISE`/`ERFC`/`ERFC.PRECISE` plus the
+  statistical distribution family that shares erf / lgamma / incomplete
+  gamma-beta / Acklam normal-quantile kernels: `NORM.*`/`NORMDIST`/
+  `NORMSDIST`/`NORMSINV`/`NORMINV`, `GAUSS`/`PHI`/`STANDARDIZE`,
+  `LOGNORM.*`/`LOGNORMDIST`, `EXPON.DIST`/`EXPONDIST`, `WEIBULL.DIST`/
+  `WEIBULL`, `GAMMA`/`GAMMALN`/`GAMMALN.PRECISE`/`GAMMA.DIST`/`GAMMA.INV`
+  and aliases, `BETA.DIST`/`BETADIST`/`BETAINV`, `BINOM.DIST`/`BINOM.INV`/
+  `BINOMDIST`/`CRITBINOM`, `POISSON.DIST`/`POISSON`, `CHISQ.*`/`CHI*`,
+  `T.*`/`TDIST`/`TINV`, `F.*`/`FDIST`/`FINV`, `CONFIDENCE.*`/`CONFIDENCE`.
+  Coverage 310→370 implemented; catalog-only 211→151; fixtures 3574→3630;
+  sources 340→400; semantic specs 310→370.
+- **Deferred / skipped:** `BESSEL*`, `ARRAYTOTEXT`; `CHISQ.TEST`/`T.TEST`/
+  `F.TEST` (array hypothesis tests); `BINOM.DIST.RANGE`. Microsoft printed
+  inverse digits for `LOGNORM.INV` and `CHISQ.INV.RT` page examples were not
+  matched to fixture tolerance — independent CDF round-trips used instead.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only.
+
 ## 2026-12-14 — Engineering complex + CONVERT catalog batch
 
 - **Change:** Dual-engine `COMPLEX`, IM* family (`IMABS`, `IMAGINARY`,

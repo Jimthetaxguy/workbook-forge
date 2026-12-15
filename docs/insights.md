@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 310 implemented / 211 catalog-only of
-521 inventory functions; 3,574 shared fixture cases; 310 semantic specs; every
+**Scope snapshot (from the appendix).** 370 implemented / 151 catalog-only of
+521 inventory functions; 3,630 shared fixture cases; 370 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,8 +124,8 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-211 catalog-only names. **Skipped families** from the appendix: BESSEL*,
-ARRAYTOTEXT. Rank 6
+151 catalog-only names. **Skipped families** from the appendix: BESSEL*,
+ARRAYTOTEXT, CHISQ.TEST/T.TEST/F.TEST, BINOM.DIST.RANGE. Rank 6
 reciprocal trigonometry and rank 7 simple financial leftovers
 (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
 shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
@@ -139,9 +139,9 @@ engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
 `SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
 and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
 
-Catalog-only by category (appendix): Statistical 87, Engineering 47,
-Compatibility 37, Text 20, Database 12, Lookup and reference 11, Logical 8,
-Information 8, Cube 7, Math and trigonometry 5, Financial 4, …
+Catalog-only by category: see the regenerated appendix
+(`docs/insights-audit.generated.md`); Statistical/Engineering/Compatibility
+shrank after the ERF + distributions batch (2026-12-15).
 
 ### Ranked implementation batches
 
@@ -154,8 +154,8 @@ Information 8, Cube 7, Math and trigonometry 5, Financial 4, …
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. Follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
-| 8 | **Compatibility aliases** (37) | Mostly renames of Statistical modern names not yet implemented — **do not** add aliases before the modern function. | — | Track only; implement modern Statistical first when prioritized. |
-| 9 | **Statistical distributions / forecast** (87) | High Excel surface, high numeric-profile risk, low agent urgency vs lookups/text. | `L` | Defer until Excel observation capacity exists. |
+| 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
+| 9 | **Statistical distributions / forecast** | Core distribution family (normal/gamma/beta/binom/Poisson/chi-square/t/F/…) and ERF shipped 2026-12-15; leftover forecast/`LINEST`/rank-percentile and TEST forms remain. | `L` | Closed for the erf/gamma/beta/normal-family slice; leave `*TEST`, `BINOM.DIST.RANGE`, forecast/regression for later. |
 | 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; BESSEL* deferred (printed J digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---

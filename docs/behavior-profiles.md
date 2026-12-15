@@ -488,3 +488,17 @@ parse/format path in each engine. `BASE`/`DECIMAL` (arbitrary radix 2–36)
 remain the earlier bitwise/base batch and are unchanged. None of this has been
 checked in Excel.
 
+### Statistical distributions and ERF
+
+`ERF`/`ERF.PRECISE`/`ERFC`/`ERFC.PRECISE` and the normal / lognormal /
+exponential / Weibull / gamma / beta / binomial / Poisson / chi-square /
+Student-t / F / confidence / standardize family share hand-written kernels:
+erf via the regularized incomplete gamma \(P(1/2,x^2)\), Lanczos \(\ln|\Gamma|\),
+incomplete beta/gamma continued fractions, and Acklam's normal quantile.
+Compatibility aliases (`NORMDIST`, `NORMSDIST`, `BINOMDIST`, `POISSON`, …)
+dispatch to the same kernels. `CHISQ.TEST`/`T.TEST`/`F.TEST` and
+`BINOM.DIST.RANGE` remain catalog-only. Where a Microsoft inverse example's
+printed digits could not be matched to fixture tolerance (`LOGNORM.INV`,
+`CHISQ.INV.RT`), fixtures use independent CDF round-trips instead. None of
+this has been spot-checked in Excel.
+
