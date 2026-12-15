@@ -1846,6 +1846,14 @@ _COUPON_BOND_ARITY = {
     "ACCRINTM": (4, 5),
     "ACCRINT": (6, 8),
 }
+_ODD_COUPON_ARITY = {
+    "ODDFPRICE": (8, 9),
+    "ODDFYIELD": (8, 9),
+    "ODDLPRICE": (7, 8),
+    "ODDLYIELD": (7, 8),
+}
+_MATRIX_FUNCTIONS = frozenset({"MMULT", "MINVERSE", "MDETERM", "MUNIT"})
+_MATRIX_MAX_DIM = 64
 
 _SUBTOTAL_FUNCTION_NUMS = frozenset(range(1, 12)) | frozenset(range(101, 112))
 _AGGREGATE_EXCEL_FUNCTIONS = frozenset(range(1, 16))  # 1..15; 16..19 refused
@@ -2233,6 +2241,678 @@ def _coupon_bond_call(
     if isinstance(result, ErrorValue):
         return result
     return _finite_number(result)
+
+
+def _odd_day_count(start: int, end: int, basis: int) -> float:
+    """Days from start to end under the bond day-count basis."""
+    if basis in (0, 4):
+        return float(_days360_serials(start, end, european=(basis == 4)))
+    return float(end - start)
+
+
+def _odd_normal_period_days(previous: int, next_coupon: int, frequency: int, basis: int) -> float:
+    """Normal coupon length E for odd first/last period formulas."""
+    if basis == 1:
+        return float(next_coupon - previous)
+    if basis == 3:
+        return 365.0 / frequency
+    return float(360 // frequency)
+
+
+def _coupon_date_by_periods(anchor: int, periods: int, frequency: int) -> int | ErrorValue:
+    """Shift an Excel serial by ``periods`` coupon periods (negative = earlier)."""
+    year, month, day = _excel_serial_ymd(anchor)
+    period_months = 12 // frequency
+    month_index = year * 12 + month - 1 + periods * period_months
+    out_year, month_zero = divmod(month_index, 12)
+    out_month = month_zero + 1
+    last = _days_in_month(out_year, out_month)
+    anchor_eom = day == _days_in_month(year, month)
+    out_day = last if anchor_eom else min(day, last)
+    try:
+        return _excel_ymd_to_serial(out_year, out_month, out_day)
+    except (OverflowError, ValueError):
+        return ErrorValue("#NUM!", "coupon date is outside the supported range")
+
+
+def _oddf_short_price(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Microsoft ODDFPRICE odd-short-first-coupon equation."""
+    schedule = _coupon_schedule(settlement, maturity, frequency)
+    n = int(schedule.coupons_remaining)
+    if n < 1:
+        return ErrorValue("#NUM!", "ODDFPRICE has no remaining coupons")
+    e = _odd_normal_period_days(schedule.previous, schedule.next, frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
+    dfc = _odd_day_count(issue, first_coupon, basis)
+    accrued = _odd_day_count(issue, settlement, basis)
+    dsc = _odd_day_count(settlement, first_coupon, basis)
+    coupon = 100.0 * rate / frequency
+    try:
+        y = yld / frequency
+        price = redemption / (1.0 + y) ** ((n - 1) + dsc / e)
+        price += (coupon * dfc / e) / (1.0 + y) ** (dsc / e)
+        for k in range(2, n + 1):
+            price += coupon / (1.0 + y) ** ((k - 1) + dsc / e)
+        return price - coupon * accrued / e
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDFPRICE result is outside the supported numeric range")
+
+
+def _oddf_long_price(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Microsoft ODDFPRICE odd-long-first-coupon equation with quasi-coupons."""
+    if first_coupon >= maturity:
+        return ErrorValue("#NUM!", "ODDFPRICE requires first_coupon before maturity")
+    # N = coupons from the coupon after first_coupon through maturity.
+    late = _coupon_schedule(first_coupon, maturity, frequency)
+    n = int(late.coupons_remaining)
+
+    dates: list[int] = [first_coupon]
+    for _ in range(512):
+        earlier = _coupon_date_by_periods(first_coupon, -len(dates), frequency)
+        if isinstance(earlier, ErrorValue):
+            return earlier
+        dates.append(earlier)
+        if earlier <= issue:
+            break
+    else:
+        return ErrorValue("#NUM!", "ODDFPRICE quasi-coupon walk exceeded the supported bound")
+    dates.reverse()
+    if len(dates) < 2:
+        return ErrorValue("#NUM!", "ODDFPRICE long first period has no quasi-coupons")
+
+    e = _odd_normal_period_days(dates[-2], dates[-1], frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
+
+    settle_index = None
+    for index in range(1, len(dates)):
+        if settlement < dates[index]:
+            settle_index = index
+            break
+        if settlement == dates[index] and index + 1 < len(dates):
+            settle_index = index + 1
+            break
+    if settle_index is None:
+        return ErrorValue("#NUM!", "ODDFPRICE settlement is outside the odd first period")
+
+    next_coupon = dates[settle_index]
+    dsc = _odd_day_count(settlement, next_coupon, basis)
+    nq = len(dates) - 1 - settle_index
+
+    dc_over_nl = 0.0
+    a_over_nl = 0.0
+    for index in range(1, len(dates)):
+        start = dates[index - 1]
+        end = dates[index]
+        nl = _odd_normal_period_days(start, end, frequency, basis)
+        if nl == 0.0:
+            return ErrorValue("#NUM!", "ODDFPRICE quasi-coupon length is zero")
+        if index == 1 and issue > start:
+            dc = _odd_day_count(issue, end, basis)
+        else:
+            dc = _odd_day_count(start, end, basis)
+        dc_over_nl += dc / nl
+        if settlement <= start:
+            accrued = 0.0
+        elif settlement >= end:
+            accrued = _odd_day_count(start, end, basis)
+        else:
+            accrued = _odd_day_count(start, settlement, basis)
+        a_over_nl += accrued / nl
+
+    coupon = 100.0 * rate / frequency
+    try:
+        y = yld / frequency
+        price = redemption / (1.0 + y) ** (n + nq + dsc / e)
+        price += (coupon * dc_over_nl) / (1.0 + y) ** (nq + dsc / e)
+        for k in range(1, n + 1):
+            price += coupon / (1.0 + y) ** (k + nq + dsc / e)
+        return price - coupon * a_over_nl
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDFPRICE result is outside the supported numeric range")
+
+
+def _oddf_price_value(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Dispatch short vs long odd-first ODDFPRICE."""
+    previous = _coupon_date_by_periods(first_coupon, -1, frequency)
+    if isinstance(previous, ErrorValue):
+        return previous
+    if issue >= previous:
+        return _oddf_short_price(
+            settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+        )
+    return _oddf_long_price(
+        settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+    )
+
+
+def _oddl_period_fractions(
+    last_interest: int, settlement: int, maturity: int, frequency: int, basis: int
+) -> tuple[float, float, float] | ErrorValue:
+    """Return (DSU/E, DSR/E, A/E) aggregates for ODDLPRICE/ODDLYIELD.
+
+    Microsoft's published ODDL examples use these day-count ratios with a
+    single normal period length E. Quasi-coupon sums collapse to the same
+    ratios when every NL_i equals E (30/360 and Actual/360/365).
+    """
+    next_coupon = _coupon_date_by_periods(last_interest, 1, frequency)
+    if isinstance(next_coupon, ErrorValue):
+        return next_coupon
+    e = _odd_normal_period_days(last_interest, next_coupon, frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDL coupon period length is zero")
+    dsu = _odd_day_count(last_interest, maturity, basis)
+    dsr = _odd_day_count(settlement, maturity, basis)
+    accrued = _odd_day_count(last_interest, settlement, basis)
+    return dsu / e, dsr / e, accrued / e
+
+
+def _oddl_price_value(
+    last_interest: int,
+    settlement: int,
+    maturity: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """ODDLPRICE from the published day-count ratio form."""
+    fractions = _oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)
+    if isinstance(fractions, ErrorValue):
+        return fractions
+    dsu_e, dsr_e, a_e = fractions
+    coupon = 100.0 * rate / frequency
+    try:
+        denom = 1.0 + (yld / frequency) * dsr_e
+        if denom == 0.0:
+            return ErrorValue("#NUM!", "ODDLPRICE denominator is zero")
+        return (redemption + coupon * dsu_e) / denom - coupon * a_e
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDLPRICE result is outside the supported numeric range")
+
+
+def _oddl_yield_value(
+    last_interest: int,
+    settlement: int,
+    maturity: int,
+    rate: float,
+    price: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Closed-form ODDLYIELD from the published Microsoft equation."""
+    fractions = _oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)
+    if isinstance(fractions, ErrorValue):
+        return fractions
+    dsu_e, dsr_e, a_e = fractions
+    if dsr_e == 0.0:
+        return ErrorValue("#NUM!", "ODDLYIELD settlement-to-maturity fraction is zero")
+    coupon = 100.0 * rate / frequency
+    try:
+        accrued_value = price + coupon * a_e
+        if accrued_value == 0.0:
+            return ErrorValue("#NUM!", "ODDLYIELD accrued value is zero")
+        return (
+            ((redemption + coupon * dsu_e) - accrued_value) / accrued_value
+        ) * (frequency / dsr_e)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDLYIELD result is outside the supported numeric range")
+
+
+def _oddf_yield_newton(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    price: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Newton search for ODDFYIELD against ODDFPRICE (Microsoft: 100 tries)."""
+    yld = 0.1 if price < redemption else 0.05
+    for _ in range(_YIELD_NEWTON_MAX_ITERATIONS):
+        estimated = _oddf_price_value(
+            settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+        )
+        if isinstance(estimated, ErrorValue):
+            return estimated
+        residual = estimated - price
+        if abs(residual) < _YIELD_NEWTON_TOLERANCE:
+            return yld
+        bump = max(1e-6, abs(yld) * 1e-6)
+        up = _oddf_price_value(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld + bump,
+            redemption,
+            frequency,
+            basis,
+        )
+        if isinstance(up, ErrorValue):
+            return up
+        derivative = (up - estimated) / bump
+        if derivative == 0.0 or not math.isfinite(derivative):
+            return ErrorValue("#NUM!", "ODDFYIELD search derivative is zero")
+        yld -= residual / derivative
+        if not math.isfinite(yld):
+            return ErrorValue("#NUM!", "ODDFYIELD search left the finite range")
+        if yld < -0.99:
+            yld = -0.99
+    return ErrorValue("#NUM!", "ODDFYIELD search did not converge")
+
+
+def _odd_coupon_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ODDFPRICE, ODDFYIELD, ODDLPRICE and ODDLYIELD."""
+    low, high = _ODD_COUPON_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name in {"ODDFPRICE", "ODDFYIELD"}:
+        parsed = _coupon_bond_values(
+            children, cells, sheet_name, budget,
+            date_count=4, number_count=4, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity, issue, first_coupon), numbers, basis, _trailing = parsed
+        rate, second, redemption, frequency_value = numbers
+        frequency = math.trunc(frequency_value)
+        if frequency not in (1, 2, 4):
+            return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+        if not (maturity > first_coupon > settlement > issue):
+            return ErrorValue(
+                "#NUM!",
+                f"{name} requires maturity > first_coupon > settlement > issue",
+            )
+        if rate < 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a nonnegative rate")
+        if redemption <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a positive redemption")
+        if name == "ODDFPRICE":
+            if second < 0.0:
+                return ErrorValue("#NUM!", "ODDFPRICE requires a nonnegative yield")
+            result = _oddf_price_value(
+                settlement, maturity, issue, first_coupon, rate, second, redemption, frequency, basis
+            )
+        else:
+            if second <= 0.0:
+                return ErrorValue("#NUM!", "ODDFYIELD requires a positive price")
+            result = _oddf_yield_newton(
+                settlement, maturity, issue, first_coupon, rate, second, redemption, frequency, basis
+            )
+        if isinstance(result, ErrorValue):
+            return result
+        return _finite_number(result)
+
+    parsed = _coupon_bond_values(
+        children, cells, sheet_name, budget,
+        date_count=3, number_count=4, optional_basis=True,
+    )
+    if isinstance(parsed, ErrorValue):
+        return parsed
+    (settlement, maturity, last_interest), numbers, basis, _trailing = parsed
+    rate, second, redemption, frequency_value = numbers
+    frequency = math.trunc(frequency_value)
+    if frequency not in (1, 2, 4):
+        return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+    if not (maturity > settlement > last_interest):
+        return ErrorValue("#NUM!", f"{name} requires maturity > settlement > last_interest")
+    if rate < 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a nonnegative rate")
+    if redemption <= 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a positive redemption")
+    if name == "ODDLPRICE":
+        if second < 0.0:
+            return ErrorValue("#NUM!", "ODDLPRICE requires a nonnegative yield")
+        result = _oddl_price_value(
+            last_interest, settlement, maturity, rate, second, redemption, frequency, basis
+        )
+    else:
+        if second <= 0.0:
+            return ErrorValue("#NUM!", "ODDLYIELD requires a positive price")
+        result = _oddl_yield_value(
+            last_interest, settlement, maturity, rate, second, redemption, frequency, basis
+        )
+    if isinstance(result, ErrorValue):
+        return result
+    return _finite_number(result)
+
+
+def _numeric_matrix(
+    value: object, *, name: str
+) -> list[list[float]] | ErrorValue:
+    """Rectangular numeric matrix from a range, array, or scalar; blanks/text → #VALUE!."""
+    matrix = _filter_matrix(value)
+    height = len(matrix)
+    width = len(matrix[0]) if height else 0
+    if height == 0 or width == 0:
+        return ErrorValue("#VALUE!", f"{name} array is empty")
+    if height > _MATRIX_MAX_DIM or width > _MATRIX_MAX_DIM:
+        return ErrorValue("#NUM!", f"{name} exceeds the {_MATRIX_MAX_DIM}-dimension limit")
+    rows: list[list[float]] = []
+    for row in matrix:
+        if len(row) != width:
+            return ErrorValue("#VALUE!", f"{name} array is not rectangular")
+        out: list[float] = []
+        for cell in row:
+            if isinstance(cell, ErrorValue):
+                return cell
+            if cell is None or cell is False or cell is True or isinstance(cell, str):
+                # Blank / logical / text cells are #VALUE! per Microsoft MMULT/MINVERSE/MDETERM.
+                if cell is None or cell == "":
+                    return ErrorValue("#VALUE!", f"{name} array contains a blank")
+                return ErrorValue("#VALUE!", f"{name} array must contain only numbers")
+            number = _binary64(cell)
+            if isinstance(number, ErrorValue):
+                return ErrorValue("#VALUE!", f"{name} array must contain only numbers")
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", f"{name} array values must be finite")
+            out.append(float(number))
+        rows.append(out)
+    return rows
+
+
+def _matrix_determinant(matrix: list[list[float]]) -> float | ErrorValue:
+    """Determinant via Gaussian elimination with partial pivoting."""
+    n = len(matrix)
+    work = [row[:] for row in matrix]
+    det = 1.0
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best == 0.0:
+            return 0.0
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+            det = -det
+        pivot_value = work[column][column]
+        det *= pivot_value
+        inv = 1.0 / pivot_value
+        for row in range(column + 1, n):
+            factor = work[row][column] * inv
+            if factor == 0.0:
+                continue
+            for col in range(column, n):
+                work[row][col] -= factor * work[column][col]
+    if not math.isfinite(det):
+        return ErrorValue("#NUM!", "MDETERM result is outside the supported numeric range")
+    return det
+
+
+def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
+    """Inverse via Gauss–Jordan with partial pivoting; singular → #NUM!."""
+    n = len(matrix)
+    work = [row[:] + [1.0 if i == j else 0.0 for j in range(n)] for i, row in enumerate(matrix)]
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best == 0.0:
+            return ErrorValue("#NUM!", "MINVERSE matrix is singular")
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+        pivot_value = work[column][column]
+        scale = 1.0 / pivot_value
+        for col in range(2 * n):
+            work[column][col] *= scale
+        for row in range(n):
+            if row == column:
+                continue
+            factor = work[row][column]
+            if factor == 0.0:
+                continue
+            for col in range(2 * n):
+                work[row][col] -= factor * work[column][col]
+    inverse = [row[n:] for row in work]
+    for row in inverse:
+        for value in row:
+            if not math.isfinite(value):
+                return ErrorValue("#NUM!", "MINVERSE result is outside the supported numeric range")
+    return inverse
+
+
+def _matrix_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """MMULT, MINVERSE, MDETERM and MUNIT."""
+    if name == "MUNIT":
+        arity_error = _arity_range(name, 1, 1, len(children))
+        if arity_error is not None:
+            return arity_error
+        dimension = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(dimension, ErrorValue):
+            return dimension
+        size = math.trunc(dimension)
+        if size <= 0:
+            return ErrorValue("#VALUE!", "MUNIT dimension must be greater than zero")
+        if size > _MATRIX_MAX_DIM:
+            return ErrorValue("#NUM!", f"MUNIT exceeds the {_MATRIX_MAX_DIM}-dimension limit")
+        rows = tuple(
+            tuple(1.0 if row == col else 0.0 for col in range(size)) for row in range(size)
+        )
+        return _formula_array_result(rows)
+
+    if name == "MMULT":
+        arity_error = _arity_range(name, 2, 2, len(children))
+        if arity_error is not None:
+            return arity_error
+        left_value = _eval(children[0], cells, sheet_name, budget)
+        if isinstance(left_value, ErrorValue):
+            return left_value
+        right_value = _eval(children[1], cells, sheet_name, budget)
+        if isinstance(right_value, ErrorValue):
+            return right_value
+        left = _numeric_matrix(left_value, name=name)
+        if isinstance(left, ErrorValue):
+            return left
+        right = _numeric_matrix(right_value, name=name)
+        if isinstance(right, ErrorValue):
+            return right
+        if len(left[0]) != len(right):
+            return ErrorValue("#VALUE!", "MMULT inner dimensions must match")
+        width = len(right[0])
+        height = len(left)
+        if height * width > 100_000:
+            return ErrorValue("#NUM!", "MMULT exceeds the 100000-cell evaluation limit")
+        result_rows: list[list[float]] = []
+        for row in left:
+            out_row: list[float] = []
+            for col in range(width):
+                total = 0.0
+                for k, left_value_k in enumerate(row):
+                    total += left_value_k * right[k][col]
+                if not math.isfinite(total):
+                    return ErrorValue("#NUM!", "MMULT result is outside the supported numeric range")
+                out_row.append(total)
+            result_rows.append(out_row)
+        return _formula_array_result(tuple(tuple(row) for row in result_rows))
+
+    arity_error = _arity_range(name, 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    raw = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(raw, ErrorValue):
+        return raw
+    matrix = _numeric_matrix(raw, name=name)
+    if isinstance(matrix, ErrorValue):
+        return matrix
+    if len(matrix) != len(matrix[0]):
+        return ErrorValue("#VALUE!", f"{name} requires a square array")
+    if name == "MDETERM":
+        det = _matrix_determinant(matrix)
+        if isinstance(det, ErrorValue):
+            return det
+        return _finite_number(det)
+    inverse = _matrix_inverse(matrix)
+    if isinstance(inverse, ErrorValue):
+        return inverse
+    return _formula_array_result(tuple(tuple(row) for row in inverse))
+
+
+def _lookup_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """LOOKUP vector form (3 args) and array form (2 args)."""
+    arity_error = _arity_range("LOOKUP", 2, 3, len(children))
+    if arity_error is not None:
+        return arity_error
+    lookup = _scalar_argument(children[0], cells, sheet_name, budget)
+    if isinstance(lookup, ErrorValue):
+        return lookup
+
+    def as_vector(value: object, *, label: str) -> list[object] | ErrorValue:
+        if isinstance(value, ErrorValue):
+            return value
+        matrix = _filter_matrix(value)
+        height = len(matrix)
+        width = len(matrix[0])
+        if height == 1:
+            return list(matrix[0])
+        if width == 1:
+            return [matrix[row][0] for row in range(height)]
+        return ErrorValue("#VALUE!", f"LOOKUP {label} must be a single row or column")
+
+    if len(children) == 3:
+        lookup_raw = _eval(children[1], cells, sheet_name, budget)
+        result_raw = _eval(children[2], cells, sheet_name, budget)
+        lookup_vector = as_vector(lookup_raw, label="lookup_vector")
+        if isinstance(lookup_vector, ErrorValue):
+            return lookup_vector
+        result_vector = as_vector(result_raw, label="result_vector")
+        if isinstance(result_vector, ErrorValue):
+            return result_vector
+        if len(lookup_vector) != len(result_vector):
+            return ErrorValue("#VALUE!", "LOOKUP vectors must be the same size")
+        found = _approximate_position(lookup_vector, lookup)
+        if found is None:
+            return ErrorValue("#N/A", "LOOKUP value not found")
+        return result_vector[found]
+
+    array_raw = _eval(children[1], cells, sheet_name, budget)
+    if isinstance(array_raw, ErrorValue):
+        return array_raw
+    matrix = _filter_matrix(array_raw)
+    height = len(matrix)
+    width = len(matrix[0])
+    if width > height:
+        keys = list(matrix[0])
+        results = list(matrix[height - 1])
+    else:
+        keys = [matrix[row][0] for row in range(height)]
+        results = [matrix[row][width - 1] for row in range(height)]
+    found = _approximate_position(keys, lookup)
+    if found is None:
+        return ErrorValue("#N/A", "LOOKUP value not found")
+    return results[found]
+
+
+def _percentof_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """PERCENTOF: SUM(data_subset) / SUM(data_all)."""
+    arity_error = _arity_range("PERCENTOF", 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    def sum_numeric(node: _Node) -> float | ErrorValue:
+        value = _eval(node, cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return value
+        total = 0.0
+        for cell in (
+            value.values
+            if isinstance(value, _Range)
+            else [item for row in value.rows for item in row]
+            if isinstance(value, ArrayValue)
+            else [_dereference(value)]
+        ):
+            if isinstance(cell, ErrorValue):
+                return cell
+            if cell is None or cell == "" or isinstance(cell, bool):
+                continue
+            if isinstance(cell, str):
+                continue
+            number = _binary64(cell)
+            if isinstance(number, ErrorValue):
+                continue
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", "PERCENTOF values must be finite")
+            total += float(number)
+        return total
+
+    subset = sum_numeric(children[0])
+    if isinstance(subset, ErrorValue):
+        return subset
+    whole = sum_numeric(children[1])
+    if isinstance(whole, ErrorValue):
+        return whole
+    if whole == 0.0:
+        return ErrorValue("#DIV/0!", "PERCENTOF denominator is zero")
+    return _finite_number(subset / whole)
 
 
 def _subtotal_core_num(function_num: int) -> int | None:

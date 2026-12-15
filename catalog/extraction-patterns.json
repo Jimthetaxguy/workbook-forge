@@ -2179,8 +2179,8 @@
       "name": "LOOKUP",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOWER": {
       "name": "LOWER",
@@ -2235,8 +2235,8 @@
       "name": "MDETERM",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MDURATION": {
       "name": "MDURATION",
@@ -2298,8 +2298,8 @@
       "name": "MINVERSE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MIRR": {
       "name": "MIRR",
@@ -2312,8 +2312,8 @@
       "name": "MMULT",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MOD": {
       "name": "MOD",
@@ -2368,8 +2368,8 @@
       "name": "MUNIT",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "N": {
       "name": "N",
@@ -2543,29 +2543,29 @@
       "name": "ODDFPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDFYIELD": {
       "name": "ODDFYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDLPRICE": {
       "name": "ODDLPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDLYIELD": {
       "name": "ODDLYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OFFSET": {
       "name": "OFFSET",
@@ -2620,8 +2620,8 @@
       "name": "PERCENTOF",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTRANK": {
       "name": "PERCENTRANK",

@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Odd coupon / matrix / LOOKUP / PERCENTOF catalog batch
+
+- **Change:** Dual-engine `ODDFPRICE`/`ODDFYIELD`/`ODDLPRICE`/`ODDLYIELD`,
+  `MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`, `LOOKUP`, and `PERCENTOF` with shared
+  fixtures. Coverage 445→455 implemented; catalog-only 76→66; fixtures
+  3823→3846; sources 475→485; semantic specs 445→455. Remaining catalog-only
+  inventory names carry an explicit `unsupported_reason` in
+  `catalog/compiler-coverage.v1.json`.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`/
+  `VALUETOTEXT`/`TEXTSPLIT` (display/spill); `FORECAST.ETS*` (not verifiable
+  from published closed forms here); cube, web, LAMBDA runtime, locale/DBCS
+  text, and host/info surfaces.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. Matrix
+  results are preview arrays without worksheet spill. Odd-coupon kernels reuse
+  existing day-count/coupon helpers; ODDFYIELD Newton-searches ODDFPRICE.
+
 ## 2026-12-15 — Database D* and single-variable LINEST/LOGEST/TREND/GROWTH batch
 
 - **Change:** Dual-engine database aggregates `DSUM`/`DAVERAGE`/`DCOUNT`/

@@ -5204,6 +5204,752 @@ pub(super) fn coupon_bond_call(
     }
 }
 
+const MATRIX_MAX_DIM: usize = 64;
+
+fn odd_day_count(start: i64, end: i64, basis: i32) -> f64 {
+    if basis == 0 || basis == 4 {
+        days_360_between(start, end, basis == 4) as f64
+    } else {
+        (end - start) as f64
+    }
+}
+
+fn odd_normal_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
+    coupon_period_days(previous, next_coupon, frequency, basis)
+}
+
+fn coupon_date_by_periods(anchor: i64, periods: i64, frequency: i64) -> Result<i64, FormulaError> {
+    let (year, month, day) = excel_serial_ymd(anchor as f64)?;
+    let period_months = 12 / frequency;
+    let month_index = year as i64 * 12 + month as i64 - 1 + periods * period_months;
+    let out_year = month_index.div_euclid(12) as i32;
+    let out_month = month_index.rem_euclid(12) as i32 + 1;
+    let last = days_in_month(out_year, out_month);
+    let anchor_eom = day == days_in_month(year, month);
+    let out_day = if anchor_eom { last } else { day.min(last) };
+    excel_ymd_to_serial(out_year, out_month, out_day)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_short_price(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let schedule = coupon_schedule(settlement, maturity, frequency)?;
+    let n = schedule.coupons_remaining;
+    if n < 1 {
+        return Err(FormulaError::Num);
+    }
+    let e = odd_normal_period_days(schedule.previous, schedule.next, frequency, basis);
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let dfc = odd_day_count(issue, first_coupon, basis);
+    let accrued = odd_day_count(issue, settlement, basis);
+    let dsc = odd_day_count(settlement, first_coupon, basis);
+    let coupon = 100.0 * rate / frequency as f64;
+    let y = yld / frequency as f64;
+    let mut price = redemption / (1.0 + y).powf((n - 1) as f64 + dsc / e);
+    price += (coupon * dfc / e) / (1.0 + y).powf(dsc / e);
+    for k in 2..=n {
+        price += coupon / (1.0 + y).powf((k - 1) as f64 + dsc / e);
+    }
+    let result = price - coupon * accrued / e;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_long_price(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    if first_coupon >= maturity {
+        return Err(FormulaError::Num);
+    }
+    let late = coupon_schedule(first_coupon, maturity, frequency)?;
+    let n = late.coupons_remaining;
+    let mut dates = vec![first_coupon];
+    for _ in 0..512 {
+        let earlier = coupon_date_by_periods(first_coupon, -(dates.len() as i64), frequency)?;
+        dates.push(earlier);
+        if earlier <= issue {
+            break;
+        }
+    }
+    if dates[dates.len() - 1] > issue {
+        return Err(FormulaError::Num);
+    }
+    dates.reverse();
+    if dates.len() < 2 {
+        return Err(FormulaError::Num);
+    }
+    let e = odd_normal_period_days(
+        dates[dates.len() - 2],
+        dates[dates.len() - 1],
+        frequency,
+        basis,
+    );
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let mut settle_index = None;
+    for index in 1..dates.len() {
+        if settlement < dates[index] {
+            settle_index = Some(index);
+            break;
+        }
+        if settlement == dates[index] && index + 1 < dates.len() {
+            settle_index = Some(index + 1);
+            break;
+        }
+    }
+    let settle_index = settle_index.ok_or(FormulaError::Num)?;
+    let next_coupon = dates[settle_index];
+    let dsc = odd_day_count(settlement, next_coupon, basis);
+    let nq = (dates.len() - 1 - settle_index) as i64;
+    let mut dc_over_nl = 0.0;
+    let mut a_over_nl = 0.0;
+    for index in 1..dates.len() {
+        let start = dates[index - 1];
+        let end = dates[index];
+        let nl = odd_normal_period_days(start, end, frequency, basis);
+        if nl == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        let dc = if index == 1 && issue > start {
+            odd_day_count(issue, end, basis)
+        } else {
+            odd_day_count(start, end, basis)
+        };
+        dc_over_nl += dc / nl;
+        let accrued = if settlement <= start {
+            0.0
+        } else if settlement >= end {
+            odd_day_count(start, end, basis)
+        } else {
+            odd_day_count(start, settlement, basis)
+        };
+        a_over_nl += accrued / nl;
+    }
+    let coupon = 100.0 * rate / frequency as f64;
+    let y = yld / frequency as f64;
+    let mut price = redemption / (1.0 + y).powf(n as f64 + nq as f64 + dsc / e);
+    price += (coupon * dc_over_nl) / (1.0 + y).powf(nq as f64 + dsc / e);
+    for k in 1..=n {
+        price += coupon / (1.0 + y).powf(k as f64 + nq as f64 + dsc / e);
+    }
+    let result = price - coupon * a_over_nl;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_price_value(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let previous = coupon_date_by_periods(first_coupon, -1, frequency)?;
+    if issue >= previous {
+        oddf_short_price(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld,
+            redemption,
+            frequency,
+            basis,
+        )
+    } else {
+        oddf_long_price(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld,
+            redemption,
+            frequency,
+            basis,
+        )
+    }
+}
+
+fn oddl_period_fractions(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    frequency: i64,
+    basis: i32,
+) -> Result<(f64, f64, f64), FormulaError> {
+    let next_coupon = coupon_date_by_periods(last_interest, 1, frequency)?;
+    let e = odd_normal_period_days(last_interest, next_coupon, frequency, basis);
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let dsu = odd_day_count(last_interest, maturity, basis);
+    let dsr = odd_day_count(settlement, maturity, basis);
+    let accrued = odd_day_count(last_interest, settlement, basis);
+    Ok((dsu / e, dsr / e, accrued / e))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddl_price_value(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let (dsu_e, dsr_e, a_e) =
+        oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)?;
+    let coupon = 100.0 * rate / frequency as f64;
+    let denom = 1.0 + (yld / frequency as f64) * dsr_e;
+    if denom == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = (redemption + coupon * dsu_e) / denom - coupon * a_e;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddl_yield_value(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let (dsu_e, dsr_e, a_e) =
+        oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)?;
+    if dsr_e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let coupon = 100.0 * rate / frequency as f64;
+    let accrued_value = price + coupon * a_e;
+    if accrued_value == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = ((redemption + coupon * dsu_e) - accrued_value) / accrued_value
+        * (frequency as f64 / dsr_e);
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_yield_newton(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let mut yld = if price < redemption { 0.1 } else { 0.05 };
+    for _ in 0..YIELD_NEWTON_MAX_ITERATIONS {
+        let estimated = oddf_price_value(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld,
+            redemption,
+            frequency,
+            basis,
+        )?;
+        let residual = estimated - price;
+        if residual.abs() < YIELD_NEWTON_TOLERANCE {
+            return Ok(yld);
+        }
+        let bump = (yld.abs() * 1e-6).max(1e-6);
+        let up = oddf_price_value(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld + bump,
+            redemption,
+            frequency,
+            basis,
+        )?;
+        let derivative = (up - estimated) / bump;
+        if derivative == 0.0 || !derivative.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        yld -= residual / derivative;
+        if !yld.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        if yld < -0.99 {
+            yld = -0.99;
+        }
+    }
+    Err(FormulaError::Num)
+}
+
+pub(super) fn odd_coupon_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "ODDFPRICE" | "ODDFYIELD" => {
+            arity(name, args, 8, 9)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 4, 4, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let issue = dates[2];
+            let first_coupon = dates[3];
+            let rate = numbers[0];
+            let second = numbers[1];
+            let redemption = numbers[2];
+            let frequency = numbers[3].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if !(maturity > first_coupon && first_coupon > settlement && settlement > issue) {
+                return Err(FormulaError::Num);
+            }
+            if rate < 0.0 || redemption <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if name == "ODDFPRICE" {
+                if second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddf_price_value(
+                    settlement,
+                    maturity,
+                    issue,
+                    first_coupon,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            } else {
+                if second <= 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddf_yield_newton(
+                    settlement,
+                    maturity,
+                    issue,
+                    first_coupon,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            }
+        }
+        "ODDLPRICE" | "ODDLYIELD" => {
+            arity(name, args, 7, 8)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 3, 4, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let last_interest = dates[2];
+            let rate = numbers[0];
+            let second = numbers[1];
+            let redemption = numbers[2];
+            let frequency = numbers[3].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if !(maturity > settlement && settlement > last_interest) {
+                return Err(FormulaError::Num);
+            }
+            if rate < 0.0 || redemption <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if name == "ODDLPRICE" {
+                if second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddl_price_value(
+                    last_interest,
+                    settlement,
+                    maturity,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            } else {
+                if second <= 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddl_yield_value(
+                    last_interest,
+                    settlement,
+                    maturity,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            }
+        }
+        _ => unreachable!("odd_coupon_call name is a closed odd-coupon function"),
+    }
+}
+
+fn numeric_matrix(value: CalcValue, _name: &str) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let matrix = calc_value_matrix(value);
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    if height == 0 || width == 0 {
+        return Err(FormulaError::Value);
+    }
+    if height > MATRIX_MAX_DIM || width > MATRIX_MAX_DIM {
+        return Err(FormulaError::Num);
+    }
+    let mut rows = Vec::with_capacity(height);
+    for row in matrix {
+        if row.len() != width {
+            return Err(FormulaError::Value);
+        }
+        let mut out = Vec::with_capacity(width);
+        for cell in row {
+            match cell {
+                Value::Error(error) => return Err(error),
+                Value::Blank | Value::Text(_) | Value::Bool(_) => return Err(FormulaError::Value),
+                Value::Number(number) if number.is_finite() => out.push(number),
+                Value::Number(_) => return Err(FormulaError::Num),
+            }
+        }
+        rows.push(out);
+    }
+    Ok(rows)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gaussian elimination indexes the same matrix
+fn matrix_determinant(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
+    let n = matrix.len();
+    let mut work: Vec<Vec<f64>> = matrix.to_vec();
+    let mut det = 1.0;
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best == 0.0 {
+            return Ok(0.0);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+            det = -det;
+        }
+        let pivot_value = work[column][column];
+        det *= pivot_value;
+        let inv = 1.0 / pivot_value;
+        for row in (column + 1)..n {
+            let factor = work[row][column] * inv;
+            if factor == 0.0 {
+                continue;
+            }
+            for col in column..n {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    if det.is_finite() {
+        Ok(det)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let n = matrix.len();
+    let mut work = Vec::with_capacity(n);
+    for (i, row) in matrix.iter().enumerate() {
+        let mut extended = row.clone();
+        extended.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+        work.push(extended);
+    }
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+        }
+        let pivot_value = work[column][column];
+        let scale = 1.0 / pivot_value;
+        for col in 0..(2 * n) {
+            work[column][col] *= scale;
+        }
+        for row in 0..n {
+            if row == column {
+                continue;
+            }
+            let factor = work[row][column];
+            if factor == 0.0 {
+                continue;
+            }
+            for col in 0..(2 * n) {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    let mut inverse = Vec::with_capacity(n);
+    for row in work {
+        let slice = row[n..].to_vec();
+        if slice.iter().any(|value| !value.is_finite()) {
+            return Err(FormulaError::Num);
+        }
+        inverse.push(slice);
+    }
+    Ok(inverse)
+}
+
+pub(super) fn matrix_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "MUNIT" => {
+            arity(name, args, 1, 1)?;
+            let dimension = number_argument(&args[0], env)?;
+            let size = dimension.trunc() as i64;
+            if size <= 0 {
+                return Err(FormulaError::Value);
+            }
+            if size as usize > MATRIX_MAX_DIM {
+                return Err(FormulaError::Num);
+            }
+            let size = size as usize;
+            let rows = (0..size)
+                .map(|row| {
+                    (0..size)
+                        .map(|col| Value::Number(if row == col { 1.0 } else { 0.0 }))
+                        .collect()
+                })
+                .collect();
+            finish_array(rows)
+        }
+        "MMULT" => {
+            arity(name, args, 2, 2)?;
+            let left_raw = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &left_raw {
+                return Err(error.clone());
+            }
+            let right_raw = eval(&args[1], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &right_raw {
+                return Err(error.clone());
+            }
+            let left = numeric_matrix(left_raw, name)?;
+            let right = numeric_matrix(right_raw, name)?;
+            if left[0].len() != right.len() {
+                return Err(FormulaError::Value);
+            }
+            let width = right[0].len();
+            let height = left.len();
+            if height * width > 100_000 {
+                return Err(FormulaError::Num);
+            }
+            let mut result_rows = Vec::with_capacity(height);
+            for row in &left {
+                let mut out_row = Vec::with_capacity(width);
+                for col in 0..width {
+                    let mut total = 0.0;
+                    for (k, left_value) in row.iter().enumerate() {
+                        total += left_value * right[k][col];
+                    }
+                    if !total.is_finite() {
+                        return Err(FormulaError::Num);
+                    }
+                    out_row.push(Value::Number(total));
+                }
+                result_rows.push(out_row);
+            }
+            finish_array(result_rows)
+        }
+        "MDETERM" | "MINVERSE" => {
+            arity(name, args, 1, 1)?;
+            let raw = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &raw {
+                return Err(error.clone());
+            }
+            let matrix = numeric_matrix(raw, name)?;
+            if matrix.len() != matrix[0].len() {
+                return Err(FormulaError::Value);
+            }
+            if name == "MDETERM" {
+                return Ok(CalcValue::Scalar(Value::Number(matrix_determinant(
+                    &matrix,
+                )?)));
+            }
+            let inverse = matrix_inverse(&matrix)?;
+            let rows = inverse
+                .into_iter()
+                .map(|row| row.into_iter().map(Value::Number).collect())
+                .collect();
+            finish_array(rows)
+        }
+        _ => unreachable!("matrix_call name is a closed matrix function"),
+    }
+}
+
+pub(super) fn lookup_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("LOOKUP", args, 2, 3)?;
+    let lookup = scalar_argument(&args[0], env)?;
+    let as_vector = |value: CalcValue| -> Result<Vec<Value>, FormulaError> {
+        let matrix = calc_value_matrix(value);
+        let height = matrix.len();
+        let width = matrix.first().map_or(0, Vec::len);
+        if height == 1 {
+            return Ok(matrix.into_iter().next().unwrap_or_default());
+        }
+        if width == 1 {
+            return Ok(matrix
+                .into_iter()
+                .map(|row| row.into_iter().next().unwrap_or(Value::Blank))
+                .collect());
+        }
+        Err(FormulaError::Value)
+    };
+    if args.len() == 3 {
+        let lookup_raw = eval(&args[1], env)?;
+        if let CalcValue::Scalar(Value::Error(error)) = &lookup_raw {
+            return Err(error.clone());
+        }
+        let result_raw = eval(&args[2], env)?;
+        if let CalcValue::Scalar(Value::Error(error)) = &result_raw {
+            return Err(error.clone());
+        }
+        let lookup_vector = as_vector(lookup_raw)?;
+        let result_vector = as_vector(result_raw)?;
+        if lookup_vector.len() != result_vector.len() {
+            return Err(FormulaError::Value);
+        }
+        let found = approximate_position(&lookup_vector, &lookup).ok_or(FormulaError::NA)?;
+        return Ok(result_vector[found].clone());
+    }
+    let array_raw = eval(&args[1], env)?;
+    if let CalcValue::Scalar(Value::Error(error)) = &array_raw {
+        return Err(error.clone());
+    }
+    let matrix = calc_value_matrix(array_raw);
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    let (keys, results) = if width > height {
+        (matrix[0].clone(), matrix[height - 1].clone())
+    } else {
+        (
+            matrix.iter().map(|row| row[0].clone()).collect::<Vec<_>>(),
+            matrix
+                .iter()
+                .map(|row| row[width - 1].clone())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let found = approximate_position(&keys, &lookup).ok_or(FormulaError::NA)?;
+    Ok(results[found].clone())
+}
+
+pub(super) fn percentof_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("PERCENTOF", args, 2, 2)?;
+    let sum_numeric = |expression: &Expr| -> Result<f64, FormulaError> {
+        let value = eval(expression, env)?;
+        if let CalcValue::Scalar(Value::Error(error)) = &value {
+            return Err(error.clone());
+        }
+        let mut total = 0.0;
+        for cell in flatten(value) {
+            match cell {
+                Value::Error(error) => return Err(error),
+                Value::Blank | Value::Text(_) | Value::Bool(_) => {}
+                Value::Number(number) if number.is_finite() => total += number,
+                Value::Number(_) => return Err(FormulaError::Num),
+            }
+        }
+        Ok(total)
+    };
+    let subset = sum_numeric(&args[0])?;
+    let whole = sum_numeric(&args[1])?;
+    if whole == 0.0 {
+        return Err(FormulaError::Div0);
+    }
+    finite_number(subset / whole)
+}
+
+pub(super) fn is_odd_coupon_function(name: &str) -> bool {
+    matches!(name, "ODDFPRICE" | "ODDFYIELD" | "ODDLPRICE" | "ODDLYIELD")
+}
+
+pub(super) fn is_matrix_function(name: &str) -> bool {
+    matches!(name, "MMULT" | "MINVERSE" | "MDETERM" | "MUNIT")
+}
+
 fn subtotal_core_num(function_num: i64) -> Option<i64> {
     match function_num {
         1..=11 => Some(function_num),

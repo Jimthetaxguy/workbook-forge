@@ -531,7 +531,10 @@ rows with OR across rows and AND within a row; bare text criteria are
 begins-with matches; blank criteria cells are unconstrained; computed criteria
 formulas are not evaluated. `LINEST`/`LOGEST`/`TREND`/`GROWTH` cover the
 single-independent-variable case (LINEST may return the stats block); multiple
-regression is unsupported. `BESSEL*`, `ARRAYTOTEXT`, `ODDF*`/`ODDL*`,
+regression is unsupported. Odd first/last coupon (`ODDF*`/`ODDL*`), matrix
+(`MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`), `LOOKUP`, and `PERCENTOF` are
+dual-engine with Microsoft or independent fixtures; results are preview
+arrays where applicable (no worksheet spill). `BESSEL*`, `ARRAYTOTEXT`,
 `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain catalog-only. None of
 this has been spot-checked in Excel.
 

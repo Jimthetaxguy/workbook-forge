@@ -34,7 +34,6 @@ APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
     "BESSEL*": ("BESSELI", "BESSELJ", "BESSELK", "BESSELY"),
     "ARRAYTOTEXT": ("ARRAYTOTEXT",),
-    "ODDF*/ODDL*": ("ODDFPRICE", "ODDFYIELD", "ODDLPRICE", "ODDLYIELD"),
 }
 
 # Independent twins that should stay in step; line counts detect silent drift.

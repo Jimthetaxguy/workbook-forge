@@ -1274,6 +1274,9 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 _ if worksheet_functions::is_regression_array_function(name) => {
                     worksheet_functions::regression_array_call(name, args, env)
                 }
+                _ if worksheet_functions::is_matrix_function(name) => {
+                    worksheet_functions::matrix_call(name, args, env)
+                }
                 _ => eval_call(name, args, env).map(scalar),
             }
         }
@@ -3961,6 +3964,8 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "ADDRESS" => return worksheet_functions::address_call(args, env),
         "AREAS" => return worksheet_functions::areas_call(args, env),
         "HLOOKUP" => return worksheet_functions::hlookup_call(args, env),
+        "LOOKUP" => return worksheet_functions::lookup_call(args, env),
+        "PERCENTOF" => return worksheet_functions::percentof_call(args, env),
         "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
             return worksheet_functions::cash_flow_call(name, args, env);
         }
@@ -3974,6 +3979,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }
         "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
             return worksheet_functions::coupon_bond_call(name, args, env);
+        }
+        _ if worksheet_functions::is_odd_coupon_function(name) => {
+            return worksheet_functions::odd_coupon_call(name, args, env);
         }
         "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
         | "SUMXMY2" | "DELTA" | "GESTEP" => {
