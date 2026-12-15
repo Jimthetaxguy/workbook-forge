@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-14 — Engineering complex + CONVERT catalog batch
+
+- **Change:** Dual-engine `COMPLEX`, IM* family (`IMABS`, `IMAGINARY`,
+  `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCSC`, `IMCSCH`,
+  `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
+  `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`,
+  `IMTAN`), and `CONVERT` (Microsoft unit table, metric/binary prefixes,
+  Kelvin temperature). Shared complex parse/format helpers and SI unit maps
+  in each engine. Coverage 283→310 implemented; catalog-only 238→211;
+  fixtures 3513→3558; sources 313→340; semantic specs 283→310.
+- **Deferred:** `BESSEL*` (independent series for `BESSELJ` did not match
+  Microsoft printed digits to fixture tolerance without a heavy special-
+  function dependency); `ARRAYTOTEXT` (General-format array rendering).
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages or independent SI/complex arithmetic only.
+
 ## 2026-12-14 — Base conversion + array-shaping follow-ons
 
 - **Change:** Dual-engine `BIN2DEC`/`BIN2HEX`/`BIN2OCT`, `DEC2BIN`/`DEC2HEX`/

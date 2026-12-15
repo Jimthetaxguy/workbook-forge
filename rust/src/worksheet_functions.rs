@@ -13,6 +13,9 @@
 
 use super::*;
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
 /// Evaluate one argument. An Excel error becomes an error value so that the
 /// caller decides which error comes first; a refusal still stops evaluation.
 fn argument(expression: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
@@ -2250,6 +2253,1737 @@ pub(super) fn base_conversion_call(
     let source = conversion_source_radix(name).expect("*2DEC has a source radix");
     let signed = parse_twos_complement(&text, source)?;
     Ok(Value::Number(signed as f64))
+}
+
+/// Format a finite float like Excel General for complex text components.
+/// Twin of Python `_excel_general_number` / `xlsx_features.general_text`.
+fn excel_general_number(number: f64) -> String {
+    if number == 0.0 {
+        return "0".to_string();
+    }
+    if number.is_finite() && number == number.trunc() && number.abs() < 1e15 {
+        return format!("{}", number as i64);
+    }
+    // Match Python `format(n, ".15g")` with `E` exponent (no Rust `g` fmt).
+    let scientific = format!("{number:.14e}");
+    let (mantissa, exponent) = scientific.split_once('e').expect("exponent");
+    let exponent: i32 = exponent.parse().expect("exponent digits");
+    let trim = |text: String| -> String {
+        if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            text
+        }
+    };
+    if !(-4..15).contains(&exponent) {
+        let sign = if exponent < 0 { '-' } else { '+' };
+        return format!("{}E{sign}{:02}", trim(mantissa.to_string()), exponent.abs());
+    }
+    let text = trim(format!("{number:.*}", (14 - exponent).max(0) as usize));
+    if text == "-0" { "0".to_string() } else { text }
+}
+
+fn format_complex(real: f64, imag: f64, suffix: &str) -> String {
+    let mut real = real;
+    let mut imag = imag;
+    if real == 0.0 {
+        real = 0.0;
+    }
+    if imag == 0.0 {
+        imag = 0.0;
+    }
+    if real == 0.0 && imag == 0.0 {
+        return "0".to_string();
+    }
+    if real == 0.0 {
+        if imag == 1.0 {
+            return suffix.to_string();
+        }
+        if imag == -1.0 {
+            return format!("-{suffix}");
+        }
+        return format!("{}{suffix}", excel_general_number(imag));
+    }
+    if imag == 0.0 {
+        return excel_general_number(real);
+    }
+    if imag == 1.0 {
+        return format!("{}+{suffix}", excel_general_number(real));
+    }
+    if imag == -1.0 {
+        return format!("{}-{suffix}", excel_general_number(real));
+    }
+    let imag_text = excel_general_number(imag);
+    if imag_text.starts_with('-') {
+        format!("{}{}{suffix}", excel_general_number(real), imag_text)
+    } else {
+        format!("{}+{}{suffix}", excel_general_number(real), imag_text)
+    }
+}
+
+fn complex_out(real: f64, imag: f64, suffix: &str) -> Result<Value, FormulaError> {
+    if !(real.is_finite() && imag.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Text(format_complex(real, imag, suffix)))
+}
+
+fn parse_complex(value: &Value) -> Result<(f64, f64, Option<char>), FormulaError> {
+    match value {
+        Value::Error(error) => Err(error.clone()),
+        Value::Bool(_) => Err(FormulaError::Value),
+        Value::Blank => Ok((0.0, 0.0, None)),
+        Value::Number(number) => {
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            Ok((*number, 0.0, None))
+        }
+        Value::Text(text) => {
+            let text = text.trim();
+            if text.is_empty() {
+                return Ok((0.0, 0.0, None));
+            }
+            if let Some(plain) = plain_number_text(text) {
+                return Ok((plain, 0.0, None));
+            }
+            let suffix = match text.chars().last() {
+                Some('i') | Some('j') => text.chars().last().unwrap(),
+                _ => return Err(FormulaError::Num),
+            };
+            let body = &text[..text.len() - suffix.len_utf8()];
+            if body.is_empty() || body == "+" {
+                return Ok((0.0, 1.0, Some(suffix)));
+            }
+            if body == "-" {
+                return Ok((0.0, -1.0, Some(suffix)));
+            }
+            let bytes = body.as_bytes();
+            let mut split = None;
+            for index in (1..bytes.len()).rev() {
+                let ch = bytes[index] as char;
+                if (ch == '+' || ch == '-') && !matches!(bytes[index - 1] as char, 'e' | 'E') {
+                    split = Some(index);
+                    break;
+                }
+            }
+            let Some(split) = split else {
+                let imag = plain_number_text(body).ok_or(FormulaError::Num)?;
+                return Ok((0.0, imag, Some(suffix)));
+            };
+            let real_text = &body[..split];
+            let imag_text = &body[split..];
+            let real = if real_text.is_empty() {
+                0.0
+            } else {
+                plain_number_text(real_text).ok_or(FormulaError::Num)?
+            };
+            let imag = if imag_text == "+" {
+                1.0
+            } else if imag_text == "-" {
+                -1.0
+            } else {
+                plain_number_text(imag_text).ok_or(FormulaError::Num)?
+            };
+            Ok((real, imag, Some(suffix)))
+        }
+    }
+}
+
+fn resolve_suffix(items: &[(f64, f64, Option<char>)]) -> Result<char, FormulaError> {
+    let mut suffix = None;
+    for (_, _, item) in items {
+        let Some(item) = *item else { continue };
+        match suffix {
+            None => suffix = Some(item),
+            Some(existing) if existing != item => return Err(FormulaError::Value),
+            _ => {}
+        }
+    }
+    Ok(suffix.unwrap_or('i'))
+}
+
+fn complex_div(a: f64, b: f64, c: f64, d: f64) -> Result<(f64, f64), FormulaError> {
+    let denom = c * c + d * d;
+    if denom == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    Ok(((a * c + b * d) / denom, (b * c - a * d) / denom))
+}
+
+fn scalar_value(expression: &Expr, env: &Environment<'_>) -> Result<Value, FormulaError> {
+    match argument(expression, env)? {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => Ok(value),
+        CalcValue::Range(_) | CalcValue::Array(_) => Err(FormulaError::Value),
+    }
+}
+
+/// COMPLEX and IM* engineering functions.
+#[inline(never)]
+pub(super) fn complex_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let (min, max) = match name {
+        "COMPLEX" => (2, 3),
+        "IMDIV" | "IMSUB" | "IMPOWER" => (2, 2),
+        "IMSUM" | "IMPRODUCT" => (1, 255),
+        _ => (1, 1),
+    };
+    arity(name, args, min, max)?;
+
+    if name == "COMPLEX" {
+        let numbers = number_arguments(&args[..2], env)?;
+        let mut suffix = 'i';
+        if let Some(expression) = args.get(2) {
+            if !matches!(expression, Expr::Missing) {
+                match scalar_value(expression, env)? {
+                    Value::Error(error) => return Err(error),
+                    Value::Blank => suffix = 'i',
+                    Value::Text(text) => {
+                        if text != "i" && text != "j" {
+                            return Err(FormulaError::Value);
+                        }
+                        suffix = text.chars().next().unwrap();
+                    }
+                    _ => return Err(FormulaError::Value),
+                }
+            }
+        }
+        return complex_out(numbers[0], numbers[1], &suffix.to_string());
+    }
+
+    if name == "IMPOWER" {
+        let base = parse_complex(&scalar_value(&args[0], env)?)?;
+        let power = to_number(&scalar_value(&args[1], env)?)?;
+        let suffix = base.2.unwrap_or('i');
+        if base.0 == 0.0 && base.1 == 0.0 {
+            return if power > 0.0 {
+                complex_out(0.0, 0.0, &suffix.to_string())
+            } else {
+                Err(FormulaError::Num)
+            };
+        }
+        let modulus = base.0.hypot(base.1);
+        let rooted = modulus.powf(power);
+        if !rooted.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        let angle = base.1.atan2(base.0) * power;
+        return complex_out(
+            rooted * angle.cos(),
+            rooted * angle.sin(),
+            &suffix.to_string(),
+        );
+    }
+
+    let mut items = Vec::with_capacity(args.len());
+    for expression in args {
+        let value = scalar_value(expression, env)?;
+        propagate_value_error(&value)?;
+        items.push(parse_complex(&value)?);
+    }
+    let suffix = resolve_suffix(&items)?;
+    let suffix_text = suffix.to_string();
+
+    match name {
+        "IMREAL" => Ok(Value::Number(items[0].0)),
+        "IMAGINARY" => Ok(Value::Number(items[0].1)),
+        "IMABS" => finite_number(items[0].0.hypot(items[0].1)),
+        "IMARGUMENT" => {
+            if items[0].0 == 0.0 && items[0].1 == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            finite_number(items[0].1.atan2(items[0].0))
+        }
+        "IMCONJUGATE" => complex_out(items[0].0, -items[0].1, &suffix_text),
+        "IMSUM" => {
+            let real: f64 = items.iter().map(|i| i.0).sum();
+            let imag: f64 = items.iter().map(|i| i.1).sum();
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMSUB" => complex_out(
+            items[0].0 - items[1].0,
+            items[0].1 - items[1].1,
+            &suffix_text,
+        ),
+        "IMPRODUCT" => {
+            let mut total_r = 1.0;
+            let mut total_i = 0.0;
+            for item in &items {
+                let next_r = total_r * item.0 - total_i * item.1;
+                let next_i = total_r * item.1 + total_i * item.0;
+                total_r = next_r;
+                total_i = next_i;
+            }
+            complex_out(total_r, total_i, &suffix_text)
+        }
+        "IMDIV" => {
+            let (real, imag) = complex_div(items[0].0, items[0].1, items[1].0, items[1].1)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMSQRT" => {
+            if items[0].0 == 0.0 && items[0].1 == 0.0 {
+                return complex_out(0.0, 0.0, &suffix_text);
+            }
+            let root = items[0].0.hypot(items[0].1).sqrt();
+            let theta = items[0].1.atan2(items[0].0) / 2.0;
+            complex_out(root * theta.cos(), root * theta.sin(), &suffix_text)
+        }
+        "IMEXP" => {
+            let scale = items[0].0.exp();
+            complex_out(
+                scale * items[0].1.cos(),
+                scale * items[0].1.sin(),
+                &suffix_text,
+            )
+        }
+        "IMLN" | "IMLOG10" | "IMLOG2" => {
+            if items[0].0 == 0.0 && items[0].1 == 0.0 {
+                return Err(FormulaError::Num);
+            }
+            let ln_r = items[0].0.hypot(items[0].1).ln();
+            let theta = items[0].1.atan2(items[0].0);
+            if name == "IMLN" {
+                complex_out(ln_r, theta, &suffix_text)
+            } else {
+                let base = if name == "IMLOG10" {
+                    10.0_f64.ln()
+                } else {
+                    2.0_f64.ln()
+                };
+                complex_out(ln_r / base, theta / base, &suffix_text)
+            }
+        }
+        "IMSIN" => complex_out(
+            items[0].0.sin() * items[0].1.cosh(),
+            items[0].0.cos() * items[0].1.sinh(),
+            &suffix_text,
+        ),
+        "IMCOS" => complex_out(
+            items[0].0.cos() * items[0].1.cosh(),
+            -items[0].0.sin() * items[0].1.sinh(),
+            &suffix_text,
+        ),
+        "IMSINH" => complex_out(
+            items[0].0.sinh() * items[0].1.cos(),
+            items[0].0.cosh() * items[0].1.sin(),
+            &suffix_text,
+        ),
+        "IMCOSH" => complex_out(
+            items[0].0.cosh() * items[0].1.cos(),
+            items[0].0.sinh() * items[0].1.sin(),
+            &suffix_text,
+        ),
+        "IMTAN" => {
+            let sin_r = items[0].0.sin() * items[0].1.cosh();
+            let sin_i = items[0].0.cos() * items[0].1.sinh();
+            let cos_r = items[0].0.cos() * items[0].1.cosh();
+            let cos_i = -items[0].0.sin() * items[0].1.sinh();
+            let (real, imag) = complex_div(sin_r, sin_i, cos_r, cos_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMCOT" => {
+            let sin_r = items[0].0.sin() * items[0].1.cosh();
+            let sin_i = items[0].0.cos() * items[0].1.sinh();
+            let cos_r = items[0].0.cos() * items[0].1.cosh();
+            let cos_i = -items[0].0.sin() * items[0].1.sinh();
+            let (real, imag) = complex_div(cos_r, cos_i, sin_r, sin_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMSEC" => {
+            let cos_r = items[0].0.cos() * items[0].1.cosh();
+            let cos_i = -items[0].0.sin() * items[0].1.sinh();
+            let (real, imag) = complex_div(1.0, 0.0, cos_r, cos_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMCSC" => {
+            let sin_r = items[0].0.sin() * items[0].1.cosh();
+            let sin_i = items[0].0.cos() * items[0].1.sinh();
+            let (real, imag) = complex_div(1.0, 0.0, sin_r, sin_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMSECH" => {
+            let cosh_r = items[0].0.cosh() * items[0].1.cos();
+            let cosh_i = items[0].0.sinh() * items[0].1.sin();
+            let (real, imag) = complex_div(1.0, 0.0, cosh_r, cosh_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        "IMCSCH" => {
+            let sinh_r = items[0].0.sinh() * items[0].1.cos();
+            let sinh_i = items[0].0.cosh() * items[0].1.sin();
+            let (real, imag) = complex_div(1.0, 0.0, sinh_r, sinh_i)?;
+            complex_out(real, imag, &suffix_text)
+        }
+        _ => unreachable!("complex_call name is closed"),
+    }
+}
+
+struct ConvertUnit {
+    quantity: &'static str,
+    ratio: f64,
+    metric: bool,
+}
+
+fn convert_units() -> &'static HashMap<&'static str, ConvertUnit> {
+    static UNITS: OnceLock<HashMap<&'static str, ConvertUnit>> = OnceLock::new();
+    UNITS.get_or_init(|| {
+        let mut map = HashMap::new();
+        map.insert(
+            "g",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 0.001,
+                metric: true,
+            },
+        );
+        map.insert(
+            "sg",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 14.59390294,
+                metric: false,
+            },
+        );
+        map.insert(
+            "lbm",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 0.45359237,
+                metric: false,
+            },
+        );
+        map.insert(
+            "u",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 1.66053886e-27,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ozm",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 0.028349523125,
+                metric: false,
+            },
+        );
+        map.insert(
+            "grain",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 6.479891e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "cwt",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 45.359237,
+                metric: false,
+            },
+        );
+        map.insert(
+            "shweight",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 45.359237,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_cwt",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 50.802345,
+                metric: false,
+            },
+        );
+        map.insert(
+            "lcwt",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 50.802345,
+                metric: false,
+            },
+        );
+        map.insert(
+            "hweight",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 50.802345,
+                metric: false,
+            },
+        );
+        map.insert(
+            "stone",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 6.35029318,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ton",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 907.18474,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_ton",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 1016.0469088,
+                metric: false,
+            },
+        );
+        map.insert(
+            "LTON",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 1016.0469088,
+                metric: false,
+            },
+        );
+        map.insert(
+            "brton",
+            ConvertUnit {
+                quantity: "mass",
+                ratio: 1016.0469088,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "mi",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1609.344,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Nmi",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1852.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "in",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.0254,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ft",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.3048,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yd",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.9144,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ang",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1e-10,
+                metric: true,
+            },
+        );
+        map.insert(
+            "ell",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1.143,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ly",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 9460730472580800.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "parsec",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 3.085_677_581_467_191_6e16,
+                metric: false,
+            },
+        );
+        map.insert(
+            "pc",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 3.085_677_581_467_191_6e16,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Picapt",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.004233333333333333,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pica",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.004233333333333333,
+                metric: false,
+            },
+        );
+        map.insert(
+            "pica",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 0.0003527777777777778,
+                metric: false,
+            },
+        );
+        map.insert(
+            "survey_mi",
+            ConvertUnit {
+                quantity: "length",
+                ratio: 1609.3472186944373,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yr",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 31557600.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "day",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 86400.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "d",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 86400.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "hr",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 3600.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "mn",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 60.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "min",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 60.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "sec",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 1.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "s",
+            ConvertUnit {
+                quantity: "time",
+                ratio: 1.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pa",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "p",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "atm",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 101325.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "at",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 101325.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "mmHg",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 133.322,
+                metric: false,
+            },
+        );
+        map.insert(
+            "psi",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 6894.757293168361,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Torr",
+            ConvertUnit {
+                quantity: "pressure",
+                ratio: 133.322,
+                metric: false,
+            },
+        );
+        map.insert(
+            "N",
+            ConvertUnit {
+                quantity: "force",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "dyn",
+            ConvertUnit {
+                quantity: "force",
+                ratio: 1e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "dy",
+            ConvertUnit {
+                quantity: "force",
+                ratio: 1e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "lbf",
+            ConvertUnit {
+                quantity: "force",
+                ratio: 4.4482216152605,
+                metric: false,
+            },
+        );
+        map.insert(
+            "J",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "e",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1e-07,
+                metric: false,
+            },
+        );
+        map.insert(
+            "c",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 4.184,
+                metric: false,
+            },
+        );
+        map.insert(
+            "cal",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 4.1868,
+                metric: false,
+            },
+        );
+        map.insert(
+            "eV",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1.602176565e-19,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ev",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1.602176565e-19,
+                metric: false,
+            },
+        );
+        map.insert(
+            "HPh",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 2684519.538,
+                metric: false,
+            },
+        );
+        map.insert(
+            "hh",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 2684519.538,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Wh",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 3600.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "wh",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 3600.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "flb",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1.3558179483314003,
+                metric: false,
+            },
+        );
+        map.insert(
+            "BTU",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1055.05585262,
+                metric: false,
+            },
+        );
+        map.insert(
+            "btu",
+            ConvertUnit {
+                quantity: "energy",
+                ratio: 1055.05585262,
+                metric: false,
+            },
+        );
+        map.insert(
+            "HP",
+            ConvertUnit {
+                quantity: "power",
+                ratio: 745.6998715822702,
+                metric: false,
+            },
+        );
+        map.insert(
+            "h",
+            ConvertUnit {
+                quantity: "power",
+                ratio: 745.6998715822702,
+                metric: false,
+            },
+        );
+        map.insert(
+            "PS",
+            ConvertUnit {
+                quantity: "power",
+                ratio: 735.49875,
+                metric: false,
+            },
+        );
+        map.insert(
+            "W",
+            ConvertUnit {
+                quantity: "power",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "w",
+            ConvertUnit {
+                quantity: "power",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "T",
+            ConvertUnit {
+                quantity: "magnetism",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "ga",
+            ConvertUnit {
+                quantity: "magnetism",
+                ratio: 0.0001,
+                metric: false,
+            },
+        );
+        map.insert(
+            "tbs",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.478676478125e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "tsp",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.478_676_478_125e-5 / 3.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "tspm",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 5e-06,
+                metric: false,
+            },
+        );
+        map.insert(
+            "oz",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 2.95735295625e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "cup",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.0002365882365,
+                metric: false,
+            },
+        );
+        map.insert(
+            "pt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.000473176473,
+                metric: false,
+            },
+        );
+        map.insert(
+            "us_pt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.000473176473,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_pt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.00056826125,
+                metric: false,
+            },
+        );
+        map.insert(
+            "qt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.000946352946,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_qt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.0011365225,
+                metric: false,
+            },
+        );
+        map.insert(
+            "gal",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.003785411784,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_gal",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.00454609,
+                metric: false,
+            },
+        );
+        map.insert(
+            "l",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.001,
+                metric: true,
+            },
+        );
+        map.insert(
+            "L",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.001,
+                metric: true,
+            },
+        );
+        map.insert(
+            "lt",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.001,
+                metric: true,
+            },
+        );
+        map.insert(
+            "ang3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1e-30,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ang^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1e-30,
+                metric: false,
+            },
+        );
+        map.insert(
+            "barrel",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.158987294928,
+                metric: false,
+            },
+        );
+        map.insert(
+            "bushel",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.03523907016688,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ft3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.028316846592,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ft^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.028316846592,
+                metric: false,
+            },
+        );
+        map.insert(
+            "in3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.6387064e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "in^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.6387064e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ly3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 8.46786664623715e+47,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ly^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 8.46786664623715e+47,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "m^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "mi3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 4168181825.4405794,
+                metric: false,
+            },
+        );
+        map.insert(
+            "mi^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 4168181825.4405794,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yd3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.764554857984,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yd^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 0.764554857984,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Nmi3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 6352182208.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Nmi^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 6352182208.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Picapt3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 7.58660370370369e-08,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Picapt^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 7.58660370370369e-08,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pica3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 7.58660370370369e-08,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pica^3",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 7.58660370370369e-08,
+                metric: false,
+            },
+        );
+        map.insert(
+            "GRT",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 2.8316846592,
+                metric: false,
+            },
+        );
+        map.insert(
+            "regton",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 2.8316846592,
+                metric: false,
+            },
+        );
+        map.insert(
+            "MTON",
+            ConvertUnit {
+                quantity: "volume",
+                ratio: 1.13267386368,
+                metric: false,
+            },
+        );
+        map.insert(
+            "uk_acre",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 4046.8564224,
+                metric: false,
+            },
+        );
+        map.insert(
+            "us_acre",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 4046.872609874252,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ang2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1e-20,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ang^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1e-20,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ar",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 100.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ft2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.09290304,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ft^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.09290304,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ha",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 10000.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "in2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.00064516,
+                metric: false,
+            },
+        );
+        map.insert(
+            "in^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.00064516,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ly2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 8.95054210748189e+31,
+                metric: false,
+            },
+        );
+        map.insert(
+            "ly^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 8.95054210748189e+31,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "m^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "Morgen",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 2500.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "mi2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 2589988.110336,
+                metric: false,
+            },
+        );
+        map.insert(
+            "mi^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 2589988.110336,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Nmi2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 3429904.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Nmi^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 3429904.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Picapt2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.7921111111111e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pica2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.7921111111111e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Pica^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.7921111111111e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Picapt^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 1.7921111111111e-05,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yd2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.83612736,
+                metric: false,
+            },
+        );
+        map.insert(
+            "yd^2",
+            ConvertUnit {
+                quantity: "area",
+                ratio: 0.83612736,
+                metric: false,
+            },
+        );
+        map.insert(
+            "bit",
+            ConvertUnit {
+                quantity: "information",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "byte",
+            ConvertUnit {
+                quantity: "information",
+                ratio: 8.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "admkn",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 0.514773333,
+                metric: false,
+            },
+        );
+        map.insert(
+            "kn",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 0.514444444444444,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m/h",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 0.0002777777777777778,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m/hr",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 0.0002777777777777778,
+                metric: false,
+            },
+        );
+        map.insert(
+            "m/s",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "m/sec",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 1.0,
+                metric: true,
+            },
+        );
+        map.insert(
+            "mph",
+            ConvertUnit {
+                quantity: "speed",
+                ratio: 0.44704,
+                metric: false,
+            },
+        );
+        map.insert(
+            "C",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "cel",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "F",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "fah",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "K",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "kel",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Rank",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map.insert(
+            "Reau",
+            ConvertUnit {
+                quantity: "temperature",
+                ratio: 0.0,
+                metric: false,
+            },
+        );
+        map
+    })
+}
+
+fn convert_prefix_multiplier(unit: &str) -> Option<(&str, f64, bool)> {
+    // Returns (base_unit, multiplier, binary_prefix)
+    const BINARY: &[(&str, f64)] = &[
+        ("Yi", 1.2089258196146292e24), // 2^80
+        ("Zi", 1.1805916207174113e21), // 2^70
+        ("Ei", 1.152921504606847e18),  // 2^60
+        ("Pi", 1.125899906842624e15),  // 2^50
+        ("Ti", 1_099_511_627_776.0),   // 2^40
+        ("Gi", 1_073_741_824.0),       // 2^30
+        ("Mi", 1_048_576.0),           // 2^20
+        ("ki", 1_024.0),               // 2^10
+    ];
+    for (prefix, mult) in BINARY {
+        if let Some(base) = unit.strip_prefix(prefix) {
+            return Some((base, *mult, true));
+        }
+    }
+    const DECIMAL: &[(&str, f64)] = &[
+        ("da", 1e1),
+        ("Y", 1e24),
+        ("Z", 1e21),
+        ("E", 1e18),
+        ("P", 1e15),
+        ("T", 1e12),
+        ("G", 1e9),
+        ("M", 1e6),
+        ("k", 1e3),
+        ("h", 1e2),
+        ("e", 1e1),
+        ("d", 1e-1),
+        ("c", 1e-2),
+        ("m", 1e-3),
+        ("u", 1e-6),
+        ("n", 1e-9),
+        ("p", 1e-12),
+        ("f", 1e-15),
+        ("a", 1e-18),
+        ("z", 1e-21),
+        ("y", 1e-24),
+    ];
+    for (prefix, mult) in DECIMAL {
+        if let Some(base) = unit.strip_prefix(prefix) {
+            if !base.is_empty() {
+                return Some((base, *mult, false));
+            }
+        }
+    }
+    None
+}
+
+fn convert_lookup(unit: &str) -> Result<(&'static str, f64, f64), FormulaError> {
+    let units = convert_units();
+    if let Some(entry) = units.get(unit) {
+        return Ok((entry.quantity, entry.ratio, 1.0));
+    }
+    let Some((base, mult, binary)) = convert_prefix_multiplier(unit) else {
+        return Err(FormulaError::NA);
+    };
+    let Some(entry) = units.get(base) else {
+        return Err(FormulaError::NA);
+    };
+    if binary {
+        if entry.quantity != "information" {
+            return Err(FormulaError::NA);
+        }
+    } else if !entry.metric {
+        return Err(FormulaError::NA);
+    }
+    Ok((entry.quantity, entry.ratio, mult))
+}
+
+fn to_kelvin(value: f64, unit: &str) -> Result<f64, FormulaError> {
+    Ok(match unit {
+        "C" | "cel" => value + 273.15,
+        "F" | "fah" => (value + 459.67) * (5.0 / 9.0),
+        "K" | "kel" => value,
+        "Rank" => value * (5.0 / 9.0),
+        "Reau" => value * 1.25 + 273.15,
+        _ => return Err(FormulaError::NA),
+    })
+}
+
+fn from_kelvin(value: f64, unit: &str) -> Result<f64, FormulaError> {
+    Ok(match unit {
+        "C" | "cel" => value - 273.15,
+        "F" | "fah" => value * (9.0 / 5.0) - 459.67,
+        "K" | "kel" => value,
+        "Rank" => value * (9.0 / 5.0),
+        "Reau" => (value - 273.15) / 1.25,
+        _ => return Err(FormulaError::NA),
+    })
+}
+
+fn convert_unit_text(value: &Value) -> Result<String, FormulaError> {
+    match value {
+        Value::Error(error) => Err(error.clone()),
+        Value::Blank => Ok(String::new()),
+        Value::Text(text) => Ok(text.clone()),
+        _ => Err(FormulaError::Value),
+    }
+}
+
+/// CONVERT: Microsoft measurement-system conversion with prefixes.
+#[inline(never)]
+pub(super) fn convert_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let _ = name;
+    arity("CONVERT", args, 3, 3)?;
+    let number = to_number(&scalar_value(&args[0], env)?)?;
+    let from_unit = convert_unit_text(&scalar_value(&args[1], env)?)?;
+    let to_unit = convert_unit_text(&scalar_value(&args[2], env)?)?;
+    let units = convert_units();
+    if let Some(from_entry) = units.get(from_unit.as_str()) {
+        if from_entry.quantity == "temperature" {
+            let to_entry = units.get(to_unit.as_str()).ok_or(FormulaError::NA)?;
+            if to_entry.quantity != "temperature" {
+                return Err(FormulaError::NA);
+            }
+            let kelvin = to_kelvin(number, &from_unit)?;
+            return finite_number(from_kelvin(kelvin, &to_unit)?);
+        }
+    }
+    let (from_q, from_r, from_m) = convert_lookup(&from_unit)?;
+    let (to_q, to_r, to_m) = convert_lookup(&to_unit)?;
+    if from_q != to_q {
+        return Err(FormulaError::NA);
+    }
+    if from_q == "temperature" {
+        return Err(FormulaError::NA);
+    }
+    finite_number(number * from_r * from_m / (to_r * to_m))
 }
 
 /// HOUR, MINUTE, SECOND and TIME.

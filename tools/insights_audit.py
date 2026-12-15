@@ -29,9 +29,11 @@ INVENTORY = ROOT / "catalog" / "function_inventory.json"
 FIXTURES = ROOT / "fixtures" / "formula-cases.jsonl"
 APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 
-# Families deliberately left catalog-only after reciprocal trigonometry landed.
-# Empty until the next skipped cohort is named.
-SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {}
+# Families deliberately left catalog-only after the complex/CONVERT batch.
+SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
+    "BESSEL*": ("BESSELI", "BESSELJ", "BESSELK", "BESSELY"),
+    "ARRAYTOTEXT": ("ARRAYTOTEXT",),
+}
 
 # Independent twins that should stay in step; line counts detect silent drift.
 PAIRED_MODULES: tuple[tuple[str, str], ...] = (

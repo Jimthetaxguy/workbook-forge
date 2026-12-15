@@ -3959,6 +3959,13 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "HEX2DEC" | "HEX2OCT" | "OCT2BIN" | "OCT2DEC" | "OCT2HEX" => {
             return worksheet_functions::base_conversion_call(name, args, env);
         }
+        "COMPLEX" | "IMABS" | "IMAGINARY" | "IMARGUMENT" | "IMCONJUGATE" | "IMCOS" | "IMCOSH"
+        | "IMCOT" | "IMCSC" | "IMCSCH" | "IMDIV" | "IMEXP" | "IMLN" | "IMLOG10" | "IMLOG2"
+        | "IMPOWER" | "IMPRODUCT" | "IMREAL" | "IMSEC" | "IMSECH" | "IMSIN" | "IMSINH"
+        | "IMSQRT" | "IMSUB" | "IMSUM" | "IMTAN" => {
+            return worksheet_functions::complex_call(name, args, env);
+        }
+        "CONVERT" => return worksheet_functions::convert_call(name, args, env),
         "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
         "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
         "HOUR" | "MINUTE" | "SECOND" | "TIME" => {

@@ -604,6 +604,81 @@ def test_math_engineering_glossary_separates_documented_rules_from_profiles():
     ]
 
 
+def test_complex_convert_glossary_separates_documented_rules_from_profiles():
+    expected_arity = {
+        "COMPLEX": (2, 3),
+        "IMABS": (1, 1),
+        "IMAGINARY": (1, 1),
+        "IMARGUMENT": (1, 1),
+        "IMCONJUGATE": (1, 1),
+        "IMCOS": (1, 1),
+        "IMCOSH": (1, 1),
+        "IMCOT": (1, 1),
+        "IMCSC": (1, 1),
+        "IMCSCH": (1, 1),
+        "IMDIV": (2, 2),
+        "IMEXP": (1, 1),
+        "IMLN": (1, 1),
+        "IMLOG10": (1, 1),
+        "IMLOG2": (1, 1),
+        "IMPOWER": (2, 2),
+        "IMPRODUCT": (1, 255),
+        "IMREAL": (1, 1),
+        "IMSEC": (1, 1),
+        "IMSECH": (1, 1),
+        "IMSIN": (1, 1),
+        "IMSINH": (1, 1),
+        "IMSQRT": (1, 1),
+        "IMSUB": (2, 2),
+        "IMSUM": (1, 255),
+        "IMTAN": (1, 1),
+        "CONVERT": (3, 3),
+    }
+    printed = {
+        "COMPLEX": "COMPLEX(3,4)=3+4i",
+        "IMABS": "IMABS(\"5+12i\")=13",
+        "IMAGINARY": "IMAGINARY(\"3+4i\")=4",
+        "IMARGUMENT": "IMARGUMENT",
+        "IMCONJUGATE": "IMCONJUGATE",
+        "IMCOS": "IMCOS(\"1+i\")=0.833730025131149-0.988897705762865i",
+        "IMCOSH": "IMCOSH",
+        "IMCOT": "IMCOT",
+        "IMCSC": "IMCSC",
+        "IMCSCH": "IMCSCH",
+        "IMDIV": "IMDIV(\"-238+240i\",\"10+24i\")=5+12i",
+        "IMEXP": "IMEXP(\"1+i\")=1.46869393991589+2.28735528717884i",
+        "IMLN": "IMLN(\"3+4i\")=1.6094379124341+0.927295218001612i",
+        "IMLOG10": "IMLOG10",
+        "IMLOG2": "IMLOG2",
+        "IMPOWER": "IMPOWER(\"2+3i\",3)=-46+9.00000000000001i",
+        "IMPRODUCT": "IMPRODUCT",
+        "IMREAL": "IMREAL(\"6-9i\")=6",
+        "IMSEC": "IMSEC",
+        "IMSECH": "IMSECH",
+        "IMSIN": "IMSIN(\"4+3i\")=-7.61923172032141-6.548120040911i",
+        "IMSINH": "IMSINH",
+        "IMSQRT": "IMSQRT(\"1+i\")=1.09868411346781+0.455089860562227i",
+        "IMSUB": "IMSUB(\"13+4i\",\"5+3i\")=8+i",
+        "IMSUM": "IMSUM(\"3+6i\",\"5-2i\")=8+4i",
+        "IMTAN": "IMTAN",
+        "CONVERT": "CONVERT(68,\"F\",\"C\")=20",
+    }
+    for name, (minimum, maximum) in expected_arity.items():
+        entry = lookup_function(name)
+        assert function_status(name, "python") == "conformance-tested"
+        assert function_status(name, "rust") == "conformance-tested"
+        assert entry["implementation"]["arity"] == {"min": minimum, "max": maximum}
+        assert entry["implementation"]["evidence_grade"] == "dual_engine"
+        assert "ms-" + name.lower() in entry["semantic_spec"]["source_refs"]
+        semantics = entry["semantic_spec"]["semantics"]
+        assert "Microsoft documents" in semantics["documented_behavior"]
+        assert printed[name] in semantics["documented_behavior"]
+        if name.startswith("IM") or name == "COMPLEX":
+            assert "complex_text_profile" in semantics
+        if name == "CONVERT":
+            assert "unit_ratio_profile" in semantics
+
+
 def test_coupon_bond_and_subtotal_glossary_separates_documented_rules_from_profiles():
     expected_arity = {
         "PRICE": (6, 7),

@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 283 implemented / 238 catalog-only of
-521 inventory functions; 3,513 shared fixture cases; 283 semantic specs; every
+**Scope snapshot (from the appendix).** 310 implemented / 211 catalog-only of
+521 inventory functions; 3,558 shared fixture cases; 310 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,7 +124,8 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-238 catalog-only names. **Skipped families** from the appendix: (none). Rank 6
+211 catalog-only names. **Skipped families** from the appendix: BESSEL*,
+ARRAYTOTEXT. Rank 6
 reciprocal trigonometry and rank 7 simple financial leftovers
 (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
 shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
@@ -155,7 +156,7 @@ Information 8, Cube 7, Math and trigonometry 5, Financial 4, …
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
 | 8 | **Compatibility aliases** (37) | Mostly renames of Statistical modern names not yet implemented — **do not** add aliases before the modern function. | — | Track only; implement modern Statistical first when prioritized. |
 | 9 | **Statistical distributions / forecast** (87) | High Excel surface, high numeric-profile risk, low agent urgency vs lookups/text. | `L` | Defer until Excel observation capacity exists. |
-| 10 | **Engineering complex / BESSEL / CONVERT**, Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Explicit refuse with typed reason remains correct. |
+| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; BESSEL* deferred (printed J digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---
 
