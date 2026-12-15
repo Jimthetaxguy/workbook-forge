@@ -20,6 +20,28 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Hypothesis tests + descriptive/regression catalog batch
+
+- **Change:** Dual-engine hypothesis tests and remaining verifiable descriptive
+  / regression statistics that reuse the #269 gamma/beta/normal helpers:
+  `CHISQ.TEST`/`CHITEST`, `T.TEST`/`TTEST`, `F.TEST`/`FTEST`, `Z.TEST`/`ZTEST`,
+  `BINOM.DIST.RANGE`, `SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`FORECAST`/`STEYX`/
+  `RSQ`/`CORREL`/`PEARSON`, `COVARIANCE.P`/`COVARIANCE.S`/`COVAR`,
+  `PERCENTILE.INC`/`EXC`/`PERCENTILE`, `QUARTILE.INC`/`EXC`/`QUARTILE`,
+  `PERCENTRANK.INC`/`EXC`/`PERCENTRANK`, `RANK.AVG`, `DEVSQ`/`AVEDEV`/
+  `GEOMEAN`/`HARMEAN`/`SKEW`/`SKEW.P`/`TRIMMEAN`/`MODE.MULT`/`FISHER`/
+  `FISHERINV`, plus `MODE`/`STDEV`/`STDEVP`/`VAR`/`VARP` aliases. Coverage
+  370→415 implemented; catalog-only 151→106; fixtures 3652→3705; sources
+  400→445; semantic specs 370→415.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
+  (General-format array rendering); `ODDF*`/`ODDL*` (odd first/last coupon
+  cash-flows not pinned to a Microsoft example in this batch);
+  `FORECAST.ETS*`, `LINEST`/`LOGEST`/`TREND`/`GROWTH`, `FREQUENCY`, `KURT`,
+  `PROB`, `HYPGEOM*`, `NEGBINOM*`, and `*A` aggregate variants.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only.
+
 ## 2026-12-15 — Statistical distributions + ERF catalog batch
 
 - **Change:** Dual-engine `ERF`/`ERF.PRECISE`/`ERFC`/`ERFC.PRECISE` plus the

@@ -38,14 +38,9 @@ UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
         "workaround": "VLOOKUP / XLOOKUP / INDEX+MATCH (all supported)",
     },
     {
-        "name": "FORECAST",
-        "want": "Statistical forecast of revenue",
-        "workaround": "Explicit growth: prior*(1+rate) chains with POWER",
-    },
-    {
         "name": "TREND",
         "want": "Linear trend projections",
-        "workaround": "Authored slope/intercept inputs and arithmetic",
+        "workaround": "FORECAST.LINEAR / SLOPE / INTERCEPT, or authored arithmetic",
     },
     {
         "name": "GROWTH",
@@ -56,36 +51,6 @@ UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
         "name": "LINEST",
         "want": "Regression coefficients for sensitivity",
         "workaround": "Supply coefficients as inputs; STDEV.P/S for dispersion",
-    },
-    {
-        "name": "PERCENTILE",
-        "want": "Sensitivity percentile bands",
-        "workaround": "Precomputed percentile inputs or SMALL/LARGE",
-    },
-    {
-        "name": "QUARTILE",
-        "want": "Quartile stress cases",
-        "workaround": "Authored quartile cutoffs as inputs",
-    },
-    {
-        "name": "STDEV",
-        "want": "Compatibility alias for sample stdev",
-        "workaround": "STDEV.S / STDEV.P (both supported)",
-    },
-    {
-        "name": "VAR",
-        "want": "Compatibility alias for variance",
-        "workaround": "VAR.S / VAR.P (both supported)",
-    },
-    {
-        "name": "CORREL",
-        "want": "Correlation of drivers in forecast sensitivity",
-        "workaround": "Omit cross-driver correlation; vary one driver at a time",
-    },
-    {
-        "name": "COVAR",
-        "want": "Covariance of drivers",
-        "workaround": "Same as CORREL — independent sensitivity cases",
     },
 )
 

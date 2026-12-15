@@ -3062,8 +3062,18 @@ def _eval(
             return _aggregate_call(name, node.children, cells, sheet_name, budget)
         if name in {"LARGE", "SMALL"}:
             return _order_statistic_call(name, node.children, cells, sheet_name, budget)
-        if name in {"RANK.EQ", "RANK"}:
+        if name in {"RANK.EQ", "RANK", "RANK.AVG"}:
             return _rank_call(name, node.children, cells, sheet_name, budget)
+        if name in _PERCENTILE_FUNCTIONS:
+            return _percentile_call(name, node.children, cells, sheet_name, budget)
+        if name in _REGRESSION_FUNCTIONS:
+            return _regression_call(name, node.children, cells, sheet_name, budget)
+        if name in _HYPOTHESIS_FUNCTIONS:
+            return _hypothesis_call(name, node.children, cells, sheet_name, budget)
+        if name in _FISHER_TRIM_MODE_NAMES:
+            return _fisher_trimmean_mode_mult_call(
+                name, node.children, cells, sheet_name, budget
+            )
         if name == "AVERAGEA":
             return _averagea_call(node.children, cells, sheet_name, budget)
         if name == "SUMPRODUCT":
@@ -5085,7 +5095,11 @@ from .worksheet_functions import (  # noqa: E402
     _CASH_FLOW_ARITY,
     _COUPON_BOND_ARITY,
     _DISCOUNT_MATURITY_ARITY,
+    _FISHER_TRIM_MODE_NAMES,
+    _HYPOTHESIS_FUNCTIONS,
     _MATH_ENGINEERING_ARITY,
+    _PERCENTILE_FUNCTIONS,
+    _REGRESSION_FUNCTIONS,
     _SIMPLE_FINANCIAL_ARITY,
     _STAT_DIST_ARITY,
     _TEXT_FORMAT_ARITY,
@@ -5099,6 +5113,10 @@ from .worksheet_functions import (  # noqa: E402
     _base_conversion_call,
     _complex_call,
     _convert_call,
+    _fisher_trimmean_mode_mult_call,
+    _hypothesis_call,
+    _percentile_call,
+    _regression_call,
     _stat_dist_call,
     _cash_flow_call,
     _choose_call,

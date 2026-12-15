@@ -14,8 +14,8 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 370 implemented / 151 catalog-only of
-521 inventory functions; 3,652 shared fixture cases; 370 semantic specs; every
+**Scope snapshot (from the appendix).** 415 implemented / 106 catalog-only of
+521 inventory functions; 3,705 shared fixture cases; 415 semantic specs; every
 implemented function is still `evidence_grade: dual_engine` and
 `profile_class: unclassified`; zero `excel_observed`.
 
@@ -124,24 +124,26 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-151 catalog-only names. **Skipped families** from the appendix: BESSEL*,
-ARRAYTOTEXT, CHISQ.TEST/T.TEST/F.TEST, BINOM.DIST.RANGE. Rank 6
-reciprocal trigonometry and rank 7 simple financial leftovers
-(`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/`DOLLARDE`/`DOLLARFR`/`ISPMT`)
-shipped 2026-12-13 / 2026-12-14. Rank 3 ledger text formats
-(`TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR`) plus `CEILING.PRECISE`/`FLOOR.PRECISE`/
-`ISO.CEILING` shipped 2026-12-14. Rank 4 array shaping shipped 2026-12-14.
-Discount/maturity securities (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/
-`YIELDDISC`/`PRICEMAT`/`YIELDMAT`) shipped 2026-12-14. Coupon
+106 catalog-only names. **Skipped families** from the appendix: BESSEL*,
+ARRAYTOTEXT, ODDF*/ODDL*. Rank 6 reciprocal trigonometry and rank 7 simple
+financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/
+`DOLLARDE`/`DOLLARFR`/`ISPMT`) shipped 2026-12-13 / 2026-12-14. Rank 3 ledger
+text formats (`TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR`) plus
+`CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING` shipped 2026-12-14. Rank 4
+array shaping shipped 2026-12-14. Discount/maturity securities
+(`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/`YIELDDISC`/`PRICEMAT`/
+`YIELDMAT`) shipped 2026-12-14. Coupon
 `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT`/`ACCRINTM` plus
 `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain. Math/
 engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
 `SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
 and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
+Hypothesis tests, `BINOM.DIST.RANGE`, regression/correlation/covariance,
+percentiles/ranks, and descriptive aggregates shipped 2026-12-15.
 
 Catalog-only by category: see the regenerated appendix
-(`docs/insights-audit.generated.md`); Statistical/Engineering/Compatibility
-shrank after the ERF + distributions batch (2026-12-15).
+(`docs/insights-audit.generated.md`); Statistical shrank again after the
+hypothesis/descriptive batch (2026-12-15).
 
 ### Ranked implementation batches
 
@@ -155,7 +157,7 @@ shrank after the ERF + distributions batch (2026-12-15).
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
-| 9 | **Statistical distributions / forecast** | Core distribution family (normal/gamma/beta/binom/Poisson/chi-square/t/F/…) and ERF shipped 2026-12-15; leftover forecast/`LINEST`/rank-percentile and TEST forms remain. | `L` | Closed for the erf/gamma/beta/normal-family slice; leave `*TEST`, `BINOM.DIST.RANGE`, forecast/regression for later. |
+| 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, and descriptive aggregates shipped in the follow-on batch the same day. Leftover ETS/`LINEST`/`FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A` remain. | `L` | Closed for the erf/distributions and hypothesis/descriptive slices; leave ETS/`LINEST` and specialty distributions for later. |
 | 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; BESSEL* deferred (printed J digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---

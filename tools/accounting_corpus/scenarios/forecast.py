@@ -50,10 +50,11 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
         functions_used=[],
         description="Multi-period forecast with growth chain and sensitivity case.",
         notes=[
-            "FORECAST, TREND, GROWTH, and LINEST are unsupported; growth uses "
-            "POWER and prior-period links. CORREL/COVAR unsupported for joint "
-            "driver shocks — sensitivity varies one assumption. Large presets "
-            "add parallel streams (≤600 periods) with growth capped for float64."
+            "TREND, GROWTH, and LINEST remain unused here; growth uses "
+            "POWER and prior-period links (FORECAST.LINEAR is available but "
+            "not required for this corpus). Sensitivity varies one assumption. "
+            "Large presets add parallel streams (≤600 periods) with growth "
+            "capped for float64."
         ],
     )
     sheet = "Forecast"

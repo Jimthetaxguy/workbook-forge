@@ -296,8 +296,8 @@
       "name": "AVEDEV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "AVERAGE": {
       "name": "AVERAGE",
@@ -429,8 +429,8 @@
       "name": "BINOM.DIST.RANGE",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BINOM.INV": {
       "name": "BINOM.INV",
@@ -583,15 +583,15 @@
       "name": "CHISQ.TEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHITEST": {
       "name": "CHITEST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CHOOSE": {
       "name": "CHOOSE",
@@ -709,8 +709,8 @@
       "name": "CORREL",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COS": {
       "name": "COS",
@@ -821,22 +821,22 @@
       "name": "COVAR",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COVARIANCE.P": {
       "name": "COVARIANCE.P",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "COVARIANCE.S": {
       "name": "COVARIANCE.S",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "CRITBINOM": {
       "name": "CRITBINOM",
@@ -1059,8 +1059,8 @@
       "name": "DEVSQ",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DGET": {
       "name": "DGET",
@@ -1311,8 +1311,8 @@
       "name": "F.TEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FACT": {
       "name": "FACT",
@@ -1381,15 +1381,15 @@
       "name": "FISHER",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FISHERINV": {
       "name": "FISHERINV",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FIXED": {
       "name": "FIXED",
@@ -1423,8 +1423,8 @@
       "name": "FORECAST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FORECAST.ETS": {
       "name": "FORECAST.ETS",
@@ -1458,8 +1458,8 @@
       "name": "FORECAST.LINEAR",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FORMULATEXT": {
       "name": "FORMULATEXT",
@@ -1479,8 +1479,8 @@
       "name": "FTEST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FV": {
       "name": "FV",
@@ -1563,8 +1563,8 @@
       "name": "GEOMEAN",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "GESTEP": {
       "name": "GESTEP",
@@ -1598,8 +1598,8 @@
       "name": "HARMEAN",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HEX2BIN": {
       "name": "HEX2BIN",
@@ -1906,8 +1906,8 @@
       "name": "INTERCEPT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "INTRATE": {
       "name": "INTRATE",
@@ -2326,15 +2326,15 @@
       "name": "MODE",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MODE.MULT": {
       "name": "MODE.MULT",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MODE.SNGL": {
       "name": "MODE.SNGL",
@@ -2592,29 +2592,29 @@
       "name": "PEARSON",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTILE": {
       "name": "PERCENTILE",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTILE.EXC": {
       "name": "PERCENTILE.EXC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTILE.INC": {
       "name": "PERCENTILE.INC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTOF": {
       "name": "PERCENTOF",
@@ -2627,22 +2627,22 @@
       "name": "PERCENTRANK",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTRANK.EXC": {
       "name": "PERCENTRANK.EXC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTRANK.INC": {
       "name": "PERCENTRANK.INC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERMUT": {
       "name": "PERMUT",
@@ -2774,22 +2774,22 @@
       "name": "QUARTILE",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "QUARTILE.EXC": {
       "name": "QUARTILE.EXC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "QUARTILE.INC": {
       "name": "QUARTILE.INC",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "QUOTIENT": {
       "name": "QUOTIENT",
@@ -2837,8 +2837,8 @@
       "name": "RANK.AVG",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "RANK.EQ": {
       "name": "RANK.EQ",
@@ -2984,8 +2984,8 @@
       "name": "RSQ",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "RTD": {
       "name": "RTD",
@@ -3089,15 +3089,15 @@
       "name": "SKEW",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SKEW.P": {
       "name": "SKEW.P",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SLN": {
       "name": "SLN",
@@ -3110,8 +3110,8 @@
       "name": "SLOPE",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SMALL": {
       "name": "SMALL",
@@ -3159,8 +3159,8 @@
       "name": "STDEV",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STDEV.P": {
       "name": "STDEV.P",
@@ -3187,8 +3187,8 @@
       "name": "STDEVP",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STDEVPA": {
       "name": "STDEVPA",
@@ -3201,8 +3201,8 @@
       "name": "STEYX",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "STOCKHISTORY": {
       "name": "STOCKHISTORY",
@@ -3341,8 +3341,8 @@
       "name": "T.TEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TAKE": {
       "name": "TAKE",
@@ -3502,8 +3502,8 @@
       "name": "TRIMMEAN",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRIMRANGE": {
       "name": "TRIMRANGE",
@@ -3530,8 +3530,8 @@
       "name": "TTEST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TYPE": {
       "name": "TYPE",
@@ -3586,8 +3586,8 @@
       "name": "VAR",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VAR.P": {
       "name": "VAR.P",
@@ -3614,8 +3614,8 @@
       "name": "VARP",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VARPA": {
       "name": "VARPA",
@@ -3782,15 +3782,15 @@
       "name": "Z.TEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ZTEST": {
       "name": "ZTEST",
       "known": true,
       "category": "Compatibility",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     }
   }
 }

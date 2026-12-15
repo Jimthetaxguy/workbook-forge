@@ -8,20 +8,19 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented (entries in `catalog/formulas.json`): **370**
-- Catalog-only: **151**
-- Semantic specs: **370**
-- Shared fixture cases: **3652**
-- Evidence grades: `{'dual_engine': 370}`
-- Profile classes: `{'unclassified': 370}`
+- Implemented (entries in `catalog/formulas.json`): **415**
+- Catalog-only: **106**
+- Semantic specs: **415**
+- Shared fixture cases: **3705**
+- Evidence grades: `{'dual_engine': 415}`
+- Profile classes: `{'unclassified': 415}`
 
 ### Catalog-only by category
 
 | Count | Category |
 | ---: | --- |
-| 52 | Statistical |
 | 20 | Text |
-| 16 | Compatibility |
+| 20 | Statistical |
 | 12 | Database |
 | 9 | Lookup and reference |
 | 8 | Logical |
@@ -32,13 +31,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | Financial |
 | 3 | Add-in and Automation |
 | 3 | Web |
+| 3 | Compatibility |
 
 ### Skipped families still catalog-only
 
 - **BESSEL*:** `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`
 - **ARRAYTOTEXT:** `ARRAYTOTEXT`
-- **CHISQ.TEST/T.TEST/F.TEST:** `CHISQ.TEST`, `CHITEST`, `T.TEST`, `TTEST`, `F.TEST`, `FTEST`
-- **BINOM.DIST.RANGE:** `BINOM.DIST.RANGE`
+- **ODDF*/ODDL*:** `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
 
 ### Implemented without a semantic_spec (0)
 
@@ -48,8 +47,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7198 | `rust/src/lib.rs` | 10039 | 0.717 |
-| `python/workbook_forge/worksheet_functions.py` | 5788 | `rust/src/worksheet_functions.rs` | 7684 | 0.753 |
+| `python/workbook_forge/__init__.py` | 7216 | `rust/src/lib.rs` | 10052 | 0.718 |
+| `python/workbook_forge/worksheet_functions.py` | 6392 | `rust/src/worksheet_functions.rs` | 8386 | 0.762 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -57,7 +56,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1407 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1324 | `rust/src/toolkit.rs` | 4986 | 0.266 |
+| `python/workbook_forge/python_engine.py` | 1324 | `rust/src/toolkit.rs` | 5031 | 0.263 |
 | `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2823 | 0.221 |
 
 ## Largest modules by area
@@ -66,8 +65,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7198 | `python/workbook_forge/__init__.py` |
-| 5788 | `python/workbook_forge/worksheet_functions.py` |
+| 7216 | `python/workbook_forge/__init__.py` |
+| 6392 | `python/workbook_forge/worksheet_functions.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1324 | `python/workbook_forge/python_engine.py` |
@@ -86,9 +85,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 10039 | `rust/src/lib.rs` |
-| 7684 | `rust/src/worksheet_functions.rs` |
-| 4986 | `rust/src/toolkit.rs` |
+| 10052 | `rust/src/lib.rs` |
+| 8386 | `rust/src/worksheet_functions.rs` |
+| 5031 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
@@ -114,8 +113,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
+| 502 | `web/univer-spike/src/function-notes.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
-| 457 | `web/univer-spike/src/function-notes.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 291 | `web/univer-spike/src/view-modules/types.ts` |
@@ -148,7 +147,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (157)
+## Implemented functions with fewer than 5 fixture mentions (202)
 
 | Mentions | Function |
 | ---: | --- |
@@ -164,6 +163,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 0 | `T.DIST.RT` |
 | 0 | `T.INV.2T` |
 | 0 | `TINV` |
+| 1 | `AVEDEV` |
 | 1 | `BETA.DIST` |
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
@@ -172,16 +172,29 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `BITXOR` |
 | 1 | `CHIDIST` |
 | 1 | `CHISQ.INV` |
+| 1 | `CHITEST` |
 | 1 | `CONFIDENCE` |
 | 1 | `CONFIDENCE.NORM` |
 | 1 | `CONFIDENCE.T` |
+| 1 | `CORREL` |
+| 1 | `COVAR` |
+| 1 | `COVARIANCE.P` |
+| 1 | `COVARIANCE.S` |
 | 1 | `CRITBINOM` |
+| 1 | `DEVSQ` |
 | 1 | `ERFC.PRECISE` |
 | 1 | `EXPONDIST` |
+| 1 | `F.TEST` |
 | 1 | `FDIST` |
+| 1 | `FISHERINV` |
+| 1 | `FORECAST` |
+| 1 | `FORECAST.LINEAR` |
+| 1 | `FTEST` |
 | 1 | `GAMMA.INV` |
 | 1 | `GAMMALN.PRECISE` |
 | 1 | `GAUSS` |
+| 1 | `GEOMEAN` |
+| 1 | `HARMEAN` |
 | 1 | `IMCONJUGATE` |
 | 1 | `IMCOS` |
 | 1 | `IMCOSH` |
@@ -200,31 +213,57 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `IMSQRT` |
 | 1 | `IMSUB` |
 | 1 | `IMTAN` |
+| 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
+| 1 | `MODE` |
+| 1 | `MODE.MULT` |
 | 1 | `NORMDIST` |
 | 1 | `NORMINV` |
 | 1 | `NORMSDIST` |
 | 1 | `NORMSINV` |
+| 1 | `PEARSON` |
+| 1 | `PERCENTILE` |
+| 1 | `PERCENTILE.EXC` |
+| 1 | `PERCENTILE.INC` |
+| 1 | `PERCENTRANK` |
+| 1 | `PERCENTRANK.EXC` |
+| 1 | `PERCENTRANK.INC` |
 | 1 | `PHI` |
 | 1 | `POISSON` |
+| 1 | `QUARTILE` |
+| 1 | `QUARTILE.EXC` |
+| 1 | `QUARTILE.INC` |
+| 1 | `RANK.AVG` |
+| 1 | `RSQ` |
+| 1 | `SKEW` |
+| 1 | `SKEW.P` |
 | 1 | `STANDARDIZE` |
+| 1 | `STDEV` |
+| 1 | `STDEVP` |
+| 1 | `STEYX` |
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
 | 1 | `T.DIST.2T` |
 | 1 | `T.INV` |
 | 1 | `TDIST` |
+| 1 | `TTEST` |
+| 1 | `VAR` |
+| 1 | `VARP` |
 | 1 | `WEIBULL` |
+| 1 | `ZTEST` |
 | 2 | `ABS` |
 | 2 | `BITLSHIFT` |
 | 2 | `BITRSHIFT` |
 | 2 | `CHISQ.DIST.RT` |
 | 2 | `CHISQ.INV.RT` |
+| 2 | `CHISQ.TEST` |
 | 2 | `CHOOSEROWS` |
 | 2 | `DEC2OCT` |
 | 2 | `ERF.PRECISE` |
 | 2 | `EXPON.DIST` |
+| 2 | `FISHER` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.DIST` |
 | 2 | `GAMMALN` |
@@ -247,10 +286,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `POISSON.DIST` |
 | 2 | `RECEIVED` |
 | 2 | `SERIESSUM` |
+| 2 | `SLOPE` |
 | 2 | `SUMX2MY2` |
+| 2 | `T.TEST` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TRIM` |
+| 2 | `TRIMMEAN` |
 | 2 | `UPPER` |
 | 2 | `VSTACK` |
 | 2 | `WEIBULL.DIST` |
@@ -260,6 +302,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `AVERAGEIF` |
 | 3 | `BIN2OCT` |
 | 3 | `BINOM.DIST` |
+| 3 | `BINOM.DIST.RANGE` |
 | 3 | `CHOOSECOLS` |
 | 3 | `COUNTBLANK` |
 | 3 | `DELTA` |
@@ -275,7 +318,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `ISO.CEILING` |
 | 3 | `LOGNORM.DIST` |
 | 3 | `MAX` |
-| 3 | `MIN` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
 | 3 | `SQRTPI` |
@@ -303,12 +345,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HSTACK` |
 | 4 | `IMAGINARY` |
 | 4 | `ISPMT` |
+| 4 | `MIN` |
 | 4 | `NOMINAL` |
 | 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
 | 4 | `T.DIST` |
 | 4 | `YIELD` |
+| 4 | `Z.TEST` |
 
 ## Documentation mention gaps
 
