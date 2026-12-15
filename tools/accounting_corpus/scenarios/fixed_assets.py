@@ -34,7 +34,7 @@ def build(preset: str, target_cells: int, *, seed: int = 42) -> FixtureBundle:
         functions_used=[],
         description="Fixed asset register with SLN and year-1 DDB depreciation.",
         notes=[
-            "Wanted FORECAST/TREND for residual-value curves are unsupported; "
+            "TREND for residual-value curves is unused here; "
             "schedule uses SLN/DDB only."
         ],
     )

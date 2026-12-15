@@ -2461,10 +2461,58 @@ _AGGREGATE_FUNCTIONS = {
     "SUMSQ": 255,
     "MEDIAN": 255,
     "MODE.SNGL": 254,
+    "MODE": 254,
     "STDEV.S": 254,
     "STDEV.P": 254,
+    "STDEV": 254,
+    "STDEVP": 254,
     "VAR.S": 254,
     "VAR.P": 254,
+    "VAR": 254,
+    "VARP": 254,
+    "DEVSQ": 255,
+    "AVEDEV": 255,
+    "GEOMEAN": 255,
+    "HARMEAN": 255,
+    "SKEW": 255,
+    "SKEW.P": 255,
+}
+
+_PERCENTILE_FUNCTIONS = {
+    "PERCENTILE.INC",
+    "PERCENTILE.EXC",
+    "PERCENTILE",
+    "QUARTILE.INC",
+    "QUARTILE.EXC",
+    "QUARTILE",
+    "PERCENTRANK.INC",
+    "PERCENTRANK.EXC",
+    "PERCENTRANK",
+}
+
+_REGRESSION_FUNCTIONS = {
+    "SLOPE",
+    "INTERCEPT",
+    "FORECAST",
+    "FORECAST.LINEAR",
+    "RSQ",
+    "STEYX",
+    "PEARSON",
+    "CORREL",
+    "COVARIANCE.P",
+    "COVARIANCE.S",
+    "COVAR",
+}
+
+_HYPOTHESIS_FUNCTIONS = {
+    "CHISQ.TEST",
+    "CHITEST",
+    "T.TEST",
+    "TTEST",
+    "F.TEST",
+    "FTEST",
+    "Z.TEST",
+    "ZTEST",
 }
 
 _MATH_ENGINEERING_ARITY = {
@@ -3612,7 +3660,7 @@ def _aggregate_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """PRODUCT, SUMSQ, MEDIAN, MODE.SNGL, STDEV.S, STDEV.P, VAR.S and VAR.P."""
+    """PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*."""
     arity_error = _arity_range(name, 1, _AGGREGATE_FUNCTIONS[name], len(children))
     if arity_error is not None:
         return arity_error
@@ -3637,12 +3685,50 @@ def _aggregate_call(
         if not numbers:
             return ErrorValue("#NUM!", "MEDIAN has no numbers")
         return _finite_number(_sorted_median(sorted(numbers)))
-    if name == "MODE.SNGL":
+    if name in {"MODE.SNGL", "MODE"}:
         mode = _first_mode(numbers)
         if mode is None:
-            return ErrorValue("#N/A", "MODE.SNGL found no repeated number")
+            return ErrorValue("#N/A", f"{name} found no repeated number")
         return _finite_number(mode)
-    sample = name in {"STDEV.S", "VAR.S"}
+    if name == "DEVSQ":
+        if not numbers:
+            return ErrorValue("#NUM!", "DEVSQ has no numbers")
+        mean = sum(numbers) / len(numbers)
+        return _finite_number(sum((number - mean) ** 2 for number in numbers))
+    if name == "AVEDEV":
+        if not numbers:
+            return ErrorValue("#NUM!", "AVEDEV has no numbers")
+        mean = sum(numbers) / len(numbers)
+        return _finite_number(sum(abs(number - mean) for number in numbers) / len(numbers))
+    if name == "GEOMEAN":
+        if not numbers or any(number <= 0 for number in numbers):
+            return ErrorValue("#NUM!", "GEOMEAN requires positive numbers")
+        return _finite_number(
+            math.exp(sum(math.log(number) for number in numbers) / len(numbers))
+        )
+    if name == "HARMEAN":
+        if not numbers or any(number <= 0 for number in numbers):
+            return ErrorValue("#NUM!", "HARMEAN requires positive numbers")
+        return _finite_number(len(numbers) / sum(1.0 / number for number in numbers))
+    if name in {"SKEW", "SKEW.P"}:
+        count = len(numbers)
+        if count < 3:
+            return ErrorValue("#DIV/0!", f"{name} needs more numbers")
+        mean = sum(numbers) / count
+        if name == "SKEW":
+            sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            if sample_var <= 0:
+                return ErrorValue("#DIV/0!", "SKEW requires positive variance")
+            stdev = math.sqrt(sample_var)
+            cubed = sum(((number - mean) / stdev) ** 3 for number in numbers)
+            return _finite_number(count / ((count - 1) * (count - 2)) * cubed)
+        pop_var = sum((number - mean) ** 2 for number in numbers) / count
+        if pop_var <= 0:
+            return ErrorValue("#DIV/0!", "SKEW.P requires positive variance")
+        stdev = math.sqrt(pop_var)
+        cubed = sum(((number - mean) / stdev) ** 3 for number in numbers)
+        return _finite_number(cubed / count)
+    sample = name in {"STDEV.S", "VAR.S", "STDEV", "VAR"}
     count = len(numbers)
     if count < (2 if sample else 1):
         return ErrorValue("#DIV/0!", f"{name} needs more numbers")
@@ -3657,7 +3743,8 @@ def _aggregate_call(
     variance = squares / (count - 1 if sample else count)
     if not math.isfinite(variance):
         return ErrorValue("#NUM!", "result is outside the supported numeric range")
-    return _finite_number(math.sqrt(variance) if name.startswith("STDEV") else variance)
+    stdev_name = name.startswith("STDEV")
+    return _finite_number(math.sqrt(variance) if stdev_name else variance)
 
 
 def _order_statistic_call(
@@ -3692,7 +3779,7 @@ def _rank_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """RANK.EQ and RANK: one more than the count of numbers ahead of `number`."""
+    """RANK.EQ, RANK and RANK.AVG over a reference or array of numbers."""
     arity_error = _arity_range(name, 2, 3, len(children))
     if arity_error is not None:
         return arity_error
@@ -3722,9 +3809,15 @@ def _rank_call(
     if number not in numbers:
         return ErrorValue("#N/A", f"{name} number is not in the list")
     ahead = 0
+    ties = 0
     for listed in numbers:
-        if (listed < number) if ascending else (listed > number):
+        if listed == number:
+            ties += 1
+        elif (listed < number) if ascending else (listed > number):
             ahead += 1
+    if name == "RANK.AVG" and ties > 1:
+        # Average of the RANK.EQ ranks that the tied values share.
+        return float(ahead + 1) + (ties - 1) / 2.0
     return float(ahead + 1)
 
 
@@ -4878,6 +4971,8 @@ _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
     "CONFIDENCE.NORM": (3, 3),
     "CONFIDENCE": (3, 3),
     "CONFIDENCE.T": (3, 3),
+    # Binomial range (uses the same beta/PMF kernels)
+    "BINOM.DIST.RANGE": (3, 4),
 }
 
 
@@ -5785,4 +5880,516 @@ def _stat_dist_call(
             return _finite_number(crit * se)
         return _finite_number(_normal_inv(1.0 - alpha / 2.0) * se)
 
+    if name == "BINOM.DIST.RANGE":
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        trials = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(trials, ErrorValue):
+            return trials
+        prob = numbers[1]
+        number_s = _truncate_nonneg_int(numbers[2], name)
+        if isinstance(number_s, ErrorValue):
+            return number_s
+        number_s2 = number_s
+        if len(children) == 4:
+            end = _number_argument(children[3], cells, sheet_name, budget)
+            if isinstance(end, ErrorValue):
+                return end
+            number_s2 = _truncate_nonneg_int(end, name)
+            if isinstance(number_s2, ErrorValue):
+                return number_s2
+        if (
+            not (0.0 <= prob <= 1.0)
+            or number_s > trials
+            or number_s2 > trials
+            or number_s2 < number_s
+        ):
+            return ErrorValue("#NUM!", "BINOM.DIST.RANGE arguments are out of domain")
+
+        def binom_cdf(k: int) -> float:
+            if k < 0:
+                return 0.0
+            if k >= trials:
+                return 1.0
+            return _betai(trials - k, k + 1, 1.0 - prob)
+
+        return _finite_number(binom_cdf(number_s2) - binom_cdf(number_s - 1))
+
     return ErrorValue("#NAME?", f"unsupported statistical function {name}")
+
+
+def _collect_reference_numbers(
+    child: _Node,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[float] | ErrorValue:
+    """Numbers from a reference or array; text/logical/blank cells are skipped."""
+    evaluated = _eval(child, cells, sheet_name, budget)
+    if isinstance(evaluated, ErrorValue):
+        return evaluated
+    numbers: list[float] = []
+    for value in _flatten((_dereference(evaluated),)):
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            listed = _binary64(value)
+            if isinstance(listed, ErrorValue):
+                return listed
+            numbers.append(listed)
+    return numbers
+
+
+def _percentile_inclusive(ordered: list[float], k: float) -> float:
+    """PERCENTILE.INC / PERCENTILE interpolation at index k*(n-1)."""
+    if len(ordered) == 1:
+        return ordered[0]
+    position = k * (len(ordered) - 1)
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] + weight * (ordered[upper] - ordered[lower])
+
+
+def _percentile_exclusive(ordered: list[float], k: float) -> float | ErrorValue:
+    """PERCENTILE.EXC interpolation at index k*(n+1); out-of-range k is #NUM!.
+
+    Valid k includes the endpoints 1/(n+1) and n/(n+1), which return the
+    minimum and maximum. Values strictly outside that closed exclusive-rank
+    window cannot be interpolated and return #NUM!.
+    """
+    count = len(ordered)
+    # h = k*(n+1) in 1-based rank space; accept 1 <= h <= n.
+    if k < 1.0 / (count + 1) or k > count / (count + 1):
+        return ErrorValue("#NUM!", "PERCENTILE.EXC k is outside the exclusive range")
+    position = k * (count + 1) - 1.0
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower < 0 or upper >= count:
+        return ErrorValue("#NUM!", "PERCENTILE.EXC k is outside the exclusive range")
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] + weight * (ordered[upper] - ordered[lower])
+
+
+def _percentile_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """PERCENTILE*/QUARTILE*/PERCENTRANK* over a numeric array."""
+    if name.startswith("PERCENTRANK"):
+        arity_error = _arity_range(name, 2, 3, len(children))
+    else:
+        arity_error = _arity_range(name, 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+    numbers = _collect_reference_numbers(children[0], cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
+    if not numbers:
+        return ErrorValue("#NUM!", f"{name} has no numbers")
+    ordered = sorted(numbers)
+
+    if name in {"PERCENTILE.INC", "PERCENTILE", "PERCENTILE.EXC"}:
+        k = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(k, ErrorValue):
+            return k
+        if k < 0 or k > 1:
+            return ErrorValue("#NUM!", f"{name} k must be between 0 and 1")
+        if name == "PERCENTILE.EXC":
+            result = _percentile_exclusive(ordered, k)
+            return result if isinstance(result, ErrorValue) else _finite_number(result)
+        return _finite_number(_percentile_inclusive(ordered, k))
+
+    if name in {"QUARTILE.INC", "QUARTILE", "QUARTILE.EXC"}:
+        quart = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(quart, ErrorValue):
+            return quart
+        q = int(math.floor(quart))
+        if name == "QUARTILE.EXC":
+            if q not in (1, 2, 3):
+                return ErrorValue("#NUM!", "QUARTILE.EXC quart must be 1, 2 or 3")
+            result = _percentile_exclusive(ordered, q / 4.0)
+            return result if isinstance(result, ErrorValue) else _finite_number(result)
+        if q < 0 or q > 4:
+            return ErrorValue("#NUM!", f"{name} quart must be between 0 and 4")
+        return _finite_number(_percentile_inclusive(ordered, q / 4.0))
+
+    # PERCENTRANK* (PERCENTRANK compatibility alias matches PERCENTRANK.INC).
+    x = _number_argument(children[1], cells, sheet_name, budget)
+    if isinstance(x, ErrorValue):
+        return x
+    significance = 3
+    if len(children) == 3:
+        sig = _number_argument(children[2], cells, sheet_name, budget)
+        if isinstance(sig, ErrorValue):
+            return sig
+        significance = int(math.floor(sig))
+        if significance < 1:
+            return ErrorValue("#NUM!", f"{name} significance must be at least 1")
+    if x < ordered[0] or x > ordered[-1]:
+        return ErrorValue("#N/A", f"{name} value is outside the data")
+    count = len(ordered)
+    below = sum(1 for value in ordered if value < x)
+    equal = sum(1 for value in ordered if value == x)
+    exclusive = name == "PERCENTRANK.EXC"
+    if equal:
+        if exclusive:
+            rank = (below + 1) / (count + 1)
+        else:
+            rank = 0.0 if count == 1 else below / (count - 1)
+    else:
+        lower = ordered[below - 1]
+        upper = ordered[below]
+        fraction = (x - lower) / (upper - lower)
+        if exclusive:
+            rank = (below + fraction) / (count + 1)
+        else:
+            rank = (below - 1 + fraction) / (count - 1) if count > 1 else 0.0
+    scale = 10**significance
+    return _finite_number(math.floor(rank * scale) / scale)
+
+
+def _regression_parts(
+    ys: list[float], xs: list[float]
+) -> tuple[float, float, float, float, float, float] | ErrorValue:
+    """Shared SLOPE-family sums: n, mean_x, mean_y, ss_x, ss_y, ss_xy."""
+    if len(ys) != len(xs) or not ys:
+        return ErrorValue("#N/A", "regression arrays have different lengths")
+    count = len(ys)
+    mean_x = sum(xs) / count
+    mean_y = sum(ys) / count
+    ss_x = sum((x - mean_x) ** 2 for x in xs)
+    ss_y = sum((y - mean_y) ** 2 for y in ys)
+    ss_xy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
+    return count, mean_x, mean_y, ss_x, ss_y, ss_xy
+
+
+def _regression_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SLOPE-family, CORREL/PEARSON and COVARIANCE* over paired arrays."""
+    if name in {"FORECAST", "FORECAST.LINEAR"}:
+        arity_error = _arity_range(name, 3, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        x = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(x, ErrorValue):
+            return x
+        pairs = _sumx_pairs(children[1], children[2], cells, sheet_name, budget)
+        if isinstance(pairs, ErrorValue):
+            return pairs
+        if not pairs:
+            return ErrorValue("#N/A", f"{name} has no numeric pairs")
+        ys = [y for y, _ in pairs]
+        xs = [x_val for _, x_val in pairs]
+        parts = _regression_parts(ys, xs)
+        if isinstance(parts, ErrorValue):
+            return parts
+        _count, mean_x, mean_y, ss_x, _ss_y, ss_xy = parts
+        if ss_x == 0:
+            return ErrorValue("#DIV/0!", f"{name} known_x's have zero variance")
+        slope = ss_xy / ss_x
+        intercept = mean_y - slope * mean_x
+        return _finite_number(intercept + slope * x)
+
+    arity_error = _arity_range(name, 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+    # SLOPE/INTERCEPT/... take known_y's then known_x's.
+    pairs = _sumx_pairs(children[0], children[1], cells, sheet_name, budget)
+    if isinstance(pairs, ErrorValue):
+        return pairs
+    if not pairs:
+        empty = (
+            ErrorValue("#DIV/0!", f"{name} has no numeric pairs")
+            if name in {"COVARIANCE.P", "COVARIANCE.S", "COVAR", "CORREL", "PEARSON"}
+            else ErrorValue("#N/A", f"{name} has no numeric pairs")
+        )
+        return empty
+    ys = [left for left, _ in pairs]
+    xs = [right for _, right in pairs]
+    parts = _regression_parts(ys, xs)
+    if isinstance(parts, ErrorValue):
+        return parts
+    count, mean_x, mean_y, ss_x, ss_y, ss_xy = parts
+    if name in {"SLOPE", "INTERCEPT", "STEYX"}:
+        if ss_x == 0:
+            return ErrorValue("#DIV/0!", f"{name} known_x's have zero variance")
+        slope = ss_xy / ss_x
+        if name == "SLOPE":
+            return _finite_number(slope)
+        if name == "INTERCEPT":
+            return _finite_number(mean_y - slope * mean_x)
+        if count < 3:
+            return ErrorValue("#DIV/0!", "STEYX needs at least three pairs")
+        residual = ss_y - slope * ss_xy
+        return _finite_number(math.sqrt(residual / (count - 2)))
+    if name in {"CORREL", "PEARSON", "RSQ"}:
+        if ss_x == 0 or ss_y == 0:
+            return ErrorValue("#DIV/0!", f"{name} requires positive variance")
+        correl = ss_xy / math.sqrt(ss_x * ss_y)
+        return _finite_number(correl * correl if name == "RSQ" else correl)
+    # Covariance
+    if count < (2 if name in {"COVARIANCE.S"} else 1):
+        return ErrorValue("#DIV/0!", f"{name} needs more pairs")
+    divisor = count - 1 if name == "COVARIANCE.S" else count
+    return _finite_number(ss_xy / divisor)
+
+
+def _student_p_value(t_abs: float, df: float, tails: int) -> float:
+    """One- or two-tailed Student probability for a non-negative t statistic."""
+    ib = _betai(df / 2.0, 0.5, df / (df + t_abs * t_abs))
+    one_tail = 0.5 * ib
+    return one_tail if tails == 1 else 2.0 * one_tail
+
+
+def _hypothesis_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """CHISQ.TEST, T.TEST, F.TEST, Z.TEST and compatibility aliases."""
+    if name in {"Z.TEST", "ZTEST"}:
+        arity_error = _arity_range(name, 2, 3, len(children))
+        if arity_error is not None:
+            return arity_error
+        numbers = _collect_reference_numbers(children[0], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        if not numbers:
+            return ErrorValue("#N/A", f"{name} array is empty")
+        x = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(x, ErrorValue):
+            return x
+        count = len(numbers)
+        mean = sum(numbers) / count
+        if len(children) == 3:
+            sigma = _number_argument(children[2], cells, sheet_name, budget)
+            if isinstance(sigma, ErrorValue):
+                return sigma
+            if sigma <= 0:
+                return ErrorValue("#NUM!", f"{name} sigma must be positive")
+        else:
+            if count < 2:
+                return ErrorValue("#DIV/0!", f"{name} needs more numbers")
+            variance = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            if variance <= 0:
+                return ErrorValue("#DIV/0!", f"{name} sample variance is zero")
+            sigma = math.sqrt(variance)
+        z = (mean - x) / (sigma / math.sqrt(count))
+        return _finite_number(1.0 - _normal_cdf(z))
+
+    if name in {"CHISQ.TEST", "CHITEST"}:
+        arity_error = _arity_range(name, 2, 2, len(children))
+        if arity_error is not None:
+            return arity_error
+        actual_matrix = _value_matrix(_eval(children[0], cells, sheet_name, budget))
+        expected_matrix = _value_matrix(_eval(children[1], cells, sheet_name, budget))
+        if len(actual_matrix) != len(expected_matrix) or any(
+            len(left) != len(right) for left, right in zip(actual_matrix, expected_matrix, strict=True)
+        ):
+            return ErrorValue("#N/A", f"{name} ranges have different shapes")
+        rows = len(actual_matrix)
+        cols = len(actual_matrix[0]) if rows else 0
+        if rows == 0 or cols == 0 or (rows == 1 and cols == 1):
+            return ErrorValue("#N/A", f"{name} needs a contingency table")
+        chi2 = 0.0
+        for actual_row, expected_row in zip(actual_matrix, expected_matrix, strict=True):
+            for actual_value, expected_value in zip(actual_row, expected_row, strict=True):
+                if isinstance(actual_value, ErrorValue):
+                    return actual_value
+                if isinstance(expected_value, ErrorValue):
+                    return expected_value
+                if not (
+                    isinstance(actual_value, (int, float))
+                    and not isinstance(actual_value, bool)
+                    and isinstance(expected_value, (int, float))
+                    and not isinstance(expected_value, bool)
+                ):
+                    return ErrorValue("#VALUE!", f"{name} requires numeric cells")
+                actual_number = _binary64(actual_value)
+                if isinstance(actual_number, ErrorValue):
+                    return actual_number
+                expected_number = _binary64(expected_value)
+                if isinstance(expected_number, ErrorValue):
+                    return expected_number
+                if expected_number == 0:
+                    return ErrorValue("#DIV/0!", f"{name} expected frequency is zero")
+                delta = actual_number - expected_number
+                chi2 += delta * delta / expected_number
+        if rows > 1 and cols > 1:
+            df = (rows - 1) * (cols - 1)
+        else:
+            df = (cols - 1) if rows == 1 else (rows - 1)
+        return _finite_number(_gamma_q(df / 2.0, chi2 / 2.0))
+
+    if name in {"F.TEST", "FTEST"}:
+        arity_error = _arity_range(name, 2, 2, len(children))
+        if arity_error is not None:
+            return arity_error
+        left = _collect_reference_numbers(children[0], cells, sheet_name, budget)
+        if isinstance(left, ErrorValue):
+            return left
+        right = _collect_reference_numbers(children[1], cells, sheet_name, budget)
+        if isinstance(right, ErrorValue):
+            return right
+        if len(left) < 2 or len(right) < 2:
+            return ErrorValue("#DIV/0!", f"{name} needs at least two numbers in each array")
+        mean_l = sum(left) / len(left)
+        mean_r = sum(right) / len(right)
+        var_l = sum((number - mean_l) ** 2 for number in left) / (len(left) - 1)
+        var_r = sum((number - mean_r) ** 2 for number in right) / (len(right) - 1)
+        if var_l == 0 or var_r == 0:
+            return ErrorValue("#DIV/0!", f"{name} variance is zero")
+        df1 = float(len(left) - 1)
+        df2 = float(len(right) - 1)
+        f_stat = var_l / var_r
+        y = (df1 * f_stat) / (df1 * f_stat + df2)
+        cdf = _betai(df1 / 2.0, df2 / 2.0, y)
+        return _finite_number(min(1.0, 2.0 * min(cdf, 1.0 - cdf)))
+
+    # T.TEST / TTEST
+    arity_error = _arity_range(name, 4, 4, len(children))
+    if arity_error is not None:
+        return arity_error
+    left = _collect_reference_numbers(children[0], cells, sheet_name, budget)
+    if isinstance(left, ErrorValue):
+        return left
+    right = _collect_reference_numbers(children[1], cells, sheet_name, budget)
+    if isinstance(right, ErrorValue):
+        return right
+    tails_n = _number_argument(children[2], cells, sheet_name, budget)
+    if isinstance(tails_n, ErrorValue):
+        return tails_n
+    type_n = _number_argument(children[3], cells, sheet_name, budget)
+    if isinstance(type_n, ErrorValue):
+        return type_n
+    tails = int(math.floor(tails_n))
+    test_type = int(math.floor(type_n))
+    if tails not in (1, 2):
+        return ErrorValue("#NUM!", f"{name} tails must be 1 or 2")
+    if test_type not in (1, 2, 3):
+        return ErrorValue("#NUM!", f"{name} type must be 1, 2 or 3")
+    if test_type == 1:
+        if len(left) != len(right) or not left:
+            return ErrorValue("#N/A", f"{name} paired arrays must match")
+        diffs = [a - b for a, b in zip(left, right, strict=True)]
+        count = len(diffs)
+        if count < 2:
+            return ErrorValue("#DIV/0!", f"{name} needs more pairs")
+        mean = sum(diffs) / count
+        variance = sum((diff - mean) ** 2 for diff in diffs) / (count - 1)
+        if variance <= 0:
+            return ErrorValue("#DIV/0!", f"{name} paired variance is zero")
+        t_stat = abs(mean / math.sqrt(variance / count))
+        return _finite_number(_student_p_value(t_stat, count - 1.0, tails))
+    if len(left) < 2 or len(right) < 2:
+        return ErrorValue("#DIV/0!", f"{name} needs at least two numbers in each array")
+    mean_l = sum(left) / len(left)
+    mean_r = sum(right) / len(right)
+    var_l = sum((number - mean_l) ** 2 for number in left) / (len(left) - 1)
+    var_r = sum((number - mean_r) ** 2 for number in right) / (len(right) - 1)
+    if test_type == 2:
+        df = float(len(left) + len(right) - 2)
+        pooled = ((len(left) - 1) * var_l + (len(right) - 1) * var_r) / df
+        if pooled <= 0:
+            return ErrorValue("#DIV/0!", f"{name} pooled variance is zero")
+        t_stat = abs(mean_l - mean_r) / math.sqrt(pooled * (1.0 / len(left) + 1.0 / len(right)))
+        return _finite_number(_student_p_value(t_stat, df, tails))
+    # Welch
+    se2 = var_l / len(left) + var_r / len(right)
+    if se2 <= 0:
+        return ErrorValue("#DIV/0!", f"{name} Welch variance is zero")
+    t_stat = abs(mean_l - mean_r) / math.sqrt(se2)
+    df = (se2 * se2) / (
+        (var_l / len(left)) ** 2 / (len(left) - 1) + (var_r / len(right)) ** 2 / (len(right) - 1)
+    )
+    return _finite_number(_student_p_value(t_stat, df, tails))
+
+
+def _fisher_trimmean_mode_mult_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FISHER, FISHERINV, TRIMMEAN and MODE.MULT."""
+    if name in {"FISHER", "FISHERINV"}:
+        arity_error = _arity_range(name, 1, 1, len(children))
+        if arity_error is not None:
+            return arity_error
+        number = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(number, ErrorValue):
+            return number
+        if name == "FISHER":
+            if number <= -1 or number >= 1:
+                return ErrorValue("#NUM!", "FISHER requires |x| < 1")
+            return _finite_number(0.5 * math.log((1.0 + number) / (1.0 - number)))
+        return _finite_number((math.exp(2.0 * number) - 1.0) / (math.exp(2.0 * number) + 1.0))
+
+    if name == "TRIMMEAN":
+        arity_error = _arity_range(name, 2, 2, len(children))
+        if arity_error is not None:
+            return arity_error
+        numbers = _collect_reference_numbers(children[0], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        # Also accept direct number lists via _collect_numbers when the first
+        # argument is not a reference: TRIMMEAN usually takes a range.
+        if not numbers:
+            collected: list[float] = []
+            error = _collect_numbers(children[0], cells, sheet_name, budget, collected)
+            if error is not None:
+                return error
+            numbers = collected
+        percent = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(percent, ErrorValue):
+            return percent
+        if not numbers or percent < 0 or percent >= 1:
+            return ErrorValue("#NUM!", "TRIMMEAN arguments are out of domain")
+        discard = int(math.floor(len(numbers) * percent / 2.0))
+        if 2 * discard >= len(numbers):
+            return ErrorValue("#NUM!", "TRIMMEAN discards the whole sample")
+        ordered = sorted(numbers)
+        kept = ordered[discard : len(ordered) - discard]
+        return _finite_number(sum(kept) / len(kept))
+
+    # MODE.MULT: vertical array of every mode that shares the highest frequency.
+    arity_error = _arity_range(name, 1, 254, len(children))
+    if arity_error is not None:
+        return arity_error
+    numbers: list[float] = []
+    for child in children:
+        error = _collect_numbers(child, cells, sheet_name, budget, numbers)
+        if error is not None:
+            return error
+    counts: dict[float, list[int]] = {}
+    for index, number in enumerate(numbers):
+        entry = counts.setdefault(number, [0, index])
+        entry[0] += 1
+    best = max((entry[0] for entry in counts.values()), default=0)
+    if best < 2:
+        return ErrorValue("#N/A", "MODE.MULT found no repeated number")
+    modes = sorted(
+        (number for number, entry in counts.items() if entry[0] == best),
+        key=lambda number: counts[number][1],
+    )
+    return _formula_array_result(tuple((mode,) for mode in modes))
+
+
+_FISHER_TRIM_MODE_NAMES = {"FISHER", "FISHERINV", "TRIMMEAN", "MODE.MULT"}

@@ -1267,6 +1267,9 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "INDEX" => index_call(name, args, env),
                 "OFFSET" => worksheet_functions::offset_call(args, env),
                 "CHOOSE" => worksheet_functions::choose_call(args, env),
+                "FISHER" | "FISHERINV" | "TRIMMEAN" | "MODE.MULT" => {
+                    worksheet_functions::fisher_trimmean_mode_mult_call(name, args, env)
+                }
                 _ => eval_call(name, args, env).map(scalar),
             }
         }
@@ -3917,12 +3920,22 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             return worksheet_functions::bit_base_call(name, args, env);
         }
         "XOR" => return worksheet_functions::xor_call(args, env),
-        "PRODUCT" | "SUMSQ" | "MEDIAN" | "MODE.SNGL" | "STDEV.S" | "STDEV.P" | "VAR.S"
-        | "VAR.P" => {
+        "PRODUCT" | "SUMSQ" | "MEDIAN" | "MODE.SNGL" | "MODE" | "STDEV.S" | "STDEV.P" | "STDEV"
+        | "STDEVP" | "VAR.S" | "VAR.P" | "VAR" | "VARP" | "DEVSQ" | "AVEDEV" | "GEOMEAN"
+        | "HARMEAN" | "SKEW" | "SKEW.P" => {
             return worksheet_functions::aggregate_call(name, args, env);
         }
         "LARGE" | "SMALL" => return worksheet_functions::order_statistic_call(name, args, env),
-        "RANK.EQ" | "RANK" => return worksheet_functions::rank_call(name, args, env),
+        "RANK.EQ" | "RANK" | "RANK.AVG" => return worksheet_functions::rank_call(name, args, env),
+        _ if worksheet_functions::is_percentile_function(name) => {
+            return worksheet_functions::percentile_call(name, args, env);
+        }
+        _ if worksheet_functions::is_regression_function(name) => {
+            return worksheet_functions::regression_call(name, args, env);
+        }
+        _ if worksheet_functions::is_hypothesis_function(name) => {
+            return worksheet_functions::hypothesis_call(name, args, env);
+        }
         "AVERAGEA" => return worksheet_functions::averagea_call(args, env),
         "SUMPRODUCT" => return worksheet_functions::sumproduct_call(args, env),
         "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"

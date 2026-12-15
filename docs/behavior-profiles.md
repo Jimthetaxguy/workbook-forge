@@ -502,8 +502,25 @@ dispatch to the same kernels. Degrees of freedom for chi-square / t / F are
 truncated toward zero as Microsoft documents; `CHISQ.*` also refuses
 `deg_freedom > 10^10`. `T.DIST.2T` refuses negative `x` with `#NUM!`.
 `BINOM.*` / `POISSON.*` truncate non-negative count arguments.
-`CHISQ.TEST`/`T.TEST`/`F.TEST` and `BINOM.DIST.RANGE` remain catalog-only.
 Inverse Microsoft examples for `LOGNORM.INV` and `CHISQ.INV.RT` are pinned with
 `ROUND` fixtures; CDF round-trip fixtures remain as independent checks. None of
 this has been spot-checked in Excel.
+
+### Hypothesis tests, percentiles, and regression
+
+`CHISQ.TEST`/`T.TEST`/`F.TEST`/`Z.TEST` (and compatibility aliases) and
+`BINOM.DIST.RANGE` reuse the incomplete-gamma / Student-t / F / normal CDF
+kernels from the distributions batch. Paired actual/expected cells for
+`CHISQ.TEST` must share shape or return `#N/A`. `T.TEST` types 1–3 follow
+Microsoft's paired / two-sample equal-variance / unequal-variance forms;
+`tails` is 1 or 2. `PERCENTILE.INC`/`EXC` and `QUARTILE.INC`/`EXC` use the
+documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
+`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Linear regression helpers
+(`SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`STEYX`/`RSQ`) and
+`CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
+positions. `MODE.MULT` returns every mode that shares the highest frequency
+as a column array (no spill placement). `BESSEL*`, `ARRAYTOTEXT`,
+`ODDF*`/`ODDL*`, ETS forecast, `LINEST`/`LOGEST`/`TREND`/`GROWTH`,
+`FREQUENCY`, `KURT`, `PROB`, `HYPGEOM*`, `NEGBINOM*`, and `*A` aggregates
+remain catalog-only. None of this has been spot-checked in Excel.
 

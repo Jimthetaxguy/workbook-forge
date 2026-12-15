@@ -664,14 +664,25 @@ pub(super) fn countblank_call(args: &[Expr], env: &Environment<'_>) -> Result<Va
     Ok(Value::Number(count as f64))
 }
 
-/// PRODUCT, SUMSQ, MEDIAN, MODE.SNGL, STDEV.S, STDEV.P, VAR.S and VAR.P.
+/// PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*.
 #[inline(never)]
 pub(super) fn aggregate_call(
     name: &str,
     args: &[Expr],
     env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
-    let max = if matches!(name, "PRODUCT" | "SUMSQ" | "MEDIAN") {
+    let max = if matches!(
+        name,
+        "PRODUCT"
+            | "SUMSQ"
+            | "MEDIAN"
+            | "DEVSQ"
+            | "AVEDEV"
+            | "GEOMEAN"
+            | "HARMEAN"
+            | "SKEW"
+            | "SKEW.P"
+    ) {
         255
     } else {
         254
@@ -700,11 +711,100 @@ pub(super) fn aggregate_call(
             numbers.sort_by(f64::total_cmp);
             finite_number(sorted_median(&numbers))
         }
-        "MODE.SNGL" => first_mode(&numbers)
+        "MODE.SNGL" | "MODE" => first_mode(&numbers)
             .ok_or(FormulaError::NA)
             .and_then(finite_number),
+        "DEVSQ" => {
+            if numbers.is_empty() {
+                return Err(FormulaError::Num);
+            }
+            let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
+            finite_number(
+                numbers
+                    .iter()
+                    .map(|number| {
+                        let deviation = number - mean;
+                        deviation * deviation
+                    })
+                    .sum(),
+            )
+        }
+        "AVEDEV" => {
+            if numbers.is_empty() {
+                return Err(FormulaError::Num);
+            }
+            let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
+            finite_number(
+                numbers
+                    .iter()
+                    .map(|number| (number - mean).abs())
+                    .sum::<f64>()
+                    / numbers.len() as f64,
+            )
+        }
+        "GEOMEAN" => {
+            if numbers.is_empty() || numbers.iter().any(|number| *number <= 0.0) {
+                return Err(FormulaError::Num);
+            }
+            finite_number(
+                (numbers.iter().map(|number| number.ln()).sum::<f64>() / numbers.len() as f64)
+                    .exp(),
+            )
+        }
+        "HARMEAN" => {
+            if numbers.is_empty() || numbers.iter().any(|number| *number <= 0.0) {
+                return Err(FormulaError::Num);
+            }
+            finite_number(
+                numbers.len() as f64 / numbers.iter().map(|number| 1.0 / number).sum::<f64>(),
+            )
+        }
+        "SKEW" | "SKEW.P" => {
+            let count = numbers.len();
+            if count < 3 {
+                return Err(FormulaError::Div0);
+            }
+            let mean = numbers.iter().sum::<f64>() / count as f64;
+            if name == "SKEW" {
+                let sample_var = numbers
+                    .iter()
+                    .map(|number| {
+                        let deviation = number - mean;
+                        deviation * deviation
+                    })
+                    .sum::<f64>()
+                    / (count - 1) as f64;
+                if sample_var <= 0.0 {
+                    return Err(FormulaError::Div0);
+                }
+                let stdev = sample_var.sqrt();
+                let cubed = numbers
+                    .iter()
+                    .map(|number| ((number - mean) / stdev).powi(3))
+                    .sum::<f64>();
+                finite_number(count as f64 / ((count - 1) * (count - 2)) as f64 * cubed)
+            } else {
+                let pop_var = numbers
+                    .iter()
+                    .map(|number| {
+                        let deviation = number - mean;
+                        deviation * deviation
+                    })
+                    .sum::<f64>()
+                    / count as f64;
+                if pop_var <= 0.0 {
+                    return Err(FormulaError::Div0);
+                }
+                let stdev = pop_var.sqrt();
+                let cubed = numbers
+                    .iter()
+                    .map(|number| ((number - mean) / stdev).powi(3))
+                    .sum::<f64>();
+                finite_number(cubed / count as f64)
+            }
+        }
         _ => {
-            let sample = matches!(name, "STDEV.S" | "VAR.S");
+            let sample = matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR");
             let count = numbers.len();
             if count < if sample { 2 } else { 1 } {
                 return Err(FormulaError::Div0);
@@ -750,7 +850,7 @@ pub(super) fn order_statistic_call(
     finite_number(numbers[index])
 }
 
-/// RANK.EQ and RANK: one more than the count of numbers ahead of `number`.
+/// RANK.EQ, RANK and RANK.AVG over a reference or array of numbers.
 #[inline(never)]
 pub(super) fn rank_call(
     name: &str,
@@ -783,16 +883,22 @@ pub(super) fn rank_call(
     if !numbers.contains(&number) {
         return Err(FormulaError::NA);
     }
-    let ahead = numbers
-        .iter()
-        .filter(|listed| {
-            if ascending {
-                **listed < number
-            } else {
-                **listed > number
-            }
-        })
-        .count();
+    let mut ahead = 0usize;
+    let mut ties = 0usize;
+    for listed in &numbers {
+        if *listed == number {
+            ties += 1;
+        } else if if ascending {
+            *listed < number
+        } else {
+            *listed > number
+        } {
+            ahead += 1;
+        }
+    }
+    if name == "RANK.AVG" && ties > 1 {
+        return Ok(Value::Number((ahead + 1) as f64 + (ties - 1) as f64 / 2.0));
+    }
     Ok(Value::Number((ahead + 1) as f64))
 }
 
@@ -7113,6 +7219,7 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
         "BETA.DIST" => (4, 6),
         "BETADIST" | "BETAINV" => (3, 5),
         "BINOM.DIST" | "BINOMDIST" => (4, 4),
+        "BINOM.DIST.RANGE" => (3, 4),
         "BINOM.INV" | "CRITBINOM" => (3, 3),
         "POISSON.DIST" | "POISSON" => (3, 3),
         "CHISQ.DIST" => (3, 3),
@@ -7393,6 +7500,34 @@ pub(super) fn distribution_call(
                     + (trials - ks) as f64 * (1.0 - prob).ln();
                 finite_number(log_pmf.exp())
             }
+        }
+        "BINOM.DIST.RANGE" => {
+            let n = number_arguments(&args[..3], env)?;
+            let trials = truncate_nonneg_int(n[0])?;
+            let prob = n[1];
+            let number_s = truncate_nonneg_int(n[2])?;
+            let number_s2 = if args.len() == 4 {
+                truncate_nonneg_int(number_argument(&args[3], env)?)?
+            } else {
+                number_s
+            };
+            if !(0.0..=1.0).contains(&prob)
+                || number_s > trials
+                || number_s2 > trials
+                || number_s2 < number_s
+            {
+                return Err(FormulaError::Num);
+            }
+            let cdf = |k: i64| -> f64 {
+                if k < 0 {
+                    0.0
+                } else if k >= trials {
+                    1.0
+                } else {
+                    betai((trials - k) as f64, (k + 1) as f64, 1.0 - prob)
+                }
+            };
+            finite_number(cdf(number_s2) - cdf(number_s - 1))
         }
         "BINOM.INV" | "CRITBINOM" => {
             let n = number_arguments(args, env)?;
@@ -7681,4 +7816,573 @@ pub(super) fn distribution_call(
             "unsupported statistical function {name}"
         ))),
     }
+}
+
+fn collect_reference_numbers(
+    expression: &Expr,
+    env: &Environment<'_>,
+) -> Result<Vec<f64>, FormulaError> {
+    let evaluated = eval(expression, env)?;
+    let mut numbers = Vec::new();
+    for value in flatten(evaluated) {
+        match value {
+            Value::Error(error) => return Err(error),
+            Value::Number(number) => numbers.push(number),
+            _ => {}
+        }
+    }
+    Ok(numbers)
+}
+
+fn percentile_inclusive(ordered: &[f64], k: f64) -> f64 {
+    if ordered.len() == 1 {
+        return ordered[0];
+    }
+    let position = k * (ordered.len() - 1) as f64;
+    let lower = position.floor() as usize;
+    let upper = position.ceil() as usize;
+    if lower == upper {
+        ordered[lower]
+    } else {
+        let weight = position - lower as f64;
+        ordered[lower] + weight * (ordered[upper] - ordered[lower])
+    }
+}
+
+fn percentile_exclusive(ordered: &[f64], k: f64) -> Result<f64, FormulaError> {
+    let count = ordered.len();
+    // Accept endpoints 1/(n+1) and n/(n+1); reject only strictly outside.
+    if k < 1.0 / (count as f64 + 1.0) || k > count as f64 / (count as f64 + 1.0) {
+        return Err(FormulaError::Num);
+    }
+    let position = k * (count as f64 + 1.0) - 1.0;
+    let lower = position.floor() as isize;
+    let upper = position.ceil() as isize;
+    if lower < 0 || upper >= count as isize {
+        return Err(FormulaError::Num);
+    }
+    let lower = lower as usize;
+    let upper = upper as usize;
+    if lower == upper {
+        Ok(ordered[lower])
+    } else {
+        let weight = position - lower as f64;
+        Ok(ordered[lower] + weight * (ordered[upper] - ordered[lower]))
+    }
+}
+
+/// PERCENTILE*/QUARTILE*/PERCENTRANK* over a numeric array.
+#[inline(never)]
+pub(super) fn percentile_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    if name.starts_with("PERCENTRANK") {
+        arity(name, args, 2, 3)?;
+    } else {
+        arity(name, args, 2, 2)?;
+    }
+    let mut numbers = collect_reference_numbers(&args[0], env)?;
+    if numbers.is_empty() {
+        return Err(FormulaError::Num);
+    }
+    numbers.sort_by(f64::total_cmp);
+    let ordered = numbers;
+
+    if matches!(name, "PERCENTILE.INC" | "PERCENTILE" | "PERCENTILE.EXC") {
+        let k = number_argument(&args[1], env)?;
+        if !(0.0..=1.0).contains(&k) {
+            return Err(FormulaError::Num);
+        }
+        return if name == "PERCENTILE.EXC" {
+            finite_number(percentile_exclusive(&ordered, k)?)
+        } else {
+            finite_number(percentile_inclusive(&ordered, k))
+        };
+    }
+
+    if matches!(name, "QUARTILE.INC" | "QUARTILE" | "QUARTILE.EXC") {
+        let quart = number_argument(&args[1], env)?.floor() as i64;
+        if name == "QUARTILE.EXC" {
+            if !matches!(quart, 1..=3) {
+                return Err(FormulaError::Num);
+            }
+            return finite_number(percentile_exclusive(&ordered, quart as f64 / 4.0)?);
+        }
+        if !(0..=4).contains(&quart) {
+            return Err(FormulaError::Num);
+        }
+        return finite_number(percentile_inclusive(&ordered, quart as f64 / 4.0));
+    }
+
+    let x = number_argument(&args[1], env)?;
+    let significance = if let Some(expression) = args.get(2) {
+        let sig = number_argument(expression, env)?.floor() as i64;
+        if sig < 1 {
+            return Err(FormulaError::Num);
+        }
+        sig as i32
+    } else {
+        3
+    };
+    if x < ordered[0] || x > *ordered.last().unwrap() {
+        return Err(FormulaError::NA);
+    }
+    let count = ordered.len();
+    let below = ordered.iter().filter(|value| **value < x).count();
+    let equal = ordered.iter().filter(|value| **value == x).count();
+    let exclusive = name == "PERCENTRANK.EXC";
+    let rank = if equal > 0 {
+        if exclusive {
+            (below + 1) as f64 / (count as f64 + 1.0)
+        } else if count == 1 {
+            0.0
+        } else {
+            below as f64 / (count - 1) as f64
+        }
+    } else {
+        let lower = ordered[below - 1];
+        let upper = ordered[below];
+        let fraction = (x - lower) / (upper - lower);
+        if exclusive {
+            (below as f64 + fraction) / (count as f64 + 1.0)
+        } else if count > 1 {
+            (below as f64 - 1.0 + fraction) / (count - 1) as f64
+        } else {
+            0.0
+        }
+    };
+    let scale = 10f64.powi(significance);
+    finite_number((rank * scale).floor() / scale)
+}
+
+fn regression_parts(
+    ys: &[f64],
+    xs: &[f64],
+) -> Result<(f64, f64, f64, f64, f64, f64), FormulaError> {
+    if ys.len() != xs.len() || ys.is_empty() {
+        return Err(FormulaError::NA);
+    }
+    let count = ys.len() as f64;
+    let mean_x = xs.iter().sum::<f64>() / count;
+    let mean_y = ys.iter().sum::<f64>() / count;
+    let ss_x = xs
+        .iter()
+        .map(|x| {
+            let d = x - mean_x;
+            d * d
+        })
+        .sum::<f64>();
+    let ss_y = ys
+        .iter()
+        .map(|y| {
+            let d = y - mean_y;
+            d * d
+        })
+        .sum::<f64>();
+    let ss_xy = ys
+        .iter()
+        .zip(xs.iter())
+        .map(|(y, x)| (x - mean_x) * (y - mean_y))
+        .sum::<f64>();
+    Ok((count, mean_x, mean_y, ss_x, ss_y, ss_xy))
+}
+
+/// SLOPE-family, CORREL/PEARSON and COVARIANCE* over paired arrays.
+#[inline(never)]
+pub(super) fn regression_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    if matches!(name, "FORECAST" | "FORECAST.LINEAR") {
+        arity(name, args, 3, 3)?;
+        let x = number_argument(&args[0], env)?;
+        let pairs = sumx_pairs(&args[1], &args[2], env)?;
+        if pairs.is_empty() {
+            return Err(FormulaError::NA);
+        }
+        let ys: Vec<f64> = pairs.iter().map(|(y, _)| *y).collect();
+        let xs: Vec<f64> = pairs.iter().map(|(_, x)| *x).collect();
+        let (_count, mean_x, mean_y, ss_x, _ss_y, ss_xy) = regression_parts(&ys, &xs)?;
+        if ss_x == 0.0 {
+            return Err(FormulaError::Div0);
+        }
+        let slope = ss_xy / ss_x;
+        let intercept = mean_y - slope * mean_x;
+        return finite_number(intercept + slope * x);
+    }
+
+    arity(name, args, 2, 2)?;
+    let pairs = sumx_pairs(&args[0], &args[1], env)?;
+    if pairs.is_empty() {
+        return Err(
+            if matches!(
+                name,
+                "COVARIANCE.P" | "COVARIANCE.S" | "COVAR" | "CORREL" | "PEARSON"
+            ) {
+                FormulaError::Div0
+            } else {
+                FormulaError::NA
+            },
+        );
+    }
+    let ys: Vec<f64> = pairs.iter().map(|(y, _)| *y).collect();
+    let xs: Vec<f64> = pairs.iter().map(|(_, x)| *x).collect();
+    let (count, mean_x, mean_y, ss_x, ss_y, ss_xy) = regression_parts(&ys, &xs)?;
+    match name {
+        "SLOPE" | "INTERCEPT" | "STEYX" => {
+            if ss_x == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            let slope = ss_xy / ss_x;
+            if name == "SLOPE" {
+                finite_number(slope)
+            } else if name == "INTERCEPT" {
+                finite_number(mean_y - slope * mean_x)
+            } else if count < 3.0 {
+                Err(FormulaError::Div0)
+            } else {
+                let residual = ss_y - slope * ss_xy;
+                finite_number((residual / (count - 2.0)).sqrt())
+            }
+        }
+        "CORREL" | "PEARSON" | "RSQ" => {
+            if ss_x == 0.0 || ss_y == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            let correl = ss_xy / (ss_x * ss_y).sqrt();
+            finite_number(if name == "RSQ" {
+                correl * correl
+            } else {
+                correl
+            })
+        }
+        "COVARIANCE.P" | "COVARIANCE.S" | "COVAR" => {
+            let sample = name == "COVARIANCE.S";
+            if count < if sample { 2.0 } else { 1.0 } {
+                return Err(FormulaError::Div0);
+            }
+            let divisor = if sample { count - 1.0 } else { count };
+            finite_number(ss_xy / divisor)
+        }
+        _ => Err(FormulaError::Unsupported(format!(
+            "unsupported regression function {name}"
+        ))),
+    }
+}
+
+fn student_p_value(t_abs: f64, df: f64, tails: i64) -> f64 {
+    let ib = betai(df / 2.0, 0.5, df / (df + t_abs * t_abs));
+    let one_tail = 0.5 * ib;
+    if tails == 1 { one_tail } else { 2.0 * one_tail }
+}
+
+/// CHISQ.TEST, T.TEST, F.TEST, Z.TEST and compatibility aliases.
+#[inline(never)]
+pub(super) fn hypothesis_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    if matches!(name, "Z.TEST" | "ZTEST") {
+        arity(name, args, 2, 3)?;
+        let numbers = collect_reference_numbers(&args[0], env)?;
+        if numbers.is_empty() {
+            return Err(FormulaError::NA);
+        }
+        let x = number_argument(&args[1], env)?;
+        let count = numbers.len() as f64;
+        let mean = numbers.iter().sum::<f64>() / count;
+        let sigma = if let Some(expression) = args.get(2) {
+            let sigma = number_argument(expression, env)?;
+            if sigma <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            sigma
+        } else {
+            if numbers.len() < 2 {
+                return Err(FormulaError::Div0);
+            }
+            let variance = numbers
+                .iter()
+                .map(|number| {
+                    let deviation = number - mean;
+                    deviation * deviation
+                })
+                .sum::<f64>()
+                / (count - 1.0);
+            if variance <= 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            variance.sqrt()
+        };
+        let z = (mean - x) / (sigma / count.sqrt());
+        return finite_number(1.0 - normal_cdf(z));
+    }
+
+    if matches!(name, "CHISQ.TEST" | "CHITEST") {
+        arity(name, args, 2, 2)?;
+        let actual_matrix = calc_value_matrix(argument(&args[0], env)?);
+        let expected_matrix = calc_value_matrix(argument(&args[1], env)?);
+        if actual_matrix.len() != expected_matrix.len()
+            || actual_matrix
+                .iter()
+                .zip(expected_matrix.iter())
+                .any(|(left, right)| left.len() != right.len())
+        {
+            return Err(FormulaError::NA);
+        }
+        let rows = actual_matrix.len();
+        let cols = actual_matrix.first().map(Vec::len).unwrap_or(0);
+        if rows == 0 || cols == 0 || (rows == 1 && cols == 1) {
+            return Err(FormulaError::NA);
+        }
+        let mut chi2 = 0.0;
+        for (actual_row, expected_row) in actual_matrix.iter().zip(expected_matrix.iter()) {
+            for (actual_value, expected_value) in actual_row.iter().zip(expected_row.iter()) {
+                propagate_value_error(actual_value)?;
+                propagate_value_error(expected_value)?;
+                let actual_number = match actual_value {
+                    Value::Number(number) => *number,
+                    _ => return Err(FormulaError::Value),
+                };
+                let expected_number = match expected_value {
+                    Value::Number(number) => *number,
+                    _ => return Err(FormulaError::Value),
+                };
+                if expected_number == 0.0 {
+                    return Err(FormulaError::Div0);
+                }
+                let delta = actual_number - expected_number;
+                chi2 += delta * delta / expected_number;
+            }
+        }
+        let df = if rows > 1 && cols > 1 {
+            ((rows - 1) * (cols - 1)) as f64
+        } else if rows == 1 {
+            (cols - 1) as f64
+        } else {
+            (rows - 1) as f64
+        };
+        return finite_number(gamma_q(df / 2.0, chi2 / 2.0));
+    }
+
+    if matches!(name, "F.TEST" | "FTEST") {
+        arity(name, args, 2, 2)?;
+        let left = collect_reference_numbers(&args[0], env)?;
+        let right = collect_reference_numbers(&args[1], env)?;
+        if left.len() < 2 || right.len() < 2 {
+            return Err(FormulaError::Div0);
+        }
+        let mean_l = left.iter().sum::<f64>() / left.len() as f64;
+        let mean_r = right.iter().sum::<f64>() / right.len() as f64;
+        let var_l = left
+            .iter()
+            .map(|number| {
+                let deviation = number - mean_l;
+                deviation * deviation
+            })
+            .sum::<f64>()
+            / (left.len() - 1) as f64;
+        let var_r = right
+            .iter()
+            .map(|number| {
+                let deviation = number - mean_r;
+                deviation * deviation
+            })
+            .sum::<f64>()
+            / (right.len() - 1) as f64;
+        if var_l == 0.0 || var_r == 0.0 {
+            return Err(FormulaError::Div0);
+        }
+        let df1 = (left.len() - 1) as f64;
+        let df2 = (right.len() - 1) as f64;
+        let f_stat = var_l / var_r;
+        let y = (df1 * f_stat) / (df1 * f_stat + df2);
+        let cdf = betai(df1 / 2.0, df2 / 2.0, y);
+        return finite_number((2.0 * cdf.min(1.0 - cdf)).min(1.0));
+    }
+
+    arity(name, args, 4, 4)?;
+    let left = collect_reference_numbers(&args[0], env)?;
+    let right = collect_reference_numbers(&args[1], env)?;
+    let tails = number_argument(&args[2], env)?.floor() as i64;
+    let test_type = number_argument(&args[3], env)?.floor() as i64;
+    if !matches!(tails, 1 | 2) || !matches!(test_type, 1..=3) {
+        return Err(FormulaError::Num);
+    }
+    if test_type == 1 {
+        if left.len() != right.len() || left.is_empty() {
+            return Err(FormulaError::NA);
+        }
+        let diffs: Vec<f64> = left.iter().zip(right.iter()).map(|(a, b)| a - b).collect();
+        if diffs.len() < 2 {
+            return Err(FormulaError::Div0);
+        }
+        let mean = diffs.iter().sum::<f64>() / diffs.len() as f64;
+        let variance = diffs
+            .iter()
+            .map(|diff| {
+                let deviation = diff - mean;
+                deviation * deviation
+            })
+            .sum::<f64>()
+            / (diffs.len() - 1) as f64;
+        if variance <= 0.0 {
+            return Err(FormulaError::Div0);
+        }
+        let t_stat = (mean / (variance / diffs.len() as f64).sqrt()).abs();
+        return finite_number(student_p_value(t_stat, (diffs.len() - 1) as f64, tails));
+    }
+    if left.len() < 2 || right.len() < 2 {
+        return Err(FormulaError::Div0);
+    }
+    let mean_l = left.iter().sum::<f64>() / left.len() as f64;
+    let mean_r = right.iter().sum::<f64>() / right.len() as f64;
+    let var_l = left
+        .iter()
+        .map(|number| {
+            let deviation = number - mean_l;
+            deviation * deviation
+        })
+        .sum::<f64>()
+        / (left.len() - 1) as f64;
+    let var_r = right
+        .iter()
+        .map(|number| {
+            let deviation = number - mean_r;
+            deviation * deviation
+        })
+        .sum::<f64>()
+        / (right.len() - 1) as f64;
+    if test_type == 2 {
+        let df = (left.len() + right.len() - 2) as f64;
+        let pooled = ((left.len() - 1) as f64 * var_l + (right.len() - 1) as f64 * var_r) / df;
+        if pooled <= 0.0 {
+            return Err(FormulaError::Div0);
+        }
+        let t_stat = ((mean_l - mean_r)
+            / (pooled * (1.0 / left.len() as f64 + 1.0 / right.len() as f64)).sqrt())
+        .abs();
+        return finite_number(student_p_value(t_stat, df, tails));
+    }
+    let se2 = var_l / left.len() as f64 + var_r / right.len() as f64;
+    if se2 <= 0.0 {
+        return Err(FormulaError::Div0);
+    }
+    let t_stat = ((mean_l - mean_r) / se2.sqrt()).abs();
+    let df = (se2 * se2)
+        / ((var_l / left.len() as f64).powi(2) / (left.len() - 1) as f64
+            + (var_r / right.len() as f64).powi(2) / (right.len() - 1) as f64);
+    finite_number(student_p_value(t_stat, df, tails))
+}
+
+/// FISHER, FISHERINV, TRIMMEAN and MODE.MULT.
+#[inline(never)]
+pub(super) fn fisher_trimmean_mode_mult_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    if matches!(name, "FISHER" | "FISHERINV") {
+        arity(name, args, 1, 1)?;
+        let number = number_argument(&args[0], env)?;
+        let value = if name == "FISHER" {
+            // Microsoft: #NUM! when |x| >= 1. Rust's .. range includes the start.
+            if !(number > -1.0 && number < 1.0) {
+                return Err(FormulaError::Num);
+            }
+            0.5 * ((1.0 + number) / (1.0 - number)).ln()
+        } else {
+            let e = (2.0 * number).exp();
+            (e - 1.0) / (e + 1.0)
+        };
+        return finite_number(value).map(CalcValue::Scalar);
+    }
+
+    if name == "TRIMMEAN" {
+        arity(name, args, 2, 2)?;
+        let mut numbers = collect_reference_numbers(&args[0], env)?;
+        if numbers.is_empty() {
+            collect_numbers(&args[0], env, &mut numbers)?;
+        }
+        let percent = number_argument(&args[1], env)?;
+        if numbers.is_empty() || !(0.0..1.0).contains(&percent) {
+            return Err(FormulaError::Num);
+        }
+        let discard = ((numbers.len() as f64) * percent / 2.0).floor() as usize;
+        if 2 * discard >= numbers.len() {
+            return Err(FormulaError::Num);
+        }
+        numbers.sort_by(f64::total_cmp);
+        let kept = &numbers[discard..numbers.len() - discard];
+        return finite_number(kept.iter().sum::<f64>() / kept.len() as f64).map(CalcValue::Scalar);
+    }
+
+    arity(name, args, 1, 254)?;
+    let mut numbers = Vec::new();
+    for expression in args {
+        collect_numbers(expression, env, &mut numbers)?;
+    }
+    let mut seen: HashMap<u64, (usize, usize)> = HashMap::new();
+    for (index, number) in numbers.iter().enumerate() {
+        let key = if *number == 0.0 { 0.0_f64 } else { *number }.to_bits();
+        seen.entry(key).or_insert((0, index)).0 += 1;
+    }
+    let best = seen.values().map(|(count, _)| *count).max().unwrap_or(0);
+    if best < 2 {
+        return Err(FormulaError::NA);
+    }
+    let mut modes: Vec<(usize, f64)> = seen
+        .into_iter()
+        .filter(|(_, (count, _))| *count == best)
+        .map(|(bits, (_, index))| (index, f64::from_bits(bits)))
+        .collect();
+    modes.sort_by_key(|(index, _)| *index);
+    let rows: Vec<Vec<Value>> = modes
+        .into_iter()
+        .map(|(_, mode)| vec![Value::Number(mode)])
+        .collect();
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+pub(super) fn is_percentile_function(name: &str) -> bool {
+    matches!(
+        name,
+        "PERCENTILE.INC"
+            | "PERCENTILE.EXC"
+            | "PERCENTILE"
+            | "QUARTILE.INC"
+            | "QUARTILE.EXC"
+            | "QUARTILE"
+            | "PERCENTRANK.INC"
+            | "PERCENTRANK.EXC"
+            | "PERCENTRANK"
+    )
+}
+
+pub(super) fn is_regression_function(name: &str) -> bool {
+    matches!(
+        name,
+        "SLOPE"
+            | "INTERCEPT"
+            | "FORECAST"
+            | "FORECAST.LINEAR"
+            | "RSQ"
+            | "STEYX"
+            | "PEARSON"
+            | "CORREL"
+            | "COVARIANCE.P"
+            | "COVARIANCE.S"
+            | "COVAR"
+    )
+}
+
+pub(super) fn is_hypothesis_function(name: &str) -> bool {
+    matches!(
+        name,
+        "CHISQ.TEST" | "CHITEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "Z.TEST" | "ZTEST"
+    )
 }
