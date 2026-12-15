@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "e8a1089a9bdaea14acc6f2635fc00c53a6f8283a0663f1619ddd9c663e510f44",
+  "formula_fixture_sha256": "8cfec0b514f0f2ef80416d9a10efcfe47684dcd7c4cd3a343016735456c33555",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -7532,8 +7532,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "frequency-duplicate-bins-independent",
         "frequency-empty-bins-profile",
-        "frequency-independent-scores"
+        "frequency-empty-data",
+        "frequency-independent-scores",
+        "frequency-unsorted-bins-independent"
       ],
       "languages": {
         "python": {
@@ -8480,7 +8483,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "hypgeom-dist-ms-cdf",
-        "hypgeom-dist-ms-pmf"
+        "hypgeom-dist-ms-pmf",
+        "hypgeom-sample-out-of-support",
+        "hypgeom-sample-zero-independent",
+        "hypgeom-truncates-independent"
       ],
       "languages": {
         "python": {
@@ -10568,8 +10574,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "kurt-array-logical-ignored",
+        "kurt-four-points-independent",
         "kurt-ms",
-        "kurt-too-few-profile"
+        "kurt-too-few-profile",
+        "kurt-zero-variance"
       ],
       "languages": {
         "python": {
@@ -11094,7 +11103,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "loginv-ms"
+        "loginv-matches-lognorm-inv",
+        "loginv-ms",
+        "loginv-rejects-probability-zero"
       ],
       "languages": {
         "python": {
@@ -11160,6 +11171,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "loginv-matches-lognorm-inv",
         "lognorm-inv-ms",
         "lognorm-inv-roundtrip"
       ],
@@ -11425,8 +11437,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "maxa-direct-numeric-text",
         "maxa-empty-profile",
-        "maxa-ms"
+        "maxa-ms",
+        "maxa-text-in-range-ignored",
+        "maxa-text-only-range"
       ],
       "languages": {
         "python": {
@@ -11705,6 +11720,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "mina-false-in-range",
         "mina-ms"
       ],
       "languages": {
@@ -12323,7 +12339,10 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "negbinom-dist-ms-cdf",
-        "negbinom-dist-ms-pmf"
+        "negbinom-dist-ms-pmf",
+        "negbinom-negative-failures",
+        "negbinom-probability-one",
+        "negbinom-truncates-independent"
       ],
       "languages": {
         "python": {
@@ -14285,9 +14304,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "prob-length-mismatch",
         "prob-ms-equal",
         "prob-ms-range",
-        "prob-sum-not-one-profile"
+        "prob-sum-not-one-profile",
+        "prob-swapped-limits-independent",
+        "prob-zero-probability"
       ],
       "languages": {
         "python": {
@@ -15542,6 +15564,8 @@
         "harmean-independent",
         "hypgeom-dist-ms-cdf",
         "hypgeom-dist-ms-pmf",
+        "hypgeom-sample-zero-independent",
+        "hypgeom-truncates-independent",
         "hypgeomdist-ms",
         "intercept-microsoft-example",
         "intrate-blank-optional-basis",
@@ -15577,6 +15601,7 @@
         "irr-two-periods-closed-form",
         "irr-zero-return-closed-form",
         "ispmt-libreoffice-style-example",
+        "kurt-four-points-independent",
         "kurt-ms",
         "ln-microsoft-example-86",
         "ln-microsoft-example-e",
@@ -15599,6 +15624,7 @@
         "mirr-microsoft-three-years",
         "negbinom-dist-ms-cdf",
         "negbinom-dist-ms-pmf",
+        "negbinom-truncates-independent",
         "negbinomdist-independent",
         "nominal-effect-roundtrip-profile",
         "nominal-microsoft-example",
@@ -15738,8 +15764,10 @@
         "standardize-ms",
         "stdev-p-microsoft-example",
         "stdev-s-microsoft-example",
+        "stdeva-bools-in-range-independent",
         "stdeva-logicals-independent",
         "stdeva-ms",
+        "stdeva-text-in-range-ignored",
         "stdevpa-independent",
         "steyx-independent",
         "syd-fractional-life-and-period-profile",
@@ -17201,8 +17229,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "stdeva-bools-in-range-independent",
         "stdeva-logicals-independent",
-        "stdeva-ms"
+        "stdeva-ms",
+        "stdeva-text-in-range-ignored"
       ],
       "languages": {
         "python": {
@@ -19644,7 +19674,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "varpa-independent"
+        "varpa-independent",
+        "varpa-logicals-independent"
       ],
       "languages": {
         "python": {

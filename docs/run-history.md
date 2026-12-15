@@ -25,8 +25,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Change:** Dual-engine `KURT`, `PROB`, `FREQUENCY`, `HYPGEOM.DIST`/
   `HYPGEOMDIST`, `NEGBINOM.DIST`/`NEGBINOMDIST`, `MAXA`/`MINA`/`STDEVA`/
   `STDEVPA`/`VARA`/`VARPA`, and compatibility `LOGINV`. Coverage 415→429
-  implemented; catalog-only 106→92; fixtures 3725→3747; sources 445→459;
-  semantic specs 415→429.
+  implemented; catalog-only 106→92; fixtures 3725→3771 after independent
+  review (22 batch + 24 adversarial); sources 445→459; semantic specs 415→429.
 - **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
   printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
   (General-format array rendering); `ODDF*`/`ODDL*` (odd coupon cash-flows not
@@ -35,6 +35,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   runtime, and locale/DBCS text.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from
   Microsoft pages (often via `ROUND`) or independent arithmetic only.
+  Independent review added adversarial fixtures (truncation, *A text/bool
+  ranges, FREQUENCY empty/unsorted/duplicate bins, PROB domain, LOGINV alias).
 
 ## 2026-12-15 — Hypothesis tests + descriptive/regression catalog batch
 

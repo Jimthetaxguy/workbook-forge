@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **429**
 - Catalog-only: **92**
 - Semantic specs: **429**
-- Shared fixture cases: **3747**
+- Shared fixture cases: **3771**
 - Evidence grades: `{'dual_engine': 429}`
 - Profile classes: `{'unclassified': 429}`
 
@@ -146,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (214)
+## Implemented functions with fewer than 5 fixture mentions (208)
 
 | Mentions | Function |
 | ---: | --- |
@@ -215,8 +215,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
-| 1 | `LOGINV` |
-| 1 | `MINA` |
 | 1 | `MODE` |
 | 1 | `NEGBINOMDIST` |
 | 1 | `NORMDIST` |
@@ -248,7 +246,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `VAR` |
 | 1 | `VARA` |
 | 1 | `VARP` |
-| 1 | `VARPA` |
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
 | 2 | `ABS` |
@@ -262,24 +259,19 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `ERF.PRECISE` |
 | 2 | `EXPON.DIST` |
 | 2 | `F.TEST` |
-| 2 | `FREQUENCY` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.DIST` |
 | 2 | `GAMMALN` |
-| 2 | `HYPGEOM.DIST` |
 | 2 | `IMARGUMENT` |
 | 2 | `IMDIV` |
 | 2 | `IMREAL` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
-| 2 | `KURT` |
-| 2 | `LOGNORM.INV` |
 | 2 | `LOWER` |
-| 2 | `MAXA` |
 | 2 | `MDURATION` |
+| 2 | `MINA` |
 | 2 | `MODE.MULT` |
 | 2 | `MULTINOMIAL` |
-| 2 | `NEGBINOM.DIST` |
 | 2 | `NORM.INV` |
 | 2 | `NORM.S.DIST` |
 | 2 | `NORM.S.INV` |
@@ -294,13 +286,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
-| 2 | `STDEVA` |
 | 2 | `SUMX2MY2` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TRIM` |
 | 2 | `TRIMMEAN` |
 | 2 | `UPPER` |
+| 2 | `VARPA` |
 | 2 | `VSTACK` |
 | 2 | `WEIBULL.DIST` |
 | 2 | `WRAPROWS` |
@@ -322,11 +314,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
 | 3 | `ISO.CEILING` |
+| 3 | `LOGINV` |
 | 3 | `LOGNORM.DIST` |
+| 3 | `LOGNORM.INV` |
 | 3 | `MAX` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
-| 3 | `PROB` |
 | 3 | `QUARTILE.EXC` |
 | 3 | `SQRTPI` |
 | 3 | `SUBSTITUTE` |
@@ -361,6 +354,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
+| 4 | `STDEVA` |
 | 4 | `T.DIST` |
 | 4 | `T.TEST` |
 | 4 | `YIELD` |
