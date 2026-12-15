@@ -3106,6 +3106,14 @@ def _eval(
             return _offset_call(node.children, cells, sheet_name, budget)
         if name == "HLOOKUP":
             return _hlookup_call(node.children, cells, sheet_name, budget)
+        if name == "LOOKUP":
+            return _lookup_call(node.children, cells, sheet_name, budget)
+        if name == "PERCENTOF":
+            return _percentof_call(node.children, cells, sheet_name, budget)
+        if name in _MATRIX_FUNCTIONS:
+            return _matrix_call(name, node.children, cells, sheet_name, budget)
+        if name in _ODD_COUPON_ARITY:
+            return _odd_coupon_call(name, node.children, cells, sheet_name, budget)
         if name in _CASH_FLOW_ARITY:
             return _cash_flow_call(name, node.children, cells, sheet_name, budget)
         if name in _SIMPLE_FINANCIAL_ARITY:
@@ -5108,7 +5116,9 @@ from .worksheet_functions import (  # noqa: E402
     _DISCOUNT_MATURITY_ARITY,
     _FISHER_TRIM_MODE_NAMES,
     _HYPOTHESIS_FUNCTIONS,
+    _MATRIX_FUNCTIONS,
     _MATH_ENGINEERING_ARITY,
+    _ODD_COUPON_ARITY,
     _PERCENTILE_FUNCTIONS,
     _REGRESSION_ARRAY_FUNCTIONS,
     _REGRESSION_FUNCTIONS,
@@ -5142,7 +5152,11 @@ from .worksheet_functions import (  # noqa: E402
     _dimension_call,
     _discount_maturity_call,
     _hlookup_call,
+    _lookup_call,
+    _matrix_call,
     _math_engineering_call,
+    _odd_coupon_call,
+    _percentof_call,
     _offset_call,
     _offset_static_target,
     _order_statistic_call,
