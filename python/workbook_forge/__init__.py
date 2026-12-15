@@ -19,7 +19,7 @@ import decimal
 import math
 import re
 import struct
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TypeAlias
 
 from .lookup_index import LookupCaches, index_key as _lookup_index_key
@@ -2512,21 +2512,33 @@ def _working_day_call(
     if not 2 <= len(arguments) <= maximum_arity:
         return _arity(name, f"2 or {maximum_arity}", len(arguments))
 
+    holiday_index = 3 if international else 2
+    # Shared precedence: evaluate scalar slots (and a scalar holiday) first,
+    # refuse ranges on date/day/weekend, then first error before domain checks.
     start_value = _eval_value(arguments[0], cells, sheet_name, budget)
-    if isinstance(start_value, ErrorValue):
-        return start_value
-    if isinstance(start_value, _Range):
-        return ErrorValue("#VALUE!", f"{name} date arguments must be scalar")
+    second_value = _eval_value(arguments[1], cells, sheet_name, budget)
+    weekend_value: object | None = None
+    if international and len(arguments) >= 3 and arguments[2].kind != "missing":
+        weekend_value = _eval_value(arguments[2], cells, sheet_name, budget)
+    holiday_value: object | None = None
+    if len(arguments) > holiday_index and arguments[holiday_index].kind != "missing":
+        holiday_value = _eval_value(arguments[holiday_index], cells, sheet_name, budget)
+
+    scalar_slots: list[object] = [start_value, second_value]
+    if weekend_value is not None:
+        scalar_slots.append(weekend_value)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in scalar_slots):
+        return ErrorValue("#VALUE!", f"{name} date/day/weekend arguments must be scalar")
+    if holiday_value is not None and not isinstance(holiday_value, (_Range, ArrayValue)):
+        scalar_slots.append(holiday_value)
+    for value in scalar_slots:
+        if isinstance(value, ErrorValue):
+            return value
+
     date_range_error = "#NUM!" if international else "#VALUE!"
     start_day = _workday_date_serial(start_value, out_of_range_code=date_range_error)
     if isinstance(start_day, ErrorValue):
         return start_day
-
-    second_value = _eval_value(arguments[1], cells, sheet_name, budget)
-    if isinstance(second_value, ErrorValue):
-        return second_value
-    if isinstance(second_value, _Range):
-        return ErrorValue("#VALUE!", f"{name} date/day arguments must be scalar")
 
     if is_workday:
         days = _number(second_value)
@@ -2547,10 +2559,7 @@ def _working_day_call(
             return end_day
 
     weekend = _STANDARD_WEEKEND
-    if international and len(arguments) >= 3 and arguments[2].kind != "missing":
-        weekend_value = _eval_value(arguments[2], cells, sheet_name, budget)
-        if isinstance(weekend_value, ErrorValue):
-            return weekend_value
+    if weekend_value is not None:
         weekend_result = _weekend_mask(weekend_value)
         if isinstance(weekend_result, ErrorValue):
             return weekend_result
@@ -2559,9 +2568,7 @@ def _working_day_call(
         return ErrorValue("#VALUE!", "WORKDAY.INTL does not accept a seven-day weekend")
 
     holidays: set[int] = set()
-    holiday_index = 3 if international else 2
-    if len(arguments) > holiday_index and arguments[holiday_index].kind != "missing":
-        holiday_value = _eval_value(arguments[holiday_index], cells, sheet_name, budget)
+    if holiday_value is not None:
         holiday_result = _workday_holidays(holiday_value, out_of_range_code=date_range_error)
         if isinstance(holiday_result, ErrorValue):
             return holiday_result
@@ -4586,13 +4593,45 @@ def _scalar_arguments(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> list[object] | ErrorValue:
-    """Scalar arguments in order.
+    """Left-to-right scalar argument precedence (Workbook Forge profile).
 
-    A range or array argument is #VALUE!; after that the first error value in
-    argument order is returned.
+    Evaluate every argument; refuse a range or array as ``#VALUE!``; then
+    return the first error value in argument order. Shared by scalar math and
+    the financial / coupon / date families.
     """
-    values = [_dereference(_eval(child, cells, sheet_name, budget)) for child in children]
-    if any(isinstance(value, (_Range, ArrayValue)) for value in values):
+    return _scalar_arguments_with_omitted(
+        children, cells, sheet_name, budget, omitted_ok=lambda _index: False
+    )
+
+
+def _scalar_arguments_with_omitted(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    omitted_ok: Callable[[int], bool],
+) -> list[object] | ErrorValue:
+    """Like :func:`_scalar_arguments`, but ``omitted_ok(index)`` may treat missing as blank."""
+    values: list[object] = []
+    has_range = False
+    for index, child in enumerate(children):
+        if child.kind == "missing":
+            # Hold omitted required slots as #VALUE! so a later formula error
+            # still loses to an earlier omission, while an earlier formula
+            # error still wins over a later omission (same order as main).
+            values.append(
+                None
+                if omitted_ok(index)
+                else ErrorValue("#VALUE!", "required argument was omitted")
+            )
+            continue
+        value = _dereference(_eval(child, cells, sheet_name, budget))
+        if isinstance(value, (_Range, ArrayValue)):
+            has_range = True
+            continue
+        values.append(value)
+    if has_range:
         return ErrorValue("#VALUE!", "argument must be a single value")
     for value in values:
         if isinstance(value, ErrorValue):
@@ -4607,7 +4646,23 @@ def _number_arguments(
     budget: _WildcardBudget,
 ) -> list[float] | ErrorValue:
     """Scalar arguments coerced to numbers left to right."""
-    values = _scalar_arguments(children, cells, sheet_name, budget)
+    return _number_arguments_with_omitted(
+        children, cells, sheet_name, budget, omitted_ok=lambda _index: False
+    )
+
+
+def _number_arguments_with_omitted(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    *,
+    omitted_ok: Callable[[int], bool],
+) -> list[float] | ErrorValue:
+    """Like :func:`_number_arguments`, with optional omitted slots as blank/zero."""
+    values = _scalar_arguments_with_omitted(
+        children, cells, sheet_name, budget, omitted_ok=omitted_ok
+    )
     if isinstance(values, ErrorValue):
         return values
     numbers: list[float] = []

@@ -9,6 +9,7 @@ published tables, or hand arithmetic — never from either engine.
 
 | Family | Python | Rust | Used by |
 | --- | --- | --- | --- |
+| Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
 | A-coercion flatten | `_collect_a_numbers` | `collect_a_numbers` | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |

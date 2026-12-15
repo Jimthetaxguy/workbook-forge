@@ -15,7 +15,7 @@ dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
 **Scope snapshot (from the appendix).** 465 implemented / 56 catalog-only of
-521 inventory functions; 3,967 shared fixture cases; 465 semantic specs;
+521 inventory functions; 3,977 shared fixture cases; 465 semantic specs;
 455 remain `evidence_grade: dual_engine` and ten (`LET`, `VALUETOTEXT`,
 `BESSELI`/`BESSELK`/`BESSELY`, `FORMULATEXT`, `ISFORMULA`, `ISREF`, `SHEET`,
 `SHEETS`) are `expected_value`; all are still `profile_class: unclassified`;
@@ -79,11 +79,12 @@ Nothing here invents an Excel result.
 | **Status** | Closed: both engines skip other-type values in approximate `MATCH`/`VLOOKUP`, matching the HLOOKUP same-type profile. |
 | **Evidence** | Fixtures `match-approximate-mixed-type-skips-profile`, `vlookup-approximate-mixed-type-skips-profile`. |
 
-### P0-6 — Financial / coupon / date error precedence
+### P0-6 — Financial / coupon / date error precedence ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `docs/behavior-profiles.md` TVM and depreciation sections mark error precedence as unverified profiles; engine audits still list argument-order disagreements on financial, coupon, and date functions that evaluate/validate in different orders. Scalar math already has an explicit left-to-right profile with fixtures (`scalar-first-error-in-argument-order`, etc.). |
+| **Status** | Closed: both engines share the scalar-math left-to-right helper (`scalar_arguments` / `_scalar_arguments`, with optional omitted slots). TVM / IPMT / PPMT / CUM* / COUP* / NPER / depreciation / VDB / WORKDAY* evaluate while holding Excel errors as values, refuse ranges first, then return the first error before coercion/domain. Differential probe cases that previously disagreed (`FV(#N/A,1/0,…)`, `IPMT(#N/A,1E308*10,…)`, COUP domain-vs-error, WORKDAY domain-vs-error) now agree. Fixtures `fv-first-error-in-argument-order-profile`, `coup-error-precedes-domain-profile`, `workday-error-precedes-domain-profile`, etc. |
+| **Evidence** | Shared helper + profile fixtures; `docs/behavior-profiles.md` TVM / coupon / WORKDAY notes. Excel not observed — Jim spot-check still useful for holiday-range error cells and any Excel divergence from the profile. |
 | **Impact** | Silent dual-engine drift on `#NUM!` vs `#VALUE!` vs `#N/A` when several arguments are wrong. |
 | **Effort** | `M` (sweep + shared helper). |
 | **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
@@ -209,8 +210,8 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | P0-1 closed with Rust `to_whole_number` beside Python `_whole_number` for the refused character-count family. Truncating helpers remain for `REPT`/`REPLACE`/`INDEX` positions. Financial precedence (P0-6) still re-stated per family. |
-| **PR slice** | After P0-6 settles, share one precedence helper per language across financial/coupon/date families. |
+| **Status** | P0-1 closed with Rust `to_whole_number` beside Python `_whole_number` for the refused character-count family. Truncating helpers remain for `REPT`/`REPLACE`/`INDEX` positions. P0-6 closed: one precedence helper per language now covers financial/coupon/date scalar slots. |
+| **PR slice** | Done with P0-6. |
 
 ---
 
@@ -258,7 +259,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
-3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
+3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
 5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, then scalar math/XOR/bit + Rust TVM peel landed; optional further Rust `eval_call` peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
