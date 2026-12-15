@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — P0-6 financial / coupon / date error precedence
+
+- **Change:** Shared left-to-right scalar error-precedence helpers
+  (`_scalar_arguments` / `scalar_arguments`, with optional omitted slots) now
+  cover TVM (`FV`/`PV`/`PMT`), `IPMT`/`PPMT`/`CUM*`, `COUP*`, `NPER`,
+  depreciation/`VDB`, and `WORKDAY*`/`NETWORKDAYS*` scalar slots in both
+  engines. Rust no longer short-circuits on `eval_scalar()?` for operator
+  errors such as `1/0`, and coupon/WORKDAY no longer interleave domain checks
+  before later formula errors. Ten profile fixtures (3,967 → 3,977). Docs:
+  `behavior-profiles.md`, `shared-numeric-kernels.md`, `insights.md` P0-6
+  closed; appendix regenerated.
+- **Expected values:** Profile rule already settled by scalar math /
+  `db-error-precedes-domain` (never from either engine). Excel not observed.
+- **Left for Excel:** holiday-*range* error-cell order; any Excel divergence
+  from the shared profile on mixed `#N/A` vs domain `#VALUE!`/`#NUM!`.
+- **Boundary:** No `schema_version` / `model_version` bump.
+
 ## 2026-12-15 — Evaluator peels: Python scalar math/XOR + Rust TVM
 
 - **Change:** Behavior-preserving extract only. Python moves scalar math

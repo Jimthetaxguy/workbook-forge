@@ -4782,17 +4782,18 @@ struct CouponSchedule {
 
 fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity(name, args, 3, 4)?;
-    let settlement_value = eval_scalar(&args[0], env)?;
-    let settlement = day_count_serial(&settlement_value, FormulaError::Value)?;
-    let maturity_value = eval_scalar(&args[1], env)?;
-    let maturity = day_count_serial(&maturity_value, FormulaError::Value)?;
-    let frequency = coupon_integer(&eval_scalar(&args[2], env)?)?;
+    // Shared left-to-right precedence: formula errors before domain checks.
+    let values = worksheet_functions::scalar_arguments_with_omitted(args, env, |index| index == 3)?;
+    let settlement = day_count_serial(&values[0], FormulaError::Value)?;
+    let maturity = day_count_serial(&values[1], FormulaError::Value)?;
+    let frequency = coupon_integer(&values[2])?;
     if ![1, 2, 4].contains(&frequency) {
         return Err(FormulaError::Num);
     }
-    let basis = match args.get(3) {
-        None | Some(Expr::Missing) => 0,
-        Some(expression) => coupon_integer(&eval_scalar(expression, env)?)?,
+    let basis = if values.len() < 4 {
+        0
+    } else {
+        coupon_integer(&values[3])?
     };
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
@@ -4837,28 +4838,10 @@ fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value
 
 fn nper_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity("NPER", args, 3, 5)?;
-    let mut raw_values = Vec::with_capacity(5);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 3 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(5);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
+    let mut values =
+        worksheet_functions::number_arguments_with_omitted(args, env, |index| index >= 3)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
     }
     values.resize(5, 0.0);
     let [rate, payment, present_value, future_value, payment_type]: [f64; 5] =
@@ -4938,27 +4921,9 @@ fn depreciation_call(
     };
     arity(name, args, expected_arity.0, expected_arity.1)?;
 
-    let mut raw_values = Vec::with_capacity(args.len());
-    for expression in args {
-        if matches!(expression, Expr::Missing) {
-            return Err(FormulaError::Value);
-        }
-        raw_values.push(eval_scalar(expression, env)?);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-
-    let mut values = Vec::with_capacity(raw_values.len());
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
+    let values = worksheet_functions::number_arguments(args, env)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
     }
 
     let cost = values[0];
@@ -5003,8 +4968,11 @@ fn amortization_call(
 ) -> Result<Value, FormulaError> {
     arity(name, args, 6, 7)?;
 
+    // Evaluate every slot first (holding Excel errors as values) so a later
+    // formula error wins over an earlier omitted required argument.
     let mut raw_values = Vec::with_capacity(args.len());
     let mut missing_required = false;
+    let mut has_range = false;
     for (index, expression) in args.iter().enumerate() {
         match expression {
             Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
@@ -5012,8 +4980,19 @@ fn amortization_call(
                 raw_values.push(None);
                 missing_required = true;
             }
-            _ => raw_values.push(Some(eval_scalar(expression, env)?)),
+            _ => match worksheet_functions::argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    raw_values.push(Some(value));
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => {
+                    has_range = true;
+                    raw_values.push(None);
+                }
+            },
         }
+    }
+    if has_range {
+        return Err(FormulaError::Value);
     }
     if let Some(error) =
         raw_values
@@ -5648,21 +5627,8 @@ fn vdb_depreciation(
 
 fn vdb_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity("VDB", args, 5, 7)?;
-    let mut raw_values = Vec::with_capacity(args.len());
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 5 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
+    let raw_values =
+        worksheet_functions::scalar_arguments_with_omitted(args, env, |index| index >= 5)?;
 
     let mut values = Vec::with_capacity(5);
     for value in raw_values.iter().take(5) {
@@ -7580,12 +7546,10 @@ fn weekend_mask(value: &Value) -> Result<[bool; 7], FormulaError> {
     }
     Err(FormulaError::Num)
 }
-fn workday_holidays(
-    expression: &Expr,
-    env: &Environment<'_>,
+fn workday_holidays_from_value(
+    evaluated: CalcValue,
     international: bool,
 ) -> Result<HashSet<i64>, FormulaError> {
-    let evaluated = eval(expression, env)?;
     let (values, is_range) = match evaluated {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => (vec![value], false),
         CalcValue::Range(rows) => (rows.into_iter().flatten().collect(), true),
@@ -7708,9 +7672,58 @@ fn working_day_call(
     let international = name.ends_with(".INTL");
     let is_workday = name.starts_with("WORKDAY");
     arity(name, args, 2, if international { 4 } else { 3 })?;
-    let start = eval_scalar(&args[0], env)?;
+    let holiday_index = if international { 3 } else { 2 };
+
+    // Shared precedence: evaluate scalar slots (and a scalar holiday) while
+    // holding Excel errors as values, then first error before domain checks.
+    let start = worksheet_functions::argument(&args[0], env)?;
+    let second = worksheet_functions::argument(&args[1], env)?;
+    let weekend_arg = if international {
+        match args.get(2) {
+            None | Some(Expr::Missing) => None,
+            Some(expression) => Some(worksheet_functions::argument(expression, env)?),
+        }
+    } else {
+        None
+    };
+    let holiday_arg = match args.get(holiday_index) {
+        None | Some(Expr::Missing) => None,
+        Some(expression) => Some(worksheet_functions::argument(expression, env)?),
+    };
+
+    let mut has_range = false;
+    let mut scalar_errors: Vec<&Value> = Vec::new();
+    for value in [&start, &second] {
+        match value {
+            CalcValue::Scalar(v) | CalcValue::Referenced(v) => scalar_errors.push(v),
+            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+        }
+    }
+    if let Some(weekend) = &weekend_arg {
+        match weekend {
+            CalcValue::Scalar(v) | CalcValue::Referenced(v) => scalar_errors.push(v),
+            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+        }
+    }
+    if let Some(CalcValue::Scalar(v) | CalcValue::Referenced(v)) = &holiday_arg {
+        scalar_errors.push(v);
+    }
+    if has_range {
+        return Err(FormulaError::Value);
+    }
+    for value in scalar_errors {
+        propagate_value_error(value)?;
+    }
+
+    let start = match start {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        _ => return Err(FormulaError::Value),
+    };
+    let second = match second {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        _ => return Err(FormulaError::Value),
+    };
     let start_day = workday_date_serial(&start, international)?;
-    let second = eval_scalar(&args[1], env)?;
 
     let offset = if is_workday {
         let days = to_number(&second)?;
@@ -7727,22 +7740,18 @@ fn working_day_call(
         None
     };
 
-    let weekend = if international {
-        match args.get(2) {
-            None | Some(Expr::Missing) => STANDARD_WEEKEND_MASK,
-            Some(expression) => weekend_mask(&eval_scalar(expression, env)?)?,
-        }
-    } else {
-        STANDARD_WEEKEND_MASK
+    let weekend = match weekend_arg {
+        None => STANDARD_WEEKEND_MASK,
+        Some(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => weekend_mask(&value)?,
+        Some(_) => return Err(FormulaError::Value),
     };
     if name == "WORKDAY.INTL" && weekend.iter().all(|is_weekend| *is_weekend) {
         return Err(FormulaError::Value);
     }
 
-    let holiday_index = if international { 3 } else { 2 };
-    let holidays = match args.get(holiday_index) {
-        None | Some(Expr::Missing) => HashSet::new(),
-        Some(expression) => workday_holidays(expression, env, international)?,
+    let holidays = match holiday_arg {
+        None => HashSet::new(),
+        Some(evaluated) => workday_holidays_from_value(evaluated, international)?,
     };
     if let Some(end_day) = end_day {
         return Ok(Value::Number(

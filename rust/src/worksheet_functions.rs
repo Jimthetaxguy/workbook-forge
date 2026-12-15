@@ -17,7 +17,10 @@ use std::sync::OnceLock;
 
 /// Evaluate one argument. An Excel error becomes an error value so that the
 /// caller decides which error comes first; a refusal still stops evaluation.
-fn argument(expression: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+pub(super) fn argument(
+    expression: &Expr,
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
     match eval(expression, env) {
         Ok(value) => Ok(value),
         Err(error) if error.excel_code().is_some() => Ok(scalar(Value::Error(error))),
@@ -25,15 +28,36 @@ fn argument(expression: &Expr, env: &Environment<'_>) -> Result<CalcValue, Formu
     }
 }
 
-/// Scalar arguments in order. A range or array argument is `#VALUE!`; after
-/// that the first error value in argument order is returned.
-fn scalar_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<Value>, FormulaError> {
+/// Left-to-right scalar argument precedence (Workbook Forge profile shared with
+/// scalar math): evaluate every argument while holding Excel errors as values
+/// (so a later `1/0` does not mask an earlier `#N/A`); refuse a range or array
+/// as `#VALUE!`; then return the first error value in argument order.
+pub(super) fn scalar_arguments(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<Value>, FormulaError> {
+    scalar_arguments_with_omitted(args, env, |_| false)
+}
+
+/// Like [`scalar_arguments`], but `omitted_ok(index)` may treat `Missing` as blank.
+pub(super) fn scalar_arguments_with_omitted(
+    args: &[Expr],
+    env: &Environment<'_>,
+    mut omitted_ok: impl FnMut(usize) -> bool,
+) -> Result<Vec<Value>, FormulaError> {
     let mut values = Vec::with_capacity(args.len());
     let mut has_range = false;
-    for expression in args {
-        match argument(expression, env)? {
-            CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
-            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+    for (index, expression) in args.iter().enumerate() {
+        match expression {
+            // Hold an omitted required slot as #VALUE! so argument order is
+            // preserved against later formula errors (same as evaluating
+            // Missing through `argument`).
+            Expr::Missing if omitted_ok(index) => values.push(Value::Blank),
+            Expr::Missing => values.push(Value::Error(FormulaError::Value)),
+            _ => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
+                CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+            },
         }
     }
     if has_range {
@@ -46,8 +70,23 @@ fn scalar_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<Value>, 
 }
 
 /// Scalar arguments coerced to numbers left to right with the shared coercer.
-fn number_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<f64>, FormulaError> {
-    scalar_arguments(args, env)?.iter().map(to_number).collect()
+pub(super) fn number_arguments(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<f64>, FormulaError> {
+    number_arguments_with_omitted(args, env, |_| false)
+}
+
+/// Like [`number_arguments`], but `omitted_ok(index)` may treat `Missing` as blank.
+pub(super) fn number_arguments_with_omitted(
+    args: &[Expr],
+    env: &Environment<'_>,
+    omitted_ok: impl FnMut(usize) -> bool,
+) -> Result<Vec<f64>, FormulaError> {
+    scalar_arguments_with_omitted(args, env, omitted_ok)?
+        .iter()
+        .map(to_number)
+        .collect()
 }
 
 /// A finite result; a zero result carries no sign.
@@ -10188,29 +10227,11 @@ pub(super) fn tvm_call(
         && args
             .get(3)
             .is_some_and(|endpoint| !matches!(endpoint, Expr::Missing));
-    let mut raw_values = Vec::with_capacity(5);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 3 => Value::Blank,
-            Expr::Missing if index == 2 && may_omit_payment => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(5);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
+    let mut values = number_arguments_with_omitted(args, env, |index| {
+        index >= 3 || (index == 2 && may_omit_payment)
+    })?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
     }
     values.resize(5, 0.0);
     let values: [f64; 5] = values.try_into().expect("TVM arity was checked above");
@@ -10282,28 +10303,9 @@ pub(super) fn payment_component_call(
     env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 4, 6)?;
-    let mut raw_values = Vec::with_capacity(6);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 4 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(6);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
+    let mut values = number_arguments_with_omitted(args, env, |index| index >= 4)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
     }
     values.resize(6, 0.0);
     let values: [f64; 6] = values
@@ -10382,23 +10384,9 @@ pub(super) fn cumulative_payment_call(
     env: &Environment<'_>,
 ) -> Result<Value, FormulaError> {
     arity(name, args, 6, 6)?;
-    let mut raw_values = Vec::with_capacity(6);
-    for expression in args {
-        raw_values.push(eval_scalar(expression, env)?);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(6);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
+    let values = number_arguments(args, env)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
     }
     let values: [f64; 6] = values
         .try_into()
