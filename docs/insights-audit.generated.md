@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **465**
 - Catalog-only: **56**
 - Semantic specs: **465**
-- Shared fixture cases: **3966**
+- Shared fixture cases: **3967**
 - Evidence grades: `{'dual_engine': 455, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 465}`
 
@@ -51,7 +51,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1411 | 0.363 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1329 | `rust/src/toolkit.rs` | 5097 | 0.261 |
+| `python/workbook_forge/python_engine.py` | 1335 | `rust/src/toolkit.rs` | 5097 | 0.262 |
 | `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2823 | 0.221 |
 
 ## Largest modules by area
@@ -64,7 +64,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 7425 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
-| 1329 | `python/workbook_forge/python_engine.py` |
+| 1335 | `python/workbook_forge/python_engine.py` |
 | 1284 | `python/workbook_forge/model.py` |
 | 900 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (233)
+## Implemented functions with fewer than 5 fixture mentions (232)
 
 | Mentions | Function |
 | ---: | --- |
@@ -354,7 +354,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FISHER` |
-| 4 | `FORMULATEXT` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
 | 4 | `GESTEP` |

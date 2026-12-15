@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 import json
 import math
@@ -432,6 +432,9 @@ class _Graph:
     named: set[str] | None = None
     # Workbook sheet order for SHEET / SHEETS (1-based).
     sheet_names: tuple[str, ...] = ()
+    # Authored formula-bar text (Sheet!A1 → cell.formula) for FORMULATEXT /
+    # ISFORMULA. Distinct from ``formulas``, which may hold an AST render.
+    authored_formulas: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def build(cls, model: dict, names: DefinedNames | None = None) -> _Graph:
@@ -446,6 +449,7 @@ class _Graph:
             if "formula" not in cell:
                 # Literals stay in cells only; ranges do not expand them into nodes.
                 continue
+            graph.authored_formulas[current] = cell["formula"]
             dependencies: set[str] = set()
             graph.dependencies[current] = dependencies
             try:
@@ -685,6 +689,8 @@ def _evaluate_node(
                     graph, values, f"{sheet}!{_address(row, col)}", environment
                 )
     names = graph.names if graph.named and current in graph.named else None
+    # FORMULATEXT / ISFORMULA read authored formula-bar text, not the AST
+    # render used for evaluation. Rust's toolkit passes cell.formula the same way.
     result = evaluate_result(
         graph.formulas[current],
         environment,
@@ -693,7 +699,7 @@ def _evaluate_node(
         cell_key=current,
         names=names,
         lookup_caches=lookup_caches,
-        formulas=graph.formulas,
+        formulas=graph.authored_formulas,
         sheet_names=graph.sheet_names,
     )
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:

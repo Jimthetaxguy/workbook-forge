@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "443d7258dac72c05d94b0a82c77c7978da3a22a06911617a0f31ca3242bd3f36",
+  "formula_fixture_sha256": "f53af6be6ba55480e0cbd215fde0d6799807aedc85c8f8b793ec8f5e1bf7148e",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -7636,6 +7636,7 @@
         "formulatext-microsoft-today",
         "formulatext-no-formula-is-na",
         "formulatext-non-reference-is-value",
+        "formulatext-preserves-authored-casing",
         "formulatext-range-uses-upper-left"
       ],
       "languages": {

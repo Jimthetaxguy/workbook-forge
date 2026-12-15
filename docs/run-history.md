@@ -26,7 +26,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   text and sheet identity: `FORMULATEXT`, `ISFORMULA`, `SHEET`, `SHEETS`, and
   `ISREF`. Evaluate gains optional `formulas=` / `sheet_names=`; toolkit /
   session passes graph formula text and workbook sheet order. Coverage
-  460→465 implemented; catalog-only 61→56; fixtures 3945→3966 (on top of the
+  460→465 implemented; catalog-only 61→56; fixtures 3945→3967 (on top of the
   thin-fixture densification below); sources 490→495; semantic specs
   460→465. Expected values from Microsoft pages
   (FORMULATEXT/ISFORMULA/SHEET/SHEETS/IS examples) or hand reasoning
@@ -39,6 +39,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** No `schema_version`/`model_version` bump. Out-of-grid A1
   tokens such as `XYZ1` still fail workbook graph analysis before ISREF runs;
   standalone evaluate covers Microsoft's `ISREF(XYZ1)=FALSE`.
+  Independent review: Python workbook calculate passed AST-rendered
+  formula text into FORMULATEXT; switched to authored `cell.formula` for
+  parity with Rust (casing/spacing). Added `formulatext-preserves-authored-casing`.
 
 ## 2026-12-15 — Thin-fixture densification + docs hygiene
 
