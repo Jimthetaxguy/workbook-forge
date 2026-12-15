@@ -3031,12 +3031,20 @@ def _variance_or_stdev(
     as_stdev: bool,
     empty_error: ErrorValue,
 ) -> object:
-    """Sample/population variance or stdev; shared by SUBTOTAL/aggregates/database."""
+    """Sample/population variance or stdev; shared by SUBTOTAL/aggregates/database.
+
+    Use ``delta * delta`` (not ``** 2``): extreme float powers raise
+    ``OverflowError`` → ``#VALUE!`` in ``evaluate_result``, while multiply
+    overflows to infinity → ``#NUM!`` (Rust and the former STDEV/VAR path).
+    """
     count = len(numbers)
     if count < (2 if sample else 1):
         return empty_error
     mean = sum(numbers) / count
-    squares = sum((number - mean) ** 2 for number in numbers)
+    squares = 0.0
+    for number in numbers:
+        delta = number - mean
+        squares += delta * delta
     variance = squares / (count - 1 if sample else count)
     if not math.isfinite(variance):
         return ErrorValue("#NUM!", "result is outside the supported numeric range")
