@@ -2558,7 +2558,11 @@ fn excel_general_number(number: f64) -> String {
         return format!("{}E{sign}{:02}", trim(mantissa.to_string()), exponent.abs());
     }
     let text = trim(format!("{number:.*}", (14 - exponent).max(0) as usize));
-    if text == "-0" { "0".to_string() } else { text }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
 }
 
 fn format_complex(real: f64, imag: f64, suffix: &str) -> String {
@@ -7056,7 +7060,11 @@ pub(super) fn math_engineering_call(
                 0.0
             };
             let result = if name == "DELTA" {
-                if first == second { 1.0 } else { 0.0 }
+                if first == second {
+                    1.0
+                } else {
+                    0.0
+                }
             } else if first >= second {
                 1.0
             } else {
@@ -7181,7 +7189,11 @@ fn special_erf(x: f64) -> f64 {
         return 0.0;
     }
     let p = gamma_p(0.5, x * x);
-    if x > 0.0 { p } else { -p }
+    if x > 0.0 {
+        p
+    } else {
+        -p
+    }
 }
 
 fn special_erfc(x: f64) -> f64 {
@@ -7411,7 +7423,11 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
 
 fn t_cdf(x: f64, df: f64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + x * x));
-    if x >= 0.0 { 1.0 - 0.5 * ib } else { 0.5 * ib }
+    if x >= 0.0 {
+        1.0 - 0.5 * ib
+    } else {
+        0.5 * ib
+    }
 }
 
 fn t_pdf(x: f64, df: f64) -> f64 {
@@ -7715,9 +7731,17 @@ pub(super) fn distribution_call(
             let mut cumulative = 0.0;
             for k in 0..=trials {
                 let pmf = if prob == 0.0 {
-                    if k == 0 { 1.0 } else { 0.0 }
+                    if k == 0 {
+                        1.0
+                    } else {
+                        0.0
+                    }
                 } else if (prob - 1.0).abs() == 0.0 {
-                    if k == trials { 1.0 } else { 0.0 }
+                    if k == trials {
+                        1.0
+                    } else {
+                        0.0
+                    }
                 } else {
                     (special_lgamma((trials + 1) as f64)
                         - special_lgamma((k + 1) as f64)
@@ -7812,7 +7836,11 @@ pub(super) fn distribution_call(
                 if prob == 0.0 {
                     0.0
                 } else if (prob - 1.0).abs() == 0.0 {
-                    if failures == 0 { 1.0 } else { 0.0 }
+                    if failures == 0 {
+                        1.0
+                    } else {
+                        0.0
+                    }
                 } else {
                     (special_lgamma((failures + number_s) as f64)
                         - special_lgamma((failures + 1) as f64)
@@ -8335,7 +8363,11 @@ pub(super) fn regression_call(
 fn student_p_value(t_abs: f64, df: f64, tails: i64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + t_abs * t_abs));
     let one_tail = 0.5 * ib;
-    if tails == 1 { one_tail } else { 2.0 * one_tail }
+    if tails == 1 {
+        one_tail
+    } else {
+        2.0 * one_tail
+    }
 }
 
 /// CHISQ.TEST, T.TEST, F.TEST, Z.TEST and compatibility aliases.
@@ -8974,11 +9006,7 @@ fn fit_line(
         Ok((slope, intercept, ssresid, ss_y, ss_x, mean_x, count))
     } else {
         let ss_xx = xs.iter().map(|x| x * x).sum::<f64>();
-        let ss_xy = xs
-            .iter()
-            .zip(ys.iter())
-            .map(|(x, y)| x * y)
-            .sum::<f64>();
+        let ss_xy = xs.iter().zip(ys.iter()).map(|(x, y)| x * y).sum::<f64>();
         let slope = if ss_xx == 0.0 { 0.0 } else { ss_xy / ss_xx };
         let intercept = 0.0;
         let ssresid = ys
@@ -9038,11 +9066,7 @@ fn linest_stats_array(
         let f_stat = Value::Number((ssreg / 1.0) / (ssresid / df));
         (Value::Number(sey), se_m, se_b, f_stat)
     };
-    let r2 = if sstotal == 0.0 {
-        1.0
-    } else {
-        ssreg / sstotal
-    };
+    let r2 = if sstotal == 0.0 { 1.0 } else { ssreg / sstotal };
     Ok(vec![
         vec![Value::Number(slope), Value::Number(intercept)],
         vec![se_m, se_b],
@@ -9067,7 +9091,9 @@ pub(super) fn regression_array_call(
     }
 
     if matches!(name, "TREND" | "GROWTH") {
-        let new_xs = if args.get(2).is_some_and(|expression| !matches!(expression, Expr::Missing))
+        let new_xs = if args
+            .get(2)
+            .is_some_and(|expression| !matches!(expression, Expr::Missing))
         {
             collect_regression_vector(args.get(2), env, None)?
         } else {
@@ -9112,11 +9138,8 @@ pub(super) fn regression_array_call(
         let slope = log_m.exp();
         let intercept = if const_term { log_b.exp() } else { 1.0 };
         if !stats {
-            return ArrayValue::new(vec![vec![
-                Value::Number(slope),
-                Value::Number(intercept),
-            ]])
-            .map(CalcValue::Array);
+            return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+                .map(CalcValue::Array);
         }
         let mut rows = linest_stats_array(
             log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
@@ -9127,15 +9150,11 @@ pub(super) fn regression_array_call(
 
     let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) = fit_line(&ys, &xs, const_term)?;
     if !stats {
-        return ArrayValue::new(vec![vec![
-            Value::Number(slope),
-            Value::Number(intercept),
-        ]])
-        .map(CalcValue::Array);
+        return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+            .map(CalcValue::Array);
     }
     let rows = linest_stats_array(
         slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
     )?;
     ArrayValue::new(rows).map(CalcValue::Array)
 }
-
