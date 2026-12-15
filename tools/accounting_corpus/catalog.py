@@ -38,19 +38,9 @@ UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
         "workaround": "VLOOKUP / XLOOKUP / INDEX+MATCH (all supported)",
     },
     {
-        "name": "TREND",
-        "want": "Linear trend projections",
-        "workaround": "FORECAST.LINEAR / SLOPE / INTERCEPT, or authored arithmetic",
-    },
-    {
-        "name": "GROWTH",
-        "want": "Exponential growth projections",
-        "workaround": "POWER / successive growth factors",
-    },
-    {
-        "name": "LINEST",
-        "want": "Regression coefficients for sensitivity",
-        "workaround": "Supply coefficients as inputs; STDEV.P/S for dispersion",
+        "name": "FORECAST.ETS",
+        "want": "Seasonal exponential-smoothing forecasts",
+        "workaround": "FORECAST.LINEAR / TREND / GROWTH for non-seasonal series",
     },
 )
 

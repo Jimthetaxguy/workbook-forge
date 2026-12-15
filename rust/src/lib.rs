@@ -1271,6 +1271,9 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                     worksheet_functions::fisher_trimmean_mode_mult_call(name, args, env)
                 }
                 "FREQUENCY" => worksheet_functions::frequency_call(args, env),
+                _ if worksheet_functions::is_regression_array_function(name) => {
+                    worksheet_functions::regression_array_call(name, args, env)
+                }
                 _ => eval_call(name, args, env).map(scalar),
             }
         }
@@ -3933,6 +3936,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }
         _ if worksheet_functions::is_regression_function(name) => {
             return worksheet_functions::regression_call(name, args, env);
+        }
+        _ if worksheet_functions::is_database_function(name) => {
+            return worksheet_functions::database_call(name, args, env);
         }
         _ if worksheet_functions::is_hypothesis_function(name) => {
             return worksheet_functions::hypothesis_call(name, args, env);

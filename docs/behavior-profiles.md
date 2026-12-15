@@ -526,8 +526,12 @@ vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
 (and compatibility PMF forms) truncate count arguments toward zero.
 `MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA` count logicals in references
 and ignore text there; empty `MAXA`/`MINA` return 0. `LOGINV` is the
-compatibility alias of `LOGNORM.INV`. `BESSEL*`, `ARRAYTOTEXT`,
-`ODDF*`/`ODDL*`, ETS forecast, `LINEST`/`LOGEST`/`TREND`/`GROWTH`, database
-D*, cube, web, and LAMBDA runtime remain catalog-only. None of this has been
-spot-checked in Excel.
+compatibility alias of `LOGNORM.INV`. Database `D*` functions match criteria
+rows with OR across rows and AND within a row; bare text criteria are
+begins-with matches; blank criteria cells are unconstrained; computed criteria
+formulas are not evaluated. `LINEST`/`LOGEST`/`TREND`/`GROWTH` cover the
+single-independent-variable case (LINEST may return the stats block); multiple
+regression is unsupported. `BESSEL*`, `ARRAYTOTEXT`, `ODDF*`/`ODDL*`,
+`FORECAST.ETS*`, cube, web, and LAMBDA runtime remain catalog-only. None of
+this has been spot-checked in Excel.
 

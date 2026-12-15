@@ -3068,6 +3068,10 @@ def _eval(
             return _percentile_call(name, node.children, cells, sheet_name, budget)
         if name in _REGRESSION_FUNCTIONS:
             return _regression_call(name, node.children, cells, sheet_name, budget)
+        if name in _REGRESSION_ARRAY_FUNCTIONS:
+            return _regression_array_call(name, node.children, cells, sheet_name, budget)
+        if name in _DATABASE_FUNCTIONS:
+            return _database_call(name, node.children, cells, sheet_name, budget)
         if name in _HYPOTHESIS_FUNCTIONS:
             return _hypothesis_call(name, node.children, cells, sheet_name, budget)
         if name in _FISHER_TRIM_MODE_NAMES:
@@ -5106,7 +5110,9 @@ from .worksheet_functions import (  # noqa: E402
     _HYPOTHESIS_FUNCTIONS,
     _MATH_ENGINEERING_ARITY,
     _PERCENTILE_FUNCTIONS,
+    _REGRESSION_ARRAY_FUNCTIONS,
     _REGRESSION_FUNCTIONS,
+    _DATABASE_FUNCTIONS,
     _SIMPLE_FINANCIAL_ARITY,
     _STAT_DIST_ARITY,
     _TEXT_FORMAT_ARITY,
@@ -5126,6 +5132,8 @@ from .worksheet_functions import (  # noqa: E402
     _hypothesis_call,
     _percentile_call,
     _prob_call,
+    _database_call,
+    _regression_array_call,
     _regression_call,
     _stat_dist_call,
     _cash_flow_call,

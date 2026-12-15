@@ -20,6 +20,27 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Database D* and single-variable LINEST/LOGEST/TREND/GROWTH batch
+
+- **Change:** Dual-engine database aggregates `DSUM`/`DAVERAGE`/`DCOUNT`/
+  `DCOUNTA`/`DGET`/`DMAX`/`DMIN`/`DPRODUCT`/`DSTDEV`/`DSTDEVP`/`DVAR`/
+  `DVARP` and single-variable array regression `LINEST`/`LOGEST`/`TREND`/
+  `GROWTH` (with LINEST stats layout). Coverage 429→445 implemented;
+  catalog-only 92→76; fixtures 3771→3793 (independent review later 3793→3823);
+  sources 459→475; semantic specs 429→445.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
+  (General-format array rendering); `ODDF*`/`ODDL*` (odd coupon cash-flows
+  only printed to 2 d.p. on Microsoft pages; need higher-precision independent
+  verification); `FORECAST.ETS*` (not verifiable from published closed forms
+  here); multiple regression; computed database criteria formulas; cube, web,
+  LAMBDA runtime, matrix (`MMULT`/`MINVERSE`/…), locale/DBCS text, and host
+  information functions.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. Criteria
+  rows OR, same-row AND; bare text begins-with; shared criteria/regression
+  kernels reused.
+
 ## 2026-12-15 — Kurtosis / frequency / hypgeom / *A aggregates catalog batch
 
 - **Change:** Dual-engine `KURT`, `PROB`, `FREQUENCY`, `HYPGEOM.DIST`/
