@@ -29,7 +29,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `IMTAN`), and `CONVERT` (Microsoft unit table, metric/binary prefixes,
   Kelvin temperature). Shared complex parse/format helpers and SI unit maps
   in each engine. Coverage 283→310 implemented; catalog-only 238→211;
-  fixtures 3513→3558; sources 313→340; semantic specs 283→310.
+  fixtures 3513→3574; sources 313→340; semantic specs 283→310.
 - **Deferred:** `BESSEL*` (independent series for `BESSELJ` did not match
   Microsoft printed digits to fixture tolerance without a heavy special-
   function dependency); `ARRAYTOTEXT` (General-format array rendering).
@@ -156,6 +156,9 @@ and added a policy test that each Cargo package sets exactly one of
 edits; no version bump.
 
 ## Project activity
+
+- **2026-12-14 (America/New_York) — PR #268 independent review:** IMSUM/IMPRODUCT now flatten ranges/arrays in both engines (was `#VALUE!`). Added 16 edge fixtures (mixed i/j suffix, IMDIV by zero → `#NUM!`, Kelvin, case-sensitive `KM`, scientific complex text, bool/empty/bad parse). Fixture count 3,558→3,574. Local gate PASS; squash-merged after review.
+
 
 ### 2026-12-14 — cursor/Composer — TEXT month/weekday, mixed #/0, fractions, IFS blanks
 - Changed: deepened the Wave 5 `TEXT` subset in both engines with English `mmm`/`mmmm`/`mmmmm` and `ddd`/`dddd`, mixed `0`/`#` fractional digit trimming, and Microsoft `# ?/?` fraction codes (best-fraction independent arithmetic). Eighteen shared fixtures on top of main's 3,281 (→ 3,299), including Microsoft TEXT fraction/date examples, format-code table cases for `#.0#`, `SUMIFS`/`COUNTIFS`/`AVERAGEIFS` blank-criterion edges, and three large-magnitude `# ?/?` whole-part cases above signed 64-bit (Rust formats via `unsigned_integer_digits`, not `i64`). Semantic spec, behavior-profile and Formula Lab notes updated. No new catalog functions; no `schema_version` / `model_version` bump.

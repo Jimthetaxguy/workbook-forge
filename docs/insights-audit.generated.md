@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **310**
 - Catalog-only: **211**
 - Semantic specs: **310**
-- Shared fixture cases: **3558**
+- Shared fixture cases: **3574**
 - Evidence grades: `{'dual_engine': 310}`
 - Profile classes: `{'unclassified': 310}`
 
@@ -47,7 +47,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7194 | `rust/src/lib.rs` | 10036 | 0.717 |
-| `python/workbook_forge/worksheet_functions.py` | 4779 | `rust/src/worksheet_functions.rs` | 6776 | 0.705 |
+| `python/workbook_forge/worksheet_functions.py` | 4796 | `rust/src/worksheet_functions.rs` | 6791 | 0.706 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -65,7 +65,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 7194 | `python/workbook_forge/__init__.py` |
-| 4779 | `python/workbook_forge/worksheet_functions.py` |
+| 4796 | `python/workbook_forge/worksheet_functions.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1324 | `python/workbook_forge/python_engine.py` |
@@ -85,7 +85,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 10036 | `rust/src/lib.rs` |
-| 6776 | `rust/src/worksheet_functions.rs` |
+| 6791 | `rust/src/worksheet_functions.rs` |
 | 4926 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -146,35 +146,29 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (98)
+## Implemented functions with fewer than 5 fixture mentions (97)
 
 | Mentions | Function |
 | ---: | --- |
 | 1 | `BITOR` |
 | 1 | `BITXOR` |
-| 1 | `IMABS` |
-| 1 | `IMARGUMENT` |
 | 1 | `IMCONJUGATE` |
 | 1 | `IMCOS` |
 | 1 | `IMCOSH` |
 | 1 | `IMCOT` |
 | 1 | `IMCSC` |
 | 1 | `IMCSCH` |
-| 1 | `IMDIV` |
 | 1 | `IMEXP` |
 | 1 | `IMLN` |
 | 1 | `IMLOG10` |
 | 1 | `IMLOG2` |
 | 1 | `IMPOWER` |
-| 1 | `IMPRODUCT` |
-| 1 | `IMREAL` |
 | 1 | `IMSEC` |
 | 1 | `IMSECH` |
 | 1 | `IMSIN` |
 | 1 | `IMSINH` |
 | 1 | `IMSQRT` |
 | 1 | `IMSUB` |
-| 1 | `IMSUM` |
 | 1 | `IMTAN` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
@@ -186,6 +180,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `BITRSHIFT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `DEC2OCT` |
+| 2 | `IMARGUMENT` |
+| 2 | `IMDIV` |
+| 2 | `IMREAL` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
 | 2 | `LOWER` |
@@ -213,7 +210,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `DELTA` |
 | 3 | `FLOOR.PRECISE` |
 | 3 | `HEX2OCT` |
-| 3 | `IMAGINARY` |
+| 3 | `IMPRODUCT` |
+| 3 | `IMSUM` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
@@ -242,6 +240,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
+| 4 | `IMAGINARY` |
 | 4 | `ISPMT` |
 | 4 | `NOMINAL` |
 | 4 | `PRICEDISC` |

@@ -3149,14 +3149,31 @@ def _complex_call(
             return ErrorValue("#NUM!", "IMPOWER result is outside the supported numeric range")
 
     items: list[tuple[float, float, str | None]] = []
-    for child in children:
-        value = _eval_value(child, cells, sheet_name, budget)
-        if isinstance(value, ErrorValue):
-            return value
-        parsed = _parse_complex(value)
-        if isinstance(parsed, ErrorValue):
-            return parsed
-        items.append(parsed)
+    # IMSUM / IMPRODUCT accept ranges and arrays (Microsoft multi-inumber form).
+    # Other IM* functions stay on the scalar / one-cell boundary.
+    if name in {"IMSUM", "IMPRODUCT"}:
+        for child in children:
+            evaluated = _eval(child, cells, sheet_name, budget)
+            if isinstance(evaluated, ErrorValue):
+                return evaluated
+            for value in _flatten((_dereference(evaluated),)):
+                if isinstance(value, ErrorValue):
+                    return value
+                parsed = _parse_complex(value)
+                if isinstance(parsed, ErrorValue):
+                    return parsed
+                items.append(parsed)
+        if not items:
+            return ErrorValue("#VALUE!", f"{name} requires at least one complex value")
+    else:
+        for child in children:
+            value = _eval_value(child, cells, sheet_name, budget)
+            if isinstance(value, ErrorValue):
+                return value
+            parsed = _parse_complex(value)
+            if isinstance(parsed, ErrorValue):
+                return parsed
+            items.append(parsed)
     suffix = _resolve_suffix(items)
     if isinstance(suffix, ErrorValue):
         return suffix

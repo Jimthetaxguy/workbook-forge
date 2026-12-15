@@ -3556,3 +3556,19 @@
 {"id":"convert-microsoft-6cm-in","formula":"=CONVERT(6,\"cm\",\"in\")","cells":{},"expected":{"number":2.3622047244094486},"source_refs":["ms-convert"],"note":"Independent: 6 cm / 2.54 cm/in (Microsoft prints 2.362204724)."}
 {"id":"convert-prefix-km-m","formula":"=CONVERT(1,\"km\",\"m\")","cells":{},"expected":{"number":1000},"source_refs":["ms-convert"],"note":"Independent: kilo prefix on metric meter → 1000."}
 {"id":"convert-binary-kibibyte","formula":"=CONVERT(1,\"kibyte\",\"bit\")","cells":{},"expected":{"number":8192},"source_refs":["ms-convert"],"note":"Independent: 1 kibibyte = 1024 bytes = 8192 bits."}
+{"id":"imsum-range-cells","formula":"=IMSUM(A1:A2)","cells":{"A1":"3+6i","A2":"5-2i"},"expected":{"text":"8+4i"},"source_refs":["ms-imsum"],"note":"Independent: IMSUM flattens a range; A1:A2 with Microsoft's pair sums to 8+4i."}
+{"id":"improduct-range-cells","formula":"=IMPRODUCT(A1:A2)","cells":{"A1":"3+4i","A2":"5-3i"},"expected":{"text":"27+11i"},"source_refs":["ms-improduct"],"note":"Independent: IMPRODUCT flattens a range; (3+4i)(5-3i)=27+11i."}
+{"id":"improduct-microsoft-complex-times-real","formula":"=IMPRODUCT(\"1+2i\",30)","cells":{},"expected":{"text":"30+60i"},"source_refs":["ms-improduct"],"note":"Microsoft example: IMPRODUCT(\"1+2i\",30)=30+60i."}
+{"id":"imsum-mixed-suffix-is-value","formula":"=IMSUM(\"3+4i\",\"5+6j\")","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-complex"],"note":"Microsoft COMPLEX page: all multi-inumber suffixes must match; mixed i/j is #VALUE!."}
+{"id":"imdiv-zero-divisor-is-num","formula":"=IMDIV(\"1+i\",\"0\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-imdiv"],"note":"Independent: complex division by zero (denom |c|^2+|d|^2=0) returns #NUM!."}
+{"id":"imargument-zero-is-div0","formula":"=IMARGUMENT(0)","cells":{},"expected":{"error":"#DIV/0!"},"source_refs":["ms-imargument"],"note":"Independent: atan2 of 0+0i is undefined; Excel returns #DIV/0!."}
+{"id":"imabs-plain-i","formula":"=IMABS(\"i\")","cells":{},"expected":{"number":1},"source_refs":["ms-imabs"],"note":"Independent: |i|=1."}
+{"id":"imabs-plain-minus-i","formula":"=IMABS(\"-i\")","cells":{},"expected":{"number":1},"source_refs":["ms-imabs"],"note":"Independent: |-i|=1."}
+{"id":"imreal-scientific-complex","formula":"=IMREAL(\"1e3+2e-1j\")","cells":{},"expected":{"number":1000},"source_refs":["ms-imreal"],"note":"Independent: parse scientific complex text 1e3+2e-1j → real 1000."}
+{"id":"imaginary-scientific-complex","formula":"=IMAGINARY(\"1e3+2e-1j\")","cells":{},"expected":{"number":0.2},"source_refs":["ms-imaginary"],"note":"Independent: parse scientific complex text 1e3+2e-1j → imag 0.2."}
+{"id":"imabs-bad-text-is-num","formula":"=IMABS(\"bad\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-imabs"],"note":"Independent: text that is not a complex or plain number returns #NUM!."}
+{"id":"imabs-bool-is-value","formula":"=IMABS(TRUE)","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-imabs"],"note":"Independent: logical values are refused as complex text (#VALUE!)."}
+{"id":"imabs-empty-text-is-zero","formula":"=IMABS(\"\")","cells":{},"expected":{"number":0},"source_refs":["ms-imabs"],"note":"Independent: empty text parses as 0+0i; modulus 0."}
+{"id":"convert-0c-to-kelvin","formula":"=CONVERT(0,\"C\",\"K\")","cells":{},"expected":{"number":273.15},"source_refs":["ms-convert"],"note":"Independent: 0°C = 273.15 K (Microsoft Kelvin unit)."}
+{"id":"convert-case-sensitive-KM-is-na","formula":"=CONVERT(1,\"KM\",\"m\")","cells":{},"expected":{"error":"#N/A"},"source_refs":["ms-convert"],"note":"Microsoft: unit names and prefixes are case-sensitive; KM is not km."}
+{"id":"convert-kbyte-to-bit","formula":"=CONVERT(1,\"kbyte\",\"bit\")","cells":{},"expected":{"number":8000},"source_refs":["ms-convert"],"note":"Independent: decimal kilo prefix on byte → 1000 bytes = 8000 bits (contrast kibyte=8192)."}

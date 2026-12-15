@@ -2479,10 +2479,25 @@ pub(super) fn complex_call(
     }
 
     let mut items = Vec::with_capacity(args.len());
-    for expression in args {
-        let value = scalar_value(expression, env)?;
-        propagate_value_error(&value)?;
-        items.push(parse_complex(&value)?);
+    // IMSUM / IMPRODUCT accept ranges and arrays (Microsoft multi-inumber form).
+    // Other IM* functions stay on the scalar / one-cell boundary.
+    if name == "IMSUM" || name == "IMPRODUCT" {
+        for expression in args {
+            let evaluated = argument(expression, env)?;
+            for value in flatten(evaluated) {
+                propagate_value_error(&value)?;
+                items.push(parse_complex(&value)?);
+            }
+        }
+        if items.is_empty() {
+            return Err(FormulaError::Value);
+        }
+    } else {
+        for expression in args {
+            let value = scalar_value(expression, env)?;
+            propagate_value_error(&value)?;
+            items.push(parse_complex(&value)?);
+        }
     }
     let suffix = resolve_suffix(&items)?;
     let suffix_text = suffix.to_string();
