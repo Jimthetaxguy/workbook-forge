@@ -5917,25 +5917,27 @@ pub(super) fn lookup_call(args: &[Expr], env: &Environment<'_>) -> Result<Value,
 }
 
 pub(super) fn percentof_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    // Microsoft: PERCENTOF is SUM(data_subset)/SUM(data_all). Reuse the shared
+    // aggregate reference rule so direct logicals and plain numeric text coerce
+    // while referenced/array non-numbers are ignored.
     arity("PERCENTOF", args, 2, 2)?;
-    let sum_numeric = |expression: &Expr| -> Result<f64, FormulaError> {
-        let value = eval(expression, env)?;
-        if let CalcValue::Scalar(Value::Error(error)) = &value {
-            return Err(error.clone());
-        }
+    let sum_like = |expression: &Expr| -> Result<f64, FormulaError> {
+        let mut numbers = Vec::new();
+        collect_numbers(expression, env, &mut numbers)?;
         let mut total = 0.0;
-        for cell in flatten(value) {
-            match cell {
-                Value::Error(error) => return Err(error),
-                Value::Blank | Value::Text(_) | Value::Bool(_) => {}
-                Value::Number(number) if number.is_finite() => total += number,
-                Value::Number(_) => return Err(FormulaError::Num),
+        for number in numbers {
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
             }
+            total += number;
+        }
+        if !total.is_finite() {
+            return Err(FormulaError::Num);
         }
         Ok(total)
     };
-    let subset = sum_numeric(&args[0])?;
-    let whole = sum_numeric(&args[1])?;
+    let subset = sum_like(&args[0])?;
+    let whole = sum_like(&args[1])?;
     if whole == 0.0 {
         return Err(FormulaError::Div0);
     }

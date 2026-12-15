@@ -60,7 +60,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   ODDFYIELD: { args: 'settlement, maturity, issue, first_coupon, rate, pr, redemption, frequency, [basis]', summary: 'Yield of a bond with an odd first coupon period.', limit: OWN_SEARCH },
   ODDLPRICE: { args: 'settlement, maturity, last_interest, rate, yld, redemption, frequency, [basis]', summary: 'Price of a bond with an odd last coupon period.' },
   ODDLYIELD: { args: 'settlement, maturity, last_interest, rate, pr, redemption, frequency, [basis]', summary: 'Yield of a bond with an odd last coupon period.' },
-  PERCENTOF: { args: 'data_subset, data_all', summary: 'SUM of a subset divided by SUM of the whole.' },
+  PERCENTOF: { args: 'data_subset, data_all', summary: 'SUM(subset)/SUM(all) with SUM coercion rules.' },
   QUOTIENT: { args: 'numerator, denominator', summary: 'The whole-number part of a division.' },
   RAND: { args: '', summary: 'A random number from 0 up to 1. Changes on every calculation.' },
   RANDARRAY: { args: '[rows], [columns], [min], [max], [whole_number]', summary: 'A block of random numbers.', limit: ARRAY_LIMIT },

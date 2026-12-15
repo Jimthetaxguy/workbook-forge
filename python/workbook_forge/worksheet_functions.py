@@ -2873,41 +2873,33 @@ def _percentof_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """PERCENTOF: SUM(data_subset) / SUM(data_all)."""
+    """PERCENTOF: SUM(data_subset) / SUM(data_all) with SUM's reference rule.
+
+    Microsoft equates PERCENTOF to ``SUM(subset)/SUM(all)``. Direct logicals and
+    plain numeric text coerce; inside a reference or array only numbers count.
+    """
     arity_error = _arity_range("PERCENTOF", 2, 2, len(children))
     if arity_error is not None:
         return arity_error
 
-    def sum_numeric(node: _Node) -> float | ErrorValue:
-        value = _eval(node, cells, sheet_name, budget)
-        if isinstance(value, ErrorValue):
-            return value
+    def sum_like(node: _Node) -> float | ErrorValue:
+        numbers: list[float] = []
+        error = _collect_numbers(node, cells, sheet_name, budget, numbers)
+        if error is not None:
+            return error
         total = 0.0
-        for cell in (
-            value.values
-            if isinstance(value, _Range)
-            else [item for row in value.rows for item in row]
-            if isinstance(value, ArrayValue)
-            else [_dereference(value)]
-        ):
-            if isinstance(cell, ErrorValue):
-                return cell
-            if cell is None or cell == "" or isinstance(cell, bool):
-                continue
-            if isinstance(cell, str):
-                continue
-            number = _binary64(cell)
-            if isinstance(number, ErrorValue):
-                continue
+        for number in numbers:
             if not math.isfinite(number):
                 return ErrorValue("#NUM!", "PERCENTOF values must be finite")
             total += float(number)
+        if not math.isfinite(total):
+            return ErrorValue("#NUM!", "PERCENTOF sum is outside the supported numeric range")
         return total
 
-    subset = sum_numeric(children[0])
+    subset = sum_like(children[0])
     if isinstance(subset, ErrorValue):
         return subset
-    whole = sum_numeric(children[1])
+    whole = sum_like(children[1])
     if isinstance(whole, ErrorValue):
         return whole
     if whole == 0.0:

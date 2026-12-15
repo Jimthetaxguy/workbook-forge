@@ -26139,7 +26139,7 @@
       },
       "semantics": {
         "definition": "Returns SUM(data_subset) / SUM(data_all).",
-        "documented_behavior": "Microsoft documents PERCENTOF as the percentage that data_subset is of data_all. Independent arithmetic: PERCENTOF(25,100)=0.25; PERCENTOF({1,2},{1,2,3,4})=0.3; a zero denominator returns #DIV/0!.",
+        "documented_behavior": "Microsoft documents PERCENTOF as logically equivalent to SUM(data_subset)/SUM(data_all). Independent arithmetic: PERCENTOF(25,100)=0.25; PERCENTOF({1,2},{1,2,3,4})=0.3; PERCENTOF(TRUE,4)=0.25 and PERCENTOF(\"2\",4)=0.5 under SUM's direct-argument coercion; cell logicals and text in ranges are ignored like SUM; a zero denominator returns #DIV/0!.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },

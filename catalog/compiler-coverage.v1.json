@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f9df291786ad7158d471b9d126f1e634a1c8435ca7a77d54c749fca4899a2a60",
+  "formula_fixture_sha256": "b6cb45d28a288237e90b1f98931bd58c09b5a50b80a34cb22f609ac7e1e72cfe",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -4554,10 +4554,21 @@
         "networkdays-same-weekend-zero",
         "networkdays-subtracts-holiday",
         "networkdays-unique-weekday-holidays-only",
+        "oddfprice-date-order-num-error",
+        "oddfprice-invalid-basis",
+        "oddfprice-invalid-frequency",
+        "oddfprice-long-first-independent",
         "oddfprice-microsoft-short-first",
+        "oddfprice-negative-rate",
+        "oddfprice-negative-yield",
+        "oddfprice-nonpositive-redemption",
         "oddfyield-microsoft-example",
+        "oddfyield-nonpositive-price",
+        "oddlprice-date-order-num-error",
         "oddlprice-microsoft-example",
+        "oddlprice-negative-yield",
         "oddlyield-microsoft-example",
+        "oddlyield-nonpositive-price",
         "price-bad-frequency-num",
         "price-basis1-rounded",
         "price-basis4-european",
@@ -11360,10 +11371,15 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "lookup-array-form-independent",
+        "lookup-array-square-independent",
+        "lookup-array-taller-independent",
+        "lookup-error-prop-lookup-value",
         "lookup-microsoft-vector-above",
         "lookup-microsoft-vector-approx",
         "lookup-microsoft-vector-below-na",
-        "lookup-microsoft-vector-exact"
+        "lookup-microsoft-vector-exact",
+        "lookup-result-vector-size-mismatch",
+        "lookup-unsorted-profile"
       ],
       "languages": {
         "python": {
@@ -11641,10 +11657,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "mdeterm-blank-value-error",
         "mdeterm-microsoft-2x2",
         "mdeterm-microsoft-3x3",
         "mdeterm-microsoft-4x4",
-        "mdeterm-nonsquare-value-error"
+        "mdeterm-nonsquare-value-error",
+        "mdeterm-singular-zero"
       ],
       "languages": {
         "python": {
@@ -11966,7 +11984,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "minverse-independent-1x1",
         "minverse-independent-2x2",
+        "minverse-nonsquare-value-error",
         "minverse-singular-num-error"
       ],
       "languages": {
@@ -12055,6 +12075,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "mmult-blank-cell-value-error",
+        "mmult-independent-1x1",
         "mmult-independent-2x2",
         "mmult-inner-dim-mismatch",
         "mmult-text-cell-value-error"
@@ -12361,7 +12383,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "munit-independent-1",
         "munit-independent-2",
+        "munit-negative-value-error",
         "munit-zero-value-error"
       ],
       "languages": {
@@ -13362,7 +13386,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "oddfprice-microsoft-short-first"
+        "oddfprice-date-order-num-error",
+        "oddfprice-invalid-basis",
+        "oddfprice-invalid-frequency",
+        "oddfprice-long-first-independent",
+        "oddfprice-microsoft-short-first",
+        "oddfprice-negative-rate",
+        "oddfprice-negative-yield",
+        "oddfprice-nonpositive-redemption"
       ],
       "languages": {
         "python": {
@@ -13394,7 +13425,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "oddfyield-microsoft-example"
+        "oddfyield-microsoft-example",
+        "oddfyield-nonpositive-price"
       ],
       "languages": {
         "python": {
@@ -13426,7 +13458,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "oddlprice-microsoft-example"
+        "oddlprice-date-order-num-error",
+        "oddlprice-microsoft-example",
+        "oddlprice-negative-yield"
       ],
       "languages": {
         "python": {
@@ -13458,7 +13492,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "oddlyield-microsoft-example"
+        "oddlyield-microsoft-example",
+        "oddlyield-nonpositive-price"
       ],
       "languages": {
         "python": {
@@ -13742,6 +13777,12 @@
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
       "shared_case_ids": [
+        "percentof-blank-and-text-ignored",
+        "percentof-both-blank-div0",
+        "percentof-cell-bool-ignored",
+        "percentof-direct-numeric-text",
+        "percentof-direct-true-over-four",
+        "percentof-error-propagates",
         "percentof-independent-ranges",
         "percentof-independent-scalars",
         "percentof-zero-denominator"
@@ -15832,6 +15873,7 @@
         "npv-microsoft-example-one",
         "npv-microsoft-example-two",
         "npv-microsoft-example-two-with-loss",
+        "oddfprice-long-first-independent",
         "oddfprice-microsoft-short-first",
         "oddfyield-microsoft-example",
         "oddlprice-microsoft-example",
