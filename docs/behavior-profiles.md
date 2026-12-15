@@ -514,8 +514,8 @@ kernels from the distributions batch. Paired actual/expected cells for
 `CHISQ.TEST` must share shape or return `#N/A`. `T.TEST` types 1–3 follow
 Microsoft's paired / two-sample equal-variance / unequal-variance forms;
 `tails` is 1 or 2. `PERCENTILE.INC`/`EXC` and `QUARTILE.INC`/`EXC` use the
-documented inclusive vs exclusive rank formulas; exclusive `k` outside the
-open unit interval returns `#NUM!`. Linear regression helpers
+documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
+`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Linear regression helpers
 (`SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`STEYX`/`RSQ`) and
 `CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
 positions. `MODE.MULT` returns every mode that shares the highest frequency

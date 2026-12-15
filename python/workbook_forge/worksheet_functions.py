@@ -3712,8 +3712,7 @@ def _aggregate_call(
         return _finite_number(len(numbers) / sum(1.0 / number for number in numbers))
     if name in {"SKEW", "SKEW.P"}:
         count = len(numbers)
-        need = 3 if name == "SKEW" else 3
-        if count < need:
+        if count < 3:
             return ErrorValue("#DIV/0!", f"{name} needs more numbers")
         mean = sum(numbers) / count
         if name == "SKEW":
@@ -5956,9 +5955,15 @@ def _percentile_inclusive(ordered: list[float], k: float) -> float:
 
 
 def _percentile_exclusive(ordered: list[float], k: float) -> float | ErrorValue:
-    """PERCENTILE.EXC interpolation at index k*(n+1); out-of-range k is #NUM!."""
+    """PERCENTILE.EXC interpolation at index k*(n+1); out-of-range k is #NUM!.
+
+    Valid k includes the endpoints 1/(n+1) and n/(n+1), which return the
+    minimum and maximum. Values strictly outside that closed exclusive-rank
+    window cannot be interpolated and return #NUM!.
+    """
     count = len(ordered)
-    if k <= 1.0 / (count + 1) or k >= count / (count + 1):
+    # h = k*(n+1) in 1-based rank space; accept 1 <= h <= n.
+    if k < 1.0 / (count + 1) or k > count / (count + 1):
         return ErrorValue("#NUM!", "PERCENTILE.EXC k is outside the exclusive range")
     position = k * (count + 1) - 1.0
     lower = int(math.floor(position))
@@ -6089,8 +6094,6 @@ def _regression_call(
             return ErrorValue("#N/A", f"{name} has no numeric pairs")
         ys = [y for y, _ in pairs]
         xs = [x_val for _, x_val in pairs]
-        # FORECAST(known_y's, known_x's) argument order: y then x in pairs above is wrong.
-        # _sumx_pairs(left,right) pairs left with right; we passed y then x, so pairs are (y,x).
         parts = _regression_parts(ys, xs)
         if isinstance(parts, ErrorValue):
             return parts

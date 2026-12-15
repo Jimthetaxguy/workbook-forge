@@ -7851,7 +7851,8 @@ fn percentile_inclusive(ordered: &[f64], k: f64) -> f64 {
 
 fn percentile_exclusive(ordered: &[f64], k: f64) -> Result<f64, FormulaError> {
     let count = ordered.len();
-    if k <= 1.0 / (count as f64 + 1.0) || k >= count as f64 / (count as f64 + 1.0) {
+    // Accept endpoints 1/(n+1) and n/(n+1); reject only strictly outside.
+    if k < 1.0 / (count as f64 + 1.0) || k > count as f64 / (count as f64 + 1.0) {
         return Err(FormulaError::Num);
     }
     let position = k * (count as f64 + 1.0) - 1.0;
@@ -8289,7 +8290,8 @@ pub(super) fn fisher_trimmean_mode_mult_call(
         arity(name, args, 1, 1)?;
         let number = number_argument(&args[0], env)?;
         let value = if name == "FISHER" {
-            if !(-1.0..1.0).contains(&number) || number <= -1.0 || number >= 1.0 {
+            // Microsoft: #NUM! when |x| >= 1. Rust's .. range includes the start.
+            if !(number > -1.0 && number < 1.0) {
                 return Err(FormulaError::Num);
             }
             0.5 * ((1.0 + number) / (1.0 - number)).ln()

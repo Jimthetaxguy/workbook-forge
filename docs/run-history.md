@@ -31,7 +31,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `PERCENTRANK.INC`/`EXC`/`PERCENTRANK`, `RANK.AVG`, `DEVSQ`/`AVEDEV`/
   `GEOMEAN`/`HARMEAN`/`SKEW`/`SKEW.P`/`TRIMMEAN`/`MODE.MULT`/`FISHER`/
   `FISHERINV`, plus `MODE`/`STDEV`/`STDEVP`/`VAR`/`VARP` aliases. Coverage
-  370→415 implemented; catalog-only 151→106; fixtures 3652→3705; sources
+  370→415 implemented; catalog-only 151→106; fixtures 3652→3725; sources
   400→445; semantic specs 370→415.
 - **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
   printed digits without a heavy special-function dependency); `ARRAYTOTEXT`

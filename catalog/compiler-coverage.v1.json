@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "9b742a4ce684567586cdb86913179cce0b370161423bdc406230e11469dc2b07",
+  "formula_fixture_sha256": "3a8fc7e7ea5412b81cccbfc0f148d480a5c96297d1759b14f7c93330aab0c316",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1594,7 +1594,8 @@
       "shared_case_ids": [
         "binom-dist-range-independent-pmf-sum",
         "binom-dist-range-microsoft-single",
-        "binom-dist-range-microsoft-span"
+        "binom-dist-range-microsoft-span",
+        "binom-dist-range-truncates"
       ],
       "languages": {
         "python": {
@@ -2354,8 +2355,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "chisq-test-1x1",
         "chisq-test-microsoft-example",
-        "chisq-test-shape-mismatch"
+        "chisq-test-shape-mismatch",
+        "chisq-test-zero-expected"
       ],
       "languages": {
         "python": {
@@ -3147,7 +3150,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "correl-microsoft-digits-independent-pairs"
+        "correl-microsoft-digits-independent-pairs",
+        "correl-zero-variance"
       ],
       "languages": {
         "python": {
@@ -6696,7 +6700,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "f-test-microsoft-example"
+        "f-test-microsoft-example",
+        "f-test-zero-variance"
       ],
       "languages": {
         "python": {
@@ -7080,6 +7085,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "fisher-independent",
+        "fisher-rejects-neg1",
+        "fisher-rejects-pos1",
         "fisherinv-roundtrip"
       ],
       "languages": {
@@ -11976,6 +11983,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "mode-mult-first-seen-order",
         "mode-mult-two-modes"
       ],
       "languages": {
@@ -13468,7 +13476,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentile-exc-independent"
+        "percentile-exc-below-endpoint",
+        "percentile-exc-endpoint-high",
+        "percentile-exc-endpoint-low",
+        "percentile-exc-independent",
+        "percentile-exc-n4-endpoints"
       ],
       "languages": {
         "python": {
@@ -13594,7 +13606,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentrank-exc-independent"
+        "percentrank-exc-independent",
+        "percentrank-exc-min"
       ],
       "languages": {
         "python": {
@@ -14446,7 +14459,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "quartile-exc-independent"
+        "quartile-exc-independent",
+        "quartile-exc-n3-q1",
+        "quartile-exc-n3-q3"
       ],
       "languages": {
         "python": {
@@ -14772,6 +14787,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "rank-avg-first-seen-tie-desc",
         "rank-avg-microsoft-tie"
       ],
       "languages": {
@@ -15703,6 +15719,7 @@
         "t-dist-truncates-fractional-df",
         "t-inv-ms",
         "t-test-microsoft-paired-two-tail",
+        "t-test-welch",
         "tan-microsoft-0-785",
         "tan-microsoft-45-degrees",
         "tan-microsoft-radians-45",
@@ -15713,6 +15730,7 @@
         "tbillyield-microsoft-example",
         "tdist-alias-two-tail",
         "ttest-alias-microsoft",
+        "ttest-truncates-tails-and-type",
         "tvm-fractional-period-equation-profile",
         "tvm-negative-rate-profile",
         "tvm-pv-fv-roundtrip-profile",
@@ -15769,6 +15787,7 @@
         "z-test-microsoft-mean-4",
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
+        "z-test-sigma-arg",
         "ztest-alias-microsoft"
       ],
       "languages": {
@@ -16626,7 +16645,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "skew-independent"
+        "skew-independent",
+        "skew-needs-three"
       ],
       "languages": {
         "python": {
@@ -18032,7 +18052,9 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "t-test-invalid-tails",
-        "t-test-microsoft-paired-two-tail"
+        "t-test-microsoft-paired-two-tail",
+        "t-test-welch",
+        "ttest-truncates-tails-and-type"
       ],
       "languages": {
         "python": {
@@ -20598,7 +20620,8 @@
       "shared_case_ids": [
         "z-test-microsoft-mean-4",
         "z-test-microsoft-mean-6",
-        "z-test-microsoft-two-tail-4"
+        "z-test-microsoft-two-tail-4",
+        "z-test-sigma-arg"
       ],
       "languages": {
         "python": {
