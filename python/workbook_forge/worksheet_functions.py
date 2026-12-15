@@ -22,18 +22,21 @@ from . import (
     MAX_TEXT_LENGTH_UNITS,
     Scalar,
     _CELL_RE,
+    _Criterion,
     _MAX_EXCEL_DATE_SERIAL,
     _Node,
     _Range,
     _Referenced,
     _WildcardBudget,
     _arity_range,
+    _as_range,
     _binary64,
     _canonical_function_name,
     _cell_value,
     _column_name,
     _coordinate,
     _coupon_schedule,
+    _criterion_matches,
     _date_time_text_call,
     _day_count_serial,
     _days360_serials,
@@ -53,6 +56,7 @@ from . import (
     _keeps_reference,
     _number_argument,
     _number_arguments,
+    _parse_criterion,
     _range_value,
     _returns_reference,
     _decimal_digits,
@@ -2512,6 +2516,28 @@ _REGRESSION_FUNCTIONS = {
     "COVARIANCE.P",
     "COVARIANCE.S",
     "COVAR",
+}
+
+_REGRESSION_ARRAY_FUNCTIONS = {
+    "LINEST",
+    "LOGEST",
+    "TREND",
+    "GROWTH",
+}
+
+_DATABASE_FUNCTIONS = {
+    "DSUM",
+    "DAVERAGE",
+    "DCOUNT",
+    "DCOUNTA",
+    "DGET",
+    "DMAX",
+    "DMIN",
+    "DPRODUCT",
+    "DSTDEV",
+    "DSTDEVP",
+    "DVAR",
+    "DVARP",
 }
 
 _HYPOTHESIS_FUNCTIONS = {
@@ -6659,3 +6685,451 @@ def _fisher_trimmean_mode_mult_call(
 
 
 _FISHER_TRIM_MODE_NAMES = {"FISHER", "FISHERINV", "TRIMMEAN", "MODE.MULT"}
+
+
+def _header_key(value: object) -> str | None:
+    """Case-folded text header used to pair criteria columns with database fields."""
+    if isinstance(value, str) and value != "":
+        return value.casefold()
+    return None
+
+
+def _parse_database_criterion(value: object) -> _Criterion | ErrorValue | None:
+    """Database criteria: blanks are unconstrained; bare text is a begins-with match."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str) and not re.match(r"^(<=|>=|<>|=|<|>)", value, re.DOTALL):
+        if not any(character in value for character in "*?~"):
+            return _parse_criterion(f"{value}*")
+    return _parse_criterion(value)
+
+
+def _database_field_index(
+    name: str,
+    field: object,
+    headers: list[object],
+) -> int | ErrorValue:
+    """Resolve a 1-based column index or header label to a zero-based field index."""
+    if isinstance(field, ErrorValue):
+        return field
+    if isinstance(field, (int, float)) and not isinstance(field, bool):
+        number = _binary64(field)
+        if isinstance(number, ErrorValue):
+            return number
+        index = int(math.trunc(number))
+        if index < 1 or index > len(headers):
+            return ErrorValue("#VALUE!", f"{name} field index is out of range")
+        return index - 1
+    if isinstance(field, str):
+        key = field.casefold()
+        for index, header in enumerate(headers):
+            if _header_key(header) == key:
+                return index
+        return ErrorValue("#VALUE!", f"{name} field label was not found")
+    return ErrorValue("#VALUE!", f"{name} field must be a label or column index")
+
+
+def _database_matching_values(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[object] | ErrorValue:
+    """Field values from database records that match the criteria range."""
+    arity_error = _arity_range(name, 3, 3, len(children))
+    if arity_error is not None:
+        return arity_error
+    database_value = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(database_value, ErrorValue):
+        return database_value
+    database_range = _as_range(database_value, name)
+    if isinstance(database_range, ErrorValue):
+        return database_range
+    field_value = _dereference(_eval(children[1], cells, sheet_name, budget))
+    if isinstance(field_value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} field must be a single value")
+    criteria_value = _eval(children[2], cells, sheet_name, budget)
+    if isinstance(criteria_value, ErrorValue):
+        return criteria_value
+    criteria_range = _as_range(criteria_value, name)
+    if isinstance(criteria_range, ErrorValue):
+        return criteria_range
+    if database_range.rows < 2 or criteria_range.rows < 2:
+        return ErrorValue("#VALUE!", f"{name} requires a header row and at least one data row")
+
+    db_headers = list(database_range.values[: database_range.columns])
+    field_index = _database_field_index(name, field_value, db_headers)
+    if isinstance(field_index, ErrorValue):
+        return field_index
+
+    criteria_headers = [
+        criteria_range.values[column] for column in range(criteria_range.columns)
+    ]
+    header_map: list[int | None] = []
+    for header in criteria_headers:
+        key = _header_key(header)
+        if key is None:
+            header_map.append(None)
+            continue
+        match = next(
+            (
+                index
+                for index, db_header in enumerate(db_headers)
+                if _header_key(db_header) == key
+            ),
+            None,
+        )
+        # Non-matching headers are computed-criteria columns; deferred in this batch.
+        header_map.append(match)
+
+    matched: list[object] = []
+    for record in range(1, database_range.rows):
+        record_offset = record * database_range.columns
+        row_matches = False
+        for criteria_row in range(1, criteria_range.rows):
+            criteria_offset = criteria_row * criteria_range.columns
+            and_match = True
+            saw_constraint = False
+            for column, db_column in enumerate(header_map):
+                if db_column is None:
+                    continue
+                criterion = _parse_database_criterion(
+                    criteria_range.values[criteria_offset + column]
+                )
+                if isinstance(criterion, ErrorValue):
+                    return criterion
+                if criterion is None:
+                    continue
+                saw_constraint = True
+                result = _criterion_matches(
+                    database_range.values[record_offset + db_column],
+                    criterion,
+                    budget,
+                )
+                if isinstance(result, ErrorValue):
+                    return result
+                if not result:
+                    and_match = False
+                    break
+            if and_match and (saw_constraint or True):
+                # A fully blank criteria row matches every record (entire-column ops).
+                row_matches = True
+                break
+        if row_matches:
+            matched.append(database_range.values[record_offset + field_index])
+    return matched
+
+
+def _database_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """Excel database aggregate family over a criteria range (OR of AND rows)."""
+    matched = _database_matching_values(name, children, cells, sheet_name, budget)
+    if isinstance(matched, ErrorValue):
+        return matched
+    if name == "DGET":
+        if not matched:
+            return ErrorValue("#VALUE!", "DGET found no matching record")
+        if len(matched) > 1:
+            return ErrorValue("#NUM!", "DGET found more than one matching record")
+        value = matched[0]
+        return 0.0 if value is None else value
+    if name == "DCOUNTA":
+        return float(sum(1 for value in matched if value is not None and value != ""))
+    if name == "DCOUNT":
+        return float(
+            sum(
+                1
+                for value in matched
+                if isinstance(value, (int, float)) and not isinstance(value, bool)
+            )
+        )
+
+    numbers: list[float] = []
+    for value in matched:
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            numbers.append(number)
+
+    if name == "DSUM":
+        return _finite_number(sum(numbers))
+    if name == "DPRODUCT":
+        if not numbers:
+            return 0.0
+        product = 1.0
+        for number in numbers:
+            product *= number
+        return _finite_number(product)
+    if name == "DAVERAGE":
+        if not numbers:
+            return ErrorValue("#DIV/0!", "DAVERAGE has no numeric matches")
+        return _finite_number(sum(numbers) / len(numbers))
+    if name == "DMAX":
+        return _finite_number(max(numbers)) if numbers else 0.0
+    if name == "DMIN":
+        return _finite_number(min(numbers)) if numbers else 0.0
+    if name in {"DSTDEV", "DVAR"}:
+        if len(numbers) < 2:
+            return ErrorValue("#DIV/0!", f"{name} needs at least two numbers")
+        mean = sum(numbers) / len(numbers)
+        variance = sum((number - mean) ** 2 for number in numbers) / (len(numbers) - 1)
+        return _finite_number(math.sqrt(variance) if name == "DSTDEV" else variance)
+    if len(numbers) < 1:
+        return ErrorValue("#DIV/0!", f"{name} needs at least one number")
+    mean = sum(numbers) / len(numbers)
+    variance = sum((number - mean) ** 2 for number in numbers) / len(numbers)
+    return _finite_number(math.sqrt(variance) if name == "DSTDEVP" else variance)
+
+
+def _optional_logical_argument(
+    child: _Node | None,
+    default: bool,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    name: str,
+) -> bool | ErrorValue:
+    """TRUE/FALSE optional flag; omitted slots keep ``default``."""
+    if child is None or child.kind == "missing":
+        return default
+    value = _dereference(_eval(child, cells, sheet_name, budget))
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} flags must be scalar")
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        return value != 0
+    return ErrorValue("#VALUE!", f"{name} flags must be logical")
+
+
+def _collect_regression_vector(
+    child: _Node | None,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    default_length: int | None = None,
+) -> list[float] | ErrorValue:
+    """Flatten one known_y / known_x / new_x argument into a numeric vector."""
+    if child is None or child.kind == "missing":
+        if default_length is None or default_length < 1:
+            return ErrorValue("#VALUE!", "regression array is missing")
+        return [float(index) for index in range(1, default_length + 1)]
+    matrix = _value_matrix(_eval(child, cells, sheet_name, budget))
+    values = [value for row in matrix for value in row]
+    numbers: list[float] = []
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return ErrorValue("#VALUE!", "regression arrays require numbers")
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        numbers.append(number)
+    if not numbers:
+        return ErrorValue("#N/A", "regression arrays are empty")
+    return numbers
+
+
+def _fit_line(
+    ys: list[float],
+    xs: list[float],
+    const: bool,
+) -> tuple[float, float, float, float, float, float, float] | ErrorValue:
+    """Least-squares m,b plus residual sums for the single-variable LINEST family."""
+    if len(ys) != len(xs) or not ys:
+        return ErrorValue("#N/A", "regression arrays have different lengths")
+    count = len(ys)
+    if const:
+        parts = _regression_parts(ys, xs)
+        if isinstance(parts, ErrorValue):
+            return parts
+        _count, mean_x, mean_y, ss_x, ss_y, ss_xy = parts
+        if ss_x == 0:
+            # LINEST returns a zero slope for collinear undetermined data.
+            slope = 0.0
+            intercept = mean_y
+            ss_xy = 0.0
+            ss_x = 0.0
+        else:
+            slope = ss_xy / ss_x
+            intercept = mean_y - slope * mean_x
+        fitted = [slope * x + intercept for x in xs]
+        ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+        sstotal = ss_y
+        return slope, intercept, ssresid, sstotal, ss_x, mean_x, float(count)
+    ss_xx = sum(x * x for x in xs)
+    ss_xy = sum(x * y for x, y in zip(xs, ys, strict=True))
+    if ss_xx == 0:
+        slope = 0.0
+    else:
+        slope = ss_xy / ss_xx
+    intercept = 0.0
+    fitted = [slope * x for x in xs]
+    ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+    sstotal = sum(y * y for y in ys)
+    return slope, intercept, ssresid, sstotal, ss_xx, 0.0, float(count)
+
+
+def _linest_stats_array(
+    slope: float,
+    intercept: float,
+    ssresid: float,
+    sstotal: float,
+    ss_x: float,
+    mean_x: float,
+    count: float,
+    const: bool,
+) -> tuple[tuple[object, ...], ...]:
+    """Microsoft LINEST stats layout for one independent variable."""
+    df = count - (2.0 if const else 1.0)
+    ssreg = sstotal - ssresid
+    if df <= 0 or ssresid < 0:
+        sey: object = ErrorValue("#NUM!", "LINEST degrees of freedom are invalid")
+        se_m: object = sey
+        se_b: object = sey
+        f_stat: object = sey
+    elif ssresid == 0:
+        sey = 0.0
+        se_m = 0.0
+        se_b = 0.0 if const else ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        f_stat = ErrorValue("#NUM!", "LINEST F is undefined for a perfect fit")
+    else:
+        sey = math.sqrt(ssresid / df)
+        se_m = sey / math.sqrt(ss_x) if ss_x > 0 else ErrorValue("#NUM!", "LINEST se_m undefined")
+        if const:
+            se_b = sey * math.sqrt(1.0 / count + (mean_x * mean_x) / ss_x) if ss_x > 0 else sey / math.sqrt(count)
+        else:
+            se_b = ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        f_stat = (ssreg / 1.0) / (ssresid / df) if ssresid > 0 else ErrorValue("#NUM!", "LINEST F undefined")
+    r2 = 1.0 if sstotal == 0 else (ssreg / sstotal if sstotal != 0 else 0.0)
+    return (
+        (slope, intercept),
+        (se_m, se_b),
+        (r2, sey),
+        (f_stat, df),
+        (ssreg, ssresid),
+    )
+
+
+def _regression_array_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x)."""
+    arity_error = _arity_range(name, 1, 4, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
+    if isinstance(ys, ErrorValue):
+        return ys
+    xs = _collect_regression_vector(
+        children[1] if len(children) > 1 else None,
+        cells,
+        sheet_name,
+        budget,
+        default_length=len(ys),
+    )
+    if isinstance(xs, ErrorValue):
+        return xs
+    if len(xs) != len(ys):
+        return ErrorValue("#REF!", f"{name} known_x's must match known_y's length")
+
+    if name in {"TREND", "GROWTH"}:
+        if len(children) > 2 and children[2].kind != "missing":
+            new_xs = _collect_regression_vector(children[2], cells, sheet_name, budget)
+            if isinstance(new_xs, ErrorValue):
+                return new_xs
+        else:
+            new_xs = xs
+        const = _optional_logical_argument(
+            children[3] if len(children) > 3 else None,
+            True,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(const, ErrorValue):
+            return const
+        if name == "GROWTH":
+            if any(y <= 0 for y in ys):
+                return ErrorValue("#NUM!", "GROWTH requires positive known_y's")
+            fit = _fit_line([math.log(y) for y in ys], xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            log_m, log_b, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+            slope = math.exp(log_m)
+            intercept = 1.0 if not const else math.exp(log_b)
+            predicted = [intercept * (slope**x) for x in new_xs]
+        else:
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+            predicted = [intercept + slope * x for x in new_xs]
+        return _formula_array_result(tuple((value,) for value in predicted))
+
+    const = _optional_logical_argument(
+        children[2] if len(children) > 2 else None,
+        True,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(const, ErrorValue):
+        return const
+    stats = _optional_logical_argument(
+        children[3] if len(children) > 3 else None,
+        False,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(stats, ErrorValue):
+        return stats
+
+    if name == "LOGEST":
+        if any(y <= 0 for y in ys):
+            return ErrorValue("#NUM!", "LOGEST requires positive known_y's")
+        log_ys = [math.log(y) for y in ys]
+        fit = _fit_line(log_ys, xs, const)
+        if isinstance(fit, ErrorValue):
+            return fit
+        log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
+        slope = math.exp(log_m)
+        intercept = 1.0 if not const else math.exp(log_b)
+        if not stats:
+            return _formula_array_result(((slope, intercept),))
+        rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
+        return _formula_array_result(((slope, intercept),) + rows[1:])
+
+    fit = _fit_line(ys, xs, const)
+    if isinstance(fit, ErrorValue):
+        return fit
+    slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
+    if not stats:
+        return _formula_array_result(((slope, intercept),))
+    return _formula_array_result(
+        _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
+    )
+

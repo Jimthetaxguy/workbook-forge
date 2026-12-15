@@ -947,8 +947,8 @@
       "name": "DAVERAGE",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DAY": {
       "name": "DAY",
@@ -989,15 +989,15 @@
       "name": "DCOUNT",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DCOUNTA": {
       "name": "DCOUNTA",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DDB": {
       "name": "DDB",
@@ -1066,8 +1066,8 @@
       "name": "DGET",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DISC": {
       "name": "DISC",
@@ -1080,15 +1080,15 @@
       "name": "DMAX",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DMIN": {
       "name": "DMIN",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DOLLAR": {
       "name": "DOLLAR",
@@ -1115,8 +1115,8 @@
       "name": "DPRODUCT",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DROP": {
       "name": "DROP",
@@ -1129,22 +1129,22 @@
       "name": "DSTDEV",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSTDEVP": {
       "name": "DSTDEVP",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSUM": {
       "name": "DSUM",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DURATION": {
       "name": "DURATION",
@@ -1157,15 +1157,15 @@
       "name": "DVAR",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DVARP": {
       "name": "DVARP",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EDATE": {
       "name": "EDATE",
@@ -1591,8 +1591,8 @@
       "name": "GROWTH",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HARMEAN": {
       "name": "HARMEAN",
@@ -2116,8 +2116,8 @@
       "name": "LINEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LN": {
       "name": "LN",
@@ -2144,8 +2144,8 @@
       "name": "LOGEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOGINV": {
       "name": "LOGINV",
@@ -3488,8 +3488,8 @@
       "name": "TREND",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRIM": {
       "name": "TRIM",

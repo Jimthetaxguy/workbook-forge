@@ -8639,9 +8639,503 @@ pub(super) fn is_regression_function(name: &str) -> bool {
     )
 }
 
+pub(super) fn is_regression_array_function(name: &str) -> bool {
+    matches!(name, "LINEST" | "LOGEST" | "TREND" | "GROWTH")
+}
+
+pub(super) fn is_database_function(name: &str) -> bool {
+    matches!(
+        name,
+        "DSUM"
+            | "DAVERAGE"
+            | "DCOUNT"
+            | "DCOUNTA"
+            | "DGET"
+            | "DMAX"
+            | "DMIN"
+            | "DPRODUCT"
+            | "DSTDEV"
+            | "DSTDEVP"
+            | "DVAR"
+            | "DVARP"
+    )
+}
+
 pub(super) fn is_hypothesis_function(name: &str) -> bool {
     matches!(
         name,
         "CHISQ.TEST" | "CHITEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "Z.TEST" | "ZTEST"
     )
 }
+
+fn header_key(value: &Value) -> Option<String> {
+    match value {
+        Value::Text(text) if !text.is_empty() => Some(text.to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+fn parse_database_criterion(value: &Value) -> Result<Option<Criteria>, FormulaError> {
+    match value {
+        Value::Blank => Ok(None),
+        Value::Text(text) if text.is_empty() => Ok(None),
+        Value::Text(text)
+            if !(text.starts_with("<=")
+                || text.starts_with(">=")
+                || text.starts_with("<>")
+                || text.starts_with('=')
+                || text.starts_with('<')
+                || text.starts_with('>'))
+                && !text.contains(['*', '?', '~']) =>
+        {
+            parse_criteria(&CalcValue::Scalar(Value::Text(format!("{text}*")))).map(Some)
+        }
+        other => parse_criteria(&CalcValue::Scalar(other.clone())).map(Some),
+    }
+}
+
+fn database_field_index(field: &Value, headers: &[Value]) -> Result<usize, FormulaError> {
+    match field {
+        Value::Error(error) => Err(error.clone()),
+        Value::Number(number) => {
+            let index = number.trunc() as i64;
+            if index < 1 || index as usize > headers.len() {
+                return Err(FormulaError::Value);
+            }
+            Ok((index as usize) - 1)
+        }
+        Value::Text(label) => {
+            let key = label.to_ascii_lowercase();
+            headers
+                .iter()
+                .position(|header| header_key(header).as_deref() == Some(key.as_str()))
+                .ok_or(FormulaError::Value)
+        }
+        _ => Err(FormulaError::Value),
+    }
+}
+
+fn database_matching_values(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<Value>, FormulaError> {
+    arity(name, args, 3, 3)?;
+    let database = criteria_grid(&argument(&args[0], env)?, &args[0], env.sheet_name)?;
+    let field = match argument(&args[1], env)? {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    let criteria = criteria_grid(&argument(&args[2], env)?, &args[2], env.sheet_name)?;
+    if database.rows < 2 || criteria.rows < 2 {
+        return Err(FormulaError::Value);
+    }
+    let db_headers = database.cells[..database.columns].to_vec();
+    let field_index = database_field_index(&field, &db_headers)?;
+    let header_map: Vec<Option<usize>> = (0..criteria.columns)
+        .map(|column| {
+            let Some(key) = header_key(&criteria.cells[column]) else {
+                return None;
+            };
+            db_headers
+                .iter()
+                .position(|header| header_key(header).as_deref() == Some(key.as_str()))
+        })
+        .collect();
+
+    let mut matched = Vec::new();
+    for record in 1..database.rows {
+        let record_offset = record * database.columns;
+        let mut row_matches = false;
+        for criteria_row in 1..criteria.rows {
+            let criteria_offset = criteria_row * criteria.columns;
+            let mut and_match = true;
+            for (column, db_column) in header_map.iter().enumerate() {
+                let Some(db_column) = db_column else {
+                    continue;
+                };
+                let criterion =
+                    parse_database_criterion(&criteria.cells[criteria_offset + column])?;
+                let Some(criterion) = criterion else {
+                    continue;
+                };
+                if !criterion_matches(
+                    &database.cells[record_offset + db_column],
+                    &criterion,
+                    &env.wildcard_work_remaining,
+                )? {
+                    and_match = false;
+                    break;
+                }
+            }
+            if and_match {
+                row_matches = true;
+                break;
+            }
+        }
+        if row_matches {
+            matched.push(database.cells[record_offset + field_index].clone());
+        }
+    }
+    Ok(matched)
+}
+
+/// Excel database aggregate family over a criteria range (OR of AND rows).
+#[inline(never)]
+pub(super) fn database_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let matched = database_matching_values(name, args, env)?;
+    match name {
+        "DGET" => match matched.as_slice() {
+            [] => Err(FormulaError::Value),
+            [value] => Ok(match value {
+                Value::Blank => Value::Number(0.0),
+                other => other.clone(),
+            }),
+            _ => Err(FormulaError::Num),
+        },
+        "DCOUNTA" => finite_number(
+            matched
+                .iter()
+                .filter(|value| match value {
+                    Value::Blank => false,
+                    Value::Text(text) if text.is_empty() => false,
+                    _ => true,
+                })
+                .count() as f64,
+        ),
+        "DCOUNT" => finite_number(
+            matched
+                .iter()
+                .filter(|value| matches!(value, Value::Number(_)))
+                .count() as f64,
+        ),
+        _ => {
+            let mut numbers = Vec::new();
+            for value in matched {
+                match value {
+                    Value::Error(error) => return Err(error),
+                    Value::Number(number) => numbers.push(number),
+                    _ => {}
+                }
+            }
+            match name {
+                "DSUM" => finite_number(numbers.iter().sum()),
+                "DPRODUCT" => {
+                    if numbers.is_empty() {
+                        return finite_number(0.0);
+                    }
+                    finite_number(numbers.iter().product())
+                }
+                "DAVERAGE" => {
+                    if numbers.is_empty() {
+                        return Err(FormulaError::Div0);
+                    }
+                    finite_number(numbers.iter().sum::<f64>() / numbers.len() as f64)
+                }
+                "DMAX" => {
+                    if numbers.is_empty() {
+                        finite_number(0.0)
+                    } else {
+                        finite_number(numbers.into_iter().fold(f64::NEG_INFINITY, f64::max))
+                    }
+                }
+                "DMIN" => {
+                    if numbers.is_empty() {
+                        finite_number(0.0)
+                    } else {
+                        finite_number(numbers.into_iter().fold(f64::INFINITY, f64::min))
+                    }
+                }
+                "DSTDEV" | "DVAR" => {
+                    if numbers.len() < 2 {
+                        return Err(FormulaError::Div0);
+                    }
+                    let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
+                    let variance = numbers
+                        .iter()
+                        .map(|number| {
+                            let delta = number - mean;
+                            delta * delta
+                        })
+                        .sum::<f64>()
+                        / (numbers.len() as f64 - 1.0);
+                    finite_number(if name == "DSTDEV" {
+                        variance.sqrt()
+                    } else {
+                        variance
+                    })
+                }
+                "DSTDEVP" | "DVARP" => {
+                    if numbers.is_empty() {
+                        return Err(FormulaError::Div0);
+                    }
+                    let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
+                    let variance = numbers
+                        .iter()
+                        .map(|number| {
+                            let delta = number - mean;
+                            delta * delta
+                        })
+                        .sum::<f64>()
+                        / numbers.len() as f64;
+                    finite_number(if name == "DSTDEVP" {
+                        variance.sqrt()
+                    } else {
+                        variance
+                    })
+                }
+                _ => unreachable!("database_call name is closed"),
+            }
+        }
+    }
+}
+
+fn optional_logical_argument(
+    expression: Option<&Expr>,
+    default: bool,
+    env: &Environment<'_>,
+) -> Result<bool, FormulaError> {
+    let Some(expression) = expression else {
+        return Ok(default);
+    };
+    if matches!(expression, Expr::Missing) {
+        return Ok(default);
+    }
+    match argument(expression, env)? {
+        CalcValue::Scalar(Value::Bool(flag)) | CalcValue::Referenced(Value::Bool(flag)) => Ok(flag),
+        CalcValue::Scalar(Value::Blank) | CalcValue::Referenced(Value::Blank) => Ok(false),
+        CalcValue::Scalar(Value::Number(number)) | CalcValue::Referenced(Value::Number(number)) => {
+            Ok(number != 0.0)
+        }
+        CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+            Err(error)
+        }
+        _ => Err(FormulaError::Value),
+    }
+}
+
+fn collect_regression_vector(
+    expression: Option<&Expr>,
+    env: &Environment<'_>,
+    default_length: Option<usize>,
+) -> Result<Vec<f64>, FormulaError> {
+    let Some(expression) = expression else {
+        let length = default_length.ok_or(FormulaError::Value)?;
+        return Ok((1..=length).map(|index| index as f64).collect());
+    };
+    if matches!(expression, Expr::Missing) {
+        let length = default_length.ok_or(FormulaError::Value)?;
+        return Ok((1..=length).map(|index| index as f64).collect());
+    }
+    let matrix = calc_value_matrix(argument(expression, env)?);
+    let mut numbers = Vec::new();
+    for value in matrix.into_iter().flatten() {
+        match value {
+            Value::Error(error) => return Err(error),
+            Value::Number(number) => numbers.push(number),
+            _ => return Err(FormulaError::Value),
+        }
+    }
+    if numbers.is_empty() {
+        return Err(FormulaError::NA);
+    }
+    Ok(numbers)
+}
+
+fn fit_line(
+    ys: &[f64],
+    xs: &[f64],
+    const_term: bool,
+) -> Result<(f64, f64, f64, f64, f64, f64, f64), FormulaError> {
+    if ys.len() != xs.len() || ys.is_empty() {
+        return Err(FormulaError::NA);
+    }
+    let count = ys.len() as f64;
+    if const_term {
+        let (_count, mean_x, mean_y, ss_x, ss_y, ss_xy) = regression_parts(ys, xs)?;
+        let (slope, intercept) = if ss_x == 0.0 {
+            (0.0, mean_y)
+        } else {
+            let slope = ss_xy / ss_x;
+            (slope, mean_y - slope * mean_x)
+        };
+        let ssresid = ys
+            .iter()
+            .zip(xs.iter())
+            .map(|(y, x)| {
+                let residual = y - (slope * x + intercept);
+                residual * residual
+            })
+            .sum::<f64>();
+        Ok((slope, intercept, ssresid, ss_y, ss_x, mean_x, count))
+    } else {
+        let ss_xx = xs.iter().map(|x| x * x).sum::<f64>();
+        let ss_xy = xs
+            .iter()
+            .zip(ys.iter())
+            .map(|(x, y)| x * y)
+            .sum::<f64>();
+        let slope = if ss_xx == 0.0 { 0.0 } else { ss_xy / ss_xx };
+        let intercept = 0.0;
+        let ssresid = ys
+            .iter()
+            .zip(xs.iter())
+            .map(|(y, x)| {
+                let residual = y - slope * x;
+                residual * residual
+            })
+            .sum::<f64>();
+        let sstotal = ys.iter().map(|y| y * y).sum::<f64>();
+        Ok((slope, intercept, ssresid, sstotal, ss_xx, 0.0, count))
+    }
+}
+
+fn linest_stats_array(
+    slope: f64,
+    intercept: f64,
+    ssresid: f64,
+    sstotal: f64,
+    ss_x: f64,
+    mean_x: f64,
+    count: f64,
+    const_term: bool,
+) -> Result<Vec<Vec<Value>>, FormulaError> {
+    let df = count - if const_term { 2.0 } else { 1.0 };
+    let ssreg = sstotal - ssresid;
+    let (sey, se_m, se_b, f_stat) = if df <= 0.0 || ssresid < 0.0 {
+        return Err(FormulaError::Num);
+    } else if ssresid == 0.0 {
+        (
+            Value::Number(0.0),
+            Value::Number(0.0),
+            if const_term {
+                Value::Number(0.0)
+            } else {
+                Value::Error(FormulaError::NA)
+            },
+            Value::Error(FormulaError::Num),
+        )
+    } else {
+        let sey = (ssresid / df).sqrt();
+        let se_m = if ss_x > 0.0 {
+            Value::Number(sey / ss_x.sqrt())
+        } else {
+            Value::Error(FormulaError::Num)
+        };
+        let se_b = if const_term {
+            if ss_x > 0.0 {
+                Value::Number(sey * (1.0 / count + (mean_x * mean_x) / ss_x).sqrt())
+            } else {
+                Value::Number(sey / count.sqrt())
+            }
+        } else {
+            Value::Error(FormulaError::NA)
+        };
+        let f_stat = Value::Number((ssreg / 1.0) / (ssresid / df));
+        (Value::Number(sey), se_m, se_b, f_stat)
+    };
+    let r2 = if sstotal == 0.0 {
+        1.0
+    } else {
+        ssreg / sstotal
+    };
+    Ok(vec![
+        vec![Value::Number(slope), Value::Number(intercept)],
+        vec![se_m, se_b],
+        vec![Value::Number(r2), sey],
+        vec![f_stat, Value::Number(df)],
+        vec![Value::Number(ssreg), Value::Number(ssresid)],
+    ])
+}
+
+/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x).
+#[inline(never)]
+pub(super) fn regression_array_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    arity(name, args, 1, 4)?;
+    let ys = collect_regression_vector(Some(&args[0]), env, None)?;
+    let xs = collect_regression_vector(args.get(1), env, Some(ys.len()))?;
+    if xs.len() != ys.len() {
+        return Err(FormulaError::Ref);
+    }
+
+    if matches!(name, "TREND" | "GROWTH") {
+        let new_xs = if args.get(2).is_some_and(|expression| !matches!(expression, Expr::Missing))
+        {
+            collect_regression_vector(args.get(2), env, None)?
+        } else {
+            xs.clone()
+        };
+        let const_term = optional_logical_argument(args.get(3), true, env)?;
+        let predicted = if name == "GROWTH" {
+            if ys.iter().any(|y| *y <= 0.0) {
+                return Err(FormulaError::Num);
+            }
+            let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
+            let (log_m, log_b, _, _, _, _, _) = fit_line(&log_ys, &xs, const_term)?;
+            let slope = log_m.exp();
+            let intercept = if const_term { log_b.exp() } else { 1.0 };
+            new_xs
+                .iter()
+                .map(|x| intercept * slope.powf(*x))
+                .collect::<Vec<_>>()
+        } else {
+            let (slope, intercept, _, _, _, _, _) = fit_line(&ys, &xs, const_term)?;
+            new_xs
+                .iter()
+                .map(|x| intercept + slope * x)
+                .collect::<Vec<_>>()
+        };
+        let rows = predicted
+            .into_iter()
+            .map(|value| vec![Value::Number(value)])
+            .collect();
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
+    let const_term = optional_logical_argument(args.get(2), true, env)?;
+    let stats = optional_logical_argument(args.get(3), false, env)?;
+    if name == "LOGEST" {
+        if ys.iter().any(|y| *y <= 0.0) {
+            return Err(FormulaError::Num);
+        }
+        let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
+        let (log_m, log_b, ssresid, sstotal, ss_x, mean_x, count) =
+            fit_line(&log_ys, &xs, const_term)?;
+        let slope = log_m.exp();
+        let intercept = if const_term { log_b.exp() } else { 1.0 };
+        if !stats {
+            return ArrayValue::new(vec![vec![
+                Value::Number(slope),
+                Value::Number(intercept),
+            ]])
+            .map(CalcValue::Array);
+        }
+        let mut rows = linest_stats_array(
+            log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
+        )?;
+        rows[0] = vec![Value::Number(slope), Value::Number(intercept)];
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
+    let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) = fit_line(&ys, &xs, const_term)?;
+    if !stats {
+        return ArrayValue::new(vec![vec![
+            Value::Number(slope),
+            Value::Number(intercept),
+        ]])
+        .map(CalcValue::Array);
+    }
+    let rows = linest_stats_array(
+        slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
+    )?;
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
