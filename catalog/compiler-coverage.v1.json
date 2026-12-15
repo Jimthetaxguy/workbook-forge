@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "1c9a66de459831348e0f96b553dbd17f549577656d1da3ce948fd57cdecc322a",
+  "formula_fixture_sha256": "bf65f615c9e026dbf71b66c5e2111526a72073e0426fcfd6366859b7fd7c3982",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -19,7 +19,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "abs",
-        "sqrt-microsoft-abs-example"
+        "sqrt-microsoft-abs-example",
+        "tinv-differs-from-left-t-inv"
       ],
       "languages": {
         "python": {
@@ -1347,6 +1348,7 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "beta-dist-ms-bounded",
+        "beta-dist-ms-bounded-pdf",
         "beta-dist-uniform-half",
         "betadist-matches-beta-dist"
       ],
@@ -1413,7 +1415,8 @@
       "shared_case_ids": [
         "betadist-matches-beta-dist",
         "betadist-ms",
-        "betadist-uniform-half"
+        "betadist-uniform-half",
+        "betadist-x-out-of-bounds"
       ],
       "languages": {
         "python": {
@@ -7846,7 +7849,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "gamma-dist-ms-cdf",
-        "gamma-dist-ms-pdf"
+        "gamma-dist-ms-pdf",
+        "gammadist-matches-gamma-dist"
       ],
       "languages": {
         "python": {
@@ -7911,6 +7915,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "gammadist-matches-gamma-dist",
         "gammadist-ms-cdf",
         "gammadist-ms-pdf",
         "gammadist-negative-x"
@@ -15721,6 +15726,7 @@
         "besselk-microsoft-1.5-1",
         "bessely-microsoft-2.5-1",
         "beta-dist-ms-bounded",
+        "beta-dist-ms-bounded-pdf",
         "betadist-ms",
         "binom-dist-ms-pdf",
         "binom-dist-range-microsoft-single",
@@ -18385,7 +18391,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "t-inv-ms"
+        "t-inv-ms",
+        "tinv-differs-from-left-t-inv"
       ],
       "languages": {
         "python": {
@@ -19065,6 +19072,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "tinv-differs-from-left-t-inv",
         "tinv-matches-t-inv-2t",
         "tinv-ms",
         "tinv-probability-out-of-range"

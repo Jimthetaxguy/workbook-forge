@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **460**
 - Catalog-only: **61**
 - Semantic specs: **460**
-- Shared fixture cases: **3941**
+- Shared fixture cases: **3945**
 - Evidence grades: `{'dual_engine': 455, 'expected_value': 5}`
 - Profile classes: `{'unclassified': 460}`
 
@@ -228,7 +228,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
 | 1 | `T.DIST.2T` |
-| 1 | `T.INV` |
 | 1 | `TDIST` |
 | 1 | `TTEST` |
 | 1 | `VAR` |
@@ -236,7 +235,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `VARP` |
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
-| 2 | `ABS` |
 | 2 | `BESSELY` |
 | 2 | `BITLSHIFT` |
 | 2 | `BITRSHIFT` |
@@ -251,7 +249,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `F.TEST` |
 | 2 | `FDIST` |
 | 2 | `GAMMA` |
-| 2 | `GAMMA.DIST` |
 | 2 | `GAMMA.INV` |
 | 2 | `GAMMALN` |
 | 2 | `IMARGUMENT` |
@@ -282,6 +279,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
 | 2 | `SUMX2MY2` |
+| 2 | `T.INV` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
@@ -294,10 +292,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `WRAPROWS` |
 | 2 | `YIELDDISC` |
 | 2 | `YIELDMAT` |
+| 3 | `ABS` |
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
-| 3 | `BETA.DIST` |
-| 3 | `BETADIST` |
 | 3 | `BIN2OCT` |
 | 3 | `BINOM.DIST` |
 | 3 | `CHIINV` |
@@ -311,7 +308,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `F.INV` |
 | 3 | `FINV` |
 | 3 | `FLOOR.PRECISE` |
-| 3 | `GAMMADIST` |
+| 3 | `GAMMA.DIST` |
 | 3 | `GAMMAINV` |
 | 3 | `HEX2OCT` |
 | 3 | `IMPRODUCT` |
@@ -332,12 +329,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `SUBSTITUTE` |
 | 3 | `T.DIST.RT` |
 | 3 | `TBILLEQ` |
-| 3 | `TINV` |
 | 3 | `TRIMRANGE` |
 | 3 | `WRAPCOLS` |
 | 4 | `ACCRINTM` |
 | 4 | `AVERAGEIFS` |
 | 4 | `BESSELI` |
+| 4 | `BETA.DIST` |
+| 4 | `BETADIST` |
 | 4 | `BIN2DEC` |
 | 4 | `BIN2HEX` |
 | 4 | `BINOM.DIST.RANGE` |
@@ -356,6 +354,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FIND` |
 | 4 | `FISHER` |
 | 4 | `FVSCHEDULE` |
+| 4 | `GAMMADIST` |
 | 4 | `GESTEP` |
 | 4 | `GROWTH` |
 | 4 | `HEX2BIN` |
@@ -375,6 +374,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `T.DIST` |
 | 4 | `T.INV.2T` |
 | 4 | `T.TEST` |
+| 4 | `TINV` |
 | 4 | `YIELD` |
 
 ## Documentation mention gaps

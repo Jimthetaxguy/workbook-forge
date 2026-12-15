@@ -28,11 +28,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `F.INV.RT`, `T.DIST.RT`, `T.INV.2T`), plus one densifying `BETA.DIST` case.
   Expected values from Microsoft function pages (via `ROUND` where printed
   digits are truncated) or independent arithmetic / published Student-t
-  tables — never from either engine. Fixtures 3904→3941. Split catalog
-  grammar `function.let-lambda` into `function.let` (conformance-tested) and
-  `function.lambda` (catalogued). Fixed stale “249 dual_engine” wording in
-  `docs/insights.md` and the `LET`/`uncatalogued` example in
-  `docs/evidence-grades.md`.
+  tables — never from either engine. Independent review (PR #277) added four
+  coverage fills: `BETADIST` domain `#NUM!`, `BETA.DIST` bounded PDF,
+  `GAMMADIST`↔`GAMMA.DIST` alias identity, and `TINV`≠ left-tailed `T.INV`.
+  Fixtures 3904→3945. Split catalog grammar `function.let-lambda` into
+  `function.let` (conformance-tested) and `function.lambda` (catalogued).
+  Fixed stale “249 dual_engine” wording in `docs/insights.md` and the
+  `LET`/`uncatalogued` example in `docs/evidence-grades.md`.
 - **Boundary:** No evaluator behavior change intended; no
   `schema_version`/`model_version` bump. Microsoft `T.INV.2T` remark digit
   2.28139 for `(0.05,10)` was not used (disagrees with published t tables
