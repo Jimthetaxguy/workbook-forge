@@ -6,7 +6,7 @@ use crate::lookup_index::LookupCaches;
 use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::{
     DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
-    evaluate_result_with_caches,
+    evaluate_result_with_workbook_meta,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value as JsonValue, json};
@@ -190,6 +190,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "FLOOR.PRECISE",
     "FORECAST",
     "FORECAST.LINEAR",
+    "FORMULATEXT",
     "FREQUENCY",
     "FTEST",
     "FV",
@@ -254,6 +255,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ISERR",
     "ISERROR",
     "ISEVEN",
+    "ISFORMULA",
     "ISLOGICAL",
     "ISNA",
     "ISNONTEXT",
@@ -262,6 +264,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ISODD",
     "ISOWEEKNUM",
     "ISPMT",
+    "ISREF",
     "ISTEXT",
     "KURT",
     "LARGE",
@@ -388,6 +391,8 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "SECOND",
     "SEQUENCE",
     "SERIESSUM",
+    "SHEET",
+    "SHEETS",
     "SIGN",
     "SIN",
     "SINH",
@@ -2252,7 +2257,20 @@ fn evaluate_node<'a>(
         }
     }
     let sheet = current.rsplit_once('!').unwrap().0;
-    match evaluate_result_with_caches(
+    let mut cell_formulas = HashMap::new();
+    for workbook_sheet in &model.sheets {
+        for (address, cell) in &workbook_sheet.cells {
+            if let Some(text) = &cell.formula {
+                cell_formulas.insert(key(&workbook_sheet.name, address), text.clone());
+            }
+        }
+    }
+    let sheet_names: Vec<String> = model
+        .sheets
+        .iter()
+        .map(|sheet| sheet.name.clone())
+        .collect();
+    match evaluate_result_with_workbook_meta(
         formula,
         &environment,
         sheet,
@@ -2260,6 +2278,8 @@ fn evaluate_node<'a>(
         current,
         names,
         lookup_caches,
+        Some(&cell_formulas),
+        Some(sheet_names.as_slice()),
     ) {
         // Excel stores a scalar formula referring to an empty cell as numeric
         // zero. Authored blanks and array blanks remain distinct in the model.

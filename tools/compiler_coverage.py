@@ -51,7 +51,6 @@ _UNSUPPORTED_BY_NAME: dict[str, str] = {
         "ETS statistics depend on the same seasonal state as FORECAST.ETS; not "
         "verifiable from a short closed-form Microsoft numeric example"
     ),
-    "FORMULATEXT": "Needs formula-text workbook context beyond scalar evaluate",
     "GETPIVOTDATA": "Pivot cache / layout semantics are out of scope",
     "GROUPBY": "Dynamic aggregation / lambda-adjacent surface",
     "PIVOTBY": "Dynamic aggregation / lambda-adjacent surface",
@@ -92,11 +91,7 @@ _UNSUPPORTED_BY_NAME: dict[str, str] = {
     "SCAN": "LAMBDA runtime",
     "CELL": "Host/info runtime",
     "INFO": "Host/info runtime",
-    "ISFORMULA": "Formula-metadata runtime",
     "ISOMITTED": "LAMBDA optional-arg runtime",
-    "ISREF": "Reference-type runtime",
-    "SHEET": "Workbook structure runtime",
-    "SHEETS": "Workbook structure runtime",
 }
 
 

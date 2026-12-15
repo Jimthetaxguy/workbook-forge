@@ -85,10 +85,15 @@ def test_shared_golden_fixture(case):
         if pinned
         else {}
     )
+    if "formulas" in case:
+        options["formulas"] = case["formulas"]
+    if "sheet_names" in case:
+        options["sheet_names"] = tuple(case["sheet_names"])
+    sheet_name = case.get("sheet_name", "Sheet1")
     value = (
-        evaluate_result(case["formula"], cells, **options)
+        evaluate_result(case["formula"], cells, sheet_name, **options)
         if "array" in expected
-        else evaluate(case["formula"], cells, **options)
+        else evaluate(case["formula"], cells, sheet_name, **options)
     )
     if "array" in expected:
         target = expected["array"]

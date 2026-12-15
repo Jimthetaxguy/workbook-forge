@@ -1094,6 +1094,282 @@ def _areas_call(
     return ErrorValue("#VALUE!", "AREAS requires a reference")
 
 
+
+def _formula_bar_text(text: str) -> str:
+    """Formula-bar text: leading ``=`` when the stored body lacks one."""
+    body = text.strip()
+    return body if body.startswith("=") else "=" + body
+
+
+def _metadata_formula_key(
+    address: str, sheet: str | None, sheet_name: str
+) -> tuple[str, str]:
+    """Qualified and local keys for a cell's authored formula text."""
+    local = address.replace("$", "").upper()
+    origin = (sheet if sheet is not None else sheet_name).casefold()
+    return f"{origin}!{local}", local
+
+
+def _authored_formula(
+    address: str, sheet: str | None, sheet_name: str, budget: _WildcardBudget
+) -> str | None:
+    """Authored formula text for a cell, or None when the cell holds a value."""
+    qualified, local = _metadata_formula_key(address, sheet, sheet_name)
+    origin = (sheet if sheet is not None else sheet_name)
+    formulas = budget.cell_formulas
+    # Standalone evaluate may store casefolded Sheet!A1 keys; the toolkit keeps
+    # the workbook's authored sheet casing. Try both, then a casefold scan.
+    candidates = (
+        qualified,
+        local,
+        f"{origin}!{local}",
+    )
+    for key in candidates:
+        text = formulas.get(key)
+        if text is not None and str(text).strip():
+            return _formula_bar_text(str(text))
+    folded_sheet = origin.casefold()
+    for key, text in formulas.items():
+        if "!" not in key:
+            continue
+        key_sheet, key_address = key.rsplit("!", 1)
+        if (
+            key_sheet.casefold() == folded_sheet
+            and key_address.replace("$", "").upper() == local
+            and str(text).strip()
+        ):
+            return _formula_bar_text(str(text))
+    # Self-reference: Microsoft documents FORMULATEXT of the formula cell itself.
+    cell_key = budget.cell_key
+    if cell_key and "!" in cell_key:
+        key_sheet, key_address = cell_key.rsplit("!", 1)
+        if (
+            key_sheet.casefold() == folded_sheet
+            and key_address.replace("$", "").upper() == local
+        ):
+            source = budget.formula_source
+            if source:
+                return _formula_bar_text(source)
+    elif cell_key and cell_key.replace("$", "").upper() == local and sheet is None:
+        source = budget.formula_source
+        if source:
+            return _formula_bar_text(source)
+    return None
+
+
+def _reference_within_grid(address: str) -> bool:
+    """Whether an A1 address sits on Excel's worksheet grid."""
+    try:
+        row, column = _coordinate(address)
+    except ValueError:
+        return False
+    return 1 <= row <= _EXCEL_MAX_ROW and 1 <= column <= _EXCEL_MAX_COLUMN
+
+
+def _reference_sheet_and_corner(
+    child: _Node,
+) -> tuple[str | None, str] | ErrorValue | None:
+    """Sheet (or None for current) and upper-left address of a cell/range AST.
+
+    Returns None when the argument is not a written reference. Invalid grid
+    addresses become ``#REF!`` so ISREF can treat them as non-references.
+    """
+    if child.kind == "cell":
+        address, sheet = child.value  # type: ignore[misc]
+        if not _reference_within_grid(address):
+            return ErrorValue("#REF!", "reference is outside the worksheet")
+        return sheet, address
+    if child.kind == "range":
+        start, end, sheet = child.value  # type: ignore[misc]
+        if not _reference_within_grid(start) or not _reference_within_grid(end):
+            return ErrorValue("#REF!", "reference is outside the worksheet")
+        try:
+            first_row, first_column = _coordinate(start)
+            last_row, last_column = _coordinate(end)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        corner = f"{_column_name(min(first_column, last_column))}{min(first_row, last_row)}"
+        return sheet, corner
+    return None
+
+
+def _workbook_sheet_names(sheet_name: str, budget: _WildcardBudget) -> tuple[str, ...]:
+    """Workbook sheet order; a scalar evaluate with no list is one sheet."""
+    names = budget.sheet_names
+    if names:
+        return names
+    return (sheet_name,)
+
+
+def _sheet_number(name: str, sheet_name: str, budget: _WildcardBudget) -> float | ErrorValue:
+    """1-based sheet index; unknown name is ``#N/A`` (Microsoft SHEET)."""
+    names = _workbook_sheet_names(sheet_name, budget)
+    folded = name.casefold()
+    for index, candidate in enumerate(names, start=1):
+        if candidate.casefold() == folded:
+            return float(index)
+    return ErrorValue("#N/A", f"unknown sheet {name!r}")
+
+
+def _isref_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ISREF: TRUE when the argument is a reference (Microsoft IS functions).
+
+    A cell or range written in the formula is a reference when it sits on the
+    grid (XYZ1 is outside column XFD, so FALSE). INDEX/OFFSET results that
+    carry reference provenance are references. Typed values, array constants,
+    and Excel errors are not.
+    """
+    arity_error = _arity_range("ISREF", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "ISREF reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        # Out-of-grid A1 text is not a valid reference (Microsoft ISREF(XYZ1)).
+        return False
+    if corner is not None:
+        return True
+    value = _eval(child, cells, sheet_name, budget)
+    if isinstance(value, (_Range, _Referenced)):
+        return True
+    if isinstance(value, ErrorValue):
+        return False
+    if isinstance(value, ArrayValue):
+        return False
+    if _returns_reference(child):
+        return True
+    return False
+
+
+def _formulatext_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FORMULATEXT: formula-bar text of the referenced cell (Microsoft)."""
+    arity_error = _arity_range("FORMULATEXT", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "FORMULATEXT reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is None:
+        value = _eval(child, cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+            # INDEX/OFFSET selected a cell, but FORMULATEXT needs an address.
+            # Without a recoverable A1 corner this slice returns #N/A.
+            return ErrorValue("#N/A", "FORMULATEXT needs a cell with a formula")
+        return ErrorValue("#VALUE!", "FORMULATEXT requires a reference")
+    sheet, address = corner
+    text = _authored_formula(address, sheet, sheet_name, budget)
+    if text is None:
+        return ErrorValue("#N/A", "cell does not contain a formula")
+    if len(text) > 8192:
+        return ErrorValue("#N/A", "formula is longer than 8192 characters")
+    return text
+
+
+def _isformula_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ISFORMULA: TRUE when the referenced cell holds a formula (Microsoft)."""
+    arity_error = _arity_range("ISFORMULA", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "ISFORMULA reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return ErrorValue("#VALUE!", "ISFORMULA requires a valid reference")
+    if corner is None:
+        value = _eval(child, cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return ErrorValue("#VALUE!", "ISFORMULA requires a reference")
+        if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+            return ErrorValue("#VALUE!", "ISFORMULA needs a recoverable cell address")
+        return ErrorValue("#VALUE!", "ISFORMULA requires a reference")
+    sheet, address = corner
+    return _authored_formula(address, sheet, sheet_name, budget) is not None
+
+
+def _sheet_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SHEET: 1-based sheet number of a reference, name, or the formula cell."""
+    arity_error = _arity_range("SHEET", 0, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    if not children or children[0].kind == "missing":
+        if children and children[0].kind == "missing":
+            return ErrorValue("#VALUE!", "SHEET value cannot be an empty argument")
+        return _sheet_number(sheet_name, sheet_name, budget)
+    child = children[0]
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is not None:
+        sheet, _address = corner
+        return _sheet_number(sheet if sheet is not None else sheet_name, sheet_name, budget)
+    value = _eval_value(child, cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        # Microsoft: invalid reference → #REF!; unknown sheet name text → #N/A.
+        if value.code in {"#REF!", "#REF"}:
+            return value
+        return value
+    if isinstance(value, str):
+        return _sheet_number(value, sheet_name, budget)
+    return ErrorValue("#N/A", "SHEET value is not a sheet name or reference")
+
+
+def _sheets_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SHEETS: workbook sheet count, or 1 for a single-sheet reference."""
+    arity_error = _arity_range("SHEETS", 0, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    if not children or children[0].kind == "missing":
+        if children and children[0].kind == "missing":
+            return ErrorValue("#VALUE!", "SHEETS reference cannot be an empty argument")
+        return float(len(_workbook_sheet_names(sheet_name, budget)))
+    child = children[0]
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is not None:
+        # A 3-D reference is not parsed; a single-sheet cell or range is one sheet.
+        return 1.0
+    value = _eval(child, cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        return ErrorValue("#REF!", value.message)
+    if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+        return 1.0
+    return ErrorValue("#REF!", "SHEETS requires a reference")
+
+
 def _static_trunc_int(node: _Node) -> int | None:
     """A number written in the formula, truncated toward zero; otherwise None."""
     if node.kind == "number":

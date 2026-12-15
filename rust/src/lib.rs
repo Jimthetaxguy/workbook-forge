@@ -204,6 +204,33 @@ pub fn evaluate_result_with_caches(
     names: Option<&DefinedNames>,
     lookup_caches: Option<&LookupCaches>,
 ) -> Result<FormulaResult, FormulaError> {
+    evaluate_result_with_workbook_meta(
+        formula,
+        cells,
+        sheet_name,
+        context,
+        cell_key,
+        names,
+        lookup_caches,
+        None,
+        None,
+    )
+}
+
+/// [`evaluate_result_with_caches`] with authored formula text and sheet order
+/// for FORMULATEXT / ISFORMULA / SHEET / SHEETS.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_result_with_workbook_meta(
+    formula: &str,
+    cells: &HashMap<String, Value>,
+    sheet_name: &str,
+    context: Option<&CalcContext>,
+    cell_key: &str,
+    names: Option<&DefinedNames>,
+    lookup_caches: Option<&LookupCaches>,
+    cell_formulas: Option<&HashMap<String, String>>,
+    sheet_names: Option<&[String]>,
+) -> Result<FormulaResult, FormulaError> {
     let mut parser = Parser::with_names(formula, names.map(|names| names.scope(sheet_name)))?;
     let expression = parser.parse_expression(0)?;
     if parser.peek().is_some() {
@@ -215,6 +242,13 @@ pub fn evaluate_result_with_caches(
     // caller did not supply a shared pass-level store.
     let local_caches = LookupCaches::default();
     let caches = lookup_caches.unwrap_or(&local_caches);
+    let formula_source = if formula.trim_start().starts_with('=') {
+        formula
+    } else {
+        // Keep a leading "=" available for FORMULATEXT self-reference without
+        // allocating when the caller already supplied one.
+        formula
+    };
     let env = Environment {
         cells,
         sheet_name,
@@ -225,6 +259,9 @@ pub fn evaluate_result_with_caches(
         random_sites,
         lookup_caches: Some(caches),
         let_bindings: RefCell::new(HashMap::new()),
+        cell_formulas,
+        sheet_names,
+        formula_source,
     };
     match eval(&expression, &env)? {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
@@ -338,6 +375,12 @@ struct Environment<'a> {
     lookup_caches: Option<&'a LookupCaches>,
     /// Runtime bindings for LET name/value pairs (uppercase keys).
     let_bindings: RefCell<HashMap<String, CalcValue>>,
+    /// Authored formula text for FORMULATEXT / ISFORMULA (`Sheet!A1` / `A1`).
+    cell_formulas: Option<&'a HashMap<String, String>>,
+    /// Workbook sheet order for SHEET / SHEETS; absent means only `sheet_name`.
+    sheet_names: Option<&'a [String]>,
+    /// Formula text under evaluation (may lack a leading `=`).
+    formula_source: &'a str,
 }
 
 impl Environment<'_> {
@@ -4069,6 +4112,11 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "ROW" | "COLUMN" => return worksheet_functions::row_column_call(name, args, env),
         "ADDRESS" => return worksheet_functions::address_call(args, env),
         "AREAS" => return worksheet_functions::areas_call(args, env),
+        "ISREF" => return worksheet_functions::isref_call(args, env),
+        "FORMULATEXT" => return worksheet_functions::formulatext_call(args, env),
+        "ISFORMULA" => return worksheet_functions::isformula_call(args, env),
+        "SHEET" => return worksheet_functions::sheet_call(args, env),
+        "SHEETS" => return worksheet_functions::sheets_call(args, env),
         "HLOOKUP" => return worksheet_functions::hlookup_call(args, env),
         "LOOKUP" => return worksheet_functions::lookup_call(args, env),
         "PERCENTOF" => return worksheet_functions::percentof_call(args, env),
@@ -8205,6 +8253,13 @@ mod tests {
             }
         }
 
+        fn as_array(&self) -> Option<&Vec<JsonValue>> {
+            match self {
+                Self::Array(values) => Some(values),
+                _ => None,
+            }
+        }
+
         fn as_str(&self) -> Option<&str> {
             match self {
                 Self::String(value) => Some(value),
@@ -8715,6 +8770,28 @@ mod tests {
                 .iter()
                 .map(|(key, value)| (key.clone(), json_value(value)))
                 .collect();
+            let cell_formulas: Option<HashMap<String, String>> =
+                case.get("formulas").map(|value| {
+                    value
+                        .as_object()
+                        .expect("fixture formulas object")
+                        .iter()
+                        .map(|(key, text)| {
+                            (
+                                key.clone(),
+                                text.as_str().expect("fixture formula text").to_string(),
+                            )
+                        })
+                        .collect()
+                });
+            let sheet_names: Option<Vec<String>> = case.get("sheet_names").map(|value| {
+                value
+                    .as_array()
+                    .expect("fixture sheet_names array")
+                    .iter()
+                    .map(|item| item.as_str().expect("fixture sheet name").to_string())
+                    .collect()
+            });
             let expected = case.get("expected").expect("fixture expected result");
             // A volatile case pins its clock and seed; `cell` keys its streams.
             let context = case.get("context").map(|context| {
@@ -8739,8 +8816,17 @@ mod tests {
                 .and_then(|context| context.get("cell"))
                 .and_then(JsonValue::as_str)
                 .unwrap_or("");
-            let actual =
-                evaluate_result_in(formula, &cells, sheet_name, context.as_ref(), cell_key);
+            let actual = evaluate_result_with_workbook_meta(
+                formula,
+                &cells,
+                sheet_name,
+                context.as_ref(),
+                cell_key,
+                None,
+                None,
+                cell_formulas.as_ref(),
+                sheet_names.as_deref(),
+            );
             let actual = if expected.get("array").is_some() {
                 actual
             } else {
