@@ -32,7 +32,7 @@ APPENDIX = ROOT / "docs" / "insights-audit.generated.md"
 # Families deliberately left catalog-only after the hypothesis/descriptive
 # statistics batch (tests, percentiles, regression, skew, Fisher, …).
 SKIPPED_FAMILIES: dict[str, tuple[str, ...]] = {
-    "BESSEL*": ("BESSELI", "BESSELJ", "BESSELK", "BESSELY"),
+    "BESSEL*": ("BESSELJ",),
     "ARRAYTOTEXT": ("ARRAYTOTEXT",),
 }
 

@@ -22,18 +22,35 @@ ROOT = Path(__file__).resolve().parents[1]
 # Intentionally unsupported inventory names (catalog-only) get an explicit reason
 # so they are not silently missing from the dual-engine surface.
 _UNSUPPORTED_BY_NAME: dict[str, str] = {
-    "ARRAYTOTEXT": "General-format array rendering is locale/display dependent; not matched to Excel printed output",
-    "VALUETOTEXT": "Concise/General format rendering is display-dependent",
+    "ARRAYTOTEXT": (
+        "Concise format (0) uses locale General rendering including thousands "
+        "separators (Microsoft example maps currency-formatted 1123 to '1,123'); "
+        "strict format (1) returns a same-shape array and stays deferred with "
+        "concise until an en-US General+grouping profile is pinned"
+    ),
     "TEXTSPLIT": "Delimiter/array spill semantics broader than the current dual-engine surface",
-    "BESSELI": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency",
-    "BESSELJ": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency",
-    "BESSELK": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency",
-    "BESSELY": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency",
+    "BESSELJ": (
+        "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent "
+        "power-series J_2(1.9)≈0.329925728 at ~1e-7; needs an Excel observation "
+        "receipt before pinning (BESSELI/K/Y are implemented)"
+    ),
     "BETA.INVN": "Inventory oddity / incomplete surface; not a clear Microsoft alias pin",
-    "FORECAST.ETS": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example",
-    "FORECAST.ETS.CONFINT": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example",
-    "FORECAST.ETS.SEASONALITY": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example",
-    "FORECAST.ETS.STAT": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example",
+    "FORECAST.ETS": (
+        "ETS seasonal/smoothing state is not recoverable from Microsoft's short "
+        "numeric examples without an Excel observation of the same series"
+    ),
+    "FORECAST.ETS.CONFINT": (
+        "ETS confidence interval depends on FORECAST.ETS seasonal state; not "
+        "verifiable from a short closed-form Microsoft numeric example"
+    ),
+    "FORECAST.ETS.SEASONALITY": (
+        "ETS seasonality detection is not a short closed-form Microsoft example; "
+        "needs an Excel observation of a pinned series"
+    ),
+    "FORECAST.ETS.STAT": (
+        "ETS statistics depend on the same seasonal state as FORECAST.ETS; not "
+        "verifiable from a short closed-form Microsoft numeric example"
+    ),
     "FORMULATEXT": "Needs formula-text workbook context beyond scalar evaluate",
     "GETPIVOTDATA": "Pivot cache / layout semantics are out of scope",
     "GROUPBY": "Dynamic aggregation / lambda-adjacent surface",
@@ -66,10 +83,9 @@ _UNSUPPORTED_BY_NAME: dict[str, str] = {
     "REGEXEXTRACT": "Regex engine surface deferred with Excel regex semantics",
     "REGEXREPLACE": "Regex engine surface deferred with Excel regex semantics",
     "REGEXTEST": "Regex engine surface deferred with Excel regex semantics",
-    "BYCOL": "LAMBDA runtime",
-    "BYROW": "LAMBDA runtime",
-    "LAMBDA": "LAMBDA runtime",
-    "LET": "Name/runtime binding kept with the LAMBDA family for this inventory pass",
+    "BYCOL": "LAMBDA runtime (closure / array mapper; LET is implemented separately)",
+    "BYROW": "LAMBDA runtime (closure / array mapper; LET is implemented separately)",
+    "LAMBDA": "LAMBDA runtime (user-defined closures; LET name bindings are separate)",
     "MAKEARRAY": "LAMBDA runtime",
     "MAP": "LAMBDA runtime",
     "REDUCE": "LAMBDA runtime",

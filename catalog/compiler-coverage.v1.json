@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "b6cb45d28a288237e90b1f98931bd58c09b5a50b80a34cb22f609ac7e1e72cfe",
+  "formula_fixture_sha256": "da0f99b739510e6b8f5cd6dbe28d4f1c594959b510342b958e6586dca3ca556e",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -635,7 +635,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "General-format array rendering is locale/display dependent; not matched to Excel printed output"
+      "unsupported_reason": "Concise format (0) uses locale General rendering including thousands separators (Microsoft example maps currency-formatted 1123 to '1,123'); strict format (1) returns a same-shape array and stays deferred with concise until an en-US General+grouping profile is pinned"
     },
     {
       "name": "ASC",
@@ -1212,31 +1212,33 @@
       "category": "Engineering",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "besseli-microsoft-1.5-1",
+        "besseli-negative-order"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "BESSELJ",
@@ -1267,69 +1269,72 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency"
+      "unsupported_reason": "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent power-series J_2(1.9)\u22480.329925728 at ~1e-7; needs an Excel observation receipt before pinning (BESSELI/K/Y are implemented)"
     },
     {
       "name": "BESSELK",
       "category": "Engineering",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "besselk-microsoft-1.5-1",
+        "besselk-nonpositive-x"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "BESSELY",
       "category": "Engineering",
       "availability": "unknown",
       "introduced_version_marker": null,
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "bessely-microsoft-2.5-1"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Independent series not matched to Microsoft printed digits without a heavy special-function dependency"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "BETA.DIST",
@@ -1887,7 +1892,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "LAMBDA runtime"
+      "unsupported_reason": "LAMBDA runtime (closure / array mapper; LET is implemented separately)"
     },
     {
       "name": "BYROW",
@@ -1918,7 +1923,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "LAMBDA runtime"
+      "unsupported_reason": "LAMBDA runtime (closure / array mapper; LET is implemented separately)"
     },
     {
       "name": "CALL",
@@ -7458,7 +7463,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example"
+      "unsupported_reason": "ETS seasonal/smoothing state is not recoverable from Microsoft's short numeric examples without an Excel observation of the same series"
     },
     {
       "name": "FORECAST.ETS.CONFINT",
@@ -7489,7 +7494,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example"
+      "unsupported_reason": "ETS confidence interval depends on FORECAST.ETS seasonal state; not verifiable from a short closed-form Microsoft numeric example"
     },
     {
       "name": "FORECAST.ETS.SEASONALITY",
@@ -7520,7 +7525,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example"
+      "unsupported_reason": "ETS seasonality detection is not a short closed-form Microsoft example; needs an Excel observation of a pinned series"
     },
     {
       "name": "FORECAST.ETS.STAT",
@@ -7551,7 +7556,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "ETS seasonal decomposition not verifiable from a short closed-form Microsoft numeric example"
+      "unsupported_reason": "ETS statistics depend on the same seasonal state as FORECAST.ETS; not verifiable from a short closed-form Microsoft numeric example"
     },
     {
       "name": "FORECAST.LINEAR",
@@ -10748,7 +10753,7 @@
         }
       },
       "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "LAMBDA runtime"
+      "unsupported_reason": "LAMBDA runtime (user-defined closures; LET name bindings are separate)"
     },
     {
       "name": "LARGE",
@@ -11001,31 +11006,35 @@
       "category": "Logical",
       "availability": "unknown",
       "introduced_version_marker": "2021",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "let-microsoft-sum",
+        "let-nested-dependent",
+        "let-nested-shadow",
+        "let-two-pairs"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
-          "parsed_syntax_probe": true,
+          "parsed_syntax_probe": false,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
-          "parsed_syntax_probe": true,
+          "parsed_syntax_probe": false,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Name/runtime binding kept with the LAMBDA family for this inventory pass"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "LINEST",
@@ -15650,6 +15659,9 @@
         "atanh-microsoft-near-one",
         "atanh-microsoft-neg-tenth",
         "atanh-roundtrip-profile",
+        "besseli-microsoft-1.5-1",
+        "besselk-microsoft-1.5-1",
+        "bessely-microsoft-2.5-1",
         "binom-dist-ms-pdf",
         "binom-dist-range-microsoft-single",
         "binom-dist-range-microsoft-span",
@@ -17706,6 +17718,7 @@
         "index-both-positions-omitted-returns-area",
         "index-one-row-reference-single-position-in-sum",
         "index-whole-column-skips-other-column-errors",
+        "let-microsoft-sum",
         "linest-ms-sales-month9",
         "mid-start-and-count-computed-whole-numbers",
         "offset-microsoft-sum-from-c2",
@@ -19690,31 +19703,38 @@
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": "2021",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "valuetotext-bad-format",
+        "valuetotext-microsoft-hello-concise",
+        "valuetotext-microsoft-hello-strict",
+        "valuetotext-microsoft-int",
+        "valuetotext-microsoft-number-concise",
+        "valuetotext-microsoft-true-concise",
+        "valuetotext-microsoft-true-strict"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Concise/General format rendering is display-dependent"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "VAR",

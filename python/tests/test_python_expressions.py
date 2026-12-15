@@ -158,3 +158,9 @@ def test_array_constant_expression_round_trips_at_offset_zero():
 
 def test_copy_after_array_constant_shifts_only_the_reference():
     assert copy_formula("={1,2}+A1", 0, 1) == "=({1,2}+B1)"
+
+
+def test_let_ident_renders_and_copy_shifts_only_cell_refs():
+    # LET-bound names are not A1 references; only cell refs move on copy.
+    assert analyze_formula("=LET(x,5,SUM(x,1))")["functions"] == ["LET", "SUM"]
+    assert copy_formula("=LET(x,5,x+A1)", 1, 0) == "=LET(X,5,(X+A2))"

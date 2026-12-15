@@ -463,14 +463,14 @@ Contract tests check the embedded copies for drift.
 
 | Measure | Count |
 |---|---|
-| Functions implemented and conformance-tested in both engines | 455 |
-| Inventory functions that are still catalog-only | 66 of 521 |
-| Shared fixture cases | 3,876 |
+| Functions implemented and conformance-tested in both engines | 460 |
+| Inventory functions that are still catalog-only | 61 of 521 |
+| Shared fixture cases | 3,892 |
 | Native primitive interface | 9 functions and 10 binary operators in each language |
 | Agent workbook operations | 9 |
 | XML extraction patterns | 10 |
-| Detailed semantic specs | 455 |
-| Formula and compatibility source records | 485 |
+| Detailed semantic specs | 460 |
+| Formula and compatibility source records | 490 |
 | Committed Excel Desktop observations for the scenario | 0 |
 
 ### How to interpret coverage
@@ -613,6 +613,15 @@ Package limits, dependency-closure bounds, and the adapter's supported scope are
 ## Behavior and history
 
 [`docs/behavior-profiles.md`](docs/behavior-profiles.md) summarizes detailed behavior by function family, including every Workbook Forge profile that still needs an Excel check. [`docs/run-history.md`](docs/run-history.md) records what each run added.
+
+## Adding a worksheet function
+
+Both engines must grow together. The short checklist, fixture-source rule, and
+map of shared numeric helpers are in
+[`docs/shared-numeric-kernels.md`](docs/shared-numeric-kernels.md). Expected
+fixture values come from Microsoft docs, published tables, or hand arithmetic —
+never from either engine. After wiring, refresh extraction / coverage /
+capability / insights tools named in that page, then run the gate below.
 
 ## Verification
 

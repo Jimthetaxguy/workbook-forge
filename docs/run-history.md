@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Feasibility re-audit: LET, VALUETOTEXT, BESSELI/K/Y
+
+- **Change:** Dual-engine `LET` (parser Ident + runtime bindings),
+  `VALUETOTEXT` (concise/strict from Microsoft examples), and
+  `BESSELI`/`BESSELK`/`BESSELY` (independent series matching Microsoft printed
+  digits after `ROUND`). Coverage 455→460 implemented; catalog-only 66→61;
+  fixtures 3876→3892; sources 485→490; semantic specs 455→460. Remaining
+  catalog-only names keep a precise `unsupported_reason` in
+  `catalog/compiler-coverage.v1.json` and `tools/compiler_coverage.py`.
+- **Deferred / skipped:** `BESSELJ` (Microsoft `BESSELJ(1.9,2)=0.329925829`
+  disagrees with independent `J_2(1.9)≈0.329925728` at ~1e-7; needs Excel
+  observation); `ARRAYTOTEXT` (concise General+thousands grouping /
+  currency-cell rendering); `FORECAST.ETS*` (seasonal state); cube, web,
+  LAMBDA closures, locale/DBCS, host/info.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. LET is
+  not a LAMBDA runtime; name bindings do not require closures.
+
 ## 2026-12-15 — Odd coupon / matrix / LOOKUP / PERCENTOF catalog batch
 
 - **Change:** Dual-engine `ODDFPRICE`/`ODDFYIELD`/`ODDLPRICE`/`ODDLYIELD`,

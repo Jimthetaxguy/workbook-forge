@@ -2926,6 +2926,36 @@
       "url": "https://trumpexcel.com/excel-functions/power/",
       "kind": "third-party-report",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-let",
+      "url": "https://support.microsoft.com/en-us/excel/functions/let-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-valuetotext",
+      "url": "https://support.microsoft.com/en-us/excel/functions/valuetotext-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-besseli",
+      "url": "https://support.microsoft.com/en-us/excel/functions/besseli-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-bessely",
+      "url": "https://support.microsoft.com/en-us/excel/functions/bessely-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-besselk",
+      "url": "https://support.microsoft.com/en-us/excel/functions/besselk-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     }
   ],
   "categories": [
@@ -3496,6 +3526,54 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BESSELI",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "microsoft-365",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "expected_value",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BESSELK",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "microsoft-365",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "expected_value",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "BESSELY",
+      "category": "engineering",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "microsoft-365",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "expected_value",
       "profile_class": "unclassified"
     },
     {
@@ -6894,6 +6972,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "LET",
+      "category": "logical",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 255
+      },
+      "availability": "microsoft-365",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "expected_value",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "LINEST",
       "category": "statistical",
       "aliases": [],
@@ -9921,6 +10015,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "VALUETOTEXT",
+      "category": "text",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 2
+      },
+      "availability": "microsoft-365",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "expected_value",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "VAR",
       "category": "compatibility",
       "aliases": [],
@@ -10388,9 +10498,9 @@
   "coverage": {
     "catalog_completeness": "seeded-not-complete",
     "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-and-hyperbolic-trigonometry-and-reciprocal-trigonometry-and-simple-financial-leftovers-and-ledger-text-number-format-and-precise-ceiling-floor-discount-maturity-treasury-and-interest-at-maturity-securities-slices-and-engineering-complex-and-convert-slices-and-statistical-distribution-and-erf-slices.-kurtosis-hypgeom-negbinom-frequency-a-aggregates-and-database-criteria-and-single-variable-linest-logest-trend-growth-and-odd-first-last-coupon-and-matrix-lookup-percentof",
-    "note": "The Microsoft function inventory contains 521 entries. 455 functions are conformance-tested with shared Python/Rust fixtures; the remaining 66 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft’s 4×5 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Array shaping adds TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSECOLS, CHOOSEROWS, TAKE, DROP and EXPAND. Expected values come from Microsoft pages and independent SEQUENCE/array-constant arithmetic, never from either engine. Worksheet spill projection remains unsupported. Engineering complex/CONVERT batch (2026-12-14) adds COMPLEX, the IM* engineering family (IMABS/IMAGINARY/IMARGUMENT/IMCONJUGATE/IMCOS/IMCOSH/IMCOT/IMCSC/IMCSCH/IMDIV/IMEXP/IMLN/IMLOG10/IMLOG2/IMPOWER/IMPRODUCT/IMREAL/IMSEC/IMSECH/IMSIN/IMSINH/IMSQRT/IMSUB/IMSUM/IMTAN), and CONVERT with Microsoft unit table, metric/binary prefixes, and Kelvin temperature paths. BESSEL* and ARRAYTOTEXT remain catalog-only: BESSELJ series did not match Microsoft printed digits to fixture tolerance without a heavy special-function dependency; ARRAYTOTEXT needs General-format array rendering. Expected values from Microsoft pages or independent SI/complex arithmetic, never from either engine. Statistical distributions + ERF batch (2026-12-15) adds 60 functions (ERF/ERFC family, normal/lognormal/exponential/Weibull/gamma/beta/binomial/Poisson/chi-square/t/F/confidence/standardize, with compatibility aliases). BESSEL* and ARRAYTOTEXT remain catalog-only. CHISQ.TEST/T.TEST/F.TEST and BINOM.DIST.RANGE remain catalog-only (array/test and range-sum forms). Expected values from Microsoft pages or independent arithmetic; some inverse printed digits skipped for round-trip fixtures. Descriptive/hypothesis statistics batch (2026-12-15) adds 45 functions (CHISQ.TEST/T.TEST/F.TEST/Z.TEST/BINOM.DIST.RANGE and aliases; SLOPE-family; PERCENTILE/QUARTILE/PERCENTRANK/RANK.AVG; COVARIANCE/CORREL/PEARSON; DEVSQ/AVEDEV/GEOMEAN/HARMEAN/SKEW*/FISHER*/TRIMMEAN/MODE.MULT; STDEV/VAR/MODE aliases). FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, FREQUENCY, KURT, PROB, HYPGEOM/NEGBINOM, MAXA/MINA/STDEVA/VARA family, ODDF*/ODDL*, BESSEL* and ARRAYTOTEXT remain catalog-only. Expected values from Microsoft pages or independent arithmetic, never from either engine. Catalog batch eleven (2026-12-15) adds KURT, PROB, FREQUENCY, HYPGEOM.DIST/HYPGEOMDIST, NEGBINOM.DIST/NEGBINOMDIST, MAXA/MINA/STDEVA/STDEVPA/VARA/VARPA, and LOGINV. FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, ODDF*/ODDL*, BESSEL*, ARRAYTOTEXT, database D*, cube, web, LAMBDA runtime, and locale/DBCS text remain catalog-only. Catalog batch twelve (2026-12-15) adds database D* and single-variable LINEST/LOGEST/TREND/GROWTH. FORECAST.ETS*, ODDF*/ODDL*, BESSEL*, ARRAYTOTEXT, cube, web, LAMBDA runtime, and locale/DBCS text remain catalog-only. Catalog batch thirteen (2026-12-15) adds LOOKUP, PERCENTOF, MMULT, MINVERSE, MDETERM, MUNIT, and ODDFPRICE/ODDFYIELD/ODDLPRICE/ODDLYIELD. Remaining catalog-only names are cube, web, LAMBDA runtime, locale/DBCS, host/info, FORECAST.ETS*, BESSEL*, ARRAYTOTEXT/VALUETOTEXT/TEXTSPLIT, FORMULATEXT/GETPIVOTDATA/GROUPBY/PIVOTBY/HYPERLINK/IMAGE, and related out-of-scope surfaces; each is marked intentionally unsupported with a reason in compiler-coverage.v1.json.",
-    "implemented": 455,
-    "catalog_only": 66
+    "note": "The Microsoft function inventory contains 521 entries. 460 functions are conformance-tested with shared Python/Rust fixtures; the remaining 61 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft\u2019s 4\u00d75 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Array shaping adds TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSECOLS, CHOOSEROWS, TAKE, DROP and EXPAND. Expected values come from Microsoft pages and independent SEQUENCE/array-constant arithmetic, never from either engine. Worksheet spill projection remains unsupported. Engineering complex/CONVERT batch (2026-12-14) adds COMPLEX, the IM* engineering family (IMABS/IMAGINARY/IMARGUMENT/IMCONJUGATE/IMCOS/IMCOSH/IMCOT/IMCSC/IMCSCH/IMDIV/IMEXP/IMLN/IMLOG10/IMLOG2/IMPOWER/IMPRODUCT/IMREAL/IMSEC/IMSECH/IMSIN/IMSINH/IMSQRT/IMSUB/IMSUM/IMTAN), and CONVERT with Microsoft unit table, metric/binary prefixes, and Kelvin temperature paths. BESSEL* and ARRAYTOTEXT remain catalog-only: BESSELJ series did not match Microsoft printed digits to fixture tolerance without a heavy special-function dependency; ARRAYTOTEXT needs General-format array rendering. Expected values from Microsoft pages or independent SI/complex arithmetic, never from either engine. Statistical distributions + ERF batch (2026-12-15) adds 60 functions (ERF/ERFC family, normal/lognormal/exponential/Weibull/gamma/beta/binomial/Poisson/chi-square/t/F/confidence/standardize, with compatibility aliases). BESSEL* and ARRAYTOTEXT remain catalog-only. CHISQ.TEST/T.TEST/F.TEST and BINOM.DIST.RANGE remain catalog-only (array/test and range-sum forms). Expected values from Microsoft pages or independent arithmetic; some inverse printed digits skipped for round-trip fixtures. Descriptive/hypothesis statistics batch (2026-12-15) adds 45 functions (CHISQ.TEST/T.TEST/F.TEST/Z.TEST/BINOM.DIST.RANGE and aliases; SLOPE-family; PERCENTILE/QUARTILE/PERCENTRANK/RANK.AVG; COVARIANCE/CORREL/PEARSON; DEVSQ/AVEDEV/GEOMEAN/HARMEAN/SKEW*/FISHER*/TRIMMEAN/MODE.MULT; STDEV/VAR/MODE aliases). FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, FREQUENCY, KURT, PROB, HYPGEOM/NEGBINOM, MAXA/MINA/STDEVA/VARA family, ODDF*/ODDL*, BESSEL* and ARRAYTOTEXT remain catalog-only. Expected values from Microsoft pages or independent arithmetic, never from either engine. Catalog batch eleven (2026-12-15) adds KURT, PROB, FREQUENCY, HYPGEOM.DIST/HYPGEOMDIST, NEGBINOM.DIST/NEGBINOMDIST, MAXA/MINA/STDEVA/STDEVPA/VARA/VARPA, and LOGINV. FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, ODDF*/ODDL*, BESSEL*, ARRAYTOTEXT, database D*, cube, web, LAMBDA runtime, and locale/DBCS text remain catalog-only. Catalog batch twelve (2026-12-15) adds database D* and single-variable LINEST/LOGEST/TREND/GROWTH. FORECAST.ETS*, ODDF*/ODDL*, BESSEL*, ARRAYTOTEXT, cube, web, LAMBDA runtime, and locale/DBCS text remain catalog-only. Catalog batch thirteen (2026-12-15) adds LOOKUP, PERCENTOF, MMULT, MINVERSE, MDETERM, MUNIT, and ODDFPRICE/ODDFYIELD/ODDLPRICE/ODDLYIELD. Remaining catalog-only names are cube, web, LAMBDA runtime, locale/DBCS, host/info, FORECAST.ETS*, BESSEL*, ARRAYTOTEXT/VALUETOTEXT/TEXTSPLIT, FORMULATEXT/GETPIVOTDATA/GROUPBY/PIVOTBY/HYPERLINK/IMAGE, and related out-of-scope surfaces; each is marked intentionally unsupported with a reason in compiler-coverage.v1.json. Feasibility re-audit (2026-12-15) adds LET, VALUETOTEXT, BESSELI/BESSELK/BESSELY; BESSELJ stays catalog-only (Microsoft printed J digits disagree with independent series); ARRAYTOTEXT stays catalog-only for locale General+grouping; LAMBDA closures remain separate from LET.",
+    "implemented": 460,
+    "catalog_only": 61
   },
   "semantic_specs": {
     "ACOS": {
@@ -10471,7 +10581,7 @@
         "period_index_profile": "Evaluator profile: period 0 is the prorated stub and period 1 is the first post-stub depreciation amount. Microsoft documents a period-1 example of 776 but does not define the complete index schedule.",
         "date_profile": "Dates are numeric 1900-system Excel serials; fractional serials truncate toward zero to calendar days, locale text dates are unsupported, and purchase must precede first_period. Day-count leap-day handling follows the local serial calendar; exact Excel behavior remains unverified. Basis 1 uses denominator 366 only when the inclusive serial interval contains February 29, otherwise 365; serial 60 is treated as the shared 1900-system compatibility date 1900-02-29.",
         "input_profile": "Arguments use shared scalar numeric coercion. Cost must be positive, 0<=salvage<cost, rate positive and finite, and period truncates toward zero to 0..100000. Useful-life and period ceilings, allowed basis values, date bounds/order, and error codes are evaluator profiles where Excel is silent or ambiguous.",
-        "compatibility_notes": "ExcelFinancialFunctions documents an Excel-compatible rounding switch for an edge case whose outputs differ by one unit; its ordinary path and Apache OpenOffice also differ in coefficient bands/validation. The evaluator uses half-up period rounding, the ceil-life coefficient profile, and the zero-stub full-year fallback. Shared cases include Microsoft’s displayed 776 example plus independent derivations/reference-derived cases; they do not establish Excel compatibility. No code is copied.",
+        "compatibility_notes": "ExcelFinancialFunctions documents an Excel-compatible rounding switch for an edge case whose outputs differ by one unit; its ordinary path and Apache OpenOffice also differ in coefficient bands/validation. The evaluator uses half-up period rounding, the ceil-life coefficient profile, and the zero-stub full-year fallback. Shared cases include Microsoft\u2019s displayed 776 example plus independent derivations/reference-derived cases; they do not establish Excel compatibility. No code is copied.",
         "microsoft_examples": [
           {
             "formula": "AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,1,0.15,1)",
@@ -10820,7 +10930,7 @@
         "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain. Microsoft documents truncation and domain constraints but does not specify their order for negative fractional values; direct Excel spot-checking is still needed.",
         "implementation": "The evaluator uses k = min(k, n-k), forms the exact integer coefficient with a bounded multiplicative recurrence, then rounds once to binary64; this avoids factorial intermediates and cross-runtime rounding drift.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
-        "range_behavior": "MS-OE376 §3.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
+        "range_behavior": "MS-OE376 \u00a73.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
         "numeric_profile": "Workbook Forge uses finite binary64 scalar values and accepts integer arguments only through 2^53; larger magnitudes are rejected because adjacent integers are no longer all exactly representable. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The exact integer coefficient is rounded once to binary64 using round-to-nearest, ties-to-even. A result outside the finite binary64 range returns #NUM! as a local profile. Microsoft documents 15-digit worksheet precision and a largest formula result near 1.7976931348623158e+308, but does not specify the exact overflow error for this function. No direct Excel spot-check has been performed."
       },
       "source_refs": [
@@ -10852,7 +10962,7 @@
         "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain. Microsoft documents truncation and domain constraints but does not specify their order for negative fractional values; direct Excel spot-checking is still needed.",
         "implementation": "The evaluator uses the transformed binomial coefficient and an explicit (0,0) identity case, forms the exact integer coefficient with a bounded recurrence, then rounds once to binary64.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
-        "range_behavior": "MS-OE376 §3.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
+        "range_behavior": "MS-OE376 \u00a73.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
         "numeric_profile": "Workbook Forge uses finite binary64 scalar values and accepts integer arguments only through 2^53; larger magnitudes are rejected because adjacent integers are no longer all exactly representable. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The exact integer coefficient is rounded once to binary64 using round-to-nearest, ties-to-even. A result outside the finite binary64 range returns #NUM! as a local profile. Microsoft documents 15-digit worksheet precision and a largest formula result near 1.7976931348623158e+308, but does not specify the exact overflow error for this function. No direct Excel spot-check has been performed."
       },
       "source_refs": [
@@ -11894,12 +12004,12 @@
         "shape": "scalar-number"
       },
       "semantics": {
-        "definition": "Returns the factorial of a nonnegative number, n! = 1 × 2 × … × n.",
+        "definition": "Returns the factorial of a nonnegative number, n! = 1 \u00d7 2 \u00d7 \u2026 \u00d7 n.",
         "documented_behavior": "Microsoft documents one required argument, truncation of non-integers, FACT(5)=120, FACT(1.9)=1, FACT(0)=1, and #NUM! for FACT(-1).",
         "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain. Microsoft documents truncation and domain constraints but does not specify their order for negative fractional values; direct Excel spot-checking is still needed.",
         "implementation": "The evaluator forms the exact factorial within the finite binary64 range, then rounds once to binary64.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
-        "range_behavior": "MS-OE376 §3.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
+        "range_behavior": "MS-OE376 \u00a73.17.2 lists the range-capable function arguments and does not list this function (FACTDOUBLE is listed). Normal formulas therefore use Office implicit intersection when possible; array-entered formulas receive full ranges. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range argument as a local scalar boundary, not as an Excel expected result.",
         "numeric_profile": "Workbook Forge uses finite binary64 scalar values and accepts integer arguments only through 2^53; larger magnitudes are rejected because adjacent integers are no longer all exactly representable. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The exact factorial is rounded once to binary64 using round-to-nearest, ties-to-even. A result outside the finite binary64 range returns #NUM! as a local profile. Microsoft documents 15-digit worksheet precision and a largest formula result near 1.7976931348623158e+308, but does not specify the exact overflow error for this function. No direct Excel spot-check has been performed."
       },
       "source_refs": [
@@ -11921,7 +12031,7 @@
         "shape": "scalar-number"
       },
       "semantics": {
-        "definition": "Returns the double factorial, multiplying nonnegative integers of matching parity: n!! = n × (n−2) × (n−4) × … down to 2 or 1.",
+        "definition": "Returns the double factorial, multiplying nonnegative integers of matching parity: n!! = n \u00d7 (n\u22122) \u00d7 (n\u22124) \u00d7 \u2026 down to 2 or 1.",
         "documented_behavior": "Microsoft documents one required argument, truncation of non-integers, #VALUE! for nonnumeric input, #NUM! for negative input, FACTDOUBLE(6)=48, and FACTDOUBLE(7)=105.",
         "truncation_and_domain_profile": "Workbook Forge truncates toward zero before checking the resulting integer domain. Microsoft documents truncation and negative-input errors but does not specify their order for negative fractions; direct Excel spot-checking remains outstanding.",
         "implementation": "Python and Rust independently multiply the stride-two integer sequence exactly, stop before work can exceed the bounded binary64 result profile, and round the exact result once to binary64.",
@@ -12046,7 +12156,7 @@
         "definition": "Returns the greatest common divisor of one or more integer arguments.",
         "documented_behavior": "Microsoft documents 1 to 255 arguments, truncation of nonintegers, #VALUE! for nonnumeric arguments, #NUM! for negative arguments, and #NUM! when any argument is greater than or equal to 2^53. Published examples include GCD(5,2)=1, GCD(24,36)=12, GCD(7,1)=1, and GCD(5,0)=5.",
         "truncation_and_domain_profile": "Both engines truncate finite numeric arguments toward zero, then reject any negative result with #NUM!. Whether Excel applies truncation before the negative check for values such as -0.9 is unspecified and has not been spot-checked.",
-        "implementation": "Python and Rust independently fold nonnegative integers with Euclid’s remainder algorithm. The exact-source input check rejects each integer argument at 2^53 before evaluating the GCD.",
+        "implementation": "Python and Rust independently fold nonnegative integers with Euclid\u2019s remainder algorithm. The exact-source input check rejects each integer argument at 2^53 before evaluating the GCD.",
         "coercion_profile": "Workbook Forge evaluates and scalar-coerces every argument before function-specific domain checks. Blank values, booleans, empty text, and ASCII numeric text follow the shared numeric coercer; nonnumeric text returns #VALUE! and formula errors propagate. The local profile rejects ranges before scalar error propagation because this evaluator lacks formula-cell implicit-intersection and array-entry context. Microsoft does not specify mixed-error ordering or these subtype coercions.",
         "range_behavior": "MS-OE376 section 3.17.2 lists every GCD argument as range-capable; Workbook Forge currently supports scalar calls only and returns #VALUE! for range inputs as a local unsupported-range boundary, not an Excel expected result. Formula-cell implicit intersection and array-entry context are not modeled.",
         "zero_profile": "Workbook Forge returns zero for GCD(0,0), following the conventional Euclidean identity. Microsoft documents GCD(5,0)=5 but gives no all-zero example; this result has not been checked in Excel.",
@@ -12199,10 +12309,10 @@
         "equation_profile": "Let PMT_end=PMT(rate,nper,pv,fv,0), g=(1+rate)^(per-1), and IPMT_end=-(pv*rate*g+PMT_end*(g-1)). For type=0 return IPMT_end. For type=1, return zero when per=1; otherwise return IPMT_end/(1+rate). The implementation evaluates g and g-1 with log1p/expm1 for stability.",
         "rate_period": "rate is the interest rate per payment period; nper counts payment periods using the same interval. Annual rates must be converted to the payment interval, as Microsoft documents.",
         "payment_timing": "type=0 or omitted means payments at each period end; type=1 means payments at each period beginning, as Microsoft documents.",
-        "cash_flow_sign": "Cash paid out is negative and cash received is positive, consistent with Microsoft’s periodic cash-flow guidance.",
+        "cash_flow_sign": "Cash paid out is negative and cash received is positive, consistent with Microsoft\u2019s periodic cash-flow guidance.",
         "optional_slots": "fv defaults to zero and type defaults to zero. An omitted fv slot is retained when a following type argument is supplied.",
-        "calculation_profile": "The evaluator obtains the payment from the existing PMT engine and computes prior-period growth with log1p/expm1-based expressions. This is a numerical stability and code-reuse choice, not a claim about Excel’s internal algorithm or precision.",
-        "input_profile": "Arguments use the evaluator’s shared scalar number coercion: blank cells, empty text, and omitted optional slots become zero; FALSE/TRUE become 0/1; and ASCII numeric text is parsed. Microsoft does not specify all these coercions. Inputs and results must be finite, rate must be greater than -1, type must equal 0 or 1, and per must be between 1 and nper. Fractional per and nper values inside those bounds are evaluated analytically as an evaluator profile.",
+        "calculation_profile": "The evaluator obtains the payment from the existing PMT engine and computes prior-period growth with log1p/expm1-based expressions. This is a numerical stability and code-reuse choice, not a claim about Excel\u2019s internal algorithm or precision.",
+        "input_profile": "Arguments use the evaluator\u2019s shared scalar number coercion: blank cells, empty text, and omitted optional slots become zero; FALSE/TRUE become 0/1; and ASCII numeric text is parsed. Microsoft does not specify all these coercions. Inputs and results must be finite, rate must be greater than -1, type must equal 0 or 1, and per must be between 1 and nper. Fractional per and nper values inside those bounds are evaluated analytically as an evaluator profile.",
         "zero_rate_profile": "At rate=0, IPMT returns zero and PPMT returns PMT. For a nonzero rate, type=1 and per=1 also gives zero interest; later beginning-of-period interest adjusts the end-of-period component by 1+rate. These numerical boundaries are evaluator profiles pending Excel spot-checks.",
         "error_profile": "Invalid type, a rate at or below -1, an out-of-range period, nonfinite inputs, and nonfinite results return #NUM! in this evaluator profile. Argument calculation errors propagate before numeric-domain validation. Microsoft documents the period and type constraints but does not specify exact errors or precedence for these invalid cases.",
         "component_identity": "For each supported input, PPMT = PMT(rate,nper,pv,fv,type) - IPMT, so IPMT + PPMT equals the periodic PMT up to floating-point rounding.",
@@ -12387,10 +12497,10 @@
         "definition": "Returns the least common multiple of one or more integer arguments.",
         "documented_behavior": "Microsoft documents 1 to 255 arguments, truncation of nonintegers, #VALUE! for nonnumeric arguments, #NUM! for negative arguments, and #NUM! when the LCM result is greater than or equal to 2^53. Published examples include LCM(5,2)=10 and LCM(24,36)=72.",
         "truncation_and_domain_profile": "Both engines truncate finite numeric arguments toward zero, then reject any negative result with #NUM!. Whether Excel applies truncation before the negative check for values such as -0.9 is unspecified and has not been spot-checked.",
-        "implementation": "Python and Rust independently fold values with Euclid’s GCD and compute each step as (current_lcm / gcd) * next_argument. They check the documented result bound before multiplying, so no oversized product is formed.",
+        "implementation": "Python and Rust independently fold values with Euclid\u2019s GCD and compute each step as (current_lcm / gcd) * next_argument. They check the documented result bound before multiplying, so no oversized product is formed.",
         "coercion_profile": "Workbook Forge evaluates and scalar-coerces every argument before function-specific domain checks. Blank values, booleans, empty text, and ASCII numeric text follow the shared numeric coercer; nonnumeric text returns #VALUE! and formula errors propagate. The local profile rejects ranges before scalar error propagation because this evaluator lacks formula-cell implicit-intersection and array-entry context. Microsoft does not specify mixed-error ordering or these subtype coercions.",
         "range_behavior": "MS-OE376 section 3.17.2 lists every LCM argument as range-capable; Workbook Forge currently supports scalar calls only and returns #VALUE! for range inputs as a local unsupported-range boundary, not an Excel expected result. Formula-cell implicit intersection and array-entry context are not modeled.",
-        "zero_profile": "Workbook Forge uses zero as an absorbing LCM value and returns zero if any coerced, nonnegative argument is zero, including LCM(0,0). Microsoft’s function page defines LCM as a least positive common multiple but gives no zero example; this local choice has not been checked in Excel. All arguments are coerced and domain-checked before this result is selected.",
+        "zero_profile": "Workbook Forge uses zero as an absorbing LCM value and returns zero if any coerced, nonnegative argument is zero, including LCM(0,0). Microsoft\u2019s function page defines LCM as a least positive common multiple but gives no zero example; this local choice has not been checked in Excel. All arguments are coerced and domain-checked before this result is selected.",
         "numeric_profile": "Workbook Forge uses finite binary64 scalar values and preserves exact source integers in integer formula arguments through the 2^53 boundary, subject to the shared 65,536-bit intermediate cap. Decimal/scientific literals and cell values use the existing binary64 parsing/coercion path. Fractional arguments are truncated toward zero before negative-domain validation as a local profile; Microsoft documents truncation and negative-input errors but not their order. No direct Excel spot-check has been performed. LCM returns #NUM! when its exact integer result is greater than or equal to 2^53; valid results are exactly representable in binary64."
       },
       "source_refs": [
@@ -12856,13 +12966,13 @@
         "shape": "scalar-number"
       },
       "semantics": {
-        "definition": "Returns the number of ordered selections of number_chosen objects from number distinct objects without repetition: nPr = n × (n−1) × … for the selected count.",
-        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! when number ≤ 0, number_chosen < 0, or number < number_chosen, PERMUT(3,2)=6, and PERMUT(100,3)=970200.",
+        "definition": "Returns the number of ordered selections of number_chosen objects from number distinct objects without repetition: nPr = n \u00d7 (n\u22121) \u00d7 \u2026 for the selected count.",
+        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! when number \u2264 0, number_chosen < 0, or number < number_chosen, PERMUT(3,2)=6, and PERMUT(100,3)=970200.",
         "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain. Microsoft documents truncation and domain constraints but does not specify their order for negative fractions; direct Excel spot-checking remains outstanding.",
         "implementation": "Python and Rust independently form the falling product directly, without factorial division. The exact integer product is rounded once to binary64; early bounds avoid unbounded work when overflow is guaranteed.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
         "range_behavior": "The Office range-capability list does not include this function. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for range arguments as a local scalar boundary; that output is not asserted as an Excel result.",
-        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The local result profile accepts integer arguments through 2^53 and returns #NUM! if the exact positive product rounds outside finite binary64. Choosing zero returns 1; when a valid selection count exceeds 170, overflow is guaranteed because nPr ≥ r!. Microsoft does not specify result rounding or a function-specific overflow code. Coercion, negative-fraction order, and overflow have not been spot-checked in Excel."
+        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The local result profile accepts integer arguments through 2^53 and returns #NUM! if the exact positive product rounds outside finite binary64. Choosing zero returns 1; when a valid selection count exceeds 170, overflow is guaranteed because nPr \u2265 r!. Microsoft does not specify result rounding or a function-specific overflow code. Coercion, negative-fraction order, and overflow have not been spot-checked in Excel."
       },
       "source_refs": [
         "ms-permut",
@@ -12890,11 +13000,11 @@
       "semantics": {
         "definition": "Returns the number of ordered selections with repetition; for nonnegative integer inputs its mathematical count is number raised to number_chosen.",
         "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! for invalid numeric arguments including number=0 with number_chosen>0, PERMUTATIONA(3,2)=9, and PERMUTATIONA(2,2)=4.",
-        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero, rejects negative integer counts, and applies Microsoft’s documented number=0 and positive-selection error. Microsoft does not enumerate all numeric-domain boundaries or the order for negative fractions; direct Excel spot-checking remains outstanding.",
+        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero, rejects negative integer counts, and applies Microsoft\u2019s documented number=0 and positive-selection error. Microsoft does not enumerate all numeric-domain boundaries or the order for negative fractions; direct Excel spot-checking remains outstanding.",
         "implementation": "Python and Rust independently use bounded exponentiation by squaring on exact integers, with identity shortcuts and one final binary64 rounding. Work is logarithmic in the exponent and stops when the exact result cannot be finite.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
         "range_behavior": "The Office range-capability list does not include this function. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for range arguments as a local scalar boundary; that output is not asserted as an Excel result.",
-        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The evaluator profile returns 1 for number_chosen=0, including 0^0, and rejects negative counts with #NUM!; these rules are not fully specified by Microsoft. For number ≥ 2, exponents above 1023 necessarily exceed finite binary64; smaller exact powers are rounded once, with non-finite results mapped to local #NUM!. Numeric precision beyond 2^53, coercion, 0^0, negative inputs, exact rounding, and overflow have not been spot-checked in Excel."
+        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The evaluator profile returns 1 for number_chosen=0, including 0^0, and rejects negative counts with #NUM!; these rules are not fully specified by Microsoft. For number \u2265 2, exponents above 1023 necessarily exceed finite binary64; smaller exact powers are rounded once, with non-finite results mapped to local #NUM!. Numeric precision beyond 2^53, coercion, 0^0, negative inputs, exact rounding, and overflow have not been spot-checked in Excel."
       },
       "source_refs": [
         "ms-permutationa",
@@ -12999,10 +13109,10 @@
         "equation_profile": "PPMT(rate,per,nper,pv,fv,type)=PMT(rate,nper,pv,fv,type)-IPMT(rate,per,nper,pv,fv,type). This shares payment timing and sign conventions with PMT and IPMT.",
         "rate_period": "rate is the interest rate per payment period; nper counts payment periods using the same interval. Annual rates must be converted to the payment interval, as Microsoft documents.",
         "payment_timing": "type=0 or omitted means payments at each period end; type=1 means payments at each period beginning, as Microsoft documents.",
-        "cash_flow_sign": "Cash paid out is negative and cash received is positive, consistent with Microsoft’s periodic cash-flow guidance.",
+        "cash_flow_sign": "Cash paid out is negative and cash received is positive, consistent with Microsoft\u2019s periodic cash-flow guidance.",
         "optional_slots": "fv defaults to zero and type defaults to zero. An omitted fv slot is retained when a following type argument is supplied.",
-        "calculation_profile": "The evaluator obtains the payment from the existing PMT engine and computes prior-period growth with log1p/expm1-based expressions. This is a numerical stability and code-reuse choice, not a claim about Excel’s internal algorithm or precision.",
-        "input_profile": "Arguments use the evaluator’s shared scalar number coercion: blank cells, empty text, and omitted optional slots become zero; FALSE/TRUE become 0/1; and ASCII numeric text is parsed. Microsoft does not specify all these coercions. Inputs and results must be finite, rate must be greater than -1, type must equal 0 or 1, and per must be between 1 and nper. Fractional per and nper values inside those bounds are evaluated analytically as an evaluator profile.",
+        "calculation_profile": "The evaluator obtains the payment from the existing PMT engine and computes prior-period growth with log1p/expm1-based expressions. This is a numerical stability and code-reuse choice, not a claim about Excel\u2019s internal algorithm or precision.",
+        "input_profile": "Arguments use the evaluator\u2019s shared scalar number coercion: blank cells, empty text, and omitted optional slots become zero; FALSE/TRUE become 0/1; and ASCII numeric text is parsed. Microsoft does not specify all these coercions. Inputs and results must be finite, rate must be greater than -1, type must equal 0 or 1, and per must be between 1 and nper. Fractional per and nper values inside those bounds are evaluated analytically as an evaluator profile.",
         "zero_rate_profile": "At rate=0, IPMT returns zero and PPMT returns PMT. For a nonzero rate, type=1 and per=1 also gives zero interest; later beginning-of-period interest adjusts the end-of-period component by 1+rate. These numerical boundaries are evaluator profiles pending Excel spot-checks.",
         "error_profile": "Invalid type, a rate at or below -1, an out-of-range period, nonfinite inputs, and nonfinite results return #NUM! in this evaluator profile. Argument calculation errors propagate before numeric-domain validation. Microsoft documents the period and type constraints but does not specify exact errors or precedence for these invalid cases.",
         "component_identity": "For each supported input, PPMT = PMT(rate,nper,pv,fv,type) - IPMT, so IPMT + PPMT equals the periodic PMT up to floating-point rounding.",
@@ -13288,9 +13398,9 @@
         "documented_behavior": "Microsoft documents SEQUENCE(rows,[columns],[start],[step]), says optional arguments default to 1, describes rows and columns, and states that a final array result spills into the worksheet grid.",
         "implementation": "Python and Rust independently construct the same row-major rectangular array. ArrayValue preserves shape and the public evaluate_result API returns it. IF, IFERROR, IFNA, IFS, and SWITCH preserve a selected array result. SUM, AVERAGE, COUNT, COUNTA, MIN, MAX, AND, OR, CONCAT, TEXTJOIN, and COUNTBLANK consume generated arrays through their existing flattening rules. Binary arithmetic (+, -, *, /, ^), comparisons, and concatenation also lift elementwise across equal-shaped ranges/arrays and broadcast scalar operands.",
         "omission_profile": "The engines allow omitted rows when a later argument is present and default the omitted row dimension to 1. Microsoft says an omitted rows argument requires another argument but does not show its resulting shape; this Workbook Forge choice is unverified.",
-        "dimension_profile": "Both engines use the shared scalar numeric coercer, truncate dimensions toward zero, and return #NUM! for zero or negative dimensions. Microsoft’s SEQUENCE page does not specify these coercions or error codes; they are Workbook Forge profiles.",
+        "dimension_profile": "Both engines use the shared scalar numeric coercer, truncate dimensions toward zero, and return #NUM! for zero or negative dimensions. Microsoft\u2019s SEQUENCE page does not specify these coercions or error codes; they are Workbook Forge profiles.",
         "allocation_profile": "Both engines reject arrays larger than 100000 cells before allocation. The cap reuses the existing evaluator range budget and is a Workbook Forge resource policy; Microsoft worksheet and array limits are larger and context-dependent.",
-        "numeric_profile": "Start and step use finite binary64 values. Values follow start + row-major-index × step. Nonfinite inputs or generated outputs return #NUM! under a local Workbook Forge profile.",
+        "numeric_profile": "Start and step use finite binary64 values. Values follow start + row-major-index \u00d7 step. Nonfinite inputs or generated outputs return #NUM! under a local Workbook Forge profile.",
         "worksheet_boundary": "ArrayValue is a computed result, not a spill projection. Workbook Forge does not place spill cells, detect blocked/merged/table destinations, model A1# or @ implicit intersection, or calculate dependency invalidation for spill regions.",
         "compatibility_limit": "Shared fixtures establish Python/Rust parity for this bounded evaluator profile; no direct Excel spot-checks have been performed.",
         "error_precedence_profile": "Arguments are evaluated left to right; the first encountered formula error or evaluation failure stops later arguments. Ordinary scalar coercion follows expression evaluation, so a later formula error can precede coercion of an earlier nonnumeric text value. A non-finite numeric literal fails when encountered. These mixed-error ordering choices are Workbook Forge profiles, not Microsoft claims.",
@@ -14495,7 +14605,7 @@
         "flattening_profile": "The evaluator flattens supplied ranges and arrays in row-major order into one scalar result.",
         "error_profile": "Both evaluators propagate an encountered formula error before converting it to text. This local CONCAT profile is informed by Microsoft guidance for the superseded CONCATENATE function and has not been checked directly in Excel.",
         "numeric_to_text_profile": "Microsoft says combined numbers use the underlying value rather than the cell display format and recommends TEXT when explicit formatting is needed. The cited documentation does not specify exact default rendering. Workbook Forge uses a shared shortest round-tripping decimal representation: integer-valued numbers have no decimal suffix, negative zero is rendered as 0, and scientific notation uses lowercase e with at least two exponent digits. Finite Python integer inputs are rounded to binary64 before rendering to match Rust; an integer that cannot be represented as a finite binary64 value returns #NUM! in both evaluators. This formatting profile has not been checked directly in Excel.",
-        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel’s documented 32,767-character cell limit.",
+        "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel\u2019s documented 32,767-character cell limit.",
         "compatibility_limit": "Returns a scalar string and does not use cell number formats or project dynamic-array results into worksheet cells."
       },
       "source_refs": [
@@ -16732,7 +16842,7 @@
       },
       "semantics": {
         "definition": "Searches lookup_array for lookup_value and returns the corresponding item from return_array.",
-        "documented_behavior": "Microsoft documents XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]) with exact match (match_mode 0) and forward search (search_mode 1) as defaults; an omitted lookup_value searches for blanks; a miss without if_not_found returns #N/A; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and ±2 binary search.",
+        "documented_behavior": "Microsoft documents XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]) with exact match (match_mode 0) and forward search (search_mode 1) as defaults; an omitted lookup_value searches for blanks; a miss without if_not_found returns #N/A; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and \u00b12 binary search.",
         "implemented_subset": "Workbook Forge implements blank/scalar lookup values, equal-length one-dimensional ranges or computed arrays, exact match (match_mode omitted or 0), forward and reverse linear search (search_mode omitted, 1, or -1), optional if_not_found, and one-cell lookup/return ranges. Approximate, wildcard and binary modes, two-dimensional returns, and worksheet spill projection remain unsupported and are refused with unsupported_formula or #VALUE! rather than silently treated as exact search.",
         "array_profile": "A one-cell lookup_array or return_array is accepted as a one-cell range. A typed value as return_array stays typed. A one-dimensional computed array is accepted: XLOOKUP(2,{1,2,3},{10,20,30})=20. Two-dimensional computed arrays and unequal lengths return #VALUE!.",
         "reference_result_profile": "A cell found in a return range stays a reference for SUM and AVERAGE. An array-constant or typed return item is a value. These reference rules are Workbook Forge profiles where Excel has not been observed.",
@@ -16774,7 +16884,7 @@
       },
       "semantics": {
         "definition": "Returns the relative position of an item in lookup_array.",
-        "documented_behavior": "Microsoft documents XMATCH(lookup_value, lookup_array, [match_mode], [search_mode]) with exact match (0) and forward search (1) as defaults; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and ±2 binary search. Examples include XMATCH(4,{5,4,3,2,1})=2.",
+        "documented_behavior": "Microsoft documents XMATCH(lookup_value, lookup_array, [match_mode], [search_mode]) with exact match (0) and forward search (1) as defaults; match_mode also documents -1/1 approximate and 2 wildcard; search_mode also documents -1 reverse and \u00b12 binary search. Examples include XMATCH(4,{5,4,3,2,1})=2.",
         "implemented_subset": "Workbook Forge implements exact match with forward/reverse linear search over equal one-dimensional ranges or computed arrays, matching the XLOOKUP lookup-array subset. Approximate, wildcard and binary modes remain unsupported.",
         "array_profile": "A one-dimensional computed array is accepted: XMATCH(2,{1,2,3})=2. A two-dimensional array returns #VALUE!.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
@@ -16902,7 +17012,7 @@
         "documented_behavior": "Microsoft documents DATEDIF(start_date, end_date, unit) with units Y, M, D, MD, YM, and YD; #NUM! when the start date is after the end date; and that MD can give a negative, zero, or inaccurate result.",
         "date_profile": "Dates may be serials (the time fraction is dropped) or the unambiguous date text forms accepted by DATEVALUE. The 1900 date system is assumed, including serial 60 as the fictitious 1900-02-29. Serials outside 0 through 2958465 return #NUM!. See docs/date-text-functions.md.",
         "unit_profile": "Units are Y, M, D, MD, YM, YD in any case; anything else is #NUM!. Y and M count complete years and months; D is the day difference of whole-day serials; YM is months left after whole years; YD is days from the most recent anniversary of the start date (built with DATE, so a 29 February start rolls to 1 March in a common year).",
-        "md_profile": "When the end's day is before the start's day, Workbook Forge counts from DATE(end year, end month − 1, start day) and lets DATE roll an impossible day forward. That roll can make the count negative: DATEDIF(DATE(2015,1,31),DATE(2015,3,1),\"MD\") is -2. This MD/YD anchoring is a Workbook Forge profile, not an Excel observation.",
+        "md_profile": "When the end's day is before the start's day, Workbook Forge counts from DATE(end year, end month \u2212 1, start day) and lets DATE roll an impossible day forward. That roll can make the count negative: DATEDIF(DATE(2015,1,31),DATE(2015,3,1),\"MD\") is -2. This MD/YD anchoring is a Workbook Forge profile, not an Excel observation.",
         "argument_profile": "Errors and ranges are checked in argument order first; a range or array argument returns #VALUE! as a local scalar boundary.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -16928,7 +17038,7 @@
       "semantics": {
         "definition": "Converts unambiguous date text to a 1900-system whole-day serial.",
         "documented_behavior": "Microsoft documents DATEVALUE(date_text) as returning the serial number of a date represented as text. Locale-dependent forms are outside Workbook Forge's accepted set.",
-        "accepted_forms": "Only unambiguous forms: ISO year-month-day; month/day/year when the day is above 12 or equals the month; day month-name year; month-name day year. English month names (full, three-letter, or Sept), years 1900–9999, optional trailing time. Leading/trailing spaces and tabs are trimmed. See docs/date-text-functions.md.",
+        "accepted_forms": "Only unambiguous forms: ISO year-month-day; month/day/year when the day is above 12 or equals the month; day month-name year; month-name day year. English month names (full, three-letter, or Sept), years 1900\u20139999, optional trailing time. Leading/trailing spaces and tabs are trimmed. See docs/date-text-functions.md.",
         "refusal_profile": "Two-digit years, missing years, day/month dates with two readings, impossible dates, years before 1900, unknown month names, non-text arguments, empty text, and text over 255 characters return #VALUE! rather than being guessed. These refusals are Workbook Forge profiles.",
         "result_profile": "Returns the whole-day serial and ignores a time part; time-only text is #VALUE!. Serial 60 remains the fictitious 1900-02-29.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
@@ -17131,7 +17241,7 @@
       "semantics": {
         "definition": "Returns the current date and time as a 1900-system serial with a time fraction.",
         "documented_behavior": "Microsoft documents NOW() with no arguments as returning the current date and time; the value changes when the workbook recalculates.",
-        "pass_context_profile": "NOW() = 25569 + (now_ms + utc_offset_minutes·60000) / 86400000. A result outside serial 0 through 9999-12-31 is #NUM!. The 1904 date system remains refused at intake. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "pass_context_profile": "NOW() = 25569 + (now_ms + utc_offset_minutes\u00b760000) / 86400000. A result outside serial 0 through 9999-12-31 is #NUM!. The 1904 date system remains refused at intake. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
         "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
       },
@@ -17226,9 +17336,9 @@
       },
       "semantics": {
         "definition": "Returns an array of random numbers with optional dimensions and bounds.",
-        "documented_behavior": "Microsoft documents RANDARRAY([rows],[columns],[min],[max],[whole_number]) with defaults that produce a 1×1 random real in [0,1); the final dynamic-array result spills into the worksheet grid.",
+        "documented_behavior": "Microsoft documents RANDARRAY([rows],[columns],[min],[max],[whole_number]) with defaults that produce a 1\u00d71 random real in [0,1); the final dynamic-array result spills into the worksheet grid.",
         "dimension_profile": "Defaults are rows=1, columns=1, min=0, max=1, whole_number=FALSE. Dimensions truncate toward zero and must be positive (#NUM! otherwise, the SEQUENCE profile), within the 100,000-cell array cap. Microsoft does not specify all of these coercions and error codes; they are Workbook Forge profiles.",
-        "bound_profile": "min > max is #VALUE!, and so is a fractional bound with whole_number TRUE. Whole numbers are min + floor(u·(max − min + 1)); others are min + u·(max − min). These error codes and formulas are Workbook Forge profiles and have not been spot-checked in Excel.",
+        "bound_profile": "min > max is #VALUE!, and so is a fractional bound with whole_number TRUE. Whole numbers are min + floor(u\u00b7(max \u2212 min + 1)); others are min + u\u00b7(max \u2212 min). These error codes and formulas are Workbook Forge profiles and have not been spot-checked in Excel.",
         "spill_profile": "Returns a bounded ArrayValue; worksheet spill projection is unsupported, as for SEQUENCE/FILTER.",
         "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG. Draws fill the array in row-major order using successive draw indices.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. Spill placement is explicitly out of the implemented subset."
@@ -17259,7 +17369,7 @@
       "semantics": {
         "definition": "Returns a random integer between bottom and top, inclusive.",
         "documented_behavior": "Microsoft documents RANDBETWEEN(bottom, top) as returning an integer between the bounds; if bottom is greater than top, RANDBETWEEN returns #NUM!.",
-        "bound_profile": "Workbook Forge rounds bottom up and top down to integers, then returns bottom + floor(u·(top − bottom + 1)). No integer between the rounded bounds is #NUM!; non-numeric text is #VALUE!; errors propagate. The rounding of the bounds and the exact error codes are Workbook Forge profiles from Microsoft's documentation and have not been spot-checked in Excel.",
+        "bound_profile": "Workbook Forge rounds bottom up and top down to integers, then returns bottom + floor(u\u00b7(top \u2212 bottom + 1)). No integer between the rounded bounds is #NUM!; non-numeric text is #VALUE!; errors propagate. The rounding of the bounds and the exact error codes are Workbook Forge profiles from Microsoft's documentation and have not been spot-checked in Excel.",
         "pass_context_profile": "Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -17282,7 +17392,7 @@
       "semantics": {
         "definition": "Converts unambiguous time text to a fraction of a day.",
         "documented_behavior": "Microsoft documents TIMEVALUE(time_text) as returning the decimal number of the time represented by a text string. Locale-dependent forms are outside Workbook Forge's accepted set.",
-        "accepted_forms": "H:MM, H:MM:SS, H:MM:SS.fff, or an hour with AM/PM; an optional preceding unambiguous date is ignored. Hours are 0–23 (1–12 with AM/PM); minutes and seconds are two digits, 0–59. See docs/date-text-functions.md.",
+        "accepted_forms": "H:MM, H:MM:SS, H:MM:SS.fff, or an hour with AM/PM; an optional preceding unambiguous date is ignored. Hours are 0\u201323 (1\u201312 with AM/PM); minutes and seconds are two digits, 0\u201359. See docs/date-text-functions.md.",
         "refusal_profile": "Forms that depend on regional settings, empty text, non-text arguments, and text over 255 characters return #VALUE! rather than being guessed. Date-only text returns 0. These rules are Workbook Forge profiles.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -17299,7 +17409,7 @@
       "semantics": {
         "definition": "Returns the current date as a 1900-system whole-day serial.",
         "documented_behavior": "Microsoft documents TODAY() with no arguments as returning the current date; the value changes when the workbook recalculates.",
-        "pass_context_profile": "TODAY() = 25569 + floor((now_ms + utc_offset_minutes·60000) / 86400000), computed on integers so the last millisecond before local midnight stays on its own day. A result outside serial 0 through 9999-12-31 is #NUM!. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
+        "pass_context_profile": "TODAY() = 25569 + floor((now_ms + utc_offset_minutes\u00b760000) / 86400000), computed on integers so the last millisecond before local midnight stays on its own day. A result outside serial 0 through 9999-12-31 is #NUM!. Workbook Forge evaluates volatile functions from one calculation context per pass (now_ms, utc_offset_minutes, seed), documented in docs/volatile-functions.md. Every NOW/TODAY in one recalculation agrees; random draws are a pure function of the context, cell key, call site, and draw index. This is deterministic replay machinery, not Excel's wall clock or PRNG.",
         "syntax_profile": "Any argument returns #VALUE! as a Workbook Forge profile; Microsoft documents no arguments.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel. The pass-context clock is not an Excel Desktop observation."
       },
@@ -18380,7 +18490,7 @@
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
         "truncation_profile": "fraction is truncated toward zero before the domain check, as Microsoft documents.",
         "domain_profile": "After truncation, fraction < 0 returns #NUM! and fraction < 1 returns #DIV/0!, as Microsoft documents.",
-        "digit_profile": "The fractional-digit count follows the denominator's decimal length (16 and 32 use two digits), matching Microsoft's 1.02→2/16 and 1.1→10/32 readings. The scaled numerator is rounded to the nearest whole number with half-away-from-zero (matching Excel ROUND and Rust f64::round, not Python's banker's round) before division so binary64 noise such as 0.1*100 does not change the documented result and exact halves such as DOLLARDE(0.125,16)=0.8125 stay engine-identical; that rounding step is an unverified Workbook Forge profile.",
+        "digit_profile": "The fractional-digit count follows the denominator's decimal length (16 and 32 use two digits), matching Microsoft's 1.02\u21922/16 and 1.1\u219210/32 readings. The scaled numerator is rounded to the nearest whole number with half-away-from-zero (matching Excel ROUND and Rust f64::round, not Python's banker's round) before division so binary64 noise such as 0.1*100 does not change the documented result and exact halves such as DOLLARDE(0.125,16)=0.8125 stay engine-identical; that rounding step is an unverified Workbook Forge profile.",
         "sign_profile": "A negative fractional_dollar keeps its sign after converting the absolute value, an unverified Workbook Forge profile; Microsoft's page examples are positive.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -18416,7 +18526,7 @@
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
         "truncation_profile": "fraction is truncated toward zero before the domain check, as Microsoft documents.",
         "domain_profile": "After truncation, fraction < 0 returns #NUM!. Microsoft names #DIV/0! when fraction is 0; this evaluator also returns #DIV/0! for any truncated fraction in [0, 1), matching DOLLARDE's documented bound for the same denominator and covering truncated values such as 0.5. That extension of the zero-only sentence is an unverified Workbook Forge profile.",
-        "digit_profile": "The fractional-digit count follows the denominator's decimal length, matching Microsoft's 1.125→1.02 (sixteenths) and 1.125→1.04 (thirty-seconds) examples.",
+        "digit_profile": "The fractional-digit count follows the denominator's decimal length, matching Microsoft's 1.125\u21921.02 (sixteenths) and 1.125\u21921.04 (thirty-seconds) examples.",
         "sign_profile": "A negative decimal_dollar keeps its sign after converting the absolute value, an unverified Workbook Forge profile; Microsoft's page examples are positive.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -19097,7 +19207,7 @@
         "definition": "Excludes contiguous rows or columns from the start or end of an array.",
         "documented_behavior": "Microsoft documents DROP(array,rows,[columns]). Negative counts drop from the end.",
         "implementation": "Python and Rust independently reshape the same rectangular arrays. Neither engine calls the other.",
-        "zero_count_profile": "DROP(array,0) keeps the array. Microsoft's DROP page copies TAKE's '0 → #CALC!' wording; keep-all matches the verb and is a Workbook Forge profile.",
+        "zero_count_profile": "DROP(array,0) keeps the array. Microsoft's DROP page copies TAKE's '0 \u2192 #CALC!' wording; keep-all matches the verb and is a Workbook Forge profile.",
         "empty_result_profile": "Dropping every row or column returns #CALC!.",
         "microsoft_examples": [
           {
@@ -20145,7 +20255,7 @@
       },
       "semantics": {
         "definition": "Converts a Roman numeral to an Arabic numeral.",
-        "documented_behavior": "Microsoft documents ARABIC(text), empty text → 0, case ignored, leading/trailing spaces ignored, optional leading minus, #VALUE! for numbers/dates/invalid Roman text, and examples ARABIC(\"LVII\")=57 and ARABIC(\"mcmxii\")=1912.",
+        "documented_behavior": "Microsoft documents ARABIC(text), empty text \u2192 0, case ignored, leading/trailing spaces ignored, optional leading minus, #VALUE! for numbers/dates/invalid Roman text, and examples ARABIC(\"LVII\")=57 and ARABIC(\"mcmxii\")=1912.",
         "implementation": "Trim, optional leading minus, case-fold, then left-to-right Roman decode with subtractive pairs.",
         "length_profile": "Arguments longer than 255 characters return #VALUE! as Microsoft documents.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary where the function is scalar; that output is not asserted as an Excel result."
@@ -20174,7 +20284,7 @@
       },
       "semantics": {
         "definition": "Converts an Arabic numeral to Roman text.",
-        "documented_behavior": "Microsoft documents ROMAN(number,[form]), #VALUE! when number is negative or greater than 3999, TRUE→classic, FALSE→simplified, and ROMAN(499,0..4)=CDXCIX/LDVLIV/XDIX/VDIV/ID.",
+        "documented_behavior": "Microsoft documents ROMAN(number,[form]), #VALUE! when number is negative or greater than 3999, TRUE\u2192classic, FALSE\u2192simplified, and ROMAN(499,0..4)=CDXCIX/LDVLIV/XDIX/VDIV/ID.",
         "implementation": "Classic conversion followed by concise-form string replacements that reproduce Microsoft's printed form examples. Architecture informed by the Apache-2.0 POI Roman replacement approach; no source copied.",
         "truncation_profile": "Number and form are truncated toward zero before validation, matching Excel's documented truncation for related integer arguments.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
@@ -21556,7 +21666,7 @@
         "documented_behavior": "Microsoft documents BETA.DIST and the example BETA.DIST returns the beta density or CDF.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-beta-dist"
@@ -21599,7 +21709,7 @@
         "documented_behavior": "Microsoft documents BETADIST and the example BETADIST mirrors the cumulative BETA.DIST form.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-betadist"
@@ -21642,7 +21752,7 @@
         "documented_behavior": "Microsoft documents BETAINV and the example BETAINV returns the inverse of the beta CDF.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-betainv"
@@ -21680,7 +21790,7 @@
         "documented_behavior": "Microsoft documents BINOM.DIST and the example BINOM.DIST(6,10,0.5,FALSE)=0.2050781.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-binom-dist"
@@ -21713,7 +21823,7 @@
         "documented_behavior": "Microsoft documents BINOM.INV and the example BINOM.INV returns the smallest value whose binomial CDF meets a criterion.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-binom-inv"
@@ -21751,7 +21861,7 @@
         "documented_behavior": "Microsoft documents BINOMDIST and the example BINOMDIST mirrors BINOM.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-binomdist"
@@ -21779,7 +21889,7 @@
         "documented_behavior": "Microsoft documents CHIDIST and the example CHIDIST mirrors CHISQ.DIST.RT.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chidist"
@@ -21807,7 +21917,7 @@
         "documented_behavior": "Microsoft documents CHIINV and the example CHIINV mirrors CHISQ.INV.RT.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chiinv"
@@ -21840,7 +21950,7 @@
         "documented_behavior": "Microsoft documents CHISQ.DIST and the example CHISQ.DIST(0.5,1,TRUE)=0.52049988.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chisq-dist"
@@ -21868,7 +21978,7 @@
         "documented_behavior": "Microsoft documents CHISQ.DIST.RT and the example CHISQ.DIST.RT(18.307,10)=0.0500006.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chisq-dist-rt"
@@ -21896,7 +22006,7 @@
         "documented_behavior": "Microsoft documents CHISQ.INV and the example CHISQ.INV(0.93,1)=3.283020286.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chisq-inv"
@@ -21924,7 +22034,7 @@
         "documented_behavior": "Microsoft documents CHISQ.INV.RT and the example CHISQ.INV.RT inverts the right-tailed chi-squared probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-chisq-inv-rt"
@@ -21957,7 +22067,7 @@
         "documented_behavior": "Microsoft documents CONFIDENCE and the example CONFIDENCE mirrors CONFIDENCE.NORM.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-confidence"
@@ -21990,7 +22100,7 @@
         "documented_behavior": "Microsoft documents CONFIDENCE.NORM and the example CONFIDENCE.NORM(0.05,2.5,50)=0.692951912.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-confidence-norm"
@@ -22023,7 +22133,7 @@
         "documented_behavior": "Microsoft documents CONFIDENCE.T and the example CONFIDENCE.T(0.05,1,50)=0.284196855.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-confidence-t"
@@ -22056,7 +22166,7 @@
         "documented_behavior": "Microsoft documents CRITBINOM and the example CRITBINOM mirrors BINOM.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-critbinom"
@@ -22084,7 +22194,7 @@
         "documented_behavior": "Microsoft documents ERF and the example ERF(0.745)=0.70792892.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-erf"
@@ -22107,7 +22217,7 @@
         "documented_behavior": "Microsoft documents ERF.PRECISE and the example ERF.PRECISE(0.745)=0.70792892.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-erf-precise"
@@ -22130,7 +22240,7 @@
         "documented_behavior": "Microsoft documents ERFC and the example ERFC(1)=0.15729921.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-erfc"
@@ -22153,7 +22263,7 @@
         "documented_behavior": "Microsoft documents ERFC.PRECISE and the example ERFC.PRECISE(1)=0.15729921.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-erfc-precise"
@@ -22186,7 +22296,7 @@
         "documented_behavior": "Microsoft documents EXPON.DIST and the example EXPON.DIST(0.2,10,TRUE)=0.86466472.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-expon-dist"
@@ -22219,7 +22329,7 @@
         "documented_behavior": "Microsoft documents EXPONDIST and the example EXPONDIST mirrors EXPON.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-expondist"
@@ -22257,7 +22367,7 @@
         "documented_behavior": "Microsoft documents F.DIST and the example F.DIST returns the F density or CDF.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-f-dist"
@@ -22290,7 +22400,7 @@
         "documented_behavior": "Microsoft documents F.DIST.RT and the example F.DIST.RT returns the right-tailed F probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-f-dist-rt"
@@ -22323,7 +22433,7 @@
         "documented_behavior": "Microsoft documents F.INV and the example F.INV returns the inverse of the F CDF.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-f-inv"
@@ -22356,7 +22466,7 @@
         "documented_behavior": "Microsoft documents F.INV.RT and the example F.INV.RT returns the inverse of the right-tailed F probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-f-inv-rt"
@@ -22389,7 +22499,7 @@
         "documented_behavior": "Microsoft documents FDIST and the example FDIST mirrors F.DIST.RT.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-fdist"
@@ -22422,7 +22532,7 @@
         "documented_behavior": "Microsoft documents FINV and the example FINV mirrors F.INV.RT.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-finv"
@@ -22445,7 +22555,7 @@
         "documented_behavior": "Microsoft documents GAMMA and the example GAMMA(2.5)=1.329.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gamma"
@@ -22483,7 +22593,7 @@
         "documented_behavior": "Microsoft documents GAMMA.DIST and the example GAMMA.DIST(10.00001131,9,2,FALSE)=0.032639.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gamma-dist"
@@ -22516,7 +22626,7 @@
         "documented_behavior": "Microsoft documents GAMMA.INV and the example GAMMA.INV(0.068094,9,2)=10.0000112.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gamma-inv"
@@ -22554,7 +22664,7 @@
         "documented_behavior": "Microsoft documents GAMMADIST and the example GAMMADIST mirrors GAMMA.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gammadist"
@@ -22587,7 +22697,7 @@
         "documented_behavior": "Microsoft documents GAMMAINV and the example GAMMAINV mirrors GAMMA.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gammainv"
@@ -22610,7 +22720,7 @@
         "documented_behavior": "Microsoft documents GAMMALN and the example GAMMALN(4)=1.7917595.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gammaln"
@@ -22633,7 +22743,7 @@
         "documented_behavior": "Microsoft documents GAMMALN.PRECISE and the example GAMMALN.PRECISE(4)=1.7917595.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gammaln-precise"
@@ -22656,7 +22766,7 @@
         "documented_behavior": "Microsoft documents GAUSS and the example GAUSS(z)=NORM.S.DIST(z,TRUE)-0.5.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-gauss"
@@ -22694,7 +22804,7 @@
         "documented_behavior": "Microsoft documents LOGNORM.DIST and the example LOGNORM.DIST(4,3.5,1.2,TRUE)=0.0390836.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-lognorm-dist"
@@ -22727,7 +22837,7 @@
         "documented_behavior": "Microsoft documents LOGNORM.INV and the example LOGNORM.INV recovers x from a lognormal CDF probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-lognorm-inv"
@@ -22760,7 +22870,7 @@
         "documented_behavior": "Microsoft documents LOGNORMDIST and the example LOGNORMDIST mirrors the cumulative LOGNORM.DIST form.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-lognormdist"
@@ -22798,7 +22908,7 @@
         "documented_behavior": "Microsoft documents NORM.DIST and the example NORM.DIST(42,40,1.5,TRUE)=0.9087888.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-norm-dist"
@@ -22831,7 +22941,7 @@
         "documented_behavior": "Microsoft documents NORM.INV and the example NORM.INV(0.908789,40,1.5)=42.000002.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-norm-inv"
@@ -22859,7 +22969,7 @@
         "documented_behavior": "Microsoft documents NORM.S.DIST and the example NORM.S.DIST(1.333333,TRUE)=0.908788726.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-norm-s-dist"
@@ -22882,7 +22992,7 @@
         "documented_behavior": "Microsoft documents NORM.S.INV and the example NORM.S.INV(0.908789)=1.3333347.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-norm-s-inv"
@@ -22920,7 +23030,7 @@
         "documented_behavior": "Microsoft documents NORMDIST and the example NORMDIST mirrors NORM.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-normdist"
@@ -22953,7 +23063,7 @@
         "documented_behavior": "Microsoft documents NORMINV and the example NORMINV mirrors NORM.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-norminv"
@@ -22976,7 +23086,7 @@
         "documented_behavior": "Microsoft documents NORMSDIST and the example NORMSDIST is the CDF form of NORM.S.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-normsdist"
@@ -22999,7 +23109,7 @@
         "documented_behavior": "Microsoft documents NORMSINV and the example NORMSINV mirrors NORM.S.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-normsinv"
@@ -23022,7 +23132,7 @@
         "documented_behavior": "Microsoft documents PHI and the example PHI(z) is the standard normal density.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-phi"
@@ -23055,7 +23165,7 @@
         "documented_behavior": "Microsoft documents POISSON and the example POISSON mirrors POISSON.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-poisson"
@@ -23088,7 +23198,7 @@
         "documented_behavior": "Microsoft documents POISSON.DIST and the example POISSON.DIST(2,5,FALSE)=0.084224.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-poisson-dist"
@@ -23121,7 +23231,7 @@
         "documented_behavior": "Microsoft documents STANDARDIZE and the example STANDARDIZE(42,40,1.5)=1.33333333.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-standardize"
@@ -23154,7 +23264,7 @@
         "documented_behavior": "Microsoft documents T.DIST and the example T.DIST(60,1,TRUE)=0.99469533.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-t-dist"
@@ -23182,7 +23292,7 @@
         "documented_behavior": "Microsoft documents T.DIST.2T and the example T.DIST.2T returns the two-tailed Student-t probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-t-dist-2t"
@@ -23210,7 +23320,7 @@
         "documented_behavior": "Microsoft documents T.DIST.RT and the example T.DIST.RT returns the right-tailed Student-t probability.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-t-dist-rt"
@@ -23238,7 +23348,7 @@
         "documented_behavior": "Microsoft documents T.INV and the example T.INV(0.75,2)=0.8164966.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-t-inv"
@@ -23266,7 +23376,7 @@
         "documented_behavior": "Microsoft documents T.INV.2T and the example T.INV.2T returns the two-tailed inverse of the Student-t distribution.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-t-inv-2t"
@@ -23299,7 +23409,7 @@
         "documented_behavior": "Microsoft documents TDIST and the example TDIST is the compatibility Student-t probability with a tails argument.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-tdist"
@@ -23327,7 +23437,7 @@
         "documented_behavior": "Microsoft documents TINV and the example TINV mirrors T.INV.2T.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-tinv"
@@ -23365,7 +23475,7 @@
         "documented_behavior": "Microsoft documents WEIBULL and the example WEIBULL mirrors WEIBULL.DIST.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-weibull"
@@ -23403,7 +23513,7 @@
         "documented_behavior": "Microsoft documents WEIBULL.DIST and the example WEIBULL.DIST(105,20,100,TRUE)=0.92958139.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|Γ|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
       },
       "source_refs": [
         "ms-weibull-dist"
@@ -26146,6 +26256,146 @@
       "source_refs": [
         "ms-percentof",
         "ms-ooxml-formula-evaluation"
+      ]
+    },
+    "LET": {
+      "arguments": [
+        {
+          "name": "name1",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "name_value1",
+          "kind": "any",
+          "required": true
+        },
+        {
+          "name": "calculation_or_name2",
+          "kind": "any",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "any",
+        "shape": "scalar-or-array"
+      },
+      "semantics": {
+        "definition": "Assigns names to calculation results inside a formula.",
+        "documented_behavior": "Microsoft documents LET(name1, name_value1, calculation_or_name2, ...) with up to 126 name/value pairs and LET(x, 5, SUM(x, 1))=6. Names are case-insensitive; inner LET shadows outer. LAMBDA/MAP/REDUCE remain unsupported.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-let"
+      ]
+    },
+    "VALUETOTEXT": {
+      "arguments": [
+        {
+          "name": "value",
+          "kind": "scalar",
+          "required": true
+        },
+        {
+          "name": "format",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "text",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Returns text from any specified value (concise or strict format).",
+        "documented_behavior": "Microsoft documents format 0 (concise/General) and 1 (strict with quoted text). Examples: VALUETOTEXT(TRUE,0)=TRUE; VALUETOTEXT(\"Hello\",1)=\"Hello\"; format outside {0,1} is #VALUE!. Locale-dependent General grouping for large currency-formatted cells is out of scope; numbers use the shared Excel General digit profile.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-valuetotext"
+      ]
+    },
+    "BESSELI": {
+      "arguments": [
+        {
+          "name": "x",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Modified Bessel function In(x).",
+        "documented_behavior": "Microsoft example BESSELI(1.5,1)=0.981666428. Independent power series for integer n>=0; n<0 is #NUM!.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-besseli"
+      ]
+    },
+    "BESSELY": {
+      "arguments": [
+        {
+          "name": "x",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Bessel function Yn(x).",
+        "documented_behavior": "Microsoft example BESSELY(2.5,1)=0.145918138. Independent A&S series/recurrence for integer n>=0; x<=0 is #NUM!.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-bessely"
+      ]
+    },
+    "BESSELK": {
+      "arguments": [
+        {
+          "name": "x",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Modified Bessel function Kn(x).",
+        "documented_behavior": "Microsoft example BESSELK(1.5,1)=0.277387804. Independent A&S series/recurrence for integer n>=0; x<=0 or n<0 is #NUM!.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+      },
+      "source_refs": [
+        "ms-besselk"
       ]
     }
   }

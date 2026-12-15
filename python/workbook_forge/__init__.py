@@ -159,6 +159,9 @@ class _WildcardBudget:
     # Shared across formulas in one workbook calculate pass when the engine
     # supplies one; otherwise each evaluate() call keeps a private cache.
     lookup_caches: LookupCaches = field(default_factory=LookupCaches)
+    # Runtime bindings for LET name/value pairs (uppercase keys); nested LET
+    # pushes/pops by replacing the dict around the inner evaluation.
+    let_bindings: dict[str, object] = field(default_factory=dict)
 
     def calc_context(self) -> CalcContext:
         if self.context is None:
@@ -651,6 +654,9 @@ def _stray_hash_message(source: str, position: int) -> str:
 class _Parser:
     def __init__(self, source: str, names: _NameScope | None = None) -> None:
         self.names = names
+        # Uppercase names bound by an enclosing LET while this parse is inside
+        # that LET's value/calculation arguments (see ``_parse_let_call``).
+        self.let_names: set[str] = set()
         units = 0
         for character in source:
             units += 2 if ord(character) > 0xFFFF else 1
@@ -704,6 +710,69 @@ class _Parser:
                 f"unexpected {self.current.value!r} at offset {self.current.position}"
             )
         return node
+
+    def _parse_let_call(self) -> _Node:
+        """Parse ``LET(name, value, …, calculation)`` with local name bindings.
+
+        Name slots are bare identifiers (not cell tokens, not TRUE/FALSE). Each
+        name is visible to later value expressions and the final calculation.
+        Nested LET restores the outer name set after the inner call finishes.
+        """
+        self.consume("(")
+        saved_names = set(self.let_names)
+        arguments: list[_Node] = []
+        try:
+            while True:
+                token = self.current
+                is_bare_ident = (
+                    token.kind == "IDENT"
+                    and self.tokens[self.index + 1].value not in ("(", "!")
+                )
+                if is_bare_ident:
+                    name_upper = token.value.upper()
+                    next_value = self.tokens[self.index + 1].value
+                    if next_value == ")":
+                        # Final calculation is a bare name or logical constant.
+                        self.consume()
+                        if name_upper in ("TRUE", "FALSE"):
+                            arguments.append(_Node("literal", name_upper == "TRUE"))
+                        elif name_upper in self.let_names:
+                            arguments.append(_Node("ident", name_upper))
+                        elif self.names is not None:
+                            arguments.append(self.names.resolve(token.value, type(self)))
+                        else:
+                            raise _FormulaSyntaxError(f"unsupported name {token.value!r}")
+                        self.consume(")")
+                        break
+                    if next_value == ",":
+                        if name_upper in ("TRUE", "FALSE"):
+                            raise _FormulaSyntaxError("LET name cannot be TRUE or FALSE")
+                        self.consume()
+                        self.consume(",")
+                        value = self.parse_comparison()
+                        arguments.append(_Node("ident", name_upper))
+                        arguments.append(value)
+                        self.let_names.add(name_upper)
+                        if self.current.value == ")":
+                            raise _FormulaSyntaxError(
+                                "LET requires a calculation as the final argument"
+                            )
+                        if self.current.value != ",":
+                            raise _FormulaSyntaxError(
+                                f"expected ',' at offset {self.current.position}"
+                            )
+                        self.consume(",")
+                        continue
+                arguments.append(self.parse_comparison())
+                self.consume(")")
+                break
+        finally:
+            self.let_names = saved_names
+        if len(arguments) < 3 or len(arguments) % 2 == 0:
+            raise _FormulaSyntaxError(
+                "LET requires one or more name/value pairs and a final calculation"
+            )
+        return _Node("call", "LET", tuple(arguments))
 
     def parse_comparison(self) -> _Node:
         node = self.parse_concat()
@@ -863,6 +932,8 @@ class _Parser:
             if upper in ("TRUE", "FALSE") and self.current.value != "(":
                 return _Node("literal", upper == "TRUE")
             if self.current.value == "(":
+                if upper == "LET":
+                    return self._parse_let_call()
                 self.consume("(")
                 arguments: list[_Node] = []
                 if self.current.value != ")":
@@ -879,6 +950,8 @@ class _Parser:
                             break
                 self.consume(")")
                 return _Node("call", upper, tuple(arguments))
+            if upper in self.let_names:
+                return _Node("ident", upper)
             if self.names is not None:
                 return self.names.resolve(name, type(self))
             raise _FormulaSyntaxError(f"unsupported name {name!r}")
@@ -2953,6 +3026,11 @@ def _eval(
 ) -> object:
     if node.kind == "missing":
         return ErrorValue("#VALUE!", "required argument was omitted")
+    if node.kind == "ident":
+        key = str(node.value).upper()
+        if key in budget.let_bindings:
+            return budget.let_bindings[key]
+        return ErrorValue("#NAME?", f"LET name {key} is not bound")
     if node.kind == "literal" and type(node.value) is int and abs(node.value) > _MAX_EXACT_INTEGER:
         try:
             return float(node.value)
@@ -3136,6 +3214,28 @@ def _eval(
             return _subtotal_call(node.children, cells, sheet_name, budget)
         if name == "AGGREGATE":
             return _aggregate_excel_call(node.children, cells, sheet_name, budget)
+        if name == "LET":
+            children = node.children
+            if len(children) < 3 or len(children) % 2 == 0:
+                return _arity(
+                    name,
+                    "one or more name/value pairs and a final calculation",
+                    len(children),
+                )
+            saved_bindings = dict(budget.let_bindings)
+            try:
+                for index in range(0, len(children) - 1, 2):
+                    name_node = children[index]
+                    if name_node.kind != "ident":
+                        return ErrorValue("#VALUE!", "LET name must be an identifier")
+                    binding = str(name_node.value).upper()
+                    value = _eval(children[index + 1], cells, sheet_name, budget)
+                    if isinstance(value, ErrorValue):
+                        return value
+                    budget.let_bindings[binding] = value
+                return _eval(children[-1], cells, sheet_name, budget)
+            finally:
+                budget.let_bindings = saved_bindings
         if name == "IF":
             if len(node.children) not in (2, 3):
                 return _arity(name, "2 or 3", len(node.children))

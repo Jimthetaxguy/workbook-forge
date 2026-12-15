@@ -472,9 +472,12 @@ other whole numbers are `#VALUE!`; a non-numeric scalar is the next `by_array`.
 TRIMRANGE trims only true blank outer edges (empty text is kept); an all-blank
 result is `#CALC!` (Workbook Forge profile). Trim-ref syntax (`.:.`) is not
 parsed.
-`ARRAYTOTEXT` remains catalog-only: concise-format General rendering is
-locale/display dependent and is not claimed here. Expected values come from
-Microsoft examples or independent SEQUENCE/array-constant arithmetic.
+`VALUETOTEXT` is dual-engine (concise format 0 / strict format 1 from
+Microsoft examples; numbers use the shared General digit profile).
+`ARRAYTOTEXT` remains catalog-only: concise format needs locale General
+rendering including thousands separators (Microsoft maps a currency-formatted
+1123 to `1,123`). Expected array-shaping values come from Microsoft examples
+or independent SEQUENCE/array-constant arithmetic.
 
 ### Engineering base conversion (BIN2*, DEC2*, HEX2*, OCT2*)
 
@@ -539,6 +542,11 @@ reference rule (direct logicals and plain numeric text coerce; referenced
 non-numbers are ignored). Approximate `LOOKUP` picks the largest same-type
 key ≤ the lookup (unsorted inputs are a Workbook Forge profile; Microsoft
 warns they may be wrong) and skips error cells in the lookup vector.
-`BESSEL*`, `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime
-remain catalog-only. None of this has been spot-checked in Excel.
+`BESSELI`/`BESSELK`/`BESSELY` are dual-engine via independent series (Microsoft
+examples compared after `ROUND`). `BESSELJ` stays catalog-only: Microsoft's
+printed `BESSELJ(1.9,2)=0.329925829` disagrees with independent
+`J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it. `LET`
+binds names at runtime (not LAMBDA closures). `ARRAYTOTEXT`, `FORECAST.ETS*`,
+cube, web, and LAMBDA runtime remain catalog-only. None of this has been
+spot-checked in Excel.
 

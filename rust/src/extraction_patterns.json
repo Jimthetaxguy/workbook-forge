@@ -345,8 +345,8 @@
       "name": "BESSELI",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BESSELJ": {
       "name": "BESSELJ",
@@ -359,15 +359,15 @@
       "name": "BESSELK",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BESSELY": {
       "name": "BESSELY",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BETA.DIST": {
       "name": "BETA.DIST",
@@ -2109,8 +2109,8 @@
       "name": "LET",
       "known": true,
       "category": "Logical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LINEST": {
       "name": "LINEST",
@@ -3579,8 +3579,8 @@
       "name": "VALUETOTEXT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VAR": {
       "name": "VAR",
