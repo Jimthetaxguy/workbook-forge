@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **455**
 - Catalog-only: **66**
 - Semantic specs: **455**
-- Shared fixture cases: **3846**
+- Shared fixture cases: **3876**
 - Evidence grades: `{'dual_engine': 455}`
 - Profile classes: `{'unclassified': 455}`
 
@@ -43,7 +43,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 7248 | `rust/src/lib.rs` | 10071 | 0.72 |
-| `python/workbook_forge/worksheet_functions.py` | 7813 | `rust/src/worksheet_functions.rs` | 9878 | 0.791 |
+| `python/workbook_forge/worksheet_functions.py` | 7805 | `rust/src/worksheet_functions.rs` | 9880 | 0.79 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -60,7 +60,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7813 | `python/workbook_forge/worksheet_functions.py` |
+| 7805 | `python/workbook_forge/worksheet_functions.py` |
 | 7248 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
@@ -81,7 +81,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 10071 | `rust/src/lib.rs` |
-| 9878 | `rust/src/worksheet_functions.rs` |
+| 9880 | `rust/src/worksheet_functions.rs` |
 | 5071 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (231)
+## Implemented functions with fewer than 5 fixture mentions (227)
 
 | Mentions | Function |
 | ---: | --- |
@@ -224,10 +224,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `NORMINV` |
 | 1 | `NORMSDIST` |
 | 1 | `NORMSINV` |
-| 1 | `ODDFPRICE` |
-| 1 | `ODDFYIELD` |
-| 1 | `ODDLPRICE` |
-| 1 | `ODDLYIELD` |
 | 1 | `PEARSON` |
 | 1 | `PERCENTILE` |
 | 1 | `PERCENTILE.INC` |
@@ -280,16 +276,16 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
 | 2 | `MINA` |
-| 2 | `MINVERSE` |
 | 2 | `MODE.MULT` |
 | 2 | `MULTINOMIAL` |
-| 2 | `MUNIT` |
 | 2 | `NORM.INV` |
 | 2 | `NORM.S.DIST` |
 | 2 | `NORM.S.INV` |
 | 2 | `NOT` |
 | 2 | `OCT2DEC` |
 | 2 | `OCT2HEX` |
+| 2 | `ODDFYIELD` |
+| 2 | `ODDLYIELD` |
 | 2 | `OR` |
 | 2 | `PERCENTRANK.EXC` |
 | 2 | `POISSON.DIST` |
@@ -332,10 +328,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `LOGNORM.DIST` |
 | 3 | `LOGNORM.INV` |
 | 3 | `MAX` |
-| 3 | `MMULT` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
-| 3 | `PERCENTOF` |
+| 3 | `ODDLPRICE` |
 | 3 | `QUARTILE.EXC` |
 | 3 | `SQRTPI` |
 | 3 | `SUBSTITUTE` |
@@ -367,8 +362,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HSTACK` |
 | 4 | `IMAGINARY` |
 | 4 | `ISPMT` |
-| 4 | `MDETERM` |
 | 4 | `MIN` |
+| 4 | `MINVERSE` |
+| 4 | `MUNIT` |
 | 4 | `NOMINAL` |
 | 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
