@@ -519,8 +519,15 @@ documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
 (`SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`STEYX`/`RSQ`) and
 `CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
 positions. `MODE.MULT` returns every mode that shares the highest frequency
-as a column array (no spill placement). `BESSEL*`, `ARRAYTOTEXT`,
-`ODDF*`/`ODDL*`, ETS forecast, `LINEST`/`LOGEST`/`TREND`/`GROWTH`,
-`FREQUENCY`, `KURT`, `PROB`, `HYPGEOM*`, `NEGBINOM*`, and `*A` aggregates
-remain catalog-only. None of this has been spot-checked in Excel.
+as a column array (no spill placement). `KURT` uses Microsoft's sample excess
+kurtosis formula. `PROB` sums matching probabilities and requires the
+probability range to total 1 within a 1e-9 tolerance. `FREQUENCY` returns a
+vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
+(and compatibility PMF forms) truncate count arguments toward zero.
+`MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA` count logicals in references
+and ignore text there; empty `MAXA`/`MINA` return 0. `LOGINV` is the
+compatibility alias of `LOGNORM.INV`. `BESSEL*`, `ARRAYTOTEXT`,
+`ODDF*`/`ODDL*`, ETS forecast, `LINEST`/`LOGEST`/`TREND`/`GROWTH`, database
+D*, cube, web, and LAMBDA runtime remain catalog-only. None of this has been
+spot-checked in Excel.
 

@@ -8,20 +8,20 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented (entries in `catalog/formulas.json`): **415**
-- Catalog-only: **106**
-- Semantic specs: **415**
-- Shared fixture cases: **3725**
-- Evidence grades: `{'dual_engine': 415}`
-- Profile classes: `{'unclassified': 415}`
+- Implemented (entries in `catalog/formulas.json`): **429**
+- Catalog-only: **92**
+- Semantic specs: **429**
+- Shared fixture cases: **3747**
+- Evidence grades: `{'dual_engine': 429}`
+- Profile classes: `{'unclassified': 429}`
 
 ### Catalog-only by category
 
 | Count | Category |
 | ---: | --- |
 | 20 | Text |
-| 20 | Statistical |
 | 12 | Database |
+| 9 | Statistical |
 | 9 | Lookup and reference |
 | 8 | Logical |
 | 8 | Information |
@@ -31,7 +31,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | Financial |
 | 3 | Add-in and Automation |
 | 3 | Web |
-| 3 | Compatibility |
 
 ### Skipped families still catalog-only
 
@@ -47,8 +46,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7216 | `rust/src/lib.rs` | 10052 | 0.718 |
-| `python/workbook_forge/worksheet_functions.py` | 6395 | `rust/src/worksheet_functions.rs` | 8388 | 0.762 |
+| `python/workbook_forge/__init__.py` | 7226 | `rust/src/lib.rs` | 10057 | 0.719 |
+| `python/workbook_forge/worksheet_functions.py` | 6661 | `rust/src/worksheet_functions.rs` | 8647 | 0.77 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -56,7 +55,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1407 | 0.364 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1324 | `rust/src/toolkit.rs` | 5031 | 0.263 |
+| `python/workbook_forge/python_engine.py` | 1324 | `rust/src/toolkit.rs` | 5045 | 0.262 |
 | `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2823 | 0.221 |
 
 ## Largest modules by area
@@ -65,8 +64,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 7216 | `python/workbook_forge/__init__.py` |
-| 6395 | `python/workbook_forge/worksheet_functions.py` |
+| 7226 | `python/workbook_forge/__init__.py` |
+| 6661 | `python/workbook_forge/worksheet_functions.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1324 | `python/workbook_forge/python_engine.py` |
@@ -85,9 +84,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 10052 | `rust/src/lib.rs` |
-| 8388 | `rust/src/worksheet_functions.rs` |
-| 5031 | `rust/src/toolkit.rs` |
+| 10057 | `rust/src/lib.rs` |
+| 8647 | `rust/src/worksheet_functions.rs` |
+| 5045 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
@@ -113,7 +112,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
-| 502 | `web/univer-spike/src/function-notes.ts` |
+| 516 | `web/univer-spike/src/function-notes.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |
@@ -147,7 +146,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (200)
+## Implemented functions with fewer than 5 fixture mentions (214)
 
 | Mentions | Function |
 | ---: | --- |
@@ -193,6 +192,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `GAUSS` |
 | 1 | `GEOMEAN` |
 | 1 | `HARMEAN` |
+| 1 | `HYPGEOMDIST` |
 | 1 | `IMCONJUGATE` |
 | 1 | `IMCOS` |
 | 1 | `IMCOSH` |
@@ -215,7 +215,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
+| 1 | `LOGINV` |
+| 1 | `MINA` |
 | 1 | `MODE` |
+| 1 | `NEGBINOMDIST` |
 | 1 | `NORMDIST` |
 | 1 | `NORMINV` |
 | 1 | `NORMSDIST` |
@@ -234,6 +237,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `STANDARDIZE` |
 | 1 | `STDEV` |
 | 1 | `STDEVP` |
+| 1 | `STDEVPA` |
 | 1 | `STEYX` |
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
@@ -242,7 +246,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `TDIST` |
 | 1 | `TTEST` |
 | 1 | `VAR` |
+| 1 | `VARA` |
 | 1 | `VARP` |
+| 1 | `VARPA` |
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
 | 2 | `ABS` |
@@ -256,19 +262,24 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `ERF.PRECISE` |
 | 2 | `EXPON.DIST` |
 | 2 | `F.TEST` |
+| 2 | `FREQUENCY` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.DIST` |
 | 2 | `GAMMALN` |
+| 2 | `HYPGEOM.DIST` |
 | 2 | `IMARGUMENT` |
 | 2 | `IMDIV` |
 | 2 | `IMREAL` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
+| 2 | `KURT` |
 | 2 | `LOGNORM.INV` |
 | 2 | `LOWER` |
+| 2 | `MAXA` |
 | 2 | `MDURATION` |
 | 2 | `MODE.MULT` |
 | 2 | `MULTINOMIAL` |
+| 2 | `NEGBINOM.DIST` |
 | 2 | `NORM.INV` |
 | 2 | `NORM.S.DIST` |
 | 2 | `NORM.S.INV` |
@@ -283,6 +294,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
+| 2 | `STDEVA` |
 | 2 | `SUMX2MY2` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
@@ -314,6 +326,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `MAX` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
+| 3 | `PROB` |
 | 3 | `QUARTILE.EXC` |
 | 3 | `SQRTPI` |
 | 3 | `SUBSTITUTE` |

@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Kurtosis / frequency / hypgeom / *A aggregates catalog batch
+
+- **Change:** Dual-engine `KURT`, `PROB`, `FREQUENCY`, `HYPGEOM.DIST`/
+  `HYPGEOMDIST`, `NEGBINOM.DIST`/`NEGBINOMDIST`, `MAXA`/`MINA`/`STDEVA`/
+  `STDEVPA`/`VARA`/`VARPA`, and compatibility `LOGINV`. Coverage 415→429
+  implemented; catalog-only 106→92; fixtures 3725→3747; sources 445→459;
+  semantic specs 415→429.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
+  (General-format array rendering); `ODDF*`/`ODDL*` (odd coupon cash-flows not
+  pinned in this batch); `LINEST`/`LOGEST`/`TREND`/`GROWTH` and `FORECAST.ETS*`
+  (full regression/ETS array surfaces); database `D*`, cube, web, LAMBDA
+  runtime, and locale/DBCS text.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only.
+
 ## 2026-12-15 — Hypothesis tests + descriptive/regression catalog batch
 
 - **Change:** Dual-engine hypothesis tests and remaining verifiable descriptive

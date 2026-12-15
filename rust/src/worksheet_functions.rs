@@ -664,7 +664,7 @@ pub(super) fn countblank_call(args: &[Expr], env: &Environment<'_>) -> Result<Va
     Ok(Value::Number(count as f64))
 }
 
-/// PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*.
+/// PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*, KURT.
 #[inline(never)]
 pub(super) fn aggregate_call(
     name: &str,
@@ -682,6 +682,7 @@ pub(super) fn aggregate_call(
             | "HARMEAN"
             | "SKEW"
             | "SKEW.P"
+            | "KURT"
     ) {
         255
     } else {
@@ -802,6 +803,34 @@ pub(super) fn aggregate_call(
                     .sum::<f64>();
                 finite_number(cubed / count as f64)
             }
+        }
+        "KURT" => {
+            let count = numbers.len();
+            if count < 4 {
+                return Err(FormulaError::Div0);
+            }
+            let mean = numbers.iter().sum::<f64>() / count as f64;
+            let sample_var = numbers
+                .iter()
+                .map(|number| {
+                    let deviation = number - mean;
+                    deviation * deviation
+                })
+                .sum::<f64>()
+                / (count - 1) as f64;
+            if sample_var <= 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            let stdev = sample_var.sqrt();
+            let fourth = numbers
+                .iter()
+                .map(|number| ((number - mean) / stdev).powi(4))
+                .sum::<f64>();
+            let n = count as f64;
+            finite_number(
+                n * (n + 1.0) / ((n - 1.0) * (n - 2.0) * (n - 3.0)) * fourth
+                    - 3.0 * (n - 1.0).powi(2) / ((n - 2.0) * (n - 3.0)),
+            )
         }
         _ => {
             let sample = matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR");
@@ -933,6 +962,149 @@ pub(super) fn averagea_call(args: &[Expr], env: &Environment<'_>) -> Result<Valu
         return Err(FormulaError::Div0);
     }
     finite_number(total / count as f64)
+}
+
+fn collect_a_numbers(
+    expression: &Expr,
+    env: &Environment<'_>,
+    numbers: &mut Vec<f64>,
+) -> Result<(), FormulaError> {
+    let evaluated = eval(expression, env)?;
+    let referenced = keeps_reference(expression, &evaluated);
+    for value in flatten(evaluated) {
+        match value {
+            Value::Error(error) => return Err(error),
+            Value::Blank => {}
+            Value::Number(number) => numbers.push(number),
+            Value::Bool(flag) => numbers.push(if flag { 1.0 } else { 0.0 }),
+            Value::Text(_) if referenced => {}
+            Value::Text(text) => {
+                numbers.push(plain_number_text(&text).ok_or(FormulaError::Value)?);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA.
+#[inline(never)]
+pub(super) fn a_aggregate_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 1, 255)?;
+    let mut numbers = Vec::new();
+    for expression in args {
+        collect_a_numbers(expression, env, &mut numbers)?;
+    }
+    match name {
+        "MAXA" | "MINA" => {
+            if numbers.is_empty() {
+                return Ok(Value::Number(0.0));
+            }
+            finite_number(if name == "MAXA" {
+                numbers.into_iter().reduce(f64::max).expect("non-empty")
+            } else {
+                numbers.into_iter().reduce(f64::min).expect("non-empty")
+            })
+        }
+        _ => {
+            let sample = matches!(name, "STDEVA" | "VARA");
+            let count = numbers.len();
+            if count < if sample { 2 } else { 1 } {
+                return Err(FormulaError::Div0);
+            }
+            let mean = numbers.iter().sum::<f64>() / count as f64;
+            let squares = numbers
+                .iter()
+                .map(|number| {
+                    let deviation = number - mean;
+                    deviation * deviation
+                })
+                .sum::<f64>();
+            let variance = squares / if sample { count - 1 } else { count } as f64;
+            finite_number(if name.starts_with("STDEV") {
+                variance.sqrt()
+            } else {
+                variance
+            })
+        }
+    }
+}
+
+/// PROB: sum of probabilities for x values between the given limits.
+#[inline(never)]
+pub(super) fn prob_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("PROB", args, 3, 4)?;
+    let mut xs = Vec::new();
+    let mut probs = Vec::new();
+    collect_numbers(&args[0], env, &mut xs)?;
+    collect_numbers(&args[1], env, &mut probs)?;
+    if xs.len() != probs.len() {
+        return Err(FormulaError::NA);
+    }
+    if probs.iter().any(|prob| *prob <= 0.0 || *prob > 1.0) {
+        return Err(FormulaError::Num);
+    }
+    let total_prob: f64 = probs.iter().sum();
+    if (total_prob - 1.0).abs() > 1.0e-9 {
+        return Err(FormulaError::Num);
+    }
+    let lower = number_argument(&args[2], env)?;
+    let upper = match args.get(3) {
+        Some(expression) => number_argument(expression, env)?,
+        None => lower,
+    };
+    let (low, high) = if lower <= upper {
+        (lower, upper)
+    } else {
+        (upper, lower)
+    };
+    finite_number(
+        xs.iter()
+            .zip(probs.iter())
+            .filter(|(x, _)| **x >= low && **x <= high)
+            .map(|(_, prob)| *prob)
+            .sum(),
+    )
+}
+
+/// FREQUENCY: vertical counts of data_array values in bins_array intervals.
+#[inline(never)]
+pub(super) fn frequency_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    arity("FREQUENCY", args, 2, 2)?;
+    let mut data = Vec::new();
+    let mut bins = Vec::new();
+    collect_numbers(&args[0], env, &mut data)?;
+    collect_numbers(&args[1], env, &mut bins)?;
+    if bins.is_empty() {
+        return ArrayValue::new(vec![vec![Value::Number(data.len() as f64)]]).map(CalcValue::Array);
+    }
+    let mut ordered = bins;
+    ordered.sort_by(f64::total_cmp);
+    let mut counts = vec![0.0; ordered.len() + 1];
+    for value in data {
+        let mut placed = false;
+        for (index, edge) in ordered.iter().enumerate() {
+            if value <= *edge {
+                counts[index] += 1.0;
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            *counts.last_mut().expect("overflow bin") += 1.0;
+        }
+    }
+    let rows = counts
+        .into_iter()
+        .map(|count| vec![Value::Number(count)])
+        .collect();
+    ArrayValue::new(rows).map(CalcValue::Array)
 }
 
 /// SUMPRODUCT: the sum of the products of corresponding entries.
@@ -7210,7 +7382,7 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
         "NORMSDIST" | "NORM.S.INV" | "NORMSINV" | "GAUSS" | "PHI" => (1, 1),
         "STANDARDIZE" => (3, 3),
         "LOGNORM.DIST" => (4, 4),
-        "LOGNORMDIST" | "LOGNORM.INV" => (3, 3),
+        "LOGNORMDIST" | "LOGNORM.INV" | "LOGINV" => (3, 3),
         "EXPON.DIST" | "EXPONDIST" => (3, 3),
         "WEIBULL.DIST" | "WEIBULL" => (4, 4),
         "GAMMA" | "GAMMALN" | "GAMMALN.PRECISE" => (1, 1),
@@ -7222,6 +7394,10 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
         "BINOM.DIST.RANGE" => (3, 4),
         "BINOM.INV" | "CRITBINOM" => (3, 3),
         "POISSON.DIST" | "POISSON" => (3, 3),
+        "HYPGEOM.DIST" => (5, 5),
+        "HYPGEOMDIST" => (4, 4),
+        "NEGBINOM.DIST" => (4, 4),
+        "NEGBINOMDIST" => (3, 3),
         "CHISQ.DIST" => (3, 3),
         "CHISQ.DIST.RT" | "CHIDIST" | "CHISQ.INV" | "CHISQ.INV.RT" | "CHIINV" => (2, 2),
         "T.DIST" | "TDIST" => (3, 3),
@@ -7328,7 +7504,7 @@ pub(super) fn distribution_call(
                 finite_number(normal_pdf(z) / (x * sd))
             }
         }
-        "LOGNORM.INV" => {
+        "LOGNORM.INV" | "LOGINV" => {
             let n = number_arguments(args, env)?;
             if !(0.0 < n[0] && n[0] < 1.0) || n[2] <= 0.0 {
                 return Err(FormulaError::Num);
@@ -7571,6 +7747,89 @@ pub(super) fn distribution_call(
                 finite_number(if k == 0 { 1.0 } else { 0.0 })
             } else {
                 finite_number((-lam + k as f64 * lam.ln() - special_lgamma((k + 1) as f64)).exp())
+            }
+        }
+        "HYPGEOM.DIST" | "HYPGEOMDIST" => {
+            let n = number_arguments(&args[..4], env)?;
+            let sample_s = truncate_nonneg_int(n[0])?;
+            let number_sample = truncate_nonneg_int(n[1])?;
+            let population_s = truncate_nonneg_int(n[2])?;
+            let number_pop = truncate_nonneg_int(n[3])?;
+            if number_sample <= 0
+                || number_sample > number_pop
+                || population_s <= 0
+                || population_s > number_pop
+                || number_pop <= 0
+            {
+                return Err(FormulaError::Num);
+            }
+            let lower = 0i64.max(number_sample - (number_pop - population_s));
+            let upper = number_sample.min(population_s);
+            if sample_s < lower || sample_s > upper {
+                return Err(FormulaError::Num);
+            }
+            let cum = if name == "HYPGEOM.DIST" {
+                truthy(&scalar_value(&args[4], env)?)?
+            } else {
+                false
+            };
+            let pmf = |k: i64| -> f64 {
+                (special_lgamma((population_s + 1) as f64)
+                    - special_lgamma((k + 1) as f64)
+                    - special_lgamma((population_s - k + 1) as f64)
+                    + special_lgamma((number_pop - population_s + 1) as f64)
+                    - special_lgamma((number_sample - k + 1) as f64)
+                    - special_lgamma((number_pop - population_s - (number_sample - k) + 1) as f64)
+                    - special_lgamma((number_pop + 1) as f64)
+                    + special_lgamma((number_sample + 1) as f64)
+                    + special_lgamma((number_pop - number_sample + 1) as f64))
+                .exp()
+            };
+            if cum {
+                let mut total = 0.0;
+                for k in lower..=sample_s {
+                    total += pmf(k);
+                }
+                finite_number(total)
+            } else {
+                finite_number(pmf(sample_s))
+            }
+        }
+        "NEGBINOM.DIST" | "NEGBINOMDIST" => {
+            let n = number_arguments(&args[..3], env)?;
+            let number_f = truncate_nonneg_int(n[0])?;
+            let number_s = truncate_nonneg_int(n[1])?;
+            let prob = n[2];
+            if number_s < 1 || !(0.0..=1.0).contains(&prob) {
+                return Err(FormulaError::Num);
+            }
+            let cum = if name == "NEGBINOM.DIST" {
+                truthy(&scalar_value(&args[3], env)?)?
+            } else {
+                false
+            };
+            let pmf = |failures: i64| -> f64 {
+                if prob == 0.0 {
+                    0.0
+                } else if (prob - 1.0).abs() == 0.0 {
+                    if failures == 0 { 1.0 } else { 0.0 }
+                } else {
+                    (special_lgamma((failures + number_s) as f64)
+                        - special_lgamma((failures + 1) as f64)
+                        - special_lgamma(number_s as f64)
+                        + number_s as f64 * prob.ln()
+                        + failures as f64 * (1.0 - prob).ln())
+                    .exp()
+                }
+            };
+            if cum {
+                let mut total = 0.0;
+                for failures in 0..=number_f {
+                    total += pmf(failures);
+                }
+                finite_number(total)
+            } else {
+                finite_number(pmf(number_f))
             }
         }
         "CHISQ.DIST" => {

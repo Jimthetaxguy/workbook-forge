@@ -2476,6 +2476,16 @@ _AGGREGATE_FUNCTIONS = {
     "HARMEAN": 255,
     "SKEW": 255,
     "SKEW.P": 255,
+    "KURT": 255,
+}
+
+_A_AGGREGATE_FUNCTIONS = {
+    "MAXA",
+    "MINA",
+    "STDEVA",
+    "STDEVPA",
+    "VARA",
+    "VARPA",
 }
 
 _PERCENTILE_FUNCTIONS = {
@@ -3660,7 +3670,7 @@ def _aggregate_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*."""
+    """PRODUCT, SUMSQ, MEDIAN, MODE*, STDEV*/VAR* aliases, DEVSQ, means, SKEW*, KURT."""
     arity_error = _arity_range(name, 1, _AGGREGATE_FUNCTIONS[name], len(children))
     if arity_error is not None:
         return arity_error
@@ -3728,6 +3738,22 @@ def _aggregate_call(
         stdev = math.sqrt(pop_var)
         cubed = sum(((number - mean) / stdev) ** 3 for number in numbers)
         return _finite_number(cubed / count)
+    if name == "KURT":
+        count = len(numbers)
+        if count < 4:
+            return ErrorValue("#DIV/0!", "KURT needs at least four numbers")
+        mean = sum(numbers) / count
+        sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+        if sample_var <= 0:
+            return ErrorValue("#DIV/0!", "KURT requires positive variance")
+        stdev = math.sqrt(sample_var)
+        fourth = sum(((number - mean) / stdev) ** 4 for number in numbers)
+        # Excel excess kurtosis (Microsoft KURT page).
+        kurtosis = (
+            count * (count + 1) / ((count - 1) * (count - 2) * (count - 3)) * fourth
+            - 3.0 * (count - 1) ** 2 / ((count - 2) * (count - 3))
+        )
+        return _finite_number(kurtosis)
     sample = name in {"STDEV.S", "VAR.S", "STDEV", "VAR"}
     count = len(numbers)
     if count < (2 if sample else 1):
@@ -3861,6 +3887,145 @@ def _averagea_call(
     if count == 0:
         return ErrorValue("#DIV/0!", "AVERAGEA has no values")
     return _finite_number(total / count)
+
+
+def _collect_a_numbers(
+    child: _Node,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    numbers: list[float],
+) -> ErrorValue | None:
+    """MAXA/MINA/STDEVA/VARA family: numbers and logicals; text in a reference ignored."""
+    evaluated = _eval(child, cells, sheet_name, budget)
+    referenced = _keeps_reference(child, evaluated)
+    for value in _flatten((_dereference(evaluated),)):
+        if isinstance(value, ErrorValue):
+            return value
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            numbers.append(1.0 if value else 0.0)
+        elif isinstance(value, str):
+            if referenced:
+                continue
+            parsed = _plain_number_text(value)
+            if parsed is None:
+                return ErrorValue("#VALUE!", f"{value!r} is not numeric")
+            numbers.append(parsed)
+        else:
+            converted = _binary64(value)
+            if isinstance(converted, ErrorValue):
+                return converted
+            numbers.append(converted)
+    return None
+
+
+def _a_aggregate_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA."""
+    arity_error = _arity_range(name, 1, 255, len(children))
+    if arity_error is not None:
+        return arity_error
+    numbers: list[float] = []
+    for child in children:
+        error = _collect_a_numbers(child, cells, sheet_name, budget, numbers)
+        if error is not None:
+            return error
+    if name in {"MAXA", "MINA"}:
+        if not numbers:
+            return 0.0
+        return _finite_number(max(numbers) if name == "MAXA" else min(numbers))
+    sample = name in {"STDEVA", "VARA"}
+    count = len(numbers)
+    if count < (2 if sample else 1):
+        return ErrorValue("#DIV/0!", f"{name} needs more numbers")
+    mean = sum(numbers) / count
+    squares = sum((number - mean) ** 2 for number in numbers)
+    variance = squares / (count - 1 if sample else count)
+    if not math.isfinite(variance):
+        return ErrorValue("#NUM!", "result is outside the supported numeric range")
+    if name.startswith("STDEV"):
+        return _finite_number(math.sqrt(variance))
+    return _finite_number(variance)
+
+
+def _prob_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """PROB: sum of probabilities for x values between the given limits."""
+    arity_error = _arity_range("PROB", 3, 4, len(children))
+    if arity_error is not None:
+        return arity_error
+    xs: list[float] = []
+    probs: list[float] = []
+    error = _collect_numbers(children[0], cells, sheet_name, budget, xs)
+    if error is not None:
+        return error
+    error = _collect_numbers(children[1], cells, sheet_name, budget, probs)
+    if error is not None:
+        return error
+    if len(xs) != len(probs):
+        return ErrorValue("#N/A", "PROB ranges must have the same length")
+    if any(prob <= 0.0 or prob > 1.0 for prob in probs):
+        return ErrorValue("#NUM!", "PROB probabilities must be in (0, 1]")
+    total_prob = sum(probs)
+    if abs(total_prob - 1.0) > 1.0e-9:
+        return ErrorValue("#NUM!", "PROB probabilities must sum to 1")
+    lower = _number_argument(children[2], cells, sheet_name, budget)
+    if isinstance(lower, ErrorValue):
+        return lower
+    upper = lower
+    if len(children) == 4:
+        upper = _number_argument(children[3], cells, sheet_name, budget)
+        if isinstance(upper, ErrorValue):
+            return upper
+    low, high = (lower, upper) if lower <= upper else (upper, lower)
+    return _finite_number(
+        sum(prob for x, prob in zip(xs, probs) if low <= x <= high)
+    )
+
+
+def _frequency_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FREQUENCY: vertical counts of data_array values in bins_array intervals."""
+    arity_error = _arity_range("FREQUENCY", 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+    data: list[float] = []
+    bins: list[float] = []
+    error = _collect_numbers(children[0], cells, sheet_name, budget, data)
+    if error is not None:
+        return error
+    error = _collect_numbers(children[1], cells, sheet_name, budget, bins)
+    if error is not None:
+        return error
+    if not bins:
+        return _formula_array_result(((float(len(data)),),))
+    ordered = sorted(bins)
+    counts = [0.0] * (len(ordered) + 1)
+    for value in data:
+        placed = False
+        for index, edge in enumerate(ordered):
+            if value <= edge:
+                counts[index] += 1.0
+                placed = True
+                break
+        if not placed:
+            counts[-1] += 1.0
+    return _formula_array_result(tuple((count,) for count in counts))
 
 
 def _value_matrix(value: object) -> list[list[object]]:
@@ -4922,6 +5087,7 @@ _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
     "LOGNORM.DIST": (4, 4),
     "LOGNORMDIST": (3, 3),
     "LOGNORM.INV": (3, 3),
+    "LOGINV": (3, 3),
     "EXPON.DIST": (3, 3),
     "EXPONDIST": (3, 3),
     "WEIBULL.DIST": (4, 4),
@@ -4973,6 +5139,11 @@ _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
     "CONFIDENCE.T": (3, 3),
     # Binomial range (uses the same beta/PMF kernels)
     "BINOM.DIST.RANGE": (3, 4),
+    # Hypergeometric / negative binomial
+    "HYPGEOM.DIST": (5, 5),
+    "HYPGEOMDIST": (4, 4),
+    "NEGBINOM.DIST": (4, 4),
+    "NEGBINOMDIST": (3, 3),
 }
 
 
@@ -5340,13 +5511,13 @@ def _stat_dist_call(
             return _finite_number(_normal_cdf(z))
         return _finite_number(_normal_pdf(z) / (x * sd))
 
-    if name == "LOGNORM.INV":
+    if name in {"LOGNORM.INV", "LOGINV"}:
         numbers = _number_arguments(children, cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
             return numbers
         p, mean, sd = numbers
         if not (0.0 < p < 1.0) or sd <= 0:
-            return ErrorValue("#NUM!", "LOGNORM.INV arguments are out of domain")
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
         return _finite_number(math.exp(mean + sd * _normal_inv(p)))
 
     # ---- Exponential ----
@@ -5915,6 +6086,101 @@ def _stat_dist_call(
             return _betai(trials - k, k + 1, 1.0 - prob)
 
         return _finite_number(binom_cdf(number_s2) - binom_cdf(number_s - 1))
+
+    # ---- Hypergeometric ----
+    if name in {"HYPGEOM.DIST", "HYPGEOMDIST"}:
+        numbers = _number_arguments(children[:4], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        sample_s = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(sample_s, ErrorValue):
+            return sample_s
+        number_sample = _truncate_nonneg_int(numbers[1], name)
+        if isinstance(number_sample, ErrorValue):
+            return number_sample
+        population_s = _truncate_nonneg_int(numbers[2], name)
+        if isinstance(population_s, ErrorValue):
+            return population_s
+        number_pop = _truncate_nonneg_int(numbers[3], name)
+        if isinstance(number_pop, ErrorValue):
+            return number_pop
+        if (
+            number_sample <= 0
+            or number_sample > number_pop
+            or population_s <= 0
+            or population_s > number_pop
+            or number_pop <= 0
+        ):
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        lower = max(0, number_sample - (number_pop - population_s))
+        upper = min(number_sample, population_s)
+        if sample_s < lower or sample_s > upper:
+            return ErrorValue("#NUM!", f"{name} sample_s is out of domain")
+        cum = False
+        if name == "HYPGEOM.DIST":
+            cum = cumulative_at(4)
+            if isinstance(cum, ErrorValue):
+                return cum
+
+        def hypgeom_pmf(k: int) -> float:
+            return math.exp(
+                _log_gamma(population_s + 1)
+                - _log_gamma(k + 1)
+                - _log_gamma(population_s - k + 1)
+                + _log_gamma(number_pop - population_s + 1)
+                - _log_gamma(number_sample - k + 1)
+                - _log_gamma(number_pop - population_s - (number_sample - k) + 1)
+                - _log_gamma(number_pop + 1)
+                + _log_gamma(number_sample + 1)
+                + _log_gamma(number_pop - number_sample + 1)
+            )
+
+        if cum:
+            total = 0.0
+            for k in range(lower, sample_s + 1):
+                total += hypgeom_pmf(k)
+            return _finite_number(total)
+        return _finite_number(hypgeom_pmf(sample_s))
+
+    # ---- Negative binomial ----
+    if name in {"NEGBINOM.DIST", "NEGBINOMDIST"}:
+        numbers = _number_arguments(children[:3], cells, sheet_name, budget)
+        if isinstance(numbers, ErrorValue):
+            return numbers
+        number_f = _truncate_nonneg_int(numbers[0], name)
+        if isinstance(number_f, ErrorValue):
+            return number_f
+        number_s = _truncate_nonneg_int(numbers[1], name)
+        if isinstance(number_s, ErrorValue):
+            return number_s
+        prob = numbers[2]
+        if number_s < 1 or not (0.0 <= prob <= 1.0):
+            return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        cum = False
+        if name == "NEGBINOM.DIST":
+            cum = cumulative_at(3)
+            if isinstance(cum, ErrorValue):
+                return cum
+
+        def negbinom_pmf(failures: int) -> float:
+            if prob == 0.0:
+                return 0.0
+            if prob == 1.0:
+                return 1.0 if failures == 0 else 0.0
+            return math.exp(
+                _log_gamma(failures + number_s)
+                - _log_gamma(failures + 1)
+                - _log_gamma(number_s)
+                + number_s * math.log(prob)
+                + failures * math.log(1.0 - prob)
+            )
+
+        if cum:
+            total = 0.0
+            for failures in range(0, number_f + 1):
+                total += negbinom_pmf(failures)
+            return _finite_number(total)
+        return _finite_number(negbinom_pmf(number_f))
 
     return ErrorValue("#NAME?", f"unsupported statistical function {name}")
 

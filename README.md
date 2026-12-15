@@ -463,14 +463,14 @@ Contract tests check the embedded copies for drift.
 
 | Measure | Count |
 |---|---|
-| Functions implemented and conformance-tested in both engines | 415 |
-| Inventory functions that are still catalog-only | 106 of 521 |
-| Shared fixture cases | 3,725 |
+| Functions implemented and conformance-tested in both engines | 429 |
+| Inventory functions that are still catalog-only | 92 of 521 |
+| Shared fixture cases | 3,747 |
 | Native primitive interface | 9 functions and 10 binary operators in each language |
 | Agent workbook operations | 9 |
 | XML extraction patterns | 10 |
-| Detailed semantic specs | 415 |
-| Formula and compatibility source records | 445 |
+| Detailed semantic specs | 429 |
+| Formula and compatibility source records | 459 |
 | Committed Excel Desktop observations for the scenario | 0 |
 
 ### How to interpret coverage

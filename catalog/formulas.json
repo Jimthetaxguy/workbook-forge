@@ -1067,6 +1067,12 @@
       "retrieved": "2026-12-15"
     },
     {
+      "id": "ms-frequency",
+      "url": "https://support.microsoft.com/en-us/excel/functions/frequency-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
       "id": "ms-ftest",
       "url": "https://support.microsoft.com/en-us/excel/functions/ftest-function",
       "kind": "function-semantics",
@@ -1191,6 +1197,18 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/hstack-function",
       "kind": "function-behavior",
       "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-hypgeom-dist",
+      "url": "https://support.microsoft.com/en-us/excel/functions/hypgeom-dist-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-hypgeomdist",
+      "url": "https://support.microsoft.com/en-us/excel/functions/hypgeomdist-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     },
     {
       "id": "ms-if",
@@ -1454,6 +1472,12 @@
       "retrieved": "2026-12-14"
     },
     {
+      "id": "ms-kurt",
+      "url": "https://support.microsoft.com/en-us/excel/functions/kurt-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
       "id": "ms-large",
       "url": "https://support.microsoft.com/en-us/excel/functions/large-function",
       "kind": "function-semantics",
@@ -1494,6 +1518,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/log10-function",
       "kind": "function-semantics",
       "retrieved": "2026-11-12"
+    },
+    {
+      "id": "ms-loginv",
+      "url": "https://support.microsoft.com/en-us/excel/functions/loginv-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     },
     {
       "id": "ms-lognorm-dist",
@@ -1538,6 +1568,12 @@
       "retrieved": "2026-12-11"
     },
     {
+      "id": "ms-maxa",
+      "url": "https://support.microsoft.com/en-us/excel/functions/maxa-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
       "id": "ms-maxifs",
       "url": "https://support.microsoft.com/en-us/excel/functions/maxifs-function",
       "kind": "function-semantics",
@@ -1566,6 +1602,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/min-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-11"
+    },
+    {
+      "id": "ms-mina",
+      "url": "https://support.microsoft.com/en-us/excel/functions/mina-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     },
     {
       "id": "ms-minifs",
@@ -1638,6 +1680,18 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/na-function",
       "kind": "function-semantics",
       "retrieved": "2026-09-24"
+    },
+    {
+      "id": "ms-negbinom-dist",
+      "url": "https://support.microsoft.com/en-us/excel/functions/negbinom-dist-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-negbinomdist",
+      "url": "https://support.microsoft.com/en-us/excel/functions/negbinomdist-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     },
     {
       "id": "ms-networkdays",
@@ -1896,6 +1950,12 @@
       "url": "https://support.microsoft.com/en-us/excel/functions/pricemat-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-14"
+    },
+    {
+      "id": "ms-prob",
+      "url": "https://support.microsoft.com/en-us/excel/functions/prob-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
     },
     {
       "id": "ms-product",
@@ -2192,8 +2252,20 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-stdeva",
+      "url": "https://support.microsoft.com/en-us/excel/functions/stdeva-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
       "id": "ms-stdevp",
       "url": "https://support.microsoft.com/en-us/excel/functions/stdevp-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-stdevpa",
+      "url": "https://support.microsoft.com/en-us/excel/functions/stdevpa-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-15"
     },
@@ -2520,8 +2592,20 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "ms-vara",
+      "url": "https://support.microsoft.com/en-us/excel/functions/vara-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
       "id": "ms-varp",
       "url": "https://support.microsoft.com/en-us/excel/functions/varp-function",
+      "kind": "function-semantics",
+      "retrieved": "2026-12-15"
+    },
+    {
+      "id": "ms-varpa",
+      "url": "https://support.microsoft.com/en-us/excel/functions/varpa-function",
       "kind": "function-semantics",
       "retrieved": "2026-12-15"
     },
@@ -5211,6 +5295,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "FREQUENCY",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 2,
+        "max": 2
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "FTEST",
       "category": "compatibility",
       "aliases": [],
@@ -5539,6 +5639,38 @@
         "max": 254
       },
       "availability": "2024",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "HYPGEOM.DIST",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 5,
+        "max": 5
+      },
+      "availability": "2010",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "HYPGEOMDIST",
+      "category": "compatibility",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 4
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -6318,6 +6450,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "KURT",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "LARGE",
       "category": "statistical",
       "aliases": [],
@@ -6430,6 +6578,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "LOGINV",
+      "category": "compatibility",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 3
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "LOGNORM.DIST",
       "category": "statistical",
       "aliases": [],
@@ -6526,6 +6690,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "MAXA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "MAXIFS",
       "category": "statistical",
       "aliases": [],
@@ -6598,6 +6778,22 @@
         "max": 255
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "MINA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -6790,6 +6986,38 @@
         "max": 0
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "NEGBINOM.DIST",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 4,
+        "max": 4
+      },
+      "availability": "2010",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "NEGBINOMDIST",
+      "category": "compatibility",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 3
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -7462,6 +7690,22 @@
         "max": 6
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "PROB",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 3,
+        "max": 4
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -8254,6 +8498,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "STDEVA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "STDEVP",
       "category": "compatibility",
       "aliases": [],
@@ -8262,6 +8522,22 @@
         "max": 254
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "STDEVPA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -9121,6 +9397,22 @@
       "profile_class": "unclassified"
     },
     {
+      "name": "VARA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
       "name": "VARP",
       "category": "compatibility",
       "aliases": [],
@@ -9129,6 +9421,22 @@
         "max": 254
       },
       "availability": "legacy",
+      "status": {
+        "python": "conformance-tested",
+        "rust": "conformance-tested"
+      },
+      "evidence_grade": "dual_engine",
+      "profile_class": "unclassified"
+    },
+    {
+      "name": "VARPA",
+      "category": "statistical",
+      "aliases": [],
+      "arity": {
+        "min": 1,
+        "max": 255
+      },
+      "availability": "all",
       "status": {
         "python": "conformance-tested",
         "rust": "conformance-tested"
@@ -9507,8 +9815,8 @@
   ],
   "coverage": {
     "catalog_completeness": "seeded-not-complete",
-    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-and-hyperbolic-trigonometry-and-reciprocal-trigonometry-and-simple-financial-leftovers-and-ledger-text-number-format-and-precise-ceiling-floor-discount-maturity-treasury-and-interest-at-maturity-securities-slices-and-engineering-complex-and-convert-slices-and-statistical-distribution-and-erf-slices.",
-    "note": "The Microsoft function inventory contains 521 entries. 415 functions are conformance-tested with shared Python/Rust fixtures; the remaining 106 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft\u2019s 4\u00d75 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Array shaping adds TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSECOLS, CHOOSEROWS, TAKE, DROP and EXPAND. Expected values come from Microsoft pages and independent SEQUENCE/array-constant arithmetic, never from either engine. Worksheet spill projection remains unsupported. Engineering complex/CONVERT batch (2026-12-14) adds COMPLEX, the IM* engineering family (IMABS/IMAGINARY/IMARGUMENT/IMCONJUGATE/IMCOS/IMCOSH/IMCOT/IMCSC/IMCSCH/IMDIV/IMEXP/IMLN/IMLOG10/IMLOG2/IMPOWER/IMPRODUCT/IMREAL/IMSEC/IMSECH/IMSIN/IMSINH/IMSQRT/IMSUB/IMSUM/IMTAN), and CONVERT with Microsoft unit table, metric/binary prefixes, and Kelvin temperature paths. BESSEL* and ARRAYTOTEXT remain catalog-only: BESSELJ series did not match Microsoft printed digits to fixture tolerance without a heavy special-function dependency; ARRAYTOTEXT needs General-format array rendering. Expected values from Microsoft pages or independent SI/complex arithmetic, never from either engine. Statistical distributions + ERF batch (2026-12-15) adds 60 functions (ERF/ERFC family, normal/lognormal/exponential/Weibull/gamma/beta/binomial/Poisson/chi-square/t/F/confidence/standardize, with compatibility aliases). BESSEL* and ARRAYTOTEXT remain catalog-only. CHISQ.TEST/T.TEST/F.TEST and BINOM.DIST.RANGE remain catalog-only (array/test and range-sum forms). Expected values from Microsoft pages or independent arithmetic; some inverse printed digits skipped for round-trip fixtures. Descriptive/hypothesis statistics batch (2026-12-15) adds 45 functions (CHISQ.TEST/T.TEST/F.TEST/Z.TEST/BINOM.DIST.RANGE and aliases; SLOPE-family; PERCENTILE/QUARTILE/PERCENTRANK/RANK.AVG; COVARIANCE/CORREL/PEARSON; DEVSQ/AVEDEV/GEOMEAN/HARMEAN/SKEW*/FISHER*/TRIMMEAN/MODE.MULT; STDEV/VAR/MODE aliases). FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, FREQUENCY, KURT, PROB, HYPGEOM/NEGBINOM, MAXA/MINA/STDEVA/VARA family, ODDF*/ODDL*, BESSEL* and ARRAYTOTEXT remain catalog-only. Expected values from Microsoft pages or independent arithmetic, never from either engine."
+    "evaluator_completeness": "numeric-rounding-date-time-business-calendar-day-count-coupon-schedule-time-value-of-money-period-count-inversion-logical-selection-cumulative-payment-aggregation-and-basic-and-declining-balance-depreciation-slices-incrementally-conformance-tested-variable-declining-balance-date-aware-french-depreciation-and-odd-even-parity-functions-factorial-and-combinatorics-double-factorial-and-permutation-counts-greatest-common-divisor-and-least-common-multiple-bounded-rectangular-array-results-and-sequence-array-aware-lazy-selection-results-elementwise-array-operators-and-filter-selection-and-stable-sort-and-unique-array-functions-circular-trigonometry-and-hyperbolic-trigonometry-and-reciprocal-trigonometry-and-simple-financial-leftovers-and-ledger-text-number-format-and-precise-ceiling-floor-discount-maturity-treasury-and-interest-at-maturity-securities-slices-and-engineering-complex-and-convert-slices-and-statistical-distribution-and-erf-slices.-kurtosis-hypgeom-negbinom-frequency-a-aggregates",
+    "note": "The Microsoft function inventory contains 521 entries. 429 functions are conformance-tested with shared Python/Rust fixtures; the remaining 92 of the 521 inventoried functions are catalog-only. Criteria functions implement scalar criteria, comparison operators, case-insensitive text, wildcard escapes, and bounded range shapes. SUMIF and AVERAGEIF reject differently sized sum/average ranges even though Excel aligns those ranges from their top-left cell; that compatibility gap is explicit in semantic_specs. MINIFS and MAXIFS require matching range shapes, allow one required plus up to 126 additional criteria pairs, and return 0 when no numeric result matches. XLOOKUP and XMATCH support exact match_mode=0 with forward/reverse search_mode=1/-1 only; approximate, wildcard, binary, and array-spill results are unsupported. TEXTBEFORE and TEXTAFTER support scalar delimiter extraction, optional arguments, negative instance numbers, match_end, and lazy if_not_found; their Excel locale collation and supplementary-plane character behavior remain unverified. ISNA, ISERR, ISERROR, and NA cover scalar inspection and creation of supported Excel error values; array error predicates and unsupported-syntax conversions remain out of scope. INT, TRUNC, ROUNDUP, ROUNDDOWN, MOD, and QUOTIENT add scalar directed rounding, floor/truncation, remainder, and integer-quotient behavior. Fractional num_digits values are truncated toward zero as an implementation rule; Microsoft pages do not specify this case, and direct Excel spot-checks remain outstanding. MONTH, DAYS, EDATE, and EOMONTH use the 1900 serial system and preserve its serial-60 compatibility date; DAYS subtracts numeric serials including their fractional parts. EDATE and EOMONTH truncate fractional month counts toward zero; both month-shift functions return whole-day serials, and EDATE discards a start serial's time fraction as an implementation profile rule. Locale-dependent text-date parsing and workbook-specific 1904 date systems are not modeled; time-fraction handling for EDATE/EOMONTH has not been spot-checked in Excel. HOUR, MINUTE, and SECOND extract whole-second components from numeric 1900-system serials; the serial ceiling and negative/non-finite input errors are evaluator profile rules not stated on the function pages. Locale-dependent time text such as '6:45 PM' is documented by Microsoft but not parsed here. The shared serial-to-seconds precision correction and TIME fractional-component truncation are evaluator profile rules that need Excel spot-checks. TIME accepts components from 0 through 32767, normalizes overflow, and returns a fraction of a day. IFS and SWITCH use ordered short-circuit evaluation and first-match selection; selected results may preserve a rectangular array through evaluate_result, but are not projected into worksheet cells. SWITCH treats ASCII text as case-insensitive and non-ASCII text as exact, with no cross-type coercion or locale collation. Microsoft documents selection/default behavior but not all evaluation and comparison details; these evaluator profile rules need a direct Excel spot-check. WEEKDAY, WEEKNUM, and ISOWEEKNUM add numeric 1900-system date serials, documented return selectors, System 1 and ISO week rules, and time-fraction flooring. Fractional return_type coercion and exact 1900 serial-60 week behavior are evaluator-profile rules that still need Excel spot-checks. WORKDAY and NETWORKDAYS use a Saturday/Sunday business calendar and scalar or cell-range holidays. NETWORKDAYS counts weekday endpoints inclusively; reversed-range sign, fractional date serials, holiday-cell coercion, serial 0, and serial 60 are explicit evaluator profiles that still need direct Excel spot-checks. WORKDAY truncates noninteger day offsets as Microsoft documents; holiday-cell coercion remains unverified. WORKDAY.INTL and NETWORKDAYS.INTL share numeric weekend codes, Monday-first seven-character masks, and range-based holiday handling. NETWORKDAYS.INTL documents inclusive and reversed-range counts plus zero for an all-one weekend mask. Its last example prose says 22 while the result column says 20 for mask 0010001 with holidays; fixtures follow the result column; WORKDAY.INTL documents zero-offset behavior and rejects the all-one mask, but its exact error is unspecified. Numeric selector coercion, date fractions, serial boundaries, and holiday-cell coercion remain profiles; holiday array constants and locale-sensitive date text are not implemented. DAYS360 and YEARFRAC add a bounded 30/360 and year-fraction slice. The published DAYS360 rules cover US NASD and European methods and negative direction; non-month-end US endpoint wording, numeric and blank-cell method handling, optional-slot parsing, fractional date serials, and serial 60 remain evaluator profiles. YEARFRAC covers bases 0-4, documented integer truncation and error codes, and Microsoft examples. Basis 1 uses a year-segmented Actual/Actual profile and reversed dates use a signed result; Microsoft does not specify those details on its function page, so neither is claimed as verified Excel behavior. The 1900 date system and serial 60 remain explicit evaluator profiles. The six COUP schedule formulas share a maturity-anchored, backward-stepped date schedule in the evaluator and expose separate function-specific outputs. Microsoft documents argument truncation, valid frequencies 1/2/4, basis values 0-4, output definitions, and date/frequency/basis/order errors. The maturity-anchored schedule, period/count equality behavior outside the documented strict COUPNCD/COUPPCD boundaries, basis-specific day counts, serial-60 behavior, and pre-zero internal coupon dates remain evaluator profiles. COUPDAYS basis 1 uses actual adjacent coupon-date serial difference but has not been checked against Excel; ExcelFinancialFunctions compatibility notes identify leap-year COUPDAYS differences, so shared expected values are not treated as Excel oracles. FV, PV, and PMT add a scalar periodic-cash-flow slice with shared sign, timing, zero-rate, omission, and numeric-profile cases. NPER inverts the periodic cash-flow equation, preserves negative and fractional results, and checks zero-rate and logarithm-domain boundaries under explicit evaluator profiles. Exact internal precision and undocumented input errors remain unverified. IPMT and PPMT split PMT into period interest and principal components; PPMT is defined as PMT minus IPMT, and both use explicit timing, range, numeric, and error profiles pending direct Excel checks. At accepted Run 19, the shared fixture corpus contained 1,238 cases covering 112 implemented functions, with 409 of the 521 inventory entries catalog-only. Its accepted checkpoint and detailed case summary follow below. SLN and SYD add straight-line and sum-of-years-digits depreciation. DB adds the documented three-decimal rate and month-sensitive first/final periods; DDB adds the documented factor-based decline and salvage cap. VDB adds fractional-interval depreciation, optional straight-line switching, and a logarithmic-time geometric kernel; its split fractional-period behavior remains an evaluator profile because an Apache compatibility note reports a difference from Excel. Their bounds, truncation, coercion, error precedence, and high-range behavior remain evaluator profiles pending direct Excel checks. Apache ExcelFinancialFunctions and dual MIT/Apache Formualizer inform organization and numeric probes only; no code is copied. The Microsoft Office formula specification distinguishes normal-formula implicit intersection from array-entered full-range behavior and lists ISEVEN/ISODD as accepting range arguments. Run 19 adds bounded rectangular result arrays and SEQUENCE, and common aggregates/text/logical consumers flatten generated arrays. IF, IFERROR, IFNA, IFS, and SWITCH also preserve the selected result-array shape. IFERROR array error replacement remains element-wise unsupported, and explicit empty IF result slots return #VALUE! as an unverified Workbook Forge profile. Formula-cell implicit intersection, legacy array entry, dynamic spill placement and spill references remain unmodeled; local #VALUE! range fixtures still mark evaluator boundaries, not Excel expectations. Microsoft lists worksheet number precision as 15 digits. The EVEN/ODD fixtures using 16-digit values near 2^53 are Workbook Forge binary64 parser/evaluator boundary probes, not Excel numerical oracles. Run 16 adds FACT, COMBIN, and COMBINA. The Python and Rust kernels form exact integer factorial/binomial results and round once to binary64 with ties-to-even; Apache Commons Math informs the symmetric multiplicative pattern without copied code or a runtime dependency. Within FACT, COMBIN, and COMBINA arguments, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the 2^53 argument boundary, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals can round before the check. Scalar coercion, truncation-before-domain order for negative fractions, mixed-error precedence, and local #NUM! overflow behavior remain Workbook Forge profiles where Microsoft sources are silent. Standalone expression arithmetic can preserve Python integers while Rust uses binary64 operators; exact-source cross-language assertions are scoped to the three named function arguments. Range errors are kept separate from Excel implicit-intersection and array-entry behavior because the function evaluator does not model general worksheet formula context. The Python workbook adapter separately handles explicitly targeted scalar formulas and static dependencies, without implicit intersection or array entry. Run 17 adds FACTDOUBLE, PERMUT, and PERMUTATIONA with Microsoft-linked semantics and independent bounded exact-integer kernels. FACTDOUBLE is range-capable in the Office formula specification but Workbook Forge retains a scalar-only local range boundary; PERMUTATIONA 0^0, negative-input handling, coercion, output rounding, and overflow remain evaluator profiles pending direct Excel checks. No source code is copied and runtime dependencies remain empty. Run 18 adds GCD and LCM with Microsoft-linked argument, truncation, error, and 2^53 boundary rules. Both are range-capable in MS-OE376, but range calls remain a local unsupported boundary until formula-cell context is modeled. GCD(0,0), LCM zero behavior, mixed-input order, coercion, and negative-fraction order are explicitly local profiles pending Excel checks. Run 19 adds SEQUENCE with an immutable rectangular ArrayValue and shape-preserving evaluate_result API in Python and Rust. Thirty-eight shared cases cover Microsoft\u2019s 4\u00d75 shape example, row-major progression, optional slots, ranges, nested SUM, dimension/coercion/error profiles and the 100000-cell local cap. Formualizer v0.7.0 informs the separation between pre-allocation shape bounds and workbook spill projection; its MIT/Apache-2.0 release is an architecture reference only and no code was copied. No direct Excel spot-checks were run.. Run 20 adds elementwise binary operators and FILTER to the bounded array result layer. The accepted slice has 113 functions with shared Python/Rust fixture parity, 1,301 shared fixtures, 84 detailed specs, 107 source records, 16 OSS patterns, and 408 catalog-only inventory functions. Sixty-three new shared cases cover all advertised binary operators, exact-shape pairing, scalar broadcasting, cell errors, Microsoft's AND/OR include-mask examples, vertical and horizontal FILTER masks, fallback behavior, comparison-coercion and error-precedence profiles, and shape/error boundaries. Numeric, blank, and empty-text mask coercion; explicit missing fallback; row-major mask error order; lazy fallback; array-valued fallback shape; and binary comparison collation/coercion and left-to-right binary-operator error precedence are Workbook Forge profiles. Python and Rust return shaped formula results without worksheet spill projection. Jev's scope result remains advisory; independent semantic/catalog reviews and the full Python/Rust and schema gates passed before acceptance. No Excel spot-checks were run; no source code was copied and no runtime dependency was added. Run 21 adds bounded targeted scalar formula calculation to the Python workbook adapter and aligns CONCAT numeric text, argument, and UTF-16 text limits; its 21 new shared text cases supplement the workbook package cases. Run 22 adds SORT and UNIQUE with 44 shared cases, including four review regressions for oversized ranges, binary64 output, and reversed-range normalization, plus direct API checks for non-finite SORT key order. SORT and UNIQUE preserve array shape but do not project worksheet spill cells. Their comparison, coercion, output precision, selector, and empty-result details are explicitly Workbook Forge profiles where Microsoft documentation is incomplete. Shared fixtures establish implementation parity, not Excel compatibility; no direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Function batch 1 (2026-11-12) adds 48 functions with 874 shared cases: scalar math and logical constants (SQRT, POWER, EXP, LN, LOG, LOG10, PI, SIGN, CEILING, FLOOR, CEILING.MATH, FLOOR.MATH, MROUND, TRUE, FALSE, XOR), range statistics (PRODUCT, SUMSQ, SUMPRODUCT, MEDIAN, LARGE, SMALL, RANK.EQ, RANK, STDEV.S, STDEV.P, VAR.S, VAR.P, AVERAGEA, MODE.SNGL), text, selection and dimensions (CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CODE, CHOOSE, HLOOKUP, ROWS, COLUMNS), and cash-flow finance (NPV, IRR, XNPV, XIRR, RATE, MIRR). Expected values come from Microsoft's published examples, exact rational or high-precision decimal arithmetic, and closed forms, never from either engine. Each function's semantic_specs entry separates what Microsoft documents from Workbook Forge profiles. IRR, XIRR and RATE use Newton's method from the guess as a profile, because Microsoft documents their accuracy and number of tries but not their technique; Excel can return a different rate, or a rate where Workbook Forge returns #NUM!, when a series has several rates or the search does not settle. Error values inside references propagate in these functions although several Microsoft pages say they are ignored. Array constants, whole-row and whole-column references, CHAR codes 128 to 255 and non-ASCII CODE are refused. A review of the batch on the same day added 24 of those cases, all but one of them profiles, corrected Rust so that an error value given as ref to RANK or RANK.EQ is returned as in Python, and recorded further departures from Microsoft's pages in semantic_specs: the FLOOR.MATH page's two sentences on mode disagree, CEILING.MATH's printed number range is not applied, RANK accepts a computed array, XNPV accepts a payment on the first date, and NPV counts directly typed logical values and numeric text. POWER(0,0)=1 and POWER(0,-1)=#NUM! follow the ^ operator; third-party reports that Excel returns #NUM! and #DIV/0! are recorded and were not observed in Excel by this project. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Circular trigonometry adds SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, DEGREES and RADIANS. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places, and exact identities such as the sine of 0 being 0 and ATAN2(0, 0) being #DIV/0!. An 80-digit series evaluation of cos(1.047), tan(0.785), pi/6, 2*pi/3, pi/4, 3*pi/4 and 3*pi/2 rounds to the same digits Microsoft prints. ASIN and ACOS return #NUM! outside -1 to 1; those pages state the domain and do not name the error. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Reciprocal trigonometry adds COT, CSC, SEC, ACOT, COTH, CSCH, SECH and ACOTH. Expected values are the numbers Microsoft prints on each function page, compared after rounding to those decimal places or significant figures, independent reciprocal identities, and Microsoft's documented COT(0)=#DIV/0! and |number|<2^27 magnitude bound. ACOTH outside |number|>1 returns #NUM!. No direct Excel Desktop checks were run. No source code was copied and no runtime dependency was added. Array shaping adds TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSECOLS, CHOOSEROWS, TAKE, DROP and EXPAND. Expected values come from Microsoft pages and independent SEQUENCE/array-constant arithmetic, never from either engine. Worksheet spill projection remains unsupported. Engineering complex/CONVERT batch (2026-12-14) adds COMPLEX, the IM* engineering family (IMABS/IMAGINARY/IMARGUMENT/IMCONJUGATE/IMCOS/IMCOSH/IMCOT/IMCSC/IMCSCH/IMDIV/IMEXP/IMLN/IMLOG10/IMLOG2/IMPOWER/IMPRODUCT/IMREAL/IMSEC/IMSECH/IMSIN/IMSINH/IMSQRT/IMSUB/IMSUM/IMTAN), and CONVERT with Microsoft unit table, metric/binary prefixes, and Kelvin temperature paths. BESSEL* and ARRAYTOTEXT remain catalog-only: BESSELJ series did not match Microsoft printed digits to fixture tolerance without a heavy special-function dependency; ARRAYTOTEXT needs General-format array rendering. Expected values from Microsoft pages or independent SI/complex arithmetic, never from either engine. Statistical distributions + ERF batch (2026-12-15) adds 60 functions (ERF/ERFC family, normal/lognormal/exponential/Weibull/gamma/beta/binomial/Poisson/chi-square/t/F/confidence/standardize, with compatibility aliases). BESSEL* and ARRAYTOTEXT remain catalog-only. CHISQ.TEST/T.TEST/F.TEST and BINOM.DIST.RANGE remain catalog-only (array/test and range-sum forms). Expected values from Microsoft pages or independent arithmetic; some inverse printed digits skipped for round-trip fixtures. Descriptive/hypothesis statistics batch (2026-12-15) adds 45 functions (CHISQ.TEST/T.TEST/F.TEST/Z.TEST/BINOM.DIST.RANGE and aliases; SLOPE-family; PERCENTILE/QUARTILE/PERCENTRANK/RANK.AVG; COVARIANCE/CORREL/PEARSON; DEVSQ/AVEDEV/GEOMEAN/HARMEAN/SKEW*/FISHER*/TRIMMEAN/MODE.MULT; STDEV/VAR/MODE aliases). FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, FREQUENCY, KURT, PROB, HYPGEOM/NEGBINOM, MAXA/MINA/STDEVA/VARA family, ODDF*/ODDL*, BESSEL* and ARRAYTOTEXT remain catalog-only. Expected values from Microsoft pages or independent arithmetic, never from either engine. Catalog batch eleven (2026-12-15) adds KURT, PROB, FREQUENCY, HYPGEOM.DIST/HYPGEOMDIST, NEGBINOM.DIST/NEGBINOMDIST, MAXA/MINA/STDEVA/STDEVPA/VARA/VARPA, and LOGINV. FORECAST.ETS*, LINEST/LOGEST/TREND/GROWTH, ODDF*/ODDL*, BESSEL*, ARRAYTOTEXT, database D*, cube, web, LAMBDA runtime, and locale/DBCS text remain catalog-only."
   },
   "semantic_specs": {
     "ACOS": {
@@ -23857,6 +24165,460 @@
       },
       "source_refs": [
         "ms-ztest"
+      ]
+    },
+    "FREQUENCY": {
+      "arguments": [
+        {
+          "name": "data_array",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "bins_array",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "array"
+      },
+      "semantics": {
+        "definition": "Vertical frequency counts for data_array values in bins_array intervals.",
+        "documented_behavior": "Microsoft documents FREQUENCY as returning one more count than the number of bins.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Empty bins return a single count of data elements. Worksheet spill projection remains unsupported."
+      },
+      "source_refs": [
+        "ms-frequency"
+      ]
+    },
+    "HYPGEOM.DIST": {
+      "arguments": [
+        {
+          "name": "sample_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_sample",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "population_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_pop",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "cumulative",
+          "kind": "logical",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Hypergeometric distribution PMF or CDF.",
+        "documented_behavior": "Microsoft documents HYPGEOM.DIST and the example HYPGEOM.DIST(1,4,8,20,FALSE)=0.3633.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Arguments are truncated toward zero before domain checks."
+      },
+      "source_refs": [
+        "ms-hypgeom-dist"
+      ]
+    },
+    "HYPGEOMDIST": {
+      "arguments": [
+        {
+          "name": "sample_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_sample",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "population_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_pop",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Compatibility hypergeometric PMF (no cumulative argument).",
+        "documented_behavior": "Microsoft documents HYPGEOMDIST as the compatibility PMF form replaced by HYPGEOM.DIST.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Arguments are truncated toward zero before domain checks."
+      },
+      "source_refs": [
+        "ms-hypgeomdist"
+      ]
+    },
+    "KURT": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "number-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Sample excess kurtosis of a data set.",
+        "documented_behavior": "Microsoft documents KURT and the example kurtosis -0.151799637.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Fewer than four numbers or zero sample variance returns #DIV/0!."
+      },
+      "source_refs": [
+        "ms-kurt"
+      ]
+    },
+    "LOGINV": {
+      "arguments": [
+        {
+          "name": "probability",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "mean",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "standard_dev",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Compatibility inverse lognormal (alias of LOGNORM.INV).",
+        "documented_behavior": "Microsoft documents LOGINV as replaced by LOGNORM.INV with example 4.0000252.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shares the LOGNORM.INV Acklam normal-quantile kernel."
+      },
+      "source_refs": [
+        "ms-loginv"
+      ]
+    },
+    "MAXA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Largest value, counting logicals in references.",
+        "documented_behavior": "Microsoft documents MAXA and the example MAXA(...TRUE)=1.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; empty arguments return 0."
+      },
+      "source_refs": [
+        "ms-maxa"
+      ]
+    },
+    "MINA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Smallest value, counting logicals in references.",
+        "documented_behavior": "Microsoft documents MINA and the example MINA(...FALSE)=0.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; empty arguments return 0."
+      },
+      "source_refs": [
+        "ms-mina"
+      ]
+    },
+    "NEGBINOM.DIST": {
+      "arguments": [
+        {
+          "name": "number_f",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "probability_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "cumulative",
+          "kind": "logical",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Negative binomial distribution PMF or CDF.",
+        "documented_behavior": "Microsoft documents NEGBINOM.DIST and the example NEGBINOM.DIST(10,5,0.25,FALSE)=0.0550487.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "number_f and number_s are truncated toward zero before domain checks."
+      },
+      "source_refs": [
+        "ms-negbinom-dist"
+      ]
+    },
+    "NEGBINOMDIST": {
+      "arguments": [
+        {
+          "name": "number_f",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "number_s",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "probability_s",
+          "kind": "number",
+          "required": true
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Compatibility negative binomial PMF (no cumulative argument).",
+        "documented_behavior": "Microsoft documents NEGBINOMDIST as the compatibility PMF form replaced by NEGBINOM.DIST.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "number_f and number_s are truncated toward zero before domain checks."
+      },
+      "source_refs": [
+        "ms-negbinomdist"
+      ]
+    },
+    "PROB": {
+      "arguments": [
+        {
+          "name": "x_range",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "prob_range",
+          "kind": "number-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "lower_limit",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "upper_limit",
+          "kind": "number",
+          "required": false
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Probability that x is between the given limits.",
+        "documented_behavior": "Microsoft documents PROB and the examples PROB(...,2)=0.1 and PROB(...,1,3)=0.8.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Probability sum tolerance of 1e-9 is a Workbook Forge profile."
+      },
+      "source_refs": [
+        "ms-prob"
+      ]
+    },
+    "STDEVA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Sample standard deviation counting logicals in references.",
+        "documented_behavior": "Microsoft documents STDEVA and the example 27.46391572.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; uses the n-1 sample divisor."
+      },
+      "source_refs": [
+        "ms-stdeva"
+      ]
+    },
+    "STDEVPA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Population standard deviation counting logicals in references.",
+        "documented_behavior": "Microsoft documents STDEVPA as the population form of STDEVA.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; uses the n population divisor."
+      },
+      "source_refs": [
+        "ms-stdevpa"
+      ]
+    },
+    "VARA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Sample variance counting logicals in references.",
+        "documented_behavior": "Microsoft documents VARA and the example 754.26667.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; uses the n-1 sample divisor."
+      },
+      "source_refs": [
+        "ms-vara"
+      ]
+    },
+    "VARPA": {
+      "arguments": [
+        {
+          "name": "arg1",
+          "kind": "value-reference-range-or-array",
+          "required": true
+        },
+        {
+          "name": "arg_n",
+          "kind": "value-reference-range-or-array",
+          "required": false,
+          "max_additional": 254
+        }
+      ],
+      "returns": {
+        "kind": "number",
+        "shape": "scalar"
+      },
+      "semantics": {
+        "definition": "Population variance counting logicals in references.",
+        "documented_behavior": "Microsoft documents VARPA as the population form of VARA.",
+        "implementation": "Python and Rust each implement this function by hand and do not call each other.",
+        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference is ignored; uses the n population divisor."
+      },
+      "source_refs": [
+        "ms-varpa"
       ]
     }
   }
