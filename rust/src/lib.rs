@@ -32,7 +32,7 @@ pub use toolkit::{
 };
 pub use volatile::CalcContext;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -224,6 +224,7 @@ pub fn evaluate_result_with_caches(
         cell_key,
         random_sites,
         lookup_caches: Some(caches),
+        let_bindings: RefCell::new(HashMap::new()),
     };
     match eval(&expression, &env)? {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
@@ -290,7 +291,9 @@ enum Expr {
     Error(FormulaError),
     Missing,
     Native(CalcValue), // typed primitive values; never emitted by the formula parser
-    Ref(String, String), // sheet, A1
+    /// A LET-bound name (uppercase). Only emitted inside LET value/calc parse.
+    Ident(String),
+    Ref(String, String),           // sheet, A1
     Range(String, String, String), // sheet, start, end
     Unary(char, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>),
@@ -333,6 +336,8 @@ struct Environment<'a> {
     random_sites: HashMap<usize, u64>,
     /// Pass-level range and exact-match caches; shared across formulas when set.
     lookup_caches: Option<&'a LookupCaches>,
+    /// Runtime bindings for LET name/value pairs (uppercase keys).
+    let_bindings: RefCell<HashMap<String, CalcValue>>,
 }
 
 impl Environment<'_> {
@@ -590,6 +595,8 @@ struct Parser<'n> {
     tokens: Vec<Token>,
     pos: usize,
     names: Option<names::NameScope<'n>>,
+    /// Uppercase names bound by an enclosing LET during value/calc parse.
+    let_names: HashSet<String>,
 }
 
 impl<'n> Parser<'n> {
@@ -623,6 +630,7 @@ impl<'n> Parser<'n> {
             tokens,
             pos: 0,
             names,
+            let_names: HashSet::new(),
         };
         parser.validate_nesting()?;
         Ok(parser)
@@ -838,7 +846,7 @@ impl<'n> Parser<'n> {
         }
     }
 
-    fn parse_name_or_call(&mut self, mut name: String, quoted: bool) -> Result<Expr, FormulaError> {
+    fn parse_name_or_call(&mut self, name: String, quoted: bool) -> Result<Expr, FormulaError> {
         // A 3D reference spans a run of sheets: `Jan:Mar!B2` lexes as
         // name, colon, name, bang; `'Q2 Apr:Q2 May'!B2` as one quoted name
         // holding the colon (Excel forbids ':' in a sheet name).
@@ -882,6 +890,10 @@ impl<'n> Parser<'n> {
             return Ok(Expr::Ref(sheet, address));
         }
         if self.peek() == Some(&Token::LParen) {
+            let upper = name.to_ascii_uppercase();
+            if upper == "LET" {
+                return self.parse_let_call();
+            }
             self.take();
             let mut args = Vec::new();
             if self.peek() != Some(&Token::RParen) {
@@ -902,7 +914,11 @@ impl<'n> Parser<'n> {
                 }
             }
             self.expect(Token::RParen)?;
-            return Ok(Expr::Call(name.to_ascii_uppercase(), args));
+            return Ok(Expr::Call(upper, args));
+        }
+        let upper = name.to_ascii_uppercase();
+        if self.let_names.contains(&upper) {
+            return Ok(Expr::Ident(upper));
         }
         // An unqualified identifier is an A1 reference if it has the expected
         // shape; anything else (R1C1Total, C3PO, RC_Rate) is a name, reported
@@ -915,8 +931,91 @@ impl<'n> Parser<'n> {
                 "unsupported name '{name}'"
             )));
         }
-        name.make_ascii_uppercase();
-        Ok(Expr::Ref(String::new(), name))
+        Ok(Expr::Ref(String::new(), upper))
+    }
+
+    fn parse_let_call(&mut self) -> Result<Expr, FormulaError> {
+        // Caller already saw LET + '(' peek; consume '('.
+        self.take();
+        let saved_names = self.let_names.clone();
+        let mut args = Vec::new();
+        let result = (|| {
+            loop {
+                match self.peek().cloned() {
+                    Some(Token::Ident(raw))
+                        if self.tokens.get(self.pos + 1) != Some(&Token::LParen)
+                            && self.tokens.get(self.pos + 1) != Some(&Token::Bang) =>
+                    {
+                        let name_upper = raw.to_ascii_uppercase();
+                        let next = self.tokens.get(self.pos + 1).cloned();
+                        if next == Some(Token::RParen) {
+                            self.take();
+                            if name_upper == "TRUE" {
+                                args.push(Expr::Bool(true));
+                            } else if name_upper == "FALSE" {
+                                args.push(Expr::Bool(false));
+                            } else if self.let_names.contains(&name_upper) {
+                                args.push(Expr::Ident(name_upper));
+                            } else if validate_cell_ref(&raw).is_ok() {
+                                args.push(Expr::Ref(String::new(), name_upper));
+                            } else if let Some(scope) = &self.names {
+                                args.push(scope.resolve(&raw)?);
+                            } else {
+                                return Err(FormulaError::Unsupported(format!(
+                                    "unsupported name '{raw}'"
+                                )));
+                            }
+                            self.expect(Token::RParen)?;
+                            break;
+                        }
+                        if next == Some(Token::Comma) {
+                            if name_upper == "TRUE" || name_upper == "FALSE" {
+                                return Err(FormulaError::Parse(
+                                    "LET name cannot be TRUE or FALSE".into(),
+                                ));
+                            }
+                            if validate_cell_ref(&raw).is_ok() {
+                                // Cell-shaped tokens cannot be LET names (Excel
+                                // range-syntax rule); treat as a calculation.
+                                args.push(self.parse_expression(0)?);
+                                self.expect(Token::RParen)?;
+                                break;
+                            }
+                            self.take();
+                            self.take(); // comma
+                            let value = self.parse_expression(0)?;
+                            args.push(Expr::Ident(name_upper.clone()));
+                            args.push(value);
+                            self.let_names.insert(name_upper);
+                            if self.peek() == Some(&Token::RParen) {
+                                return Err(FormulaError::Parse(
+                                    "LET requires a calculation as the final argument".into(),
+                                ));
+                            }
+                            self.expect(Token::Comma)?;
+                            continue;
+                        }
+                        // Ident starts a calculation expression.
+                        args.push(self.parse_expression(0)?);
+                        self.expect(Token::RParen)?;
+                        break;
+                    }
+                    _ => {
+                        args.push(self.parse_expression(0)?);
+                        self.expect(Token::RParen)?;
+                        break;
+                    }
+                }
+            }
+            if args.len() < 3 || args.len() % 2 == 0 {
+                return Err(FormulaError::Parse(
+                    "LET requires one or more name/value pairs and a final calculation".into(),
+                ));
+            }
+            Ok(Expr::Call("LET".into(), args))
+        })();
+        self.let_names = saved_names;
+        result
     }
 
     fn expect(&mut self, expected: Token) -> Result<(), FormulaError> {
@@ -1195,6 +1294,12 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
         Expr::Error(error) => Ok(scalar(Value::Error(error.clone()))),
         Expr::Missing => Err(FormulaError::Value),
         Expr::Native(value) => Ok(value.clone()),
+        Expr::Ident(name) => env
+            .let_bindings
+            .borrow()
+            .get(name)
+            .cloned()
+            .ok_or(FormulaError::Name),
         Expr::Array(columns, items) => {
             let items: Vec<Value> = items
                 .iter()
@@ -1262,6 +1367,7 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 | "SORTBY" | "TRIMRANGE" => {
                     worksheet_functions::array_shaping_call(name, args, env)
                 }
+                "LET" => let_call(args, env),
                 "IF" | "IFERROR" | "IFNA" | "IFS" | "SWITCH" => selection_call(name, args, env),
                 "XLOOKUP" | "XMATCH" => xlookup_family(name, args, env),
                 "INDEX" => index_call(name, args, env),
@@ -3956,7 +4062,7 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "CODE" | "UNICHAR" | "UNICODE" => {
             return worksheet_functions::text_call(name, args, env);
         }
-        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" => {
+        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
             return worksheet_functions::text_format_call(name, args, env);
         }
         "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),
@@ -6071,6 +6177,36 @@ fn is_gregorian_leap_year(year: i32) -> bool {
 }
 
 #[inline(never)]
+fn let_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+    if args.len() < 3 || args.len() % 2 == 0 {
+        return Err(FormulaError::Value);
+    }
+    let saved = env.let_bindings.borrow().clone();
+    let result = (|| {
+        let mut index = 0;
+        while index + 1 < args.len() - 1 {
+            let Expr::Ident(name) = &args[index] else {
+                return Err(FormulaError::Value);
+            };
+            // Bind Excel errors as values so later pairs / the calculation can
+            // catch them with IFERROR/IFNA (Microsoft LET stores intermediate
+            // results, including errors). Match the IFERROR / array paths.
+            let value = match eval(&args[index + 1], env) {
+                Ok(value) => value,
+                Err(error) if error.excel_code().is_some() => {
+                    CalcValue::Scalar(Value::Error(error))
+                }
+                Err(error) => return Err(error),
+            };
+            env.let_bindings.borrow_mut().insert(name.clone(), value);
+            index += 2;
+        }
+        eval(&args[args.len() - 1], env)
+    })();
+    *env.let_bindings.borrow_mut() = saved;
+    result
+}
+
 fn selection_call(
     name: &str,
     args: &[Expr],
@@ -9204,6 +9340,23 @@ mod tests {
         assert_eq!(
             evaluate("=COUNTIF(1,1)", &empty, "Sheet1"),
             Err(FormulaError::Value)
+        );
+    }
+
+    #[test]
+    fn let_binds_names_for_calculation() {
+        // Microsoft LET page: LET(x, 5, SUM(x, 1)) = 6.
+        assert_eq!(
+            evaluate("=LET(x, 5, SUM(x, 1))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(6.0))
+        );
+        assert_eq!(
+            evaluate("=LET(x, 1, LET(y, x+1, y*2))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(4.0))
+        );
+        assert_eq!(
+            evaluate("=LET(x, 1, LET(x, 2, x))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(2.0))
         );
     }
 

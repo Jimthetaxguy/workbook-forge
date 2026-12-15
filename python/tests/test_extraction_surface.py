@@ -17,7 +17,7 @@ def test_extraction_catalog_projection_and_embedded_copy():
     catalog = json.loads((ROOT / 'catalog/extraction-patterns.json').read_text())
     assert catalog['functions']['SUM']['python'] == 'conformance-tested'
     assert catalog['functions']['SUM']['rust'] == 'conformance-tested'
-    assert catalog['functions']['LET']['python'] == 'catalogued'
+    assert catalog['functions']['LAMBDA']['python'] == 'catalogued'
     assert len({pattern['id'] for pattern in catalog['patterns']}) == len(catalog['patterns'])
     schema = json.loads((ROOT / 'catalog/extraction-report.schema.json').read_text())
     jsonschema.Draft202012Validator.check_schema(schema)

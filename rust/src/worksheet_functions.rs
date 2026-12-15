@@ -6765,7 +6765,7 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     text_number_format(number, format_text)
 }
 
-/// FIXED, DOLLAR, NUMBERVALUE and TEXT.
+/// FIXED, DOLLAR, NUMBERVALUE, TEXT and VALUETOTEXT.
 #[inline(never)]
 pub(super) fn text_format_call(
     name: &str,
@@ -6777,9 +6777,13 @@ pub(super) fn text_format_call(
         "DOLLAR" => (1, 2),
         "NUMBERVALUE" => (1, 3),
         "TEXT" => (2, 2),
+        "VALUETOTEXT" => (1, 2),
         _ => unreachable!("text_format_call name is a ledger text-format function"),
     };
     arity(name, args, min, max)?;
+    if name == "VALUETOTEXT" {
+        return valuetotext_call(args, env);
+    }
     if args
         .iter()
         .any(|argument| matches!(argument, Expr::Missing))
@@ -6833,6 +6837,43 @@ pub(super) fn text_format_call(
         }
         _ => unreachable!("text_format_call name is a ledger text-format function"),
     }
+}
+
+fn valuetotext_render(value: &Value, strict: bool) -> Result<String, FormulaError> {
+    match value {
+        Value::Error(error) => Ok(error.excel_code().unwrap_or("#VALUE!").to_string()),
+        Value::Blank => Ok(String::new()),
+        Value::Bool(flag) => Ok(if *flag { "TRUE" } else { "FALSE" }.into()),
+        Value::Text(text) => Ok(if strict {
+            format!("\"{}\"", text.replace('"', "\"\""))
+        } else {
+            text.clone()
+        }),
+        Value::Number(number) => {
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            Ok(excel_general_number(*number))
+        }
+    }
+}
+
+fn valuetotext_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    // Microsoft examples render error cells as their error text.
+    let value = match argument(&args[0], env)? {
+        CalcValue::Scalar(v) | CalcValue::Referenced(v) => v,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    let mut format_mode = 0_i64;
+    if args.len() >= 2 && !matches!(&args[1], Expr::Missing) {
+        let mode = to_number(&eval_scalar(&args[1], env)?)?;
+        let truncated = mode.trunc() as i64;
+        if truncated != 0 && truncated != 1 {
+            return Err(FormulaError::Value);
+        }
+        format_mode = truncated;
+    }
+    bounded_text(valuetotext_render(&value, format_mode == 1)?)
 }
 
 /// Dynamic-array shaping: TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*,
@@ -7940,6 +7981,175 @@ fn special_erfc(x: f64) -> f64 {
     }
 }
 
+const EULER_MASCHERONI: f64 = 0.577_215_664_901_532_9;
+
+fn digamma_positive_int(m: i32) -> f64 {
+    let mut sum = -EULER_MASCHERONI;
+    for i in 1..m {
+        sum += 1.0 / f64::from(i);
+    }
+    sum
+}
+
+fn factorial_u(n: u32) -> f64 {
+    let mut out = 1.0;
+    for i in 2..=n {
+        out *= f64::from(i);
+    }
+    out
+}
+
+fn bessel_i_integer(x: f64, n: i32) -> f64 {
+    let half = x * 0.5;
+    let mut term = 1.0;
+    for i in 1..=n {
+        term *= half / f64::from(i);
+    }
+    let mut total = term;
+    for k in 1..500 {
+        term *= (half * half) / (f64::from(k) * f64::from(k + n));
+        total += term;
+        if term.abs() < 1e-20 * total.abs().max(1.0) {
+            break;
+        }
+    }
+    total
+}
+
+fn bessel_j_integer(x: f64, n: i32) -> f64 {
+    let half = x * 0.5;
+    let mut term = 1.0;
+    for i in 1..=n {
+        term *= half / f64::from(i);
+    }
+    let mut total = term;
+    for k in 1..500 {
+        term *= -(half * half) / (f64::from(k) * f64::from(k + n));
+        total += term;
+        if term.abs() < 1e-20 * total.abs().max(1.0) {
+            break;
+        }
+    }
+    total
+}
+
+fn bessel_y1(x: f64) -> f64 {
+    let j1 = bessel_j_integer(x, 1);
+    let total =
+        (2.0 / std::f64::consts::PI) * j1 * (x * 0.5).ln() - 2.0 / (std::f64::consts::PI * x);
+    let half = x * 0.5;
+    let mut acc = 0.0;
+    for k in 0..400 {
+        let coeff = (digamma_positive_int(k + 1) + digamma_positive_int(k + 2))
+            / (factorial_u(k as u32) * factorial_u((k + 1) as u32));
+        let term = if k % 2 == 0 {
+            coeff * half.powi(2 * k)
+        } else {
+            -coeff * half.powi(2 * k)
+        };
+        acc += term;
+        if term.abs() < 1e-20 * acc.abs().max(1.0) {
+            break;
+        }
+    }
+    total - (x / (2.0 * std::f64::consts::PI)) * acc
+}
+
+fn bessel_yn_integer(x: f64, n: i32) -> f64 {
+    if n == 1 {
+        return bessel_y1(x);
+    }
+    if n == 0 {
+        let j0 = bessel_j_integer(x, 0);
+        let total = (2.0 / std::f64::consts::PI) * j0 * (x * 0.5).ln();
+        let half2 = (x * 0.5) * (x * 0.5);
+        let mut term = 1.0;
+        let mut acc = 0.0;
+        for k in 0..400 {
+            acc += digamma_positive_int(k + 1) * term;
+            term *= half2 / (f64::from(k + 1) * f64::from(k + 1));
+            if term.abs() < 1e-20 {
+                break;
+            }
+        }
+        return total + (2.0 / std::f64::consts::PI) * acc;
+    }
+    let mut y_nm1 = bessel_yn_integer(x, 0);
+    let mut y_n = bessel_y1(x);
+    for order in 1..n {
+        let y_np1 = (2.0 * f64::from(order) / x) * y_n - y_nm1;
+        y_nm1 = y_n;
+        y_n = y_np1;
+    }
+    y_n
+}
+
+fn bessel_k1(x: f64) -> f64 {
+    let i1 = bessel_i_integer(x, 1);
+    let total = (x * 0.5).ln() * i1 + 1.0 / x;
+    let half = x * 0.5;
+    let mut acc = 0.0;
+    for k in 0..400 {
+        let num = digamma_positive_int(k + 1) + digamma_positive_int(k + 2);
+        let den = factorial_u(k as u32) * factorial_u((k + 1) as u32);
+        let term = (num / den) * half.powi(2 * k + 1);
+        acc += term;
+        if term.abs() < 1e-22 * acc.abs().max(1.0) {
+            break;
+        }
+    }
+    total - 0.5 * acc
+}
+
+fn bessel_kn_integer(x: f64, n: i32) -> f64 {
+    if n == 1 {
+        return bessel_k1(x);
+    }
+    if n == 0 {
+        let i0 = bessel_i_integer(x, 0);
+        let total = -i0 * (x * 0.5).ln();
+        let half2 = (x * 0.5) * (x * 0.5);
+        let mut term = 1.0;
+        let mut acc = 0.0;
+        for k in 0..400 {
+            acc += digamma_positive_int(k + 1) * term;
+            term *= half2 / (f64::from(k + 1) * f64::from(k + 1));
+            if term.abs() < 1e-20 {
+                break;
+            }
+        }
+        return total + acc;
+    }
+    let mut k_nm1 = bessel_kn_integer(x, 0);
+    let mut k_n = bessel_k1(x);
+    for order in 1..n {
+        let k_np1 = k_nm1 + (2.0 * f64::from(order) / x) * k_n;
+        k_nm1 = k_n;
+        k_n = k_np1;
+    }
+    k_n
+}
+
+fn bessel_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    let numbers = number_arguments(args, env)?;
+    let x = numbers[0];
+    let n_raw = numbers[1];
+    if n_raw < 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let n = n_raw.trunc() as i32;
+    if matches!(name, "BESSELK" | "BESSELY") && x <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = match name {
+        "BESSELI" => bessel_i_integer(x, n),
+        "BESSELK" => bessel_kn_integer(x, n),
+        "BESSELY" => bessel_yn_integer(x, n),
+        _ => unreachable!("bessel_call only handles BESSEL I/K/Y"),
+    };
+    finite_number(result)
+}
+
 fn normal_pdf(z: f64) -> f64 {
     (-0.5 * z * z).exp() / SQRT2PI
 }
@@ -8124,6 +8334,7 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
     Some(match name {
         "ERF" => (1, 2),
         "ERF.PRECISE" | "ERFC" | "ERFC.PRECISE" => (1, 1),
+        "BESSELI" | "BESSELK" | "BESSELY" => (2, 2),
         "NORM.DIST" | "NORMDIST" => (4, 4),
         "NORM.INV" | "NORMINV" => (3, 3),
         "NORM.S.DIST" => (2, 2),
@@ -8192,6 +8403,7 @@ pub(super) fn distribution_call(
                 _ => finite_number(special_erfc(numbers[0])),
             }
         }
+        "BESSELI" | "BESSELK" | "BESSELY" => bessel_call(name, args, env),
         "NORM.S.DIST" => {
             let z = to_number(&scalar_value(&args[0], env)?)?;
             let cum = truthy(&scalar_value(&args[1], env)?)?;

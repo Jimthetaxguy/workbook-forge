@@ -107,6 +107,7 @@ _TEXT_FORMAT_ARITY = {
     "DOLLAR": (1, 2),
     "NUMBERVALUE": (1, 3),
     "TEXT": (2, 2),
+    "VALUETOTEXT": (1, 2),
 }
 
 _ARRAY_SHAPING_NAMES = frozenset({
@@ -622,11 +623,13 @@ def _text_format_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """FIXED, DOLLAR, NUMBERVALUE and TEXT."""
+    """FIXED, DOLLAR, NUMBERVALUE, TEXT and VALUETOTEXT."""
     low, high = _TEXT_FORMAT_ARITY[name]
     arity_error = _arity_range(name, low, high, len(children))
     if arity_error is not None:
         return arity_error
+    if name == "VALUETOTEXT":
+        return _valuetotext_call(children, cells, sheet_name, budget)
     if name == "TEXT":
         values = _scalar_arguments(children, cells, sheet_name, budget)
         if isinstance(values, ErrorValue):
@@ -695,6 +698,59 @@ def _text_format_call(
     if isinstance(result, ErrorValue):
         return result
     return _bounded_text(result, "FIXED")
+
+
+def _valuetotext_render(value: object, strict: bool) -> str | ErrorValue:
+    """Render one scalar for VALUETOTEXT (Microsoft concise=0 / strict=1)."""
+    value = _dereference(value)
+    if isinstance(value, ErrorValue):
+        return value.code
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "VALUETOTEXT value must be scalar")
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, str):
+        if strict:
+            return '"' + value.replace('"', '""') + '"'
+        return value
+    if isinstance(value, (int, float)):
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        return _excel_general_number(number)
+    return ErrorValue("#VALUE!", "VALUETOTEXT value type is unsupported")
+
+
+def _valuetotext_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """VALUETOTEXT(value, [format]) from Microsoft's concise/strict examples."""
+    value = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        # Propagate input errors only when format itself fails; Microsoft's
+        # examples render error cells as their error text.
+        pass
+    format_mode = 0
+    if len(children) >= 2 and children[1].kind != "missing":
+        mode = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(mode, ErrorValue):
+            return mode
+        truncated = math.trunc(mode)
+        if truncated not in (0, 1):
+            return ErrorValue("#VALUE!", "VALUETOTEXT format must be 0 or 1")
+        format_mode = truncated
+    if isinstance(value, ErrorValue):
+        rendered = value.code
+    else:
+        rendered = _valuetotext_render(value, strict=format_mode == 1)
+        if isinstance(rendered, ErrorValue):
+            return rendered
+    return _bounded_text(rendered, "VALUETOTEXT")
 
 
 def _text_call(
@@ -3716,14 +3772,21 @@ _COMPLEX_ARITY = {
 
 
 def _excel_general_number(number: float) -> str:
-    """Format a finite float like Excel General for complex text components."""
+    """Format a finite float like Excel General for complex / VALUETOTEXT.
+
+    Twin of Rust ``excel_general_number`` and ``xlsx_features.general_text``:
+    scientific exponents use uppercase ``E`` with a two-digit absolute exponent.
+    """
     if number == 0.0:
         return "0"
     if math.isfinite(number) and number == math.trunc(number) and abs(number) < 1e15:
         return str(int(number))
     text = format(number, ".15g")
     if "e" in text or "E" in text:
-        return text
+        text = text.replace("E", "e")
+        mantissa, exponent = text.split("e", 1)
+        sign = "-" if exponent.startswith("-") else "+"
+        return f"{mantissa}E{sign}{exponent.lstrip('+-').rjust(2, '0')}"
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text
@@ -5764,11 +5827,14 @@ _SQRT2PI = math.sqrt(2.0 * math.pi)
 _TWOPI = 2.0 * math.pi
 
 _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
-    # Engineering error function
+    # Engineering error function / Bessel
     "ERF": (1, 2),
     "ERF.PRECISE": (1, 1),
     "ERFC": (1, 1),
     "ERFC.PRECISE": (1, 1),
+    "BESSELI": (2, 2),
+    "BESSELK": (2, 2),
+    "BESSELY": (2, 2),
     # Normal
     "NORM.DIST": (4, 4),
     "NORMDIST": (4, 4),
@@ -5851,6 +5917,160 @@ def _special_erf(x: float) -> float:
         return 0.0
     p = _gamma_p(0.5, x * x)
     return p if x > 0.0 else -p
+
+
+_EULER_MASCHERONI = 0.5772156649015328606
+
+
+def _digamma_positive_int(m: int) -> float:
+    """digamma(m) for positive integers via ψ(1)=−γ and recurrence."""
+    return -_EULER_MASCHERONI + sum(1.0 / i for i in range(1, m))
+
+
+def _bessel_i_integer(x: float, n: int) -> float:
+    """Modified Bessel I_n(x) for integer n ≥ 0 via power series."""
+    half = x * 0.5
+    term = 1.0
+    for i in range(1, n + 1):
+        term *= half / i
+    # term = (x/2)^n / n!
+    total = term
+    for k in range(1, 500):
+        term *= (half * half) / (k * (k + n))
+        total += term
+        if abs(term) < 1e-20 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _bessel_j_integer(x: float, n: int) -> float:
+    """Bessel J_n(x) for integer n ≥ 0 via power series (used by Y_n)."""
+    half = x * 0.5
+    term = 1.0
+    for i in range(1, n + 1):
+        term *= half / i
+    total = term
+    for k in range(1, 500):
+        term *= -(half * half) / (k * (k + n))
+        total += term
+        if abs(term) < 1e-20 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _bessel_y1(x: float) -> float:
+    """Weber Y_1(x) via the Abramowitz & Stegun series (independent of Excel)."""
+    j1 = _bessel_j_integer(x, 1)
+    total = (2.0 / math.pi) * j1 * math.log(x * 0.5) - 2.0 / (math.pi * x)
+    half = x * 0.5
+    acc = 0.0
+    for k in range(0, 400):
+        coeff = (_digamma_positive_int(k + 1) + _digamma_positive_int(k + 2)) / (
+            math.factorial(k) * math.factorial(k + 1)
+        )
+        term = ((-1) ** k) * coeff * (half ** (2 * k))
+        acc += term
+        if abs(term) < 1e-20 * max(1.0, abs(acc) if acc else 1.0):
+            break
+    return total - (x / (2.0 * math.pi)) * acc
+
+
+def _bessel_yn_integer(x: float, n: int) -> float:
+    """Y_n(x) for integer n ≥ 0 via Y_0/Y_1 recurrence when needed."""
+    if n == 1:
+        return _bessel_y1(x)
+    if n == 0:
+        # Y0(x) = (2/π) J0(x) ln(x/2) + (2/π) Σ …
+        j0 = _bessel_j_integer(x, 0)
+        total = (2.0 / math.pi) * j0 * math.log(x * 0.5)
+        half2 = (x * 0.5) ** 2
+        term = 1.0
+        acc = _digamma_positive_int(1)  # ψ(1) for k=0 term of Σ ψ(k+1)/(k!)^2 (x/2)^{2k}
+        # Standard: Y0 = (2/π)J0 ln(x/2) + (2/π) Σ_{k=0} ψ(k+1)/(k!)^2 (x/2)^{2k}
+        acc = 0.0
+        term = 1.0
+        for k in range(0, 400):
+            acc += _digamma_positive_int(k + 1) * term
+            term *= half2 / ((k + 1) * (k + 1))
+            if abs(term) < 1e-20:
+                break
+        return total + (2.0 / math.pi) * acc
+    # Forward recurrence: Y_{n+1}(x) = (2n/x) Y_n(x) - Y_{n-1}(x)
+    y_nm1 = _bessel_yn_integer(x, 0)
+    y_n = _bessel_y1(x)
+    for order in range(1, n):
+        y_np1 = (2.0 * order / x) * y_n - y_nm1
+        y_nm1, y_n = y_n, y_np1
+    return y_n
+
+
+def _bessel_k1(x: float) -> float:
+    """Modified Bessel K_1(x) via A&S 9.6.11 series."""
+    i1 = _bessel_i_integer(x, 1)
+    total = math.log(x * 0.5) * i1 + 1.0 / x
+    half = x * 0.5
+    acc = 0.0
+    for k in range(0, 400):
+        num = _digamma_positive_int(k + 1) + _digamma_positive_int(k + 2)
+        den = math.factorial(k) * math.factorial(k + 1)
+        term = (num / den) * (half ** (2 * k + 1))
+        acc += term
+        if abs(term) < 1e-22 * max(1.0, abs(acc) if acc else 1.0):
+            break
+    return total - 0.5 * acc
+
+
+def _bessel_kn_integer(x: float, n: int) -> float:
+    """K_n(x) for integer n ≥ 0."""
+    if n == 1:
+        return _bessel_k1(x)
+    if n == 0:
+        i0 = _bessel_i_integer(x, 0)
+        total = -i0 * math.log(x * 0.5)
+        half2 = (x * 0.5) ** 2
+        term = 1.0
+        acc = 0.0
+        for k in range(0, 400):
+            acc += _digamma_positive_int(k + 1) * term
+            term *= half2 / ((k + 1) * (k + 1))
+            if abs(term) < 1e-20:
+                break
+        return total + acc
+    k_nm1 = _bessel_kn_integer(x, 0)
+    k_n = _bessel_k1(x)
+    for order in range(1, n):
+        k_np1 = k_nm1 + (2.0 * order / x) * k_n
+        k_nm1, k_n = k_n, k_np1
+    return k_n
+
+
+def _bessel_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """BESSELI / BESSELK / BESSELY for non-negative integer order."""
+    numbers = _number_arguments(children, cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
+    x, n_raw = numbers[0], numbers[1]
+    if n_raw < 0:
+        return ErrorValue("#NUM!", f"{name} order must be nonnegative")
+    n = int(math.trunc(n_raw))
+    if name in {"BESSELK", "BESSELY"} and x <= 0:
+        return ErrorValue("#NUM!", f"{name} requires a positive x")
+    try:
+        if name == "BESSELI":
+            result = _bessel_i_integer(x, n)
+        elif name == "BESSELK":
+            result = _bessel_kn_integer(x, n)
+        else:
+            result = _bessel_yn_integer(x, n)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+    return _finite_number(result)
 
 
 def _special_erfc(x: float) -> float:
@@ -6109,6 +6329,9 @@ def _stat_dist_call(
         if name == "ERF.PRECISE":
             return _finite_number(_special_erf(numbers[0]))
         return _finite_number(_special_erfc(numbers[0]))
+
+    if name in {"BESSELI", "BESSELK", "BESSELY"}:
+        return _bessel_call(name, children, cells, sheet_name, budget)
 
     # ---- helpers for cumulative bool ----
     def cumulative_at(index: int) -> bool | ErrorValue:

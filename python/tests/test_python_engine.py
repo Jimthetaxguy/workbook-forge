@@ -283,12 +283,19 @@ def test_integral_reference_arguments_and_stored_error_messages():
     assert result["outputs"] == {"index": 22, "error": {"error": "#NAME?"}}
 
 
-def test_unsupported_let_name_is_a_capability_diagnostic_not_parse_error():
-    source = model({"A1": {"formula": "=LET(x,1,x)"}}, {"out": "A1"})
+def test_let_calculates_bound_names():
+    # Microsoft LET page: LET(x, 5, SUM(x, 1)) = 6.
+    source = model({"A1": {"formula": "=LET(x,5,SUM(x,1))"}}, {"out": "A1"})
+    result = json.loads(engine.calculate(source))
+    assert result["outputs"] == {"out": 6}
+    assert result["diagnostics"] == []
+
+
+def test_unsupported_lambda_is_a_capability_diagnostic_not_parse_error():
+    source = model({"A1": {"formula": "=LAMBDA(x,x)(1)"}}, {"out": "A1"})
     result = json.loads(engine.calculate(source))
     assert result["outputs"] == {}
     assert result["diagnostics"][0]["code"] == "unsupported_formula"
-    assert "unsupported name" in result["diagnostics"][0]["message"]
 
 
 @pytest.mark.parametrize(

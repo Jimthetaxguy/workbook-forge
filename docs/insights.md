@@ -14,9 +14,10 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 455 implemented / 66 catalog-only of
-521 inventory functions; 3,846 shared fixture cases; 455 semantic specs; every
-implemented function is still `evidence_grade: dual_engine` and
+**Scope snapshot (from the appendix).** 460 implemented / 61 catalog-only of
+521 inventory functions; 3,904 shared fixture cases; 460 semantic specs;
+455 remain `evidence_grade: dual_engine` and five (`LET`, `VALUETOTEXT`,
+`BESSELI`/`BESSELK`/`BESSELY`) are `expected_value`; all are still
 `profile_class: unclassified`; zero `excel_observed`.
 
 ---
@@ -124,9 +125,11 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-66 catalog-only names. **Skipped families** from the appendix: BESSEL*,
-ARRAYTOTEXT. Odd coupon (`ODDF*`/`ODDL*`), matrix (`MMULT`/…), `LOOKUP`, and
-`PERCENTOF` shipped 2026-12-15 (batch thirteen). Rank 6 reciprocal trigonometry and rank 7 simple
+61 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
+`ARRAYTOTEXT`. `LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY` shipped
+2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
+(`MMULT`/…), `LOOKUP`, and `PERCENTOF` shipped 2026-12-15 (batch thirteen).
+Rank 6 reciprocal trigonometry and rank 7 simple
 financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/
 `DOLLARDE`/`DOLLARFR`/`ISPMT`) shipped 2026-12-13 / 2026-12-14. Rank 3 ledger
 text formats (`TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR`) plus
@@ -161,7 +164,7 @@ hypothesis/descriptive batch (2026-12-15).
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
 | 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, descriptive aggregates, `FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A`, and single-variable `LINEST`/`LOGEST`/`TREND`/`GROWTH` shipped the same day. Leftover `FORECAST.ETS*` and multiple regression remain. | `L` | Closed for the erf/distributions, hypothesis/descriptive, and single-variable LINEST slices; leave ETS and multiple regression for later. |
-| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; BESSEL* deferred (printed J digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
+| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; `BESSELI`/`K`/`Y` + `LET`/`VALUETOTEXT` shipped 2026-12-15; `BESSELJ` deferred (printed digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---
 

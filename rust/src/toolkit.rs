@@ -53,6 +53,9 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "AVERAGEIF",
     "AVERAGEIFS",
     "BASE",
+    "BESSELI",
+    "BESSELK",
+    "BESSELY",
     "BETA.DIST",
     "BETADIST",
     "BETAINV",
@@ -265,6 +268,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "LCM",
     "LEFT",
     "LEN",
+    "LET",
     "LINEST",
     "LN",
     "LOG",
@@ -454,6 +458,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "UNIQUE",
     "UPPER",
     "VALUE",
+    "VALUETOTEXT",
     "VAR",
     "VAR.P",
     "VAR.S",
@@ -1117,6 +1122,7 @@ fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
         Expr::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
         Expr::Error(error) => error.to_string(),
         Expr::Missing => String::new(),
+        Expr::Ident(name) => name.clone(),
         Expr::Native(_) => {
             return Err(ToolkitError::new(
                 "unsupported_operation",

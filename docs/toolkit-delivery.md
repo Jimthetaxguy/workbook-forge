@@ -231,7 +231,7 @@ Both returned revenue **9250**, profit **3290**, and break-even units **1000/17*
 The explanation exposed the contributing cells and formulas; the old imported
 profit cache of 1440 remained separate from the calculated 3290. Preview left
 the original revision unchanged. Both exports reopened through the SDK with
-matching supported content and the unrelated unsupported LET formula intact.
+matching supported content and the unrelated unsupported LAMBDA formula intact.
 Raw package preservation is covered by separate tests, not this consumer trace.
 
 Local evidence is retained in .verification/agent-sdk-live/consumer-report.md,
@@ -332,7 +332,7 @@ Input/output bindings, copied formulas, formatting, and bounded validation trave
 with each language's model. XLSX imports require explicit reattachment of bindings.
 
 `python examples/operating_scenario.py NEW_OUTPUT.xlsx --with-unsupported`
-also generates a separate variant containing `LET(x,1,x)`, imports it, edits a
+also generates a separate variant containing `LAMBDA(x,x)(1)`, imports it, edits a
 supported input, and exports a preservation-aware result. Its assertions check
 that the formula survives unchanged and selecting it as an output produces a
 diagnostic. It does not expand Forge's supported functions.
