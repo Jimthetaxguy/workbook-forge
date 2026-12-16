@@ -6,6 +6,7 @@
 
 pub mod agent;
 pub mod browser_contract;
+pub mod compositions;
 pub mod convert;
 pub mod delimited;
 pub mod envelope;
@@ -321,7 +322,7 @@ pub fn evaluate(
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Expr {
+pub(crate) enum Expr {
     Number(f64, String), // parsed binary64 value and original numeric token
     Text(String),
     Bool(bool),
@@ -2410,7 +2411,7 @@ fn read_range(
     Ok(materialised)
 }
 
-fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
+pub(crate) fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
     let clean = address.replace('$', "");
     let split = clean
         .find(|c: char| c.is_ascii_digit())
@@ -2429,7 +2430,7 @@ fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
     }
     Ok((col_num, row_num))
 }
-fn encode_ref(mut col: usize, row: usize) -> String {
+pub(crate) fn encode_ref(mut col: usize, row: usize) -> String {
     let mut letters = String::new();
     while col > 0 {
         let rem = (col - 1) % 26;
@@ -6299,7 +6300,7 @@ struct Criteria {
 
 /// The error codes both engines can hold in a cell. Criterion text spelling
 /// one of them selects cells holding that error.
-fn error_from_excel_code(code: &str) -> Option<FormulaError> {
+pub(crate) fn error_from_excel_code(code: &str) -> Option<FormulaError> {
     Some(match code.to_ascii_uppercase().as_str() {
         "#VALUE!" => FormulaError::Value,
         "#DIV/0!" => FormulaError::Div0,

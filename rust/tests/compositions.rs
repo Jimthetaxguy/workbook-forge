@@ -1,0 +1,399 @@
+//! Spec 12 composition extract / place — bounded first slice.
+//! Shares `fixtures/composition-cases.jsonl` with the Python tests.
+
+use serde_json::{Value as Json, json};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use workbook_forge::compositions::{
+    count_nodes_in_composition, extract, formulas_equal_under_n, place,
+};
+use workbook_forge::convert::to_toolkit;
+use workbook_forge::model::{self, content_fingerprint};
+use workbook_forge::primitives::{Expression, PrimitiveValue};
+use workbook_forge::toolkit::WorkbookModel;
+use workbook_forge::{FormulaResult, Value};
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures")
+}
+
+fn cases() -> Vec<Json> {
+    let text = fs::read_to_string(fixtures().join("composition-cases.jsonl")).unwrap();
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn document(case: &Json) -> (WorkbookModel, String) {
+    if let Some(name) = case.get("workbook").and_then(|v| v.as_str()) {
+        let raw = fs::read(fixtures().join(name)).unwrap();
+        let workbook = model::hydrate(&raw).unwrap();
+        let mut kinds = BTreeMap::new();
+        if let Some(obj) = case.get("input_kinds").and_then(|v| v.as_object()) {
+            for (k, v) in obj {
+                kinds.insert(k.clone(), v.as_str().unwrap().to_string());
+            }
+        }
+        let (document, _) = to_toolkit(&workbook, &kinds).unwrap();
+        (document, content_fingerprint(&raw))
+    } else {
+        let doc = case.get("document").unwrap().clone();
+        let model: WorkbookModel = serde_json::from_value(doc.clone()).unwrap();
+        let bytes = serde_json::to_vec(&doc).unwrap();
+        (model, content_fingerprint(&bytes))
+    }
+}
+
+fn inputs(case: &Json) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    if let Some(obj) = case.get("inputs").and_then(|v| v.as_object()) {
+        for (k, v) in obj {
+            map.insert(k.clone(), v.as_str().unwrap().to_string());
+        }
+    }
+    map
+}
+
+fn blocker_match(got: &[Json], want: &Json) -> bool {
+    let code = want.get("code").and_then(|v| v.as_str());
+    let cell = want.get("cell").and_then(|v| v.as_str());
+    let detail = want.get("detail").and_then(|v| v.as_str());
+    got.iter().any(|b| {
+        b.get("code").and_then(|v| v.as_str()) == code
+            && (cell.is_none() || b.get("cell").and_then(|v| v.as_str()) == cell)
+            && (detail.is_none() || b.get("detail").and_then(|v| v.as_str()) == detail)
+    })
+}
+
+#[test]
+fn composition_fixture_cases() {
+    for case in cases() {
+        let name = case["name"].as_str().unwrap();
+        let (model, fingerprint) = document(&case);
+        let result = extract(
+            &model,
+            case["output"].as_str().unwrap(),
+            &inputs(&case),
+            case.get("form").and_then(|v| v.as_str()).unwrap_or("inline"),
+            None,
+            Some(&fingerprint),
+        );
+        let expect = &case["expect"];
+        if let Some(blockers) = expect.get("blockers").and_then(|v| v.as_array()) {
+            let got = result["blockers"].as_array().unwrap_or_else(|| {
+                panic!("{name}: expected blockers, got {result}")
+            });
+            for want in blockers {
+                assert!(
+                    blocker_match(got, want),
+                    "{name}: missing {want} in {got:?}"
+                );
+            }
+            continue;
+        }
+        assert!(
+            result.get("composition").is_some(),
+            "{name}: {result}"
+        );
+        if case.get("form").and_then(|v| v.as_str()) == Some("set") {
+            if expect.get("round_trip").and_then(|v| v.as_bool()) == Some(true) {
+                let members = result["composition"]["members"].as_object().unwrap();
+                for (member_name, envelope) in members {
+                    let mut cell = result["extraction"]["output"]["cell"]
+                        .as_str()
+                        .unwrap()
+                        .to_string();
+                    if let Some(items) = result["extraction"]["intermediates"].as_array() {
+                        for item in items {
+                            if item.get("name").and_then(|v| v.as_str()) == Some(member_name) {
+                                cell = item["cell"].as_str().unwrap().to_string();
+                            }
+                        }
+                    }
+                    if member_name == "revenue" || member_name == "profit" {
+                        cell = result["extraction"]["output"]["cell"]
+                            .as_str()
+                            .unwrap()
+                            .to_string();
+                    }
+                    let edits =
+                        place(envelope, &json!({}), &cell, Some(&result["extraction"])).unwrap();
+                    let (sheet, address) = cell.split_once('!').unwrap();
+                    let original = model
+                        .sheets
+                        .iter()
+                        .find(|s| s.name == sheet)
+                        .unwrap()
+                        .cells
+                        .get(address)
+                        .unwrap()
+                        .formula
+                        .as_ref()
+                        .unwrap();
+                    assert!(
+                        formulas_equal_under_n(edits[0]["formula"].as_str().unwrap(), original)
+                            .unwrap(),
+                        "{name}/{member_name}: {} vs {original}",
+                        edits[0]["formula"]
+                    );
+                }
+            }
+            continue;
+        }
+        let composition = &result["composition"];
+        if let Some(nodes) = expect.get("nodes").and_then(|v| v.as_u64()) {
+            assert_eq!(
+                count_nodes_in_composition(composition),
+                Some(nodes as usize),
+                "{name} node count"
+            );
+        }
+        let expression = Expression::from_dict(composition).unwrap();
+        if let Some(value) = expect.get("value") {
+            let mut eval_inputs = BTreeMap::new();
+            for (k, v) in expect["eval"].as_object().unwrap() {
+                eval_inputs.insert(
+                    k.clone(),
+                    PrimitiveValue::Scalar(Value::Number(v.as_f64().unwrap())),
+                );
+            }
+            let result = expression.evaluate(&eval_inputs).unwrap();
+            assert_eq!(
+                result,
+                FormulaResult::Scalar(Value::Number(value.as_f64().unwrap())),
+                "{name}"
+            );
+        }
+        if let Some(error) = expect.get("error").and_then(|v| v.as_str()) {
+            let eval_inputs = BTreeMap::new();
+            let result = expression.evaluate(&eval_inputs).unwrap();
+            match result {
+                FormulaResult::Scalar(Value::Error(e)) => {
+                    assert_eq!(e.excel_code(), Some(error), "{name}")
+                }
+                other => panic!("{name}: expected error, got {other:?}"),
+            }
+        }
+        if let Some(under_n) = expect.get("place_under_n").and_then(|v| v.as_str()) {
+            let edits = place(
+                composition,
+                &json!({}),
+                case["output"].as_str().unwrap(),
+                Some(&result["extraction"]),
+            )
+            .unwrap();
+            assert!(
+                formulas_equal_under_n(edits[0]["formula"].as_str().unwrap(), under_n).unwrap(),
+                "{name}"
+            );
+        }
+        if let Some(place_spec) = expect.get("place") {
+            let edits = place(
+                composition,
+                &place_spec["bindings"],
+                place_spec["result"].as_str().unwrap(),
+                Some(&result["extraction"]),
+            )
+            .unwrap();
+            let formulas = place_spec["formulas_under_n"].as_array().unwrap();
+            assert_eq!(edits.len(), formulas.len(), "{name}");
+            for (edit, formula) in edits.iter().zip(formulas) {
+                assert!(
+                    formulas_equal_under_n(
+                        edit["formula"].as_str().unwrap(),
+                        formula.as_str().unwrap()
+                    )
+                    .unwrap(),
+                    "{name}: {} vs {}",
+                    edit["formula"],
+                    formula
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn extract_uses_an_input_bounded_single_output_closure() {
+    let raw = fs::read(fixtures().join("operating-scenario.workbook.json")).unwrap();
+    let workbook = model::hydrate(&raw).unwrap();
+    let mut kinds = BTreeMap::new();
+    kinds.insert("unit_price".into(), "number".into());
+    kinds.insert("unit_cost".into(), "number".into());
+    kinds.insert("fixed_cost".into(), "number".into());
+    let (document, _) = to_toolkit(&workbook, &kinds).unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("q1".into(), "Forecast!B2".into());
+    inputs.insert("q2".into(), "Forecast!B3".into());
+    inputs.insert("q3".into(), "Forecast!B4".into());
+    inputs.insert("unit_price".into(), "Assumptions!B1".into());
+    let result = extract(
+        &document,
+        "Forecast!F2",
+        &inputs,
+        "inline",
+        None,
+        Some(&content_fingerprint(&raw)),
+    );
+    assert!(result.get("composition").is_some(), "{result}");
+    assert!(result.get("blockers").is_none());
+}
+
+#[test]
+fn extract_profit_inline_evaluates_1440_then_3290_with_28_nodes() {
+    let raw = fs::read(fixtures().join("operating-scenario.workbook.json")).unwrap();
+    let workbook = model::hydrate(&raw).unwrap();
+    let mut kinds = BTreeMap::new();
+    kinds.insert("unit_price".into(), "number".into());
+    kinds.insert("unit_cost".into(), "number".into());
+    kinds.insert("fixed_cost".into(), "number".into());
+    let (document, _) = to_toolkit(&workbook, &kinds).unwrap();
+    let mut inputs = BTreeMap::new();
+    for (k, v) in [
+        ("q1", "Forecast!B2"),
+        ("q2", "Forecast!B3"),
+        ("q3", "Forecast!B4"),
+        ("unit_price", "Assumptions!B1"),
+        ("unit_cost", "Assumptions!B2"),
+        ("fixed_cost", "Assumptions!B3"),
+    ] {
+        inputs.insert(k.into(), v.into());
+    }
+    let result = extract(&document, "Forecast!F3", &inputs, "inline", None, None);
+    let composition = &result["composition"];
+    assert_eq!(count_nodes_in_composition(composition), Some(28));
+    let expression = Expression::from_dict(composition).unwrap();
+    let mut eval = BTreeMap::new();
+    for (k, v) in [
+        ("q1", 100.0),
+        ("q2", 120.0),
+        ("q3", 150.0),
+        ("unit_price", 20.0),
+        ("unit_cost", 8.0),
+        ("fixed_cost", 1000.0),
+    ] {
+        eval.insert(k.into(), PrimitiveValue::Scalar(Value::Number(v)));
+    }
+    assert_eq!(
+        expression.evaluate(&eval).unwrap(),
+        FormulaResult::Scalar(Value::Number(1440.0))
+    );
+    eval.insert(
+        "unit_price".into(),
+        PrimitiveValue::Scalar(Value::Number(25.0)),
+    );
+    assert_eq!(
+        expression.evaluate(&eval).unwrap(),
+        FormulaResult::Scalar(Value::Number(3290.0))
+    );
+}
+
+#[test]
+fn extract_refuses_direct_bool_or_text_literal_under_aggregates() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{"id":"s1","name":"S","cells":{"A1":{"value":null,"formula":"=SUM(TRUE,1)"}},"column_widths":{}}],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
+    let blockers = result["blockers"].as_array().unwrap();
+    assert!(blockers.iter().any(|b| {
+        b.get("detail").and_then(|v| v.as_str()) == Some("profile_difference")
+    }));
+}
+
+#[test]
+fn place_pattern_across_range_shifts_relative_axes_only() {
+    let raw = fs::read(fixtures().join("operating-scenario.workbook.json")).unwrap();
+    let workbook = model::hydrate(&raw).unwrap();
+    let mut kinds = BTreeMap::new();
+    kinds.insert("unit_price".into(), "number".into());
+    let (document, _) = to_toolkit(&workbook, &kinds).unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("quantity".into(), "Forecast!B2".into());
+    inputs.insert("unit_price".into(), "Assumptions!B1".into());
+    let result = extract(&document, "Forecast!C2", &inputs, "inline", None, None);
+    let edits = place(
+        &result["composition"],
+        &json!({"quantity":"B2","unit_price":"Assumptions!$B$1"}),
+        "Forecast!C2:C4",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    for (edit, formula) in edits.iter().zip([
+        "=B2*Assumptions!$B$1",
+        "=B3*Assumptions!$B$1",
+        "=B4*Assumptions!$B$1",
+    ]) {
+        assert!(
+            formulas_equal_under_n(edit["formula"].as_str().unwrap(), formula).unwrap(),
+            "{} vs {formula}",
+            edit["formula"]
+        );
+    }
+}
+
+#[test]
+fn round_trip_into_same_cells_equals_original_under_normalisation() {
+    let raw = fs::read(fixtures().join("operating-scenario.workbook.json")).unwrap();
+    let workbook = model::hydrate(&raw).unwrap();
+    let mut kinds = BTreeMap::new();
+    kinds.insert("unit_price".into(), "number".into());
+    kinds.insert("unit_cost".into(), "number".into());
+    kinds.insert("fixed_cost".into(), "number".into());
+    let (document, _) = to_toolkit(&workbook, &kinds).unwrap();
+    let mut inputs = BTreeMap::new();
+    for (k, v) in [
+        ("q1", "Forecast!B2"),
+        ("q2", "Forecast!B3"),
+        ("q3", "Forecast!B4"),
+        ("unit_price", "Assumptions!B1"),
+        ("unit_cost", "Assumptions!B2"),
+        ("fixed_cost", "Assumptions!B3"),
+    ] {
+        inputs.insert(k.into(), v.into());
+    }
+    let result = extract(&document, "Forecast!F2", &inputs, "set", None, None);
+    let members = result["composition"]["members"].as_object().unwrap();
+    for (member_name, envelope) in members {
+        let mut cell = result["extraction"]["output"]["cell"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        if let Some(items) = result["extraction"]["intermediates"].as_array() {
+            for item in items {
+                if item.get("name").and_then(|v| v.as_str()) == Some(member_name) {
+                    cell = item["cell"].as_str().unwrap().to_string();
+                }
+            }
+        }
+        if member_name == "revenue" {
+            cell = result["extraction"]["output"]["cell"]
+                .as_str()
+                .unwrap()
+                .to_string();
+        }
+        let edits = place(envelope, &json!({}), &cell, Some(&result["extraction"])).unwrap();
+        let (sheet, address) = cell.split_once('!').unwrap();
+        let original = document
+            .sheets
+            .iter()
+            .find(|s| s.name == sheet)
+            .unwrap()
+            .cells
+            .get(address)
+            .unwrap()
+            .formula
+            .as_ref()
+            .unwrap();
+        assert!(
+            formulas_equal_under_n(edits[0]["formula"].as_str().unwrap(), original).unwrap(),
+            "{member_name}: {} vs {original}",
+            edits[0]["formula"]
+        );
+    }
+}

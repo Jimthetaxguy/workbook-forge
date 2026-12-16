@@ -913,7 +913,7 @@ impl CellReference {
             None => self.address(),
         }
     }
-    fn shifted(&self, row_delta: i32, column_delta: i32) -> Result<Self, ToolkitError> {
+    pub(crate) fn shifted(&self, row_delta: i32, column_delta: i32) -> Result<Self, ToolkitError> {
         let mut result = self.clone();
         let row = i64::from(self.row)
             + if self.absolute_row {
@@ -988,7 +988,7 @@ fn validate_expression_depth(expr: &Expr) -> Result<(), ToolkitError> {
 /// A typed expression uses the same parser as the independent evaluator.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Expression {
-    inner: Expr,
+    pub(crate) inner: Expr,
 }
 impl Expression {
     pub fn parse(formula: &str) -> Result<Self, ToolkitError> {
@@ -1121,7 +1121,7 @@ pub struct FormulaReference {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<CellReference>,
 }
-fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
+pub(crate) fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
     Ok(match expr {
         Expr::Number(_, token) => token.clone(),
         Expr::Text(s) => format!("\"{}\"", s.replace('"', "\"\"")),
@@ -1349,7 +1349,7 @@ fn canonical_address(address: &str) -> Result<String, ToolkitError> {
         reference.row as usize,
     ))
 }
-fn key(sheet: &str, address: &str) -> String {
+pub(crate) fn key(sheet: &str, address: &str) -> String {
     format!("{sheet}!{address}")
 }
 impl WorkbookModel {
@@ -1714,10 +1714,10 @@ pub struct CalculationReport {
 type RangePrecedent = (String, u32, u32, u32, u32);
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Graph {
+pub(crate) struct Graph {
     volatile: BTreeSet<String>,
     dependencies: BTreeMap<String, BTreeSet<String>>,
-    errors: BTreeMap<String, ToolkitError>,
+    pub(crate) errors: BTreeMap<String, ToolkitError>,
     dependents: BTreeMap<String, BTreeSet<String>>,
     /// Compact multi-cell ranges: formula → (sheet, row1, col1, row2, col2).
     range_precedents: BTreeMap<String, Vec<RangePrecedent>>,
@@ -1841,7 +1841,10 @@ fn cell_precedents(
     result
 }
 impl Graph {
-    fn build(model: &WorkbookModel, names: Option<&DefinedNames>) -> Result<Self, ToolkitError> {
+    pub(crate) fn build(
+        model: &WorkbookModel,
+        names: Option<&DefinedNames>,
+    ) -> Result<Self, ToolkitError> {
         let mut graph = Self::default();
         for sheet in &model.sheets {
             for (address, cell) in &sheet.cells {
@@ -2044,7 +2047,7 @@ impl Graph {
         }
         Ok(())
     }
-    fn expanded_deps(&self, current: &str) -> BTreeSet<String> {
+    pub(crate) fn expanded_deps(&self, current: &str) -> BTreeSet<String> {
         let mut deps = self.dependencies.get(current).cloned().unwrap_or_default();
         if let Some(ranges) = self.range_precedents.get(current) {
             for (sheet, row_lo, col_lo, row_hi, col_hi) in ranges {

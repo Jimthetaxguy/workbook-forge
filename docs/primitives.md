@@ -172,12 +172,16 @@ An agent can reliably identify declared primitive calls and inspect expression
 trees. Recognizing equivalent behavior in unrelated scripts requires separate
 analysis and evidence.
 
-Native compositions and cell-based workbook expressions currently use separate
-authoring interfaces. Matching scenario outputs do not mean a native expression
-can already be exported as workbook formulas. The proposed
+Native compositions and cell-based workbook expressions use separate authoring
+interfaces. Spec 12's first coding slice adds explicit `extract` / `place` /
+`render` transformations in `workbook_forge.compositions` (Python) and
+`workbook_forge::compositions` (Rust) for a closed subset (scalar arithmetic,
+`SUM`, `IF`); see `docs/specs/proposed/12-composition-transformations.md` and
+`fixtures/composition-cases.jsonl`. Matching scenario outputs still do not imply
+a composition is exportable outside that transformation. The proposed
 [next integration milestone](toolkit-delivery.md#next-integration-milestone-one-authored-calculation)
-adds explicit input/output bindings and independent transformations, with refusal
-when the declared behavior cannot be preserved in Excel.
+covers the remaining binding and catalog work, with refusal when the declared
+behavior cannot be preserved in Excel.
 
 Further function coverage should follow a concrete composition that the first
 nine functions cannot express, then add its typed contract, native implementations
