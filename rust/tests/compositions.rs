@@ -339,6 +339,151 @@ fn place_pattern_across_range_shifts_relative_axes_only() {
 }
 
 #[test]
+fn extract_refuses_workbook_input_name_collision() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 2.0},
+                "A2": {"value": 3.0},
+                "B1": {"value": null, "formula": "=A1+A2"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {
+            "x": {"sheet": "S", "address": "A1", "kind": "number", "required": true}
+        },
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    inputs.insert("x".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("expected blockers");
+    assert!(
+        blockers.iter().any(|b| {
+            b.get("code").and_then(|v| v.as_str()) == Some("invalid_input")
+                && b.get("detail")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|d| d.contains("collides"))
+        }),
+        "{result}"
+    );
+}
+
+#[test]
+fn place_set_member_preserves_cross_sheet_intermediate_and_occurrence_anchors() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "B1": {"value": null, "formula": "=$A$1+1"}
+                },
+                "column_widths": {}
+            },
+            {
+                "id": "s2",
+                "name": "T",
+                "cells": {"C1": {"value": null, "formula": "=S!B1+1"}},
+                "column_widths": {}
+            }
+        ],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "T!C1", &inputs, "set", None, None);
+    let members = result["composition"]["members"].as_object().unwrap();
+    for (name, envelope) in members {
+        let mut cell = result["extraction"]["output"]["cell"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        if let Some(items) = result["extraction"]["intermediates"].as_array() {
+            for item in items {
+                if item.get("name").and_then(|v| v.as_str()) == Some(name) {
+                    cell = item["cell"].as_str().unwrap().to_string();
+                }
+            }
+        }
+        let edits = place(envelope, &json!({}), &cell, Some(&result["extraction"])).unwrap();
+        let formula = edits[0]["formula"].as_str().unwrap();
+        if cell == "T!C1" {
+            assert!(formula.contains('S') && formula.contains("B1"), "{formula}");
+        }
+        if cell == "S!B1" {
+            assert!(
+                formulas_equal_under_n(formula, "=$A$1+1").unwrap(),
+                "{formula}"
+            );
+        }
+    }
+}
+
+#[test]
+fn place_honors_explicit_bindings_before_folding_flattened_ranges() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "A2": {"value": 2.0},
+                "B1": {"value": null, "formula": "=A1*1"},
+                "B2": {"value": null, "formula": "=A2*1"},
+                "C1": {"value": null, "formula": "=SUM(B1:B2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a1".into(), "S!A1".into());
+    inputs.insert("a2".into(), "S!A2".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    let mut inter = BTreeMap::new();
+    for item in result["extraction"]["intermediates"].as_array().unwrap() {
+        inter.insert(
+            item["cell"].as_str().unwrap().to_string(),
+            item["name"].as_str().unwrap().to_string(),
+        );
+    }
+    let envelope = &result["composition"]["members"]["c1"];
+    let mut rebound = serde_json::Map::new();
+    rebound.insert(inter["S!B1"].clone(), json!("S!D1"));
+    rebound.insert(inter["S!B2"].clone(), json!("S!D2"));
+    let edits = place(
+        envelope,
+        &Json::Object(rebound),
+        "S!E1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace('$', "");
+    assert!(
+        formula.contains("D1") && formula.contains("D2"),
+        "{formula}"
+    );
+    assert!(!formula.contains("B1:B2"), "{formula}");
+}
+
+#[test]
 fn place_refuses_unbound_input_shape_mismatch_3d_and_array_literals() {
     // Spec D3: illegal bindings are invalid_input before any formula text.
     let model: WorkbookModel = serde_json::from_value(json!({

@@ -316,6 +316,23 @@ def _input_maps(
         if key in cell_to_name and _NAME.fullmatch(binding_name):
             old = cell_to_name[key]
             if old != binding_name:
+                # Refuse silently merging two caller params onto one workbook name.
+                if any(
+                    name == binding_name and cell != key
+                    for cell, name in cell_to_name.items()
+                ):
+                    raise ToolkitError(
+                        "invalid_input",
+                        f"input name {binding_name!r} collides with workbook binding",
+                    )
+                if (
+                    binding_name in name_targets
+                    and name_targets[binding_name] != name_targets[old]
+                ):
+                    raise ToolkitError(
+                        "invalid_input",
+                        f"input name {binding_name!r} collides with workbook binding",
+                    )
                 cell_to_name[key] = binding_name
                 name_targets[binding_name] = name_targets.pop(old)
                 # Keep range_to_name name fields consistent when a range was used.
@@ -1010,9 +1027,26 @@ def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
     return Expression.from_dict(dict(composition))._root
 
 
+def _occurrences_for_member(
+    occurrences: list[Any],
+    at_cell: str | None,
+) -> list[Any]:
+    """Prefer occurrences recorded at the member being placed (set-form)."""
+    if not at_cell or not occurrences:
+        return list(occurrences)
+    scoped = [
+        occ
+        for occ in occurrences
+        if isinstance(occ, Mapping) and occ.get("at") == at_cell
+    ]
+    return scoped if scoped else list(occurrences)
+
+
 def _merge_bindings(
     bindings: Mapping[str, Any],
     extraction: Mapping[str, Any] | None,
+    *,
+    at_cell: str | None = None,
 ) -> dict[str, Any]:
     """Merge caller bindings with extraction occurrences for round-trip place."""
     merged: dict[str, Any] = dict(bindings)
@@ -1025,7 +1059,7 @@ def _merge_bindings(
             text = merged[name]
             if isinstance(text, dict):
                 continue
-            occurrences = meta.get("occurrences") or []
+            occurrences = _occurrences_for_member(meta.get("occurrences") or [], at_cell)
             if not occurrences:
                 continue
             expanded = []
@@ -1034,19 +1068,28 @@ def _merge_bindings(
             merged[name] = expanded
         elif name not in merged:
             cell = meta.get("cell") or meta.get("range")
-            occurrences = meta.get("occurrences") or []
+            occurrences = _occurrences_for_member(meta.get("occurrences") or [], at_cell)
             if occurrences and cell:
                 merged[name] = [{"binding": cell, "occurrence": occ} for occ in occurrences]
             elif cell:
                 merged[name] = cell
-    # Set-form intermediates are named inputs of other members; bind each to its cell.
+    # Set-form intermediates: keep Sheet!A1 when the place sheet differs so a
+    # cross-sheet reference does not silently retarget; same-sheet stays bare.
+    at_sheet = None
+    if isinstance(at_cell, str) and "!" in at_cell:
+        at_sheet = at_cell.rsplit("!", 1)[0]
     for item in extraction.get("intermediates", []):
         name = item.get("name")
         cell = item.get("cell")
         if name and cell and name not in merged:
-            sheet, address = cell.split("!", 1)
-            # Same-sheet references render unqualified when placed on that sheet.
-            merged[name] = address
+            if "!" in cell:
+                sheet_part, address = cell.split("!", 1)
+                if at_sheet is not None and sheet_part == at_sheet:
+                    merged[name] = address
+                else:
+                    merged[name] = cell
+            else:
+                merged[name] = cell
     return merged
 
 
@@ -1135,10 +1178,14 @@ def _fold_flattened(
     root: _Node,
     extraction: Mapping[str, Any] | None,
     member_cells: Mapping[str, str] | None = None,
+    *,
+    caller_bindings: Mapping[str, Any] | None = None,
 ) -> _Node:
     """Fold a SUM of contiguous set-form intermediates back into a range.
 
     Operates on the composition tree (input nodes) before cell substitution.
+    Skips the fold when the caller rebound any intermediate away from the
+    recorded range, so explicit destinations are honored.
     """
     if extraction is None:
         return root
@@ -1151,6 +1198,7 @@ def _fold_flattened(
             for item in extraction.get("intermediates", [])
             if "name" in item
         }
+    caller_keys = set(caller_bindings or ())
 
     def fold(node: _Node) -> _Node:
         children = tuple(fold(child) for child in node.children)
@@ -1160,6 +1208,9 @@ def _fold_flattened(
         if not all(child.kind == "input" for child in node.children):
             return node
         names = [str(child.value) for child in node.children]
+        # Explicit caller bindings for these intermediates must not be ignored.
+        if any(name in caller_keys for name in names):
+            return node
         cells = [member_cells.get(name) for name in names]
         if any(cell is None for cell in cells):
             return node
@@ -1179,11 +1230,12 @@ def render(
     sheet: str,
     extraction: Mapping[str, Any] | None = None,
     member_cells: Mapping[str, str] | None = None,
+    at_cell: str | None = None,
 ) -> str:
     """Render one composition into a worksheet formula string for ``sheet``."""
     # Spec D3: form and shape refusals before any formula text.
     _check_binding_shapes(bindings, extraction)
-    merged = _merge_bindings(bindings, extraction)
+    merged = _merge_bindings(bindings, extraction, at_cell=at_cell)
     _check_binding_shapes(merged, extraction)
     root = _composition_root(composition)
     # Rebuild via Expression node walk using expanded bindings.
@@ -1224,7 +1276,9 @@ def render(
             return _Node("binary", node.value, (left, right))
         raise ToolkitError("invalid_expression", node.kind)
 
-    folded = _fold_flattened(root, extraction, member_cells)
+    folded = _fold_flattened(
+        root, extraction, member_cells, caller_bindings=bindings
+    )
     # Ensure every declared input is bound (after folding removes intermediates).
     declared = {
         child.value
@@ -1278,6 +1332,8 @@ def place(
     for row in range(first_r, last_r + 1):
         for col in range(first_c, last_c + 1):
             dr, dc = row - first_r, col - first_c
+            address = _address(row, col)
+            at_cell = f"{sheet}!{address}"
             # Fresh occurrence cursor per cell so relative copies share forms.
             formula = render(
                 composition,
@@ -1285,6 +1341,7 @@ def place(
                 sheet=sheet,
                 extraction=extraction,
                 member_cells=member_cells,
+                at_cell=at_cell,
             )
             if dr or dc:
                 # Shift the rendered formula (anchors honored inside copy).
@@ -1292,7 +1349,7 @@ def place(
 
                 formula = copy_formula(formula, dr, dc)
             edits.append(
-                {"sheet": sheet, "address": _address(row, col), "formula": formula}
+                {"sheet": sheet, "address": address, "formula": formula}
             )
     return edits
 
