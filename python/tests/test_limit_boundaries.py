@@ -286,6 +286,27 @@ def test_array_result_over_element_cap_is_resource_limit_with_location():
     assert f"observed {recipe['observed']}" in message
 
 
+def test_mmult_over_element_cap_is_resource_limit(monkeypatch):
+    """Inputs stay under the element cap; the MMULT result shape alone must refuse.
+
+    Production MMULT also caps each input dimension at 64, which keeps every
+    legal result under 100k elements. Raise that matrix-dim profile for this
+    pin so the Spec 03 result-shape gate is reachable (same fixture as Rust).
+    """
+    from workbook_forge import worksheet_functions
+
+    recipe = LIMIT_BOUNDARIES["array_value_elements"]["mmult_over_limit"]
+    assert recipe["rows"] * recipe["columns"] == recipe["observed"]
+    assert recipe["observed"] > ARRAY_ELEMENT_LIMIT
+    monkeypatch.setattr(worksheet_functions, "_MATRIX_MAX_DIM", max(recipe["rows"], recipe["columns"]))
+    result = evaluate_result(recipe["formula"])
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    for fragment in LIMIT_BOUNDARIES["array_value_elements"]["message_contains"]:
+        assert fragment in result.message
+    assert f"observed {recipe['observed']}" in result.message
+
+
 # Workbook package reader
 
 

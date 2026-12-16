@@ -7181,6 +7181,31 @@ mod tests {
         assert!(message.contains("(limit 100000)"), "{message}");
     }
 
+    #[test]
+    fn mmult_over_element_cap_is_resource_limit() {
+        // Shared fixture recipe (fixtures/limit-boundaries.v1.json
+        // array_value_elements.mmult_over_limit): inputs under the element
+        // cap; MMULT result shape 317×317 exceeds it. Relies on cfg(test)
+        // MATRIX_MAX_DIM >= 317 so the Spec 03 gate is reachable (production
+        // stays 64). Python twin monkeypatches _MATRIX_MAX_DIM the same way.
+        let formula = "=MMULT(SEQUENCE(317,1),SEQUENCE(1,317))";
+        let observed = 100_489usize;
+        assert_eq!(317usize.saturating_mul(317), observed);
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize MMULT must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
     #[derive(Debug, PartialEq)]
     enum JsonValue {
         Object(HashMap<String, JsonValue>),

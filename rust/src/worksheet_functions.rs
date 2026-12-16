@@ -5401,7 +5401,13 @@ pub(super) fn coupon_bond_call(
     }
 }
 
+// Production Excel-profile matrix bound. Under `cfg(test)` raise it so Spec 03
+// can pin MMULT result-shape `resource_limit` with inputs that stay under the
+// array element cap (317×317 result) without inventing a parallel limit.
+#[cfg(not(test))]
 const MATRIX_MAX_DIM: usize = 64;
+#[cfg(test)]
+const MATRIX_MAX_DIM: usize = 1_024;
 
 fn coupon_date_by_periods(anchor: i64, periods: i64, frequency: i64) -> Result<i64, FormulaError> {
     let (year, month, day) = excel_serial_ymd(anchor as f64)?;
@@ -5973,9 +5979,8 @@ pub(super) fn matrix_call(
             }
             let width = right[0].len();
             let height = left.len();
-            if height * width > 100_000 {
-                return Err(FormulaError::Num);
-            }
+            // Spec 03: refuse oversize MMULT result shape before allocating rows.
+            check_array_elements(height, width)?;
             let mut result_rows = Vec::with_capacity(height);
             for row in &left {
                 let mut out_row = Vec::with_capacity(width);

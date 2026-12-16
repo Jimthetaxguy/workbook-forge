@@ -35,6 +35,13 @@
     "message_contains": [
       "array_value_elements exceeded: observed",
       "(limit 100000)"
-    ]
+    ],
+    "mmult_over_limit": {
+      "description": "Inputs under the element cap; MMULT result shape 317×317 exceeds it. Dual-engine pin so Rust/Python stay on resource_limit.",
+      "formula": "=MMULT(SEQUENCE(317,1),SEQUENCE(1,317))",
+      "rows": 317,
+      "columns": 317,
+      "observed": 100489
+    }
   }
 }
