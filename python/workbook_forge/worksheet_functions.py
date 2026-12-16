@@ -56,9 +56,11 @@ from . import (
     _excel_ymd_to_serial,
     _excel_sunday_zero_weekday,
     _OPTIONAL_OMITTED,
+    _check_array_shape,
     _filter_matrix,
     _finite_number,
     _flatten,
+    _FormulaRefusal,
     _formula_array_result,
     _is_excel_leap_year,
     _join_text_bounded,
@@ -3061,8 +3063,9 @@ def _matrix_call(
             return ErrorValue("#VALUE!", "MMULT inner dimensions must match")
         width = len(right[0])
         height = len(left)
-        if height * width > 100_000:
-            return ErrorValue("#NUM!", "MMULT exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(height, width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         result_rows: list[list[float]] = []
         for row in left:
             out_row: list[float] = []
@@ -5474,8 +5477,9 @@ def _stack_arrays(
     if horizontal:
         height = max(len(matrix) for matrix in matrices)
         width = sum(len(matrix[0]) for matrix in matrices)
-        if height * width > 100_000:
-            return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(height, width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         rows: list[list[Scalar]] = [[na] * width for _ in range(height)]
         col_offset = 0
         for matrix in matrices:
@@ -5489,8 +5493,9 @@ def _stack_arrays(
 
     width = max(len(matrix[0]) for matrix in matrices)
     height = sum(len(matrix) for matrix in matrices)
-    if height * width > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(height, width)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     rows = []
     for matrix in matrices:
         block_w = len(matrix[0])
@@ -5529,8 +5534,9 @@ def _flatten_scan(
         values.append(_blank_to_zero(value))
     if not values:
         return ErrorValue("#CALC!", f"{name} produced an empty array")
-    if len(values) > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(1, len(values)) if as_row else _check_array_shape(len(values), 1)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     if as_row:
         return _formula_array_result((tuple(values),))
     return _formula_array_result(tuple((value,) for value in values))
@@ -5588,8 +5594,9 @@ def _wrap_vector(
         rows, cols = wrap_count, groups
     else:
         rows, cols = groups, wrap_count
-    if rows * cols > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(rows, cols)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     result: list[list[Scalar]] = [[pad] * cols for _ in range(rows)]
     for index, value in enumerate(values):
         if by_columns:
@@ -5857,8 +5864,9 @@ def _array_shaping_call(
             return ErrorValue("#VALUE!", "EXPAND cannot shrink an array")
         if rows <= 0 or columns <= 0:
             return ErrorValue("#VALUE!", "EXPAND dimensions must be positive")
-        if rows * columns > 100_000:
-            return ErrorValue("#NUM!", "EXPAND exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(rows, columns)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         # pad_with error values (including #N/A) stay as the pad cell content.
         if pad_value is _OPTIONAL_OMITTED:
             pad: Scalar = ErrorValue("#N/A", "EXPAND default pad")

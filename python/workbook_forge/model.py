@@ -899,6 +899,14 @@ def _evaluate(
             address,
         )
     if isinstance(outcome, ErrorValue):
+        if outcome.code == "resource_limit":
+            return _cell_diagnostic(
+                "resource_limit",
+                "resource_limit",
+                outcome.message,
+                sheet_name,
+                address,
+            )
         refusal = _is_worksheet_refusal(outcome)
         if refusal is not None:
             function = (

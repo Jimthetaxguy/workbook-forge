@@ -14,7 +14,14 @@ import zipfile
 
 import pytest
 
-from workbook_forge import python_engine, workbook
+from workbook_forge import (
+    ARRAY_VALUE_ELEMENTS,
+    ArrayValue,
+    ErrorValue,
+    evaluate_result,
+    python_engine,
+    workbook,
+)
 from workbook_forge import model
 from workbook_forge.intake import intake_workbook_model
 from workbook_forge.model import ModelError, calculate, hydrate
@@ -34,7 +41,10 @@ RANGE_CELL_LIMIT = 100_000
 PACKAGE_BYTE_LIMIT = 128 * 1024 * 1024
 # Excel's documented cell text limit (UTF-16 code units).
 TEXT_UNIT_LIMIT = 32_767
+ARRAY_ELEMENT_LIMIT = 100_000
 assert LIMIT_BOUNDARIES["cell_text_utf16"]["limit"] == TEXT_UNIT_LIMIT
+assert LIMIT_BOUNDARIES["array_value_elements"]["limit"] == ARRAY_ELEMENT_LIMIT
+assert ARRAY_VALUE_ELEMENTS == ARRAY_ELEMENT_LIMIT
 
 INSIDE = ["A1", "XFD1", "A1048576", "XFD1048576"]
 OUTSIDE = ["XFE1", "A1048577", "XFE1048577"]
@@ -116,6 +126,7 @@ def test_limits_have_their_documented_values():
     assert workbook.MAX_PACKAGE_BYTES == PACKAGE_BYTE_LIMIT
     assert model.MAX_TEXT_LENGTH_UNITS == TEXT_UNIT_LIMIT
     assert model.CELL_TEXT_UTF16 == TEXT_UNIT_LIMIT
+    assert ARRAY_VALUE_ELEMENTS == ARRAY_ELEMENT_LIMIT
 
 
 def _at_limit_text() -> str:
@@ -220,6 +231,59 @@ def test_intake_shared_string_at_limit_loads(tmp_path):
     _xlsx_with_shared_string(path, body)
     book = intake_workbook_model(path)
     assert book.sheets[0].cells["A1"].value == body
+
+
+def test_array_result_over_element_cap_refused_before_materialising(monkeypatch):
+    recipe = LIMIT_BOUNDARIES["array_value_elements"]["over_limit"]
+    rows = recipe["rows"]
+    columns = recipe["columns"]
+    observed = recipe["observed"]
+    constructed: list[tuple[int, int]] = []
+    real_post_init = ArrayValue.__post_init__
+
+    def tracking_post_init(self):
+        constructed.append(self.shape)
+        return real_post_init(self)
+
+    monkeypatch.setattr(ArrayValue, "__post_init__", tracking_post_init)
+    result = evaluate_result(f"=SEQUENCE({rows},{columns})")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    for fragment in LIMIT_BOUNDARIES["array_value_elements"]["message_contains"]:
+        assert fragment in result.message
+    assert f"observed {observed}" in result.message
+    assert constructed == []
+
+
+def test_array_result_over_element_cap_is_resource_limit_with_location():
+    recipe = LIMIT_BOUNDARIES["array_value_elements"]["over_limit"]
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "Data",
+                "name": "Data",
+                "cells": {
+                    "A1": {"formula": f"=SEQUENCE({recipe['rows']},{recipe['columns']})"},
+                },
+            }
+        ],
+        "inputs": {},
+        "outputs": {"out": {"sheet": "Data", "address": "A1"}},
+    }
+    report = json.loads(python_engine.calculate(json.dumps(document)))
+    matches = [
+        item
+        for item in report["diagnostics"]
+        if item.get("code") == "resource_limit"
+        and item.get("address") == "A1"
+        and item.get("sheet") == "Data"
+    ]
+    assert matches, report["diagnostics"]
+    message = matches[0]["message"]
+    for fragment in LIMIT_BOUNDARIES["array_value_elements"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {recipe['observed']}" in message
 
 
 # Workbook package reader

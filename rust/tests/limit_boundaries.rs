@@ -12,10 +12,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde_json::{Value, json};
 use workbook_forge::agent::{AgentWorkbook, MAX_REQUEST_BYTES};
 use workbook_forge::model::{Scalar, hydrate};
-use workbook_forge::toolkit::{CellReference, CellValue};
-use workbook_forge::{operating_scenario, xlsx};
+use workbook_forge::toolkit::{
+    Cell, CellAddress, CellReference, CellValue, Sheet, WorkbookModel, calculate,
+};
+use workbook_forge::{
+    ARRAY_VALUE_ELEMENTS, FormulaError, FormulaResult, evaluate_result, operating_scenario, xlsx,
+};
 
 const TEXT_UNIT_LIMIT: usize = 32_767;
+const ARRAY_ELEMENT_LIMIT: usize = 100_000;
 const LIMIT_BOUNDARIES: &str = include_str!("../../fixtures/limit-boundaries.v1.json");
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -322,4 +327,76 @@ fn intake_shared_string_at_limit_loads() {
         CellValue::Text(text) => assert_eq!(text, &body),
         other => panic!("expected text cell, got {other:?}"),
     }
+}
+
+fn array_value_elements_fixture() -> Value {
+    let root: Value = serde_json::from_str(LIMIT_BOUNDARIES).unwrap();
+    assert_eq!(
+        root["array_value_elements"]["limit"],
+        json!(ARRAY_ELEMENT_LIMIT)
+    );
+    assert_eq!(ARRAY_VALUE_ELEMENTS, ARRAY_ELEMENT_LIMIT);
+    root["array_value_elements"].clone()
+}
+
+#[test]
+fn array_result_over_element_cap_is_resource_limit() {
+    let fixture = array_value_elements_fixture();
+    let rows = fixture["over_limit"]["rows"].as_u64().unwrap();
+    let columns = fixture["over_limit"]["columns"].as_u64().unwrap();
+    let observed = fixture["over_limit"]["observed"].as_u64().unwrap();
+    let formula = format!("=SEQUENCE({rows},{columns})");
+    let error = match evaluate_result(&formula, &Default::default(), "Data") {
+        Err(error) => error,
+        Ok(FormulaResult::Array(_)) => panic!("oversize SEQUENCE must not materialise"),
+        Ok(other) => panic!("expected resource_limit, got {other:?}"),
+    };
+    assert!(matches!(error, FormulaError::ResourceLimit(_)));
+    let message = error.to_string();
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            message.contains(fragment.as_str().unwrap()),
+            "{message} missing {fragment}"
+        );
+    }
+    assert!(
+        message.contains(&format!("observed {observed}")),
+        "{message}"
+    );
+
+    // Cell-tied calculation path carries sheet + address on the diagnostic.
+    let mut sheet = Sheet::new("Data");
+    sheet.cells.insert(
+        "A1".to_owned(),
+        Cell::formula(format!("=SEQUENCE({rows},{columns})")),
+    );
+    let model = WorkbookModel {
+        schema_version: 1,
+        sheets: vec![sheet],
+        inputs: BTreeMap::new(),
+        outputs: BTreeMap::from([("out".into(), CellAddress::new("Data", "A1"))]),
+    };
+    let report = calculate(&model, 1);
+    let diagnostic = report
+        .diagnostics
+        .iter()
+        .find(|item| {
+            item.code == "resource_limit"
+                && item.sheet.as_deref() == Some("Data")
+                && item.address.as_deref() == Some("A1")
+        })
+        .unwrap_or_else(|| panic!("missing located diagnostic: {:?}", report.diagnostics));
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            diagnostic.message.contains(fragment.as_str().unwrap()),
+            "{} missing {}",
+            diagnostic.message,
+            fragment
+        );
+    }
+    assert!(
+        diagnostic.message.contains(&format!("observed {observed}")),
+        "{}",
+        diagnostic.message
+    );
 }

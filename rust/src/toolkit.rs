@@ -836,6 +836,7 @@ impl From<FormulaError> for ToolkitError {
     fn from(error: FormulaError) -> Self {
         let code = match &error {
             FormulaError::Parse(_) => "parse_error",
+            FormulaError::ResourceLimit(_) => "resource_limit",
             FormulaError::Unsupported(reason) => {
                 defined_name_error_code(reason).unwrap_or("unsupported_formula")
             }
@@ -845,6 +846,7 @@ impl From<FormulaError> for ToolkitError {
         // The diagnostic keeps that code and stores the reason itself.
         let message = match error {
             FormulaError::Unsupported(reason) => reason,
+            FormulaError::ResourceLimit(message) => message,
             other => other.to_string(),
         };
         Self::new(code, message)
