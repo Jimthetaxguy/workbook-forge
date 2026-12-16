@@ -1,7 +1,7 @@
 """Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
 coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
-array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, and
-XOR.
+array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, XOR,
+NPER, depreciation/VDB, and WORKINGDAY*/NETWORKDAYS*.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
 FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
@@ -12,6 +12,7 @@ Public evaluate APIs remain on the package root.
 from __future__ import annotations
 
 import decimal
+from bisect import bisect_left, bisect_right
 import math
 import re
 from collections.abc import Callable, Mapping
@@ -25,10 +26,12 @@ from . import (
     _CELL_RE,
     _Criterion,
     _MAX_EXCEL_DATE_SERIAL,
+    _MAX_EXACT_DEPRECIATION_PERIOD,
     _Node,
     _Range,
     _Referenced,
     _WildcardBudget,
+    _arity,
     _arity_range,
     _as_range,
     _binary64,
@@ -50,6 +53,7 @@ from . import (
     _eval_value,
     _excel_text_length_units,
     _excel_ymd_to_serial,
+    _excel_sunday_zero_weekday,
     _OPTIONAL_OMITTED,
     _filter_matrix,
     _finite_number,
@@ -4848,36 +4852,16 @@ def _averagea_call(
     arity_error = _arity_range("AVERAGEA", 1, 255, len(children))
     if arity_error is not None:
         return arity_error
-    total = 0.0
-    count = 0
+    numbers: list[float] = []
     for child in children:
-        evaluated = _eval(child, cells, sheet_name, budget)
-        referenced = _keeps_reference(child, evaluated)
-        for value in _flatten((_dereference(evaluated),)):
-            if isinstance(value, ErrorValue):
-                return value
-            if value is None:
-                continue
-            if isinstance(value, bool):
-                number = 1.0 if value else 0.0
-            elif isinstance(value, str):
-                if referenced:
-                    number = 0.0
-                else:
-                    parsed = _plain_number_text(value)
-                    if parsed is None:
-                        return ErrorValue("#VALUE!", f"{value!r} is not numeric")
-                    number = parsed
-            else:
-                converted = _binary64(value)
-                if isinstance(converted, ErrorValue):
-                    return converted
-                number = converted
-            total += number
-            count += 1
-    if count == 0:
+        error = _collect_a_numbers(
+            child, cells, sheet_name, budget, numbers, text_in_ref="zero"
+        )
+        if error is not None:
+            return error
+    if not numbers:
         return ErrorValue("#DIV/0!", "AVERAGEA has no values")
-    return _finite_number(total / count)
+    return _finite_number(sum(numbers) / len(numbers))
 
 
 def _collect_a_numbers(
@@ -4886,8 +4870,10 @@ def _collect_a_numbers(
     sheet_name: str,
     budget: _WildcardBudget,
     numbers: list[float],
+    *,
+    text_in_ref: str = "skip",
 ) -> ErrorValue | None:
-    """MAXA/MINA/STDEVA/VARA family: numbers and logicals; text in a reference ignored."""
+    """A-family collector: numbers and logicals; ref text is skip (MAXA…) or zero (AVERAGEA)."""
     evaluated = _eval(child, cells, sheet_name, budget)
     referenced = _keeps_reference(child, evaluated)
     for value in _flatten((_dereference(evaluated),)):
@@ -4899,6 +4885,8 @@ def _collect_a_numbers(
             numbers.append(1.0 if value else 0.0)
         elif isinstance(value, str):
             if referenced:
+                if text_in_ref == "zero":
+                    numbers.append(0.0)
                 continue
             parsed = _plain_number_text(value)
             if parsed is None:
@@ -8750,4 +8738,730 @@ def _xor_call(
             result = result != truth
     if not tested:
         return ErrorValue("#VALUE!", "XOR has no logical values to test")
+    return result
+
+
+# NPER, depreciation (SLN/SYD/DB/DDB/VDB), and WORKINGDAY*/NETWORKDAYS*
+# (peeled from __init__.py).
+
+def _nper_call(args: tuple[object, ...]) -> object:
+    """Invert the periodic cash-flow equation under an explicit scalar profile."""
+    values: list[float] = []
+    for argument in args:
+        number = _number(argument)
+        if isinstance(number, ErrorValue):
+            return number
+        try:
+            numeric = float(number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
+        if not math.isfinite(numeric):
+            return ErrorValue("#NUM!", "financial arguments must be finite")
+        values.append(numeric)
+
+    rate, payment, present_value = values[:3]
+    optional = values[3:] + [0.0] * (2 - len(values[3:]))
+    future_value, payment_type = optional
+    if rate <= -1.0:
+        return ErrorValue("#NUM!", "rate at or below -100% is outside this evaluator profile")
+    if payment_type not in (0.0, 1.0):
+        return ErrorValue("#NUM!", "type must be 0 or 1 in this evaluator")
+
+    scale = max(abs(payment), abs(present_value), abs(future_value))
+    if scale == 0.0:
+        return ErrorValue("#NUM!", "NPER has no unique finite solution for zero cash flows")
+    scaled_payment = payment / scale
+    scaled_present = present_value / scale
+    scaled_future = future_value / scale
+
+    if rate == 0.0:
+        total_value = scaled_present + scaled_future
+        if payment == 0.0:
+            return ErrorValue(
+                "#NUM!", "NPER has no unique finite solution when rate and payment are zero"
+            )
+        if total_value == 0.0:
+            return 0.0
+        if scaled_payment == 0.0:
+            return ErrorValue("#NUM!", "NPER result exceeds the supported numeric range")
+        result = -total_value / scaled_payment
+    else:
+        rate_scale = max(1.0, abs(rate))
+        scaled_rate = rate / rate_scale
+        payment_factor = (1.0 + rate * payment_type) / rate_scale
+        numerator = scaled_payment * payment_factor - scaled_future * scaled_rate
+        denominator = scaled_payment * payment_factor + scaled_present * scaled_rate
+        if not math.isfinite(numerator) or not math.isfinite(denominator):
+            return ErrorValue("#NUM!", "NPER logarithm terms exceed the supported numeric range")
+        if numerator == 0.0 or denominator == 0.0:
+            return ErrorValue("#NUM!", "NPER has no finite logarithmic solution")
+        if (numerator < 0.0) != (denominator < 0.0):
+            return ErrorValue("#NUM!", "NPER logarithm ratio has no real solution")
+
+        # This difference-over-denominator form preserves tiny rate effects
+        # that would disappear if numerator / denominator were rounded first.
+        try:
+            ratio_delta = -(scaled_rate * (scaled_present + scaled_future) / denominator)
+        except OverflowError:
+            ratio_delta = math.inf
+        if math.isfinite(ratio_delta) and ratio_delta > -1.0:
+            log_ratio = math.log1p(ratio_delta)
+        else:
+            # Taking the difference of logs avoids overflow in the raw ratio.
+            log_ratio = math.log(abs(numerator)) - math.log(abs(denominator))
+        log_growth = math.log1p(rate)
+        result = log_ratio / log_growth
+
+    if not math.isfinite(result):
+        return ErrorValue("#NUM!", "NPER result must be finite")
+    return result
+
+def _depreciation_period(value: float, label: str) -> int | ErrorValue:
+    """Truncate a period input and keep it within the exact binary64 integer range."""
+    if abs(value) > _MAX_EXACT_DEPRECIATION_PERIOD:
+        return ErrorValue("#NUM!", f"{label} exceeds the supported exact-period range")
+    return math.trunc(value)
+
+
+def _db_rate(cost: float, salvage: float, life: int) -> float:
+    """Return DB's three-decimal rate without losing near-equal cost/salvage bits."""
+    if salvage == 0.0:
+        return 1.0
+    ratio = salvage / cost
+    log_ratio = (
+        math.log1p((salvage - cost) / cost) if ratio > 0.5 else math.log(salvage) - math.log(cost)
+    )
+    raw_rate = -math.expm1(log_ratio / life)
+    rounded = _round_to_precision(raw_rate, 3, "nearest")
+    return rounded if isinstance(rounded, float) else raw_rate
+
+
+def _db_depreciation(
+    cost: float, salvage: float, life: float, period: float, month: float
+) -> float | ErrorValue:
+    if cost <= 0.0 or salvage < 0.0 or salvage > cost:
+        return ErrorValue("#NUM!", "DB profile requires cost>0 and 0<=salvage<=cost")
+    integer_life = _depreciation_period(life, "life")
+    integer_period = _depreciation_period(period, "period")
+    integer_month = _depreciation_period(month, "month")
+    if isinstance(integer_life, ErrorValue):
+        return integer_life
+    if isinstance(integer_period, ErrorValue):
+        return integer_period
+    if isinstance(integer_month, ErrorValue):
+        return integer_month
+    if integer_life < 1 or integer_period < 1 or integer_period > integer_life + 1:
+        return ErrorValue(
+            "#NUM!", "DB life and period must fit the positive life-plus-final-period profile"
+        )
+    if not 1 <= integer_month <= 12:
+        return ErrorValue("#NUM!", "DB month must truncate to an integer from 1 through 12")
+
+    rate = _db_rate(cost, salvage, integer_life)
+    first = cost * rate * (integer_month / 12.0)
+    remaining_after_first = cost - first
+    if integer_period == 1:
+        result = first
+    elif integer_period == integer_life + 1:
+        remaining = remaining_after_first * math.pow(1.0 - rate, integer_life - 1)
+        result = remaining * rate * ((12 - integer_month) / 12.0)
+    else:
+        remaining = remaining_after_first * math.pow(1.0 - rate, integer_period - 2)
+        result = remaining * rate
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "DB result must be finite")
+
+
+def _ddb_depreciation(
+    cost: float, salvage: float, life: float, period: float, factor: float
+) -> float | ErrorValue:
+    if cost < 0.0 or salvage < 0.0 or salvage > cost or factor <= 0.0:
+        return ErrorValue("#NUM!", "DDB profile requires cost>=salvage>=0 and factor>0")
+    integer_life = _depreciation_period(life, "life")
+    integer_period = _depreciation_period(period, "period")
+    if isinstance(integer_life, ErrorValue):
+        return integer_life
+    if isinstance(integer_period, ErrorValue):
+        return integer_period
+    if integer_life < 1 or integer_period < 1 or integer_period > integer_life:
+        return ErrorValue("#NUM!", "DDB period must truncate to an integer from 1 through life")
+
+    rate = factor / integer_life
+    depreciable_basis = cost - salvage
+    if integer_period == 1 and rate >= 1.0:
+        return depreciable_basis
+    if rate == 0.0:
+        if cost == 0.0:
+            return 0.0
+        # A positive factor divided by a large life can underflow to zero
+        # even when cost*factor/life is representable. Compute that amount
+        # in log space; the omitted geometric decay is below binary64
+        # precision throughout the accepted period range for this branch.
+        try:
+            amount = math.exp(math.log(cost) + math.log(factor) - math.log(integer_life))
+        except OverflowError:
+            return ErrorValue("#NUM!", "DDB result must be finite")
+        result = min(amount, depreciable_basis)
+        return result if math.isfinite(result) else ErrorValue("#NUM!", "DDB result must be finite")
+    if rate >= 1.0:
+        return 0.0
+    book_value = cost * math.pow(1.0 - rate, integer_period - 1)
+    available = max(book_value - salvage, 0.0)
+    result = min(book_value * rate, available)
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "DDB result must be finite")
+
+
+def _vdb_switches_at(
+    cost: float,
+    salvage: float,
+    life: float,
+    factor: float,
+    rate: float,
+    log_q: float,
+    period: int,
+) -> bool:
+    remaining_life = life - period
+    if remaining_life <= 0.0 or cost <= salvage:
+        return False
+    if rate >= 1.0:
+        return period == 0 and life < 1.0
+
+    log_book = math.log(cost) + period * log_q
+    if salvage > 0.0 and log_book <= math.log(salvage):
+        return False
+    if remaining_life < 1.0:
+        # The DDB amount is capped at the remaining basis, while SLN spreads
+        # that basis over a sub-period. The reference behavior switches here.
+        return True
+
+    log_available = (
+        log_book
+        if salvage == 0.0
+        else log_book + math.log(-math.expm1(math.log(salvage) - log_book))
+    )
+    log_ddb = log_book + math.log(factor) - math.log(life)
+    log_sln = log_available - math.log(remaining_life)
+    return log_ddb < log_sln
+
+
+def _vdb_switch_period(
+    cost: float, salvage: float, life: float, factor: float, rate: float, log_q: float
+) -> int | None:
+    """Find the first DDB period where SLN wins, in logarithmic time."""
+    if cost <= salvage:
+        return None
+    period_count = math.ceil(life)
+    last = period_count - 1
+    if not _vdb_switches_at(cost, salvage, life, factor, rate, log_q, last):
+        return None
+    low = 0
+    high = last
+    while low < high:
+        middle = (low + high) // 2
+        if _vdb_switches_at(cost, salvage, life, factor, rate, log_q, middle):
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def _vdb_cap_period(
+    cost: float, salvage: float, life: float, rate: float, log_q: float
+) -> int | None:
+    """Find the final capped DDB period without traversing the schedule."""
+    if salvage <= 0.0 or cost <= salvage or rate == 0.0:
+        return None
+    if rate >= 1.0:
+        return 0
+
+    period_count = math.ceil(life)
+    log_cost = math.log(cost)
+    log_salvage = math.log(salvage)
+
+    def capped_after(period: int) -> bool:
+        return log_cost + (period + 1) * log_q <= log_salvage
+
+    last = period_count - 1
+    if not capped_after(last):
+        return None
+    low = 0
+    high = last
+    while low < high:
+        middle = (low + high) // 2
+        if capped_after(middle):
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def _vdb_period_amount(
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    period: int,
+) -> float:
+    if basis <= 0.0:
+        return 0.0
+    if rate >= 1.0:
+        return basis if period == 0 else 0.0
+    if rate == 0.0:
+        amount = math.exp(math.log(cost) + math.log(factor) - math.log(life))
+        prior = amount * period
+        remaining = max(basis - min(prior, basis), 0.0)
+        return min(amount, remaining)
+
+    log_book = math.log(cost) + period * log_q
+    book = math.exp(log_book)
+    available = max(book - salvage, 0.0)
+    return min(book * rate, available)
+
+
+def _vdb_geometric_sum(cost: float, rate: float, log_q: float, start: int, count: int) -> float:
+    if count <= 0:
+        return 0.0
+    log_first_book = math.log(cost) + start * log_q
+    first_book = math.exp(log_first_book)
+    fraction_depreciated = -math.expm1(count * log_q)
+    return max(first_book * fraction_depreciated, 0.0)
+
+
+def _vdb_declining_sum(
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    cap_period: int | None,
+    start: int,
+    count: int,
+) -> float:
+    if count <= 0 or basis <= 0.0:
+        return 0.0
+    if rate >= 1.0:
+        return basis if start == 0 else 0.0
+    if rate == 0.0:
+        amount = math.exp(math.log(cost) + math.log(factor) - math.log(life))
+        prior = amount * start
+        already_depreciated = min(prior, basis)
+        available = max(basis - already_depreciated, 0.0)
+        return min(amount * count, available)
+
+    uncapped_count = count if cap_period is None else max(min(count, cap_period - start), 0)
+    total = _vdb_geometric_sum(cost, rate, log_q, start, uncapped_count)
+    if cap_period is not None and start <= cap_period < start + count:
+        log_cap_book = math.log(cost) + cap_period * log_q
+        total += max(math.exp(log_cap_book) - salvage, 0.0)
+    return min(max(total, 0.0), basis)
+
+
+def _vdb_declining_interval(
+    start: float,
+    end: float,
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    cap_period: int | None,
+) -> float:
+    first_period = math.floor(start)
+    last_period = math.floor(end)
+    if first_period == last_period:
+        amount = _vdb_period_amount(cost, salvage, basis, factor, life, rate, log_q, first_period)
+        return amount * (end - start)
+
+    first_amount = _vdb_period_amount(cost, salvage, basis, factor, life, rate, log_q, first_period)
+    total = first_amount * (first_period + 1.0 - start)
+    interior_start = first_period + 1
+    interior_count = max(last_period - interior_start, 0)
+    total += _vdb_declining_sum(
+        cost, salvage, basis, factor, life, rate, log_q, cap_period, interior_start, interior_count
+    )
+    if end > last_period:
+        last_amount = _vdb_period_amount(
+            cost, salvage, basis, factor, life, rate, log_q, last_period
+        )
+        total += last_amount * (end - last_period)
+    return min(max(total, 0.0), basis)
+
+
+def _vdb_depreciation(
+    cost: float,
+    salvage: float,
+    life: float,
+    start: float,
+    end: float,
+    factor: float,
+    no_switch: bool,
+) -> float | ErrorValue:
+    if cost <= 0.0 or salvage < 0.0 or salvage > cost or life <= 0.0 or factor <= 0.0:
+        return ErrorValue(
+            "#NUM!", "VDB profile requires cost>0, 0<=salvage<=cost, life>0, and factor>0"
+        )
+    if life > _MAX_EXACT_DEPRECIATION_PERIOD:
+        return ErrorValue("#NUM!", "VDB life exceeds the supported exact-period range")
+    if start < 0.0 or end < start or end > life:
+        return ErrorValue("#NUM!", "VDB profile requires 0<=start_period<=end_period<=life")
+
+    basis = cost - salvage
+    if basis == 0.0 or start == end:
+        return 0.0
+
+    rate = 1.0 if factor >= life else factor / life
+    log_q = math.log1p(-rate) if rate < 1.0 else 0.0
+    cap_period = _vdb_cap_period(cost, salvage, life, rate, log_q)
+    switch_period = (
+        None if no_switch else _vdb_switch_period(cost, salvage, life, factor, rate, log_q)
+    )
+    if switch_period is None or end <= switch_period:
+        result = _vdb_declining_interval(
+            start, end, cost, salvage, basis, factor, life, rate, log_q, cap_period
+        )
+    else:
+        result = 0.0
+        if start < switch_period:
+            result += _vdb_declining_interval(
+                start,
+                float(switch_period),
+                cost,
+                salvage,
+                basis,
+                factor,
+                life,
+                rate,
+                log_q,
+                cap_period,
+            )
+        straight_start = max(start, float(switch_period))
+        log_book = math.log(cost) + switch_period * log_q if rate < 1.0 else math.log(cost)
+        remaining_basis = max(math.exp(log_book) - salvage, 0.0)
+        remaining_life = life - switch_period
+        result += remaining_basis * ((end - straight_start) / remaining_life)
+        result = min(result, basis)
+
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "VDB result must be finite")
+
+
+def _depreciation_call(name: str, args: tuple[object, ...]) -> object:
+    """Evaluate scalar depreciation kernels after shared coercion and validation."""
+    if name == "VDB":
+        values: list[float] = []
+        for argument in args[:5]:
+            number = _number(argument)
+            if isinstance(number, ErrorValue):
+                return number
+            try:
+                numeric = float(number)
+            except (OverflowError, TypeError, ValueError):
+                return ErrorValue("#NUM!", "VDB argument is outside the supported numeric range")
+            if not math.isfinite(numeric):
+                return ErrorValue("#NUM!", "VDB arguments must be finite")
+            values.append(numeric)
+
+        factor = 2.0
+        if len(args) >= 6 and args[5] is not _OPTIONAL_OMITTED:
+            number = _number(args[5])
+            if isinstance(number, ErrorValue):
+                return number
+            try:
+                factor = float(number)
+            except (OverflowError, TypeError, ValueError):
+                return ErrorValue("#NUM!", "VDB factor is outside the supported numeric range")
+            if not math.isfinite(factor):
+                return ErrorValue("#NUM!", "VDB arguments must be finite")
+
+        no_switch = False
+        if len(args) >= 7 and args[6] is not _OPTIONAL_OMITTED:
+            no_switch = _truth(args[6])
+            if isinstance(no_switch, ErrorValue):
+                return no_switch
+            if isinstance(args[6], (int, float)) and not isinstance(args[6], bool):
+                if not math.isfinite(float(args[6])):
+                    return ErrorValue("#NUM!", "VDB arguments must be finite")
+
+        return _vdb_depreciation(*values, factor, no_switch)
+
+    values: list[float] = []
+    for argument in args:
+        number = _number(argument)
+        if isinstance(number, ErrorValue):
+            return number
+        try:
+            numeric = float(number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue(
+                "#NUM!", "depreciation argument is outside the supported numeric range"
+            )
+        if not math.isfinite(numeric):
+            return ErrorValue("#NUM!", "depreciation arguments must be finite")
+        values.append(numeric)
+
+    cost, salvage, life = values[:3]
+    if name == "DB":
+        month = 12.0 if len(args) == 4 else values[4]
+        return _db_depreciation(cost, salvage, life, values[3], month)
+    if name == "DDB":
+        factor = 2.0 if len(args) == 4 else values[4]
+        return _ddb_depreciation(cost, salvage, life, values[3], factor)
+    if cost < 0.0 or salvage < 0.0 or life <= 0.0:
+        return ErrorValue("#NUM!", "cost and salvage must be nonnegative and life must be positive")
+
+    depreciable_basis = cost - salvage
+    if name == "SLN":
+        result = depreciable_basis / life
+    else:
+        period = values[3]
+        if period <= 0.0 or period > life:
+            return ErrorValue("#NUM!", "period must be greater than zero and no greater than life")
+        # Keep the period weight bounded before scaling the basis. Dividing
+        # 2 by a tiny fractional life first can overflow even when the final
+        # product is finite.
+        period_weight = 2.0 * ((life - period + 1.0) / (life + 1.0))
+        result = (depreciable_basis / life) * period_weight
+
+    if not math.isfinite(result):
+        return ErrorValue("#NUM!", "depreciation result must be finite")
+    return result
+
+_STANDARD_WEEKEND = (False, False, False, False, False, True, True)
+
+
+def _workday_date_serial(value: object, *, out_of_range_code: str = "#VALUE!") -> int | ErrorValue:
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        finite = math.isfinite(number)
+    except OverflowError:
+        finite = False
+    if not finite:
+        return ErrorValue("#NUM!", "date argument must be finite")
+    serial_day = math.floor(number)
+    if not 0 <= serial_day <= _MAX_EXCEL_DATE_SERIAL:
+        return ErrorValue(out_of_range_code, "date argument is outside the supported range")
+    return serial_day
+
+
+def _workday_holidays(
+    value: object, *, out_of_range_code: str = "#VALUE!"
+) -> set[int] | ErrorValue:
+    if isinstance(value, ErrorValue):
+        return value
+    is_range = isinstance(value, _Range)
+    # An array constant is a list of values, not a cell range, so text in it
+    # is not the ignored text cell of a holiday range.
+    if is_range:
+        values = value.values
+    elif isinstance(value, ArrayValue):
+        values = tuple(item for row in value.rows for item in row)
+    else:
+        values = (value,)
+    holidays: set[int] = set()
+    for item in values:
+        if item is None or item == "":
+            continue
+        # Text inside a referenced holidays range is ignored as a non-date cell.
+        if is_range and isinstance(item, str):
+            continue
+        serial_day = _workday_date_serial(item, out_of_range_code=out_of_range_code)
+        if isinstance(serial_day, ErrorValue):
+            return serial_day
+        holidays.add(serial_day)
+    return holidays
+
+
+def _is_nonworking_day(serial_day: int, weekend: tuple[bool, ...]) -> bool:
+    monday_first_weekday = (_excel_sunday_zero_weekday(serial_day) + 6) % 7
+    return weekend[monday_first_weekday]
+
+
+def _weekend_mask(value: object) -> tuple[bool, ...] | ErrorValue:
+    if isinstance(value, str):
+        if len(value) != 7 or any(character not in "01" for character in value):
+            return ErrorValue("#VALUE!", "weekend mask must contain exactly seven 0/1 characters")
+        return tuple(character == "1" for character in value)
+    if isinstance(value, _Range):
+        return ErrorValue("#VALUE!", "weekend must be a scalar code or mask")
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        finite = math.isfinite(number)
+    except OverflowError:
+        finite = False
+    if not finite or math.trunc(number) != number:
+        return ErrorValue("#NUM!", "weekend code must be a supported integer")
+    code = int(number)
+    if 1 <= code <= 7:
+        first_weekend_day = (code - 3) % 7
+        return tuple(
+            index in {first_weekend_day, (first_weekend_day + 1) % 7} for index in range(7)
+        )
+    if 11 <= code <= 17:
+        weekend_day = (code - 12) % 7
+        return tuple(index == weekend_day for index in range(7))
+    return ErrorValue("#NUM!", "weekend code must be 1-7 or 11-17")
+
+
+def _business_days_in_range(
+    first_day: int,
+    last_day: int,
+    holidays: list[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int:
+    if first_day > last_day:
+        return 0
+    length = last_day - first_day + 1
+    full_weeks, remaining_days = divmod(length, 7)
+    count = full_weeks * (7 - sum(weekend))
+    first_remainder_day = first_day + full_weeks * 7
+    for offset in range(remaining_days):
+        if not _is_nonworking_day(first_remainder_day + offset, weekend):
+            count += 1
+    first_holiday = bisect_left(holidays, first_day)
+    after_last_holiday = bisect_right(holidays, last_day)
+    return count - (after_last_holiday - first_holiday)
+
+
+def _weekday_holidays(
+    holidays: set[int], weekend: tuple[bool, ...] = _STANDARD_WEEKEND
+) -> list[int]:
+    return sorted(holiday for holiday in holidays if not _is_nonworking_day(holiday, weekend))
+
+
+def _networkdays_count(
+    start_day: int,
+    end_day: int,
+    holidays: set[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int:
+    direction = 1 if start_day <= end_day else -1
+    first_day, last_day = sorted((start_day, end_day))
+    return direction * _business_days_in_range(
+        first_day, last_day, _weekday_holidays(holidays, weekend), weekend
+    )
+
+
+def _workday_result(
+    start_day: int,
+    offset: int,
+    holidays: set[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int | None:
+    if offset == 0:
+        return start_day
+    direction = 1 if offset > 0 else -1
+    maximum_distance = _MAX_EXCEL_DATE_SERIAL - start_day if direction > 0 else start_day
+    if maximum_distance == 0:
+        return None
+    holiday_days = _weekday_holidays(holidays, weekend)
+
+    def count_at_distance(distance: int) -> int:
+        if direction > 0:
+            return _business_days_in_range(
+                start_day + 1, start_day + distance, holiday_days, weekend
+            )
+        return _business_days_in_range(start_day - distance, start_day - 1, holiday_days, weekend)
+
+    target = abs(offset)
+    if count_at_distance(maximum_distance) < target:
+        return None
+    low, high = 1, maximum_distance
+    while low < high:
+        middle = (low + high) // 2
+        if count_at_distance(middle) >= target:
+            high = middle
+        else:
+            low = middle + 1
+    return start_day + direction * low
+
+
+def _working_day_call(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    international = name.endswith(".INTL")
+    is_workday = name.startswith("WORKDAY")
+    maximum_arity = 4 if international else 3
+    if not 2 <= len(arguments) <= maximum_arity:
+        return _arity(name, f"2 or {maximum_arity}", len(arguments))
+
+    holiday_index = 3 if international else 2
+    # Shared precedence: evaluate scalar slots (and a scalar holiday) first,
+    # refuse ranges on date/day/weekend, then first error before domain checks.
+    start_value = _eval_value(arguments[0], cells, sheet_name, budget)
+    second_value = _eval_value(arguments[1], cells, sheet_name, budget)
+    weekend_value: object | None = None
+    if international and len(arguments) >= 3 and arguments[2].kind != "missing":
+        weekend_value = _eval_value(arguments[2], cells, sheet_name, budget)
+    holiday_value: object | None = None
+    if len(arguments) > holiday_index and arguments[holiday_index].kind != "missing":
+        holiday_value = _eval_value(arguments[holiday_index], cells, sheet_name, budget)
+
+    scalar_slots: list[object] = [start_value, second_value]
+    if weekend_value is not None:
+        scalar_slots.append(weekend_value)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in scalar_slots):
+        return ErrorValue("#VALUE!", f"{name} date/day/weekend arguments must be scalar")
+    if holiday_value is not None and not isinstance(holiday_value, (_Range, ArrayValue)):
+        scalar_slots.append(holiday_value)
+    for value in scalar_slots:
+        if isinstance(value, ErrorValue):
+            return value
+
+    date_range_error = "#NUM!" if international else "#VALUE!"
+    start_day = _workday_date_serial(start_value, out_of_range_code=date_range_error)
+    if isinstance(start_day, ErrorValue):
+        return start_day
+
+    if is_workday:
+        days = _number(second_value)
+        if isinstance(days, ErrorValue):
+            return days
+        try:
+            finite = math.isfinite(days)
+        except OverflowError:
+            finite = False
+        if not finite or abs(days) > _MAX_EXCEL_DATE_SERIAL + 1:
+            return ErrorValue("#NUM!", "working-day offset is outside the supported range")
+        offset = math.trunc(days)
+        if abs(offset) > _MAX_EXCEL_DATE_SERIAL + 1:
+            return ErrorValue("#NUM!", "working-day offset is outside the supported range")
+    else:
+        end_day = _workday_date_serial(second_value, out_of_range_code=date_range_error)
+        if isinstance(end_day, ErrorValue):
+            return end_day
+
+    weekend = _STANDARD_WEEKEND
+    if weekend_value is not None:
+        weekend_result = _weekend_mask(weekend_value)
+        if isinstance(weekend_result, ErrorValue):
+            return weekend_result
+        weekend = weekend_result
+    if name == "WORKDAY.INTL" and all(weekend):
+        return ErrorValue("#VALUE!", "WORKDAY.INTL does not accept a seven-day weekend")
+
+    holidays: set[int] = set()
+    if holiday_value is not None:
+        holiday_result = _workday_holidays(holiday_value, out_of_range_code=date_range_error)
+        if isinstance(holiday_result, ErrorValue):
+            return holiday_result
+        holidays = holiday_result
+
+    if not is_workday:
+        return _networkdays_count(start_day, end_day, holidays, weekend)
+    result = _workday_result(start_day, offset, holidays, weekend)
+    if result is None:
+        return ErrorValue("#NUM!", "WORKDAY result is outside the supported date range")
     return result
