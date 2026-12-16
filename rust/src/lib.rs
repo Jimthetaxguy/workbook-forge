@@ -3884,15 +3884,16 @@ fn substitute_all_bounded(
 }
 /// Whether this expression always carries reference provenance.
 ///
-/// A cell reference and INDEX over a range do. XLOOKUP and the IF family do
-/// not: a hit or a selected reference does, and a scalar fallback does not.
-/// That distinction travels on the value as [`CalcValue::Referenced`].
-/// See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE").
-/// Nothing there was observed in Excel.
+/// A cell reference and OFFSET do. INDEX does not always: over a range or
+/// cell it returns [`CalcValue::Referenced`], and over a typed value it stays
+/// typed (the INDEX second mark). XLOOKUP and the IF family also mark only
+/// when the selected value is a reference. See docs/behavior-profiles.md
+/// ("Selected references in SUM and AVERAGE"). Nothing there was observed in
+/// Excel.
 fn returns_reference(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_, _) => true,
-        Expr::Call(name, _) => matches!(canonical_function_name(name), "INDEX" | "OFFSET"),
+        Expr::Call(name, _) => canonical_function_name(name) == "OFFSET",
         _ => false,
     }
 }
@@ -3978,34 +3979,15 @@ fn eval_index_arguments(
 /// reference.
 ///
 /// A cell, a range, an array and a reference selected by IF, IFERROR, IFNA,
-/// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX is a reference only
-/// when its first argument is a cell or evaluated to a range, or when INDEX
-/// itself returns a range for row or column 0. INDEX here also accepts a typed
-/// value as its first argument, and that result stays what it was before
-/// INDEX: SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
-/// marker readers use `keeps_reference` and treat every INDEX as a reference.
+/// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX returns
+/// [`CalcValue::Referenced`] over a cell or range and a typed scalar over a
+/// typed value (second mark), so `keeps_reference` distinguishes them the same
+/// way COUNT, AND and OR do: SUM(INDEX(TRUE,1)) is 1 like SUM(TRUE).
 #[inline(never)]
 fn eval_sum_argument(
     argument: &Expr,
     env: &Environment<'_>,
 ) -> Result<(CalcValue, bool), FormulaError> {
-    if let Expr::Call(source_name, index_args) = argument
-        && canonical_function_name(source_name) == "INDEX"
-    {
-        let values = eval_index_arguments(index_args, env)?;
-        // A cell named or selected as the array is a reference of one cell.
-        let from_range = matches!(
-            values.first(),
-            Some(CalcValue::Range(_) | CalcValue::Referenced(_))
-        ) || matches!(index_args.first(), Some(Expr::Ref(_, _)));
-        let evaluated = index_fn(index_args, &values, source_name)?;
-        let referenced = from_range
-            || matches!(
-                evaluated,
-                CalcValue::Referenced(_) | CalcValue::Range(_) | CalcValue::Array(_)
-            );
-        return Ok((evaluated, referenced));
-    }
     let evaluated = eval(argument, env)?;
     let referenced = keeps_reference(argument, &evaluated);
     Ok((evaluated, referenced))
@@ -7041,10 +7023,19 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
             return Err(FormulaError::Ref);
         }
     }
-    let (rows, from_array) = match &values[0] {
-        CalcValue::Range(rows) => (rows.clone(), false),
-        CalcValue::Array(array) => (array.rows.clone(), true),
-        CalcValue::Scalar(v) | CalcValue::Referenced(v) => (vec![vec![v.clone()]], false),
+    // Second mark: INDEX over a range, cell (Expr::Ref), or already-referenced
+    // scalar keeps reference provenance on a one-cell result. A typed value or
+    // computed array stays typed. Selected errors stay unmarked Scalars so
+    // criteria ranges still propagate them (Python matches).
+    let (rows, from_array, from_reference) = match &values[0] {
+        CalcValue::Range(rows) => (rows.clone(), false, true),
+        CalcValue::Array(array) => (array.rows.clone(), true, false),
+        CalcValue::Referenced(v) => (vec![vec![v.clone()]], false, true),
+        CalcValue::Scalar(v) => (
+            vec![vec![v.clone()]],
+            false,
+            matches!(args.first(), Some(Expr::Ref(_, _) | Expr::Range(_, _, _))),
+        ),
     };
     let position = |value: &CalcValue| -> Result<usize, FormulaError> {
         let number = to_number(&flatten(value.clone())[0])?;
@@ -7117,7 +7108,11 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     rows.get(row - 1)
         .and_then(|r| r.get(col - 1))
         .cloned()
-        .map(CalcValue::Scalar)
+        .map(|value| match value {
+            Value::Error(_) => CalcValue::Scalar(value),
+            other if from_reference => CalcValue::Referenced(other),
+            other => CalcValue::Scalar(other),
+        })
         .ok_or(FormulaError::Ref)
 }
 
@@ -8519,9 +8514,19 @@ mod tests {
             evaluate("=COUNTIF(1,1)", &HashMap::new(), "Sheet1"),
             Err(FormulaError::Value)
         );
-        // HLOOKUP still refuses a one-cell INDEX as table_array (both engines).
+        // One-cell INDEX keeps reference provenance (second mark), so HLOOKUP
+        // accepts it as a one-by-one table the same way as a direct cell.
         assert_eq!(
             evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=HLOOKUP(1,A1,1)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        // Typed INDEX stays typed and is still not a table.
+        assert_eq!(
+            evaluate("=HLOOKUP(1,INDEX(TRUE,1),1)", &HashMap::new(), "Sheet1"),
             Err(FormulaError::Value)
         );
     }
