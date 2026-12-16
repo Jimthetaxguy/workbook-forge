@@ -25,13 +25,16 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now
   `IM*` / database names: `IMPOWER`, `DCOUNT`, `IMDIV`, `IMABS`, `IMSQRT`,
   `IMSUM`, `IMPRODUCT`, `IMREAL`, `IMAGINARY`, `DMIN`. Fixtures 4,200→4,212.
-  Excel-blocked float `IM*` densify stays deferred.
+  Excel-blocked float `IM*` densify stays deferred. Plan case
+  `impower-minus-one-squared` swapped for optional `imdiv-minus-i-over-i`
+  because polar `(-1)^2` currently emits a float imag residue (same deferred
+  class as `impower-i-squared`); expected values stay independent arithmetic.
 - **Expected values:** Microsoft IMPOWER logical `#VALUE!` (same refuse as
   IMABS / IMCOS); independent DCOUNT of five numeric Apple-or-Pear Yields;
   independent IMDIV `i/i`→`"1"`; independent IMABS `|3+4i|=5`; independent
   IMSQRT(0)→`"0"` / IMSQRT(1)→`"1"`; independent IMSUM / IMPRODUCT of unit
   minus-imag →`"-i"`; independent IMREAL(`-1`)→−1 / IMAGINARY(0)→0;
-  independent IMPOWER `(-1)^2`→`"1"`; independent min of Apple-or-Pear
+  independent IMDIV `-i/i`→`"-1"`; independent min of Apple-or-Pear
   Profits `{105,96,75,77,45}` is 45 — never either engine.
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump; no REGEX.
