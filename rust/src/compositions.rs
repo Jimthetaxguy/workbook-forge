@@ -323,6 +323,11 @@ fn build_input_maps(
         let cell = resolve_key(model, &binding.sheet, &binding.address)?;
         if let Some(old) = cell_to_name.get(&cell).cloned() {
             if old != *binding_name {
+                // A multi-cell range input must stay one parameter — renaming
+                // individual cells to workbook names drops the range target.
+                if range_input_names.contains(&old) {
+                    continue;
+                }
                 // Refuse silently merging two caller params onto one workbook name.
                 if cell_to_name
                     .iter()
@@ -344,9 +349,6 @@ fn build_input_maps(
                 cell_to_name.insert(cell, binding_name.clone());
                 if let Some(target) = name_targets.remove(&old) {
                     name_targets.insert(binding_name.clone(), target);
-                }
-                if range_input_names.remove(&old) {
-                    range_input_names.insert(binding_name.clone());
                 }
                 for (_k, (n, _, _)) in range_to_name.iter_mut() {
                     if *n == old {
@@ -1516,7 +1518,6 @@ fn fold_flattened(
     extraction: &Json,
     caller_bindings: &Json,
     at_sheet: &str,
-    occurrence_index: &mut HashMap<String, usize>,
 ) -> CompNode {
     let Some(flattened) = extraction.get("range_flattened").and_then(|v| v.as_array()) else {
         return root.clone();
@@ -1559,22 +1560,12 @@ fn fold_flattened(
         member_cells: &HashMap<String, String>,
         caller_keys: &BTreeSet<String>,
         at_sheet: &str,
-        occurrence_index: &mut HashMap<String, usize>,
     ) -> CompNode {
         match node {
             CompNode::Call(name, args) if name == "SUM" => {
                 let folded_args: Vec<_> = args
                     .iter()
-                    .map(|a| {
-                        fold(
-                            a,
-                            remaining,
-                            member_cells,
-                            caller_keys,
-                            at_sheet,
-                            occurrence_index,
-                        )
-                    })
+                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect();
                 if folded_args.iter().all(|a| matches!(a, CompNode::Input(_))) {
                     let names: Vec<_> = folded_args
@@ -1616,20 +1607,17 @@ fn fold_flattened(
                                 .get("qualified")
                                 .and_then(|v| v.as_bool())
                                 .unwrap_or(false);
-                            let marker = if !range_sheet.is_empty()
+                            let range_marker = if !range_sheet.is_empty()
                                 && (qualified || range_sheet != at_sheet)
                             {
                                 format!("__range__:{range_sheet}!{start}:{end}")
                             } else {
                                 format!("__range__:{start}:{end}")
                             };
-                            // Fold removes these input nodes; advance occurrence
-                            // cursors so a later +A1 does not reuse the range's
-                            // absolute anchors.
-                            for name in &names {
-                                let next = occurrence_index.get(name).copied().unwrap_or(0) + 1;
-                                occurrence_index.insert(name.clone(), next);
-                            }
+                            // Defer occurrence advances to substitution (tree
+                            // order) via __fold_consume__:names|__range__:...
+                            let marker =
+                                format!("__fold_consume__:{}|{range_marker}", names.join(","));
                             return CompNode::Call("SUM".into(), vec![CompNode::Input(marker)]);
                         }
                     }
@@ -1639,48 +1627,18 @@ fn fold_flattened(
             CompNode::Call(name, args) => CompNode::Call(
                 name.clone(),
                 args.iter()
-                    .map(|a| {
-                        fold(
-                            a,
-                            remaining,
-                            member_cells,
-                            caller_keys,
-                            at_sheet,
-                            occurrence_index,
-                        )
-                    })
+                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect(),
             ),
             CompNode::Binary(op, a, b) => CompNode::Binary(
                 op.clone(),
-                Box::new(fold(
-                    a,
-                    remaining,
-                    member_cells,
-                    caller_keys,
-                    at_sheet,
-                    occurrence_index,
-                )),
-                Box::new(fold(
-                    b,
-                    remaining,
-                    member_cells,
-                    caller_keys,
-                    at_sheet,
-                    occurrence_index,
-                )),
+                Box::new(fold(a, remaining, member_cells, caller_keys, at_sheet)),
+                Box::new(fold(b, remaining, member_cells, caller_keys, at_sheet)),
             ),
             other => other.clone(),
         }
     }
-    fold(
-        root,
-        &mut remaining,
-        &member_cells,
-        &caller_keys,
-        at_sheet,
-        occurrence_index,
-    )
+    fold(root, &mut remaining, &member_cells, &caller_keys, at_sheet)
 }
 
 fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
@@ -2252,6 +2210,25 @@ fn substitute(
 ) -> Result<Expr, ToolkitError> {
     match node {
         CompNode::Input(name) => {
+            if let Some(rest) = name.strip_prefix("__fold_consume__:") {
+                // Advance at the fold's position so refs before the fold keep
+                // their own occurrence metadata; refs after see the post-fold
+                // cursor. Marker form: names|__range__:...
+                let (names_part, range_part) = rest.split_once('|').ok_or_else(|| {
+                    ToolkitError::new("invalid_expression", "malformed fold_consume marker")
+                })?;
+                for n in names_part.split(',').filter(|n| !n.is_empty()) {
+                    let next = occurrence_index.get(n).copied().unwrap_or(0) + 1;
+                    occurrence_index.insert(n.to_string(), next);
+                }
+                return substitute(
+                    &CompNode::Input(range_part.to_string()),
+                    bindings,
+                    at_sheet,
+                    rewrites,
+                    occurrence_index,
+                );
+            }
             if let Some(rest) = name.strip_prefix("__range__:") {
                 return parse_folded_range_marker(rest);
             }
@@ -2325,7 +2302,7 @@ fn render_at(
     assert_placeable_profiles(&root, &input_kinds_from_extraction(extraction))?;
     let mut occurrence_index = HashMap::new();
     let folded = if let Some(extraction) = extraction {
-        fold_flattened(&root, extraction, bindings, sheet, &mut occurrence_index)
+        fold_flattened(&root, extraction, bindings, sheet)
     } else {
         root
     };

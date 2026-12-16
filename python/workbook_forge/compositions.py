@@ -325,6 +325,12 @@ def _input_maps(
         if key in cell_to_name and _NAME.fullmatch(binding_name):
             old = cell_to_name[key]
             if old != binding_name:
+                # A multi-cell range input must stay one parameter — renaming
+                # individual cells to workbook names drops the range target and
+                # KeyErrors on later cells still mapped to the old name.
+                target = name_targets.get(old)
+                if isinstance(target, str) and ":" in target.split("!", 1)[-1]:
+                    continue
                 # Refuse silently merging two caller params onto one workbook name.
                 if any(
                     name == binding_name and cell != key
@@ -1521,7 +1527,6 @@ def _fold_flattened(
     *,
     caller_bindings: Mapping[str, Any] | None = None,
     at_sheet: str | None = None,
-    occurrence_index: dict[str, int] | None = None,
 ) -> _Node:
     """Fold a SUM of contiguous set-form intermediates back into a range.
 
@@ -1529,8 +1534,9 @@ def _fold_flattened(
     Skips the fold when the caller rebound any intermediate away from the
     recorded range, so explicit destinations are honored.
 
-    When ``occurrence_index`` is provided, each folded input advances that
-    cursor so later references do not inherit the flattened range's anchors.
+    Folded inputs become a ``fold_consume`` wrapper around the restored range so
+    substitution advances occurrence cursors at the fold's tree position — not
+    before earlier references in the same expression.
     """
     if extraction is None:
         return root
@@ -1584,12 +1590,18 @@ def _fold_flattened(
                     sheet_for = range_sheet
                 else:
                     sheet_for = None
-                # Fold removes these input nodes; advance occurrence cursors so
-                # a later +A1 does not reuse the range's absolute anchors.
-                if occurrence_index is not None:
-                    for name in names:
-                        occurrence_index[name] = occurrence_index.get(name, 0) + 1
-                return _Node("call", "SUM", (_Node("range", (start, end, sheet_for)),))
+                # Defer occurrence advances to substitution (tree order).
+                return _Node(
+                    "call",
+                    "SUM",
+                    (
+                        _Node(
+                            "fold_consume",
+                            tuple(names),
+                            (_Node("range", (start, end, sheet_for)),),
+                        ),
+                    ),
+                )
         return node
 
     return fold(root)
@@ -1623,6 +1635,12 @@ def render(
             if name not in merged:
                 raise ToolkitError("invalid_input", f"unbound input {name}")
             return _expanded_binding_node(name, merged[name], sheet, occurrence_index)
+        if node.kind == "fold_consume":
+            # Advance at the fold's position so refs before the fold keep their
+            # own occurrence metadata; refs after see the post-fold cursor.
+            for name in node.value:
+                occurrence_index[name] = occurrence_index.get(name, 0) + 1
+            return sub(node.children[0])
         if node.kind == "native_value":
             value = node.value
             if type(value) in (int, float):
@@ -1657,7 +1675,6 @@ def render(
         member_cells,
         caller_bindings=bindings,
         at_sheet=sheet,
-        occurrence_index=occurrence_index,
     )
     # Ensure every declared input is bound (after folding removes intermediates).
     declared = {
