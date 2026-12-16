@@ -351,6 +351,113 @@ def test_extraction_schema_file_exists_and_mentions_record_fields():
         assert key in schema["properties"]
 
 
+def test_extract_refuses_workbook_input_name_collision():
+    from workbook_forge.python_engine import ToolkitError
+
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 2.0},
+                    "A2": {"value": 3.0},
+                    "B1": {"value": None, "formula": "=A1+A2"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {
+            "x": {"sheet": "S", "address": "A1", "kind": "number", "required": True}
+        },
+        "outputs": {},
+    }
+    with pytest.raises(ToolkitError) as raised:
+        C.extract(document, "S!B1", {"a": "S!A1", "x": "S!A2"}, "inline")
+    assert raised.value.code == "invalid_input"
+    assert "collides" in str(raised.value)
+
+
+def test_place_set_member_preserves_cross_sheet_intermediate_and_occurrence_anchors():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "B1": {"value": None, "formula": "=$A$1+1"},
+                },
+                "column_widths": {},
+            },
+            {
+                "id": "s2",
+                "name": "T",
+                "cells": {"C1": {"value": None, "formula": "=S!B1+1"}},
+                "column_widths": {},
+            },
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "T!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    for name, envelope in result["composition"]["members"].items():
+        cell = result["extraction"]["output"]["cell"]
+        for item in result["extraction"]["intermediates"]:
+            if item.get("name") == name:
+                cell = item["cell"]
+                break
+        edits = C.place(envelope, {}, cell, extraction=result["extraction"])
+        if cell == "T!C1":
+            assert "S" in edits[0]["formula"] and "B1" in edits[0]["formula"]
+        if cell == "S!B1":
+            assert C.formulas_equal_under_n(edits[0]["formula"], "=$A$1+1")
+
+
+def test_place_honors_explicit_bindings_before_folding_flattened_ranges():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "A2": {"value": 2.0},
+                    "B1": {"value": None, "formula": "=A1*1"},
+                    "B2": {"value": None, "formula": "=A2*1"},
+                    "C1": {"value": None, "formula": "=SUM(B1:B2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!C1", {"a1": "S!A1", "a2": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    inter = {
+        item["cell"]: item["name"]
+        for item in result["extraction"]["intermediates"]
+        if "name" in item
+    }
+    envelope = result["composition"]["members"]["c1"]
+    edits = C.place(
+        envelope,
+        {inter["S!B1"]: "S!D1", inter["S!B2"]: "S!D2"},
+        "S!E1",
+        extraction=result["extraction"],
+    )
+    formula = edits[0]["formula"].upper().replace("$", "")
+    assert "D1" in formula and "D2" in formula
+    assert "B1:B2" not in formula
+
+
 def test_place_refuses_unbound_input_shape_mismatch_3d_and_array_literals():
     """Spec D3: illegal bindings are invalid_input before any formula text."""
     from workbook_forge.python_engine import ToolkitError

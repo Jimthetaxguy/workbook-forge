@@ -313,6 +313,24 @@ fn build_input_maps(
         let cell = resolve_key(model, &binding.sheet, &binding.address)?;
         if let Some(old) = cell_to_name.get(&cell).cloned() {
             if old != *binding_name {
+                // Refuse silently merging two caller params onto one workbook name.
+                if cell_to_name
+                    .iter()
+                    .any(|(other, name)| *name == *binding_name && other != &cell)
+                {
+                    return Err(ToolkitError::new(
+                        "invalid_input",
+                        format!("input name {binding_name:?} collides with workbook binding"),
+                    ));
+                }
+                if let Some(existing_target) = name_targets.get(binding_name) {
+                    if name_targets.get(&old) != Some(existing_target) {
+                        return Err(ToolkitError::new(
+                            "invalid_input",
+                            format!("input name {binding_name:?} collides with workbook binding"),
+                        ));
+                    }
+                }
                 cell_to_name.insert(cell, binding_name.clone());
                 if let Some(target) = name_targets.remove(&old) {
                     name_targets.insert(binding_name.clone(), target);
@@ -1078,7 +1096,7 @@ pub fn extract(
     json!({"composition": composition, "extraction": extraction})
 }
 
-fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
+fn fold_flattened(root: &CompNode, extraction: &Json, caller_bindings: &Json) -> CompNode {
     let Some(flattened) = extraction.get("range_flattened").and_then(|v| v.as_array()) else {
         return root.clone();
     };
@@ -1096,16 +1114,21 @@ fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
             }
         }
     }
+    let caller_keys: BTreeSet<String> = caller_bindings
+        .as_object()
+        .map(|obj| obj.keys().cloned().collect())
+        .unwrap_or_default();
     fn fold(
         node: &CompNode,
         flattened: &[Json],
         member_cells: &HashMap<String, String>,
+        caller_keys: &BTreeSet<String>,
     ) -> CompNode {
         match node {
             CompNode::Call(name, args) if name == "SUM" => {
                 let folded_args: Vec<_> = args
                     .iter()
-                    .map(|a| fold(a, flattened, member_cells))
+                    .map(|a| fold(a, flattened, member_cells, caller_keys))
                     .collect();
                 if folded_args.iter().all(|a| matches!(a, CompNode::Input(_))) {
                     let names: Vec<_> = folded_args
@@ -1118,6 +1141,10 @@ fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
                             }
                         })
                         .collect();
+                    // Explicit caller bindings for these intermediates must not be ignored.
+                    if names.iter().any(|n| caller_keys.contains(n)) {
+                        return CompNode::Call(name.clone(), folded_args);
+                    }
                     let cells: Vec<_> =
                         names.iter().map(|n| member_cells.get(n).cloned()).collect();
                     if cells.iter().all(|c| c.is_some()) {
@@ -1147,18 +1174,18 @@ fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
             CompNode::Call(name, args) => CompNode::Call(
                 name.clone(),
                 args.iter()
-                    .map(|a| fold(a, flattened, member_cells))
+                    .map(|a| fold(a, flattened, member_cells, caller_keys))
                     .collect(),
             ),
             CompNode::Binary(op, a, b) => CompNode::Binary(
                 op.clone(),
-                Box::new(fold(a, flattened, member_cells)),
-                Box::new(fold(b, flattened, member_cells)),
+                Box::new(fold(a, flattened, member_cells, caller_keys)),
+                Box::new(fold(b, flattened, member_cells, caller_keys)),
             ),
             other => other.clone(),
         }
     }
-    fold(root, flattened, &member_cells)
+    fold(root, flattened, &member_cells, &caller_keys)
 }
 
 fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
@@ -1471,7 +1498,27 @@ fn check_binding_shapes(bindings: &Json, extraction: Option<&Json>) -> Result<()
     Ok(())
 }
 
-fn merge_bindings(bindings: &Json, extraction: Option<&Json>) -> BTreeMap<String, Json> {
+fn occurrences_for_member(occurrences: &[Json], at_cell: Option<&str>) -> Vec<Json> {
+    let Some(at_cell) = at_cell else {
+        return occurrences.to_vec();
+    };
+    let scoped: Vec<Json> = occurrences
+        .iter()
+        .filter(|occ| occ.get("at").and_then(|v| v.as_str()) == Some(at_cell))
+        .cloned()
+        .collect();
+    if scoped.is_empty() {
+        occurrences.to_vec()
+    } else {
+        scoped
+    }
+}
+
+fn merge_bindings(
+    bindings: &Json,
+    extraction: Option<&Json>,
+    at_cell: Option<&str>,
+) -> BTreeMap<String, Json> {
     let mut merged = BTreeMap::new();
     if let Some(obj) = bindings.as_object() {
         for (k, v) in obj {
@@ -1483,26 +1530,39 @@ fn merge_bindings(bindings: &Json, extraction: Option<&Json>) -> BTreeMap<String
     };
     if let Some(inputs) = extraction.get("inputs").and_then(|v| v.as_object()) {
         for (name, meta) in inputs {
-            if !merged.contains_key(name) {
-                if let Some(cell) = meta.get("cell").or_else(|| meta.get("range")) {
-                    let occurrences = meta
-                        .get("occurrences")
-                        .and_then(|v| v.as_array())
-                        .cloned()
-                        .unwrap_or_default();
-                    if !occurrences.is_empty() {
-                        let expanded: Vec<Json> = occurrences
-                            .into_iter()
-                            .map(|occ| json!({"binding": cell, "occurrence": occ}))
-                            .collect();
-                        merged.insert(name.clone(), Json::Array(expanded));
-                    } else {
-                        merged.insert(name.clone(), cell.clone());
+            let occurrences = meta
+                .get("occurrences")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let scoped = occurrences_for_member(&occurrences, at_cell);
+            if let Some(existing) = merged.get(name).cloned() {
+                if existing.as_array().is_none() && !existing.is_object() {
+                    if let Some(text) = existing.as_str() {
+                        if !scoped.is_empty() {
+                            let expanded: Vec<Json> = scoped
+                                .into_iter()
+                                .map(|occ| json!({"binding": text, "occurrence": occ}))
+                                .collect();
+                            merged.insert(name.clone(), Json::Array(expanded));
+                        }
                     }
+                }
+            } else if let Some(cell) = meta.get("cell").or_else(|| meta.get("range")) {
+                if !scoped.is_empty() {
+                    let expanded: Vec<Json> = scoped
+                        .into_iter()
+                        .map(|occ| json!({"binding": cell, "occurrence": occ}))
+                        .collect();
+                    merged.insert(name.clone(), Json::Array(expanded));
+                } else {
+                    merged.insert(name.clone(), cell.clone());
                 }
             }
         }
     }
+    // Keep Sheet!A1 when the place sheet differs; same-sheet stays bare A1.
+    let at_sheet = at_cell.and_then(|cell| cell.rsplit_once('!').map(|(s, _)| s));
     if let Some(items) = extraction.get("intermediates").and_then(|v| v.as_array()) {
         for item in items {
             if let (Some(name), Some(cell)) = (
@@ -1510,8 +1570,16 @@ fn merge_bindings(bindings: &Json, extraction: Option<&Json>) -> BTreeMap<String
                 item.get("cell").and_then(|v| v.as_str()),
             ) {
                 if !merged.contains_key(name) {
-                    let address = cell.rsplit_once('!').map(|(_, a)| a).unwrap_or(cell);
-                    merged.insert(name.to_string(), json!(address));
+                    let value = if let Some((sheet_part, address)) = cell.split_once('!') {
+                        if at_sheet == Some(sheet_part) {
+                            json!(address)
+                        } else {
+                            json!(cell)
+                        }
+                    } else {
+                        json!(cell)
+                    };
+                    merged.insert(name.to_string(), value);
                 }
             }
         }
@@ -1681,15 +1749,25 @@ pub fn render(
     sheet: &str,
     extraction: Option<&Json>,
 ) -> Result<String, ToolkitError> {
+    render_at(composition, bindings, sheet, extraction, None)
+}
+
+fn render_at(
+    composition: &Json,
+    bindings: &Json,
+    sheet: &str,
+    extraction: Option<&Json>,
+    at_cell: Option<&str>,
+) -> Result<String, ToolkitError> {
     // Spec D3: form and shape refusals before any formula text.
     check_binding_shapes(bindings, extraction)?;
     let root = comp_from_dict(composition)?;
     let folded = if let Some(extraction) = extraction {
-        fold_flattened(&root, extraction)
+        fold_flattened(&root, extraction, bindings)
     } else {
         root
     };
-    let merged = merge_bindings(bindings, extraction);
+    let merged = merge_bindings(bindings, extraction, at_cell);
     let merged_json = Json::Object(merged.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
     check_binding_shapes(&merged_json, extraction)?;
     let rewrites = extraction
@@ -1725,13 +1803,15 @@ pub fn place(
         for col in c_lo..=c_hi {
             let dr = row as i32 - r_lo as i32;
             let dc = col as i32 - c_lo as i32;
-            let mut formula = render(composition, bindings, &sheet, extraction)?;
+            let address = encode_ref(col, row);
+            let at_cell = format!("{sheet}!{address}");
+            let mut formula = render_at(composition, bindings, &sheet, extraction, Some(&at_cell))?;
             if dr != 0 || dc != 0 {
                 formula = toolkit::copy_formula(&formula, dr, dc)?;
             }
             edits.push(json!({
                 "sheet": sheet,
-                "address": encode_ref(col, row),
+                "address": address,
                 "formula": formula,
             }));
         }
