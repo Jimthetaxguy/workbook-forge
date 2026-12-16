@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4021**
+- Shared fixture cases: **4033**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -171,8 +171,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `ERFC.PRECISE` |
 | 1 | `EXPONDIST` |
 | 1 | `FISHERINV` |
-| 1 | `FORECAST` |
-| 1 | `FORECAST.LINEAR` |
 | 1 | `FTEST` |
 | 1 | `GAMMALN.PRECISE` |
 | 1 | `GAUSS` |
@@ -197,7 +195,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `IMSQRT` |
 | 1 | `IMSUB` |
 | 1 | `IMTAN` |
-| 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
@@ -207,7 +204,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `NORMINV` |
 | 1 | `NORMSDIST` |
 | 1 | `NORMSINV` |
-| 1 | `PEARSON` |
 | 1 | `PERCENTILE` |
 | 1 | `PERCENTILE.INC` |
 | 1 | `PERCENTRANK` |
@@ -216,13 +212,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `POISSON` |
 | 1 | `QUARTILE` |
 | 1 | `QUARTILE.INC` |
-| 1 | `RSQ` |
 | 1 | `SKEW.P` |
 | 1 | `STANDARDIZE` |
 | 1 | `STDEV` |
 | 1 | `STDEVP` |
 | 1 | `STDEVPA` |
-| 1 | `STEYX` |
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
 | 1 | `T.DIST.2T` |
@@ -243,6 +237,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `EXPON.DIST` |
 | 2 | `F.TEST` |
 | 2 | `FDIST` |
+| 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
 | 2 | `GAMMALN` |
@@ -309,6 +304,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `HEX2OCT` |
 | 3 | `IMPRODUCT` |
 | 3 | `IMSUM` |
+| 3 | `INTERCEPT` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
@@ -322,9 +318,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `OCT2DEC` |
 | 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |
+| 3 | `PEARSON` |
 | 3 | `QUARTILE.EXC` |
+| 3 | `RSQ` |
 | 3 | `SHEETS` |
 | 3 | `SQRTPI` |
+| 3 | `STEYX` |
 | 3 | `SUBSTITUTE` |
 | 3 | `T.DIST.RT` |
 | 3 | `TBILLEQ` |
@@ -353,6 +352,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FISHER` |
+| 4 | `FORECAST.LINEAR` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
 | 4 | `GESTEP` |
