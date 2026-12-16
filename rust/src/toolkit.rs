@@ -443,6 +443,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "TEXTAFTER",
     "TEXTBEFORE",
     "TEXTJOIN",
+    "TEXTSPLIT",
     "TIME",
     "TIMEVALUE",
     "TINV",

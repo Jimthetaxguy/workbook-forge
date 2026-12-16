@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — TEXTSPLIT (array result, no spill)
+
+- **Change:** Dual-engine `TEXTSPLIT` returns a bounded `ArrayValue` (no
+  worksheet spill), matching FILTER/SORT/UNIQUE/SEQUENCE. Supports column and
+  optional row delimiters (scalar or array-constant / range lists),
+  `ignore_empty`, `match_mode` 0/1, and `pad_with` (default `#N/A`). Coverage
+  465→466 implemented; catalog-only 56→55; fixtures 3,977→3,997; sources
+  495→496; semantic specs 465→466. `ARRAYTOTEXT` stays catalog-only pending
+  Jim's en-US General+thousands-grouping profile pin.
+- **Expected values:** Microsoft TEXTSPLIT examples (support.microsoft.com)
+  and independent split arithmetic — never either engine.
+- **Profiles:** empty delimiter string → `#VALUE!`; all segments removed by
+  `ignore_empty` → `#CALC!`; case-insensitive matching reuses TEXTBEFORE/
+  TEXTAFTER Unicode case folding.
+- **Boundary:** No `schema_version` / `model_version` bump.
+
 ## 2026-12-15 — P0-6 financial / coupon / date error precedence
 
 - **Change:** Shared left-to-right scalar error-precedence helpers

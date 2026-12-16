@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "9c23d94a260d8fefdb947d25d5b9c16b940cf27f36943b9376a7d9ab6d733eee",
+  "formula_fixture_sha256": "4cef1b4f5c62be9b593f1e4d0e7844b6190e0c4a99d34a10163cc78c080a601c",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3437,7 +3437,8 @@
         "counta-counts-computed-error-arguments",
         "counting-err-counta-direct-error-argument",
         "counting-err-counta-ms-example",
-        "sequence-counta-array-consumer-profile"
+        "sequence-counta-array-consumer-profile",
+        "textsplit-sum-consumer-profile"
       ],
       "languages": {
         "python": {
@@ -18965,31 +18966,51 @@
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": "2024",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "textsplit-arity-too-few",
+        "textsplit-both-delimiters-omitted-profile",
+        "textsplit-case-insensitive-match-mode",
+        "textsplit-col-and-row-microsoft",
+        "textsplit-empty-delimiter-refused-profile",
+        "textsplit-error-text-propagates",
+        "textsplit-ignore-empty-false-consecutive",
+        "textsplit-ignore-empty-true-consecutive",
+        "textsplit-invalid-match-mode",
+        "textsplit-multi-delimiter-columns-microsoft",
+        "textsplit-no-match-keeps-text",
+        "textsplit-pad-div0-expression",
+        "textsplit-pad-with-custom",
+        "textsplit-pad-with-na-microsoft",
+        "textsplit-period-columns-microsoft",
+        "textsplit-row-delimiter-only-microsoft",
+        "textsplit-row-ignore-empty-consecutive",
+        "textsplit-space-name-microsoft",
+        "textsplit-space-sentence-microsoft",
+        "textsplit-sum-consumer-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Delimiter/array spill semantics broader than the current dual-engine surface"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "TIME",

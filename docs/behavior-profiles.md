@@ -474,6 +474,13 @@ result is `#CALC!` (Workbook Forge profile). Trim-ref syntax (`.:.`) is not
 parsed.
 `VALUETOTEXT` is dual-engine (concise format 0 / strict format 1 from
 Microsoft examples; numbers use the shared General digit profile).
+`TEXTSPLIT` is dual-engine: it returns a bounded `ArrayValue` (no worksheet
+spill) from column and/or row delimiters, optional `ignore_empty` /
+`match_mode` / `pad_with`, and array-constant delimiter lists. Empty delimiter
+strings are refused with `#VALUE!` (Workbook Forge profile; Microsoft does not
+define that case). Default `pad_with` is `#N/A`; an evaluated error pad fills
+padded cells as with EXPAND. Expected values come from Microsoft TEXTSPLIT
+examples or independent split arithmetic.
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples

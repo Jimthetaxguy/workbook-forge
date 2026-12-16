@@ -28,7 +28,6 @@ _UNSUPPORTED_BY_NAME: dict[str, str] = {
         "strict format (1) returns a same-shape array and stays deferred with "
         "concise until an en-US General+grouping profile is pinned"
     ),
-    "TEXTSPLIT": "Delimiter/array spill semantics broader than the current dual-engine surface",
     "BESSELJ": (
         "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent "
         "power-series J_2(1.9)≈0.329925728 at ~1e-7; needs an Excel observation "
