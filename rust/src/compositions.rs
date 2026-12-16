@@ -178,14 +178,17 @@ fn resolve_output(model: &WorkbookModel, output: &str) -> Result<String, Toolkit
     if let Some(binding) = model.outputs.get(output) {
         return resolve_key(model, &binding.sheet, &binding.address);
     }
-    if !output.contains('!') {
-        return Err(ToolkitError::new(
-            "invalid_input",
-            format!("unknown output {output}"),
-        ));
-    }
-    let (sheet, address) = output.rsplit_once('!').unwrap();
-    resolve_key(model, sheet, address)
+    // Same quoted-sheet / last-`!` split as bindings and place results.
+    let (sheet, address) = match split_sheet_address(output)? {
+        (Some(sheet), address) => (sheet, address),
+        (None, _) => {
+            return Err(ToolkitError::new(
+                "invalid_input",
+                format!("unknown output {output}"),
+            ));
+        }
+    };
+    resolve_key(model, &sheet, &address)
 }
 
 fn parse_target(text: &str) -> Result<(String, String, Option<String>), ToolkitError> {
@@ -602,6 +605,11 @@ fn assert_placeable_profiles(
                 }
                 walk(left, under, kinds)?;
                 walk(right, under, kinds)
+            }
+            // Blank evaluates as Blank; worksheet has no blank literal (only
+            // `=""` empty text). Refuse rather than change the type.
+            CompNode::Literal(PrimitiveValue::Scalar(Value::Blank)) => {
+                Err(ToolkitError::new("unsupported_operation", "blank_literal"))
             }
             CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(_)))
             | CompNode::Literal(PrimitiveValue::Scalar(Value::Text(_)))
@@ -2254,7 +2262,9 @@ fn substitute(
         CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(b))) => Ok(Expr::Bool(*b)),
         CompNode::Literal(PrimitiveValue::Scalar(Value::Text(t))) => Ok(Expr::Text(t.clone())),
         CompNode::Literal(PrimitiveValue::Scalar(Value::Error(e))) => Ok(Expr::Error(e.clone())),
-        CompNode::Literal(PrimitiveValue::Scalar(Value::Blank)) => Ok(Expr::Text(String::new())),
+        CompNode::Literal(PrimitiveValue::Scalar(Value::Blank)) => {
+            Err(ToolkitError::new("unsupported_operation", "blank_literal"))
+        }
         CompNode::Literal(_) => Err(ToolkitError::new(
             "unsupported_operation",
             "array native_value",

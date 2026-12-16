@@ -1062,6 +1062,73 @@ def test_place_refuses_authored_profile_difference():
     assert "profile_difference" in str(raised.value)
 
 
+def test_place_refuses_blank_literal():
+    """Blank evaluates as Blank; worksheet `=\"\"` is empty text — refuse."""
+    from workbook_forge.python_engine import ToolkitError
+
+    # Independent: Excel empty cell is blank; formula ="" is text "".
+    blank = Expression.literal(None).to_dict()
+    assert Expression.from_dict(blank).evaluate({}) is None
+    with pytest.raises(ToolkitError) as raised:
+        C.place(blank, {}, "S!Z1")
+    assert raised.value.code == "unsupported_operation"
+    assert "blank_literal" in str(raised.value)
+    # Nested blank under a call is the same refuse.
+    nested = Expression.call("IF", Expression.literal(1), Expression.literal(None), Expression.literal(0)).to_dict()
+    with pytest.raises(ToolkitError) as raised:
+        C.place(nested, {}, "S!Z1")
+    assert "blank_literal" in str(raised.value)
+
+
+def test_extract_accepts_quoted_worksheet_output():
+    """Quoted sheet names and sheets containing '!' must resolve for extract."""
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "Sales Data",
+                "cells": {
+                    "A1": {"value": 2},
+                    "B1": {"value": None, "formula": "=A1*3"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    # Independent arithmetic: 2*3 = 6.
+    result = C.extract(
+        document, "'Sales Data'!B1", {"x": "'Sales Data'!A1"}, "inline"
+    )
+    assert "composition" in result, result
+    assert Expression.from_dict(result["composition"]).evaluate({"x": 2}) == 6.0
+
+    bang = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "Odd!Name",
+                "cells": {
+                    "A1": {"value": 4},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    # Independent arithmetic: 4+1 = 5; sheet name contains '!'.
+    bang_result = C.extract(
+        bang, "'Odd!Name'!B1", {"x": "'Odd!Name'!A1"}, "inline"
+    )
+    assert "composition" in bang_result, bang_result
+    assert Expression.from_dict(bang_result["composition"]).evaluate({"x": 4}) == 5.0
+
+
 def test_extract_refuses_blank_input_passthrough_profile_difference():
     document = {
         "schema_version": 1,

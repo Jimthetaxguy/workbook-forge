@@ -1249,6 +1249,100 @@ fn place_refuses_authored_profile_difference() {
 }
 
 #[test]
+fn place_refuses_blank_literal() {
+    // Independent: Excel empty cell is blank; formula ="" is text "".
+    let blank = json!({
+        "schema_version": 1,
+        "expression": {"kind": "literal", "value": null}
+    });
+    let evaluated = Expression::from_dict(&blank)
+        .unwrap()
+        .evaluate(&BTreeMap::new())
+        .unwrap();
+    assert_eq!(
+        evaluated,
+        FormulaResult::Scalar(Value::Blank),
+        "evaluate keeps Blank"
+    );
+    let err = place(&blank, &json!({}), "S!Z1", None).unwrap_err();
+    assert_eq!(err.code, "unsupported_operation", "{err:?}");
+    assert!(err.message.contains("blank_literal"), "{err:?}");
+    let nested = json!({
+        "schema_version": 1,
+        "expression": {
+            "kind": "call",
+            "function": "IF",
+            "arguments": [
+                {"kind": "literal", "value": 1.0},
+                {"kind": "literal", "value": null},
+                {"kind": "literal", "value": 0.0}
+            ]
+        }
+    });
+    let err = place(&nested, &json!({}), "S!Z1", None).unwrap_err();
+    assert!(err.message.contains("blank_literal"), "{err:?}");
+}
+
+#[test]
+fn extract_accepts_quoted_worksheet_output() {
+    // Independent arithmetic: 2*3 = 6.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "Sales Data",
+            "cells": {
+                "A1": {"value": 2},
+                "B1": {"value": null, "formula": "=A1*3"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "'Sales Data'!A1".into());
+    let result = extract(&model, "'Sales Data'!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let mut eval_inputs = BTreeMap::new();
+    eval_inputs.insert("x".into(), PrimitiveValue::Scalar(Value::Number(2.0)));
+    let value = Expression::from_dict(result.get("composition").unwrap())
+        .unwrap()
+        .evaluate(&eval_inputs)
+        .unwrap();
+    assert_eq!(value, FormulaResult::Scalar(Value::Number(6.0)));
+
+    // Independent arithmetic: 4+1 = 5; sheet name contains '!'.
+    let bang: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "Odd!Name",
+            "cells": {
+                "A1": {"value": 4},
+                "B1": {"value": null, "formula": "=A1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut bang_inputs = BTreeMap::new();
+    bang_inputs.insert("x".into(), "'Odd!Name'!A1".into());
+    let bang_result = extract(&bang, "'Odd!Name'!B1", &bang_inputs, "inline", None, None);
+    assert!(bang_result.get("composition").is_some(), "{bang_result}");
+    let mut bang_eval = BTreeMap::new();
+    bang_eval.insert("x".into(), PrimitiveValue::Scalar(Value::Number(4.0)));
+    let bang_value = Expression::from_dict(bang_result.get("composition").unwrap())
+        .unwrap()
+        .evaluate(&bang_eval)
+        .unwrap();
+    assert_eq!(bang_value, FormulaResult::Scalar(Value::Number(5.0)));
+}
+
+#[test]
 fn extract_refuses_blank_input_passthrough_profile_difference() {
     let model: WorkbookModel = serde_json::from_value(json!({
         "schema_version": 1,
