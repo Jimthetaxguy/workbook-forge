@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4200**
+- Shared fixture cases: **4212**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (219)
+## Implemented functions with fewer than 5 fixture mentions (217)
 
 | Mentions | Function |
 | ---: | --- |
@@ -234,11 +234,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `COUNTBLANK` |
 | 3 | `COVAR` |
 | 3 | `CRITBINOM` |
-| 3 | `DCOUNT` |
 | 3 | `DCOUNTA` |
 | 3 | `DELTA` |
 | 3 | `DMAX` |
-| 3 | `DMIN` |
 | 3 | `DPRODUCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -317,8 +315,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `CONFIDENCE.NORM` |
 | 4 | `DAVERAGE` |
 | 4 | `DAY` |
+| 4 | `DCOUNT` |
 | 4 | `DEC2HEX` |
 | 4 | `DGET` |
+| 4 | `DMIN` |
 | 4 | `DOLLARFR` |
 | 4 | `ERFC` |
 | 4 | `EXPONDIST` |
@@ -340,9 +340,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `IMLN` |
 | 4 | `IMLOG10` |
 | 4 | `IMLOG2` |
-| 4 | `IMPOWER` |
 | 4 | `IMSIN` |
-| 4 | `IMSQRT` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |
