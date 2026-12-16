@@ -202,6 +202,33 @@ def test_every_rust_source_runtime_ships_as_package_data():
     assert required <= declared, f"missing from package-data: {sorted(required - declared)}"
 
 
+def test_ruff_pin_in_lock_matches_pyproject_dev_extra():
+    """Gate ruff pin in pyproject.toml must match requirements-dev.lock (spec 04)."""
+    configuration = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = configuration["project"]["optional-dependencies"]["test"]
+    ruff_pins = [
+        Requirement(item)
+        for item in extras
+        if canonicalize_name(Requirement(item).name) == "ruff"
+    ]
+    assert len(ruff_pins) == 1, f"expected one ruff pin in test extra, got {ruff_pins!r}"
+    pinned = {str(spec) for spec in ruff_pins[0].specifier}
+    assert len(pinned) == 1 and next(iter(pinned)).startswith("=="), (
+        f"ruff test extra must be an exact pin, got {ruff_pins[0]!r}"
+    )
+    expected = next(iter(pinned)).removeprefix("==")
+
+    lock_versions = []
+    for line in (ROOT / "requirements-dev.lock").read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("ruff=="):
+            lock_versions.append(stripped.split("\\", 1)[0].strip().removeprefix("ruff=="))
+    assert lock_versions == [expected], (
+        f"requirements-dev.lock ruff pin {lock_versions!r} must match "
+        f"pyproject.toml test extra {expected!r}"
+    )
+
+
 def test_cargo_manifests_set_only_one_license_field():
     """Cargo warns when both license and license-file are set (proposed spec 04)."""
     for relative in ("rust/Cargo.toml", "native/Cargo.toml"):

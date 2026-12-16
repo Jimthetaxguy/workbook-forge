@@ -16,7 +16,7 @@ waiting on James).
 - GitHub Actions is blocked by billing. Run checks locally before asking for
   a merge, and paste the results in the PR:
   - `python -m ruff check python tools examples setup.py` (ruff pinned in
-    `requirements-dev.lock`, currently 0.16.9)
+    `requirements-dev.lock`, currently 0.17.0)
   - `python -m pytest -q`
   - `cargo test --locked` in `rust/` (with `CARGO_TARGET_DIR` inside the checkout)
   - or the whole gate: `bash tools/gate.sh`
