@@ -44,7 +44,7 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Four hundred fourteen functions are `semantic`, including the prior
+Four hundred forty-three functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
@@ -55,19 +55,20 @@ percentile/regression, distribution kernels, hypothesis/confidence
 remainders, A-variants/matrix/combinatorics, inverse/odd-coupon/
 regression/percent-rank/array generators, compatibility distribution
 aliases, Student-t/F/chi-square RT remainders, database `D*` criteria,
-exact-integer/`LET`, `INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and
-related names) and a fourteenth batch where
-[behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: complex `IM*` remainders beyond `COMPLEX`/`IMABS` (`IMSUM`,
-`IMPRODUCT`, `IMSUB`, `IMDIV`, `IMREAL`, `IMAGINARY`, `IMCONJUGATE`,
-`IMARGUMENT`, `IMSQRT`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`,
-`IMSIN`, `IMCOS`, `IMTAN`) and compatibility / PMF aliases (`BETADIST`,
-`GAMMAINV`, `CRITBINOM`, `BINOM.INV`, `HYPGEOMDIST`, `NEGBINOMDIST`,
-`CHITEST`, `FTEST`, `TTEST`, `ZTEST`, `CONFIDENCE`, `COVAR`, `MODE`).
-Most original plan primary names (array generators, single-IV
-regression, Bessel/step/unit, normal/gamma-ln, percent-rank) were
-already classified on the batch-11 tip; the eight primary `IM*` names
-plus twenty-two reserve/backfill names fill this slice. Four zero-arg
+exact-integer/`LET`, complex `IM*` arithmetic/parts/trig/log remainders
+beyond `COMPLEX`/`IMABS`, compatibility / PMF aliases, `INDEX`,
+`LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a fifteenth
+batch where [behavior profiles](behavior-profiles.md) show a Forge rule
+can change a value: complex hyperbolic/reciprocal `IM*` (`IMCOSH`,
+`IMSINH`, `IMCOT`, `IMCSC`, `IMSEC`, `IMCSCH`, `IMSECH`), chi
+compatibility aliases (`CHIDIST`, `CHIINV`), `DATEDIF`, descriptive /
+moment remainders (`AVEDEV`, `DEVSQ`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`,
+`SKEW`, `SKEW.P`, `FISHER`, `FISHERINV`, `GAMMA`), engineering / series /
+`SUMX*` / Roman leftovers (`SQRTPI`, `ARABIC`, `ROMAN`, `MULTINOMIAL`,
+`SERIESSUM`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`), and shaped `RANDARRAY`.
+All twenty-nine plan primary names still free on the batch-13 tip were
+classified; the optional `IMSQRT`/`IMEXP`…`IMTAN` +1 walk was already
+semantic on that tip, so this slice stops at twenty-nine. Four zero-arg
 constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
 can change their calculated value. Everything else remains
 `unclassified`. Promoting a function to `expected_value` or

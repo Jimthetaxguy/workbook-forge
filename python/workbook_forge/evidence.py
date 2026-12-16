@@ -40,10 +40,18 @@ RT remainders, database ``D*`` criteria family, exact-integer
 beyond ``COMPLEX``/``IMABS``, compatibility / PMF aliases
 (``BETADIST``/``GAMMAINV``/``CRITBINOM``/``BINOM.INV``/``HYPGEOMDIST``/
 ``NEGBINOMDIST``/``CHITEST``/``FTEST``/``TTEST``/``ZTEST``/
-``CONFIDENCE``/``COVAR``/``MODE``), and related names as ``semantic``;
-zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest
-remain ``unclassified``. The strict export gate treats ``unclassified``
-like ``semantic``, because an unreviewed rule may change a value.
+``CONFIDENCE``/``COVAR``/``MODE``), complex hyperbolic/reciprocal
+``IM*`` (``IMCOSH``/``IMSINH``/``IMCOT``/``IMCSC``/``IMSEC``/
+``IMCSCH``/``IMSECH``), chi compatibility aliases (``CHIDIST``/
+``CHIINV``), ``DATEDIF``, descriptive/moment remainders
+(``AVEDEV``/``DEVSQ``/``GEOMEAN``/``HARMEAN``/``TRIMMEAN``/``SKEW``/
+``SKEW.P``/``FISHER``/``FISHERINV``/``GAMMA``), engineering /
+series / ``SUMX*`` / Roman leftovers (``SQRTPI``/``ARABIC``/``ROMAN``/
+``MULTINOMIAL``/``SERIESSUM``/``SUMX2MY2``/``SUMX2PY2``/``SUMXMY2``),
+shaped ``RANDARRAY``, and related names as ``semantic``; zero-arg
+``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
+``unclassified``. The strict export gate treats ``unclassified`` like
+``semantic``, because an unreviewed rule may change a value.
 """
 
 from __future__ import annotations
