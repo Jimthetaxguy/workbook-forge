@@ -86,9 +86,6 @@ Nothing here invents an Excel result.
 | --- | --- |
 | **Status** | Closed: both engines share the scalar-math left-to-right helper (`scalar_arguments` / `_scalar_arguments`, with optional omitted slots). TVM / IPMT / PPMT / CUM* / COUP* / NPER / depreciation / VDB / WORKDAY* evaluate while holding Excel errors as values, refuse ranges first, then return the first error before coercion/domain. Differential probe cases that previously disagreed (`FV(#N/A,1/0,…)`, `IPMT(#N/A,1E308*10,…)`, COUP domain-vs-error, WORKDAY domain-vs-error) now agree. Fixtures `fv-first-error-in-argument-order-profile`, `coup-error-precedes-domain-profile`, `workday-error-precedes-domain-profile`, etc. |
 | **Evidence** | Shared helper + profile fixtures; `docs/behavior-profiles.md` TVM / coupon / WORKDAY notes. Excel not observed — Jim spot-check still useful for holiday-range error cells and any Excel divergence from the profile. |
-| **Impact** | Silent dual-engine drift on `#NUM!` vs `#VALUE!` vs `#N/A` when several arguments are wrong. |
-| **Effort** | `M` (sweep + shared helper). |
-| **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
 
 ### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(closed)~~
 
@@ -142,7 +139,8 @@ array shaping shipped 2026-12-14. Discount/maturity securities
 (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/`YIELDDISC`/`PRICEMAT`/
 `YIELDMAT`) shipped 2026-12-14. Coupon
 `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT`/`ACCRINTM` plus
-`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain. Math/
+`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14 (odd first/last `ODDF*`/`ODDL*`
+followed 2026-12-15 with batch thirteen). Math/
 engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
 `SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
 and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
@@ -159,11 +157,11 @@ hypothesis/descriptive batch (2026-12-15).
 
 | Rank | Batch | Why | Effort | PR slice |
 | ---: | --- | --- | --- | --- |
-| 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | One dual-engine PR + Microsoft-example fixtures + semantic specs. |
+| 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | Closed: type/info five-pack shipped (dual-engine + Microsoft-example fixtures + semantic specs). |
 | 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks. `ROW`/`COLUMN`/`ADDRESS` landed in #213; `AREAS` and `OFFSET` shipped 2026-12-13. | `M` | Closed for this slice. Remaining lookup/reference catalog-only names are a later batch. |
 | 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Closed 2026-12-14 for the ledger subset: `TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR` plus `CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING`. Follow-up deepened `TEXT` with `mmm`/`dddd`, mixed `0`/`#` trim and Microsoft `# ?/?` fractions; scientific and AM/PM remain refused. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. Follow-on `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` shipped 2026-12-14; `ARRAYTOTEXT` deferred (General-format rendering). Still no spill placement. |
-| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. Follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
+| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Closed: bitwise five-pack + `BASE`/`DECIMAL` shipped; follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
