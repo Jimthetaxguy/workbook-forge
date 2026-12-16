@@ -923,6 +923,72 @@ def test_place_fold_advances_occurrence_cursors_for_trailing_ref():
     assert formula.count("$A$1") == 1, formula
 
 
+def test_place_fold_consumes_occurrences_in_substitution_order():
+    # A leading A1 before a folded SUM must keep its relative occurrence; the
+    # fold must not advance cursors until substitution reaches the fold site.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {
+                        "value": None,
+                        "formula": "=A1+SUM($A$1:$A$2)",
+                    },
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!B1", {"x": "S!A1", "y": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    envelope = result["composition"]["members"]["b1"]
+    edits = C.place(envelope, {}, "S!B1", extraction=result["extraction"])
+    formula = edits[0]["formula"].upper()
+    assert "SUM($A$1:$A$2)" in formula, formula
+    assert formula.startswith("=(A1+") or formula.startswith("=A1+"), formula
+    assert not formula.startswith("=($A$1+") and not formula.startswith("=$A$1+"), formula
+    assert formula.count("$A$1") == 1, formula
+
+
+def test_extract_preserves_range_input_when_workbook_names_overlap_cells():
+    # Workbook inputs bound to A1 and A2 must not rename cells out of a chosen
+    # multi-cell range parameter (KeyError on the second cell).
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=SUM(A1:A2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {
+            "one": {"sheet": "S", "address": "A1", "kind": "number"},
+            "two": {"sheet": "S", "address": "A2", "kind": "number"},
+        },
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"values": "S!A1:A2"}, "inline")
+    assert "composition" in result, result
+    assert "blockers" not in result, result
+    assert "values" in result["extraction"]["inputs"], result
+    assert result["composition"]["expression"]["arguments"][0]["name"] == "values"
+
+
 def test_extract_refuses_boolean_comparison_in_direct_sum_arg():
     document = {
         "schema_version": 1,

@@ -1083,6 +1083,84 @@ fn place_fold_advances_occurrence_cursors_for_trailing_ref() {
 }
 
 #[test]
+fn place_fold_consumes_occurrences_in_substitution_order() {
+    // A leading A1 before a folded SUM must keep its relative occurrence; the
+    // fold must not advance cursors until substitution reaches the fold site.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=A1+SUM($A$1:$A$2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let envelope = &result["composition"]["members"]["b1"];
+    let edits = place(envelope, &json!({}), "S!B1", Some(&result["extraction"])).unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(formula.contains("SUM($A$1:$A$2)"), "{formula}");
+    assert!(
+        formula.starts_with("=(A1+") || formula.starts_with("=A1+"),
+        "{formula}"
+    );
+    assert!(
+        !formula.starts_with("=($A$1+") && !formula.starts_with("=$A$1+"),
+        "{formula}"
+    );
+    assert_eq!(formula.matches("$A$1").count(), 1, "{formula}");
+}
+
+#[test]
+fn extract_preserves_range_input_when_workbook_names_overlap_cells() {
+    // Workbook inputs bound to A1 and A2 must not rename cells out of a chosen
+    // multi-cell range parameter (KeyError / missing target on the second cell).
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {
+            "one": {"sheet": "S", "address": "A1", "kind": "number"},
+            "two": {"sheet": "S", "address": "A2", "kind": "number"}
+        },
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("values".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    assert!(result.get("blockers").is_none(), "{result}");
+    assert!(
+        result["extraction"]["inputs"].get("values").is_some(),
+        "{result}"
+    );
+    assert_eq!(
+        result["composition"]["expression"]["arguments"][0]["name"],
+        "values"
+    );
+}
+
+#[test]
 fn extract_refuses_boolean_comparison_in_direct_sum_arg() {
     let model: WorkbookModel = serde_json::from_value(json!({
         "schema_version": 1,
