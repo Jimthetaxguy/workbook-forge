@@ -121,7 +121,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 1572 | `tools/excel_oracle.py` |
-| 851 | `tools/source_equivalence_probe.py` |
+| 857 | `tools/source_equivalence_probe.py` |
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
 | 684 | `tools/corpus/handbuilt.py` |
