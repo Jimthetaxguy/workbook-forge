@@ -1343,6 +1343,73 @@ fn extract_accepts_quoted_worksheet_output() {
 }
 
 #[test]
+fn extract_refuses_array_producing_intermediate_on_scalar_inline() {
+    // Independent: worksheet refuses C1 with unsupported_array_reference
+    // (spill projection unsupported). Composition must not silently succeed.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=A1:A2*2"},
+                "C1": {"value": null, "formula": "=SUM(B1)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!C1", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers.iter().any(|b| {
+            b.get("detail").and_then(|d| d.as_str()) == Some("array_producing_intermediate")
+        }),
+        "{result}"
+    );
+}
+
+#[test]
+fn extract_flattens_range_on_sheet_name_containing_bang() {
+    // Independent arithmetic: SUM(3,4)=7. Sheet name contains '!'.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "A!B",
+            "cells": {
+                "A1": {"value": 3},
+                "A2": {"value": 4},
+                "B1": {"value": null, "formula": "=SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "'A!B'!A1".into());
+    inputs.insert("y".into(), "'A!B'!A2".into());
+    let result = extract(&model, "'A!B'!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let mut eval_inputs = BTreeMap::new();
+    eval_inputs.insert("x".into(), PrimitiveValue::Scalar(Value::Number(3.0)));
+    eval_inputs.insert("y".into(), PrimitiveValue::Scalar(Value::Number(4.0)));
+    let value = Expression::from_dict(result.get("composition").unwrap())
+        .unwrap()
+        .evaluate(&eval_inputs)
+        .unwrap();
+    assert_eq!(value, FormulaResult::Scalar(Value::Number(7.0)));
+}
+
+#[test]
 fn extract_refuses_blank_input_passthrough_profile_difference() {
     let model: WorkbookModel = serde_json::from_value(json!({
         "schema_version": 1,

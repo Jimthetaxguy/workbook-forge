@@ -941,6 +941,16 @@ impl<'a> Lowering<'a> {
                             Some("profile_difference"),
                         );
                     }
+                    // Same guard as range flattening: a scalar A1 to an intermediate
+                    // whose tree holds a range input (e.g. A1:A2*2) would place as
+                    // SUM(A1:A2*2); the worksheet refuses spill projection.
+                    if tree_has_range_input(&tree, &self.maps.range_input_names) {
+                        return self.add(
+                            "invalid_input",
+                            Some(&cell_key),
+                            Some("array_producing_intermediate"),
+                        );
+                    }
                     return tree;
                 }
                 self.add("invalid_input", Some(&cell_key), Some("unbound_reference"))
@@ -2040,7 +2050,9 @@ fn merge_bindings(
                 item.get("cell").and_then(|v| v.as_str()),
             ) {
                 if !merged.contains_key(name) {
-                    let value = if let Some((sheet_part, address)) = cell.split_once('!') {
+                    // Last `!` — sheet names may contain `!` (same as flatten /
+                    // resolve_output / host-sheet lookup).
+                    let value = if let Some((sheet_part, address)) = cell.rsplit_once('!') {
                         if at_sheet == Some(sheet_part) {
                             json!(address)
                         } else {
