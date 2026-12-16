@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "8c2f95c26154ea5e180ac83b6a0631bb63b4f2edeecf1301a2e0e412f9320a99",
+  "formula_fixture_sha256": "8b471c0ce03efbef4cba91f3de6a7e077518bd444a998368b0836383378bf8e6",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5850,6 +5850,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dproduct-apple-pear-yield",
         "dproduct-apple-yield",
         "dproduct-ms-or-yield"
       ],
@@ -9061,6 +9062,7 @@
         "imaginary-microsoft-3-4i",
         "imaginary-microsoft-plain-4",
         "imaginary-of-minus-i",
+        "imaginary-of-plain-four",
         "imaginary-scientific-complex"
       ],
       "languages": {
@@ -9094,6 +9096,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imargument-independent-3-4i",
+        "imargument-noncomplex-is-num",
         "imargument-of-one",
         "imargument-zero-is-div0"
       ],
@@ -9333,6 +9336,7 @@
       "shared_case_ids": [
         "imdiv-identical-is-one",
         "imdiv-microsoft-neg238",
+        "imdiv-ten-over-two",
         "imdiv-zero-divisor-is-num"
       ],
       "languages": {
@@ -9365,6 +9369,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imexp-bool-is-value",
         "imexp-microsoft-1-i",
         "imexp-noncomplex-is-num",
         "imexp-of-zero"
@@ -9399,6 +9404,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imln-bool-is-value",
         "imln-microsoft-3-4i",
         "imln-noncomplex-is-num",
         "imln-of-one"
@@ -9433,6 +9439,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imlog10-bool-is-value",
         "imlog10-independent-3-4i",
         "imlog10-noncomplex-is-num",
         "imlog10-of-hundred"
@@ -9467,6 +9474,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imlog2-bool-is-value",
         "imlog2-independent-3-4i",
         "imlog2-noncomplex-is-num",
         "imlog2-of-eight"
@@ -9502,7 +9510,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "impower-microsoft-2-3i-cubed",
-        "impower-nonnumeric-is-value"
+        "impower-nonnumeric-is-value",
+        "impower-two-cubed"
       ],
       "languages": {
         "python": {
@@ -9571,6 +9580,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imreal-bool-is-value",
         "imreal-microsoft-6-9i",
         "imreal-of-plain-seven",
         "imreal-scientific-complex"
@@ -9673,6 +9683,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imsin-bool-is-value",
         "imsin-microsoft-4-3i",
         "imsin-noncomplex-is-num"
       ],
@@ -9740,6 +9751,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imsqrt-bool-is-value",
         "imsqrt-microsoft-1-i",
         "imsqrt-noncomplex-is-num",
         "imsqrt-of-four"
