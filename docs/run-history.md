@@ -29,9 +29,13 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `=SUM(IF(TRUE,INDEX(TRUE,1)))` is 1, while cell `INDEX` behind the same
   callers stays a reference. Typed INDEX in a criteria slot is `#VALUE!` like
   a typed literal. One-cell INDEX is accepted as an `HLOOKUP` table the same
-  way as a direct cell. Ten shared fixtures; no version bump.
+  way as a direct cell. Fourteen shared fixtures (including one-cell
+  `INDEX(OFFSET(…))`); no version bump.
 - **Docs:** `behavior-profiles.md` records the second mark; CONTEXT/README
-  fixture counts 4,404→4,414.
+  fixture counts 4,404→4,418.
+- **Follow-up:** one-cell OFFSET returns a bare scalar and relies on AST
+  `returns_reference`; INDEX now treats that first argument as a reference
+  source so `COUNT(INDEX(OFFSET(A1,0,0),1))` stays 0 with TRUE.
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 
 - **Change:** Docs-only. Marked insights implementation ranks 1 and 5 as

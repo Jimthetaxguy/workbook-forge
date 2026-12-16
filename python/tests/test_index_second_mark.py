@@ -47,3 +47,23 @@ def test_countif_typed_index_refused_like_typed_literal():
     bare = evaluate("=COUNTIF(1,1)", {})
     assert isinstance(typed, ErrorValue) and typed.code == "#VALUE!"
     assert isinstance(bare, ErrorValue) and bare.code == "#VALUE!"
+
+
+def test_count_index_offset_one_cell_matches_offset():
+    """One-cell OFFSET is always-reference; INDEX keeps that provenance."""
+    cells = {"A1": True}
+    assert evaluate("=COUNT(INDEX(OFFSET(A1,0,0),1))", cells) == 0
+    assert evaluate("=COUNT(OFFSET(A1,0,0))", cells) == 0
+
+
+def test_and_index_offset_one_cell_text_ignored():
+    cells = {"A1": "x"}
+    assert evaluate("=AND(INDEX(OFFSET(A1,0,0),1),TRUE)", cells) is True
+    assert evaluate("=AND(OFFSET(A1,0,0),TRUE)", cells) is True
+
+
+def test_countif_and_hlookup_index_offset_one_cell():
+    cells = {"A1": 1}
+    assert evaluate("=COUNTIF(INDEX(OFFSET(A1,0,0),1),1)", cells) == 1
+    assert evaluate("=HLOOKUP(1,INDEX(OFFSET(A1,0,0),1),1)", cells) == 1
+    assert evaluate("=HLOOKUP(1,A1,1)", cells) == 1

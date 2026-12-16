@@ -7023,10 +7023,11 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
             return Err(FormulaError::Ref);
         }
     }
-    // Second mark: INDEX over a range, cell (Expr::Ref), or already-referenced
-    // scalar keeps reference provenance on a one-cell result. A typed value or
-    // computed array stays typed. Selected errors stay unmarked Scalars so
-    // criteria ranges still propagate them (Python matches).
+    // Second mark: INDEX over a range, cell (Expr::Ref), already-referenced
+    // scalar, or always-reference expression such as OFFSET (one-cell OFFSET
+    // returns a bare Scalar) keeps reference provenance on a one-cell result.
+    // A typed value or computed array stays typed. Selected errors stay
+    // unmarked Scalars so criteria ranges still propagate them (Python matches).
     let (rows, from_array, from_reference) = match &values[0] {
         CalcValue::Range(rows) => (rows.clone(), false, true),
         CalcValue::Array(array) => (array.rows.clone(), true, false),
@@ -7034,7 +7035,8 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
         CalcValue::Scalar(v) => (
             vec![vec![v.clone()]],
             false,
-            matches!(args.first(), Some(Expr::Ref(_, _) | Expr::Range(_, _, _))),
+            matches!(args.first(), Some(Expr::Ref(_, _) | Expr::Range(_, _, _)))
+                || args.first().is_some_and(returns_reference),
         ),
     };
     let position = |value: &CalcValue| -> Result<usize, FormulaError> {

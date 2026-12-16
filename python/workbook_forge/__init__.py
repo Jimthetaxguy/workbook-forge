@@ -111,13 +111,14 @@ class _Range:
 class _Referenced:
     """A scalar that still carries one-cell reference provenance.
 
-    Successful XLOOKUP over a referenced return array, INDEX over a range or
-    cell, and a branch that IF, IFERROR, IFNA, IFS, SWITCH or CHOOSE selects
-    from a reference, keep this marker. INDEX over a typed value does not
-    (second mark). SUM, AVERAGE, COUNT, AND, OR, XOR and the range statistics
-    honor it. Value contexts unwrap it. A scalar ``if_not_found`` literal
-    never receives the marker. See docs/behavior-profiles.md ("Selected
-    references in SUM and AVERAGE"); nothing there was observed in Excel.
+    Successful XLOOKUP over a referenced return array, INDEX over a range,
+    cell, or always-reference expression such as OFFSET, and a branch that IF,
+    IFERROR, IFNA, IFS, SWITCH or CHOOSE selects from a reference, keep this
+    marker. INDEX over a typed value does not (second mark). SUM, AVERAGE,
+    COUNT, AND, OR, XOR and the range statistics honor it. Value contexts
+    unwrap it. A scalar ``if_not_found`` literal never receives the marker.
+    See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE");
+    nothing there was observed in Excel.
     """
 
     value: Scalar
@@ -3239,11 +3240,15 @@ def _eval(
         index_source_is_reference = False
         if name == "INDEX" and args:
             first = args[0]
-            # One cell is a reference of one cell; a range or a selected
-            # reference (_Referenced) is too. A typed value or computed array
-            # stays typed — that is the INDEX second mark.
-            if node.children[0].kind in {"cell", "range"} or isinstance(
-                first, (_Range, _Referenced)
+            # One cell is a reference of one cell; a range, a selected
+            # reference (_Referenced), or an always-reference expression such
+            # as OFFSET (which returns a bare scalar for one cell) is too. A
+            # typed value or computed array stays typed — that is the INDEX
+            # second mark.
+            if (
+                node.children[0].kind in {"cell", "range"}
+                or isinstance(first, (_Range, _Referenced))
+                or _returns_reference(node.children[0])
             ):
                 index_source_is_reference = True
             if node.children[0].kind == "cell" and not isinstance(first, (_Range, ArrayValue)):
