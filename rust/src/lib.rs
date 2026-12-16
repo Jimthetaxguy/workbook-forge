@@ -1469,6 +1469,19 @@ fn apply_binary_results(
     right_value: Result<CalcValue, FormulaError>,
     worksheet: bool,
 ) -> Result<CalcValue, FormulaError> {
+    // Non-worksheet formula refusals (resource_limit, unsupported, parse) must
+    // beat worksheet-error precedence. Otherwise `#N/A+SEQUENCE(100001)` would
+    // return catchable `#N/A` and IFERROR could swallow the Spec 03 refusal.
+    if let Err(error) = &left_value {
+        if error.excel_code().is_none() {
+            return Err(error.clone());
+        }
+    }
+    if let Err(error) = &right_value {
+        if error.excel_code().is_none() {
+            return Err(error.clone());
+        }
+    }
     match (left_value, right_value) {
         (Ok(CalcValue::Scalar(Value::Error(error))), Ok(right))
             if calc_value_shape(&right).is_none() =>
@@ -7528,6 +7541,21 @@ mod tests {
         let message = error.to_string();
         assert!(
             message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn binary_with_oversize_array_preserves_resource_limit_past_iferror() {
+        // Codex P2: worksheet-error precedence must not discard ResourceLimit.
+        let formula = "=IFERROR(#N/A+SEQUENCE(100001),42)";
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("resource_limit must not become catchable #N/A");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed 100001"),
             "{message}"
         );
         assert!(message.contains("(limit 100000)"), "{message}");

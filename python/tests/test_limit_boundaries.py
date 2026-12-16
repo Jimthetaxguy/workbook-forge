@@ -335,6 +335,15 @@ def test_filter_oversize_is_resource_limit_not_swallowed_by_iferror(monkeypatch)
     assert wrapped.message.startswith("array_value_elements exceeded:")
 
 
+def test_binary_with_oversize_array_preserves_resource_limit_past_iferror():
+    """`#N/A+SEQUENCE(over)` must refuse; IFERROR must not catch resource_limit."""
+    result = evaluate_result("=IFERROR(#N/A+SEQUENCE(100001),42)")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    assert "observed 100001" in result.message
+    assert "(limit 100000)" in result.message
+
+
 # Workbook package reader
 
 
