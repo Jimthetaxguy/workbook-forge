@@ -64,7 +64,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 6669 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
-| 1820 | `python/workbook_forge/compositions.py` |
+| 1823 | `python/workbook_forge/compositions.py` |
 | 1335 | `python/workbook_forge/python_engine.py` |
 | 1284 | `python/workbook_forge/model.py` |
 | 900 | `python/workbook_forge/source_graph.py` |

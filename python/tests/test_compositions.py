@@ -989,6 +989,36 @@ def test_extract_preserves_range_input_when_workbook_names_overlap_cells():
     assert result["composition"]["expression"]["arguments"][0]["name"] == "values"
 
 
+def test_extract_matches_range_input_with_case_insensitive_sheet():
+    # Sheet name casing in a rectangular input must not miss the range key
+    # (caller "s!A1:A2" vs workbook sheet "S").
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=SUM(A1:A2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    mismatched = C.extract(document, "S!B1", {"vals": "s!A1:A2"}, "inline")
+    assert "composition" in mismatched, mismatched
+    assert "blockers" not in mismatched, mismatched
+    assert mismatched["composition"]["expression"]["arguments"][0]["name"] == "vals"
+    assert mismatched["extraction"]["inputs"]["vals"]["range"] == "S!A1:A2"
+    matched = C.extract(document, "S!B1", {"vals": "S!A1:A2"}, "inline")
+    assert "composition" in matched, matched
+    assert matched["extraction"]["inputs"]["vals"]["range"] == "S!A1:A2"
+
+
 def test_extract_refuses_boolean_comparison_in_direct_sum_arg():
     document = {
         "schema_version": 1,
