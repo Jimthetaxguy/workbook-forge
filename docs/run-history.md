@@ -20,6 +20,25 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (eleventh slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMABS`, `IMCONJUGATE`, `DMAX`, `IMREAL`,
+  `IMAGINARY`, `DSUM`, `IMLOG10`, `IMLOG2`. Fixtures 4,212→4,224.
+  Excel-blocked float `IM*` densify stays deferred. Plan case
+  `imdiv-minus-i-over-i` was already on the densify batch-10 tip (optional
+  `imlog10-of-one`); plan `imsqrt-of-minus-one` swapped for optional
+  `imlog2-of-one` because polar √(−1) currently emits a float real residue
+  (same deferred class as `impower-i-squared`).
+- **Expected values:** Independent IMSUB `i-0`→`"i"`; independent IMABS
+  `|0|=0` / `|1|=1` / `|i|=1`; independent IMCONJUGATE(1)→`"1"`; independent
+  max of Apple-or-Pear Profits `{105,96,75,77,45}` is 105; independent
+  IMREAL(1)→1 / IMREAL(0)→0 / IMAGINARY(1)→0; independent sum of those
+  Profits is 398; independent IMLOG10(1)→`"0"` / IMLOG2(1)→`"0"` — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
 ## 2026-12-16 — IM*/database densify (tenth slice)
 
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now

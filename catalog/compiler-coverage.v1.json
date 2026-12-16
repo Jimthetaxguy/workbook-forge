@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "3f5ed1a9e690bd0f55366fde21c7c5ad227bca63d2dff73c98c0b95fc23a5e9f",
+  "formula_fixture_sha256": "30925d88899eaa0a9637e797e6c5d85ed6da88021b0c44dbf0a014579ceacae8",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5676,6 +5676,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dmax-apple-pear-profit",
         "dmax-apple-pear-yield",
         "dmax-ms-apple-height",
         "dmax-ms-or-profit"
@@ -5994,6 +5995,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dsum-and-same-row-independent",
+        "dsum-apple-pear-profit",
         "dsum-apple-pear-yield",
         "dsum-blank-criteria-cell-independent",
         "dsum-blank-criteria-row-independent",
@@ -9000,7 +9002,10 @@
         "imabs-empty-text-is-zero",
         "imabs-independent-3-4i",
         "imabs-microsoft-5-12i",
+        "imabs-of-i",
+        "imabs-of-one",
         "imabs-of-plain-four",
+        "imabs-of-zero",
         "imabs-plain-i",
         "imabs-plain-minus-i"
       ],
@@ -9072,6 +9077,7 @@
         "imaginary-noncomplex-is-num",
         "imaginary-of-i",
         "imaginary-of-minus-i",
+        "imaginary-of-one",
         "imaginary-of-plain-four",
         "imaginary-of-zero",
         "imaginary-scientific-complex"
@@ -9146,6 +9152,7 @@
         "imconjugate-independent-3-4i",
         "imconjugate-noncomplex-is-num",
         "imconjugate-of-minus-i",
+        "imconjugate-of-one",
         "imconjugate-of-real-five",
         "imconjugate-of-zero",
         "imconjugate-pure-i"
@@ -9464,7 +9471,8 @@
         "imlog10-bool-is-value",
         "imlog10-independent-3-4i",
         "imlog10-noncomplex-is-num",
-        "imlog10-of-hundred"
+        "imlog10-of-hundred",
+        "imlog10-of-one"
       ],
       "languages": {
         "python": {
@@ -9499,7 +9507,8 @@
         "imlog2-bool-is-value",
         "imlog2-independent-3-4i",
         "imlog2-noncomplex-is-num",
-        "imlog2-of-eight"
+        "imlog2-of-eight",
+        "imlog2-of-one"
       ],
       "languages": {
         "python": {
@@ -9616,7 +9625,9 @@
         "imreal-of-i",
         "imreal-of-minus-i",
         "imreal-of-minus-one",
+        "imreal-of-one",
         "imreal-of-plain-seven",
+        "imreal-of-zero",
         "imreal-scientific-complex"
       ],
       "languages": {
@@ -9825,6 +9836,7 @@
       "shared_case_ids": [
         "imsub-bool-is-value",
         "imsub-i-minus-i",
+        "imsub-i-minus-zero",
         "imsub-identical-is-zero",
         "imsub-independent-5-3i",
         "imsub-microsoft-13-4i-5-3i",
