@@ -1512,9 +1512,6 @@ def _sequence_call(
     columns_truncated = math.trunc(columns_number)
     if rows_truncated <= 0 or columns_truncated <= 0:
         return ErrorValue("#NUM!", "SEQUENCE dimensions must be positive in this evaluator profile")
-    if rows_truncated > ARRAY_VALUE_ELEMENTS or columns_truncated > ARRAY_VALUE_ELEMENTS:
-        observed = max(rows_truncated, columns_truncated)
-        raise _FormulaRefusal(_array_elements_error(observed))
     shape_error = _check_array_shape(rows_truncated, columns_truncated)
     if shape_error is not None:
         raise _FormulaRefusal(shape_error)
@@ -1820,10 +1817,16 @@ def _filter_call(
         result = tuple(source_rows[index] for index in selected_indices)
     else:
         result = tuple(tuple(row[index] for index in selected_indices) for row in source_rows)
+    shape_error = _check_array_shape(len(result), len(result[0]) if result else 0)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     try:
         return ArrayValue(result)
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _switch_equal(left: object, right: object) -> bool | ErrorValue:

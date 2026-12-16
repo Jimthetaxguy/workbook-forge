@@ -307,6 +307,34 @@ def test_mmult_over_element_cap_is_resource_limit(monkeypatch):
     assert f"observed {recipe['observed']}" in result.message
 
 
+def test_sequence_product_observed_is_rows_times_columns():
+    recipe = LIMIT_BOUNDARIES["array_value_elements"]["product_over_limit"]
+    assert recipe["rows"] * recipe["columns"] == recipe["observed"]
+    result = evaluate_result(recipe["formula"])
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    assert f"observed {recipe['observed']}" in result.message
+    assert "(limit 100000)" in result.message
+
+
+def test_filter_oversize_is_resource_limit_not_swallowed_by_iferror(monkeypatch):
+    """FILTER must raise Spec 03 refusal, not catchable #NUM! for IFERROR."""
+    from workbook_forge import _array_elements_message
+
+    def boom(self):
+        raise ValueError(_array_elements_message(ARRAY_ELEMENT_LIMIT + 1))
+
+    monkeypatch.setattr(ArrayValue, "__post_init__", boom)
+    result = evaluate_result("=FILTER({1;2;3},{TRUE;TRUE;TRUE})")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    assert f"observed {ARRAY_ELEMENT_LIMIT + 1}" in result.message
+    wrapped = evaluate_result('=IFERROR(FILTER({1;2;3},{TRUE;TRUE;TRUE}),"x")')
+    assert isinstance(wrapped, ErrorValue)
+    assert wrapped.code == "resource_limit"
+    assert wrapped.message.startswith("array_value_elements exceeded:")
+
+
 # Workbook package reader
 
 

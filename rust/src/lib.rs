@@ -129,6 +129,16 @@ fn check_array_elements(rows: usize, columns: usize) -> Result<(), FormulaError>
     }
 }
 
+/// Truncated SEQUENCE/RANDARRAY dims as usize, reporting the full product when
+/// the shape is over the element cap (including overflow → `usize::MAX`).
+fn array_dims_from_f64(rows: f64, columns: f64) -> Result<(usize, usize), FormulaError> {
+    let max_exact = usize::MAX as f64;
+    if !rows.is_finite() || !columns.is_finite() || rows > max_exact || columns > max_exact {
+        return Err(array_elements_limit_error(usize::MAX));
+    }
+    Ok((rows as usize, columns as usize))
+}
+
 impl std::error::Error for FormulaError {}
 
 /// A bounded, rectangular result produced by a formula or materialized range.
@@ -1931,12 +1941,7 @@ fn sequence_call(args: &[Expr], env: &Environment<'_>) -> Result<ArrayValue, For
     if rows_truncated <= 0.0 || columns_truncated <= 0.0 {
         return Err(FormulaError::Num);
     }
-    if rows_truncated > MAX_ARRAY_CELLS as f64 || columns_truncated > MAX_ARRAY_CELLS as f64 {
-        let observed = rows_truncated.max(columns_truncated) as usize;
-        return Err(array_elements_limit_error(observed));
-    }
-    let rows = rows_truncated as usize;
-    let columns = columns_truncated as usize;
+    let (rows, columns) = array_dims_from_f64(rows_truncated, columns_truncated)?;
     check_array_elements(rows, columns)?;
 
     let mut result = Vec::with_capacity(rows);
@@ -2025,12 +2030,7 @@ fn randarray_call(
     if rows_number <= 0.0 || columns_number <= 0.0 {
         return Err(FormulaError::Num);
     }
-    if rows_number > MAX_ARRAY_CELLS as f64 || columns_number > MAX_ARRAY_CELLS as f64 {
-        let observed = rows_number.max(columns_number) as usize;
-        return Err(array_elements_limit_error(observed));
-    }
-    let rows = rows_number as usize;
-    let columns = columns_number as usize;
+    let (rows, columns) = array_dims_from_f64(rows_number, columns_number)?;
     check_array_elements(rows, columns)?;
     if min > max || (whole && (min.fract() != 0.0 || max.fract() != 0.0)) {
         return Err(FormulaError::Value);
@@ -7495,6 +7495,37 @@ mod tests {
             message.contains("array_value_elements exceeded: observed"),
             "{message}"
         );
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn sequence_product_observed_is_rows_times_columns() {
+        // Codex P2: do not report max(dim) when the other dimension is >1.
+        let formula = "=SEQUENCE(100001,2)";
+        let observed = 200_002usize;
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize SEQUENCE must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn randarray_product_observed_is_rows_times_columns() {
+        let formula = "=RANDARRAY(100001,2)";
+        let observed = 200_002usize;
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize RANDARRAY must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
         assert!(
             message.contains(&format!("observed {observed}")),
             "{message}"
