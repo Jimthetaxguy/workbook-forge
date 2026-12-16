@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "5dab281c1572d2c51a56334ed51a5bf74ca3a8de156b0dffabccf0c2ae7c5cf1",
+  "formula_fixture_sha256": "8c2f95c26154ea5e180ac83b6a0631bb63b4f2edeecf1301a2e0e412f9320a99",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5988,6 +5988,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dsum-and-same-row-independent",
+        "dsum-apple-pear-yield",
         "dsum-blank-criteria-cell-independent",
         "dsum-blank-criteria-row-independent",
         "dsum-criteria-case-insensitive-independent",
@@ -9195,7 +9196,8 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "imcosh-bool-is-value",
-        "imcosh-independent-1-i"
+        "imcosh-independent-1-i",
+        "imcosh-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9227,6 +9229,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "imcot-bool-is-value",
         "imcot-independent-1-i",
         "imcot-noncomplex-is-num"
       ],
@@ -9261,7 +9264,8 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "imcsc-bool-is-value",
-        "imcsc-independent-1-i"
+        "imcsc-independent-1-i",
+        "imcsc-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9294,7 +9298,8 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "imcsch-bool-is-value",
-        "imcsch-independent-1-i"
+        "imcsch-independent-1-i",
+        "imcsch-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9429,6 +9434,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imlog10-independent-3-4i",
+        "imlog10-noncomplex-is-num",
         "imlog10-of-hundred"
       ],
       "languages": {
@@ -9462,6 +9468,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imlog2-independent-3-4i",
+        "imlog2-noncomplex-is-num",
         "imlog2-of-eight"
       ],
       "languages": {
@@ -9527,6 +9534,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "improduct-i-times-i",
         "improduct-i-times-minus-i",
         "improduct-independent-3-4i-5-3i",
         "improduct-microsoft-complex-times-real",
@@ -9597,6 +9605,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "imsec-bool-is-value",
         "imsec-independent-1-i",
         "imsec-noncomplex-is-num"
       ],
@@ -9630,6 +9639,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "imsech-bool-is-value",
         "imsech-independent-1-i",
         "imsech-noncomplex-is-num"
       ],
@@ -9696,6 +9706,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "imsinh-bool-is-value",
         "imsinh-independent-1-i",
         "imsinh-noncomplex-is-num"
       ],
@@ -9834,7 +9845,8 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "imtan-bool-is-value",
-        "imtan-independent-3-4i"
+        "imtan-independent-3-4i",
+        "imtan-noncomplex-is-num"
       ],
       "languages": {
         "python": {
