@@ -2,10 +2,10 @@
 
 Profile 6 extends the versioned generated-source dialect with XLOOKUP while
 leaving profiles 2–5 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v7` after profile 7; pass `--profile graph-v6` for this
+defaults to `graph-v8` after profile 8; pass `--profile graph-v6` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=6` is supplied. Current tip: [source profile 7](source-graph-v7.md).
+graph-v2 unless `version=6` is supplied. Current tip: [source profile 8](source-graph-v8.md).
 
 ## Source runtime version matrix
 
@@ -23,9 +23,11 @@ profile 2 and assembled by `source_graph.template`.
 | 5 | `source_runtime_v5.py.udiff` | `source_runtime_v5.rs.udiff` | [source-graph-v5.md](source-graph-v5.md) | AVERAGE |
 | 6 | `source_runtime_v6.py.udiff` | `source_runtime_v6.rs.udiff` | this page | Bounded XLOOKUP |
 | 7 | `source_runtime_v7.py.udiff` | `source_runtime_v7.rs.udiff` | [source-graph-v7.md](source-graph-v7.md) | Scalar ABS |
+| 8 | `source_runtime_v8.py.udiff` | `source_runtime_v8.rs.udiff` | [source-graph-v8.md](source-graph-v8.md) | Scalar SIGN |
 
 The cumulative review brief through profile 5 is [compiler-review-brief.md](compiler-review-brief.md);
-it notes that profile 6 landed later. Profile 7 adds ABS on top of this matrix.
+it notes that profile 6 landed later. Profiles 7–8 add ABS then SIGN on top of
+this matrix.
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v6

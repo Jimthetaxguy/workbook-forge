@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 7.
+"""Engine versus generated-runtime equivalence matrix for source profile 8.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 7
+SOURCE_PROFILE = 8
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -336,6 +336,27 @@ CASES = [
     Case("ABS", "error_propagates", "=ABS(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "Microsoft general rule: an error value in an argument is the result"),
     Case("ABS", "signed_zero_result_is_positive", "=ABS(-0)", {}, 0.0,
+         "Workbook Forge clears the sign of a calculated zero; " + SIGNED_ZERO),
+    # SIGN (profile 8)
+    Case("SIGN", "microsoft_positive_literal", "=SIGN(10)", {}, 1.0,
+         "Microsoft SIGN example: SIGN(10)=1"),
+    Case("SIGN", "microsoft_zero_expression", "=SIGN(4-4)", {}, 0.0,
+         "Microsoft SIGN example: SIGN(4-4)=0"),
+    Case("SIGN", "microsoft_negative_literal", "=SIGN(-0.00001)", {}, -1.0,
+         "Microsoft SIGN example: SIGN(-0.00001)=-1"),
+    Case("SIGN", "microsoft_cell_reference", "=SIGN(A1)", {"A1": -4}, -1.0,
+         "independent arithmetic: cell holds -4 so SIGN(A1)=-1"),
+    Case("SIGN", "blank_coerces_to_zero", "=SIGN(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; SIGN(0)=0"),
+    Case("SIGN", "logical_true_is_one", "=SIGN(TRUE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; SIGN(1)=1"),
+    Case("SIGN", "numeric_text_coerces", '=SIGN("-7")', {}, -1.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text becomes a number"),
+    Case("SIGN", "non_numeric_text_is_value_error", '=SIGN("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text is #VALUE!"),
+    Case("SIGN", "error_propagates", "=SIGN(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "Microsoft general rule: an error value in an argument is the result"),
+    Case("SIGN", "signed_zero_result_is_unsigned", "=SIGN(-0)", {}, 0.0,
          "Workbook Forge clears the sign of a calculated zero; " + SIGNED_ZERO),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
