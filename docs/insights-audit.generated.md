@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4248**
+- Shared fixture cases: **4260**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -234,7 +234,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `COUNTBLANK` |
 | 3 | `COVAR` |
 | 3 | `CRITBINOM` |
-| 3 | `DCOUNTA` |
 | 3 | `DELTA` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -308,6 +307,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `CONFIDENCE.NORM` |
 | 4 | `DAVERAGE` |
 | 4 | `DAY` |
+| 4 | `DCOUNTA` |
 | 4 | `DEC2HEX` |
 | 4 | `DGET` |
 | 4 | `DMAX` |
