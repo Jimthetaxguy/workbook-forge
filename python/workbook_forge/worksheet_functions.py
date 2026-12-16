@@ -485,9 +485,10 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
     """Scientific TEXT formats such as ``0.00E+00`` / ``##0.0E+0``.
 
     Returns ``None`` when the format is not scientific so other paths refuse.
-    Mantissa/exponent use independent log10 arithmetic (never either engine as
-    oracle). Exponent width and mandatory ``+``/``-`` follow the format code;
-    ``E``/``e`` case is preserved from the format string.
+    Mantissa/exponent use independent decimal scaling (prefer
+    ``magnitude / 10**raw_exp``, fractional log10 only when that scale
+    underflows). Exponent width and mandatory ``+``/``-`` follow the format
+    code; ``E``/``e`` case is preserved from the format string.
     """
     match = _SCIENTIFIC_FORMAT.fullmatch(format_text)
     if match is None:
@@ -511,14 +512,20 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         exponent = 0
         mantissa_value = 0.0
     else:
-        # Form the mantissa as 10^(log10 - floor(log10)) so subnormals never
-        # build an underflowed 10**raw_exp (which is 0) and hang in a normalize
-        # loop, and so mantissa division never sees a zero scale.
+        # Prefer magnitude / 10**raw_exp so decimal rounding boundaries stay
+        # exact (e.g. 10050 → 1.005, not a log10/exp reconstruction of
+        # 1.004999…). When 10**raw_exp underflows to 0 (subnormals), fall
+        # back to 10^(log10 - floor(log10)) so the path never divides by a
+        # zero scale or hangs in a normalize loop.
         log10 = math.log10(magnitude)
         if not math.isfinite(log10):
             return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
         raw_exp = math.floor(log10 + 1e-12)
-        mantissa_value = 10.0 ** (log10 - raw_exp)
+        scale = 10.0**raw_exp
+        if scale != 0.0 and math.isfinite(scale):
+            mantissa_value = magnitude / scale
+        else:
+            mantissa_value = 10.0 ** (log10 - raw_exp)
         if mantissa_value >= 10.0:
             mantissa_value /= 10.0
             raw_exp += 1
