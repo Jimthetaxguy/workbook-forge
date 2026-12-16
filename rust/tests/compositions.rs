@@ -639,3 +639,142 @@ fn round_trip_into_same_cells_equals_original_under_normalisation() {
         );
     }
 }
+
+#[test]
+fn place_preserves_explicit_cross_sheet_destination() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "B1": {"value": null, "formula": "=A1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        &result["composition"],
+        &json!({"x": "T!$C$3"}),
+        "S!B1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(
+        formula.contains('T') && formula.replace('$', "").contains("C3"),
+        "{formula}"
+    );
+    assert!(formula.contains("$C$3"), "{formula}");
+}
+
+#[test]
+fn extract_refuses_oversized_range_before_materializing_cells() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {"A1": {"value": null, "formula": "=SUM(A1:A1)"}},
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:XFD1048576".into());
+    let result = extract(&model, "S!A1", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().unwrap();
+    assert!(
+        blockers.iter().any(|b| b["code"] == "resource_limit"),
+        "{result}"
+    );
+}
+
+#[test]
+fn extract_refuses_scalar_reference_into_range_shaped_input() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "A2": {"value": 2.0},
+                "B1": {"value": null, "formula": "=A1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers.iter().any(|b| {
+            b["code"] == "invalid_input"
+                && b.get("detail")
+                    .and_then(|d| d.as_str())
+                    .is_some_and(|d| d.contains("scalar_into_range_input"))
+        }),
+        "{result}"
+    );
+}
+
+#[test]
+fn place_fold_retains_cross_sheet_range_qualification() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "A2": {"value": 2.0},
+                    "B1": {"value": null, "formula": "=A1*1"},
+                    "B2": {"value": null, "formula": "=A2*1"}
+                },
+                "column_widths": {}
+            },
+            {
+                "id": "s2",
+                "name": "T",
+                "cells": {"C1": {"value": null, "formula": "=SUM(S!$B$1:$B$2)"}},
+                "column_widths": {}
+            }
+        ],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a1".into(), "S!A1".into());
+    inputs.insert("a2".into(), "S!A2".into());
+    let result = extract(&model, "T!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let envelope = &result["composition"]["members"]["c1"];
+    let edits = place(envelope, &json!({}), "T!C1", Some(&result["extraction"])).unwrap();
+    let formula = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace('$', "");
+    assert!(
+        formula.contains('S') && formula.contains("B1") && formula.contains("B2"),
+        "{formula}"
+    );
+    assert!(!formula.contains("SUM(B1:B2)"), "{formula}");
+}
