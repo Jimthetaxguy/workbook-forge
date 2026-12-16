@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4140**
+- Shared fixture cases: **4152**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -184,18 +184,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FDIST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
-| 2 | `IMCOSH` |
-| 2 | `IMCOT` |
-| 2 | `IMCSC` |
-| 2 | `IMCSCH` |
-| 2 | `IMLOG10` |
-| 2 | `IMLOG2` |
 | 2 | `IMPOWER` |
-| 2 | `IMSEC` |
-| 2 | `IMSECH` |
 | 2 | `IMSIN` |
-| 2 | `IMSINH` |
-| 2 | `IMTAN` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
 | 2 | `LOGEST` |
@@ -272,12 +262,22 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMARGUMENT` |
 | 3 | `IMCONJUGATE` |
 | 3 | `IMCOS` |
+| 3 | `IMCOSH` |
+| 3 | `IMCOT` |
+| 3 | `IMCSC` |
+| 3 | `IMCSCH` |
 | 3 | `IMDIV` |
 | 3 | `IMEXP` |
 | 3 | `IMLN` |
+| 3 | `IMLOG10` |
+| 3 | `IMLOG2` |
 | 3 | `IMREAL` |
+| 3 | `IMSEC` |
+| 3 | `IMSECH` |
+| 3 | `IMSINH` |
 | 3 | `IMSQRT` |
 | 3 | `IMSUB` |
+| 3 | `IMTAN` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
