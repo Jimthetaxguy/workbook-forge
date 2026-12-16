@@ -11,7 +11,7 @@ use crate::toolkit::{
 use crate::volatile::VOLATILE_FUNCTIONS;
 use crate::{Expr, FormulaError, Value, decode_ref, encode_ref};
 use serde_json::{Map, Value as Json, json};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const ALLOWED_FUNCTIONS: &[&str] = &["SUM", "IF"];
 const ARITHMETIC: &[&str] = &["+", "-", "*", "/"];
@@ -540,6 +540,10 @@ fn tree_has_bool_or_text_literal(node: &CompNode) -> bool {
     }
 }
 
+fn direct_aggregate_arg_profile_mismatch(node: &CompNode) -> bool {
+    matches!(node, CompNode::Binary(op, _, _) if COMPARISONS.contains(&op.as_str()))
+}
+
 fn range_cell_anchors(
     address: &str,
     start: &str,
@@ -591,7 +595,10 @@ struct Lowering<'a> {
     range_flattened: Vec<Json>,
     rewrites: Vec<Json>,
     cache: HashMap<String, CompNode>,
+    occurrence_replay: HashMap<String, Vec<(String, Json)>>,
+    occ_capture_stack: Vec<Vec<(String, Json)>>,
     inline_counts: HashMap<String, usize>,
+    lowering: HashSet<String>,
 }
 
 impl<'a> Lowering<'a> {
@@ -600,13 +607,42 @@ impl<'a> Lowering<'a> {
         CompNode::Omitted
     }
 
+    fn record_occurrence(&mut self, name: &str, occ: Json) {
+        self.occurrences
+            .entry(name.to_string())
+            .or_default()
+            .push(occ.clone());
+        for bucket in &mut self.occ_capture_stack {
+            bucket.push((name.to_string(), occ.clone()));
+        }
+    }
+
+    fn replay_occurrences(&mut self, cell_key: &str) {
+        let Some(replay) = self.occurrence_replay.get(cell_key).cloned() else {
+            return;
+        };
+        for (name, occ) in replay {
+            self.occurrences
+                .entry(name.clone())
+                .or_default()
+                .push(occ.clone());
+            for bucket in &mut self.occ_capture_stack {
+                bucket.push((name.clone(), occ.clone()));
+            }
+        }
+    }
+
     fn lower_cell(&mut self, cell_key: &str) -> CompNode {
         if let Some(name) = self.maps.cell_to_name.get(cell_key) {
             return CompNode::Input(name.clone());
         }
-        if let Some(cached) = self.cache.get(cell_key) {
+        if self.cache.contains_key(cell_key) {
             *self.inline_counts.entry(cell_key.to_string()).or_insert(1) += 1;
-            return cached.clone();
+            self.replay_occurrences(cell_key);
+            return self.cache.get(cell_key).cloned().unwrap();
+        }
+        if self.lowering.contains(cell_key) {
+            return self.add("invalid_input", Some(cell_key), Some("dependency_cycle"));
         }
         let Some(cell) = self.model.get_cell(cell_key) else {
             return self.add("invalid_input", Some(cell_key), Some("unbound_reference"));
@@ -630,8 +666,13 @@ impl<'a> Lowering<'a> {
                 return self.add(code, Some(cell_key), Some(&error.message));
             }
         };
+        self.lowering.insert(cell_key.to_string());
+        self.occ_capture_stack.push(Vec::new());
         let lowered = self.lower_expr(&parsed.inner, cell_key, None);
+        let bucket = self.occ_capture_stack.pop().unwrap_or_default();
+        self.lowering.remove(cell_key);
         self.cache.insert(cell_key.to_string(), lowered.clone());
+        self.occurrence_replay.insert(cell_key.to_string(), bucket);
         self.inline_counts.entry(cell_key.to_string()).or_insert(1);
         lowered
     }
@@ -679,9 +720,9 @@ impl<'a> Lowering<'a> {
                 let Ok(cell_key) = resolve_key(self.model, resolved_sheet, address) else {
                     return self.add("invalid_reference", Some(at), Some(address));
                 };
-                if let Some(name) = self.maps.cell_to_name.get(&cell_key) {
+                if let Some(name) = self.maps.cell_to_name.get(&cell_key).cloned() {
                     // A scalar A1 must not become a range-shaped input (would place as A1:A2).
-                    if self.maps.range_input_names.contains(name) {
+                    if self.maps.range_input_names.contains(&name) {
                         return self.add(
                             "invalid_input",
                             Some(at),
@@ -698,18 +739,18 @@ impl<'a> Lowering<'a> {
                     ) else {
                         return self.add("invalid_reference", Some(at), Some(address));
                     };
-                    self.occurrences
-                        .entry(name.clone())
-                        .or_default()
-                        .push(json!({
+                    self.record_occurrence(
+                        &name,
+                        json!({
                             "at": at,
                             "anchors": {
                                 "row_absolute": reference.absolute_row,
                                 "column_absolute": reference.absolute_column,
                             },
                             "qualified": !sheet.is_empty(),
-                        }));
-                    return CompNode::Input(name.clone());
+                        }),
+                    );
+                    return CompNode::Input(name);
                 }
                 if self
                     .model
@@ -752,6 +793,7 @@ impl<'a> Lowering<'a> {
                     .is_some_and(|n| n <= 255);
                 if size_ok {
                     if let Ok(cells) = rect_cells(actual, &start_bare, &end_bare) {
+                        let mut matched: Option<(String, Json)> = None;
                         for (range_key, (name, rs, re)) in &self.maps.range_to_name {
                             if !range_key.starts_with(&format!("{actual}!")) {
                                 continue;
@@ -774,10 +816,9 @@ impl<'a> Lowering<'a> {
                                     let Ok(end_ref) = CellReference::parse(None, end) else {
                                         break;
                                     };
-                                    self.occurrences
-                                        .entry(name.clone())
-                                        .or_default()
-                                        .push(json!({
+                                    matched = Some((
+                                        name.clone(),
+                                        json!({
                                             "at": at,
                                             "anchors": {
                                                 "start": {
@@ -790,10 +831,15 @@ impl<'a> Lowering<'a> {
                                                 },
                                             },
                                             "qualified": !sheet.is_empty(),
-                                        }));
-                                    return CompNode::Input(name.clone());
+                                        }),
+                                    ));
+                                    break;
                                 }
                             }
+                        }
+                        if let Some((input_name, occ)) = matched {
+                            self.record_occurrence(&input_name, occ);
+                            return CompNode::Input(input_name);
                         }
                     }
                 }
@@ -897,6 +943,18 @@ impl<'a> Lowering<'a> {
                     }
                     out_args.push(self.lower_expr(arg, at, host));
                 }
+                // Comparison expressions yield booleans; the primitive aggregate
+                // profile ignores them (SUM(1>0)→0) while the worksheet coerces
+                // TRUE→1. Refuse rather than emit a different value.
+                if PROFILE_LITERAL_HOSTS.contains(&upper.as_str())
+                    && out_args.iter().any(direct_aggregate_arg_profile_mismatch)
+                {
+                    return self.add(
+                        "unsupported_operation",
+                        Some(at),
+                        Some("profile_difference"),
+                    );
+                }
                 CompNode::Call(upper, out_args)
             }
             Expr::Array(_, _) => {
@@ -957,8 +1015,8 @@ impl<'a> Lowering<'a> {
         };
         let mut args = Vec::new();
         for cell in &cells {
-            if let Some(name) = self.maps.cell_to_name.get(cell) {
-                if self.maps.range_input_names.contains(name) {
+            if let Some(name) = self.maps.cell_to_name.get(cell).cloned() {
+                if self.maps.range_input_names.contains(&name) {
                     self.add("invalid_input", Some(at), Some("scalar_into_range_input"));
                     return Vec::new();
                 }
@@ -972,18 +1030,18 @@ impl<'a> Lowering<'a> {
                     end_row_abs,
                     end_col_abs,
                 );
-                self.occurrences
-                    .entry(name.clone())
-                    .or_default()
-                    .push(json!({
+                self.record_occurrence(
+                    &name,
+                    json!({
                         "at": at,
                         "anchors": {
                             "row_absolute": row_abs,
                             "column_absolute": col_abs,
                         },
                         "qualified": qualified,
-                    }));
-                args.push(CompNode::Input(name.clone()));
+                    }),
+                );
+                args.push(CompNode::Input(name));
                 continue;
             }
             if self
@@ -1131,7 +1189,10 @@ pub fn extract(
         range_flattened: Vec::new(),
         rewrites: Vec::new(),
         cache: HashMap::new(),
+        occurrence_replay: HashMap::new(),
+        occ_capture_stack: Vec::new(),
         inline_counts: HashMap::new(),
+        lowering: HashSet::new(),
     };
     let composition = if form == "inline" {
         let root = lowering.lower_cell(&output_key);
@@ -1311,9 +1372,12 @@ fn fold_flattened(
         .as_object()
         .map(|obj| obj.keys().cloned().collect())
         .unwrap_or_default();
+    // Consume matching range occurrences in tree order so identical cell lists
+    // with different anchors/qualification each restore their own context.
+    let mut remaining = flattened.clone();
     fn fold(
         node: &CompNode,
-        flattened: &[Json],
+        remaining: &mut Vec<Json>,
         member_cells: &HashMap<String, String>,
         caller_keys: &BTreeSet<String>,
         at_sheet: &str,
@@ -1322,7 +1386,7 @@ fn fold_flattened(
             CompNode::Call(name, args) if name == "SUM" => {
                 let folded_args: Vec<_> = args
                     .iter()
-                    .map(|a| fold(a, flattened, member_cells, caller_keys, at_sheet))
+                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect();
                 if folded_args.iter().all(|a| matches!(a, CompNode::Input(_))) {
                     let names: Vec<_> = folded_args
@@ -1343,35 +1407,35 @@ fn fold_flattened(
                         names.iter().map(|n| member_cells.get(n).cloned()).collect();
                     if cells.iter().all(|c| c.is_some()) {
                         let cells: Vec<_> = cells.into_iter().flatten().collect();
-                        for entry in flattened {
-                            if entry
+                        if let Some(index) = remaining.iter().position(|entry| {
+                            entry
                                 .get("cells")
                                 .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
                                 == Some(cells.clone())
+                        }) {
+                            let entry = remaining.remove(index);
+                            let start = fold_endpoint_with_anchors(
+                                entry.get("start").and_then(|v| v.as_str()).unwrap_or(""),
+                                entry.get("anchors").and_then(|a| a.get("start")),
+                            );
+                            let end = fold_endpoint_with_anchors(
+                                entry.get("end").and_then(|v| v.as_str()).unwrap_or(""),
+                                entry.get("anchors").and_then(|a| a.get("end")),
+                            );
+                            let range_sheet =
+                                entry.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
+                            let qualified = entry
+                                .get("qualified")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            let marker = if !range_sheet.is_empty()
+                                && (qualified || range_sheet != at_sheet)
                             {
-                                let start = fold_endpoint_with_anchors(
-                                    entry.get("start").and_then(|v| v.as_str()).unwrap_or(""),
-                                    entry.get("anchors").and_then(|a| a.get("start")),
-                                );
-                                let end = fold_endpoint_with_anchors(
-                                    entry.get("end").and_then(|v| v.as_str()).unwrap_or(""),
-                                    entry.get("anchors").and_then(|a| a.get("end")),
-                                );
-                                let range_sheet =
-                                    entry.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
-                                let qualified = entry
-                                    .get("qualified")
-                                    .and_then(|v| v.as_bool())
-                                    .unwrap_or(false);
-                                let marker = if !range_sheet.is_empty()
-                                    && (qualified || range_sheet != at_sheet)
-                                {
-                                    format!("__range__:{range_sheet}!{start}:{end}")
-                                } else {
-                                    format!("__range__:{start}:{end}")
-                                };
-                                return CompNode::Call("SUM".into(), vec![CompNode::Input(marker)]);
-                            }
+                                format!("__range__:{range_sheet}!{start}:{end}")
+                            } else {
+                                format!("__range__:{start}:{end}")
+                            };
+                            return CompNode::Call("SUM".into(), vec![CompNode::Input(marker)]);
                         }
                     }
                 }
@@ -1380,18 +1444,18 @@ fn fold_flattened(
             CompNode::Call(name, args) => CompNode::Call(
                 name.clone(),
                 args.iter()
-                    .map(|a| fold(a, flattened, member_cells, caller_keys, at_sheet))
+                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect(),
             ),
             CompNode::Binary(op, a, b) => CompNode::Binary(
                 op.clone(),
-                Box::new(fold(a, flattened, member_cells, caller_keys, at_sheet)),
-                Box::new(fold(b, flattened, member_cells, caller_keys, at_sheet)),
+                Box::new(fold(a, remaining, member_cells, caller_keys, at_sheet)),
+                Box::new(fold(b, remaining, member_cells, caller_keys, at_sheet)),
             ),
             other => other.clone(),
         }
     }
-    fold(root, flattened, &member_cells, &caller_keys, at_sheet)
+    fold(root, &mut remaining, &member_cells, &caller_keys, at_sheet)
 }
 
 fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
