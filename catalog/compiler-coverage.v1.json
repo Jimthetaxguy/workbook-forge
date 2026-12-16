@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "6e4b4dfd7ff35defdb0673bb271f389107f01f68fc174631479c66f41c492961",
+  "formula_fixture_sha256": "4456138d37819b1456285df74a1df3b7c508d7b3a326938d248f8d7020552ca0",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -10220,7 +10220,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "iserr-calculation-error",
-        "iserr-na-function"
+        "iserr-ms-na-cell",
+        "iserr-ms-ref",
+        "iserr-na-function",
+        "iserr-name-literal",
+        "iserr-number",
+        "iserr-value-literal"
       ],
       "languages": {
         "python": {
@@ -10253,8 +10258,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "iserror-calculation-error",
+        "iserror-ms-ref",
         "iserror-na-function",
-        "iserror-number"
+        "iserror-null-literal",
+        "iserror-number",
+        "iserror-value-literal"
       ],
       "languages": {
         "python": {
@@ -10404,7 +10412,11 @@
       "shared_case_ids": [
         "isna-calculation-error-other-than-na",
         "isna-error-literal",
-        "isna-na-function"
+        "isna-ms-na-cell",
+        "isna-ms-ref",
+        "isna-na-function",
+        "isna-number",
+        "isna-value-literal"
       ],
       "languages": {
         "python": {

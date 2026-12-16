@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — ISERR/ISERROR/ISNA info-error thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine info-error predicates
+  (`ISERR`, `ISERROR`, `ISNA`). Fixtures 4,045→4,057 (+12). Stacked on
+  securities / discount–maturity densify (#360 on #355/#350); does not touch
+  IM*/database, PERCENTRANK-info (`ISBLANK`/`ISTEXT`/`ISLOGICAL`), BIT*,
+  regression, or securities name sets.
+- **Names:** `ISERR`, `ISERROR`, `ISNA` only. Case ids avoid collisions with
+  the eight existing main ISERR* rows and sibling densify lanes.
+- **Expected values:** Microsoft IS-functions Example 2 / taxonomy and
+  independent exact booleans — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — Securities / discount–maturity thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine discount / maturity /
