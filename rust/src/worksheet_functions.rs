@@ -2781,7 +2781,11 @@ fn excel_general_number(number: f64) -> String {
         return format!("{}E{sign}{:02}", trim(mantissa.to_string()), exponent.abs());
     }
     let text = trim(format!("{number:.*}", (14 - exponent).max(0) as usize));
-    if text == "-0" { "0".to_string() } else { text }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
 }
 
 fn format_complex(real: f64, imag: f64, suffix: &str) -> String {
@@ -6568,20 +6572,31 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
     let (mut exponent, mantissa_value) = if magnitude == 0.0 {
         (0i32, 0.0)
     } else {
+        // Form the mantissa as 10^(log10 - floor(log10)) so subnormals never
+        // build an underflowed 10^raw_exp (which is 0) and hang in a normalize
+        // loop, and so mantissa division never sees a zero scale.
         let log10 = magnitude.log10();
-        let mut raw_exp = (log10 + 1e-12).floor() as i32;
-        let mut power = 10f64.powi(raw_exp);
-        while magnitude >= power * 10.0 {
-            raw_exp += 1;
-            power *= 10.0;
+        if !log10.is_finite() {
+            return Some(Err(FormulaError::Num));
         }
-        while magnitude < power {
+        let mut raw_exp = (log10 + 1e-12).floor() as i32;
+        let mut mantissa_value = 10f64.powf(log10 - f64::from(raw_exp));
+        if mantissa_value >= 10.0 {
+            mantissa_value /= 10.0;
+            raw_exp += 1;
+        } else if mantissa_value < 1.0 {
+            mantissa_value *= 10.0;
             raw_exp -= 1;
-            power /= 10.0;
         }
         let group = group_size as i32;
-        let exponent = raw_exp - raw_exp.rem_euclid(group);
-        let mantissa_value = magnitude / 10f64.powi(exponent);
+        let shift = raw_exp.rem_euclid(group);
+        let exponent = raw_exp - shift;
+        if shift != 0 {
+            mantissa_value *= 10f64.powi(shift);
+        }
+        if !mantissa_value.is_finite() || mantissa_value == 0.0 {
+            return Some(Err(FormulaError::Num));
+        }
         (exponent, mantissa_value)
     };
     let rounded = match round_to_precision(mantissa_value, decimals, "nearest") {
@@ -8139,7 +8154,11 @@ pub(super) fn math_engineering_call(
                 0.0
             };
             let result = if name == "DELTA" {
-                if first == second { 1.0 } else { 0.0 }
+                if first == second {
+                    1.0
+                } else {
+                    0.0
+                }
             } else if first >= second {
                 1.0
             } else {
@@ -8279,7 +8298,11 @@ fn special_erf(x: f64) -> f64 {
         return 0.0;
     }
     let p = gamma_p(0.5, x * x);
-    if x > 0.0 { p } else { -p }
+    if x > 0.0 {
+        p
+    } else {
+        -p
+    }
 }
 
 fn special_erfc(x: f64) -> f64 {
@@ -8679,7 +8702,11 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
 
 fn t_cdf(x: f64, df: f64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + x * x));
-    if x >= 0.0 { 1.0 - 0.5 * ib } else { 0.5 * ib }
+    if x >= 0.0 {
+        1.0 - 0.5 * ib
+    } else {
+        0.5 * ib
+    }
 }
 
 fn t_pdf(x: f64, df: f64) -> f64 {
@@ -9060,7 +9087,11 @@ pub(super) fn distribution_call(
                 if prob == 0.0 {
                     0.0
                 } else if (prob - 1.0).abs() == 0.0 {
-                    if failures == 0 { 1.0 } else { 0.0 }
+                    if failures == 0 {
+                        1.0
+                    } else {
+                        0.0
+                    }
                 } else {
                     (special_lgamma((failures + number_s) as f64)
                         - special_lgamma((failures + 1) as f64)
@@ -9583,7 +9614,11 @@ pub(super) fn regression_call(
 fn student_p_value(t_abs: f64, df: f64, tails: i64) -> f64 {
     let ib = betai(df / 2.0, 0.5, df / (df + t_abs * t_abs));
     let one_tail = 0.5 * ib;
-    if tails == 1 { one_tail } else { 2.0 * one_tail }
+    if tails == 1 {
+        one_tail
+    } else {
+        2.0 * one_tail
+    }
 }
 
 /// CHISQ.TEST, T.TEST, F.TEST, Z.TEST and compatibility aliases.
@@ -10443,14 +10478,7 @@ pub(super) fn payment_component_call(
 }
 
 fn payment_component_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
-    let [
-        rate,
-        period,
-        nper,
-        present_value,
-        future_value,
-        payment_type,
-    ] = values;
+    let [rate, period, nper, present_value, future_value, payment_type] = values;
     if rate <= -1.0 || (payment_type != 0.0 && payment_type != 1.0) {
         return Err(FormulaError::Num);
     }
@@ -10523,14 +10551,7 @@ pub(super) fn cumulative_payment_call(
 }
 
 fn cumulative_payment_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
-    let [
-        rate,
-        nper,
-        present_value,
-        start_period,
-        end_period,
-        payment_type,
-    ] = values;
+    let [rate, nper, present_value, start_period, end_period, payment_type] = values;
     if rate <= 0.0 || nper <= 0.0 || present_value <= 0.0 {
         return Err(FormulaError::Num);
     }

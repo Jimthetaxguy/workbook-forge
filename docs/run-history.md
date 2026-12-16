@@ -1045,12 +1045,16 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 - **Change:** Dual-engine `TEXT` format deepen for scientific codes
   (`0.00E+00`, `##0.0E+0`, and the same mantissa/`E`/`e`/`+/-`/exponent-width
-  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,426 on restack onto main (+8 scientific TEXT). No
-  `schema_version` / `model_version` bump.
+  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,428 after the underflow/subnormal normalize fix. No `schema_version` / `model_version` bump.
 - **Expected values:** Microsoft TEXT page
   (`TEXT(12200000,"0.00E+00")=1.22E+07`) and independent mantissa/exponent
   arithmetic (including Excel built-in `##0.0E+0` engineering-style exponent
-  grouping) — never either engine.
+  grouping) — never either engine. Subnormal rows use independent IEEE
+  binary64 literal rounding plus log10 mantissa (e.g. `5E-324` → `4.94E-324`).
+- **P1 fix:** Scientific normalize no longer builds `10**raw_exp` (which
+  underflows to zero for tiny magnitudes and hung the ×10 loop). Both
+  engines form the mantissa as `10^(log10 − floor(log10))`, snap the
+  exponent group, and refuse a non-finite/zero mantissa with `#NUM!`.
 - **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
   remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
 

@@ -511,19 +511,28 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         exponent = 0
         mantissa_value = 0.0
     else:
+        # Form the mantissa as 10^(log10 - floor(log10)) so subnormals never
+        # build an underflowed 10**raw_exp (which is 0) and hang in a normalize
+        # loop, and so mantissa division never sees a zero scale.
+        log10 = math.log10(magnitude)
+        if not math.isfinite(log10):
+            return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
+        raw_exp = math.floor(log10 + 1e-12)
+        mantissa_value = 10.0 ** (log10 - raw_exp)
+        if mantissa_value >= 10.0:
+            mantissa_value /= 10.0
+            raw_exp += 1
+        elif mantissa_value < 1.0:
+            mantissa_value *= 10.0
+            raw_exp -= 1
         # Snap the exponent to a multiple of the integer-placeholder count
         # (N=1 → standard scientific; N=3 → Excel ##0.0E+0 engineering style).
-        log10 = math.log10(magnitude)
-        raw_exp = math.floor(log10 + 1e-12)
-        power = 10.0**raw_exp
-        while magnitude >= power * 10.0:
-            raw_exp += 1
-            power *= 10.0
-        while magnitude < power:
-            raw_exp -= 1
-            power /= 10.0
-        exponent = raw_exp - (raw_exp % group_size)
-        mantissa_value = magnitude / (10.0**exponent)
+        shift = raw_exp % group_size
+        exponent = raw_exp - shift
+        if shift:
+            mantissa_value *= 10.0**shift
+        if not math.isfinite(mantissa_value) or mantissa_value == 0.0:
+            return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
     rounded = _round_to_precision(mantissa_value, decimals, "nearest")
     if isinstance(rounded, ErrorValue):
         return rounded
