@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "108aa81ae93b5b1f734f863f3e2cb90df75f8f3de9cf063beb4a880952549c44",
+  "formula_fixture_sha256": "991930826d4f5be2da94f412ae8298b44efbf2dad7f6805c09f90e4550dbe8b5",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -10167,7 +10167,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "hlookup-empty-result-cell-profile",
-        "isblank"
+        "isblank",
+        "isblank-ms-nonblank"
       ],
       "languages": {
         "python": {
@@ -10350,7 +10351,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "islogical"
+        "islogical",
+        "islogical-ms-text-true",
+        "islogical-number"
       ],
       "languages": {
         "python": {
@@ -10714,7 +10717,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "istext"
+        "istext",
+        "istext-ms-region1",
+        "istext-number"
       ],
       "languages": {
         "python": {
@@ -13921,7 +13926,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "percentrank-alias-independent"
+        "percentrank-alias-independent",
+        "percentrank-ms-4",
+        "percentrank-ms-8"
       ],
       "languages": {
         "python": {
@@ -13954,7 +13961,9 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "percentrank-exc-independent",
-        "percentrank-exc-min"
+        "percentrank-exc-min",
+        "percentrank-exc-ms-7",
+        "percentrank-exc-significance-lt-one"
       ],
       "languages": {
         "python": {
@@ -13986,7 +13995,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentrank-inc-independent"
+        "percentrank-inc-independent",
+        "percentrank-inc-ms-4",
+        "percentrank-inc-ms-8",
+        "percentrank-inc-significance-lt-one"
       ],
       "languages": {
         "python": {

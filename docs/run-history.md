@@ -20,6 +20,19 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — PERCENTRANK* / thin ISBLANK·ISTEXT·ISLOGICAL densify
+
+- **Change:** Added 12 shared fixture cases densifying thin `PERCENTRANK*`,
+  `ISTEXT`, `ISLOGICAL`, and `ISBLANK` coverage outside the IM*/database and
+  BIT/engineering densify lanes. Fixtures 4,021→4,033. Avoided #284 tip ids
+  `percentrank-matches-percentrank-inc` / `percentrank-min`.
+- **Expected values:** Microsoft PERCENTRANK / PERCENTRANK.INC / PERCENTRANK.EXC
+  printed example digits and significance `< 1 → #NUM!` remarks; Microsoft IS
+  functions examples (`ISTEXT("Region1")`, `ISLOGICAL("TRUE")`, `ISBLANK` on
+  `"Gold"`) plus type-table negatives for numbers — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; stacked on sparse-stats #329.
+
 ## 2026-12-16 — Sparse stats/compat fixtures (AVEDEV family)
 
 - **Change:** Added 12 shared fixture cases densifying thin descriptive-stats

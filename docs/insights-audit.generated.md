@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4021**
+- Shared fixture cases: **4033**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -197,9 +197,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `IMSUB` |
 | 1 | `IMTAN` |
 | 1 | `INTERCEPT` |
-| 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
-| 1 | `ISTEXT` |
 | 1 | `MODE` |
 | 1 | `NEGBINOMDIST` |
 | 1 | `NORMDIST` |
@@ -209,8 +207,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `PEARSON` |
 | 1 | `PERCENTILE` |
 | 1 | `PERCENTILE.INC` |
-| 1 | `PERCENTRANK` |
-| 1 | `PERCENTRANK.INC` |
 | 1 | `PHI` |
 | 1 | `POISSON` |
 | 1 | `QUARTILE` |
@@ -250,7 +246,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `IMARGUMENT` |
 | 2 | `IMDIV` |
 | 2 | `IMREAL` |
-| 2 | `ISBLANK` |
 | 2 | `ISERR` |
 | 2 | `LOGEST` |
 | 2 | `LOWER` |
@@ -267,7 +262,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
 | 2 | `OR` |
-| 2 | `PERCENTRANK.EXC` |
 | 2 | `POISSON.DIST` |
 | 2 | `RANK.AVG` |
 | 2 | `RECEIVED` |
@@ -310,9 +304,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMPRODUCT` |
 | 3 | `IMSUM` |
 | 3 | `INTRATE` |
+| 3 | `ISBLANK` |
 | 3 | `ISERROR` |
+| 3 | `ISLOGICAL` |
 | 3 | `ISNA` |
 | 3 | `ISO.CEILING` |
+| 3 | `ISTEXT` |
 | 3 | `LOGINV` |
 | 3 | `LOGNORM.INV` |
 | 3 | `LOGNORMDIST` |
@@ -320,6 +317,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
 | 3 | `ODDLPRICE` |
+| 3 | `PERCENTRANK` |
 | 3 | `QUARTILE.EXC` |
 | 3 | `SHEETS` |
 | 3 | `SQRTPI` |
@@ -367,6 +365,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `MINVERSE` |
 | 4 | `MUNIT` |
 | 4 | `NOMINAL` |
+| 4 | `PERCENTRANK.EXC` |
+| 4 | `PERCENTRANK.INC` |
 | 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
