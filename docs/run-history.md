@@ -26,12 +26,14 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   independent Rust and Python runtimes. Profiles 2–15 stay frozen; packaged CLI
   default moves to `graph-v16`. One required scalar plus optional `num_digits`
   (omitted → 0); shared Forge numeric coercer (blank/Boolean/numeric text);
-  toward-zero truncation (not floor); fractional `num_digits` truncate toward
-  zero; `num_digits` outside -308..308 → `#NUM!`; unsigned zero; ranges refused
-  at compile time.
+  toward-zero truncation (not floor) with the shared boundary rule; fractional
+  `num_digits` truncate toward zero; `num_digits` outside -308..308 → `#NUM!`;
+  scale overflow preserves finite values with nothing below the place (else
+  typed `#NUM!`); unsigned zero; ranges refused at compile time.
 - **Expected values:** Microsoft / independent `TRUNC(8.9)=8`, `TRUNC(-8.9)=-8`,
-  and `TRUNC(8.9,0)=8` plus coercion arithmetic — never either engine.
-  Float-displayed Microsoft precision rows omitted.
+  `TRUNC(8.9,0)=8`, boundary pins `TRUNC(19.99,2)=19.99` / `TRUNC(0.29,2)=0.29`,
+  and `TRUNC(10,308)=10`, plus coercion arithmetic — never either engine.
+  Other float-displayed Microsoft precision rows omitted.
 - **Boundary:** No `schema_version` / `model_version` bump. Inventory names
   outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC
   remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays

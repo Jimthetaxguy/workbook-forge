@@ -1,4 +1,4 @@
-"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v15.
+"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v16.
 
 Generated code has no Forge runtime dependency. Source import accepts only the
 declared versioned scaffold/dialect, never arbitrary programs. Graph-v2 adds

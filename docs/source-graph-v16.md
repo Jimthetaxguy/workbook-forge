@@ -45,9 +45,14 @@ slice does not bump `schema_version` or `model_version`.
 Independent Rust/Python implementations accept one required scalar `number` and
 an optional scalar `num_digits` (default 0 when omitted). Truncation moves
 toward zero (not floor), matching `docs/behavior-profiles.md` /
-`catalog/formulas.json`. Fractional `num_digits` values are truncated toward
-zero; `num_digits` outside -308 through 308 returns `#NUM!`. Coercion follows
-the shared Forge scalar numeric coercer already used by unary minus, arithmetic,
+`catalog/formulas.json`, including the shared Forge boundary rule (a value
+within two binary64 steps of a place multiple is taken as lying on it).
+Fractional `num_digits` values are truncated toward zero; `num_digits` outside
+-308 through 308 returns `#NUM!`. When a scale-then-trunc intermediate would
+overflow, the runtimes preserve a finite input that already has nothing stored
+below the requested place (for example `TRUNC(10,308)=10`) and otherwise return
+a typed `#NUM!` — never an uncaught language overflow. Coercion follows the
+shared Forge scalar numeric coercer already used by unary minus, arithmetic,
 ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, and RADIANS in the generated
 runtimes: blank → 0, Boolean → 1/0, empty text → 0, ASCII decimal/exponent
 numeric text → number, nonnumeric text → `#VALUE!`, typed errors propagate, and
@@ -58,8 +63,10 @@ compile time (`unsupported_shape`); wrong arity fails with
 Microsoft documents `TRUNC(number, [num_digits])`
 ([TRUNC function](https://support.microsoft.com/en-us/excel/functions/trunc-function)).
 This profile pins the exact integer surfaces `TRUNC(8.9)=8`, `TRUNC(-8.9)=-8`,
-and `TRUNC(8.9,0)=8` with independent toward-zero arithmetic, not from either
-engine. Float-displayed Microsoft precision rows are out of scope.
+and `TRUNC(8.9,0)=8`, plus boundary-preserving nonzero precision
+`TRUNC(19.99,2)=19.99` / `TRUNC(0.29,2)=0.29` from written decimals, not from
+either engine. Float-displayed Microsoft precision rows beyond those pins are
+out of scope.
 
 ## Still not translated
 

@@ -55,7 +55,7 @@ def test_trunc_executes_translates_and_exports(tmp_path, compiler_binary, origin
     changed = g.execute(
         first, origin, {g.sheet_prefix(CASE["sheet"]) + "A1": 5.3}, tmp_path / "changed-bin"
     )
-    assert changed[g.sheet_prefix(CASE["sheet"]) + "B8"] == 5
+    assert changed[g.sheet_prefix(CASE["sheet"]) + "B11"] == 5
 
     translated = g.translate(code, origin, destination)
     second = tmp_path / ("second.py" if destination == "python" else "second.rs")
@@ -70,7 +70,10 @@ def test_trunc_executes_translates_and_exports(tmp_path, compiler_binary, origin
         assert g.parse_expression(reopened["B1"]["formula"]).value.upper() == "TRUNC"
         assert reopened["B2"]["cached_value"] == -8
         assert reopened["B7"]["cached_value"] == 8
-        assert reopened["B12"]["cached_value"] == {"error": "#VALUE!"}
+        assert reopened["B8"]["cached_value"] == 19.99
+        assert reopened["B9"]["cached_value"] == 0.29
+        assert reopened["B10"]["cached_value"] == 10
+        assert reopened["B15"]["cached_value"] == {"error": "#VALUE!"}
 
 
 @pytest.mark.parametrize("language", ["python", "rust"])
@@ -123,3 +126,24 @@ def test_trunc_stays_binary64(tmp_path, language):
     values = g.execute(program, language, {}, tmp_path / "bin")
     # binary64: 1e16 + 1 - 1e16 collapses to 0; Python int trunc would yield 1.
     assert values[g.sheet_prefix("Calc") + "B1"] == 0.0
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+def test_trunc_boundary_and_scale_overflow(tmp_path, language):
+    """Nonzero precision uses the Forge boundary rule; scale overflow stays typed."""
+    model = WorkbookModel(sheets=["Calc"])
+    model.set_formula("Calc", "B1", "=TRUNC(19.99,2)")
+    model.set_formula("Calc", "B2", "=TRUNC(0.29,2)")
+    model.set_formula("Calc", "B3", "=TRUNC(10,308)")
+    model.set_formula("Calc", "B4", "=IFERROR(TRUNC(1E308,1),42)")
+    source = tmp_path / "source.xlsx"
+    export_xlsx(model, source)
+    code, _manifest = g.compile_workbook(source, language, version=16)
+    program = tmp_path / ("prog.py" if language == "python" else "prog.rs")
+    program.write_text(code)
+    values = g.execute(program, language, {}, tmp_path / "bin")
+    prefix = g.sheet_prefix("Calc")
+    assert values[prefix + "B1"] == 19.99
+    assert values[prefix + "B2"] == 0.29
+    assert values[prefix + "B3"] == 10.0
+    assert values[prefix + "B4"] == 1e308

@@ -1,15 +1,69 @@
 --- source_runtime_v15.py
 +++ source_runtime_v16.py
-@@ -1,4 +1,4 @@
+@@ -1,4 +1,6 @@
 -"""Embedded independent Python runtime for generated source profile v15."""
 +"""Embedded independent Python runtime for generated source profile v16."""
  import math
  import re
  import sys
-@@ -227,6 +227,32 @@
++import decimal
++import struct
+ 
+ 
+@@ -227,6 +229,91 @@
      return num(value[1] * factor)
  
  
++_TRUNC_BOUNDARY_STEPS = 2
++_TRUNC_DECIMAL_CONTEXT = decimal.Context(prec=1200)
++_TRUNC_MAX_EXACT_INTEGER = 1 << 53
++
++
++def _trunc_binary64_position(magnitude):
++    return struct.unpack("<q", struct.pack("<d", magnitude))[0]
++
++
++def _trunc_steps_to(magnitude, boundary):
++    nearest = float(boundary)
++    if nearest == 0 or not math.isfinite(nearest):
++        return _TRUNC_BOUNDARY_STEPS + 1
++    return abs(_trunc_binary64_position(magnitude) - _trunc_binary64_position(nearest))
++
++
++def _trunc_at_precision(numeric, digits):
++    # Toward-zero place truncation with the shared Forge boundary rule.
++    if numeric == 0:
++        return num(0.0)
++    magnitude = abs(numeric)
++    exact = decimal.Decimal.from_float(magnitude)
++    place = decimal.Decimal((0, (1,), -digits))
++    try:
++        lower = exact.quantize(place, rounding=decimal.ROUND_DOWN, context=_TRUNC_DECIMAL_CONTEXT)
++    except (decimal.InvalidOperation, decimal.Overflow, decimal.Underflow):
++        return error("#NUM!")
++    if lower == exact:
++        # Nothing is stored below the requested place (also covers scale overflow).
++        return num(float(numeric))
++    upper = _TRUNC_DECIMAL_CONTEXT.add(lower, place)
++    half = _TRUNC_DECIMAL_CONTEXT.add(lower, decimal.Decimal((0, (5,), -digits - 1)))
++    if magnitude < _TRUNC_MAX_EXACT_INTEGER and magnitude == math.floor(magnitude):
++        to_lower = to_upper = _TRUNC_BOUNDARY_STEPS + 1
++        upper_is_nearer = False
++    else:
++        to_lower, to_upper = _trunc_steps_to(magnitude, lower), _trunc_steps_to(magnitude, upper)
++        upper_is_nearer = to_upper < to_lower or (to_upper == to_lower and exact > half)
++    to_multiple = to_upper if upper_is_nearer else to_lower
++    # Toward zero: only snap up when within BOUNDARY_STEPS of a nearer upper multiple.
++    up = to_multiple <= _TRUNC_BOUNDARY_STEPS and upper_is_nearer
++    try:
++        result = float(upper if up else lower)
++    except (OverflowError, ValueError):
++        return error("#NUM!")
++    if not math.isfinite(result):
++        return error("#NUM!")
++    return num(math.copysign(result, numeric) if result else 0.0)
++
++
 +def trunc_value(value, digits):
 +    value = number(value)
 +    if value[0] == "e":
@@ -25,13 +79,7 @@
 +        if truncated < -308 or truncated > 308:
 +            return error("#NUM!")
 +        digit_count = int(truncated)
-+    if digit_count == 0:
-+        # math.trunc returns int; keep binary64 like Rust f64::trunc / num().
-+        return num(float(math.trunc(value[1])))
-+    factor = 10.0 ** digit_count
-+    if not math.isfinite(factor) or factor == 0.0:
-+        return error("#NUM!")
-+    return num(float(math.trunc(value[1] * factor) / factor))
++    return _trunc_at_precision(value[1], digit_count)
 +
 +
  def if_value(condition, engine, yes, no):
