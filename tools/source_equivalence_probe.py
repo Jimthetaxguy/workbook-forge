@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 17.
+"""Engine versus generated-runtime equivalence matrix for source profile 18.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 17
+SOURCE_PROFILE = 18
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -533,6 +533,26 @@ CASES = [
     Case("PI", "degrees_pi_nest_180", "=DEGREES(PI())", {}, 180.0,
          "Microsoft DEGREES(PI())=180 once both functions are on the source dialect; "
          "factor-first multiply already pinned in DEGREES"),
+    # COS (profile 18)
+    Case("COS", "zero_is_one", "=COS(0)", {}, 1.0,
+         "independent: cos(0)=1; Microsoft COS(0) surface"),
+    Case("COS", "radians_60_platform_half", "=COS(RADIANS(60))", {}, 0.5000000000000001,
+         "Microsoft prints COS(RADIANS(60))=0.5; independent platform binary64 cosine "
+         "of RADIANS(60) is 0.5000000000000001 (formula-cases use ROUND(...,1) for the "
+         "printed surface) — never engine-derived"),
+    Case("COS", "sixty_pi_over_180_platform_half", "=COS(60*PI()/180)", {}, 0.5000000000000001,
+         "Microsoft prints COS(60*PI()/180)=0.5; same independent platform binary64 "
+         "surface as COS(RADIANS(60))"),
+    Case("COS", "blank_is_one", "=COS(A3)", MIXED, 1.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; cos(0)=1"),
+    Case("COS", "logical_false_is_one", "=COS(FALSE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: FALSE becomes 0; cos(0)=1"),
+    Case("COS", "numeric_text_zero_is_one", '=COS("0")', {}, 1.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; cos(0)=1"),
+    Case("COS", "non_numeric_text_is_value_error", '=COS("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("COS", "error_propagates", "=COS(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through COS"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

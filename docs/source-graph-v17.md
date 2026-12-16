@@ -2,15 +2,16 @@
 
 Profile 17 extends the versioned generated-source dialect with `PI` while
 leaving profiles 2–16 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v17`; the compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v18` after profile 18; pass `--profile graph-v17` for this
+profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=17` is supplied.
+still selects graph-v2 unless `version=17` is supplied. Current tip: [source profile 18](source-graph-v18.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–17 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–18 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -31,6 +32,7 @@ assembled by `source_graph.template`.
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 | 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
 | 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | this page | Nullary PI |
+| 18 | `source_runtime_v18.py.udiff` | `source_runtime_v18.rs.udiff` | [source-graph-v18.md](source-graph-v18.md) | Scalar COS |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v17
@@ -63,12 +65,12 @@ scope without ROUND / Excel pin.
 
 Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
-`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` / `PI` still has
+`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` / `PI` / `COS` still has
 `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
-`COS`/`SIN`/`TAN` and other dual-engine functions are still deferred to later
-profiles.
+`SIN`/`TAN` and other dual-engine functions are still deferred to later
+profiles. Profile 18 adds `COS`.
 
 ## Evidence
 

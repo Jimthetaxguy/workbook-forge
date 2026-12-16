@@ -146,7 +146,7 @@ def build(binary: Path) -> dict:
             languages[language] = {
                 "recognized": "catalogued", "parsed_syntax_probe": parsed,
                 "preserved": "generic_normal_formula_path; per_function_unverified",
-                "translated_source": "graph_source_subset_v17" if name in SOURCE_FUNCTIONS else "not_implemented",
+                "translated_source": "graph_source_subset_v18" if name in SOURCE_FUNCTIONS else "not_implemented",
                 "executable": "implemented_profile" if executable else "planned",
                 "tested_against_reference": "shared_expected_fixtures" if executable and cases[name] else "not_established",
                 "excel_observed": "not_established_by_this_mapping",
@@ -183,14 +183,14 @@ def build(binary: Path) -> dict:
             "grammar_features": catalog["syntax_features"],
             "grammar_evidence_note": "existing catalog statuses, not newly verified translation coverage",
             "reference_evidence_note": "fixture expected values include documented examples, independent arithmetic and local profiles; case membership or engine agreement is not an Excel oracle",
-            "source_translation": {"rust_to_python": "graph_source_subset_v17", "python_to_rust": "graph_source_subset_v17",
+            "source_translation": {"rust_to_python": "graph_source_subset_v18", "python_to_rust": "graph_source_subset_v18",
                 "functions": list(SOURCE_FUNCTIONS), "function_count": len(SOURCE_FUNCTIONS),
                 "comparison_operators": ["=","<>","<","<=",">",">="],
                 "evidence_audits": ["catalog/compiler-comparison-evidence.v1.json","catalog/average-evidence.v1.json"],
                 "average_direct_policy": "provisional; primary sources conflict; no Excel observation",
                 "error_scope": "nine existing scalar codes; modern service/security/Python/provider error contracts remain planned",
                 "typed_error_codes": sorted(ERRORS), "remaining_error_codes": [],
-                "subset": "multiple sheets, + - * /, SUM/AVERAGE ranges, lazy IF/IFERROR, XLOOKUP with exact one-dimensional reference arrays and forward/reverse linear search, scalar ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC and PI, six typed comparison operators, mixed/absolute/quoted references and nine typed scalar errors; numeric-v1 and graph-v2 through graph-v17 remain supported",
+                "subset": "multiple sheets, + - * /, SUM/AVERAGE ranges, lazy IF/IFERROR, XLOOKUP with exact one-dimensional reference arrays and forward/reverse linear search, scalar ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI and COS, six typed comparison operators, mixed/absolute/quoted references and nine typed scalar errors; numeric-v1 and graph-v2 through graph-v18 remain supported",
                 "arbitrary_source_programs": "refused outside versioned scaffold; no restoration of embedded XML"}}
 
 
