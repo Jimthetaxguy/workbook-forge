@@ -6,7 +6,7 @@
  import math
  import re
  import sys
-@@ -184,6 +184,14 @@
+@@ -184,6 +184,15 @@
      return num(math.log10(value[1]))
  
  
@@ -14,7 +14,8 @@
 +    value = number(value)
 +    if value[0] == "e":
 +        return value
-+    return num(math.floor(value[1]))
++    # math.floor returns int; keep binary64 like Rust f64::floor / num().
++    return num(float(math.floor(value[1])))
 +
 +
  def if_value(condition, engine, yes, no):

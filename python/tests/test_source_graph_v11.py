@@ -105,3 +105,18 @@ def test_packaged_compiler_defaults_to_graph_v11_for_int(tmp_path):
     )
     assert json.loads((bundle / "manifest.json").read_text())["source_subset_version"] == 11
     assert (bundle / "program.py").read_text().startswith(g.template("python", 11))
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+def test_int_floor_stays_binary64(tmp_path, language):
+    """INT results must be floats so Python matches Rust beyond 2^53."""
+    model = WorkbookModel(sheets=["Calc"])
+    model.set_formula("Calc", "B1", "=INT(1e16)+INT(1)-INT(1e16)")
+    source = tmp_path / "source.xlsx"
+    export_xlsx(model, source)
+    code, _manifest = g.compile_workbook(source, language, version=11)
+    program = tmp_path / ("prog.py" if language == "python" else "prog.rs")
+    program.write_text(code)
+    values = g.execute(program, language, {}, tmp_path / "bin")
+    # binary64: 1e16 + 1 - 1e16 collapses to 0; Python int floor would yield 1.
+    assert values[g.sheet_prefix("Calc") + "B1"] == 0.0
