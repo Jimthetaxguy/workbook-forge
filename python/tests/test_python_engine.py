@@ -120,10 +120,10 @@ def test_defined_name_keeps_spill_and_unknown_literal_messages():
 
 
 def test_array_plus_unsupported_xlookup_mode_is_refused():
-    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
+    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
     assert result["outputs"] == {}
     codes = {(item["code"], item["message"]) for item in result["diagnostics"]}
-    assert ("unsupported_formula", "XLOOKUP supports exact match_mode=0 only") in codes, codes
+    assert ("unsupported_formula", "XLOOKUP binary search_mode is unsupported") in codes, codes
 
 
 def test_na_bang_is_not_a_formula_literal():

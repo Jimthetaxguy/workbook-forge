@@ -16,7 +16,7 @@ export interface FunctionNote {
 }
 
 const ARRAY_LIMIT = 'Returns several values. They are not placed into neighboring cells yet; select the cell to preview them.';
-const EXACT_ONLY = 'Exact match only, searching first to last or last to first. Approximate, wildcard and binary modes are refused.';
+const EXACT_ONLY = 'Exact, approximate (±1) and wildcard (2) match with linear search (±1). Binary search (±2) is refused. Multi-cell returns are arrays without spill.';
 const SAME_SIZE = 'The two ranges must be the same size.';
 const NO_RANGES = 'Takes single values, not ranges.';
 const SAME_SIZE_ALL = 'All the ranges must be the same size.';

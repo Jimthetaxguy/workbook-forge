@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "4cef1b4f5c62be9b593f1e4d0e7844b6190e0c4a99d34a10163cc78c080a601c",
+  "formula_fixture_sha256": "e34a8566ed776a56c9916af79fdc05dfaa10c28d8e4c475faf6769a9615a4dc0",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -20721,6 +20721,9 @@
         "sum-xlookup-not-found-direct-text-profile",
         "sum-xlookup-one-cell-return-is-a-reference",
         "sum-xlookup-typed-return-stays-typed",
+        "xlookup-approx-exact-hit",
+        "xlookup-approx-next-larger",
+        "xlookup-approx-next-smaller",
         "xlookup-array-constant-column",
         "xlookup-array-constant-exact",
         "xlookup-array-constant-if-not-found",
@@ -20731,15 +20734,20 @@
         "xlookup-case-insensitive-text",
         "xlookup-default-na",
         "xlookup-exact",
+        "xlookup-exact-still-default",
         "xlookup-lookup-error",
         "xlookup-not-found-lazy",
         "xlookup-one-cell-arrays-found",
         "xlookup-one-cell-arrays-if-not-found",
         "xlookup-one-cell-arrays-not-found",
         "xlookup-one-cell-lookup-two-cell-return",
+        "xlookup-return-row-array",
+        "xlookup-return-row-range",
         "xlookup-reverse-duplicate",
         "xlookup-sequence-exact",
-        "xlookup-typed-value-arrays"
+        "xlookup-typed-value-arrays",
+        "xlookup-wildcard-first",
+        "xlookup-wildcard-reverse"
       ],
       "languages": {
         "python": {
@@ -20771,12 +20779,16 @@
       "availability": "unknown",
       "introduced_version_marker": "2021",
       "shared_case_ids": [
+        "xlookup-approx-miss-na",
+        "xmatch-approx-next-larger-ms",
+        "xmatch-approx-next-smaller",
         "xmatch-array-constant-exact",
         "xmatch-exact",
         "xmatch-lookup-error",
         "xmatch-na",
         "xmatch-reverse-duplicate",
-        "xmatch-sequence-exact"
+        "xmatch-sequence-exact",
+        "xmatch-wildcard"
       ],
       "languages": {
         "python": {

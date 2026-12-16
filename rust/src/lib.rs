@@ -6355,19 +6355,20 @@ fn xlookup_family(
         eval_scalar(&args[0], env)?
     };
     propagate_value_error(&lookup)?;
-    let lookup_values = as_vector(eval(&args[1], env)?)?;
+    let lookup_grid = as_grid(eval(&args[1], env)?)?;
+    let lookup_rows = lookup_grid.len();
+    let lookup_cols = lookup_grid[0].len();
+    let lookup_values = grid_as_lookup_vector(&lookup_grid)?;
 
-    let (return_values, return_is_reference) = if name == "XLOOKUP" {
+    let (return_grid, return_is_reference) = if name == "XLOOKUP" {
         let evaluated = eval(&args[2], env)?;
         // A range, a cell, INDEX, or a value that already came from a reference
-        // makes a hit a reference. A scalar literal return array does not.
+        // makes a scalar hit a reference. A multi-cell return is an ArrayValue.
         let is_reference = returns_reference(&args[2])
             || matches!(evaluated, CalcValue::Range(_) | CalcValue::Referenced(_));
-        let values = as_vector(evaluated)?;
-        if values.len() != lookup_values.len() {
-            return Err(FormulaError::Value);
-        }
-        (Some(values), is_reference)
+        let grid = as_grid(evaluated)?;
+        xlookup_check_return_shape(&grid, lookup_rows, lookup_cols)?;
+        (Some(grid), is_reference)
     } else {
         (None, false)
     };
@@ -6377,79 +6378,37 @@ fn xlookup_family(
         None | Some(Expr::Missing) => 0,
         Some(expression) => mode_argument(name, "match_mode", expression, env)?,
     };
-    if match_mode != 0 {
-        return Err(FormulaError::Unsupported(
-            "XLOOKUP/XMATCH currently support exact match_mode=0 only".into(),
-        ));
+    if !matches!(match_mode, -1..=2) {
+        return Err(FormulaError::Value);
     }
     let search_mode = match args.get(search_index) {
         None | Some(Expr::Missing) => 1,
         Some(expression) => mode_argument(name, "search_mode", expression, env)?,
     };
+    if matches!(search_mode, 2 | -2) {
+        return Err(FormulaError::Unsupported(format!(
+            "{name} binary search_mode is unsupported"
+        )));
+    }
     if !matches!(search_mode, 1 | -1) {
-        return Err(FormulaError::Unsupported(
-            "XLOOKUP/XMATCH currently support search_mode=1 or -1 only".into(),
-        ));
+        return Err(FormulaError::Value);
     }
 
-    let mut found = None;
-    let mut indexed_resolved = false;
-    if let (Some(caches), Some((sheet, start, end))) =
-        (env.lookup_caches, range_origin(&args[1], env.sheet_name))
-        && let Some(indexed) = caches.exact_position(
-            &sheet,
-            &start,
-            &end,
-            "",
-            &lookup_values,
-            &lookup,
-            search_mode == -1,
-        )
-    {
-        indexed_resolved = true;
-        match indexed {
-            Ok(index) => found = Some(index),
-            Err(FormulaError::NA) => {}
-            Err(error) => return Err(error),
-        }
-    }
-    if !indexed_resolved {
-        let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
-            Box::new(0..lookup_values.len())
-        } else {
-            Box::new((0..lookup_values.len()).rev())
-        };
-        for index in indices {
-            let candidate = &lookup_values[index];
-            if let Value::Error(error) = candidate {
-                return Err(error.clone());
-            }
-            let matches = match (&lookup, candidate) {
-                (Value::Blank, Value::Blank) => true,
-                (Value::Number(_), Value::Number(_))
-                | (Value::Text(_), Value::Text(_))
-                | (Value::Bool(_), Value::Bool(_)) => compare(candidate, &lookup)? == 0,
-                // An exact match never equates different types, so an empty or
-                // text-filled lookup range gives #N/A rather than #VALUE!.
-                _ => false,
-            };
-            if matches {
-                found = Some(index);
-                break;
-            }
-        }
-    }
+    let found = xlookup_match_index(
+        &lookup,
+        &lookup_values,
+        match_mode,
+        search_mode,
+        env,
+        &args[1],
+    )?;
+
     if let Some(index) = found {
         return if name == "XMATCH" {
             Ok(scalar(Value::Number((index + 1) as f64)))
         } else {
-            let value = return_values.expect("XLOOKUP return array was validated")[index].clone();
-            propagate_value_error(&value)?;
-            Ok(if return_is_reference {
-                CalcValue::Referenced(value)
-            } else {
-                scalar(value)
-            })
+            let grid = return_grid.expect("XLOOKUP return array was validated");
+            xlookup_take_return(&grid, lookup_rows, lookup_cols, index, return_is_reference)
         };
     }
 
@@ -6474,22 +6433,260 @@ fn xlookup_family(
     Err(FormulaError::NA)
 }
 
-fn as_vector(value: CalcValue) -> Result<Vec<Value>, FormulaError> {
-    // Microsoft's XLOOKUP page calls lookup_array and return_array "the array
-    // or range". A computed array is that array when it is one row or one
-    // column, the same shape this evaluator already requires of a range.
+fn xlookup_match_index(
+    lookup: &Value,
+    lookup_values: &[Value],
+    match_mode: i32,
+    search_mode: i32,
+    env: &Environment<'_>,
+    lookup_expr: &Expr,
+) -> Result<Option<usize>, FormulaError> {
+    if match_mode == 0 {
+        let mut indexed_resolved = false;
+        let mut found = None;
+        if let (Some(caches), Some((sheet, start, end))) =
+            (env.lookup_caches, range_origin(lookup_expr, env.sheet_name))
+            && let Some(indexed) = caches.exact_position(
+                &sheet,
+                &start,
+                &end,
+                "",
+                lookup_values,
+                lookup,
+                search_mode == -1,
+            )
+        {
+            indexed_resolved = true;
+            match indexed {
+                Ok(index) => found = Some(index),
+                Err(FormulaError::NA) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if !indexed_resolved {
+            let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
+                Box::new(0..lookup_values.len())
+            } else {
+                Box::new((0..lookup_values.len()).rev())
+            };
+            for index in indices {
+                let candidate = &lookup_values[index];
+                if let Value::Error(error) = candidate {
+                    return Err(error.clone());
+                }
+                let matches = match (lookup, candidate) {
+                    (Value::Blank, Value::Blank) => true,
+                    (Value::Number(_), Value::Number(_))
+                    | (Value::Text(_), Value::Text(_))
+                    | (Value::Bool(_), Value::Bool(_)) => compare(candidate, lookup)? == 0,
+                    _ => false,
+                };
+                if matches {
+                    found = Some(index);
+                    break;
+                }
+            }
+        }
+        return Ok(found);
+    }
+    if match_mode == 2 {
+        let mut wildcard_pattern = None;
+        let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
+            Box::new(0..lookup_values.len())
+        } else {
+            Box::new((0..lookup_values.len()).rev())
+        };
+        for index in indices {
+            let candidate = &lookup_values[index];
+            if let Value::Error(error) = candidate {
+                return Err(error.clone());
+            }
+            if exact_lookup_equal(
+                candidate,
+                lookup,
+                &mut wildcard_pattern,
+                &env.wildcard_work_remaining,
+            )? {
+                return Ok(Some(index));
+            }
+        }
+        return Ok(None);
+    }
+    // Approximate: next larger (1) or next smaller (-1). Ties follow search_mode.
+    // Error cells and mixed types are skipped (Workbook Forge profile).
+    let mut best_index = None;
+    let mut best_value: Option<&Value> = None;
+    for (index, candidate) in lookup_values.iter().enumerate() {
+        if matches!(candidate, Value::Error(_)) {
+            continue;
+        }
+        let order = match compare(candidate, lookup) {
+            Ok(order) => order,
+            Err(FormulaError::Value) => continue,
+            Err(error) => return Err(error),
+        };
+        if match_mode == 1 {
+            if order < 0 {
+                continue;
+            }
+            match best_value {
+                None => {
+                    best_index = Some(index);
+                    best_value = Some(candidate);
+                }
+                Some(best) => match compare(candidate, best)? {
+                    x if x < 0 => {
+                        best_index = Some(index);
+                        best_value = Some(candidate);
+                    }
+                    0 if search_mode == -1 => best_index = Some(index),
+                    0 if search_mode == 1 => {
+                        best_index = Some(best_index.unwrap().min(index));
+                    }
+                    _ => {}
+                },
+            }
+        } else if order <= 0 {
+            match best_value {
+                None => {
+                    best_index = Some(index);
+                    best_value = Some(candidate);
+                }
+                Some(best) => match compare(candidate, best)? {
+                    x if x > 0 => {
+                        best_index = Some(index);
+                        best_value = Some(candidate);
+                    }
+                    0 if search_mode == -1 => best_index = Some(index),
+                    0 if search_mode == 1 => {
+                        best_index = Some(best_index.unwrap().min(index));
+                    }
+                    _ => {}
+                },
+            }
+        }
+    }
+    Ok(best_index)
+}
+
+fn xlookup_check_return_shape(
+    return_grid: &[Vec<Value>],
+    lookup_rows: usize,
+    lookup_cols: usize,
+) -> Result<(), FormulaError> {
+    let return_rows = return_grid.len();
+    let return_cols = return_grid[0].len();
+    let lookup_len = if lookup_rows == 1 {
+        lookup_cols
+    } else if lookup_cols == 1 {
+        lookup_rows
+    } else {
+        return Err(FormulaError::Value);
+    };
+    if return_rows == 1 || return_cols == 1 {
+        let flat_len = if return_rows == 1 {
+            return_cols
+        } else {
+            return_rows
+        };
+        return if flat_len == lookup_len {
+            Ok(())
+        } else {
+            Err(FormulaError::Value)
+        };
+    }
+    if lookup_cols == 1 && return_rows == lookup_rows {
+        return Ok(());
+    }
+    if lookup_rows == 1 && return_cols == lookup_cols {
+        return Ok(());
+    }
+    Err(FormulaError::Value)
+}
+
+fn xlookup_take_return(
+    return_grid: &[Vec<Value>],
+    lookup_rows: usize,
+    lookup_cols: usize,
+    index: usize,
+    return_is_reference: bool,
+) -> Result<CalcValue, FormulaError> {
+    let return_rows = return_grid.len();
+    let return_cols = return_grid[0].len();
+    // Shape already validated by xlookup_check_return_shape.
+    if return_rows == 1 || return_cols == 1 {
+        let flat: Vec<Value> = if return_rows == 1 {
+            return_grid[0].clone()
+        } else {
+            return_grid.iter().map(|row| row[0].clone()).collect()
+        };
+        let value = flat[index].clone();
+        propagate_value_error(&value)?;
+        return Ok(if return_is_reference {
+            CalcValue::Referenced(value)
+        } else {
+            scalar(value)
+        });
+    }
+    if lookup_cols == 1 && return_rows == lookup_rows {
+        let row = return_grid[index].clone();
+        if row.len() == 1 {
+            let value = row.into_iter().next().unwrap();
+            propagate_value_error(&value)?;
+            return Ok(if return_is_reference {
+                CalcValue::Referenced(value)
+            } else {
+                scalar(value)
+            });
+        }
+        for value in &row {
+            propagate_value_error(value)?;
+        }
+        return Ok(CalcValue::Array(ArrayValue::new(vec![row])?));
+    }
+    if lookup_rows == 1 && return_cols == lookup_cols {
+        let column: Vec<Value> = return_grid.iter().map(|row| row[index].clone()).collect();
+        if column.len() == 1 {
+            let value = column.into_iter().next().unwrap();
+            propagate_value_error(&value)?;
+            return Ok(if return_is_reference {
+                CalcValue::Referenced(value)
+            } else {
+                scalar(value)
+            });
+        }
+        for value in &column {
+            propagate_value_error(value)?;
+        }
+        return Ok(CalcValue::Array(ArrayValue::new(
+            column.into_iter().map(|value| vec![value]).collect(),
+        )?));
+    }
+    Err(FormulaError::Value)
+}
+
+fn as_grid(value: CalcValue) -> Result<Vec<Vec<Value>>, FormulaError> {
     let rows = match value {
-        CalcValue::Scalar(value) | CalcValue::Referenced(value) => return Ok(vec![value]),
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => return Ok(vec![vec![value]]),
         CalcValue::Range(rows) | CalcValue::Array(ArrayValue { rows, .. }) => rows,
     };
+    if rows.is_empty() || rows.iter().any(|row| row.is_empty()) {
+        return Err(FormulaError::Value);
+    }
+    let width = rows[0].len();
+    if rows.iter().any(|row| row.len() != width) {
+        return Err(FormulaError::Value);
+    }
+    Ok(rows)
+}
+
+fn grid_as_lookup_vector(rows: &[Vec<Value>]) -> Result<Vec<Value>, FormulaError> {
+    // Microsoft's XLOOKUP page: lookup_array is a one-dimensional array or range.
     if rows.len() == 1 {
-        return Ok(rows.into_iter().next().unwrap());
+        return Ok(rows[0].clone());
     }
     if rows.iter().all(|row| row.len() == 1) {
-        return Ok(rows
-            .into_iter()
-            .map(|row| row.into_iter().next().unwrap())
-            .collect());
+        return Ok(rows.iter().map(|row| row[0].clone()).collect());
     }
     Err(FormulaError::Value)
 }
@@ -8009,9 +8206,9 @@ mod tests {
         // an array must not store that refusal as array elements.
         let cells = cells(&[("B1", Value::Number(1.0)), ("C1", Value::Number(2.0))]);
         assert_eq!(
-            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1)", &cells, "Sheet1"),
+            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)", &cells, "Sheet1"),
             Err(FormulaError::Unsupported(
-                "XLOOKUP/XMATCH currently support exact match_mode=0 only".into(),
+                "XLOOKUP binary search_mode is unsupported".into(),
             ))
         );
     }
@@ -9556,9 +9753,21 @@ mod tests {
             evaluate("=XLOOKUP(2,F1:G1,F2:G2)", &c, "S"),
             Ok(Value::Number(20.0))
         );
+        // Multi-column return is a formula array (no spill). The scalar
+        // evaluate API keeps its local #VALUE! boundary for top-level arrays.
         assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,C1:D2)", &c, "S"),
             Err(FormulaError::Value)
+        );
+        assert_eq!(
+            evaluate_result("=XLOOKUP(1,A1:A2,C1:D2)", &c, "S"),
+            Ok(FormulaResult::Array(
+                ArrayValue::new(vec![vec![
+                    Value::Text("top-left".into()),
+                    Value::Text("top-right".into()),
+                ]])
+                .unwrap()
+            ))
         );
         assert_eq!(
             evaluate("=XLOOKUP(9,A1:A2,B1:B2,1/0)", &c, "S"),
@@ -9572,24 +9781,23 @@ mod tests {
             evaluate("=XMATCH(1,C1:D2)", &c, "S"),
             Err(FormulaError::Value)
         );
-        assert!(matches!(
+        // Approximate match_mode 1 finds the exact hit here.
+        assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",1)", &c, "S"),
-            Err(FormulaError::Unsupported(_))
-        ));
+            Ok(Value::Text("one".into()))
+        );
         assert!(matches!(
             evaluate("=XMATCH(1,A1:A2,0,2)", &c, "S"),
             Err(FormulaError::Unsupported(_))
         ));
-        for mode in [-1, 1, 2] {
-            assert!(matches!(
-                evaluate(
-                    &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",{mode})"),
-                    &c,
-                    "S"
-                ),
-                Err(FormulaError::Unsupported(_))
-            ));
-        }
+        assert_eq!(
+            evaluate("=XLOOKUP(1,A1:A2,B1:B2,,-1)", &c, "S"),
+            Ok(Value::Text("one".into()))
+        );
+        assert_eq!(
+            evaluate("=XLOOKUP(\"o*\",B1:B2,A1:A2,,2)", &c, "S"),
+            Ok(Value::Number(1.0))
+        );
         for mode in [2, -2] {
             assert!(matches!(
                 evaluate(
