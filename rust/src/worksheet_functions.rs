@@ -12035,10 +12035,7 @@ pub(super) fn regression_array_call(
         };
         // Single-x always returns a column (profile). Multi-x follows known_y orientation.
         let rows = if multi && !y_was_column {
-            vec![predicted
-                .into_iter()
-                .map(Value::Number)
-                .collect::<Vec<_>>()]
+            vec![predicted.into_iter().map(Value::Number).collect::<Vec<_>>()]
         } else {
             predicted
                 .into_iter()
