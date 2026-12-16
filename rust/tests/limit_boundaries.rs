@@ -351,7 +351,6 @@ fn array_result_over_element_cap_is_resource_limit() {
         Ok(FormulaResult::Array(_)) => panic!("oversize SEQUENCE must not materialise"),
         Ok(other) => panic!("expected resource_limit, got {other:?}"),
     };
-    eprintln!("mmult error = {error:?} / {error}");
     assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
     let message = error.to_string();
     for fragment in fixture["message_contains"].as_array().unwrap() {
