@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "e34a8566ed776a56c9916af79fdc05dfaa10c28d8e4c475faf6769a9615a4dc0",
+  "formula_fixture_sha256": "108aa81ae93b5b1f734f863f3e2cb90df75f8f3de9cf063beb4a880952549c44",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -899,7 +899,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "avedev-independent"
+        "avedev-constant-zero",
+        "avedev-independent",
+        "avedev-ms",
+        "avedev-two-values"
       ],
       "languages": {
         "python": {
@@ -8154,7 +8157,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "geomean-independent"
+        "geomean-independent",
+        "geomean-nonpositive",
+        "geomean-of-ones",
+        "geomean-of-powers"
       ],
       "languages": {
         "python": {
@@ -8318,7 +8324,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "harmean-independent"
+        "harmean-exact-half",
+        "harmean-exact-three",
+        "harmean-independent",
+        "harmean-nonpositive"
       ],
       "languages": {
         "python": {
@@ -15746,6 +15755,7 @@
         "atanh-microsoft-near-one",
         "atanh-microsoft-neg-tenth",
         "atanh-roundtrip-profile",
+        "avedev-ms",
         "besseli-microsoft-1.5-1",
         "besseli-order-zero",
         "besseli-truncates-order",
@@ -16136,6 +16146,7 @@
         "tbillyield-microsoft-example",
         "tdist-alias-two-tail",
         "tinv-ms",
+        "trimmean-ms-round",
         "ttest-alias-microsoft",
         "ttest-truncates-tails-and-type",
         "tvm-fractional-period-equation-profile",
@@ -17429,6 +17440,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "standardize-independent-two",
         "standardize-ms"
       ],
       "languages": {
@@ -19402,7 +19414,9 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "trimmean-independent-discard",
-        "trimmean-no-discard-profile"
+        "trimmean-ms-round",
+        "trimmean-no-discard-profile",
+        "trimmean-percent-out-of-range"
       ],
       "languages": {
         "python": {

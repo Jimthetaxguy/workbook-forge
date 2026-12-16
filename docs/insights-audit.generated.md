@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4009**
+- Shared fixture cases: **4021**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -146,7 +146,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Mentions | Function |
 | ---: | --- |
-| 1 | `AVEDEV` |
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
 | 1 | `BINOMDIST` |
@@ -178,8 +177,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `FTEST` |
 | 1 | `GAMMALN.PRECISE` |
 | 1 | `GAUSS` |
-| 1 | `GEOMEAN` |
-| 1 | `HARMEAN` |
 | 1 | `HYPGEOMDIST` |
 | 1 | `IMCONJUGATE` |
 | 1 | `IMCOS` |
@@ -220,7 +217,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `QUARTILE.INC` |
 | 1 | `RSQ` |
 | 1 | `SKEW.P` |
-| 1 | `STANDARDIZE` |
 | 1 | `STDEV` |
 | 1 | `STDEVP` |
 | 1 | `STDEVPA` |
@@ -278,13 +274,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
+| 2 | `STANDARDIZE` |
 | 2 | `SUMX2MY2` |
 | 2 | `T.INV` |
 | 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
 | 2 | `TRIM` |
-| 2 | `TRIMMEAN` |
 | 2 | `UPPER` |
 | 2 | `VARPA` |
 | 2 | `VSTACK` |
@@ -333,6 +329,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `TRIMRANGE` |
 | 3 | `WRAPCOLS` |
 | 4 | `ACCRINTM` |
+| 4 | `AVEDEV` |
 | 4 | `AVERAGEIFS` |
 | 4 | `BESSELI` |
 | 4 | `BETA.DIST` |
@@ -356,8 +353,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FISHER` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
+| 4 | `GEOMEAN` |
 | 4 | `GESTEP` |
 | 4 | `GROWTH` |
+| 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
@@ -377,6 +376,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `T.INV.2T` |
 | 4 | `T.TEST` |
 | 4 | `TINV` |
+| 4 | `TRIMMEAN` |
 | 4 | `YIELD` |
 
 ## Documentation mention gaps

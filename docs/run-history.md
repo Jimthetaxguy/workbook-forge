@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Sparse stats/compat fixtures (AVEDEV family)
+
+- **Change:** Added 12 shared fixture cases densifying thin descriptive-stats
+  coverage outside the IM*/database densify ladder: `AVEDEV`, `GEOMEAN`,
+  `HARMEAN`, `TRIMMEAN`, and one integer `STANDARDIZE` case. Fixtures
+  4,009→4,021. Skipped duplicate tip ids already staged on preferred-queue
+  #284 (`standardize-nonpos-sd`, `standardize-independent-zero`).
+- **Expected values:** Microsoft AVEDEV / TRIMMEAN printed digits (via
+  `ROUND`); Microsoft GEOMEAN/HARMEAN/TRIMMEAN/STANDARDIZE domain `#NUM!`
+  remarks; independent exact integers / halves (`AVEDEV(1,3)=1`,
+  `GEOMEAN(1,4)=2`, `HARMEAN(2,6)=3`, `STANDARDIZE(5,3,1)=2`) — never either
+  engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; independent of #323 / batch 11+.
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/
