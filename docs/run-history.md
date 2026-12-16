@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — DELTA / GESTEP thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine engineering equality /
+  threshold helpers `DELTA` / `GESTEP`. Fixtures 4,081→4,093 (+12). Stacked on
+  SUMX* densify (#370 on CONVERT→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT, or
+  SUMX* name sets.
+- **Names:** `DELTA`, `GESTEP` only. Case ids avoid the seven existing main
+  `delta*` / `gestep*` rows and sibling densify lanes.
+- **Expected values:** Microsoft DELTA/GESTEP published examples / remarks
+  (omitted defaults, filter-sum counting) and independent Kronecker / `≥`
+  exact integers `0`/`1`/`2` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — SUMX* pairwise thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine pairwise sum-of-squares

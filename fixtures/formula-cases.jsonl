@@ -4079,3 +4079,15 @@
 {"id": "sumx2py2-equal-pairs","formula": "=SUMX2PY2({5,5},{5,5})","cells": {},"expected": {"number": 100},"source_refs": ["ms-sumx2py2"],"note": "Independent: 2*(5^2+5^2)=100."}
 {"id": "sumxmy2-equal-pairs","formula": "=SUMXMY2({5,5},{5,5})","cells": {},"expected": {"number": 0},"source_refs": ["ms-sumxmy2"],"note": "Independent: equal pairs give sum((x-y)^2)=0."}
 {"id": "sumx2my2-negatives-independent","formula": "=SUMX2MY2({-2,3},{1,-4})","cells": {},"expected": {"number": -4},"source_refs": ["ms-sumx2my2"],"note": "Independent: ((-2)^2-1^2)+(3^2-(-4)^2)=(4-1)+(9-16)=-4."}
+{"id": "delta-microsoft-default-zero", "formula": "=DELTA(0)", "cells": {}, "expected": {"number": 1}, "source_refs": ["ms-delta"], "note": "Microsoft DELTA: omitted number2 defaults to 0; DELTA(0)=1 because 0=0."}
+{"id": "delta-microsoft-default-nonzero", "formula": "=DELTA(1)", "cells": {}, "expected": {"number": 0}, "source_refs": ["ms-delta"], "note": "Microsoft DELTA: omitted number2 defaults to 0; DELTA(1)=0 because 1≠0."}
+{"id": "delta-independent-zeros", "formula": "=DELTA(0,0)", "cells": {}, "expected": {"number": 1}, "note": "Independent Kronecker: DELTA(0,0)=1 for equal zeros."}
+{"id": "delta-independent-neg-equal", "formula": "=DELTA(-3,-3)", "cells": {}, "expected": {"number": 1}, "note": "Independent Kronecker: DELTA(-3,-3)=1 for equal negatives."}
+{"id": "delta-independent-neg-unequal", "formula": "=DELTA(-3,-2)", "cells": {}, "expected": {"number": 0}, "note": "Independent Kronecker: DELTA(-3,-2)=0 for unequal negatives."}
+{"id": "delta-microsoft-half-equal", "formula": "=DELTA(0.5,0.5)", "cells": {}, "expected": {"number": 1}, "note": "Independent twin of Microsoft DELTA(0.5,0)=0; equal halves → 1."}
+{"id": "delta-independent-sum-equals", "formula": "=DELTA(1,1)+DELTA(2,2)+DELTA(1,2)", "cells": {}, "expected": {"number": 2}, "source_refs": ["ms-delta"], "note": "Microsoft DELTA description: sum DELTAs to count equal pairs; 1+1+0=2."}
+{"id": "gestep-independent-lt", "formula": "=GESTEP(3,4)", "cells": {}, "expected": {"number": 0}, "note": "Independent step: GESTEP(3,4)=0 because 3<4."}
+{"id": "gestep-microsoft-default-zero", "formula": "=GESTEP(0)", "cells": {}, "expected": {"number": 1}, "source_refs": ["ms-gestep"], "note": "Microsoft GESTEP: omitted step defaults to 0; GESTEP(0)=1 because 0≥0."}
+{"id": "gestep-microsoft-default-pos", "formula": "=GESTEP(1)", "cells": {}, "expected": {"number": 1}, "source_refs": ["ms-gestep"], "note": "Microsoft GESTEP: omitted step defaults to 0; GESTEP(1)=1 because 1≥0."}
+{"id": "gestep-independent-neg-lt", "formula": "=GESTEP(-5,-4)", "cells": {}, "expected": {"number": 0}, "note": "Independent step: GESTEP(-5,-4)=0 because -5<-4; pairs with Microsoft GESTEP(-4,-5)=1."}
+{"id": "gestep-independent-sum-threshold", "formula": "=GESTEP(5,4)+GESTEP(3,4)+GESTEP(4,4)", "cells": {}, "expected": {"number": 2}, "source_refs": ["ms-gestep"], "note": "Microsoft GESTEP description: sum GESTEPs to count values ≥ threshold; 1+0+1=2."}
