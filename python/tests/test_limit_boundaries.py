@@ -16,11 +16,15 @@ import pytest
 
 from workbook_forge import python_engine, workbook
 from workbook_forge import model
+from workbook_forge.intake import intake_workbook_model
 from workbook_forge.model import ModelError, calculate, hydrate
-from workbook_forge.workbook import UnsupportedWorkbook, Workbook
+from workbook_forge.workbook import UnsupportedWorkbook, Workbook, WorkbookError
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = json.loads((ROOT / "fixtures" / "operating-scenario.workbook.json").read_text(encoding="utf-8"))
+LIMIT_BOUNDARIES = json.loads(
+    (ROOT / "fixtures" / "limit-boundaries.v1.json").read_text(encoding="utf-8")
+)
 LAST_ROW = 1_048_576
 LAST_COLUMN = 16_384
 UINT64_MAX = (1 << 64) - 1
@@ -30,6 +34,7 @@ RANGE_CELL_LIMIT = 100_000
 PACKAGE_BYTE_LIMIT = 128 * 1024 * 1024
 # Excel's documented cell text limit (UTF-16 code units).
 TEXT_UNIT_LIMIT = 32_767
+assert LIMIT_BOUNDARIES["cell_text_utf16"]["limit"] == TEXT_UNIT_LIMIT
 
 INSIDE = ["A1", "XFD1", "A1048576", "XFD1048576"]
 OUTSIDE = ["XFE1", "A1048577", "XFE1048577"]
@@ -110,13 +115,27 @@ def test_limits_have_their_documented_values():
     assert model.MAX_RANGE_CELLS == RANGE_CELL_LIMIT
     assert workbook.MAX_PACKAGE_BYTES == PACKAGE_BYTE_LIMIT
     assert model.MAX_TEXT_LENGTH_UNITS == TEXT_UNIT_LIMIT
+    assert model.CELL_TEXT_UTF16 == TEXT_UNIT_LIMIT
+
+
+def _at_limit_text() -> str:
+    recipe = LIMIT_BOUNDARIES["cell_text_utf16"]["at_limit"]
+    body = "x" * recipe["ascii_pad_units"] + recipe["astral"]
+    assert model._utf16_text_units(body) == recipe["total_utf16_units"]
+    return body
+
+
+def _over_limit_text() -> str:
+    recipe = LIMIT_BOUNDARIES["cell_text_utf16"]["over_limit"]
+    body = "x" * recipe["ascii_pad_units"]
+    assert model._utf16_text_units(body) == recipe["total_utf16_units"]
+    return body
 
 
 def test_text_cell_at_32767_utf16_units_loads():
     # Include one astral character so the limit is counted in UTF-16 units,
     # not Python characters (\U0001F680 is two units).
-    body = "x" * (TEXT_UNIT_LIMIT - 2) + "\U0001F680"
-    assert len(body) + 1 == TEXT_UNIT_LIMIT  # one astral adds an extra unit
+    body = _at_limit_text()
 
     def change(data):
         _cell(data["sheets"][1], "A2")["value"] = body
@@ -127,16 +146,80 @@ def test_text_cell_at_32767_utf16_units_loads():
 
 
 def test_text_cell_at_32768_utf16_units_refused_resource_limit_with_location():
-    body = "x" * (TEXT_UNIT_LIMIT + 1)
+    body = _over_limit_text()
 
     def change(data):
         _cell(data["sheets"][1], "A2")["value"] = body
         _cell(data["sheets"][1], "A2")["data_type"] = "text"
 
-    with pytest.raises(ModelError, match="resource_limit") as caught:
+    with pytest.raises(ModelError) as caught:
         hydrate(_document(change))
     assert caught.value.code == "resource_limit"
-    assert "A2" in caught.value.message or "sheets[1]" in caught.value.message or "UTF-16" in caught.value.message
+    message = caught.value.message
+    assert "Forecast!A2" in message
+    for fragment in LIMIT_BOUNDARIES["cell_text_utf16"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {TEXT_UNIT_LIMIT + 1}" in message
+
+
+def _xlsx_with_shared_string(path: Path, text: str) -> None:
+    """Minimal workbook whose SST holds ``text`` referenced from Sheet1!A1."""
+    escaped = (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+    sst = (
+        '<?xml version="1.0"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'count="1" uniqueCount="1">'
+        f"<si><t>{escaped}</t></si></sst>"
+    ).encode("utf-8")
+    _package(
+        path,
+        {
+            "[Content_Types].xml": (
+                b'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                b'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                b'<Default Extension="xml" ContentType="application/xml"/>'
+                b'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                b'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                b'<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+                b"</Types>"
+            ),
+            "xl/_rels/workbook.xml.rels": (
+                b'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                b'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                b'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+                b"</Relationships>"
+            ),
+            "xl/worksheets/sheet1.xml": (
+                b'<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                b'<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'
+            ),
+            "xl/sharedStrings.xml": sst,
+        },
+    )
+
+
+def test_intake_shared_string_over_limit_refused(tmp_path):
+    path = tmp_path / "oversize-sst.xlsx"
+    _xlsx_with_shared_string(path, _over_limit_text())
+    with pytest.raises(WorkbookError) as caught:
+        intake_workbook_model(path)
+    assert caught.value.code == "resource_limit"
+    message = str(caught.value)
+    for fragment in LIMIT_BOUNDARIES["cell_text_utf16"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {TEXT_UNIT_LIMIT + 1}" in message
+
+
+def test_intake_shared_string_at_limit_loads(tmp_path):
+    path = tmp_path / "at-limit-sst.xlsx"
+    body = _at_limit_text()
+    _xlsx_with_shared_string(path, body)
+    book = intake_workbook_model(path)
+    assert book.sheets[0].cells["A1"].value == body
 
 
 # Workbook package reader

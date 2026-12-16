@@ -40,7 +40,10 @@ MAX_COLUMN = 16_384
 MAX_RANGE_CELLS = 100_000
 # Excel's documented cell text limit, counted in UTF-16 code units
 # (https://support.microsoft.com/en-us/excel/excel-specifications-and-limits).
+# Spec 03 limit name: cell_text_utf16 (message token; not a schema field).
 MAX_TEXT_LENGTH_UNITS = 32_767
+CELL_TEXT_UTF16 = MAX_TEXT_LENGTH_UNITS
+
 _A1 = re.compile(r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]*)$")
 _CANONICAL_A1 = re.compile(r"^[A-Z]{1,3}[1-9][0-9]{0,6}$")
 _FINGERPRINT = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -1054,7 +1057,7 @@ def _sheet(data: Any, index: int) -> Sheet:
                 "invalid_model",
                 f"{path}.cells key '{address}' is not a canonical A1 reference",
             )
-        cell = _cell(cells_raw[address], f"{path}.cells.{address}")
+        cell = _cell(cells_raw[address], f"{path}.cells.{address}", sheet=name)
         if cell.address != address:
             raise ModelError(
                 "invalid_model",
@@ -1064,14 +1067,15 @@ def _sheet(data: Any, index: int) -> Sheet:
     return Sheet(name, cells, dimensions)
 
 
-def _cell(data: Any, path: str) -> Cell:
+def _cell(data: Any, path: str, *, sheet: str | None = None) -> Cell:
     if not isinstance(data, dict):
         raise ModelError("invalid_model", f"{path} must be an object")
     _fields(data, _CELL_FIELDS, ("address", "value", "data_type"), f"{path}.")
     address = _required_string(data["address"], f"{path}.address")
     if _canonical_address(address) is None:
         raise ModelError("invalid_model", f"{path}.address is not a canonical A1 reference")
-    value = _value(data["value"], f"{path}.value")
+    location = f"{sheet}!{address}" if sheet else None
+    value = _value(data["value"], f"{path}.value", location=location)
     data_type = data["data_type"]
     if data_type not in _DATA_TYPES:
         raise ModelError("invalid_model", f"{path}.data_type is not a supported data_type")
@@ -1080,12 +1084,16 @@ def _cell(data: Any, path: str) -> Cell:
     number_format = None
     if "number_format" in data:
         number_format = _optional_string(data["number_format"], f"{path}.number_format")
-    formula = _formula(data["formula"], f"{path}.formula") if "formula" in data else None
+    formula = (
+        _formula(data["formula"], f"{path}.formula", location=location)
+        if "formula" in data
+        else None
+    )
     provenance = _provenance(data["provenance"], f"{path}.provenance") if "provenance" in data else None
     return Cell(address, value, data_type, number_format, formula, provenance)
 
 
-def _formula(data: Any, path: str) -> Formula:
+def _formula(data: Any, path: str, *, location: str | None = None) -> Formula:
     if not isinstance(data, dict):
         raise ModelError("invalid_model", f"{path} must be an object")
     _fields(data, _FORMULA_FIELDS, ("expression", "dependencies", "result"), f"{path}.")
@@ -1099,7 +1107,7 @@ def _formula(data: Any, path: str) -> Formula:
                 "invalid_model",
                 f"{path}.dependencies[{index}] is not a Sheet!A1 reference",
             )
-    result = _value(data["result"], f"{path}.result")
+    result = _value(data["result"], f"{path}.result", location=location)
     return Formula(expression, tuple(dependencies), result)
 
 
@@ -1108,14 +1116,23 @@ def _utf16_text_units(text: str) -> int:
     return len(text) + sum(ord(character) > 0xFFFF for character in text)
 
 
-def _value(data: Any, path: str) -> Any:
+def _cell_text_utf16_message(observed: int, *, location: str | None = None) -> str:
+    """Pinned Spec 03 phrase: limit name + observed size (no Diagnostic schema fields)."""
+    body = f"cell_text_utf16 exceeded: observed {observed} (limit {CELL_TEXT_UTF16})"
+    if location:
+        return f"{location}: {body}"
+    return body
+
+
+def _value(data: Any, path: str, *, location: str | None = None) -> Any:
     if data is None or isinstance(data, bool):
         return _copy_json(data)
     if isinstance(data, str):
-        if _utf16_text_units(data) > MAX_TEXT_LENGTH_UNITS:
+        observed = _utf16_text_units(data)
+        if observed > CELL_TEXT_UTF16:
             raise ModelError(
                 "resource_limit",
-                f"{path} exceeds {MAX_TEXT_LENGTH_UNITS} UTF-16 code units",
+                _cell_text_utf16_message(observed, location=location or path),
             )
         return _copy_json(data)
     if isinstance(data, (int, float)) and not isinstance(data, bool):
