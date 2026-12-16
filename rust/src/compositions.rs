@@ -527,7 +527,7 @@ fn is_numeric_provable(node: &CompNode, kinds: &HashMap<String, Option<String>>)
         CompNode::Call(name, _)
             if matches!(
                 name.as_str(),
-                "ROUND" | "ABS" | "SUM" | "AVERAGE" | "MIN" | "MAX"
+                "ROUND" | "ABS" | "SUM" | "AVERAGE" | "MIN" | "MAX" | "COUNT"
             ) =>
         {
             true

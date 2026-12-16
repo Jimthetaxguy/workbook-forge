@@ -443,7 +443,15 @@ def _is_numeric_provable(node: _Node, input_kinds: Mapping[str, str | None]) -> 
         return True
     if node.kind == "unary" and node.value == "-":
         return True
-    if node.kind == "call" and node.value in {"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX"}:
+    if node.kind == "call" and node.value in {
+        "ROUND",
+        "ABS",
+        "SUM",
+        "AVERAGE",
+        "MIN",
+        "MAX",
+        "COUNT",
+    }:
         return True
     if node.kind == "input":
         return input_kinds.get(node.value) == "number"
