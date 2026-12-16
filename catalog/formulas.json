@@ -3313,7 +3313,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "AMORDEGRC",
@@ -3681,7 +3681,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "BIN2HEX",
@@ -3697,7 +3697,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "BIN2OCT",
@@ -3713,7 +3713,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "BINOM.DIST",
@@ -4881,7 +4881,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DEC2HEX",
@@ -4897,7 +4897,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DEC2OCT",
@@ -4913,7 +4913,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DECIMAL",
@@ -5073,7 +5073,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DOLLARFR",
@@ -5089,7 +5089,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DPRODUCT",
@@ -5281,7 +5281,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ERF.PRECISE",
@@ -5313,7 +5313,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ERFC.PRECISE",
@@ -5841,7 +5841,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "GAMMA",
@@ -6065,7 +6065,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "HEX2DEC",
@@ -6081,7 +6081,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "HEX2OCT",
@@ -6097,7 +6097,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "HLOOKUP",
@@ -6740,7 +6740,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ISBLANK",
@@ -6948,7 +6948,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ISREF",
@@ -7476,7 +7476,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "MMULT",
@@ -7732,7 +7732,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "NORM.DIST",
@@ -7748,7 +7748,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "NORM.INV",
@@ -7924,7 +7924,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "NUMBERVALUE",
@@ -7956,7 +7956,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "OCT2DEC",
@@ -7972,7 +7972,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "OCT2HEX",
@@ -7988,7 +7988,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ODD",
@@ -8116,7 +8116,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PEARSON",
@@ -8692,7 +8692,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "RECEIVED",
@@ -8868,7 +8868,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "RSQ",
@@ -9364,7 +9364,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SUM",
@@ -10455,7 +10455,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "XLOOKUP",
@@ -10503,7 +10503,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "XOR",
