@@ -407,6 +407,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   TEXTAFTER: { args: 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', summary: 'The text after a delimiter.' },
   TEXTBEFORE: { args: 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', summary: 'The text before a delimiter.' },
   TEXTJOIN: { args: 'delimiter, ignore_empty, text1, ...', summary: 'Joins text with a separator between each piece.' },
+  TEXTSPLIT: { args: 'text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]', summary: 'Splits text into a block of cells by column and row separators.', limit: ARRAY_LIMIT },
   TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, # ?/? fractions, and Y/M/D plus English mmm/dddd names; scientific and AM/PM are refused.' },
   TRIM: { args: 'text', summary: 'Removes extra spaces.' },
   UPPER: { args: 'text', summary: 'Text in upper case.' },

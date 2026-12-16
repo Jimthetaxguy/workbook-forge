@@ -1405,6 +1405,7 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "FILTER" => filter_call(args, env),
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
+                "TEXTSPLIT" => textsplit_call(args, env),
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
                 | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
                 | "SORTBY" | "TRIMRANGE" => {
@@ -5982,6 +5983,170 @@ fn switch_equal(left: &Value, right: &Value) -> Result<bool, FormulaError> {
         (Value::Blank, Value::Blank) => Ok(true),
         _ => Ok(false),
     }
+}
+
+fn textsplit_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+    arity("TEXTSPLIT", args, 2, 6)?;
+
+    let text_value = match args.first() {
+        None | Some(Expr::Missing) => Value::Blank,
+        Some(expression) => eval_scalar(expression, env)?,
+    };
+    propagate_value_error(&text_value)?;
+    let text = to_text(&text_value)?;
+
+    let col_delimiters = textsplit_delimiter_list(args, 1, env)?;
+    let row_delimiters = textsplit_delimiter_list(args, 2, env)?;
+    if col_delimiters.is_empty() && row_delimiters.is_empty() {
+        return Err(FormulaError::Value);
+    }
+
+    let ignore_empty = match optional_scalar(args, 3, env)? {
+        None => false,
+        Some(value) => truthy(&value)?,
+    };
+    let match_mode = match optional_scalar(args, 4, env)? {
+        None => 0,
+        Some(value) => match to_number(&value)? {
+            0.0 => 0,
+            1.0 => 1,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+    let pad = match args.get(5) {
+        None | Some(Expr::Missing) => Value::Error(FormulaError::NA),
+        Some(expression) => {
+            // Evaluated Excel errors become pad *values* (same as EXPAND).
+            match eval(expression, env) {
+                Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => value,
+                Ok(CalcValue::Range(_)) | Ok(CalcValue::Array(_)) => {
+                    return Err(FormulaError::Value);
+                }
+                Err(error) if error.excel_code().is_some() => Value::Error(error),
+                Err(error) => return Err(error),
+            }
+        }
+    };
+
+    let case_insensitive = match_mode == 1;
+    let row_parts = if row_delimiters.is_empty() {
+        vec![text.clone()]
+    } else {
+        textsplit_parts(&text, &row_delimiters, case_insensitive, ignore_empty)
+    };
+
+    let mut rows: Vec<Vec<Value>> = Vec::with_capacity(row_parts.len());
+    for row_text in &row_parts {
+        let cells = if col_delimiters.is_empty() {
+            vec![row_text.clone()]
+        } else {
+            textsplit_parts(row_text, &col_delimiters, case_insensitive, ignore_empty)
+        };
+        rows.push(cells.into_iter().map(Value::Text).collect());
+    }
+
+    if rows.is_empty() || rows.iter().all(|row| row.is_empty()) {
+        return Err(FormulaError::Calc);
+    }
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if width == 0 {
+        return Err(FormulaError::Calc);
+    }
+    if rows.len().saturating_mul(width) > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    for row in &mut rows {
+        while row.len() < width {
+            row.push(pad.clone());
+        }
+    }
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+fn textsplit_delimiter_list(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Vec<String>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(Vec::new()),
+        Some(expression) => {
+            let value = eval(expression, env)?;
+            let items: Vec<Value> = match value {
+                CalcValue::Scalar(Value::Error(error))
+                | CalcValue::Referenced(Value::Error(error)) => return Err(error),
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => vec![value],
+                CalcValue::Array(array) => array
+                    .rows()
+                    .iter()
+                    .flat_map(|row| row.iter().cloned())
+                    .collect(),
+                CalcValue::Range(rows) => rows.into_iter().flatten().collect(),
+            };
+            if items.is_empty() {
+                return Err(FormulaError::Value);
+            }
+            let mut delimiters = Vec::with_capacity(items.len());
+            for item in items {
+                propagate_value_error(&item)?;
+                let text = to_text(&item)?;
+                if text.is_empty() {
+                    return Err(FormulaError::Value);
+                }
+                delimiters.push(text);
+            }
+            Ok(delimiters)
+        }
+    }
+}
+
+fn textsplit_parts(
+    text: &str,
+    delimiters: &[String],
+    case_insensitive: bool,
+    ignore_empty: bool,
+) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut parts: Vec<String> = Vec::new();
+    let mut cursor = 0usize;
+    loop {
+        match textsplit_next_delimiter(text, cursor, delimiters, case_insensitive) {
+            None => {
+                parts.push(chars[cursor..].iter().collect());
+                break;
+            }
+            Some((start, end)) => {
+                parts.push(chars[cursor..start].iter().collect());
+                cursor = end;
+            }
+        }
+    }
+    if ignore_empty {
+        parts.into_iter().filter(|part| !part.is_empty()).collect()
+    } else {
+        parts
+    }
+}
+
+fn textsplit_next_delimiter(
+    text: &str,
+    cursor: usize,
+    delimiters: &[String],
+    case_insensitive: bool,
+) -> Option<(usize, usize)> {
+    let mut best: Option<(usize, usize)> = None;
+    for delimiter in delimiters {
+        for (start, end) in text_delimiter_matches(text, delimiter, case_insensitive) {
+            if start < cursor {
+                continue;
+            }
+            if best.is_none_or(|(best_start, _)| start < best_start) {
+                best = Some((start, end));
+            }
+            break;
+        }
+    }
+    best
 }
 
 fn text_extract(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {

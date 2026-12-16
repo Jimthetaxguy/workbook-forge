@@ -3425,8 +3425,8 @@
       "name": "TEXTSPLIT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TIME": {
       "name": "TIME",

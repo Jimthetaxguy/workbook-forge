@@ -3143,6 +3143,8 @@ def _eval(
             return _week_call(name, node.children, cells, sheet_name, budget)
         if name in {"TEXTBEFORE", "TEXTAFTER"}:
             return _text_extract(name, node.children, cells, sheet_name, budget)
+        if name == "TEXTSPLIT":
+            return _textsplit_call(node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
         if name in _SCALAR_MATH_ARITY:
@@ -4048,6 +4050,207 @@ def _text_delimiter_matches(
         else:
             cursor = found + 1
     return matches
+
+
+def _textsplit_call(
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> ArrayValue | ErrorValue:
+    """Split text by column and/or row delimiters into a rectangular ArrayValue.
+
+    Worksheet spill projection is unsupported; the result stays an in-memory
+    array (same contract as FILTER/SORT/UNIQUE/SEQUENCE).
+    """
+    if not 2 <= len(arguments) <= 6:
+        return _arity("TEXTSPLIT", "2 through 6", len(arguments))
+
+    def eval_arg(index: int) -> tuple[object, bool] | ErrorValue:
+        if index >= len(arguments) or arguments[index].kind == "missing":
+            return None, False
+        value = _eval_value(arguments[index], cells, sheet_name, budget)
+        return value, True
+
+    text_arg = eval_arg(0)
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    text_value, text_present = text_arg
+    if not text_present:
+        text_value = None
+    if isinstance(text_value, ErrorValue):
+        return text_value
+    if isinstance(text_value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "TEXTSPLIT text must be scalar in this evaluator")
+    text = _text(text_value)
+    if isinstance(text, ErrorValue):
+        return text
+
+    col_arg = eval_arg(1)
+    if isinstance(col_arg, ErrorValue):
+        return col_arg
+    col_value, col_present = col_arg
+    col_delimiters = _textsplit_delimiter_list(col_value, col_present)
+    if isinstance(col_delimiters, ErrorValue):
+        return col_delimiters
+
+    row_arg = eval_arg(2)
+    if isinstance(row_arg, ErrorValue):
+        return row_arg
+    row_value, row_present = row_arg
+    row_delimiters = _textsplit_delimiter_list(row_value, row_present)
+    if isinstance(row_delimiters, ErrorValue):
+        return row_delimiters
+
+    if not col_delimiters and not row_delimiters:
+        return ErrorValue("#VALUE!", "TEXTSPLIT requires a column or row delimiter")
+
+    ignore_arg = eval_arg(3)
+    if isinstance(ignore_arg, ErrorValue):
+        return ignore_arg
+    ignore_value, ignore_present = ignore_arg
+    ignore_empty = False
+    if ignore_present:
+        if isinstance(ignore_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "TEXTSPLIT ignore_empty must be one value")
+        if isinstance(ignore_value, ErrorValue):
+            return ignore_value
+        coerced = _truth(ignore_value)
+        if isinstance(coerced, ErrorValue):
+            return coerced
+        ignore_empty = coerced
+
+    match_arg = eval_arg(4)
+    if isinstance(match_arg, ErrorValue):
+        return match_arg
+    match_value, match_present = match_arg
+    match_mode = 0
+    if match_present:
+        if isinstance(match_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "TEXTSPLIT match_mode must be scalar")
+        if isinstance(match_value, ErrorValue):
+            return match_value
+        number = _number(match_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if number not in (0, 1):
+            return ErrorValue("#VALUE!", "TEXTSPLIT match_mode must be 0 or 1")
+        match_mode = int(number)
+
+    pad: Scalar = ErrorValue("#N/A", "TEXTSPLIT pad")
+    pad_arg = eval_arg(5)
+    if isinstance(pad_arg, ErrorValue):
+        return pad_arg
+    pad_value, pad_present = pad_arg
+    if pad_present:
+        if isinstance(pad_value, (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "TEXTSPLIT pad_with must be scalar")
+        # An evaluated Excel error (including 1/0) is a pad *value*, as with EXPAND.
+        pad = _dereference(pad_value)  # type: ignore[assignment]
+
+    case_insensitive = match_mode == 1
+    if row_delimiters:
+        row_parts = _textsplit_parts(text, row_delimiters, case_insensitive, ignore_empty)
+    else:
+        row_parts = [text]
+
+    rows: list[list[Scalar]] = []
+    for row_text in row_parts:
+        if col_delimiters:
+            cells_in_row = _textsplit_parts(
+                row_text, col_delimiters, case_insensitive, ignore_empty
+            )
+        else:
+            cells_in_row = [row_text]
+        rows.append(list(cells_in_row))
+
+    if not rows or all(len(row) == 0 for row in rows):
+        return ErrorValue("#CALC!", "TEXTSPLIT produced no cells in this evaluator profile")
+
+    width = max(len(row) for row in rows)
+    if width == 0:
+        return ErrorValue("#CALC!", "TEXTSPLIT produced no cells in this evaluator profile")
+    if len(rows) * width > 100_000:
+        return ErrorValue("#NUM!", "TEXTSPLIT exceeds the 100000-cell evaluation limit")
+
+    padded: list[tuple[Scalar, ...]] = []
+    for row in rows:
+        filled: list[Scalar] = list(row)
+        while len(filled) < width:
+            filled.append(pad)
+        padded.append(tuple(filled))
+    try:
+        return ArrayValue(tuple(padded))
+    except ValueError as error:
+        return ErrorValue("#NUM!", str(error))
+
+
+def _textsplit_delimiter_list(value: object, present: bool) -> list[str] | ErrorValue:
+    if not present:
+        return []
+    if isinstance(value, ErrorValue):
+        return value
+    items: list[object]
+    if isinstance(value, ArrayValue):
+        items = [item for row in value.rows for item in row]
+    elif isinstance(value, _Range):
+        items = list(value.values)
+    else:
+        items = [value]
+    if not items:
+        return ErrorValue("#VALUE!", "TEXTSPLIT delimiter array must not be empty")
+    delimiters: list[str] = []
+    for item in items:
+        if isinstance(item, ErrorValue):
+            return item
+        text = _text(item)
+        if isinstance(text, ErrorValue):
+            return text
+        if text == "":
+            return ErrorValue(
+                "#VALUE!",
+                "TEXTSPLIT empty delimiter is unsupported in this evaluator profile",
+            )
+        delimiters.append(text)
+    return delimiters
+
+
+def _textsplit_parts(
+    text: str,
+    delimiters: list[str],
+    case_insensitive: bool,
+    ignore_empty: bool,
+) -> list[str]:
+    parts: list[str] = []
+    cursor = 0
+    while True:
+        match = _textsplit_next_delimiter(text, cursor, delimiters, case_insensitive)
+        if match is None:
+            parts.append(text[cursor:])
+            break
+        start, end = match
+        parts.append(text[cursor:start])
+        cursor = end
+    if ignore_empty:
+        return [part for part in parts if part != ""]
+    return parts
+
+
+def _textsplit_next_delimiter(
+    text: str,
+    cursor: int,
+    delimiters: list[str],
+    case_insensitive: bool,
+) -> tuple[int, int] | None:
+    best: tuple[int, int] | None = None
+    for delimiter in delimiters:
+        for start, end in _text_delimiter_matches(text, delimiter, case_insensitive):
+            if start < cursor:
+                continue
+            if best is None or start < best[0]:
+                best = (start, end)
+            break
+    return best
 
 
 def _arity(name: str, expected: str, actual: int) -> ErrorValue:
