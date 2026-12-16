@@ -1,0 +1,351 @@
+"""Spec 12 composition extract / place — bounded first slice.
+
+Expected values are hand-derived (independent arithmetic). Engines are
+checked for agreement with those expecteds, never used as the oracle.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from workbook_forge import compositions as C
+from workbook_forge.convert import to_toolkit
+from workbook_forge.model import content_fingerprint, hydrate
+from workbook_forge.primitives import ErrorValue, Expression
+from workbook_forge.python_engine import Session
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "fixtures"
+CASES = FIXTURES / "composition-cases.jsonl"
+OPERATING = FIXTURES / "operating-scenario.workbook.json"
+SCHEMA = ROOT / "schemas" / "composition-extraction.v1.schema.json"
+
+
+def _cases():
+    for line in CASES.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            yield json.loads(line)
+
+
+def _document(case: dict) -> tuple[dict, str]:
+    if case.get("workbook"):
+        raw = (FIXTURES / case["workbook"]).read_bytes()
+        workbook = hydrate(raw)
+        document, _ = to_toolkit(workbook, input_kinds=case.get("input_kinds") or {})
+        return document, content_fingerprint(raw)
+    return case["document"], content_fingerprint(
+        json.dumps(case["document"], sort_keys=True).encode()
+    )
+
+
+def _blocker_keys(blockers: list[dict]) -> set[tuple]:
+    return {(b["code"], b.get("cell"), b.get("detail")) for b in blockers}
+
+
+@pytest.mark.parametrize("case", list(_cases()), ids=lambda c: c["name"])
+def test_composition_fixture_case(case):
+    document, fingerprint = _document(case)
+    result = C.extract(
+        document,
+        case["output"],
+        case.get("inputs") or {},
+        case.get("form", "inline"),
+        fingerprint=fingerprint,
+    )
+    expect = case["expect"]
+    if "blockers" in expect:
+        assert "blockers" in result, result
+        got = _blocker_keys(result["blockers"])
+        # parse_error detail text may vary; match on code+cell when detail omitted.
+        for item in expect["blockers"]:
+            if "detail" not in item:
+                assert any(
+                    b["code"] == item["code"] and b.get("cell") == item.get("cell")
+                    for b in result["blockers"]
+                ), result["blockers"]
+            else:
+                assert (item["code"], item.get("cell"), item.get("detail")) in got
+        return
+
+    assert "composition" in result, result
+    if case.get("form") == "set":
+        assert result["composition"]["form"] == "set"
+        if expect.get("round_trip"):
+            cells = {
+                f"{sheet['name']}!{address}": cell
+                for sheet in document["sheets"]
+                for address, cell in sheet["cells"].items()
+            }
+            for name, envelope in result["composition"]["members"].items():
+                output_cell = result["extraction"]["output"]["cell"]
+                cell = output_cell
+                for item in result["extraction"]["intermediates"]:
+                    if item.get("name") == name:
+                        cell = item["cell"]
+                        break
+                if name in (
+                    result["extraction"]["output"].get("name"),
+                    "revenue",
+                    "profit",
+                ):
+                    cell = output_cell
+                edits = C.place(envelope, {}, cell, extraction=result["extraction"])
+                assert C.formulas_equal_under_n(
+                    edits[0]["formula"], cells[cell]["formula"]
+                )
+        return
+
+    expression = Expression.from_dict(result["composition"])
+    if "nodes" in expect:
+        assert C._count_nodes(expression._root) == expect["nodes"]
+    if "value" in expect:
+        assert expression.evaluate(expect["eval"]) == float(expect["value"])
+    if "error" in expect:
+        value = expression.evaluate(expect.get("eval") or {})
+        assert isinstance(value, ErrorValue)
+        assert value.code == expect["error"]
+    if "place_under_n" in expect:
+        edits = C.place(
+            result["composition"], {}, case["output"], extraction=result["extraction"]
+        )
+        assert C.formulas_equal_under_n(edits[0]["formula"], expect["place_under_n"])
+    if "place" in expect:
+        place = expect["place"]
+        edits = C.place(
+            result["composition"],
+            place["bindings"],
+            place["result"],
+            extraction=result["extraction"],
+        )
+        assert len(edits) == len(place["formulas_under_n"])
+        for edit, formula in zip(edits, place["formulas_under_n"]):
+            assert C.formulas_equal_under_n(edit["formula"], formula)
+
+
+def test_extract_uses_an_input_bounded_single_output_closure():
+    """F4 / J1 / J2 must not appear as blockers when extracting revenue."""
+    raw = OPERATING.read_bytes()
+    document, _ = to_toolkit(
+        hydrate(raw),
+        input_kinds={
+            "unit_price": "number",
+            "unit_cost": "number",
+            "fixed_cost": "number",
+        },
+    )
+    result = C.extract(
+        document,
+        "Forecast!F2",
+        {
+            "q1": "Forecast!B2",
+            "q2": "Forecast!B3",
+            "q3": "Forecast!B4",
+            "unit_price": "Assumptions!B1",
+        },
+        "inline",
+        fingerprint=content_fingerprint(raw),
+    )
+    assert "composition" in result
+    assert "blockers" not in result
+
+
+def test_extract_refuses_reference_outside_chosen_inputs_naming_cells():
+    raw = OPERATING.read_bytes()
+    document, _ = to_toolkit(
+        hydrate(raw), input_kinds={"unit_price": "number"}
+    )
+    # C2 references B2 and Assumptions!$B$1; omit unit_price.
+    result = C.extract(
+        document,
+        "Forecast!C2",
+        {"quantity": "Forecast!B2"},
+        "inline",
+        fingerprint=content_fingerprint(raw),
+    )
+    assert "blockers" in result
+    assert any(
+        b.get("cell") == "Assumptions!B1" and b.get("detail") == "unbound_reference"
+        for b in result["blockers"]
+    )
+
+
+def test_extract_allows_comparison_on_number_kind_inputs():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 2.0},
+                    "B1": {"value": 1.0},
+                    "C1": {"value": None, "formula": "=IF(A1>B1,A1-B1,0)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {
+            "left": {
+                "sheet": "S",
+                "address": "A1",
+                "kind": "number",
+                "required": True,
+            },
+            "right": {
+                "sheet": "S",
+                "address": "B1",
+                "kind": "number",
+                "required": True,
+            },
+        },
+        "outputs": {},
+    }
+    result = C.extract(
+        document,
+        "S!C1",
+        {"left": "S!A1", "right": "S!B1"},
+        "inline",
+    )
+    assert "composition" in result, result
+    expression = Expression.from_dict(result["composition"])
+    assert expression.evaluate({"left": 2.0, "right": 1.0}) == 1.0
+
+
+def test_extract_refuses_comparison_on_non_numeric_operands():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": "x"},
+                    "B1": {"value": "y"},
+                    "C1": {"value": None, "formula": '=IF(A1>B1,"a","b")'},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document,
+        "S!C1",
+        {"left": "S!A1", "right": "S!B1"},
+        "inline",
+    )
+    assert "blockers" in result
+    assert any(b.get("detail") == "profile_difference" for b in result["blockers"])
+
+
+def test_place_folds_recorded_unary_rewrite_back():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 3.0},
+                    "B1": {"value": None, "formula": "=-A1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {
+            "x": {"sheet": "S", "address": "A1", "kind": "number", "required": True}
+        },
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"x": "S!A1"}, "inline")
+    assert "composition" in result, result
+    assert result["extraction"]["rewrites"]
+    edits = C.place(
+        result["composition"], {"x": "A1"}, "S!B1", extraction=result["extraction"]
+    )
+    assert C.formulas_equal_under_n(edits[0]["formula"], "=-A1")
+
+
+def test_round_trip_into_same_cells_equals_original_under_normalisation():
+    raw = OPERATING.read_bytes()
+    document, _ = to_toolkit(
+        hydrate(raw),
+        input_kinds={
+            "unit_price": "number",
+            "unit_cost": "number",
+            "fixed_cost": "number",
+        },
+    )
+    inputs = {
+        "q1": "Forecast!B2",
+        "q2": "Forecast!B3",
+        "q3": "Forecast!B4",
+        "unit_price": "Assumptions!B1",
+        "unit_cost": "Assumptions!B2",
+        "fixed_cost": "Assumptions!B3",
+    }
+    result = C.extract(
+        document,
+        "Forecast!F3",
+        inputs,
+        "set",
+        fingerprint=content_fingerprint(raw),
+    )
+    cells = {
+        f"{sheet['name']}!{address}": cell
+        for sheet in document["sheets"]
+        for address, cell in sheet["cells"].items()
+    }
+    for name, envelope in result["composition"]["members"].items():
+        cell = result["extraction"]["output"]["cell"]
+        for item in result["extraction"]["intermediates"]:
+            if item.get("name") == name:
+                cell = item["cell"]
+                break
+        if name == "profit":
+            cell = result["extraction"]["output"]["cell"]
+        edits = C.place(envelope, {}, cell, extraction=result["extraction"])
+        assert C.formulas_equal_under_n(edits[0]["formula"], cells[cell]["formula"])
+
+
+def test_composition_eval_matches_grid_calc_for_revenue():
+    """I2: composition with bound values equals grid calculated output."""
+    raw = OPERATING.read_bytes()
+    document, _ = to_toolkit(
+        hydrate(raw),
+        input_kinds={
+            "unit_price": "number",
+            "unit_cost": "number",
+            "fixed_cost": "number",
+        },
+    )
+    result = C.extract(
+        document,
+        "revenue",
+        {
+            "q1": "Forecast!B2",
+            "q2": "Forecast!B3",
+            "q3": "Forecast!B4",
+            "unit_price": "Assumptions!B1",
+        },
+        "inline",
+        fingerprint=content_fingerprint(raw),
+    )
+    expression = Expression.from_dict(result["composition"])
+    # Hand-derived: 100·20 + 120·20 + 150·20 = 7400
+    assert expression.evaluate(
+        {"q1": 100.0, "q2": 120.0, "q3": 150.0, "unit_price": 20.0}
+    ) == 7400.0
+    report = json.loads(Session(json.dumps(document)).calculate())
+    assert report["outputs"]["revenue"] == 7400.0
+
+
+def test_extraction_schema_file_exists_and_mentions_record_fields():
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    assert schema["properties"]["schema_version"]["const"] == 1
+    for key in ("source", "output", "inputs", "rewrites", "range_flattened"):
+        assert key in schema["properties"]

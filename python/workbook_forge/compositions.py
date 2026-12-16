@@ -1,0 +1,1222 @@
+"""Composition extract / place / render between grid formulas and primitives.
+
+Bounded first slice (spec 12): scalar arithmetic ``+ - * /``, unary ``-``,
+``SUM`` and ``IF`` whose arguments stay in that closure. Chosen cells become
+named inputs. Anything outside the closure is refused with a complete blocker
+list. Expected values for tests come from independent arithmetic, never either
+engine's output as oracle.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from . import ErrorValue, _Node
+from .expressions import CellReference, _render, parse_expression
+from .primitives import (
+    MAX_DEPTH,
+    MAX_NODES,
+    Expression,
+    PrimitiveError,
+    _NAME,
+    _OPERATORS,
+    _preflight,
+)
+from .python_engine import (
+    ToolkitError,
+    _Graph,
+    _address,
+    _canonical,
+    _coordinates,
+    _normalize_model,
+    _resolve,
+)
+from .volatile import VOLATILE_FUNCTIONS
+
+# First-PR closed catalog: subset of the nine-function primitive catalog.
+_ALLOWED_FUNCTIONS = frozenset({"SUM", "IF"})
+_ARITHMETIC = frozenset({"+", "-", "*", "/"})
+_COMPARISONS = frozenset({"=", "<>", "<", "<=", ">", ">="})
+_AGGREGATES = frozenset({"SUM"})  # flattening hosts in this PR
+_PROFILE_LITERAL_HOSTS = frozenset({"SUM", "AVERAGE", "COUNT"})
+_FLATTEN_ROOTS = _ARITHMETIC | frozenset({"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
+_ERRORS = frozenset({"#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!"})
+_REFUSE_ERRORS = frozenset({"#NULL!", "#SPILL!"})
+_CELL_KEY = re.compile(r"^([^!]+)!([A-Za-z]{1,3}[1-9][0-9]*)$")
+
+
+def _blocker(code: str, cell: str | None, detail: str | None = None) -> dict[str, Any]:
+    item: dict[str, Any] = {"code": code}
+    if cell is not None:
+        item["cell"] = cell
+    if detail is not None:
+        item["detail"] = detail
+    return item
+
+
+def _fingerprint_document(snapshot: Mapping[str, Any]) -> str:
+    payload = json.dumps(snapshot, sort_keys=True, allow_nan=False, ensure_ascii=False).encode()
+    return "sha256:" + hashlib.sha256(payload).hexdigest()
+
+
+def _split_key(key: str) -> tuple[str, str]:
+    match = _CELL_KEY.fullmatch(key)
+    if match is None:
+        raise ToolkitError("invalid_reference", f"expected Sheet!A1, got {key}")
+    return match[1], match[2]
+
+
+def _parse_a1(text: str) -> tuple[str | None, CellReference]:
+    """Parse ``Sheet!A1``, ``'Sheet'!$A$1`` or unqualified ``$B$2``."""
+    if not isinstance(text, str) or not text.strip():
+        raise ToolkitError("invalid_input", "binding address must be text")
+    source = text.strip()
+    sheet = None
+    address = source
+    if "!" in source:
+        sheet_part, address = source.rsplit("!", 1)
+        if sheet_part.startswith("'") and sheet_part.endswith("'"):
+            sheet = sheet_part[1:-1].replace("''", "'")
+        else:
+            sheet = sheet_part
+    if ":" in address:
+        raise ToolkitError("invalid_input", "expected one cell, not a range")
+    try:
+        return sheet, CellReference.parse(address, sheet)
+    except ValueError as error:
+        raise ToolkitError("invalid_input", str(error)) from error
+
+
+def _parse_target(text: str) -> tuple[str, str] | tuple[str, str, str]:
+    """Return ``(sheet, cell)`` or ``(sheet, start, end)`` for a binding target."""
+    if not isinstance(text, str) or not text.strip():
+        raise ToolkitError("invalid_input", "input target must be text")
+    source = text.strip()
+    if "!" not in source:
+        raise ToolkitError("invalid_input", "input target must be Sheet!A1 or Sheet!A1:B9")
+    sheet_part, rest = source.rsplit("!", 1)
+    if sheet_part.startswith("'") and sheet_part.endswith("'"):
+        sheet = sheet_part[1:-1].replace("''", "'")
+    else:
+        sheet = sheet_part
+    if ":" in rest:
+        start, end = rest.split(":", 1)
+        CellReference.parse(start, sheet)
+        CellReference.parse(end, sheet)
+        return sheet, _canonical(start.replace("$", "")), _canonical(end.replace("$", ""))
+    CellReference.parse(rest, sheet)
+    return sheet, _canonical(rest.replace("$", ""))
+
+
+def _rect_cells(sheet: str, start: str, end: str) -> list[str]:
+    r1, c1 = _coordinates(start)
+    r2, c2 = _coordinates(end)
+    first_r, last_r = sorted((r1, r2))
+    first_c, last_c = sorted((c1, c2))
+    return [
+        f"{sheet}!{_address(row, col)}"
+        for row in range(first_r, last_r + 1)
+        for col in range(first_c, last_c + 1)
+    ]
+
+
+def _resolve_output(model: dict, output: str) -> str:
+    if not isinstance(output, str) or not output:
+        raise ToolkitError("invalid_input", "output must be a Sheet!A1 or bound output name")
+    if output in model.get("outputs", {}):
+        binding = model["outputs"][output]
+        return _resolve(model, binding["sheet"], binding["address"])
+    if "!" not in output:
+        raise ToolkitError("invalid_input", f"unknown output {output}")
+    sheet, address = output.split("!", 1)
+    return _resolve(model, sheet, address.replace("$", ""))
+
+
+def _input_maps(
+    model: dict, inputs: Mapping[str, str]
+) -> tuple[dict[str, str], dict[str, tuple[str, str, str]], dict[str, str]]:
+    """Build cell→name, range-key→(name,start,end), and name→display target."""
+    if not isinstance(inputs, Mapping):
+        raise ToolkitError("invalid_input", "inputs must map parameter names to cells or ranges")
+    # Empty inputs are allowed for zero-input compositions (e.g. =1/0).
+    cell_to_name: dict[str, str] = {}
+    range_to_name: dict[str, tuple[str, str, str]] = {}
+    name_targets: dict[str, str] = {}
+    for name, target in inputs.items():
+        if type(name) is not str or _NAME.fullmatch(name) is None:
+            raise ToolkitError("invalid_input", f"invalid input name {name!r}")
+        if len(name_targets) >= 256:
+            raise ToolkitError("resource_limit", "at most 256 named inputs")
+        parsed = _parse_target(target)
+        if len(parsed) == 2:
+            sheet, address = parsed
+            key = _resolve(model, sheet, address)
+            if key in cell_to_name:
+                raise ToolkitError("invalid_input", f"multiple inputs bind {key}")
+            cell_to_name[key] = name
+            name_targets[name] = key
+        else:
+            sheet, start, end = parsed
+            cells = _rect_cells(sheet, start, end)
+            if len(cells) > 255:
+                raise ToolkitError("resource_limit", f"input range has {len(cells)} cells")
+            range_key = f"{sheet}!{start}:{end}"
+            range_to_name[range_key] = (name, start, end)
+            for key in cells:
+                resolved = _resolve(model, *key.split("!", 1))
+                if resolved in cell_to_name:
+                    raise ToolkitError("invalid_input", f"multiple inputs bind {resolved}")
+                cell_to_name[resolved] = name
+            name_targets[name] = range_key
+    # Prefer workbook binding names when the chosen cell is a bound input.
+    for binding_name, binding in model.get("inputs", {}).items():
+        key = _resolve(model, binding["sheet"], binding["address"])
+        if key in cell_to_name and _NAME.fullmatch(binding_name):
+            old = cell_to_name[key]
+            if old != binding_name:
+                cell_to_name[key] = binding_name
+                name_targets[binding_name] = name_targets.pop(old)
+                # Keep range_to_name name fields consistent when a range was used.
+                for range_key, (name, start, end) in list(range_to_name.items()):
+                    if name == old:
+                        range_to_name[range_key] = (binding_name, start, end)
+    return cell_to_name, range_to_name, name_targets
+
+
+def _input_bounded_closure(
+    graph: _Graph, output: str, stop_cells: set[str]
+) -> tuple[set[str], list[dict[str, Any]]]:
+    """Walk formula deps from one output, stopping at chosen input cells."""
+    blockers: list[dict[str, Any]] = []
+    selected: set[str] = set()
+    pending = [output]
+    while pending:
+        current = pending.pop()
+        if current in selected or current in stop_cells:
+            continue
+        selected.add(current)
+        if current in graph.errors:
+            error = graph.errors[current]
+            blockers.append(_blocker(error.code, current, error.message))
+            continue
+        if current not in graph.formulas and "formula" not in graph.cells.get(current, {}):
+            blockers.append(
+                _blocker("invalid_input", current, "unbound_reference")
+            )
+            continue
+        for dep in graph.expanded_deps(current):
+            if dep not in stop_cells and dep not in selected:
+                pending.append(dep)
+    return selected, blockers
+
+
+def _occurrence(at: str, ref: CellReference, written_sheet: str | None) -> dict[str, Any]:
+    return {
+        "at": at,
+        "anchors": {
+            "row_absolute": ref.row_absolute,
+            "column_absolute": ref.column_absolute,
+        },
+        "qualified": written_sheet is not None,
+    }
+
+
+def _range_matches(
+    sheet: str, start: str, end: str, range_to_name: dict[str, tuple[str, str, str]]
+) -> str | None:
+    a, b = _canonical(start.replace("$", "")), _canonical(end.replace("$", ""))
+    for key, (name, rs, re_) in range_to_name.items():
+        if not key.startswith(sheet + "!"):
+            continue
+        cells_a = set(_rect_cells(sheet, a, b))
+        cells_b = set(_rect_cells(sheet, rs, re_))
+        if cells_a == cells_b:
+            return name
+    return None
+
+
+def _is_numeric_provable(node: _Node, input_kinds: Mapping[str, str | None]) -> bool:
+    if node.kind == "number":
+        return True
+    if node.kind == "native_value" and type(node.value) in (int, float):
+        return True
+    if node.kind == "binary" and node.value in _ARITHMETIC:
+        return True
+    if node.kind == "unary" and node.value == "-":
+        return True
+    if node.kind == "call" and node.value in {"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX"}:
+        return True
+    if node.kind == "input":
+        return input_kinds.get(node.value) == "number"
+    return False
+
+
+def _tree_has_range_input(node: _Node, range_input_names: set[str]) -> bool:
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if current.kind == "input" and str(current.value) in range_input_names:
+            return True
+        pending.extend(current.children)
+    return False
+
+
+def _scalar_flatten_root(node: _Node) -> bool:
+    if node.kind == "binary" and node.value in _ARITHMETIC:
+        return True
+    if node.kind == "call" and node.value in _FLATTEN_ROOTS:
+        return True
+    if node.kind == "unary" and node.value == "-":
+        return True
+    return False
+
+
+class _Lowering:
+    def __init__(
+        self,
+        *,
+        model: dict,
+        graph: _Graph,
+        cell_to_name: dict[str, str],
+        range_to_name: dict[str, tuple[str, str, str]],
+        input_kinds: dict[str, str | None],
+        form: str,
+        intermediate_names: dict[str, str],
+    ):
+        self.model = model
+        self.graph = graph
+        self.cell_to_name = cell_to_name
+        self.range_to_name = range_to_name
+        self.input_kinds = input_kinds
+        self.form = form
+        self.intermediate_names = intermediate_names
+        self.blockers: list[dict[str, Any]] = []
+        self.occurrences: dict[str, list[dict[str, Any]]] = {name: [] for name in set(cell_to_name.values())}
+        self.range_flattened: list[dict[str, Any]] = []
+        self.rewrites: list[dict[str, Any]] = []
+        self.range_input_names = {name for name, *_ in range_to_name.values()}
+        self._cache: dict[str, _Node] = {}
+        self._inline_counts: dict[str, int] = {}
+        self._path: list[str] = []
+
+    def _add(self, code: str, cell: str | None, detail: str | None = None) -> _Node:
+        self.blockers.append(_blocker(code, cell, detail))
+        return _Node("missing")  # placeholder; discarded on refusal
+
+    def lower_cell(self, key: str) -> _Node:
+        if key in self.cell_to_name:
+            name = self.cell_to_name[key]
+            return _Node("input", name)
+        if key in self._cache:
+            self._inline_counts[key] = self._inline_counts.get(key, 1) + 1
+            return self._cache[key]
+        cell = self.graph.cells.get(key, {})
+        if cell.get("blocked_reason") is not None:
+            return self._add("unsupported_cell", key, cell["blocked_reason"])
+        formula = cell.get("formula")
+        if formula is None:
+            if key in self.graph.errors:
+                error = self.graph.errors[key]
+                return self._add(error.code, key, error.message)
+            return self._add("invalid_input", key, "unbound_reference")
+        try:
+            root = parse_expression(formula)
+        except (ValueError, TypeError, RecursionError) as error:
+            message = str(error)
+            code = "parse_error"
+            if "limit" in message.lower() or "nesting" in message.lower():
+                code = "resource_limit"
+            return self._add(code, key, message)
+        # Defined names: parser expands them when a scope is supplied; without a
+        # scope a bare name that is not a cell becomes IDENT / function / error.
+        # A formula that still holds an unresolved defined-name use is refused
+        # when analysis left the rendered form absent (graph.named).
+        if key in (self.graph.named or ()):
+            return self._add("unsupported_operation", key, "defined_name")
+        lowered = self.lower_node(root, key, under_aggregate=None)
+        self._cache[key] = lowered
+        self._inline_counts.setdefault(key, 1)
+        return lowered
+
+    def lower_node(self, node: _Node, at: str, *, under_aggregate: str | None) -> _Node:
+        self._path.append(node.kind)
+        try:
+            return self._lower_node(node, at, under_aggregate=under_aggregate)
+        finally:
+            self._path.pop()
+
+    def _lower_node(self, node: _Node, at: str, *, under_aggregate: str | None) -> _Node:
+        if node.kind == "number":
+            try:
+                value = float(node.value)
+            except (TypeError, ValueError):
+                return self._add("invalid_expression", at, "number")
+            if not math.isfinite(value):
+                return self._add("invalid_expression", at, "number")
+            return _Node("native_value", value)
+        if node.kind == "literal":
+            value = node.value
+            if isinstance(value, ErrorValue):
+                if value.code in _REFUSE_ERRORS or value.code not in _ERRORS:
+                    return self._add("unsupported_operation", at, value.code)
+                return _Node("native_value", value)
+            if under_aggregate in _PROFILE_LITERAL_HOSTS and type(value) in (bool, str):
+                return self._add("unsupported_operation", at, "profile_difference")
+            if type(value) in (bool, str) or value is None:
+                return _Node("native_value", value)
+            return self._add("invalid_expression", at, "literal")
+        if node.kind == "missing":
+            return _Node("missing")
+        if node.kind == "cell":
+            address, sheet = node.value
+            ref = CellReference.parse(address, sheet)
+            host_sheet = at.rsplit("!", 1)[0]
+            resolved_sheet = ref.sheet if ref.sheet is not None else host_sheet
+            key = _resolve(self.model, resolved_sheet, _canonical(address.replace("$", "")))
+            if key in self.cell_to_name:
+                name = self.cell_to_name[key]
+                self.occurrences.setdefault(name, []).append(
+                    _occurrence(at, ref, ref.sheet)
+                )
+                return _Node("input", name)
+            # Formula cell in the closure: inline or named intermediate.
+            if key in self.graph.formulas or "formula" in self.graph.cells.get(key, {}):
+                if self.form == "set":
+                    name = self.intermediate_names[key]
+                    return _Node("input", name)
+                return self.lower_cell(key)
+            return self._add("invalid_input", key, "unbound_reference")
+        if node.kind == "range":
+            start, end, sheet = node.value
+            host_sheet = at.rsplit("!", 1)[0]
+            resolved_sheet = sheet if sheet is not None else host_sheet
+            start_ref = CellReference.parse(start, sheet)
+            end_ref = CellReference.parse(end, None)
+            name = _range_matches(
+                _resolve(self.model, resolved_sheet, "A1").rsplit("!", 1)[0],
+                start,
+                end,
+                self.range_to_name,
+            )
+            if name is not None:
+                self.occurrences.setdefault(name, []).append(
+                    {
+                        "at": at,
+                        "anchors": {
+                            "start": {
+                                "row_absolute": start_ref.row_absolute,
+                                "column_absolute": start_ref.column_absolute,
+                            },
+                            "end": {
+                                "row_absolute": end_ref.row_absolute,
+                                "column_absolute": end_ref.column_absolute,
+                            },
+                        },
+                        "qualified": sheet is not None,
+                    }
+                )
+                return _Node("input", name)
+            # Ranges flatten only by splicing into an aggregate's argument list
+            # in ``call`` handling below; a bare range elsewhere is a blocker.
+            return self._add("invalid_input", at, "range_requires_input")
+        if node.kind == "unary":
+            if node.value != "-":
+                return self._add("unsupported_operation", at, str(node.value))
+            child = self.lower_node(node.children[0], at, under_aggregate=under_aggregate)
+            path = "/".join(self._path + ["unary-"])
+            self.rewrites.append({"path": path, "from": "unary-", "to": "0-"})
+            return _Node("binary", "-", (_Node("native_value", 0.0), child))
+        if node.kind == "postfix":
+            return self._add("unsupported_operation", at, str(node.value))
+        if node.kind == "binary":
+            op = str(node.value)
+            if op in {"^", "&"}:
+                return self._add("unsupported_operation", at, op)
+            if op not in _OPERATORS:
+                return self._add("unsupported_operation", at, op)
+            left = self.lower_node(node.children[0], at, under_aggregate=under_aggregate)
+            right = self.lower_node(node.children[1], at, under_aggregate=under_aggregate)
+            if op in _COMPARISONS:
+                if not (
+                    _is_numeric_provable(left, self.input_kinds)
+                    and _is_numeric_provable(right, self.input_kinds)
+                ):
+                    return self._add("unsupported_operation", at, "profile_difference")
+            return _Node("binary", op, (left, right))
+        if node.kind == "call":
+            name = str(node.value).upper()
+            if name in VOLATILE_FUNCTIONS:
+                self._add("unsupported_operation", at, "volatile")
+                if name not in _ALLOWED_FUNCTIONS:
+                    self._add("unsupported_operation", at, name)
+                return _Node("missing")
+            if name not in _ALLOWED_FUNCTIONS:
+                return self._add("unsupported_operation", at, name)
+            if name == "IF" and not (2 <= len(node.children) <= 3):
+                return self._add("invalid_expression", at, "IF arity")
+            if name == "SUM" and not (1 <= len(node.children) <= 255):
+                return self._add("invalid_expression", at, "SUM arity")
+            host = name if name in _PROFILE_LITERAL_HOSTS else under_aggregate
+            args: list[_Node] = []
+            for child in node.children:
+                if child.kind == "range" and name in _AGGREGATES:
+                    start, end, sheet = child.value
+                    host_sheet = at.rsplit("!", 1)[0]
+                    resolved_sheet = sheet if sheet is not None else host_sheet
+                    range_name = _range_matches(
+                        _resolve(self.model, resolved_sheet, "A1").rsplit("!", 1)[0],
+                        start,
+                        end,
+                        self.range_to_name,
+                    )
+                    if range_name is not None:
+                        args.append(self.lower_node(child, at, under_aggregate=host))
+                    else:
+                        args.extend(
+                            self._flatten_range_args(at, resolved_sheet, start, end, name)
+                        )
+                else:
+                    args.append(self.lower_node(child, at, under_aggregate=host))
+            if name == "SUM" and not (1 <= len(args) <= 255):
+                return self._add("invalid_expression", at, "SUM arity after flatten")
+            return _Node("call", name, tuple(args))
+        if node.kind == "array":
+            return self._add("unsupported_operation", at, "array_constant")
+        if node.kind == "ident":
+            return self._add("unsupported_operation", at, "defined_name")
+        return self._add("unsupported_operation", at, node.kind)
+
+    def _flatten_range_args(
+        self, at: str, sheet: str, start: str, end: str, aggregate: str
+    ) -> list[_Node]:
+        sheet_name = _resolve(self.model, sheet, "A1").rsplit("!", 1)[0]
+        cells = _rect_cells(
+            sheet_name,
+            _canonical(start.replace("$", "")),
+            _canonical(end.replace("$", "")),
+        )
+        if len(cells) > 255:
+            self._add("resource_limit", at, f"flatten count {len(cells)}")
+            return []
+        args: list[_Node] = []
+        for key in cells:
+            if key in self.cell_to_name:
+                args.append(_Node("input", self.cell_to_name[key]))
+                continue
+            cell = self.graph.cells.get(key, {})
+            if "formula" not in cell:
+                self._add("invalid_input", key, "range_requires_input")
+                return []
+            if self.form == "set":
+                tree = _Node("input", self.intermediate_names[key])
+            else:
+                tree = self.lower_cell(key)
+            if tree.kind not in {"binary", "call", "input", "native_value"}:
+                self._add("invalid_input", key, "range_requires_input")
+                return []
+            if tree.kind in {"binary", "call"} and not _scalar_flatten_root(tree):
+                self._add("invalid_input", key, "range_requires_input")
+                return []
+            if _tree_has_range_input(tree, self.range_input_names):
+                self._add("invalid_input", at, "range_requires_input")
+                return []
+            args.append(tree)
+        self.range_flattened.append(
+            {
+                "at": at,
+                "sheet": sheet_name,
+                "start": _canonical(start.replace("$", "")),
+                "end": _canonical(end.replace("$", "")),
+                "function": aggregate,
+                "cells": cells,
+            }
+        )
+        return args
+
+
+def _intermediate_name(key: str, used: set[str]) -> str:
+    sheet, address = _split_key(key)
+    base = address.lower()
+    if base not in used and _NAME.fullmatch(base):
+        return base
+    sheet_part = re.sub(r"[^A-Za-z0-9_]", "_", sheet).lower()
+    candidate = f"{sheet_part}_{base}"
+    if _NAME.fullmatch(candidate) and candidate not in used:
+        return candidate
+    index = 2
+    while True:
+        name = f"{candidate}_{index}"
+        if name not in used and _NAME.fullmatch(name):
+            return name
+        index += 1
+
+
+def _binding_copy(model: dict, key: str) -> dict[str, Any] | None:
+    for name, binding in model.get("inputs", {}).items():
+        if _resolve(model, binding["sheet"], binding["address"]) == key:
+            copied = {
+                "kind": binding["kind"],
+                "required": binding.get("required", True),
+            }
+            for field in ("min", "max", "choices"):
+                if field in binding:
+                    copied[field] = binding[field]
+            return copied
+    return None
+
+
+def _node_to_expression(node: _Node) -> Expression:
+    from .primitives import MISSING
+
+    if node.kind == "input":
+        return Expression.input(str(node.value))
+    if node.kind == "native_value":
+        return Expression.literal(node.value)
+    if node.kind == "missing":
+        return Expression.literal(MISSING)
+    if node.kind == "call":
+        return Expression.call(
+            str(node.value), *(_node_to_expression(child) for child in node.children)
+        )
+    if node.kind == "binary":
+        return Expression.binary(
+            str(node.value),
+            _node_to_expression(node.children[0]),
+            _node_to_expression(node.children[1]),
+        )
+    raise PrimitiveError("invalid_expression", f"cannot build expression from {node.kind}")
+
+
+def extract(
+    snapshot: Mapping[str, Any],
+    output: str,
+    inputs: Mapping[str, str],
+    form: str = "inline",
+    *,
+    revision: int | None = None,
+    fingerprint: str | None = None,
+) -> dict[str, Any]:
+    """Extract a composition from one output's input-bounded dependency closure.
+
+    Returns ``{"composition": ..., "extraction": ...}`` or
+    ``{"blockers": [...]}`` with no partial composition.
+    """
+    if form not in {"inline", "set"}:
+        raise ToolkitError("invalid_input", "form must be 'inline' or 'set'")
+    model = _normalize_model(dict(snapshot))
+    output_key = _resolve_output(model, output)
+    cell_to_name, range_to_name, name_targets = _input_maps(model, inputs)
+    stop = set(cell_to_name)
+    # Range-shaped inputs: every cell in the rectangle is a stop.
+    graph = _Graph.build(model)
+    closure, early = _input_bounded_closure(graph, output_key, stop)
+    # Output itself must be a formula cell (or an error we report).
+    if output_key in stop:
+        return {
+            "blockers": [
+                _blocker("invalid_input", output_key, "output cannot be a chosen input")
+            ]
+        }
+
+    formula_cells = [
+        key
+        for key in closure
+        if key in graph.formulas or "formula" in graph.cells.get(key, {})
+    ]
+    # Stable intermediate names for set form / flattening references.
+    used_names = set(cell_to_name.values())
+    intermediate_names: dict[str, str] = {}
+    for key in sorted(formula_cells):
+        if key == output_key:
+            continue
+        name = _intermediate_name(key, used_names)
+        used_names.add(name)
+        intermediate_names[key] = name
+    if output_key in formula_cells:
+        out_name = None
+        for name, binding in model.get("outputs", {}).items():
+            if _resolve(model, binding["sheet"], binding["address"]) == output_key:
+                out_name = name
+                break
+        intermediate_names[output_key] = out_name if out_name and _NAME.fullmatch(out_name) else (
+            _intermediate_name(output_key, used_names)
+        )
+
+    input_kinds: dict[str, str | None] = {}
+    for key, name in cell_to_name.items():
+        binding = _binding_copy(model, key)
+        input_kinds[name] = binding["kind"] if binding else None
+        # Caller may pass kinds via workbook inputs only; rectangle inputs have no kind.
+
+    lowering = _Lowering(
+        model=model,
+        graph=graph,
+        cell_to_name=cell_to_name,
+        range_to_name=range_to_name,
+        input_kinds=input_kinds,
+        form=form,
+        intermediate_names=intermediate_names,
+    )
+    blockers = list(early)
+
+    try:
+        if form == "inline":
+            root = lowering.lower_cell(output_key)
+            blockers.extend(lowering.blockers)
+            if blockers:
+                return {"blockers": _unique_blockers(blockers)}
+            expression = _node_to_expression(root)
+            names, _ = _preflight(expression._root)
+            # Resource limits on the inlined tree.
+            node_count = _count_nodes(expression._root)
+            depth = _max_depth(expression._root)
+            if node_count > MAX_NODES or depth > MAX_DEPTH:
+                return {
+                    "blockers": [
+                        _blocker(
+                            "resource_limit",
+                            output_key,
+                            f"nodes={node_count} depth={depth}",
+                        )
+                    ]
+                }
+            composition: Any = expression.to_dict()
+        else:
+            members: dict[str, Any] = {}
+            for key in sorted(formula_cells, key=lambda item: (item != output_key, item)):
+                # Clear per-cell blocker accumulation carefully: lower each cell's
+                # own formula without inlining other formula cells.
+                cell_formula = graph.cells[key]["formula"]
+                try:
+                    parsed = parse_expression(cell_formula)
+                except (ValueError, TypeError, RecursionError) as error:
+                    blockers.append(_blocker("parse_error", key, str(error)))
+                    continue
+                if key in (graph.named or ()):
+                    blockers.append(_blocker("unsupported_operation", key, "defined_name"))
+                    continue
+                before = len(lowering.blockers)
+                lowered = lowering.lower_node(parsed, key, under_aggregate=None)
+                if len(lowering.blockers) > before:
+                    continue
+                members[intermediate_names[key]] = _node_to_expression(lowered).to_dict()
+            blockers.extend(lowering.blockers)
+            if blockers:
+                return {"blockers": _unique_blockers(blockers)}
+            composition = {"form": "set", "members": members}
+    except (PrimitiveError, ToolkitError) as error:
+        code = getattr(error, "code", "invalid_expression")
+        return {"blockers": [_blocker(code, output_key, str(error))]}
+
+    # Build extraction record.
+    output_name = None
+    for name, binding in model.get("outputs", {}).items():
+        if _resolve(model, binding["sheet"], binding["address"]) == output_key:
+            output_name = name
+            break
+    record_inputs: dict[str, Any] = {}
+    for name, target in name_targets.items():
+        entry: dict[str, Any] = {
+            "occurrences": lowering.occurrences.get(name, []),
+        }
+        if ":" in target.split("!", 1)[-1]:
+            entry["range"] = target
+        else:
+            entry["cell"] = target
+        binding = None
+        if ":" not in target.split("!", 1)[-1]:
+            binding = _binding_copy(model, target)
+        if binding is not None:
+            entry["binding"] = binding
+        record_inputs[name] = entry
+
+    intermediates = []
+    for key, name in sorted(intermediate_names.items(), key=lambda item: item[0]):
+        if key == output_key and form == "inline":
+            continue
+        if key not in formula_cells:
+            continue
+        intermediates.append(
+            {
+                "cell": key,
+                "name": name,
+                "formula": graph.cells[key].get("formula") or graph.formulas.get(key),
+                "inlined_count": lowering._inline_counts.get(key, 0 if form == "set" else 1),
+            }
+        )
+
+    extraction = {
+        "schema_version": 1,
+        "source": {
+            "kind": "toolkit_snapshot",
+            "fingerprint": fingerprint or _fingerprint_document(model),
+            "revision": 0 if revision is None else revision,
+        },
+        "output": {"cell": output_key, **({"name": output_name} if output_name else {})},
+        "inputs": record_inputs,
+        "intermediates": intermediates,
+        "range_flattened": lowering.range_flattened,
+        "rewrites": lowering.rewrites,
+        "form": form,
+    }
+    return {"composition": composition, "extraction": extraction}
+
+
+def _unique_blockers(blockers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    seen: set[tuple] = set()
+    out = []
+    for item in blockers:
+        key = (item.get("code"), item.get("cell"), item.get("detail"))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(item)
+    return out
+
+
+def _count_nodes(node: _Node) -> int:
+    count = 0
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        count += 1
+        pending.extend(current.children)
+    return count
+
+
+def _max_depth(node: _Node) -> int:
+    deepest = 1
+    pending = [(node, 1)]
+    while pending:
+        current, depth = pending.pop()
+        deepest = max(deepest, depth)
+        pending.extend((child, depth + 1) for child in current.children)
+    return deepest
+
+
+def _binding_to_node(
+    name: str,
+    binding: Any,
+    at_sheet: str,
+    occurrence_index: dict[str, int],
+) -> _Node:
+    if isinstance(binding, list):
+        # Lists are handled by ``_expanded_binding_node``; a bare list here is a
+        # programming error in the merge path.
+        raise ToolkitError("invalid_input", f"use place() occurrence expansion for {name}")
+    if isinstance(binding, dict) and "occurrences" in binding:
+        return _binding_to_node(name, binding["occurrences"], at_sheet, occurrence_index)
+    if isinstance(binding, dict) and ("cell" in binding or "range" in binding):
+        text = binding.get("cell") or binding.get("range")
+        return _binding_to_node(name, text, at_sheet, occurrence_index)
+    if not isinstance(binding, str):
+        raise ToolkitError("invalid_input", f"invalid binding for {name}")
+    if ":" in binding.split("!", 1)[-1]:
+        sheet, start, end = _parse_range_binding(binding)
+        start_ref = CellReference.parse(start, sheet)
+        end_ref = CellReference.parse(end, None)
+        start_addr = start_ref.render(qualified=False)
+        end_addr = end_ref.render(qualified=False)
+        sheet_name = sheet
+        qualified = sheet_name is not None and sheet_name != at_sheet
+        # Keep developer-declared sheet even when same-sheet if they wrote it.
+        written_sheet = sheet if "!" in binding else None
+        return _Node(
+            "range",
+            (
+                start_addr,
+                end_addr,
+                written_sheet if written_sheet is not None else (sheet_name if qualified else None),
+            ),
+        )
+    sheet, ref = _parse_a1(binding)
+    written_sheet = sheet
+    # Same-sheet unqualified when the binding string had no sheet.
+    sheet_for_node = written_sheet
+    if written_sheet is None:
+        sheet_for_node = None
+    return _Node("cell", (ref.render(qualified=False), sheet_for_node))
+
+
+def _parse_range_binding(text: str) -> tuple[str | None, str, str]:
+    if "!" in text:
+        sheet_part, rest = text.rsplit("!", 1)
+        if sheet_part.startswith("'") and sheet_part.endswith("'"):
+            sheet = sheet_part[1:-1].replace("''", "'")
+        else:
+            sheet = sheet_part
+    else:
+        sheet = None
+        rest = text
+    if ":" not in rest:
+        raise ToolkitError("invalid_input", "expected a range binding")
+    start, end = rest.split(":", 1)
+    if "!" in start or "!" in end:
+        raise ToolkitError("invalid_input", "3D references are not allowed")
+    CellReference.parse(start, sheet)
+    CellReference.parse(end, sheet)
+    return sheet, start, end
+
+
+def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
+    if isinstance(composition, Expression):
+        return composition._root
+    if not isinstance(composition, Mapping):
+        raise ToolkitError("invalid_expression", "composition must be an expression envelope")
+    if composition.get("form") == "set":
+        raise ToolkitError("invalid_input", "place a set member, not the whole set")
+    return Expression.from_dict(dict(composition))._root
+
+
+def _merge_bindings(
+    bindings: Mapping[str, Any],
+    extraction: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge caller bindings with extraction occurrences for round-trip place."""
+    merged: dict[str, Any] = dict(bindings)
+    if extraction is None:
+        return merged
+    record_inputs = extraction.get("inputs", {})
+    for name, meta in record_inputs.items():
+        if name in merged and not isinstance(merged[name], list):
+            # Expand a single A1 into per-occurrence forms when the record has them.
+            text = merged[name]
+            if isinstance(text, dict):
+                continue
+            occurrences = meta.get("occurrences") or []
+            if not occurrences:
+                continue
+            expanded = []
+            for occ in occurrences:
+                expanded.append({"binding": text, "occurrence": occ})
+            merged[name] = expanded
+        elif name not in merged:
+            cell = meta.get("cell") or meta.get("range")
+            occurrences = meta.get("occurrences") or []
+            if occurrences and cell:
+                merged[name] = [{"binding": cell, "occurrence": occ} for occ in occurrences]
+            elif cell:
+                merged[name] = cell
+    # Set-form intermediates are named inputs of other members; bind each to its cell.
+    for item in extraction.get("intermediates", []):
+        name = item.get("name")
+        cell = item.get("cell")
+        if name and cell and name not in merged:
+            sheet, address = cell.split("!", 1)
+            # Same-sheet references render unqualified when placed on that sheet.
+            merged[name] = address
+    return merged
+
+
+def _expanded_binding_node(
+    name: str,
+    binding: Any,
+    at_sheet: str,
+    occurrence_index: dict[str, int],
+) -> _Node:
+    if isinstance(binding, list):
+        index = occurrence_index.get(name, 0)
+        if index >= len(binding):
+            # Reuse the last / only form when placing across a range with fewer
+            # recorded occurrences than cells (pattern copy).
+            if not binding:
+                raise ToolkitError("invalid_input", f"unbound input {name}")
+            item = binding[min(index, len(binding) - 1)]
+        else:
+            item = binding[index]
+            occurrence_index[name] = index + 1
+        if isinstance(item, dict) and "binding" in item and "occurrence" in item:
+            return _apply_occurrence(item["binding"], item["occurrence"], at_sheet)
+        if isinstance(item, dict) and "at" in item:
+            # Bare occurrence without address — invalid unless paired.
+            raise ToolkitError("invalid_input", f"incomplete occurrence for {name}")
+        return _binding_to_node(name, item, at_sheet, {})
+    return _binding_to_node(name, binding, at_sheet, occurrence_index)
+
+
+def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node:
+    """Apply recorded anchors / qualification onto a binding address."""
+    if ":" in text.split("!", 1)[-1]:
+        sheet, start, end = _parse_range_binding(text)
+        anchors = occ.get("anchors", {})
+        start_abs = anchors.get("start", {})
+        end_abs = anchors.get("end", {})
+        start_ref = CellReference.parse(start.replace("$", ""), sheet)
+        end_ref = CellReference.parse(end.replace("$", ""), None)
+        start_ref = CellReference(
+            start_ref.row,
+            start_ref.column,
+            sheet,
+            bool(start_abs.get("row_absolute", False)),
+            bool(start_abs.get("column_absolute", False)),
+        )
+        end_ref = CellReference(
+            end_ref.row,
+            end_ref.column,
+            None,
+            bool(end_abs.get("row_absolute", False)),
+            bool(end_abs.get("column_absolute", False)),
+        )
+        qualified = bool(occ.get("qualified"))
+        sheet_for_node = sheet if qualified else None
+        return _Node(
+            "range",
+            (start_ref.render(qualified=False), end_ref.render(qualified=False), sheet_for_node),
+        )
+    sheet, ref = _parse_a1(text.replace("$", "") if "$" not in text.split("!")[-1] else text)
+    # Prefer anchors from the occurrence over the binding string.
+    anchors = occ.get("anchors", {})
+    # Re-parse without relying on $ in text when occurrence carries anchors.
+    if "!" in text:
+        sheet_part, address = text.rsplit("!", 1)
+        if sheet_part.startswith("'") and sheet_part.endswith("'"):
+            sheet = sheet_part[1:-1].replace("''", "'")
+        else:
+            sheet = sheet_part
+    else:
+        sheet = None
+        address = text
+    bare = CellReference.parse(address.replace("$", ""), sheet)
+    ref = CellReference(
+        bare.row,
+        bare.column,
+        sheet,
+        bool(anchors.get("row_absolute", bare.row_absolute)),
+        bool(anchors.get("column_absolute", bare.column_absolute)),
+    )
+    qualified = bool(occ.get("qualified"))
+    sheet_for_node = sheet if qualified else None
+    return _Node("cell", (ref.render(qualified=False), sheet_for_node))
+
+
+def _fold_flattened(
+    root: _Node,
+    extraction: Mapping[str, Any] | None,
+    member_cells: Mapping[str, str] | None = None,
+) -> _Node:
+    """Fold a SUM of contiguous set-form intermediates back into a range.
+
+    Operates on the composition tree (input nodes) before cell substitution.
+    """
+    if extraction is None:
+        return root
+    flattened = extraction.get("range_flattened") or []
+    if not flattened:
+        return root
+    if member_cells is None:
+        member_cells = {
+            item["name"]: item["cell"]
+            for item in extraction.get("intermediates", [])
+            if "name" in item
+        }
+
+    def fold(node: _Node) -> _Node:
+        children = tuple(fold(child) for child in node.children)
+        node = _Node(node.kind, node.value, children) if children != node.children else node
+        if node.kind != "call" or node.value != "SUM":
+            return node
+        if not all(child.kind == "input" for child in node.children):
+            return node
+        names = [str(child.value) for child in node.children]
+        cells = [member_cells.get(name) for name in names]
+        if any(cell is None for cell in cells):
+            return node
+        for entry in flattened:
+            if entry.get("cells") == cells:
+                start, end = entry["start"], entry["end"]
+                return _Node("call", "SUM", (_Node("range", (start, end, None)),))
+        return node
+
+    return fold(root)
+
+
+def render(
+    composition: Mapping[str, Any] | Expression,
+    bindings: Mapping[str, Any],
+    *,
+    sheet: str,
+    extraction: Mapping[str, Any] | None = None,
+    member_cells: Mapping[str, str] | None = None,
+) -> str:
+    """Render one composition into a worksheet formula string for ``sheet``."""
+    merged = _merge_bindings(bindings, extraction)
+    root = _composition_root(composition)
+    # Rebuild via Expression node walk using expanded bindings.
+    occurrence_index: dict[str, int] = {}
+    rewrites = list((extraction or {}).get("rewrites") or [])
+
+    def sub(node: _Node) -> _Node:
+        if node.kind == "input":
+            name = str(node.value)
+            if name not in merged:
+                raise ToolkitError("invalid_input", f"unbound input {name}")
+            return _expanded_binding_node(name, merged[name], sheet, occurrence_index)
+        if node.kind == "native_value":
+            value = node.value
+            if type(value) in (int, float):
+                return _Node("number", str(float(value)))
+            if isinstance(value, ErrorValue):
+                return _Node("literal", value)
+            if type(value) in (bool, str) or value is None:
+                return _Node("literal", value)
+            raise ToolkitError("unsupported_operation", "array native_value")
+        if node.kind == "missing":
+            return _Node("missing")
+        if node.kind in {"cell", "range", "number", "literal", "unary"}:
+            # Already an evaluator node (e.g. after range folding).
+            return node
+        if node.kind == "call":
+            return _Node("call", node.value, tuple(sub(child) for child in node.children))
+        if node.kind == "binary":
+            left, right = sub(node.children[0]), sub(node.children[1])
+            if (
+                rewrites
+                and node.value == "-"
+                and left.kind == "number"
+                and float(left.value) == 0.0
+            ):
+                return _Node("unary", "-", (right,))
+            return _Node("binary", node.value, (left, right))
+        raise ToolkitError("invalid_expression", node.kind)
+
+    folded = _fold_flattened(root, extraction, member_cells)
+    # Ensure every declared input is bound (after folding removes intermediates).
+    declared = {
+        child.value
+        for child in _walk(folded)
+        if child.kind == "input"
+    }
+    missing = sorted(declared - set(merged))
+    if missing:
+        raise ToolkitError("invalid_input", f"unbound input {missing[0]}")
+    tree = sub(folded)
+    return _render(tree)
+
+
+def _walk(node: _Node):
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        yield current
+        pending.extend(current.children)
+
+
+def place(
+    composition: Mapping[str, Any] | Expression,
+    bindings: Mapping[str, Any],
+    result: str,
+    *,
+    extraction: Mapping[str, Any] | None = None,
+) -> list[dict[str, str]]:
+    """Place a composition into ``result`` (one cell or a rectangle).
+
+    Returns edit records ``[{sheet, address, formula}]`` and writes nothing.
+    """
+    if isinstance(composition, Mapping) and composition.get("form") == "set":
+        raise ToolkitError(
+            "invalid_input",
+            "place each set member with place(member, ...)",
+        )
+    sheet, start, end = _parse_result(result)
+    member_cells = None
+    if extraction is not None:
+        member_cells = {
+            item["name"]: item["cell"]
+            for item in extraction.get("intermediates", [])
+            if "name" in item
+        }
+    r1, c1 = _coordinates(start)
+    r2, c2 = _coordinates(end)
+    first_r, last_r = sorted((r1, r2))
+    first_c, last_c = sorted((c1, c2))
+    edits: list[dict[str, str]] = []
+    for row in range(first_r, last_r + 1):
+        for col in range(first_c, last_c + 1):
+            dr, dc = row - first_r, col - first_c
+            # Fresh occurrence cursor per cell so relative copies share forms.
+            formula = render(
+                composition,
+                bindings,
+                sheet=sheet,
+                extraction=extraction,
+                member_cells=member_cells,
+            )
+            if dr or dc:
+                # Shift the rendered formula (anchors honored inside copy).
+                from .expressions import copy_formula
+
+                formula = copy_formula(formula, dr, dc)
+            edits.append(
+                {"sheet": sheet, "address": _address(row, col), "formula": formula}
+            )
+    return edits
+
+
+def _parse_result(result: str) -> tuple[str, str, str]:
+    if not isinstance(result, str) or "!" not in result:
+        raise ToolkitError("invalid_input", "result must be Sheet!A1 or Sheet!A1:B9")
+    sheet_part, rest = result.rsplit("!", 1)
+    if sheet_part.startswith("'") and sheet_part.endswith("'"):
+        sheet = sheet_part[1:-1].replace("''", "'")
+    else:
+        sheet = sheet_part
+    if ":" in rest:
+        start, end = rest.split(":", 1)
+    else:
+        start = end = rest
+    if "!" in start or "!" in end:
+        raise ToolkitError("invalid_input", "3D result references are not allowed")
+    CellReference.parse(start.replace("$", ""), sheet)
+    CellReference.parse(end.replace("$", ""), sheet)
+    return sheet, _canonical(start.replace("$", "")), _canonical(end.replace("$", ""))
+
+
+def normalize_formula(formula: str) -> _Node:
+    """Parse-render-parse normalisation; callers compare numbers by value."""
+    return parse_expression(_render(parse_expression(formula)))
+
+
+def trees_equal_under_n(left: _Node, right: _Node) -> bool:
+    """Parse-tree equality with number nodes compared by value, not token."""
+    if left.kind != right.kind:
+        return False
+    if left.kind == "number":
+        return float(left.value) == float(right.value)
+    if left.kind in {"literal", "missing", "ident"}:
+        return left.value == right.value
+    if left.kind == "cell":
+        return left.value == right.value
+    if left.kind == "range":
+        return left.value == right.value
+    if left.kind in {"unary", "postfix", "call", "binary"}:
+        if left.value != right.value:
+            return False
+        if len(left.children) != len(right.children):
+            return False
+        return all(
+            trees_equal_under_n(a, b) for a, b in zip(left.children, right.children)
+        )
+    if left.kind == "array":
+        return left.value == right.value and all(
+            trees_equal_under_n(a, b) for a, b in zip(left.children, right.children)
+        )
+    return False
+
+
+def formulas_equal_under_n(left: str, right: str) -> bool:
+    return trees_equal_under_n(normalize_formula(left), normalize_formula(right))
+
+
+__all__ = [
+    "extract",
+    "formulas_equal_under_n",
+    "normalize_formula",
+    "place",
+    "render",
+    "trees_equal_under_n",
+]

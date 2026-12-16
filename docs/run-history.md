@@ -1042,6 +1042,19 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
   in generated source.
 
+## 2026-12-16 — Spec 12 composition extract/place (bounded first slice)
+
+- **Change:** New `python/workbook_forge/compositions.py` and
+  `rust/src/compositions.rs` with `extract` / `place` / `render` for scalar
+  arithmetic (`+ - * /`, unary `-`), `SUM`, and `IF`. Companion schema
+  `schemas/composition-extraction.v1.schema.json` and shared fixture
+  `fixtures/composition-cases.jsonl` (hand-derived expecteds). Dual-engine
+  round-trip and value checks. No `schema_version` / `model_version` bump; no
+  agent wire-format change. Inherited refusal codes gain the PrimitiveError /
+  composition blocker tokens.
+- **Out of slice:** full nine-function catalog, array constants, spill,
+  structured refs, defined-name placement, agent `extract` operation.
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/
