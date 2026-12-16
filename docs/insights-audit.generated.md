@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4418**
+- Shared fixture cases: **4430**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'semantic': 462, 'cosmetic': 4}`
 
@@ -146,13 +146,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Mentions | Function |
 | ---: | --- |
-| 1 | `AVEDEV` |
 | 1 | `COVARIANCE.S` |
 | 1 | `DEVSQ` |
 | 1 | `FORECAST` |
 | 1 | `FORECAST.LINEAR` |
-| 1 | `GEOMEAN` |
-| 1 | `HARMEAN` |
 | 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
@@ -209,7 +206,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `TOROW` |
 | 2 | `TREND` |
 | 2 | `TRIM` |
-| 2 | `TRIMMEAN` |
 | 2 | `UPPER` |
 | 2 | `VARPA` |
 | 2 | `VSTACK` |
@@ -278,7 +274,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `QUARTILE.EXC` |
 | 3 | `SHEETS` |
 | 3 | `SQRTPI` |
-| 3 | `STANDARDIZE` |
 | 3 | `STDEV` |
 | 3 | `STDEVP` |
 | 3 | `SUBSTITUTE` |
@@ -292,6 +287,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `WRAPCOLS` |
 | 3 | `ZTEST` |
 | 4 | `ACCRINTM` |
+| 4 | `AVEDEV` |
 | 4 | `AVERAGEIFS` |
 | 4 | `BESSELI` |
 | 4 | `BETA.DIST` |
@@ -319,8 +315,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FISHER` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
+| 4 | `GEOMEAN` |
 | 4 | `GESTEP` |
 | 4 | `GROWTH` |
+| 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
@@ -348,11 +346,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
 | 4 | `SHEET` |
+| 4 | `STANDARDIZE` |
 | 4 | `STDEVA` |
 | 4 | `T.DIST` |
 | 4 | `T.DIST.2T` |
 | 4 | `T.INV.2T` |
 | 4 | `TINV` |
+| 4 | `TRIMMEAN` |
 | 4 | `WEIBULL` |
 | 4 | `YIELD` |
 
