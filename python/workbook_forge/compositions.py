@@ -48,7 +48,8 @@ _PROFILE_LITERAL_HOSTS = frozenset({"SUM", "AVERAGE", "COUNT"})
 _FLATTEN_ROOTS = _ARITHMETIC | frozenset({"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
 _ERRORS = frozenset({"#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!"})
 _REFUSE_ERRORS = frozenset({"#NULL!", "#SPILL!"})
-_CELL_KEY = re.compile(r"^([^!]+)!([A-Za-z]{1,3}[1-9][0-9]*)$")
+# Sheet may contain `!` (Excel allows it when quoted); split on the last `!`.
+_CELL_KEY = re.compile(r"^(.+)!([A-Za-z]{1,3}[1-9][0-9]*)$")
 # Spec D3: placement bindings must be ordinary A1 cells or rectangles — not
 # whole-column / whole-row / 3D / external / array-literal forms.
 _CELL_ADDRESS = re.compile(r"^\$?[A-Za-z]{1,3}\$?[1-9][0-9]*$")
@@ -276,9 +277,10 @@ def _resolve_output(model: dict, output: str) -> str:
     if output in model.get("outputs", {}):
         binding = model["outputs"][output]
         return _resolve(model, binding["sheet"], binding["address"])
-    if "!" not in output:
+    # Same quoted-sheet / last-`!` split as bindings and place results.
+    sheet, address = _split_sheet_address(output)
+    if sheet is None:
         raise ToolkitError("invalid_input", f"unknown output {output}")
-    sheet, address = output.split("!", 1)
     return _resolve(model, sheet, address.replace("$", ""))
 
 
@@ -518,6 +520,10 @@ def _assert_placeable_profiles(
                 pending.append((child, under))
             continue
         if current.kind in {"native_value", "literal"}:
+            # Blank evaluates as Blank; worksheet has no blank literal (only
+            # `=""` empty text). Refuse rather than change the type.
+            if current.value is None:
+                raise ToolkitError("unsupported_operation", "blank_literal")
             if under in _PROFILE_LITERAL_HOSTS and type(current.value) in (bool, str):
                 raise ToolkitError("unsupported_operation", "profile_difference")
             continue
@@ -1650,7 +1656,9 @@ def render(
                 return _Node("number", str(float(value)))
             if isinstance(value, ErrorValue):
                 return _Node("literal", value)
-            if type(value) in (bool, str) or value is None:
+            if value is None:
+                raise ToolkitError("unsupported_operation", "blank_literal")
+            if type(value) in (bool, str):
                 return _Node("literal", value)
             raise ToolkitError("unsupported_operation", "array native_value")
         if node.kind == "missing":
