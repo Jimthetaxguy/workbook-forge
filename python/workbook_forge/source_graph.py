@@ -6,7 +6,7 @@ executable expressions, never in an opaque workbook/manifest restoration field.
 Profile templates are stored as ``source_runtime_v2`` plus successive unified
 diffs (``source_runtime_v{N}.{py,rs}.udiff``). :func:`template` applies those
 diffs so each profile still embeds one self-contained stdlib program; the
-assembled text is byte-identical to the former full ``v3``–``v6`` files.
+assembled text is byte-identical to the former full ``v3``–``v9`` files.
 """
 from __future__ import annotations
 
