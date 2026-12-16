@@ -4705,7 +4705,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DATEDIF",
@@ -5377,7 +5377,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "cosmetic"
     },
     {
       "name": "EXP",
@@ -6193,7 +6193,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IFERROR",
@@ -7044,7 +7044,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "LEN",
@@ -7060,7 +7060,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "cosmetic"
     },
     {
       "name": "LET",
@@ -7380,7 +7380,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "MIN",
@@ -9348,7 +9348,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SUBTOTAL",
@@ -9380,7 +9380,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified",
+      "profile_class": "semantic",
       "semantics": {
         "selected_reference_profile": "A one-cell reference that IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP selects, and the cell that INDEX returns from a range, is still a reference when SUM receives it. Text and logical values in that cell are ignored, as they are for the same cell named directly, so with A1 = TRUE both SUM(A1) and SUM(IF(TRUE,A1)) are 0. A value typed directly and selected the same way is still a typed value, so SUM(IF(TRUE,TRUE)) is 1 and SUM(IF(TRUE,\"5\")) is 5. Microsoft's page Use the SUM function to sum numbers in a range gives =SUM(\"5\", 15, TRUE) = 21 with \"The text value \\\"5\\\" is first translated into a number, and the logical value TRUE is first translated into the number 1.\" and =SUM(A5,A6, 2) = 2 because \"non-numeric values in references are not translated\" and \"the values in those cells are ignored\". Microsoft's CHOOSE page says of SUM(CHOOSE(2,A1:A10,B1:B10,C1:C10)): \"The CHOOSE function is evaluated first, returning the reference B1:B10.\" No Microsoft sentence says what SUM does with a one-cell reference selected by IF or the other functions. Treating it as a reference is a Workbook Forge profile, the same rule this evaluator already applied to COUNT, AND and OR, and it has not been checked in Excel. IFERROR still returns empty text, a typed value, when the selected cell is empty. INDEX is a reference here only when its first argument is a range. The Rust evaluator's INDEX also accepts a typed value or one cell as its first argument, and directly inside SUM that result is read as it was before this profile, so SUM(INDEX(TRUE,1)) is 1 there; the Python evaluator's INDEX returns #VALUE! for it. Behind IF or another selecting function the Rust evaluator still reads such an INDEX result as a reference, so SUM(IF(TRUE,INDEX(TRUE,1))) is 0 there."
       }
@@ -9975,7 +9975,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "cosmetic"
     },
     {
       "name": "TRIMMEAN",

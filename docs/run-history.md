@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evidence / profile_class pilot
+
+- **Change:** Classified nine dual-engine catalog functions' `profile_class`
+  (no engine, fixture, or version bump): `SUM`, `IF`, `DATE`, `LEFT`, `MID`,
+  `SUBSTITUTE` → `semantic`; `LEN`, `TRIM`, `EXACT` → `cosmetic`. Rationale
+  follows `docs/evidence-grades.md` / `docs/behavior-profiles.md` and each
+  function's `semantic_specs` (value-changing Forge profiles vs MS/ECMA-locked
+  primary path).
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`
+  no longer claim every function is unclassified; evidence-grade tests and the
+  Rust catalog check expect the pilot mix; insights appendix regenerated.
+- **Left unclassified:** all other implemented functions; still zero
+  `excel_observed`.
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/
