@@ -1,0 +1,24 @@
+--- source_runtime_v8.py
++++ source_runtime_v9.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v8."""
++"""Embedded independent Python runtime for generated source profile v9."""
+ import math
+ import re
+ import sys
+@@ -166,6 +166,15 @@
+     return num(0.0)
+ 
+ 
++def sqrt_value(value):
++    value = number(value)
++    if value[0] == "e":
++        return value
++    if value[1] < 0:
++        return error("#NUM!")
++    return num(math.sqrt(value[1]))
++
++
+ def if_value(condition, engine, yes, no):
+     condition = unref(condition)
+     if condition[0] == "e":

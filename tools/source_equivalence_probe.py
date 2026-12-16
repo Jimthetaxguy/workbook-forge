@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 8.
+"""Engine versus generated-runtime equivalence matrix for source profile 9.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 8
+SOURCE_PROFILE = 9
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -358,6 +358,27 @@ CASES = [
          "Microsoft general rule: an error value in an argument is the result"),
     Case("SIGN", "signed_zero_result_is_unsigned", "=SIGN(-0)", {}, 0.0,
          "Workbook Forge clears the sign of a calculated zero; " + SIGNED_ZERO),
+    # SQRT (profile 9)
+    Case("SQRT", "microsoft_positive_literal", "=SQRT(16)", {}, 4.0,
+         "Microsoft SQRT example: SQRT(16)=4"),
+    Case("SQRT", "microsoft_negative_is_num_error", "=SQRT(-16)", {}, error("#NUM!"),
+         "Microsoft SQRT domain: SQRT(-16)=#NUM!"),
+    Case("SQRT", "microsoft_nested_abs", "=SQRT(ABS(-16))", {}, 4.0,
+         "Microsoft SQRT example: SQRT(ABS(-16))=4"),
+    Case("SQRT", "cell_reference_perfect_square", "=SQRT(A1)", {"A1": 9}, 3.0,
+         "independent arithmetic: √9 = 3"),
+    Case("SQRT", "blank_coerces_to_zero", "=SQRT(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; √0 = 0"),
+    Case("SQRT", "logical_true_is_one", "=SQRT(TRUE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; √1 = 1"),
+    Case("SQRT", "numeric_text_coerces", '=SQRT("25")', {}, 5.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; √25 = 5"),
+    Case("SQRT", "non_numeric_text_is_value_error", '=SQRT("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("SQRT", "error_propagates", "=SQRT(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through SQRT"),
+    Case("SQRT", "zero_result_is_unsigned", "=SQRT(0)", {}, 0.0,
+         "independent arithmetic: √0 = 0; " + SIGNED_ZERO),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
