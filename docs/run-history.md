@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — SUMX* pairwise thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine pairwise sum-of-squares
+  helpers `SUMX2MY2` / `SUMX2PY2` / `SUMXMY2`. Fixtures 4,069→4,081 (+12).
+  Stacked on CONVERT densify (#365 on #363/#360/#355/#350); does not touch
+  IM*/database, PERCENTRANK-info, BIT*/octal, regression, securities,
+  ISERR*, or CONVERT name sets.
+- **Names:** `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2` only. Case ids avoid the four
+  existing main `sumx*` rows and sibling densify lanes.
+- **Expected values:** Microsoft SUMX* published examples / remarks and
+  independent exact integer `Σ` arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — CONVERT unit thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine `CONVERT` unit groups

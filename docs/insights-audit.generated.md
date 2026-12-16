@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4069**
+- Shared fixture cases: **4081**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (226)
+## Implemented functions with fewer than 5 fixture mentions (223)
 
 | Mentions | Function |
 | ---: | --- |
@@ -217,8 +217,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `STDEV` |
 | 1 | `STDEVP` |
 | 1 | `STDEVPA` |
-| 1 | `SUMX2PY2` |
-| 1 | `SUMXMY2` |
 | 1 | `T.DIST.2T` |
 | 1 | `TDIST` |
 | 1 | `TTEST` |
@@ -264,7 +262,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
-| 2 | `SUMX2MY2` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
