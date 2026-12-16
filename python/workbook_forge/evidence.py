@@ -27,7 +27,10 @@ classified (pilot text/date/selection helpers plus a second batch of averages,
 rounding, dates, lookups, and related names as ``semantic``; zero-arg
 ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
 ``unclassified``. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+``semantic``, because an unreviewed rule may change a value. A ``cosmetic``
+function called outside its catalog arity, such as ``PI(1)``, calculates a
+Forge ``#VALUE!`` profile, so strict export refuses that call
+(``arity_profile``).
 """
 
 from __future__ import annotations
