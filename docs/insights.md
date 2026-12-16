@@ -15,7 +15,7 @@ dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
 **Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
-521 inventory functions; 4,320 shared fixture cases; 466 semantic specs;
+521 inventory functions; 4,332 shared fixture cases; 466 semantic specs;
 456 remain `evidence_grade: dual_engine` and ten (`LET`, `VALUETOTEXT`,
 `BESSELI`/`BESSELK`/`BESSELY`, `FORMULATEXT`, `ISFORMULA`, `ISREF`, `SHEET`,
 `SHEETS`) are `expected_value`; all are still `profile_class: unclassified`;
