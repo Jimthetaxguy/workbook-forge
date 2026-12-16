@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 16 TRUNC
+
+- **Change:** Added scalar `TRUNC` to generated-source profile 16 for
+  independent Rust and Python runtimes. Profiles 2–15 stay frozen; packaged CLI
+  default moves to `graph-v16`. One required scalar plus optional `num_digits`
+  (omitted → 0); shared Forge numeric coercer (blank/Boolean/numeric text);
+  toward-zero truncation (not floor); fractional `num_digits` truncate toward
+  zero; `num_digits` outside -308..308 → `#NUM!`; unsigned zero; ranges refused
+  at compile time.
+- **Expected values:** Microsoft / independent `TRUNC(8.9)=8`, `TRUNC(-8.9)=-8`,
+  and `TRUNC(8.9,0)=8` plus coercion arithmetic — never either engine.
+  Float-displayed Microsoft precision rows omitted.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Source compiler profile 15 RADIANS
 
 - **Change:** Added scalar `RADIANS` to generated-source profile 15 for

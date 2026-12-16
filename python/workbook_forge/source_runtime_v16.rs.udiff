@@ -1,0 +1,31 @@
+--- source_runtime_v15.rs
++++ source_runtime_v16.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v15.
++// Embedded independent Rust runtime for generated source profile v16.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -85,6 +85,26 @@
+ fn radians_value(value: V) -> V { match number(value) { V::N(n) => { let factor = std::f64::consts::PI / 180.0; num(n * factor) }, value => value } }
++fn trunc_value(value: V, digits: V) -> V {
++    let value = match number(value) { V::N(n) => n, other => return other };
++    let digit_count = match digits {
++        V::M => 0i32,
++        other => match number(other) {
++            V::N(n) => {
++                let truncated = n.trunc();
++                if truncated < -308.0 || truncated > 308.0 { return error("#NUM!"); }
++                truncated as i32
++            }
++            other => return other,
++        },
++    };
++    if digit_count == 0 { return num(value.trunc()); }
++    let factor = 10f64.powi(digit_count);
++    if !factor.is_finite() || factor == 0.0 { return error("#NUM!"); }
++    num((value * factor).trunc() / factor)
++}
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {

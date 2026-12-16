@@ -64,6 +64,7 @@ workbook_forge = [
     "source_runtime_v13.py.udiff",
     "source_runtime_v14.py.udiff",
     "source_runtime_v15.py.udiff",
+    "source_runtime_v16.py.udiff",
     "source_runtime_v3.rs.udiff",
     "source_runtime_v4.rs.udiff",
     "source_runtime_v5.rs.udiff",
@@ -77,6 +78,7 @@ workbook_forge = [
     "source_runtime_v13.rs.udiff",
     "source_runtime_v14.rs.udiff",
     "source_runtime_v15.rs.udiff",
+    "source_runtime_v16.rs.udiff",
 ]
 
 # The wheel targets the stable ABI so one build serves every CPython from 3.12 on.

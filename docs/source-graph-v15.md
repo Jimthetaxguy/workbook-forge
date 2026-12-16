@@ -2,7 +2,7 @@
 
 Profile 15 extends the versioned generated-source dialect with `RADIANS` while
 leaving profiles 2–14 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v15`; the compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v16` after profile 16; pass `--profile graph-v15` for this profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
 still selects graph-v2 unless `version=15` is supplied.
 
@@ -10,7 +10,7 @@ still selects graph-v2 unless `version=15` is supplied.
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–15 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–16 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -29,6 +29,7 @@ assembled by `source_graph.template`.
 | 13 | `source_runtime_v13.py.udiff` | `source_runtime_v13.rs.udiff` | [source-graph-v13.md](source-graph-v13.md) | Scalar EXP |
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | this page | Scalar RADIANS |
+| 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v15
@@ -65,12 +66,12 @@ translated in a later profile.
 
 Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
-`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` still has
+`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` still has
 `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
-`TRUNC`/`PI` and other dual-engine functions are still deferred to later
-profiles.
+`PI` and other dual-engine functions are still deferred to later
+profiles. Profile 16 adds `TRUNC`.
 
 ## Evidence
 

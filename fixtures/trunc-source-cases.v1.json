@@ -1,0 +1,46 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/trunc-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's TRUNC toward-zero examples (TRUNC(8.9)=8, TRUNC(-8.9)=-8) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. TRUNC(8.9,0)=8 is independent arithmetic with explicit num_digits 0. These are implementation fixtures, not Excel observations. Float-displayed Microsoft precision rows are omitted.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 2.9,
+    "A2": null,
+    "A3": true,
+    "A4": "8.9",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=TRUNC(8.9)",
+    "B2": "=TRUNC(-8.9)",
+    "B3": "=TRUNC(8)",
+    "B4": "=TRUNC(-8)",
+    "B5": "=TRUNC(0.5)",
+    "B6": "=TRUNC(-0.5)",
+    "B7": "=TRUNC(8.9,0)",
+    "B8": "=TRUNC(A1)",
+    "B9": "=TRUNC(A2)",
+    "B10": "=TRUNC(A3)",
+    "B11": "=TRUNC(A4)",
+    "B12": "=TRUNC(A5)",
+    "B13": "=TRUNC(A6)"
+  },
+  "expected": {
+    "B1": 8,
+    "B2": -8,
+    "B3": 8,
+    "B4": -8,
+    "B5": 0,
+    "B6": 0,
+    "B7": 8,
+    "B8": 2,
+    "B9": 0,
+    "B10": 1,
+    "B11": 8,
+    "B12": {"error": "#VALUE!"},
+    "B13": {"error": "#N/A"}
+  }
+}

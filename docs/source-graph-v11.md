@@ -2,16 +2,16 @@
 
 Profile 11 extends the versioned generated-source dialect with `INT` while
 leaving profiles 2–10 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v15` after profile 15; pass `--profile graph-v11` for this
+defaults to `graph-v16` after profile 16; pass `--profile graph-v11` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=11` is supplied. Current tip: [source profile 15](source-graph-v15.md).
+graph-v2 unless `version=11` is supplied. Current tip: [source profile 16](source-graph-v16.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–15 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–16 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -30,6 +30,7 @@ assembled by `source_graph.template`.
 | 13 | `source_runtime_v13.py.udiff` | `source_runtime_v13.rs.udiff` | [source-graph-v13.md](source-graph-v13.md) | Scalar EXP |
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
+| 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v11
@@ -68,7 +69,7 @@ Every inventory name outside
 `catalog/compiler-coverage.v1.json` (both language rows) for this profile.
 Profile 12 adds `LN` and profile 13 adds `EXP`. Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
-`EXP`/`TRUNC` and other dual-engine functions are still deferred to later
+`PI` and other dual-engine functions are still deferred to later
 profiles.
 
 ## Evidence
