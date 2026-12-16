@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — REGEXEXTRACT / REGEXREPLACE / REGEXTEST
+
+- **Change:** Dual-engine `REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE`
+  behind an explicit Excel-regex semantic profile (not a full PCRE2 claim).
+  Shared subset covers Microsoft's documented examples; lookaround,
+  pattern backreferences, possessive quantifiers, recursion/verbs, Unicode
+  property escapes, and empty patterns refuse with `#VALUE!`.
+  `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
+- **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
+  crates in `catalog/dependency-licenses.json`.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,429
+  (+25), sources 496→499, semantic specs 466→469.
+- **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
+  BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
+- **Base:** Restacked onto `main` after #288 (`123a1d2`).
+
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 
 - **Change:** Dual-engine INDEX attaches reference provenance only when its
@@ -35,8 +51,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   fixture counts 4,404→4,418.
 - **Follow-up:** one-cell OFFSET returns a bare scalar and relies on AST
   `returns_reference`; INDEX now treats that first argument as a reference
-  source so `COUNT(INDEX(OFFSET(A1,0,0),1))` stays 0 with TRUE.
-## 2026-12-16 — Evaluator peels (Python TVM catch-up + AMOR*)
+  source so `COUNT(INDEX(OFFSET(A1,0,0),1))` stays 0 with TRUE.## 2026-12-16 — Evaluator peels (Python TVM catch-up + AMOR*)
 
 - **Change:** Zero-behavior moves: Python TVM payment family (`FV`/`PV`/`PMT`/
   `IPMT`/`PPMT`/`CUMIPMT`/`CUMPRINC` + log helpers) from `__init__.py` into
@@ -46,8 +61,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Left in entry modules:** coupon day-count helpers; Rust positional
   text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; delimiter
   helper still shared with TEXTSPLIT).
-- **Docs:** P1-B1 advanced; insights appendix regenerated.
+- **Docs:** P1-B1 advanced; insights audit regenerated.
 - **Restack note:** Rebased onto `main` through #287 (`33824d1`).
+
 
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 

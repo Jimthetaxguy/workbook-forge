@@ -13,6 +13,7 @@
 
 use super::*;
 
+use regex::RegexBuilder;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -1367,6 +1368,201 @@ pub(super) fn text_call(
             }
             _ => Err(FormulaError::Value),
         },
+    }
+}
+
+/// Patterns outside the shared Workbook Forge Excel-regex profile (not full PCRE).
+fn regex_profile_refused(pattern: &str) -> bool {
+    pattern.is_empty()
+        || pattern.contains("(?=")
+        || pattern.contains("(?!")
+        || pattern.contains("(?<=")
+        || pattern.contains("(?<!")
+        || pattern.contains("(?>")
+        || pattern.contains("(?(")
+        || pattern.contains("(*")
+        || pattern.contains("(?R")
+        || pattern.contains("(?0")
+        || pattern.contains(r"\g<")
+        || pattern.contains(r"\g'")
+        || pattern.contains(r"\p{")
+        || pattern.contains(r"\P{")
+        || pattern.contains(r"\K")
+        || pattern.contains("++")
+        || pattern.contains("*+")
+        || pattern.contains("?+")
+        || pattern.contains("}+")
+        || regex_has_backreference(pattern)
+}
+
+fn regex_has_backreference(pattern: &str) -> bool {
+    let bytes = pattern.as_bytes();
+    let mut index = 0;
+    while index + 1 < bytes.len() {
+        if bytes[index] == b'\\' {
+            let next = bytes[index + 1];
+            if (b'1'..=b'9').contains(&next) {
+                return true;
+            }
+            index += 2;
+            continue;
+        }
+        index += 1;
+    }
+    false
+}
+
+fn compile_excel_regex(pattern: &str, case_insensitive: bool) -> Result<regex::Regex, FormulaError> {
+    if regex_profile_refused(pattern) {
+        return Err(FormulaError::Value);
+    }
+    RegexBuilder::new(pattern)
+        .case_insensitive(case_insensitive)
+        .build()
+        .map_err(|_| FormulaError::Value)
+}
+
+fn regex_optional_flag(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+    allowed: &[i32],
+) -> Result<i32, FormulaError> {
+    if index >= args.len() || matches!(args[index], Expr::Missing) {
+        return Ok(0);
+    }
+    let truncated = number_argument(&args[index], env)?.trunc() as i32;
+    if !allowed.contains(&truncated) {
+        return Err(FormulaError::Value);
+    }
+    Ok(truncated)
+}
+
+/// REGEXTEST / REGEXEXTRACT / REGEXREPLACE under the Excel-regex profile.
+#[inline(never)]
+pub(super) fn regex_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "REGEXTEST" => {
+            arity(name, args, 2, 3)?;
+            let values = scalar_arguments(&args[..2], env)?;
+            let case_sensitivity = regex_optional_flag(args, 2, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            Ok(scalar(Value::Bool(compiled.is_match(&text))))
+        }
+        "REGEXEXTRACT" => {
+            arity(name, args, 2, 4)?;
+            let values = scalar_arguments(&args[..2], env)?;
+            let return_mode = regex_optional_flag(args, 2, env, &[0, 1, 2])?;
+            let case_sensitivity = regex_optional_flag(args, 3, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            match return_mode {
+                0 => {
+                    let Some(matched) = compiled.find(&text) else {
+                        return Err(FormulaError::NA);
+                    };
+                    Ok(scalar(bounded_text(matched.as_str().to_string())?))
+                }
+                1 => {
+                    let matches: Vec<String> = compiled
+                        .find_iter(&text)
+                        .map(|item| item.as_str().to_string())
+                        .collect();
+                    if matches.is_empty() {
+                        return Err(FormulaError::NA);
+                    }
+                    if matches.len() > MAX_ARRAY_CELLS {
+                        return Err(FormulaError::Num);
+                    }
+                    let mut row = Vec::with_capacity(matches.len());
+                    for item in matches {
+                        match bounded_text(item)? {
+                            Value::Text(text_item) => row.push(Value::Text(text_item)),
+                            other => row.push(other),
+                        }
+                    }
+                    ArrayValue::new(vec![row]).map(CalcValue::Array)
+                }
+                _ => {
+                    let Some(captures) = compiled.captures(&text) else {
+                        return Err(FormulaError::NA);
+                    };
+                    if compiled.captures_len() <= 1 {
+                        return Err(FormulaError::NA);
+                    }
+                    let mut row = Vec::with_capacity(compiled.captures_len() - 1);
+                    for index in 1..compiled.captures_len() {
+                        let text_item = captures
+                            .get(index)
+                            .map(|item| item.as_str().to_string())
+                            .unwrap_or_default();
+                        match bounded_text(text_item)? {
+                            Value::Text(text_item) => row.push(Value::Text(text_item)),
+                            other => row.push(other),
+                        }
+                    }
+                    if row.len() > MAX_ARRAY_CELLS {
+                        return Err(FormulaError::Num);
+                    }
+                    ArrayValue::new(vec![row]).map(CalcValue::Array)
+                }
+            }
+        }
+        "REGEXREPLACE" => {
+            arity(name, args, 3, 5)?;
+            let values = scalar_arguments(&args[..3], env)?;
+            let occurrence = if args.len() >= 4 && !matches!(args[3], Expr::Missing) {
+                number_argument(&args[3], env)?.trunc() as i32
+            } else {
+                0
+            };
+            let case_sensitivity = regex_optional_flag(args, 4, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let replacement = to_text(&values[2])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            let captures: Vec<_> = compiled.captures_iter(&text).collect();
+            if captures.is_empty() {
+                return Ok(scalar(bounded_text(text)?));
+            }
+            let selected: Vec<usize> = if occurrence == 0 {
+                (0..captures.len()).collect()
+            } else if occurrence > 0 {
+                let index = occurrence as usize;
+                if index > captures.len() {
+                    return Ok(scalar(bounded_text(text)?));
+                }
+                vec![index - 1]
+            } else {
+                let index = captures.len() as i32 + occurrence;
+                if index < 0 {
+                    return Ok(scalar(bounded_text(text)?));
+                }
+                vec![index as usize]
+            };
+            let selected_set: HashSet<usize> = selected.into_iter().collect();
+            let mut parts = String::new();
+            let mut cursor = 0;
+            for (index, caps) in captures.iter().enumerate() {
+                if !selected_set.contains(&index) {
+                    continue;
+                }
+                let matched = caps.get(0).expect("whole match");
+                parts.push_str(&text[cursor..matched.start()]);
+                caps.expand(&replacement, &mut parts);
+                cursor = matched.end();
+            }
+            parts.push_str(&text[cursor..]);
+            Ok(scalar(bounded_text(parts)?))
+        }
+        _ => Err(FormulaError::Name),
     }
 }
 

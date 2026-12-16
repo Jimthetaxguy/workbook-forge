@@ -14,7 +14,7 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
+**Scope snapshot (from the appendix).** 469 implemented / 52 catalog-only of
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
@@ -125,10 +125,11 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-55 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
-`ARRAYTOTEXT`. `TEXTSPLIT` shipped 2026-12-15 (array result, no spill).
-`LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY` shipped
-2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
+52 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
+`ARRAYTOTEXT`. `REGEXEXTRACT`/`REGEXREPLACE`/`REGEXTEST` shipped 2026-12-16
+(Excel-regex profile, not full PCRE). `TEXTSPLIT` shipped 2026-12-15 (array
+result, no spill). `LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY`
+shipped 2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
 (`MMULT`/…), `LOOKUP`, and `PERCENTOF` shipped 2026-12-15 (batch thirteen).
 Rank 6 reciprocal trigonometry and rank 7 simple
 financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/

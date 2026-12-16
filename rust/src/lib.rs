@@ -1406,6 +1406,9 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
                 "TEXTSPLIT" => textsplit_call(args, env),
+                "REGEXTEST" | "REGEXEXTRACT" | "REGEXREPLACE" => {
+                    worksheet_functions::regex_call(name, args, env)
+                }
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
                 | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
                 | "SORTBY" | "TRIMRANGE" => {

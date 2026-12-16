@@ -15781,93 +15781,118 @@
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "regex-lookaround-refused-profile",
+        "regexextract-all-names-microsoft",
+        "regexextract-capture-groups-mode2",
+        "regexextract-digits-exceljet",
+        "regexextract-first-name-microsoft",
+        "regexextract-invalid-return-mode",
+        "regexextract-mode2-no-groups-na",
+        "regexextract-no-match-na",
+        "regexextract-phones-microsoft"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Regex engine surface deferred with Excel regex semantics"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "REGEXREPLACE",
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "regexreplace-all-digits-occurrence0",
+        "regexreplace-first-occurrence",
+        "regexreplace-groups-microsoft",
+        "regexreplace-last-occurrence",
+        "regexreplace-phone-prefix-microsoft"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Regex engine surface deferred with Excel regex semantics"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "REGEXTEST",
       "category": "Text",
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "regex-empty-pattern-refused-profile",
+        "regex-invalid-pattern-value",
+        "regextest-case-insensitive-flag",
+        "regextest-digits-microsoft",
+        "regextest-error-propagates",
+        "regextest-letter-microsoft",
+        "regextest-lower-class-microsoft",
+        "regextest-phone-anchored-microsoft",
+        "regextest-phone-anchored-miss-microsoft",
+        "regextest-upper-class-microsoft",
+        "regextest-vowels-microsoft"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "deterministic_excel_semantics_target",
-      "unsupported_reason": "Regex engine surface deferred with Excel regex semantics"
+      "runtime_contract": "deterministic_excel_semantics_target"
     },
     {
       "name": "REGISTER.ID",

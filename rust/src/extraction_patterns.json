@@ -2872,22 +2872,22 @@
       "name": "REGEXEXTRACT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "REGEXREPLACE": {
       "name": "REGEXREPLACE",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "REGEXTEST": {
       "name": "REGEXTEST",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "REGISTER.ID": {
       "name": "REGISTER.ID",

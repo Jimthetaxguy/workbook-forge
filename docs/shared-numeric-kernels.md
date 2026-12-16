@@ -20,6 +20,7 @@ published tables, or hand arithmetic — never from either engine.
 | Bessel I / K / Y | `_bessel_*` next to ERF | `bessel_*` next to ERF | `BESSELI`, `BESSELK`, `BESSELY` |
 | Inverse monotone | `_inv_monotone` | `inv_monotone` | `*INV` distributions |
 | Complex parse/format | `_parse_complex` … `_complex_div`, `_excel_general_number` | `parse_complex` … `complex_div`, `excel_general_number` | `IM*` (reciprocal trig shares one sin/cos pair), `VALUETOTEXT` General digits |
+| Excel-regex profile | `_regex_call` / `_compile_excel_regex` in `worksheet_functions.py` | `regex_call` / `compile_excel_regex` in `worksheet_functions.rs` (`regex` crate) | `REGEXTEST` / `REGEXEXTRACT` / `REGEXREPLACE` (shared subset, not full PCRE) |
 | Twos-complement base | `_parse_twos_complement` … | `parse_twos_complement` … | `BIN2*` / `DEC2*` / `HEX2*` / `OCT2*` |
 | CONVERT units | `_init_convert_units` | `convert_units` | `CONVERT` |
 | Matrix | `_numeric_matrix` … `_matrix_inverse` | `numeric_matrix` … `matrix_inverse` | `MMULT` / `MINVERSE` / `MDETERM` / `MUNIT` |

@@ -1,8 +1,8 @@
-"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
-coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
-array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, XOR,
-NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*, TVM payment family
-(FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
+"""Text (including REGEX*), lookup, aggregate/stat, cash-flow, simple-financial,
+discount/maturity, coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers,
+base conversion, array-shaping, scalar math (including trigonometry),
+bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
+TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
 FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
@@ -107,6 +107,29 @@ _TEXT_FUNCTION_ARITY = {
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+_REGEX_FUNCTION_ARITY = {
+    "REGEXTEST": (2, 3),
+    "REGEXEXTRACT": (2, 4),
+    "REGEXREPLACE": (3, 5),
+}
+# Workbook Forge Excel-regex profile: refuse PCRE/Python constructs that the
+# shared Rust `regex` crate cannot compile, so both engines agree.
+_REGEX_UNSUPPORTED = re.compile(
+    r"(?:"
+    r"\(\?[=!<]"  # lookaround
+    r"|\(\?<[=!]"  # lookbehind
+    r"|\(\?>"  # atomic group
+    r"|\(\?\("  # conditional
+    r"|\(\*|\(\?R|\(\?0"  # verbs / recursion
+    r"|\\[1-9]"  # backreferences
+    r"|\\g[<']"  # named/numbered backrefs
+    r"|\\[pP]\{"  # Unicode property escapes
+    r"|\\K"  # keep-out
+    r"|[+*][+]|\?[+]|\}\+"  # possessive quantifiers (not non-greedy ? forms)
+    r")"
+)
+_REGEX_REPL_TOKEN = re.compile(r"\$(\d+)|\$\$")
+_MAX_REGEX_ARRAY_CELLS = 100_000
 _TEXT_FORMAT_ARITY = {
     "FIXED": (1, 3),
     "DOLLAR": (1, 2),
@@ -756,6 +779,242 @@ def _valuetotext_call(
         if isinstance(rendered, ErrorValue):
             return rendered
     return _bounded_text(rendered, "VALUETOTEXT")
+
+
+def _regex_profile_refused(pattern: str) -> ErrorValue | None:
+    """Refuse pattern constructs outside the shared Excel-regex profile."""
+    if pattern == "":
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX empty pattern is unsupported in this evaluator profile",
+        )
+    if _REGEX_UNSUPPORTED.search(pattern) is not None:
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX pattern uses a construct outside the Workbook Forge Excel-regex profile",
+        )
+    return None
+
+
+def _compile_excel_regex(pattern: str, case_insensitive: bool) -> re.Pattern[str] | ErrorValue:
+    """Compile a pattern under the shared Excel-regex profile (not full PCRE)."""
+    refused = _regex_profile_refused(pattern)
+    if refused is not None:
+        return refused
+    flags = re.IGNORECASE if case_insensitive else 0
+    try:
+        return re.compile(pattern, flags)
+    except re.error:
+        return ErrorValue("#VALUE!", "REGEX pattern is invalid in this evaluator profile")
+
+
+def _expand_excel_regex_replacement(template: str, match: re.Match[str]) -> str:
+    """Expand Excel-style ``$n`` / ``$$`` replacement tokens (Microsoft REGEXREPLACE)."""
+
+    def replace(token: re.Match[str]) -> str:
+        if token.group(0) == "$$":
+            return "$"
+        index = int(token.group(1))
+        try:
+            captured = match.group(index)
+        except IndexError:
+            return ""
+        return "" if captured is None else captured
+
+    return _REGEX_REPL_TOKEN.sub(replace, template)
+
+
+def _regex_optional_flag(
+    children: tuple[_Node, ...],
+    index: int,
+    *,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    allowed: set[int],
+    label: str,
+) -> int | ErrorValue:
+    """Read an optional truncated integer flag; omitted defaults to 0."""
+    if len(children) <= index or children[index].kind == "missing":
+        return 0
+    number = _number_argument(children[index], cells, sheet_name, budget)
+    if isinstance(number, ErrorValue):
+        return number
+    truncated = math.trunc(number)
+    if truncated not in allowed:
+        return ErrorValue("#VALUE!", f"{label} must be one of {sorted(allowed)}")
+    return truncated
+
+
+def _regex_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """REGEXTEST / REGEXEXTRACT / REGEXREPLACE under the Excel-regex profile."""
+    low, high = _REGEX_FUNCTION_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "REGEXTEST":
+        values = _scalar_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        case_sensitivity = _regex_optional_flag(
+            children,
+            2,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1},
+            label="REGEXTEST case_sensitivity",
+        )
+        if isinstance(case_sensitivity, ErrorValue):
+            return case_sensitivity
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        pattern_text = _text(values[1])
+        if isinstance(pattern_text, ErrorValue):
+            return pattern_text
+        compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+        if isinstance(compiled, ErrorValue):
+            return compiled
+        return compiled.search(text) is not None
+
+    if name == "REGEXEXTRACT":
+        values = _scalar_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        return_mode = _regex_optional_flag(
+            children,
+            2,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1, 2},
+            label="REGEXEXTRACT return_mode",
+        )
+        if isinstance(return_mode, ErrorValue):
+            return return_mode
+        case_sensitivity = _regex_optional_flag(
+            children,
+            3,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1},
+            label="REGEXEXTRACT case_sensitivity",
+        )
+        if isinstance(case_sensitivity, ErrorValue):
+            return case_sensitivity
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        pattern_text = _text(values[1])
+        if isinstance(pattern_text, ErrorValue):
+            return pattern_text
+        compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+        if isinstance(compiled, ErrorValue):
+            return compiled
+        if return_mode == 0:
+            match = compiled.search(text)
+            if match is None:
+                return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+            return _bounded_text(match.group(0), "REGEXEXTRACT")
+        if return_mode == 1:
+            matches = [item.group(0) for item in compiled.finditer(text)]
+            if not matches:
+                return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+            if len(matches) > _MAX_REGEX_ARRAY_CELLS:
+                return ErrorValue("#NUM!", "REGEXEXTRACT exceeds the 100000-cell evaluation limit")
+            bounded: list[str] = []
+            for item in matches:
+                text_item = _bounded_text(item, "REGEXEXTRACT")
+                if isinstance(text_item, ErrorValue):
+                    return text_item
+                bounded.append(text_item)
+            return ArrayValue((tuple(bounded),))
+        # return_mode 2: capturing groups from the first match
+        match = compiled.search(text)
+        if match is None:
+            return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+        if compiled.groups == 0:
+            return ErrorValue(
+                "#N/A",
+                "REGEXEXTRACT return_mode 2 requires capturing groups in this evaluator profile",
+            )
+        groups: list[str] = []
+        for index in range(1, compiled.groups + 1):
+            captured = match.group(index)
+            text_item = _bounded_text("" if captured is None else captured, "REGEXEXTRACT")
+            if isinstance(text_item, ErrorValue):
+                return text_item
+            groups.append(text_item)
+        if len(groups) > _MAX_REGEX_ARRAY_CELLS:
+            return ErrorValue("#NUM!", "REGEXEXTRACT exceeds the 100000-cell evaluation limit")
+        return ArrayValue((tuple(groups),))
+
+    # REGEXREPLACE
+    values = _scalar_arguments(children[:3], cells, sheet_name, budget)
+    if isinstance(values, ErrorValue):
+        return values
+    occurrence = 0
+    if len(children) >= 4 and children[3].kind != "missing":
+        number = _number_argument(children[3], cells, sheet_name, budget)
+        if isinstance(number, ErrorValue):
+            return number
+        occurrence = math.trunc(number)
+    case_sensitivity = _regex_optional_flag(
+        children,
+        4,
+        cells=cells,
+        sheet_name=sheet_name,
+        budget=budget,
+        allowed={0, 1},
+        label="REGEXREPLACE case_sensitivity",
+    )
+    if isinstance(case_sensitivity, ErrorValue):
+        return case_sensitivity
+    text = _text(values[0])
+    if isinstance(text, ErrorValue):
+        return text
+    pattern_text = _text(values[1])
+    if isinstance(pattern_text, ErrorValue):
+        return pattern_text
+    replacement = _text(values[2])
+    if isinstance(replacement, ErrorValue):
+        return replacement
+    compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+    if isinstance(compiled, ErrorValue):
+        return compiled
+    matches = list(compiled.finditer(text))
+    if not matches:
+        return _bounded_text(text, "REGEXREPLACE")
+    if occurrence == 0:
+        selected_indexes = set(range(len(matches)))
+    elif occurrence > 0:
+        if occurrence > len(matches):
+            return _bounded_text(text, "REGEXREPLACE")
+        selected_indexes = {occurrence - 1}
+    else:
+        index = len(matches) + occurrence
+        if index < 0:
+            return _bounded_text(text, "REGEXREPLACE")
+        selected_indexes = {index}
+    parts: list[str] = []
+    cursor = 0
+    for index, match in enumerate(matches):
+        if index not in selected_indexes:
+            continue
+        parts.append(text[cursor:match.start()])
+        parts.append(_expand_excel_regex_replacement(replacement, match))
+        cursor = match.end()
+    parts.append(text[cursor:])
+    return _bounded_text("".join(parts), "REGEXREPLACE")
 
 
 def _text_call(

@@ -2927,6 +2927,8 @@ def _eval(
             return _text_extract(name, node.children, cells, sheet_name, budget)
         if name == "TEXTSPLIT":
             return _textsplit_call(node.children, cells, sheet_name, budget)
+        if name in _REGEX_FUNCTION_ARITY:
+            return _regex_call(name, node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
         if name in _SCALAR_MATH_ARITY:
@@ -4962,6 +4964,7 @@ from .worksheet_functions import (  # noqa: E402
     _STAT_DIST_ARITY,
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
+    _REGEX_FUNCTION_ARITY,
     _address_call,
     _a_aggregate_call,
     _aggregate_call,
@@ -5007,6 +5010,7 @@ from .worksheet_functions import (  # noqa: E402
     _sumproduct_call,
     _text_call,
     _text_format_call,
+    _regex_call,
     _type_info_call,
     _SCALAR_MATH_ARITY,
     _bit_base_call,

@@ -19,7 +19,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Count | Category |
 | ---: | --- |
-| 18 | Text |
+| 15 | Text |
 | 7 | Logical |
 | 7 | Cube |
 | 7 | Lookup and reference |
@@ -62,8 +62,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 9899 | `python/workbook_forge/worksheet_functions.py` |
 | 6220 | `python/workbook_forge/__init__.py` |
-| 2401 | `python/workbook_forge/workbook.py` |
-| 1950 | `python/workbook_forge/xlsx.py` |
+| 2401 | `python/workbook_forge/workbook.py` || 1950 | `python/workbook_forge/xlsx.py` |
 | 1335 | `python/workbook_forge/python_engine.py` |
 | 1284 | `python/workbook_forge/model.py` |
 | 1056 | `python/workbook_forge/source_graph.py` |
@@ -107,7 +106,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
-| 553 | `web/univer-spike/src/function-notes.ts` |
+| 556 | `web/univer-spike/src/function-notes.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |
