@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "30925d88899eaa0a9637e797e6c5d85ed6da88021b0c44dbf0a014579ceacae8",
+  "formula_fixture_sha256": "267d3dcc27315c665a471bd6d0f15d7de906da98005af8c5865969a926af848c",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5182,6 +5182,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dcount-apple-age",
+        "dcount-apple-pear-profit",
         "dcount-apple-pear-yield",
         "dcount-ms-height-band",
         "dcount-text-field-independent"
@@ -9003,6 +9004,7 @@
         "imabs-independent-3-4i",
         "imabs-microsoft-5-12i",
         "imabs-of-i",
+        "imabs-of-minus-i",
         "imabs-of-one",
         "imabs-of-plain-four",
         "imabs-of-zero",
@@ -9077,6 +9079,7 @@
         "imaginary-noncomplex-is-num",
         "imaginary-of-i",
         "imaginary-of-minus-i",
+        "imaginary-of-minus-one",
         "imaginary-of-one",
         "imaginary-of-plain-four",
         "imaginary-of-zero",
@@ -9151,7 +9154,9 @@
         "imconjugate-bool-is-value",
         "imconjugate-independent-3-4i",
         "imconjugate-noncomplex-is-num",
+        "imconjugate-of-i",
         "imconjugate-of-minus-i",
+        "imconjugate-of-minus-one",
         "imconjugate-of-one",
         "imconjugate-of-real-five",
         "imconjugate-of-zero",
@@ -9364,6 +9369,7 @@
         "imdiv-microsoft-neg238",
         "imdiv-minus-i-over-i",
         "imdiv-noncomplex-is-num",
+        "imdiv-one-over-one",
         "imdiv-ten-over-two",
         "imdiv-unchanged-by-one",
         "imdiv-zero-divisor-is-num"
@@ -9472,7 +9478,8 @@
         "imlog10-independent-3-4i",
         "imlog10-noncomplex-is-num",
         "imlog10-of-hundred",
-        "imlog10-of-one"
+        "imlog10-of-one",
+        "imlog10-of-ten"
       ],
       "languages": {
         "python": {
@@ -9508,7 +9515,8 @@
         "imlog2-independent-3-4i",
         "imlog2-noncomplex-is-num",
         "imlog2-of-eight",
-        "imlog2-of-one"
+        "imlog2-of-one",
+        "imlog2-of-two"
       ],
       "languages": {
         "python": {
@@ -9585,8 +9593,10 @@
         "improduct-of-i",
         "improduct-of-minus-i",
         "improduct-of-minus-one",
+        "improduct-of-minus-one-twice",
         "improduct-of-one",
         "improduct-of-zero",
+        "improduct-one-times-one",
         "improduct-range-cells"
       ],
       "languages": {
@@ -9841,7 +9851,8 @@
         "imsub-independent-5-3i",
         "imsub-microsoft-13-4i-5-3i",
         "imsub-noncomplex-is-num",
-        "imsub-of-zero"
+        "imsub-of-zero",
+        "imsub-one-minus-one"
       ],
       "languages": {
         "python": {
@@ -9884,6 +9895,7 @@
         "imsum-of-minus-one",
         "imsum-of-one",
         "imsum-of-zero",
+        "imsum-one-plus-minus-one",
         "imsum-range-cells"
       ],
       "languages": {

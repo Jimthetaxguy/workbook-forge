@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4224**
+- Shared fixture cases: **4236**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (215)
+## Implemented functions with fewer than 5 fixture mentions (214)
 
 | Mentions | Function |
 | ---: | --- |
@@ -314,7 +314,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `CONFIDENCE.NORM` |
 | 4 | `DAVERAGE` |
 | 4 | `DAY` |
-| 4 | `DCOUNT` |
 | 4 | `DEC2HEX` |
 | 4 | `DGET` |
 | 4 | `DMAX` |
