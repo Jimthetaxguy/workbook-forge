@@ -907,3 +907,95 @@ def test_extract_refuses_boolean_comparison_in_direct_sum_arg():
     assert any(
         b.get("detail") == "profile_difference" for b in result["blockers"]
     ), result["blockers"]
+
+
+def test_place_refuses_authored_profile_difference():
+    from workbook_forge.primitives import Expression
+    from workbook_forge.python_engine import ToolkitError
+
+    # Text vs number comparison: composition #VALUE!, worksheet FALSE.
+    comp = Expression.binary(
+        "<", Expression.literal("2"), Expression.literal(3)
+    ).to_dict()
+    with pytest.raises(ToolkitError) as raised:
+        C.place(comp, {}, "S!Z1")
+    assert raised.value.code == "unsupported_operation"
+    assert "profile_difference" in str(raised.value)
+
+    # SUM(TRUE): composition 0, worksheet 1.
+    sum_true = Expression.call("SUM", Expression.literal(True)).to_dict()
+    with pytest.raises(ToolkitError) as raised:
+        C.place(sum_true, {}, "S!Z1")
+    assert "profile_difference" in str(raised.value)
+
+
+def test_extract_refuses_blank_input_passthrough_profile_difference():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None},
+                    "B1": {"value": None, "formula": "=A1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"x": "S!A1"}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "profile_difference" for b in result["blockers"]
+    ), result["blockers"]
+    document2 = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None},
+                    "B1": {"value": None, "formula": "=IF(1,A1,0)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    if_result = C.extract(document2, "S!B1", {"x": "S!A1"}, "inline")
+    assert "blockers" in if_result, if_result
+    assert any(
+        b.get("detail") == "profile_difference" for b in if_result["blockers"]
+    ), if_result["blockers"]
+
+
+def test_extract_refuses_doubling_chain_before_occurrence_explosion():
+    cells = {"A1": {"value": 1}}
+    # A2=A1+A1, A3=A2+A2, … through A14 — would expand past 1024 without
+    # an early occurrence/node budget during cache replay.
+    for i in range(2, 15):
+        prev = f"A{i - 1}"
+        cells[f"A{i}"] = {"value": None, "formula": f"={prev}+{prev}"}
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": cells,
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!A14", {"x": "S!A1"}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("code") == "resource_limit" for b in result["blockers"]
+    ), result["blockers"]

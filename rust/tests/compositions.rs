@@ -1072,3 +1072,116 @@ fn extract_refuses_boolean_comparison_in_direct_sum_arg() {
         "{result}"
     );
 }
+
+#[test]
+fn place_refuses_authored_profile_difference() {
+    let comp = json!({
+        "schema_version": 1,
+        "expression": {
+            "kind": "binary",
+            "operator": "<",
+            "left": {"kind": "literal", "value": "2"},
+            "right": {"kind": "literal", "value": 3.0}
+        }
+    });
+    let err = place(&comp, &json!({}), "S!Z1", None).unwrap_err();
+    assert_eq!(err.code, "unsupported_operation", "{err:?}");
+    assert!(err.message.contains("profile_difference"), "{err:?}");
+    let sum_true = json!({
+        "schema_version": 1,
+        "expression": {
+            "kind": "call",
+            "function": "SUM",
+            "arguments": [{"kind": "literal", "value": true}]
+        }
+    });
+    let err = place(&sum_true, &json!({}), "S!Z1", None).unwrap_err();
+    assert!(err.message.contains("profile_difference"), "{err:?}");
+}
+
+#[test]
+fn extract_refuses_blank_input_passthrough_profile_difference() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null},
+                "B1": {"value": null, "formula": "=A1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+        "{result}"
+    );
+    let model2: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null},
+                "B1": {"value": null, "formula": "=IF(1,A1,0)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let if_result = extract(&model2, "S!B1", &inputs, "inline", None, None);
+    let blockers = if_result["blockers"].as_array().expect("{if_result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+        "{if_result}"
+    );
+}
+
+#[test]
+fn extract_refuses_doubling_chain_before_occurrence_explosion() {
+    let mut cells = serde_json::Map::new();
+    cells.insert("A1".into(), json!({"value": 1}));
+    for i in 2..=14 {
+        let prev = format!("A{}", i - 1);
+        cells.insert(
+            format!("A{i}"),
+            json!({"value": null, "formula": format!("={prev}+{prev}")}),
+        );
+    }
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": cells,
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!A14", &inputs, "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("code").and_then(|c| c.as_str()) == Some("resource_limit")),
+        "{result}"
+    );
+}

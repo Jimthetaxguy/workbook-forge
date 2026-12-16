@@ -453,6 +453,84 @@ def _direct_aggregate_arg_profile_mismatch(node: _Node) -> bool:
     return node.kind == "binary" and node.value in _COMPARISONS
 
 
+def _has_blank_result_passthrough(node: _Node, input_names: set[str]) -> bool:
+    """True when a blank chosen input can become the formula cell's stored result.
+
+    Worksheet formula cells coerce a blank result to 0.0; a bare input (or an
+    IF branch that returns one) keeps ``None`` in the composition evaluator.
+    Intermediate member references are not blank inputs.
+    """
+    if node.kind == "input":
+        return str(node.value) in input_names
+    if node.kind == "call" and str(node.value).upper() == "IF":
+        return any(
+            _has_blank_result_passthrough(child, input_names)
+            for child in node.children[1:]
+        )
+    return False
+
+
+def _assert_placeable_profiles(
+    node: _Node, input_kinds: Mapping[str, str | None] | None = None
+) -> None:
+    """Refuse place/render of trees whose worksheet vs primitive profiles differ."""
+    kinds = dict(input_kinds or {})
+    pending: list[tuple[_Node, str | None]] = [(node, None)]
+    while pending:
+        current, under = pending.pop()
+        if current.kind == "call":
+            name = str(current.value).upper()
+            host = name if name in _PROFILE_LITERAL_HOSTS else under
+            if name in _PROFILE_LITERAL_HOSTS:
+                for child in current.children:
+                    if _direct_aggregate_arg_profile_mismatch(child):
+                        raise ToolkitError(
+                            "unsupported_operation", "profile_difference"
+                        )
+                    if _tree_has_bool_or_text_literal(child):
+                        raise ToolkitError(
+                            "unsupported_operation", "profile_difference"
+                        )
+            for child in current.children:
+                pending.append((child, host))
+            continue
+        if current.kind == "binary":
+            op = str(current.value)
+            if op in _COMPARISONS:
+                left, right = current.children
+                if not (
+                    _is_numeric_provable(left, kinds)
+                    and _is_numeric_provable(right, kinds)
+                ):
+                    raise ToolkitError(
+                        "unsupported_operation", "profile_difference"
+                    )
+            for child in current.children:
+                pending.append((child, under))
+            continue
+        if current.kind in {"native_value", "literal"}:
+            if under in _PROFILE_LITERAL_HOSTS and type(current.value) in (bool, str):
+                raise ToolkitError("unsupported_operation", "profile_difference")
+            continue
+        for child in current.children:
+            pending.append((child, under))
+
+
+def _input_kinds_from_extraction(
+    extraction: Mapping[str, Any] | None,
+) -> dict[str, str | None]:
+    kinds: dict[str, str | None] = {}
+    if extraction is None:
+        return kinds
+    for name, meta in (extraction.get("inputs") or {}).items():
+        if not isinstance(meta, Mapping):
+            continue
+        binding = meta.get("binding")
+        if isinstance(binding, Mapping) and "kind" in binding:
+            kinds[str(name)] = binding.get("kind")
+    return kinds
+
+
 def _range_cell_anchors(
     address: str,
     start: str,
@@ -504,35 +582,68 @@ class _Lowering:
         self.rewrites: list[dict[str, Any]] = []
         self.range_input_names = {name for name, *_ in range_to_name.values()}
         self._cache: dict[str, _Node] = {}
+        self._cache_sizes: dict[str, int] = {}
         self._occurrence_replay: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         self._occ_capture_stack: list[list[tuple[str, dict[str, Any]]]] = []
         self._inline_counts: dict[str, int] = {}
         self._lowering: set[str] = set()
+        self._expanded_nodes = 0
+        self._expanded_occs = 0
         self._path: list[str] = []
 
     def _add(self, code: str, cell: str | None, detail: str | None = None) -> _Node:
         self.blockers.append(_blocker(code, cell, detail))
         return _Node("missing")  # placeholder; discarded on refusal
 
+    def _budget_allows(self, *, add_nodes: int = 0, add_occs: int = 0) -> bool:
+        return (
+            self._expanded_nodes + add_nodes <= MAX_NODES
+            and self._expanded_occs + add_occs <= MAX_NODES
+        )
+
     def _record_occurrence(self, name: str, occ: dict[str, Any]) -> None:
+        if not self._budget_allows(add_occs=1):
+            self._add("resource_limit", None, f"occurrences>{MAX_NODES}")
+            return
         self.occurrences.setdefault(name, []).append(occ)
+        self._expanded_occs += 1
         for bucket in self._occ_capture_stack:
             bucket.append((name, copy.deepcopy(occ)))
 
-    def _replay_occurrences(self, key: str) -> None:
-        for name, occ in self._occurrence_replay.get(key, ()):
+    def _replay_occurrences(self, key: str) -> bool:
+        replay = self._occurrence_replay.get(key, ())
+        if not self._budget_allows(add_occs=len(replay)):
+            self._add(
+                "resource_limit",
+                key,
+                f"occurrences>{MAX_NODES}",
+            )
+            return False
+        for name, occ in replay:
             copied = copy.deepcopy(occ)
             self.occurrences.setdefault(name, []).append(copied)
+            self._expanded_occs += 1
             for bucket in self._occ_capture_stack:
                 bucket.append((name, copy.deepcopy(occ)))
+        return True
 
     def lower_cell(self, key: str) -> _Node:
         if key in self.cell_to_name:
             name = self.cell_to_name[key]
             return _Node("input", name)
         if key in self._cache:
+            size = self._cache_sizes.get(key, _count_nodes(self._cache[key]))
+            replay_n = len(self._occurrence_replay.get(key, ()))
+            if not self._budget_allows(add_nodes=size, add_occs=replay_n):
+                return self._add(
+                    "resource_limit",
+                    key,
+                    f"nodes={self._expanded_nodes + size} occurrences={self._expanded_occs + replay_n}",
+                )
             self._inline_counts[key] = self._inline_counts.get(key, 1) + 1
-            self._replay_occurrences(key)
+            if not self._replay_occurrences(key):
+                return _Node("missing")
+            self._expanded_nodes += size
             return self._cache[key]
         if key in self._lowering:
             return self._add("invalid_input", key, "dependency_cycle")
@@ -564,8 +675,17 @@ class _Lowering:
         self._occ_capture_stack.append(bucket)
         try:
             lowered = self.lower_node(root, key, under_aggregate=None)
+            size = _count_nodes(lowered)
+            if not self._budget_allows(add_nodes=size):
+                return self._add(
+                    "resource_limit",
+                    key,
+                    f"nodes={self._expanded_nodes + size}",
+                )
             self._cache[key] = lowered
+            self._cache_sizes[key] = size
             self._occurrence_replay[key] = bucket
+            self._expanded_nodes += size
             self._inline_counts.setdefault(key, 1)
             return lowered
         finally:
@@ -967,6 +1087,19 @@ def extract(
             blockers.extend(lowering.blockers)
             if blockers:
                 return {"blockers": _unique_blockers(blockers)}
+            # Blank input as the formula result stores 0.0 on the grid but
+            # None in the composition evaluator — refuse the mismatch.
+            chosen_inputs = set(cell_to_name.values())
+            if _has_blank_result_passthrough(root, chosen_inputs):
+                return {
+                    "blockers": [
+                        _blocker(
+                            "unsupported_operation",
+                            output_key,
+                            "profile_difference",
+                        )
+                    ]
+                }
             expression = _node_to_expression(root)
             names, _ = _preflight(expression._root)
             # Resource limits on the inlined tree.
@@ -1000,6 +1133,16 @@ def extract(
                 before = len(lowering.blockers)
                 lowered = lowering.lower_node(parsed, key, under_aggregate=None)
                 if len(lowering.blockers) > before:
+                    continue
+                chosen_inputs = set(cell_to_name.values())
+                if _has_blank_result_passthrough(lowered, chosen_inputs):
+                    blockers.append(
+                        _blocker(
+                            "unsupported_operation",
+                            key,
+                            "profile_difference",
+                        )
+                    )
                     continue
                 members[intermediate_names[key]] = _node_to_expression(lowered).to_dict()
             blockers.extend(lowering.blockers)
@@ -1459,6 +1602,9 @@ def render(
     merged = _merge_bindings(bindings, extraction, at_cell=at_cell)
     _check_binding_shapes(merged, extraction)
     root = _composition_root(composition)
+    # Authored compositions skip extract-time profile checks; refuse here so
+    # place cannot emit formulas whose worksheet results diverge.
+    _assert_placeable_profiles(root, _input_kinds_from_extraction(extraction))
     # Rebuild via Expression node walk using expanded bindings.
     occurrence_index: dict[str, int] = {}
     rewrites = list((extraction or {}).get("rewrites") or [])
