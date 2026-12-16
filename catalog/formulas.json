@@ -5377,7 +5377,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "cosmetic"
+      "profile_class": "semantic"
     },
     {
       "name": "EXP",
@@ -7060,7 +7060,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "cosmetic"
+      "profile_class": "semantic"
     },
     {
       "name": "LET",
@@ -9975,7 +9975,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "cosmetic"
+      "profile_class": "semantic"
     },
     {
       "name": "TRIMMEAN",

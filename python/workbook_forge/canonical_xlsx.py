@@ -91,9 +91,10 @@ def export_canonical(
     calls a function whose ``profile_class`` is ``semantic`` or
     ``unclassified`` (or that has no catalog entry) and that has no current
     ``excel_observed`` receipt is refused with :class:`EvidenceGateRefused`
-    (``evidence_insufficient``) before any file is written. Every catalog
-    function is ``unclassified`` today, so strict export refuses any formula
-    that calls a function. The default (``False``) keeps the existing
+    (``evidence_insufficient``) before any file is written. ``cosmetic``
+    functions pass without an Excel observation. A reviewed pilot set is
+    classified; most catalog functions remain ``unclassified`` and are still
+    refused like ``semantic``. The default (``False``) keeps the existing
     behaviour. ``evidence`` and ``evidence_root`` override the checked-in
     catalog and repository root.
     """

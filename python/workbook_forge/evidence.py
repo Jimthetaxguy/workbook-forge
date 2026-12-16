@@ -23,9 +23,10 @@ changed, the observation is *stale* and no longer counts.
 Each catalog function also carries ``profile_class``: ``semantic`` when a
 Workbook Forge profile rule can change a calculated value, ``cosmetic`` when it
 cannot, and ``unclassified`` until someone has looked. A small pilot set
-(``SUM``, ``IF``, ``DATE``, and a few text helpers) is classified; the rest
-remain ``unclassified``. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+(``SUM``, ``IF``, ``DATE``, and a few text helpers) is classified ``semantic``;
+the rest remain ``unclassified``. No function is ``cosmetic`` yet. The strict
+export gate treats ``unclassified`` like ``semantic``, because an unreviewed
+rule may change a value.
 """
 
 from __future__ import annotations

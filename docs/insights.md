@@ -17,9 +17,9 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 **Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
-`expected_value` set; a reviewed pilot carries `profile_class` (`semantic` /
-`cosmetic` for `SUM`/`IF`/`DATE` and a few text helpers) while the rest stay
-`unclassified`; zero `excel_observed`.
+`expected_value` set; a reviewed pilot carries `profile_class: semantic` for
+`SUM`/`IF`/`DATE` and a few text helpers (none `cosmetic` yet) while the rest
+stay `unclassified`; zero `excel_observed`.
 
 ---
 
@@ -229,9 +229,9 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Pilot landed: `SUM`, `IF`, `DATE`, `LEFT`, `MID`, `SUBSTITUTE` → `semantic`; `LEN`, `TRIM`, `EXACT` → `cosmetic`. Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Pilot landed: nine names → `semantic` (`SUM`, `IF`, `DATE`, `LEFT`, `MID`, `SUBSTITUTE`, `LEN`, `TRIM`, `EXACT`). No `cosmetic` yet — shared Forge text/argument profiles can change values. Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
-| **Impact** | Strict export can pass pure cosmetic pilot calls; semantic/unclassified still need Excel receipts. |
+| **Impact** | Strict export still refuses the pilot set without Excel receipts; a true `cosmetic` class needs functions whose Forge profiles cannot change values. |
 | **Effort** | `S` per follow-up family. |
 | **PR slice** | Classify the next small family the same way; attach `excel_observed` only with a committed receipt. |
 

@@ -719,10 +719,12 @@ mod tests {
             .any(|item| item.profile_class == ProfileClass::Semantic));
         assert!(graded
             .iter()
-            .any(|item| item.profile_class == ProfileClass::Cosmetic));
+            .any(|item| item.profile_class == ProfileClass::Unclassified));
+        // Pilot has no cosmetic entries yet: shared Forge text/argument
+        // profiles can change values, so LEN/TRIM/EXACT stay semantic.
         assert!(graded
             .iter()
-            .any(|item| item.profile_class == ProfileClass::Unclassified));
+            .all(|item| item.profile_class != ProfileClass::Cosmetic));
         let classified = graded
             .iter()
             .filter(|item| item.profile_class != ProfileClass::Unclassified)

@@ -122,18 +122,16 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
     # No Excel receipt is committed for any function yet, so nothing is excel_observed.
     assert all(item.evidence_grade != "excel_observed" for item in graded.values())
     # Pilot set reviewed; everything else stays unclassified until looked at.
+    # All nine pilot names are semantic: shared Forge text/argument profiles
+    # (e.g. EXACT(1,"1")) can change calculated values, so none is cosmetic yet.
     classes = {item.profile_class for item in graded.values()}
-    assert classes == {"unclassified", "semantic", "cosmetic"}
-    assert catalog.function_evidence("SUM").profile_class == "semantic"
-    assert catalog.function_evidence("IF").profile_class == "semantic"
-    assert catalog.function_evidence("DATE").profile_class == "semantic"
-    assert catalog.function_evidence("LEFT").profile_class == "semantic"
-    assert catalog.function_evidence("MID").profile_class == "semantic"
-    assert catalog.function_evidence("SUBSTITUTE").profile_class == "semantic"
-    assert catalog.function_evidence("LEN").profile_class == "cosmetic"
-    assert catalog.function_evidence("TRIM").profile_class == "cosmetic"
-    assert catalog.function_evidence("EXACT").profile_class == "cosmetic"
+    assert classes == {"unclassified", "semantic"}
+    for name in (
+        "SUM", "IF", "DATE", "LEFT", "MID", "SUBSTITUTE", "LEN", "TRIM", "EXACT",
+    ):
+        assert catalog.function_evidence(name).profile_class == "semantic"
     assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 9
+    assert not any(item.profile_class == "cosmetic" for item in graded.values())
     assert not any(catalog.is_excel_compatible(name) for name in graded)
     assert catalog.function_evidence("SUM").evidence_grade == "dual_engine"
 
