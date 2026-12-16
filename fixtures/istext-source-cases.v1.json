@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISTEXT type_profile"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISTEXT is TRUE when value is text) and catalog type_profile: TRUE only for text values including empty text; numbers, logicals, blanks, and errors return FALSE rather than propagating the error. Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary.",
+  "sheet": "Calc",
+  "values": {
+    "A1": "abc",
+    "A2": null,
+    "A3": true,
+    "A4": false,
+    "A5": 4,
+    "A6": "2",
+    "A7": {"error": "#N/A"},
+    "A8": ""
+  },
+  "formulas": {
+    "B1": "=ISTEXT(\"abc\")",
+    "B2": "=ISTEXT(\"\")",
+    "B3": "=ISTEXT(\"2\")",
+    "B4": "=ISTEXT(A1)",
+    "B5": "=ISTEXT(A8)",
+    "B6": "=ISTEXT(4)",
+    "B7": "=ISTEXT(0)",
+    "B8": "=ISTEXT(TRUE)",
+    "B9": "=ISTEXT(FALSE)",
+    "B10": "=ISTEXT(A2)",
+    "B11": "=ISTEXT(A5)",
+    "B12": "=ISTEXT(A7)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": true,
+    "B3": true,
+    "B4": true,
+    "B5": true,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false
+  }
+}

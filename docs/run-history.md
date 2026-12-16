@@ -1,24 +1,19 @@
----
-author: unknown
-created: null
-agent: codex/Codex
-date: '2026-11-12'
-type: project-history
-task: Preserve historical Workbook Forge checkpoints
-status: active
-summary: Dated project activity and accepted evaluator runs; current compiler contract lives in docs/specs/compiler-pipeline.md and current state lives in CONTEXT.md.
-next_steps: [Prepend new project activity and retain checkpoint meaning and technical evidence]
-remaining: []
-open_questions: []
-provenance_note: Original authors remain attributed inside their entries; the document creator and creation time were not recorded.
----
-# Workbook Forge run history
+## 2026-12-16 — Source compiler profile 21 ISTEXT
 
-This historical record preserves the run notes moved from `README.md` and `CONTEXT.md` on 2026-09-25, plus project activity moved intact from `CONTEXT.md` on 2026-09-28. Counts, architecture decisions, repository visibility and next steps inside each entry describe that checkpoint; they may have been superseded. Current guidance is in [CONTEXT.md](../CONTEXT.md), and current delivery evidence is in [toolkit delivery](toolkit-delivery.md). `.autoresearch/state.json` remains the authoritative ledger of accepted runs.
-
-The 2026-09-28 documentation review removed personal conversation references and machine-specific locations. Historical results and decisions were retained and were not rerun as part of that edit.
-
-Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
+- **Change:** Added scalar `ISTEXT` to generated-source profile 21 for
+  independent Rust and Python runtimes. Profiles 2–20 stay frozen; packaged CLI
+  default moves to `graph-v21`. Runtime type-tests the evaluated value (no
+  shared `number()` coercer): TRUE for text tags including empty text `""`;
+  numbers, logicals, blanks, and errors → FALSE (errors do not propagate).
+  Ranges refused at compile time (`unsupported_shape`); wrong arity →
+  `unsupported_formula`. Continues the info batch after ISNUMBER.
+- **Expected values:** Microsoft IS functions + catalog type_profile exact
+  booleans only (`ISTEXT("abc")=TRUE`, `ISTEXT("")=TRUE`, `ISTEXT("2")=TRUE`,
+  numbers/logicals/blanks/`#N/A` → FALSE) — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
 
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 

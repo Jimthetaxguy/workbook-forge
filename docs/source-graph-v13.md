@@ -2,10 +2,10 @@
 
 Profile 13 extends the versioned generated-source dialect with `EXP` while
 leaving profiles 2–12 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v20` after profile 20; pass `--profile graph-v13` for this
+defaults to `graph-v21` after profile 21; pass `--profile graph-v13` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=13` is supplied. Current tip: [source profile 20](source-graph-v20.md).
+graph-v2 unless `version=13` is supplied. Current tip: [source profile 21](source-graph-v21.md).
 
 ## Source runtime version matrix
 

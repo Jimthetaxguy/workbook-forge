@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 20.
+"""Engine versus generated-runtime equivalence matrix for source profile 21.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 20
+SOURCE_PROFILE = 21
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -589,6 +589,25 @@ CASES = [
     Case("ISNUMBER", "blank_is_false", "=ISNUMBER(A3)", MIXED, False,
          "catalog type_profile: blanks return FALSE"),
     Case("ISNUMBER", "error_is_false", "=ISNUMBER(A7)", {"A7": error("#N/A")}, False,
+         "catalog type_profile: errors return FALSE rather than propagating"),
+    # ISTEXT (profile 21) — type-test; errors return FALSE (do not propagate)
+    Case("ISTEXT", "text_literal_true", '=ISTEXT("abc")', {}, True,
+         "Microsoft IS functions: ISTEXT is TRUE when value is text"),
+    Case("ISTEXT", "empty_text_true", '=ISTEXT("")', {}, True,
+         "catalog type_profile: empty text is text"),
+    Case("ISTEXT", "numeric_text_true", '=ISTEXT("2")', {}, True,
+         "catalog type_profile / independent: numeric text is still text (no coerce)"),
+    Case("ISTEXT", "number_literal_false", "=ISTEXT(4)", {}, False,
+         "catalog type_profile: numbers return FALSE"),
+    Case("ISTEXT", "zero_is_false", "=ISTEXT(0)", {}, False,
+         "catalog type_profile: numbers return FALSE"),
+    Case("ISTEXT", "logical_true_false", "=ISTEXT(TRUE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISTEXT", "logical_false_false", "=ISTEXT(FALSE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISTEXT", "blank_is_false", "=ISTEXT(A3)", MIXED, False,
+         "catalog type_profile: blanks return FALSE (distinct from empty text)"),
+    Case("ISTEXT", "error_is_false", "=ISTEXT(A7)", {"A7": error("#N/A")}, False,
          "catalog type_profile: errors return FALSE rather than propagating"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
