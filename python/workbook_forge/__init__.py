@@ -1174,6 +1174,7 @@ def _is_worksheet_refusal(value: object) -> ErrorValue | None:
         message.startswith("unsupported function ")
         or "binary search_mode is unsupported" in message
         or "binary search_mode supports exact match_mode only" in message
+        or "binary search_mode requires same-type sorted lookup_array" in message
         or "supports exact match_mode=0 only" in message
         or "search_mode must be 1 or -1" in message
     ):
@@ -4239,7 +4240,9 @@ def _binary_exact_position(
     Microsoft documents that ``search_mode`` 2 requires an ascending
     ``lookup_array`` and ``-2`` a descending one; unsorted inputs yield
     invalid results (no Excel claim here). Expected fixture hits use
-    authored sorted vectors and independent positions.
+    authored same-type sorted vectors and independent positions. An
+    incomparable midpoint (mixed types) is a typed refusal — not ``#N/A`` —
+    because binary search has no defined cross-type order here.
     """
     lo = 0
     hi = len(values) - 1
@@ -4253,7 +4256,12 @@ def _binary_exact_position(
             return mid + 1
         order = _xlookup_approx_cmp(candidate, lookup_value)
         if order is None:
-            return ErrorValue("#N/A", f"{function_name} value not found")
+            raise _FormulaRefusal(
+                ErrorValue(
+                    "#VALUE!",
+                    f"{function_name} binary search_mode requires same-type sorted lookup_array",
+                )
+            )
         if ascending:
             if order < 0:
                 lo = mid + 1

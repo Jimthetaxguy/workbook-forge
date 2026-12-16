@@ -5874,6 +5874,7 @@ fn xlookup_family(
     }
 
     let found = xlookup_match_index(
+        name,
         &lookup,
         &lookup_values,
         match_mode,
@@ -5916,10 +5917,13 @@ fn xlookup_binary_exact_index(
     lookup: &Value,
     lookup_values: &[Value],
     ascending: bool,
+    function: &str,
 ) -> Result<Option<usize>, FormulaError> {
     // Microsoft: search_mode 2 needs ascending lookup_array; -2 descending.
-    // Unsorted inputs are undefined (no Excel claim). Fixtures author sorted
-    // vectors; expected hits are independent positions.
+    // Unsorted inputs are undefined (no Excel claim). Fixtures author
+    // same-type sorted vectors; expected hits are independent positions.
+    // Mixed-type midpoints have no binary order here — typed refusal, not
+    // a false #N/A for a key that may still exist elsewhere in the array.
     let mut lo = 0usize;
     let mut hi = lookup_values.len();
     while lo < hi {
@@ -5940,7 +5944,11 @@ fn xlookup_binary_exact_index(
         }
         let order = match compare(candidate, lookup) {
             Ok(order) => order,
-            Err(FormulaError::Value) => return Ok(None),
+            Err(FormulaError::Value) => {
+                return Err(FormulaError::Unsupported(format!(
+                    "{function} binary search_mode requires same-type sorted lookup_array"
+                )));
+            }
             Err(error) => return Err(error),
         };
         if ascending {
@@ -5959,6 +5967,7 @@ fn xlookup_binary_exact_index(
 }
 
 fn xlookup_match_index(
+    name: &str,
     lookup: &Value,
     lookup_values: &[Value],
     match_mode: i32,
@@ -5968,7 +5977,7 @@ fn xlookup_match_index(
 ) -> Result<Option<usize>, FormulaError> {
     if match_mode == 0 {
         if matches!(search_mode, 2 | -2) {
-            return xlookup_binary_exact_index(lookup, lookup_values, search_mode == 2);
+            return xlookup_binary_exact_index(lookup, lookup_values, search_mode == 2, name);
         }
         let mut indexed_resolved = false;
         let mut found = None;
@@ -7478,6 +7487,22 @@ mod tests {
     #[test]
     fn xlookup_binary_descending_exact_on_sorted_array() {
         assert_eq!(number("=XLOOKUP(20,{30,20,10},{300,200,100},,0,-2)"), 200.0);
+    }
+
+    #[test]
+    fn xlookup_binary_mixed_type_midpoint_is_refused() {
+        // Mixed-type arrays are outside the same-type sorted contract; refuse
+        // rather than returning #N/A for a key that still exists in the vector.
+        assert_eq!(
+            evaluate_result(
+                r#"=XMATCH(1,{1,2,"a","b","c"},0,2)"#,
+                &HashMap::new(),
+                "Sheet1"
+            ),
+            Err(FormulaError::Unsupported(
+                "XMATCH binary search_mode requires same-type sorted lookup_array".into(),
+            ))
+        );
     }
     #[test]
     fn exact_natural_addition_carries_across_limbs_of_either_width() {

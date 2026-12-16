@@ -32,7 +32,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   Microsoft's sorted-input contract — never either engine; no Jim Excel;
   unsorted / approx+binary / wildcard+binary out of fixture claims.
 - **Profiles:** `docs/behavior-profiles.md` quotes the MS ascending/
-  descending contract and unsorted warning.
+  descending contract and unsorted warning. Mixed-type midpoints during
+  binary search refuse (`unsupported_formula`) rather than a false `#N/A`.
 
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
