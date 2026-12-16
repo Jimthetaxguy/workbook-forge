@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "e34a8566ed776a56c9916af79fdc05dfaa10c28d8e4c475faf6769a9615a4dc0",
+  "formula_fixture_sha256": "dab01906fc6b9fdf0b7fbe311adb4c29351f1b0f26da14d771706fe0ce058942",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1448,6 +1448,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "betainv-ms",
+        "betainv-probability-out-of-range",
         "betainv-uniform-half"
       ],
       "languages": {
@@ -1586,7 +1588,8 @@
       "shared_case_ids": [
         "binom-dist-cdf-half",
         "binom-dist-ms-pdf",
-        "binom-dist-truncates-number-s"
+        "binom-dist-truncates-number-s",
+        "binomdist-matches-binom-dist-pdf"
       ],
       "languages": {
         "python": {
@@ -1653,7 +1656,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "binom-inv-half"
+        "binom-inv-half",
+        "critbinom-matches-binom-inv"
       ],
       "languages": {
         "python": {
@@ -1685,7 +1689,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "binomdist-alias-pdf"
+        "binomdist-alias-pdf",
+        "binomdist-matches-binom-dist-pdf",
+        "binomdist-ms-cdf",
+        "binomdist-probability-out-of-range"
       ],
       "languages": {
         "python": {
@@ -1785,7 +1792,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "bitor-microsoft-23-10"
+        "bitor-independent-1-2",
+        "bitor-microsoft-23-10",
+        "bitor-rejects-negative"
       ],
       "languages": {
         "python": {
@@ -1850,7 +1859,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "bitxor-independent-5-3"
+        "bitxor-independent-12-10",
+        "bitxor-independent-5-3",
+        "bitxor-rejects-negative"
       ],
       "languages": {
         "python": {
@@ -2190,7 +2201,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "chidist-alias-rt"
+        "chidist-alias-rt",
+        "chidist-matches-chisq-dist-rt",
+        "chidist-negative-x"
       ],
       "languages": {
         "python": {
@@ -2259,7 +2272,8 @@
         "chisq-dist-df-above-1e10",
         "chisq-dist-ms-cdf",
         "chisq-dist-ms-pdf",
-        "chisq-dist-truncates-fractional-df"
+        "chisq-dist-truncates-fractional-df",
+        "chisq-inv-roundtrip"
       ],
       "languages": {
         "python": {
@@ -2291,6 +2305,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "chidist-matches-chisq-dist-rt",
         "chisq-dist-rt-ms",
         "chisq-inv-rt-roundtrip"
       ],
@@ -2324,7 +2339,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "chisq-inv-ms"
+        "chisq-inv-ms",
+        "chisq-inv-probability-out-of-range",
+        "chisq-inv-roundtrip"
       ],
       "languages": {
         "python": {
@@ -2393,7 +2410,8 @@
         "chisq-test-1x1",
         "chisq-test-microsoft-example",
         "chisq-test-shape-mismatch",
-        "chisq-test-zero-expected"
+        "chisq-test-zero-expected",
+        "chitest-matches-chisq-test"
       ],
       "languages": {
         "python": {
@@ -2425,7 +2443,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "chitest-alias-microsoft"
+        "chitest-alias-microsoft",
+        "chitest-matches-chisq-test",
+        "chitest-shape-mismatch"
       ],
       "languages": {
         "python": {
@@ -3043,7 +3063,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "confidence-alias"
+        "confidence-alias",
+        "confidence-alpha-out-of-range",
+        "confidence-matches-confidence-norm",
+        "confidence-norm-matches-confidence"
       ],
       "languages": {
         "python": {
@@ -3075,6 +3098,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "confidence-matches-confidence-norm",
+        "confidence-norm-alpha-out-of-range",
+        "confidence-norm-matches-confidence",
         "confidence-norm-ms"
       ],
       "languages": {
@@ -3107,7 +3133,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "confidence-t-ms"
+        "confidence-t-alpha-out-of-range",
+        "confidence-t-ms",
+        "confidence-t-size-below-one"
       ],
       "languages": {
         "python": {
@@ -3842,7 +3870,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "covar-alias-microsoft"
+        "covar-alias-microsoft",
+        "covar-constant-pair",
+        "covar-matches-covariance-p"
       ],
       "languages": {
         "python": {
@@ -3874,6 +3904,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "covar-matches-covariance-p",
         "covariance-p-microsoft-example"
       ],
       "languages": {
@@ -3938,7 +3969,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "critbinom-alias"
+        "critbinom-alias",
+        "critbinom-alpha-out-of-range",
+        "critbinom-matches-binom-inv"
       ],
       "languages": {
         "python": {
@@ -6314,6 +6347,7 @@
       "shared_case_ids": [
         "erfc-large-positive-nonzero",
         "erfc-ms-1",
+        "erfc-precise-matches-erfc",
         "erfc-three"
       ],
       "languages": {
@@ -6346,7 +6380,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "erfc-precise-ms-1"
+        "erfc-precise-matches-erfc",
+        "erfc-precise-ms-1",
+        "erfc-precise-zero"
       ],
       "languages": {
         "python": {
@@ -6625,7 +6661,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "expon-dist-ms-cdf",
-        "expon-dist-ms-pdf"
+        "expon-dist-ms-pdf",
+        "expondist-matches-expon-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -6657,7 +6694,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "expondist-alias"
+        "expondist-alias",
+        "expondist-matches-expon-dist-cdf",
+        "expondist-ms-pdf",
+        "expondist-negative-x"
       ],
       "languages": {
         "python": {
@@ -6829,7 +6869,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "f-test-microsoft-example",
-        "f-test-zero-variance"
+        "f-test-zero-variance",
+        "ftest-matches-f-test"
       ],
       "languages": {
         "python": {
@@ -7254,7 +7295,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "fisherinv-roundtrip"
+        "fisherinv-ms-half",
+        "fisherinv-roundtrip",
+        "fisherinv-zero"
       ],
       "languages": {
         "python": {
@@ -7713,7 +7756,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ftest-alias-microsoft"
+        "ftest-alias-microsoft",
+        "ftest-matches-f-test",
+        "ftest-zero-variance"
       ],
       "languages": {
         "python": {
@@ -7999,6 +8044,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "gammaln-ms-4",
+        "gammaln-precise-matches-gammaln",
         "gammaln-zero-num"
       ],
       "languages": {
@@ -8031,7 +8077,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "gammaln-precise-ms-4"
+        "gammaln-precise-matches-gammaln",
+        "gammaln-precise-ms-4",
+        "gammaln-precise-nonpositive"
       ],
       "languages": {
         "python": {
@@ -8063,6 +8111,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "gauss-equals-norm-s-dist-minus-half",
+        "gauss-ms-2",
         "gauss-zero"
       ],
       "languages": {
@@ -8651,7 +8701,8 @@
         "hypgeom-dist-ms-pmf",
         "hypgeom-sample-out-of-support",
         "hypgeom-sample-zero-independent",
-        "hypgeom-truncates-independent"
+        "hypgeom-truncates-independent",
+        "hypgeomdist-matches-hypgeom-dist-pmf"
       ],
       "languages": {
         "python": {
@@ -8683,7 +8734,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "hypgeomdist-ms"
+        "hypgeomdist-matches-hypgeom-dist-pmf",
+        "hypgeomdist-ms",
+        "hypgeomdist-sample-out-of-support"
       ],
       "languages": {
         "python": {
@@ -12245,7 +12298,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "mode-alias-of-mode-sngl"
+        "mode-alias-of-mode-sngl",
+        "mode-matches-mode-sngl",
+        "mode-no-duplicates"
       ],
       "languages": {
         "python": {
@@ -12310,6 +12365,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "mode-matches-mode-sngl",
         "mode-sngl-254-arguments-microsoft",
         "mode-sngl-255-arguments-profile",
         "mode-sngl-decimal",
@@ -12608,7 +12664,8 @@
         "negbinom-dist-ms-pmf",
         "negbinom-negative-failures",
         "negbinom-probability-one",
-        "negbinom-truncates-independent"
+        "negbinom-truncates-independent",
+        "negbinomdist-matches-negbinom-dist-pmf"
       ],
       "languages": {
         "python": {
@@ -12640,7 +12697,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "negbinomdist-independent"
+        "negbinomdist-independent",
+        "negbinomdist-matches-negbinom-dist-pmf",
+        "negbinomdist-negative-failures"
       ],
       "languages": {
         "python": {
@@ -12837,7 +12896,8 @@
       "shared_case_ids": [
         "norm-dist-ms-cdf",
         "norm-dist-ms-pdf",
-        "norm-dist-nonpos-sd"
+        "norm-dist-nonpos-sd",
+        "normdist-matches-norm-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -12870,7 +12930,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "norm-inv-bad-p",
-        "norm-inv-ms"
+        "norm-inv-ms",
+        "norminv-matches-norm-inv"
       ],
       "languages": {
         "python": {
@@ -12902,8 +12963,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "gauss-equals-norm-s-dist-minus-half",
         "norm-s-dist-ms-cdf",
-        "norm-s-dist-ms-pdf"
+        "norm-s-dist-ms-pdf",
+        "normsdist-matches-norm-s-dist-cdf",
+        "phi-matches-norm-s-dist-pdf"
       ],
       "languages": {
         "python": {
@@ -12936,7 +13000,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "norm-s-inv-half",
-        "norm-s-inv-ms"
+        "norm-s-inv-ms",
+        "normsinv-matches-norm-s-inv"
       ],
       "languages": {
         "python": {
@@ -12968,7 +13033,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "normdist-alias-cdf"
+        "normdist-alias-cdf",
+        "normdist-matches-norm-dist-cdf",
+        "normdist-ms-pdf",
+        "normdist-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -13000,7 +13068,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "norminv-alias"
+        "norminv-alias",
+        "norminv-half",
+        "norminv-matches-norm-inv",
+        "norminv-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -13032,6 +13103,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "normsdist-matches-norm-s-dist-cdf",
+        "normsdist-ms",
         "normsdist-zero"
       ],
       "languages": {
@@ -13064,7 +13137,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "normsinv-alias"
+        "normsinv-alias",
+        "normsinv-half",
+        "normsinv-matches-norm-s-inv",
+        "normsinv-probability-out-of-range"
       ],
       "languages": {
         "python": {
@@ -13772,7 +13848,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "percentile-alias-microsoft"
+        "percentile-alias-microsoft",
+        "percentile-k-out-of-range",
+        "percentile-matches-percentile-inc"
       ],
       "languages": {
         "python": {
@@ -13840,7 +13918,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentile-inc-microsoft-example"
+        "percentile-inc-microsoft-example",
+        "percentile-matches-percentile-inc"
       ],
       "languages": {
         "python": {
@@ -13912,7 +13991,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "percentrank-alias-independent"
+        "percentrank-alias-independent",
+        "percentrank-matches-percentrank-inc",
+        "percentrank-min"
       ],
       "languages": {
         "python": {
@@ -13977,7 +14058,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentrank-inc-independent"
+        "percentrank-inc-independent",
+        "percentrank-matches-percentrank-inc"
       ],
       "languages": {
         "python": {
@@ -14130,6 +14212,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "phi-matches-norm-s-dist-pdf",
+        "phi-ms-075",
         "phi-zero"
       ],
       "languages": {
@@ -14318,7 +14402,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "poisson-alias-cdf"
+        "poisson-alias-cdf",
+        "poisson-matches-poisson-dist-cdf",
+        "poisson-ms-pdf",
+        "poisson-negative-x"
       ],
       "languages": {
         "python": {
@@ -14351,7 +14438,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "poisson-dist-ms-cdf",
-        "poisson-dist-ms-pdf"
+        "poisson-dist-ms-pdf",
+        "poisson-matches-poisson-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -14775,7 +14863,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "quartile-alias-microsoft"
+        "quartile-alias-microsoft",
+        "quartile-matches-quartile-inc",
+        "quartile-quart-out-of-range"
       ],
       "languages": {
         "python": {
@@ -14841,7 +14931,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "quartile-inc-microsoft-example"
+        "quartile-inc-microsoft-example",
+        "quartile-matches-quartile-inc"
       ],
       "languages": {
         "python": {
@@ -15754,6 +15845,7 @@
         "beta-dist-ms-bounded",
         "beta-dist-ms-bounded-pdf",
         "betadist-ms",
+        "betainv-ms",
         "binom-dist-ms-pdf",
         "binom-dist-range-microsoft-single",
         "binom-dist-range-microsoft-span",
@@ -15766,6 +15858,7 @@
         "chisq-dist-rt-ms",
         "chisq-dist-truncates-fractional-df",
         "chisq-inv-ms",
+        "chisq-inv-roundtrip",
         "chisq-inv-rt-ms",
         "chisq-inv-rt-roundtrip",
         "chisq-test-microsoft-example",
@@ -15853,6 +15946,7 @@
         "expon-dist-ms-cdf",
         "expon-dist-ms-pdf",
         "expondist-alias",
+        "expondist-ms-pdf",
         "f-dist-ms-cdf",
         "f-dist-ms-pdf",
         "f-dist-rt-ms",
@@ -15864,6 +15958,7 @@
         "fdist-alias-rt",
         "finv-ms",
         "fisher-independent",
+        "fisherinv-ms-half",
         "fisherinv-roundtrip",
         "forecast-alias-microsoft",
         "forecast-linear-microsoft-example",
@@ -15884,6 +15979,8 @@
         "gammainv-ms",
         "gammaln-ms-4",
         "gammaln-precise-ms-4",
+        "gauss-equals-norm-s-dist-minus-half",
+        "gauss-ms-2",
         "geomean-independent",
         "growth-ms-month17",
         "growth-ms-month18",
@@ -15966,7 +16063,10 @@
         "norm-s-dist-ms-pdf",
         "norm-s-inv-ms",
         "normdist-alias-cdf",
+        "normdist-ms-pdf",
         "norminv-alias",
+        "normsdist-matches-norm-s-dist-cdf",
+        "normsdist-ms",
         "normsinv-alias",
         "nper-blank-type-coercion-profile",
         "nper-boolean-type-coercion-profile",
@@ -15997,6 +16097,7 @@
         "pduration-microsoft-months-example",
         "pduration-microsoft-years-example",
         "pearson-alias-of-correl",
+        "phi-ms-075",
         "pi-microsoft-example",
         "pi-microsoft-example-area",
         "pi-microsoft-example-half",
@@ -16006,6 +16107,7 @@
         "poisson-alias-cdf",
         "poisson-dist-ms-cdf",
         "poisson-dist-ms-pdf",
+        "poisson-ms-pdf",
         "power-microsoft-example-4-5-4",
         "power-microsoft-example-98-6",
         "ppmt-defaults",
@@ -16116,6 +16218,7 @@
         "syd-microsoft-final-period-example",
         "syd-microsoft-first-period-example",
         "syd-tiny-life-scaled-before-weight-profile",
+        "t-dist-2t-ms-from-tdist",
         "t-dist-ms-cdf",
         "t-dist-ms-pdf",
         "t-dist-rt-half-two-tail",
@@ -16135,6 +16238,8 @@
         "tbilleq-microsoft-example",
         "tbillyield-microsoft-example",
         "tdist-alias-two-tail",
+        "tdist-ms-one-tail",
+        "tdist-ms-two-tail",
         "tinv-ms",
         "ttest-alias-microsoft",
         "ttest-truncates-tails-and-type",
@@ -16178,6 +16283,7 @@
         "weibull-alias-cdf",
         "weibull-dist-ms-cdf",
         "weibull-dist-ms-pdf",
+        "weibull-ms-pdf",
         "xirr-dates-are-truncated",
         "xirr-doubling-closed-form",
         "xirr-fifth-of-a-year-closed-form",
@@ -16197,7 +16303,8 @@
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
         "z-test-sigma-arg",
-        "ztest-alias-microsoft"
+        "ztest-alias-microsoft",
+        "ztest-ms-mean-6"
       ],
       "languages": {
         "python": {
@@ -17429,7 +17536,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "standardize-ms"
+        "standardize-independent-zero",
+        "standardize-ms",
+        "standardize-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -17461,7 +17570,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdev-alias-of-stdev-s"
+        "stdev-alias-of-stdev-s",
+        "stdev-matches-stdev-s",
+        "stdev-one-value"
       ],
       "languages": {
         "python": {
@@ -17505,7 +17616,8 @@
         "stdev-p-no-numbers-profile",
         "stdev-p-one-value",
         "stdev-p-reference-ignores-nonnumbers-microsoft",
-        "stdev-p-whole-result"
+        "stdev-p-whole-result",
+        "stdevp-matches-stdev-p"
       ],
       "languages": {
         "python": {
@@ -17537,6 +17649,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "stdev-matches-stdev-s",
         "stdev-s-255-arguments-profile",
         "stdev-s-constant-data",
         "stdev-s-direct-logical-and-text-microsoft",
@@ -17617,7 +17730,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdevp-alias-of-stdev-p"
+        "stdevp-alias-of-stdev-p",
+        "stdevp-matches-stdev-p",
+        "stdevp-whole-result"
       ],
       "languages": {
         "python": {
@@ -18358,7 +18473,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "t-dist-2t-negative-x"
+        "t-dist-2t-matches-tdist",
+        "t-dist-2t-ms-from-tdist",
+        "t-dist-2t-negative-x",
+        "tdist-matches-t-dist-2t"
       ],
       "languages": {
         "python": {
@@ -18495,6 +18613,7 @@
         "t-test-invalid-tails",
         "t-test-microsoft-paired-two-tail",
         "t-test-welch",
+        "ttest-matches-t-test",
         "ttest-truncates-tails-and-type"
       ],
       "languages": {
@@ -18754,7 +18873,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "tdist-alias-two-tail"
+        "t-dist-2t-matches-tdist",
+        "tdist-alias-two-tail",
+        "tdist-matches-t-dist-2t",
+        "tdist-ms-one-tail",
+        "tdist-ms-two-tail",
+        "tdist-negative-x"
       ],
       "languages": {
         "python": {
@@ -19551,7 +19675,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ttest-alias-microsoft"
+        "ttest-alias-microsoft",
+        "ttest-invalid-tails",
+        "ttest-matches-t-test"
       ],
       "languages": {
         "python": {
@@ -19894,7 +20020,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "var-alias-of-var-s"
+        "var-alias-of-var-s",
+        "var-matches-var-s",
+        "var-one-value"
       ],
       "languages": {
         "python": {
@@ -19939,7 +20067,8 @@
         "var-p-one-value",
         "var-p-quarters",
         "var-p-reference-ignores-nonnumbers-microsoft",
-        "var-p-whole-result"
+        "var-p-whole-result",
+        "varp-matches-var-p"
       ],
       "languages": {
         "python": {
@@ -19971,6 +20100,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "var-matches-var-s",
         "var-s-255-arguments-profile",
         "var-s-constant-data",
         "var-s-direct-logical-and-text-microsoft",
@@ -20049,7 +20179,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "varp-alias-of-var-p"
+        "varp-alias-of-var-p",
+        "varp-matches-var-p",
+        "varp-whole-result"
       ],
       "languages": {
         "python": {
@@ -20414,7 +20546,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "weibull-alias-cdf"
+        "weibull-alias-cdf",
+        "weibull-matches-weibull-dist-cdf",
+        "weibull-ms-pdf",
+        "weibull-negative-x"
       ],
       "languages": {
         "python": {
@@ -20447,7 +20582,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "weibull-dist-ms-cdf",
-        "weibull-dist-ms-pdf"
+        "weibull-dist-ms-pdf",
+        "weibull-matches-weibull-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -21123,7 +21259,8 @@
         "z-test-microsoft-mean-4",
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
-        "z-test-sigma-arg"
+        "z-test-sigma-arg",
+        "ztest-matches-z-test"
       ],
       "languages": {
         "python": {
@@ -21155,7 +21292,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ztest-alias-microsoft"
+        "ztest-alias-microsoft",
+        "ztest-matches-z-test",
+        "ztest-ms-mean-6"
       ],
       "languages": {
         "python": {
