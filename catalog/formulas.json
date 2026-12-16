@@ -25939,10 +25939,10 @@
       },
       "semantics": {
         "definition": "Least-squares slope and intercept array, optionally with regression statistics.",
-        "documented_behavior": "Microsoft documents LINEST examples with slope 2 / intercept 1 and month-9 sales 11000.",
+        "documented_behavior": "Microsoft documents LINEST examples with slope 2 / intercept 1, month-9 sales 11000, and multi-x coefficient order {mn,...,m1,b}.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "Single independent variable only in this batch; multiple regression and collinear column dropping are unsupported. Worksheet spill projection remains unsupported.",
-        "numeric_kernel_profile": "Reuses the shared single-variable regression kernel. Collinear known_x variance returns slope 0 as Microsoft documents for LINEST."
+        "compatibility_limit": "Two-or-more independent variables use normal equations for LINEST coefficients and the stats block. Collinear column dropping is unsupported (singular designs return #NUM!). Worksheet spill projection remains unsupported.",
+        "numeric_kernel_profile": "Single-x reuses the shared regression kernel (zero known_x variance \u2192 slope 0). Multi-x with const TRUE centers predictors before forming X'X / X'y (shared matrix inverse); standard errors use the reconstructed full (X'X)^-1 diagonal. Multi-x stats treat ssresid below 1e-14 of sstotal as a perfect fit."
       },
       "source_refs": [
         "ms-linest"
@@ -25977,10 +25977,10 @@
       },
       "semantics": {
         "definition": "Exponential curve coefficients b*m^x as an array.",
-        "documented_behavior": "Microsoft documents LOGEST with a leading coefficient that rounds to 1.4633.",
+        "documented_behavior": "Microsoft documents LOGEST with a leading coefficient that rounds to 1.4633 and multi-x order {mn,...,m1,b}.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "Single independent variable only; worksheet spill projection remains unsupported.",
-        "numeric_kernel_profile": "Fits LINEST to ln(y) and exponentiates the coefficients."
+        "compatibility_limit": "Two-or-more independent variables reuse LINEST's multi-x normal equations on ln(y). Collinear column dropping is unsupported (singular designs return #NUM!). Worksheet spill projection remains unsupported.",
+        "numeric_kernel_profile": "Fits LINEST to ln(y) and exponentiates the coefficients (const FALSE forces b=1). Multi-x reuses the centered/column-scaled fit_multiple path (anchored x/y means; intercept from anchors+mean-shifts; coeff-only skips residual squares; covariance only when stats; overflow-safe unscale)."
       },
       "source_refs": [
         "ms-logest"
@@ -26015,10 +26015,10 @@
       },
       "semantics": {
         "definition": "Predicted y-values along a linear trend.",
-        "documented_behavior": "Microsoft documents TREND as LINEST predictions for new_x values.",
+        "documented_behavior": "Microsoft documents TREND as LINEST predictions for new_x values, including multi-x new_x width/height matching known_x.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "Single independent variable only; worksheet spill projection remains unsupported.",
-        "numeric_kernel_profile": "Reuses the shared single-variable regression kernel."
+        "compatibility_limit": "Multi-x new_x must match known_x variable count (#REF! on mismatch). Single-x always returns a column vector. Worksheet spill projection remains unsupported.",
+        "numeric_kernel_profile": "Reuses the shared single-variable and multi-x regression kernels."
       },
       "source_refs": [
         "ms-trend",
@@ -26054,10 +26054,10 @@
       },
       "semantics": {
         "definition": "Predicted y-values along an exponential growth curve.",
-        "documented_behavior": "Microsoft documents GROWTH predictions 320197 and 468536 for months 17 and 18.",
+        "documented_behavior": "Microsoft documents GROWTH predictions 320197 and 468536 for months 17 and 18, plus multi-x new_x width/height matching known_x.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "Single independent variable only; worksheet spill projection remains unsupported.",
-        "numeric_kernel_profile": "Fits LOGEST and evaluates b*m^x at new_x values."
+        "compatibility_limit": "Multi-x new_x must match known_x variable count (#REF! on mismatch). Single-x always returns a column vector. Worksheet spill projection remains unsupported.",
+        "numeric_kernel_profile": "Fits LOGEST (single-x or multi-x) and evaluates b*m1^x1*\u2026 at new_x values."
       },
       "source_refs": [
         "ms-growth"

@@ -24,7 +24,7 @@ published tables, or hand arithmetic — never from either engine.
 | Twos-complement base | `_parse_twos_complement` … | `parse_twos_complement` … | `BIN2*` / `DEC2*` / `HEX2*` / `OCT2*` |
 | CONVERT units | `_init_convert_units` | `convert_units` | `CONVERT` |
 | Matrix | `_numeric_matrix` … `_matrix_inverse` | `numeric_matrix` … `matrix_inverse` | `MMULT` / `MINVERSE` / `MDETERM` / `MUNIT` |
-| Regression | `_regression_parts`, `_fit_line`, `_fit_multiple` | `regression_parts`, `fit_line`, `fit_multiple` | `SLOPE`… / `LINEST` (multi-x) / `TREND` / `GROWTH` |
+| Regression | `_regression_parts`, `_fit_line`, `_fit_multiple` | `regression_parts`, `fit_line`, `fit_multiple` | `SLOPE`… / `LINEST`/`LOGEST` (multi-x) / `TREND` / `GROWTH` |
 
 Language-construct evaluation (lazy `IF` family, `LET` name bindings) lives in
 `python/workbook_forge/__init__.py` and `rust/src/lib.rs`, not in the worksheet

@@ -8980,24 +8980,6 @@ def _optional_logical_argument(
     return ErrorValue("#VALUE!", f"{name} flags must be logical")
 
 
-def _collect_regression_vector(
-    child: _Node | None,
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-    default_length: int | None = None,
-) -> list[float] | ErrorValue:
-    """Flatten one known_y / known_x / new_x argument into a numeric vector."""
-    if child is None or child.kind == "missing":
-        if default_length is None or default_length < 1:
-            return ErrorValue("#VALUE!", "regression array is missing")
-        return [float(index) for index in range(1, default_length + 1)]
-    matrix = _collect_regression_matrix(child, cells, sheet_name, budget)
-    if isinstance(matrix, ErrorValue):
-        return matrix
-    return [value for row in matrix for value in row]
-
-
 def _collect_regression_matrix(
     child: _Node | None,
     cells: Mapping[str, Scalar],
@@ -9032,7 +9014,7 @@ def _collect_regression_matrix(
 def _regression_observation_design(
     ys_matrix: list[list[float]],
     xs_matrix: list[list[float]] | None,
-) -> tuple[list[float], list[list[float]]] | ErrorValue:
+) -> tuple[list[float], list[list[float]], bool] | ErrorValue:
     """Map known_y / known_x shapes to observation vectors and predictor rows.
 
     Column known_y's with multi-column known_x's (or row known_y's with
@@ -9040,6 +9022,8 @@ def _regression_observation_design(
     vectors keep the one-variable path even when orientations differ (column-y
     with row-x, or row-y with column-x). Other equal-size shapes stay
     single-variable after flattening, matching Microsoft's one-variable rule.
+    The third return value is True when known_y's were a single column (used to
+    orient multi-x TREND/GROWTH predictions).
     """
     y_rows = len(ys_matrix)
     y_cols = len(ys_matrix[0]) if y_rows else 0
@@ -9049,40 +9033,71 @@ def _regression_observation_design(
     if y_cols == 1:
         ys = [row[0] for row in ys_matrix]
         if xs_matrix is None:
-            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)], True
         # Column known_y with a single-predictor row known_x (e.g. {2;4;6},{1,2,3}).
         if (
             len(xs_matrix) == 1
             and len(xs_matrix[0]) == len(ys)
         ):
-            return ys, [[value] for value in xs_matrix[0]]
+            return ys, [[value] for value in xs_matrix[0]], True
         if len(xs_matrix) != len(ys):
-            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
-        return ys, [row[:] for row in xs_matrix]
+            return ErrorValue("#REF!", "regression known_x's must match known_y's length")
+        return ys, [row[:] for row in xs_matrix], True
 
     if y_rows == 1:
         ys = ys_matrix[0][:]
         if xs_matrix is None:
-            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)], False
         # Row known_y with a single-predictor column known_x (e.g. {1,2,3},{2;4;6}).
         if (
             len(xs_matrix) == len(ys)
             and all(len(row) == 1 for row in xs_matrix)
         ):
-            return ys, [[row[0]] for row in xs_matrix]
+            return ys, [[row[0]] for row in xs_matrix], False
         if not xs_matrix or len(xs_matrix[0]) != len(ys):
-            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+            return ErrorValue("#REF!", "regression known_x's must match known_y's length")
         # Each known_x row is one independent variable; transpose to observations.
         k = len(xs_matrix)
-        return ys, [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))]
+        return (
+            ys,
+            [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))],
+            False,
+        )
 
     ys = [value for row in ys_matrix for value in row]
     if xs_matrix is None:
-        return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        return ys, [[float(index)] for index in range(1, len(ys) + 1)], True
     xs = [value for row in xs_matrix for value in row]
     if len(xs) != len(ys):
-        return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
-    return ys, [[value] for value in xs]
+        return ErrorValue("#REF!", "regression known_x's must match known_y's length")
+    return ys, [[value] for value in xs], True
+
+
+def _regression_new_x_rows(
+    new_matrix: list[list[float]] | None,
+    known_xs_rows: list[list[float]],
+    y_was_column: bool,
+) -> list[list[float]] | ErrorValue:
+    """Map new_x's to predictor rows matching the known_x variable count."""
+    k = len(known_xs_rows[0])
+    if new_matrix is None:
+        return [row[:] for row in known_xs_rows]
+    if k == 1:
+        # Single-x: any rectangular new_x flattens (Workbook Forge profile).
+        return [[value] for row in new_matrix for value in row]
+    if y_was_column:
+        if not new_matrix or len(new_matrix[0]) != k:
+            return ErrorValue("#REF!", "regression new_x's must match known_x's width")
+        if any(len(row) != k for row in new_matrix):
+            return ErrorValue("#VALUE!", "regression new_x's must be rectangular")
+        return [row[:] for row in new_matrix]
+    # Row known_y's: each new_x row is one independent variable.
+    if len(new_matrix) != k or not new_matrix[0]:
+        return ErrorValue("#REF!", "regression new_x's must match known_x's height")
+    width = len(new_matrix[0])
+    if any(len(row) != width for row in new_matrix):
+        return ErrorValue("#VALUE!", "regression new_x's must be rectangular")
+    return [[new_matrix[variable][index] for variable in range(k)] for index in range(width)]
 
 
 def _fit_line(
@@ -9596,24 +9611,37 @@ def _regression_array_call(
     if arity_error is not None:
         return arity_error
 
-    if name == "LINEST":
-        ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
-        if isinstance(ys_matrix, ErrorValue):
-            return ys_matrix
-        if len(children) > 1 and children[1].kind != "missing":
-            xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
-                children[1], cells, sheet_name, budget
+    ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
+    if isinstance(ys_matrix, ErrorValue):
+        return ys_matrix
+    if len(children) > 1 and children[1].kind != "missing":
+        xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+            children[1], cells, sheet_name, budget
+        )
+        if isinstance(xs_matrix, ErrorValue):
+            return xs_matrix
+    else:
+        xs_matrix = None
+    design = _regression_observation_design(ys_matrix, xs_matrix)
+    if isinstance(design, ErrorValue):
+        return design
+    ys, xs_rows, y_was_column = design
+    multi = len(xs_rows[0]) > 1
+
+    if name in {"TREND", "GROWTH"}:
+        if len(children) > 2 and children[2].kind != "missing":
+            new_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+                children[2], cells, sheet_name, budget
             )
-            if isinstance(xs_matrix, ErrorValue):
-                return xs_matrix
+            if isinstance(new_matrix, ErrorValue):
+                return new_matrix
         else:
-            xs_matrix = None
-        design = _regression_observation_design(ys_matrix, xs_matrix)
-        if isinstance(design, ErrorValue):
-            return design
-        ys, xs_rows = design
+            new_matrix = None
+        new_rows = _regression_new_x_rows(new_matrix, xs_rows, y_was_column)
+        if isinstance(new_rows, ErrorValue):
+            return new_rows
         const = _optional_logical_argument(
-            children[2] if len(children) > 2 else None,
+            children[3] if len(children) > 3 else None,
             True,
             cells,
             sheet_name,
@@ -9622,17 +9650,75 @@ def _regression_array_call(
         )
         if isinstance(const, ErrorValue):
             return const
-        stats = _optional_logical_argument(
-            children[3] if len(children) > 3 else None,
-            False,
-            cells,
-            sheet_name,
-            budget,
-            name,
-        )
-        if isinstance(stats, ErrorValue):
-            return stats
-        if len(xs_rows[0]) == 1:
+        if name == "GROWTH":
+            if any(y <= 0 for y in ys):
+                return ErrorValue("#NUM!", "GROWTH requires positive known_y's")
+            log_ys = [math.log(y) for y in ys]
+            if multi:
+                fit_multi = _fit_multiple(log_ys, xs_rows, const, False)
+                if isinstance(fit_multi, ErrorValue):
+                    return fit_multi
+                log_slopes, log_b, _ssresid, _sstotal, _y_scale, _inv, _scales, _mean_x, _count = fit_multi
+                slopes = [math.exp(value) for value in log_slopes]
+                intercept = 1.0 if not const else math.exp(log_b)
+                predicted = [
+                    intercept
+                    * math.prod(slope**x for slope, x in zip(slopes, row, strict=True))
+                    for row in new_rows
+                ]
+            else:
+                xs = [row[0] for row in xs_rows]
+                fit = _fit_line(log_ys, xs, const)
+                if isinstance(fit, ErrorValue):
+                    return fit
+                log_m, log_b, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+                slope = math.exp(log_m)
+                intercept = 1.0 if not const else math.exp(log_b)
+                predicted = [intercept * (slope ** row[0]) for row in new_rows]
+        elif multi:
+            fit_multi = _fit_multiple(ys, xs_rows, const, False)
+            if isinstance(fit_multi, ErrorValue):
+                return fit_multi
+            slopes, intercept, _ssresid, _sstotal, _y_scale, _inv, _scales, _mean_x, _count = fit_multi
+            predicted = [
+                intercept + sum(slope * x for slope, x in zip(slopes, row, strict=True))
+                for row in new_rows
+            ]
+        else:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+            predicted = [intercept + slope * row[0] for row in new_rows]
+        # Single-x always returns a column (profile). Multi-x follows known_y orientation.
+        if multi and not y_was_column:
+            return _formula_array_result((tuple(predicted),))
+        return _formula_array_result(tuple((value,) for value in predicted))
+
+    const = _optional_logical_argument(
+        children[2] if len(children) > 2 else None,
+        True,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(const, ErrorValue):
+        return const
+    stats = _optional_logical_argument(
+        children[3] if len(children) > 3 else None,
+        False,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(stats, ErrorValue):
+        return stats
+
+    if name == "LINEST":
+        if not multi:
             xs = [row[0] for row in xs_rows]
             fit = _fit_line(ys, xs, const)
             if isinstance(fit, ErrorValue):
@@ -9674,91 +9760,44 @@ def _regression_array_call(
             )
         )
 
-    ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
-    if isinstance(ys, ErrorValue):
-        return ys
-    xs = _collect_regression_vector(
-        children[1] if len(children) > 1 else None,
-        cells,
-        sheet_name,
-        budget,
-        default_length=len(ys),
-    )
-    if isinstance(xs, ErrorValue):
-        return xs
-    if len(xs) != len(ys):
-        return ErrorValue("#REF!", f"{name} known_x's must match known_y's length")
-
-    if name in {"TREND", "GROWTH"}:
-        if len(children) > 2 and children[2].kind != "missing":
-            new_xs = _collect_regression_vector(children[2], cells, sheet_name, budget)
-            if isinstance(new_xs, ErrorValue):
-                return new_xs
-        else:
-            new_xs = xs
-        const = _optional_logical_argument(
-            children[3] if len(children) > 3 else None,
-            True,
-            cells,
-            sheet_name,
-            budget,
-            name,
-        )
-        if isinstance(const, ErrorValue):
-            return const
-        if name == "GROWTH":
-            if any(y <= 0 for y in ys):
-                return ErrorValue("#NUM!", "GROWTH requires positive known_y's")
-            fit = _fit_line([math.log(y) for y in ys], xs, const)
-            if isinstance(fit, ErrorValue):
-                return fit
-            log_m, log_b, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
-            slope = math.exp(log_m)
-            intercept = 1.0 if not const else math.exp(log_b)
-            predicted = [intercept * (slope**x) for x in new_xs]
-        else:
-            fit = _fit_line(ys, xs, const)
-            if isinstance(fit, ErrorValue):
-                return fit
-            slope, intercept, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
-            predicted = [intercept + slope * x for x in new_xs]
-        return _formula_array_result(tuple((value,) for value in predicted))
-
-    const = _optional_logical_argument(
-        children[2] if len(children) > 2 else None,
-        True,
-        cells,
-        sheet_name,
-        budget,
-        name,
-    )
-    if isinstance(const, ErrorValue):
-        return const
-    stats = _optional_logical_argument(
-        children[3] if len(children) > 3 else None,
-        False,
-        cells,
-        sheet_name,
-        budget,
-        name,
-    )
-    if isinstance(stats, ErrorValue):
-        return stats
-
     if name == "LOGEST":
         if any(y <= 0 for y in ys):
             return ErrorValue("#NUM!", "LOGEST requires positive known_y's")
         log_ys = [math.log(y) for y in ys]
-        fit = _fit_line(log_ys, xs, const)
-        if isinstance(fit, ErrorValue):
-            return fit
-        log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
-        slope = math.exp(log_m)
+        if not multi:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(log_ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
+            slope = math.exp(log_m)
+            intercept = 1.0 if not const else math.exp(log_b)
+            if not stats:
+                return _formula_array_result(((slope, intercept),))
+            rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
+            return _formula_array_result(((slope, intercept),) + rows[1:])
+        fit_multi = _fit_multiple(log_ys, xs_rows, const, stats)
+        if isinstance(fit_multi, ErrorValue):
+            return fit_multi
+        log_slopes, log_b, ssresid, sstotal, y_scale, scaled_inverse, scales, mean_x, count = fit_multi
+        slopes = [math.exp(value) for value in log_slopes]
         intercept = 1.0 if not const else math.exp(log_b)
         if not stats:
-            return _formula_array_result(((slope, intercept),))
-        rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
-        return _formula_array_result(((slope, intercept),) + rows[1:])
+            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
+        rows = _linest_stats_array_multi(
+            log_slopes,
+            log_b,
+            ssresid,
+            sstotal,
+            y_scale,
+            scaled_inverse,
+            scales,
+            mean_x,
+            count,
+            const,
+        )
+        coeff_row = tuple(reversed(slopes)) + (intercept,)
+        return _formula_array_result((coeff_row,) + rows[1:])
 
     return ErrorValue("#NAME?", f"unsupported regression array function {name}")
 

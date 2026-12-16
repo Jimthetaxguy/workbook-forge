@@ -11176,23 +11176,6 @@ fn optional_logical_argument(
     }
 }
 
-fn collect_regression_vector(
-    expression: Option<&Expr>,
-    env: &Environment<'_>,
-    default_length: Option<usize>,
-) -> Result<Vec<f64>, FormulaError> {
-    let Some(expression) = expression else {
-        let length = default_length.ok_or(FormulaError::Value)?;
-        return Ok((1..=length).map(|index| index as f64).collect());
-    };
-    if matches!(expression, Expr::Missing) {
-        let length = default_length.ok_or(FormulaError::Value)?;
-        return Ok((1..=length).map(|index| index as f64).collect());
-    }
-    let matrix = collect_regression_matrix(Some(expression), env)?;
-    Ok(matrix.into_iter().flatten().collect())
-}
-
 fn collect_regression_matrix(
     expression: Option<&Expr>,
     env: &Environment<'_>,
@@ -11229,7 +11212,7 @@ fn collect_regression_matrix(
 fn regression_observation_design(
     ys_matrix: &[Vec<f64>],
     xs_matrix: Option<&[Vec<f64>]>,
-) -> Result<(Vec<f64>, Vec<Vec<f64>>), FormulaError> {
+) -> Result<(Vec<f64>, Vec<Vec<f64>>, bool), FormulaError> {
     let y_rows = ys_matrix.len();
     let y_cols = ys_matrix.first().map_or(0, Vec::len);
     if y_rows == 0 || y_cols == 0 {
@@ -11243,7 +11226,11 @@ fn regression_observation_design(
             Some(xs) => {
                 // Column known_y with a single-predictor row known_x.
                 if xs.len() == 1 && xs[0].len() == ys.len() {
-                    return Ok((ys, xs[0].iter().map(|value| vec![*value]).collect()));
+                    return Ok((
+                        ys,
+                        xs[0].iter().map(|value| vec![*value]).collect(),
+                        true,
+                    ));
                 }
                 if xs.len() != ys.len() {
                     return Err(FormulaError::Ref);
@@ -11251,7 +11238,7 @@ fn regression_observation_design(
                 xs.to_vec()
             }
         };
-        return Ok((ys, xs_rows));
+        return Ok((ys, xs_rows, true));
     }
 
     if y_rows == 1 {
@@ -11261,7 +11248,7 @@ fn regression_observation_design(
             Some(xs) => {
                 // Row known_y with a single-predictor column known_x.
                 if xs.len() == ys.len() && xs.iter().all(|row| row.len() == 1) {
-                    return Ok((ys, xs.iter().map(|row| vec![row[0]]).collect()));
+                    return Ok((ys, xs.iter().map(|row| vec![row[0]]).collect(), false));
                 }
                 if xs.is_empty() || xs[0].len() != ys.len() {
                     return Err(FormulaError::Ref);
@@ -11272,7 +11259,7 @@ fn regression_observation_design(
                     .collect()
             }
         };
-        return Ok((ys, xs_rows));
+        return Ok((ys, xs_rows, false));
     }
 
     let ys: Vec<f64> = ys_matrix.iter().flatten().copied().collect();
@@ -11286,7 +11273,46 @@ fn regression_observation_design(
             flat.into_iter().map(|value| vec![value]).collect()
         }
     };
-    Ok((ys, xs_rows))
+    Ok((ys, xs_rows, true))
+}
+
+fn regression_new_x_rows(
+    new_matrix: Option<&[Vec<f64>]>,
+    known_xs_rows: &[Vec<f64>],
+    y_was_column: bool,
+) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let k = known_xs_rows.first().map_or(0, Vec::len);
+    let Some(new_matrix) = new_matrix else {
+        return Ok(known_xs_rows.to_vec());
+    };
+    if k == 1 {
+        // Single-x: any rectangular new_x flattens (Workbook Forge profile).
+        return Ok(new_matrix
+            .iter()
+            .flat_map(|row| row.iter().copied())
+            .map(|value| vec![value])
+            .collect());
+    }
+    if y_was_column {
+        if new_matrix.is_empty() || new_matrix[0].len() != k {
+            return Err(FormulaError::Ref);
+        }
+        if new_matrix.iter().any(|row| row.len() != k) {
+            return Err(FormulaError::Value);
+        }
+        return Ok(new_matrix.to_vec());
+    }
+    // Row known_y's: each new_x row is one independent variable.
+    if new_matrix.len() != k || new_matrix[0].is_empty() {
+        return Err(FormulaError::Ref);
+    }
+    let width = new_matrix[0].len();
+    if new_matrix.iter().any(|row| row.len() != width) {
+        return Err(FormulaError::Value);
+    }
+    Ok((0..width)
+        .map(|index| (0..k).map(|variable| new_matrix[variable][index]).collect())
+        .collect())
 }
 
 #[allow(clippy::type_complexity)]
@@ -11932,20 +11958,101 @@ pub(super) fn regression_array_call(
 ) -> Result<CalcValue, FormulaError> {
     arity(name, args, 1, 4)?;
 
-    if name == "LINEST" {
-        let ys_matrix = collect_regression_matrix(Some(&args[0]), env)?;
-        let xs_matrix = if args
-            .get(1)
+    let ys_matrix = collect_regression_matrix(Some(&args[0]), env)?;
+    let xs_matrix = if args
+        .get(1)
+        .is_some_and(|expression| !matches!(expression, Expr::Missing))
+    {
+        Some(collect_regression_matrix(args.get(1), env)?)
+    } else {
+        None
+    };
+    let (ys, xs_rows, y_was_column) =
+        regression_observation_design(&ys_matrix, xs_matrix.as_deref())?;
+    let multi = xs_rows.first().map_or(0, Vec::len) > 1;
+
+    if matches!(name, "TREND" | "GROWTH") {
+        let new_matrix = if args
+            .get(2)
             .is_some_and(|expression| !matches!(expression, Expr::Missing))
         {
-            Some(collect_regression_matrix(args.get(1), env)?)
+            Some(collect_regression_matrix(args.get(2), env)?)
         } else {
             None
         };
-        let (ys, xs_rows) = regression_observation_design(&ys_matrix, xs_matrix.as_deref())?;
-        let const_term = optional_logical_argument(args.get(2), true, env)?;
-        let stats = optional_logical_argument(args.get(3), false, env)?;
-        if xs_rows.first().map_or(0, Vec::len) == 1 {
+        let new_rows = regression_new_x_rows(new_matrix.as_deref(), &xs_rows, y_was_column)?;
+        let const_term = optional_logical_argument(args.get(3), true, env)?;
+        let predicted = if name == "GROWTH" {
+            if ys.iter().any(|y| *y <= 0.0) {
+                return Err(FormulaError::Num);
+            }
+            let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
+            if multi {
+                let (log_slopes, log_b, _, _, _, _, _, _, _) = fit_multiple(&log_ys, &xs_rows, const_term, false)?;
+                let slopes: Vec<f64> = log_slopes.iter().map(|value| value.exp()).collect();
+                let intercept = if const_term { log_b.exp() } else { 1.0 };
+                new_rows
+                    .iter()
+                    .map(|row| {
+                        intercept
+                            * slopes
+                                .iter()
+                                .zip(row.iter())
+                                .map(|(slope, x)| slope.powf(*x))
+                                .product::<f64>()
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
+                let (log_m, log_b, _, _, _, _, _) = fit_line(&log_ys, &xs, const_term)?;
+                let slope = log_m.exp();
+                let intercept = if const_term { log_b.exp() } else { 1.0 };
+                new_rows
+                    .iter()
+                    .map(|row| intercept * slope.powf(row[0]))
+                    .collect::<Vec<_>>()
+            }
+        } else if multi {
+            let (slopes, intercept, _, _, _, _, _, _, _) = fit_multiple(&ys, &xs_rows, const_term, false)?;
+            new_rows
+                .iter()
+                .map(|row| {
+                    intercept
+                        + slopes
+                            .iter()
+                            .zip(row.iter())
+                            .map(|(slope, x)| slope * x)
+                            .sum::<f64>()
+                })
+                .collect::<Vec<_>>()
+        } else {
+            let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
+            let (slope, intercept, _, _, _, _, _) = fit_line(&ys, &xs, const_term)?;
+            new_rows
+                .iter()
+                .map(|row| intercept + slope * row[0])
+                .collect::<Vec<_>>()
+        };
+        // Single-x always returns a column (profile). Multi-x follows known_y orientation.
+        let rows = if multi && !y_was_column {
+            vec![predicted
+                .into_iter()
+                .map(Value::Number)
+                .collect::<Vec<_>>()]
+        } else {
+            predicted
+                .into_iter()
+                .map(|value| vec![Value::Number(value)])
+                .collect()
+        };
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
+    let const_term = optional_logical_argument(args.get(2), true, env)?;
+    let stats = optional_logical_argument(args.get(3), false, env)?;
+
+    if name == "LINEST" {
+        if !multi {
             let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
             let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) =
                 fit_line(&ys, &xs, const_term)?;
@@ -11984,67 +12091,59 @@ pub(super) fn regression_array_call(
         return ArrayValue::new(rows).map(CalcValue::Array);
     }
 
-    let ys = collect_regression_vector(Some(&args[0]), env, None)?;
-    let xs = collect_regression_vector(args.get(1), env, Some(ys.len()))?;
-    if xs.len() != ys.len() {
-        return Err(FormulaError::Ref);
-    }
-
-    if matches!(name, "TREND" | "GROWTH") {
-        let new_xs = if args
-            .get(2)
-            .is_some_and(|expression| !matches!(expression, Expr::Missing))
-        {
-            collect_regression_vector(args.get(2), env, None)?
-        } else {
-            xs.clone()
-        };
-        let const_term = optional_logical_argument(args.get(3), true, env)?;
-        let predicted = if name == "GROWTH" {
-            if ys.iter().any(|y| *y <= 0.0) {
-                return Err(FormulaError::Num);
-            }
-            let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
-            let (log_m, log_b, _, _, _, _, _) = fit_line(&log_ys, &xs, const_term)?;
-            let slope = log_m.exp();
-            let intercept = if const_term { log_b.exp() } else { 1.0 };
-            new_xs
-                .iter()
-                .map(|x| intercept * slope.powf(*x))
-                .collect::<Vec<_>>()
-        } else {
-            let (slope, intercept, _, _, _, _, _) = fit_line(&ys, &xs, const_term)?;
-            new_xs
-                .iter()
-                .map(|x| intercept + slope * x)
-                .collect::<Vec<_>>()
-        };
-        let rows = predicted
-            .into_iter()
-            .map(|value| vec![Value::Number(value)])
-            .collect();
-        return ArrayValue::new(rows).map(CalcValue::Array);
-    }
-
-    let const_term = optional_logical_argument(args.get(2), true, env)?;
-    let stats = optional_logical_argument(args.get(3), false, env)?;
     if name == "LOGEST" {
         if ys.iter().any(|y| *y <= 0.0) {
             return Err(FormulaError::Num);
         }
         let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
-        let (log_m, log_b, ssresid, sstotal, ss_x, mean_x, count) =
-            fit_line(&log_ys, &xs, const_term)?;
-        let slope = log_m.exp();
+        if !multi {
+            let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
+            let (log_m, log_b, ssresid, sstotal, ss_x, mean_x, count) =
+                fit_line(&log_ys, &xs, const_term)?;
+            let slope = log_m.exp();
+            let intercept = if const_term { log_b.exp() } else { 1.0 };
+            if !stats {
+                return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+                    .map(CalcValue::Array);
+            }
+            let mut rows = linest_stats_array(
+                log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
+            );
+            rows[0] = vec![Value::Number(slope), Value::Number(intercept)];
+            return ArrayValue::new(rows).map(CalcValue::Array);
+        }
+        let (log_slopes, log_b, ssresid, sstotal, y_scale, scaled_inverse, scales, mean_x, count) =
+            fit_multiple(&log_ys, &xs_rows, const_term, stats)?;
+        let slopes: Vec<f64> = log_slopes.iter().map(|value| value.exp()).collect();
         let intercept = if const_term { log_b.exp() } else { 1.0 };
         if !stats {
-            return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
-                .map(CalcValue::Array);
+            let mut row: Vec<Value> = slopes
+                .iter()
+                .rev()
+                .map(|slope| Value::Number(*slope))
+                .collect();
+            row.push(Value::Number(intercept));
+            return ArrayValue::new(vec![row]).map(CalcValue::Array);
         }
-        let mut rows = linest_stats_array(
-            log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
+        let mut rows = linest_stats_array_multi(
+            &log_slopes,
+            log_b,
+            ssresid,
+            sstotal,
+            y_scale,
+            &scaled_inverse,
+            &scales,
+            &mean_x,
+            count,
+            const_term,
         );
-        rows[0] = vec![Value::Number(slope), Value::Number(intercept)];
+        let mut coeff_row: Vec<Value> = slopes
+            .iter()
+            .rev()
+            .map(|slope| Value::Number(*slope))
+            .collect();
+        coeff_row.push(Value::Number(intercept));
+        rows[0] = coeff_row;
         return ArrayValue::new(rows).map(CalcValue::Array);
     }
 

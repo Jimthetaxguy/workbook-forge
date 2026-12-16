@@ -651,8 +651,12 @@ orientations differ. Multi-x predictor count is capped at the same
 (`n < k+1` with const, or `n < k` without) return `#NUM!` before allocating
 normal equations. Multi-x stats treat a residual below `1e-14` of `sstotal`
 as a perfect fit (`sey`/`se*=0`, `F`=`#NUM!`) so exact models are not
-poisoned by binary64 noise.
-`LOGEST`/`TREND`/`GROWTH` stay single-independent-variable. Odd first/last coupon
+poisoned by binary64 noise. `LOGEST` covers the same single-x and multi-x
+shapes (coefficients are `exp` of the LINEST fit on `ln(y)`; const FALSE
+forces `b=1`). Multi-x `TREND`/`GROWTH` predict along that fit (new_x
+width/height must match known_x; mismatch `#REF!`); single-x `TREND`/
+`GROWTH` still return a column vector even when new_x is a row. Odd
+first/last coupon
 (`ODDF*`/`ODDL*`), matrix
 (`MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`), `LOOKUP`, and `PERCENTOF` are
 dual-engine with Microsoft or independent fixtures; results are preview

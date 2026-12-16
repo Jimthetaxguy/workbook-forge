@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **469**
 - Catalog-only: **52**
 - Semantic specs: **469**
-- Shared fixture cases: **4673**
+- Shared fixture cases: **4693**
 - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
 - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
@@ -180,7 +180,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SLOPE` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
-| 2 | `TREND` |
 | 2 | `TRIM` |
 | 2 | `UPPER` |
 | 2 | `VARPA` |

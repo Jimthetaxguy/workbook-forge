@@ -53,6 +53,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
 
+## 2026-12-16 — Multi-IV LOGEST / TREND / GROWTH
+
+- **Change:** Dual-engine multi-IV `LOGEST` (exp of LINEST on `ln(y)`) plus
+  multi-x `TREND`/`GROWTH` predictions in `worksheet_functions` (Python + Rust).
+  Shared observation/new_x design with LINEST; coefficients `{mn,...,m1,b}`;
+  singular designs `#NUM!`; new_x width/height mismatches `#REF!`. Fixtures
+  4,673→4,693 (exact 2-IV exponential coeffs, ROUND stats, TREND/GROWTH
+  predictions). Coverage/catalog counts unchanged (already conformance-tested).
+  Reuses centered/column-scaled/rank-aware multi-IV `fit_multiple` from the LINEST tip (exact-preserving observation anchors; frexp-aligned Dekker intercept products; scale-before-mean predictors and response; frexp-fold scale restore; frexp `X'X`/`X'y` without materializing `x/x_scale`; compensated `X'y` product sums with frexp overflow fallback; response-scaled residual SS with range-safe `y_scale` restore through stats; zero-safe scale restore; coeff-only skips residual squares; constant-predictor refuse; residuals in solve coords; crossed single-IV orientations; scaled SE via `(sey·√diag_scaled)/scale` without materializing unscaled covariance).
+- **Deferred / skipped:** Microsoft collinear-column dropping; `FORECAST.ETS*`;
+  worksheet spill.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft shape rules and independent arithmetic (often via `ROUND`) —
+  never from either engine. Array preview only. Did not edit `__init__.py` /
+  `lib.rs` Call early arms.
+
 ## 2026-12-16 — Multi-IV LINEST (2+ independent variables)
 
 - **Change:** Dual-engine `LINEST` multiple regression via normal equations in
@@ -110,7 +126,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   ±1e200 cross-products cannot underflow ±1e-200 terms (`{5e199,5e-201,0}`
   wide-xp-cancel) and same-exponent rounding residuals survive across bucket
   boundaries (`{4503599627370496,0.75,0}` exp-bucket-residual).
-- **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
+- **Deferred / skipped:** Microsoft
   collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from
   independent arithmetic (often via `ROUND`) only — never from either engine.
