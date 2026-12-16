@@ -118,7 +118,14 @@ Python and Rust cap formula-produced text at 32,767 UTF-16 code units. The canon
 | Limit name | Value | Where enforced | Profile |
 | --- | ---: | --- | --- |
 | `cell_text_utf16` | 32,767 UTF-16 code units | Intake SST / inlineStr / `str`; canonical hydrate; evaluator / toolkit text results | Excel-documented count; Forge counts UTF-16 units |
+| `array_value_elements` | 100,000 (`rows × cols`) | `ArrayValue` construction; SEQUENCE / RANDARRAY / TEXTSPLIT and array-shaping builders before materialising when shape is known; calc diagnostics when cell-tied | Workbook Forge safety (same budget as primitives `max_value_elements` / `MAX_VALUES` / `MAX_ELEMENTS`) |
 
+Oversized array results refuse with `resource_limit` and the pinned message
+`array_value_elements exceeded: observed N (limit 100000)`, with `sheet` /
+`address` when the failure is tied to a calculated cell. The compact JSON
+interchange byte cap (`array_value_json_bytes` / 1 MiB) is not applied on this
+path: dense numeric arrays hit the element cap first, so the byte check stays
+with the primitives interchange layer for now.
 
 An error value passed to a text function or to `&` propagates unchanged: `LEN(NA())` is `#N/A`, and `MID(A1,1,2)` on an error cell returns that error, never the first characters of the error's name. This matches Microsoft's general rule that an error in an argument is the result.
 

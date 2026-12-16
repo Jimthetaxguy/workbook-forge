@@ -41,7 +41,9 @@ use lookup_index::LookupCaches;
 const MAX_EXCEL_DATE_SERIAL: i64 = 2_958_465;
 const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
 const MAX_EXACT_INTEGER_U64: u64 = 9_007_199_254_740_992;
-const MAX_ARRAY_CELLS: usize = 100_000;
+/// Spec 03 / primitives `MAX_ELEMENTS`: ArrayValue element cap (`rows × cols`).
+pub const ARRAY_VALUE_ELEMENTS: usize = 100_000;
+const MAX_ARRAY_CELLS: usize = ARRAY_VALUE_ELEMENTS;
 const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
 const MAX_FORMULA_LENGTH_UNITS: usize = 8_192;
 const MAX_FUNCTION_NESTING: usize = 64;
@@ -68,6 +70,8 @@ pub enum FormulaError {
     Calc,
     Null,
     Spill,
+    /// Spec 03 budget refusal (limit name + observed size in the message).
+    ResourceLimit(String),
     Unsupported(String),
     Parse(String),
 }
@@ -84,7 +88,7 @@ impl FormulaError {
             Self::Calc => Some("#CALC!"),
             Self::Null => Some("#NULL!"),
             Self::Spill => Some("#SPILL!"),
-            Self::Unsupported(_) | Self::Parse(_) => None,
+            Self::ResourceLimit(_) | Self::Unsupported(_) | Self::Parse(_) => None,
         }
     }
 }
@@ -101,9 +105,27 @@ impl fmt::Display for FormulaError {
             Self::Calc => write!(f, "#CALC!"),
             Self::Null => write!(f, "#NULL!"),
             Self::Spill => write!(f, "#SPILL!"),
+            Self::ResourceLimit(message) => write!(f, "{message}"),
             Self::Unsupported(reason) => write!(f, "unsupported formula: {reason}"),
             Self::Parse(reason) => write!(f, "formula parse error: {reason}"),
         }
+    }
+}
+
+fn array_elements_message(observed: usize) -> String {
+    format!("array_value_elements exceeded: observed {observed} (limit {MAX_ARRAY_CELLS})")
+}
+
+fn array_elements_limit_error(observed: usize) -> FormulaError {
+    FormulaError::ResourceLimit(array_elements_message(observed))
+}
+
+/// Refuse an oversize array shape before materialising elements.
+fn check_array_elements(rows: usize, columns: usize) -> Result<(), FormulaError> {
+    match rows.checked_mul(columns) {
+        Some(observed) if observed > MAX_ARRAY_CELLS => Err(array_elements_limit_error(observed)),
+        None => Err(array_elements_limit_error(usize::MAX)),
+        Some(_) => Ok(()),
     }
 }
 
@@ -125,9 +147,7 @@ impl ArrayValue {
         if columns == 0 || rows.iter().any(|row| row.len() != columns) {
             return Err(FormulaError::Value);
         }
-        if rows.len().saturating_mul(columns) > MAX_ARRAY_CELLS {
-            return Err(FormulaError::Num);
-        }
+        check_array_elements(rows.len(), columns)?;
         Ok(Self { rows, columns })
     }
 
@@ -1778,7 +1798,11 @@ fn apply_binary_values(
             // (unsupported operator, parse) is raised, as it is for a scalar.
             output_row.push(match eval_binary(op, left_value, right_value, worksheet) {
                 Ok(value) => value,
-                Err(refusal @ (FormulaError::Unsupported(_) | FormulaError::Parse(_))) => {
+                Err(
+                    refusal @ (FormulaError::Unsupported(_)
+                    | FormulaError::Parse(_)
+                    | FormulaError::ResourceLimit(_)),
+                ) => {
                     return Err(refusal);
                 }
                 Err(error) => Value::Error(error),
@@ -1908,14 +1932,12 @@ fn sequence_call(args: &[Expr], env: &Environment<'_>) -> Result<ArrayValue, For
         return Err(FormulaError::Num);
     }
     if rows_truncated > MAX_ARRAY_CELLS as f64 || columns_truncated > MAX_ARRAY_CELLS as f64 {
-        return Err(FormulaError::Num);
+        let observed = rows_truncated.max(columns_truncated) as usize;
+        return Err(array_elements_limit_error(observed));
     }
     let rows = rows_truncated as usize;
     let columns = columns_truncated as usize;
-    let count = rows.checked_mul(columns).ok_or(FormulaError::Num)?;
-    if count > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(rows, columns)?;
 
     let mut result = Vec::with_capacity(rows);
     for row_index in 0..rows {
@@ -2004,16 +2026,12 @@ fn randarray_call(
         return Err(FormulaError::Num);
     }
     if rows_number > MAX_ARRAY_CELLS as f64 || columns_number > MAX_ARRAY_CELLS as f64 {
-        return Err(FormulaError::Num);
+        let observed = rows_number.max(columns_number) as usize;
+        return Err(array_elements_limit_error(observed));
     }
     let rows = rows_number as usize;
     let columns = columns_number as usize;
-    if rows
-        .checked_mul(columns)
-        .is_none_or(|count| count > MAX_ARRAY_CELLS)
-    {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(rows, columns)?;
     if min > max || (whole && (min.fract() != 0.0 || max.fract() != 0.0)) {
         return Err(FormulaError::Value);
     }
@@ -5530,9 +5548,7 @@ fn textsplit_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, For
     if width == 0 {
         return Err(FormulaError::Calc);
     }
-    if rows.len().saturating_mul(width) > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(rows.len(), width)?;
     for row in &mut rows {
         while row.len() < width {
             row.push(pad.clone());
@@ -7445,9 +7461,20 @@ mod tests {
         }
     }
     #[test]
-    fn parity_oversize_array_is_a_num_error() {
+    fn parity_oversize_array_is_resource_limit() {
         let rows = vec![vec![Value::Number(1.0)]; MAX_ARRAY_CELLS + 1];
-        assert!(matches!(ArrayValue::new(rows), Err(FormulaError::Num)));
+        let error = ArrayValue::new(rows).expect_err("oversize array");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)));
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("observed {}", MAX_ARRAY_CELLS + 1)),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
     }
 
     #[derive(Debug, PartialEq)]

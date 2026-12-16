@@ -7147,9 +7147,7 @@ fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcVa
             .iter()
             .map(|matrix| matrix.first().map_or(0, Vec::len))
             .sum::<usize>();
-        if height.saturating_mul(width) > MAX_ARRAY_CELLS {
-            return Err(FormulaError::Num);
-        }
+        check_array_elements(height, width)?;
         let mut rows = vec![vec![na.clone(); width]; height];
         let mut col_offset = 0usize;
         for matrix in matrices {
@@ -7171,9 +7169,7 @@ fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcVa
         .max()
         .unwrap_or(0);
     let height = matrices.iter().map(Vec::len).sum::<usize>();
-    if height.saturating_mul(width) > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(height, width)?;
     let mut rows = Vec::with_capacity(height);
     for matrix in matrices {
         let block_w = matrix.first().map_or(0, Vec::len);
@@ -7223,9 +7219,10 @@ fn flatten_scan(
     if values.is_empty() {
         return Err(FormulaError::Calc);
     }
-    if values.len() > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(
+        if as_row { 1 } else { values.len() },
+        if as_row { values.len() } else { 1 },
+    )?;
     if as_row {
         finish_array(vec![values])
     } else {
@@ -7427,9 +7424,7 @@ pub(super) fn array_shaping_call(
             }
             let rows = rows as usize;
             let columns = columns as usize;
-            if rows.saturating_mul(columns) > MAX_ARRAY_CELLS {
-                return Err(FormulaError::Num);
-            }
+            check_array_elements(rows, columns)?;
             let pad = match pad_value {
                 None => Value::Error(FormulaError::NA),
                 Some(value) => value,
@@ -7499,9 +7494,7 @@ pub(super) fn array_shaping_call(
             } else {
                 (groups, wrap_count)
             };
-            if rows.saturating_mul(cols) > MAX_ARRAY_CELLS {
-                return Err(FormulaError::Num);
-            }
+            check_array_elements(rows, cols)?;
             let mut result = vec![vec![pad.clone(); cols]; rows];
             for (index, value) in values.into_iter().enumerate() {
                 if by_columns {

@@ -702,6 +702,8 @@ def _evaluate_node(
         formulas=graph.authored_formulas,
         sheet_names=graph.sheet_names,
     )
+    if isinstance(result, ErrorValue) and result.code == "resource_limit":
+        _fail("resource_limit", result.message)
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:
         _fail("unsupported_formula", result.message)
     if isinstance(result, ArrayValue):

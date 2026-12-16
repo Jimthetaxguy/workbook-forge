@@ -41,6 +41,9 @@ class ErrorValue:
 
 Scalar: TypeAlias = int | float | str | bool | None | ErrorValue
 
+# Spec 03 / primitives max_value_elements / MAX_VALUES: ArrayValue element cap.
+ARRAY_VALUE_ELEMENTS = 100_000
+
 
 @dataclass(frozen=True, slots=True)
 class ArrayValue:
@@ -55,12 +58,38 @@ class ArrayValue:
         width = len(self.rows[0])
         if any(len(row) != width for row in self.rows):
             raise ValueError("array result rows must have equal length")
-        if len(self.rows) * width > 100_000:
-            raise ValueError("array result exceeds the 100000-cell evaluation limit")
+        observed = len(self.rows) * width
+        if observed > ARRAY_VALUE_ELEMENTS:
+            raise ValueError(_array_elements_message(observed))
 
     @property
     def shape(self) -> tuple[int, int]:
         return (len(self.rows), len(self.rows[0]))
+
+
+def _array_elements_message(observed: int) -> str:
+    return (
+        f"array_value_elements exceeded: observed {observed} "
+        f"(limit {ARRAY_VALUE_ELEMENTS})"
+    )
+
+
+def _array_elements_error(observed: int) -> ErrorValue:
+    """Spec 03 typed refusal for an oversize array shape."""
+    return ErrorValue("resource_limit", _array_elements_message(observed))
+
+
+def _check_array_shape(rows: int, columns: int) -> ErrorValue | None:
+    """Refuse an oversize array shape before materialising elements."""
+    if rows <= 0 or columns <= 0:
+        return None
+    try:
+        observed = rows * columns
+    except OverflowError:
+        observed = ARRAY_VALUE_ELEMENTS + 1
+    if observed > ARRAY_VALUE_ELEMENTS:
+        return _array_elements_error(observed)
+    return None
 
 
 FormulaResult: TypeAlias = Scalar | ArrayValue
@@ -1483,12 +1512,12 @@ def _sequence_call(
     columns_truncated = math.trunc(columns_number)
     if rows_truncated <= 0 or columns_truncated <= 0:
         return ErrorValue("#NUM!", "SEQUENCE dimensions must be positive in this evaluator profile")
-    if (
-        rows_truncated > 100_000
-        or columns_truncated > 100_000
-        or rows_truncated * columns_truncated > 100_000
-    ):
-        return ErrorValue("#NUM!", "SEQUENCE exceeds the 100000-cell evaluation limit")
+    if rows_truncated > ARRAY_VALUE_ELEMENTS or columns_truncated > ARRAY_VALUE_ELEMENTS:
+        observed = max(rows_truncated, columns_truncated)
+        raise _FormulaRefusal(_array_elements_error(observed))
+    shape_error = _check_array_shape(rows_truncated, columns_truncated)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
 
     result_rows: list[tuple[Scalar, ...]] = []
     for row_index in range(rows_truncated):
@@ -1520,6 +1549,11 @@ def _sort_text_key(value: str) -> str:
 
 
 def _formula_array_result(rows: tuple[tuple[Scalar, ...], ...]) -> ArrayValue | ErrorValue:
+    if rows:
+        width = len(rows[0]) if rows[0] is not None else 0
+        shape_error = _check_array_shape(len(rows), width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
     normalized: list[tuple[Scalar, ...]] = []
     for row in rows:
         output: list[Scalar] = []
@@ -1538,7 +1572,10 @@ def _formula_array_result(rows: tuple[tuple[Scalar, ...], ...]) -> ArrayValue | 
     try:
         return ArrayValue(tuple(normalized))
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _sort_call(
@@ -3353,8 +3390,9 @@ def _random_call(
     high = numbers[3] if numbers[3] is not None else 1.0
     if rows_number <= 0 or columns_number <= 0:
         return ErrorValue("#NUM!", "RANDARRAY rows and columns must be positive")
-    if rows_number * columns_number > 100_000:
-        return ErrorValue("#NUM!", "RANDARRAY result exceeds the array cell limit")
+    shape_error = _check_array_shape(rows_number, columns_number)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     if low > high or (whole and (not float(low).is_integer() or not float(high).is_integer())):
         return ErrorValue(
             "#VALUE!", "RANDARRAY min must not exceed max, and whole bounds must be integers"
@@ -3972,8 +4010,9 @@ def _textsplit_call(
     width = max(len(row) for row in rows)
     if width == 0:
         return ErrorValue("#CALC!", "TEXTSPLIT produced no cells in this evaluator profile")
-    if len(rows) * width > 100_000:
-        return ErrorValue("#NUM!", "TEXTSPLIT exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(len(rows), width)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
 
     padded: list[tuple[Scalar, ...]] = []
     for row in rows:
@@ -3984,7 +4023,10 @@ def _textsplit_call(
     try:
         return ArrayValue(tuple(padded))
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _textsplit_delimiter_list(value: object, present: bool) -> list[str] | ErrorValue:
@@ -6619,7 +6661,10 @@ def evaluate_result(
     except RecursionError:
         return ErrorValue("#VALUE!", "formula exceeds the evaluator's safe nesting limit")
     except (ArithmeticError, ValueError, TypeError) as error:
-        return ErrorValue("#VALUE!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            return ErrorValue("resource_limit", message)
+        return ErrorValue("#VALUE!", message)
 
 
 def evaluate(
@@ -6654,6 +6699,7 @@ def evaluate(
 
 
 __all__ = [
+    "ARRAY_VALUE_ELEMENTS",
     "ArrayValue",
     "ErrorValue",
     "FormulaAnalysis",

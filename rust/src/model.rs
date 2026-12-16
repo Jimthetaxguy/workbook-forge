@@ -707,6 +707,16 @@ fn from_formula_error(error: FormulaError, sheet: &str, address: &str) -> Outcom
             Some(function.to_string()),
         ));
     }
+    if let FormulaError::ResourceLimit(ref message) = error {
+        return Outcome::Diagnostic(Diagnostic::cell(
+            "resource_limit",
+            "resource_limit",
+            message,
+            sheet,
+            address,
+            None,
+        ));
+    }
     if let FormulaError::Unsupported(ref reason) = error {
         return Outcome::Diagnostic(Diagnostic::cell(
             "unsupported_formula",
