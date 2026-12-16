@@ -528,6 +528,39 @@ def test_array_value_json_bytes_over_1048576_refused_resource_limit(monkeypatch)
     assert f"observed {observed}" in matches[0]["message"]
 
 
+def test_array_value_json_bytes_early_exits_without_full_encode():
+    """Text-heavy under-element-cap arrays must refuse before encoding the whole payload.
+
+    Reuses one pad string across many rows so construction is cheap; a full
+    compact encode would be hundreds of MiB. Early-exit must keep refusal bounded.
+    """
+    import time
+
+    from workbook_forge.primitives import PrimitiveError, _check_json_size
+
+    pad = "a" * 32_767
+    # 40 rows × 32767 ASCII ≫ 1 MiB JSON; element count stays under 100_000.
+    wire = {"rows": [[pad] for _ in range(40)]}
+    started = time.perf_counter()
+    with pytest.raises(ToolkitError) as caught:
+        python_engine.admit_array_wire(wire)
+    elapsed = time.perf_counter() - started
+    assert caught.value.code == "resource_limit"
+    assert "array_value_json_bytes exceeded: observed" in caught.value.message
+    assert "(limit 1048576)" in caught.value.message
+    assert elapsed < 2.0, f"admit must early-exit; took {elapsed:.2f}s"
+
+    # Primitives interchange path: same early-exit for encoded array matrices.
+    encoded = {"array": [[pad] for _ in range(40)]}
+    started = time.perf_counter()
+    with pytest.raises(PrimitiveError) as primitive:
+        _check_json_size(encoded)
+    elapsed = time.perf_counter() - started
+    assert primitive.value.code == "resource_limit"
+    assert "array_value_json_bytes exceeded: observed" in primitive.value.message
+    assert elapsed < 2.0, f"primitives check must early-exit; took {elapsed:.2f}s"
+
+
 # Workbook package reader
 
 

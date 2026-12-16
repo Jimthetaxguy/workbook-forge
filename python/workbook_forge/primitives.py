@@ -199,28 +199,33 @@ def _function_name(name: object) -> str:
 def _check_json_size(value: object) -> None:
     """Refuse compact UTF-8 JSON over ``MAX_JSON_BYTES`` (= Spec 03 array JSON).
 
-    Streaming count avoids retaining a full oversize string. When the payload is
-    (or embeds) an array-shaped encoded value, the Spec 03 phrase is used so
-    primitives interchange and ArrayValue wire admit share one limit name.
+    Streaming count with early exit: stop at the first piece that crosses the
+    budget so oversized payloads are not fully encoded. Observed size in the
+    Spec 03 phrase is the count at refusal (strictly over the limit).
     """
     from . import array_value_json_bytes_message
 
     count = 0
+    array_shaped = _payload_has_array_shape(value)
     try:
         for piece in json.JSONEncoder(
             ensure_ascii=False, allow_nan=False, separators=(",", ":")
         ).iterencode(value):
             count += len(piece.encode("utf-8"))
+            if count > MAX_JSON_BYTES:
+                if array_shaped:
+                    raise PrimitiveError(
+                        "resource_limit", array_value_json_bytes_message(count)
+                    )
+                raise PrimitiveError(
+                    "resource_limit", "interchange exceeds the JSON byte limit"
+                )
+    except PrimitiveError:
+        raise
     except (ValueError, UnicodeError, RecursionError) as error:
         raise PrimitiveError(
             "invalid_expression", "expression is not valid bounded JSON"
         ) from error
-    if count > MAX_JSON_BYTES:
-        if _payload_has_array_shape(value):
-            raise PrimitiveError(
-                "resource_limit", array_value_json_bytes_message(count)
-            )
-        raise PrimitiveError("resource_limit", "interchange exceeds the JSON byte limit")
 
 
 def _payload_has_array_shape(value: object) -> bool:

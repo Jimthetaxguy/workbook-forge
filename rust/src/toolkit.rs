@@ -44,6 +44,9 @@ pub fn check_workbook_populated_cells(observed: usize) -> Result<(), ToolkitErro
 }
 
 /// UTF-8 length of compact JSON (serde default; no pretty-print whitespace).
+///
+/// Full count for independent arithmetic on bounded fixtures (~1 MiB). Admit
+/// paths use [`admit_array_wire`], which early-exits past the budget.
 pub fn compact_json_utf8_bytes<T: Serialize>(value: &T) -> Result<usize, ToolkitError> {
     struct Counter {
         bytes: usize,
@@ -79,11 +82,46 @@ pub fn check_array_value_json_bytes(observed: usize) -> Result<(), ToolkitError>
 }
 
 /// Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes.
+///
+/// Early-exit streaming: stop as soon as compact UTF-8 crosses 1 MiB so a
+/// text-heavy under-element-cap array is not fully re-encoded when rejected.
 pub fn admit_array_wire(wire: &CalculatedValue) -> Result<(), ToolkitError> {
     match wire {
         CalculatedValue::Array { .. } => {
-            let observed = compact_json_utf8_bytes(wire)?;
-            check_array_value_json_bytes(observed)
+            struct Counter {
+                bytes: usize,
+                exceeded: bool,
+            }
+            impl std::io::Write for Counter {
+                fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                    self.bytes = self.bytes.saturating_add(buf.len());
+                    if self.bytes > ARRAY_VALUE_JSON_BYTES {
+                        self.exceeded = true;
+                        return Err(std::io::Error::other("array JSON byte limit"));
+                    }
+                    Ok(buf.len())
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            let mut counter = Counter {
+                bytes: 0,
+                exceeded: false,
+            };
+            if let Err(error) = serde_json::to_writer(&mut counter, wire) {
+                if counter.exceeded {
+                    return Err(ToolkitError::new(
+                        "resource_limit",
+                        array_value_json_bytes_message(counter.bytes),
+                    ));
+                }
+                return Err(ToolkitError::new(
+                    "invalid_value",
+                    format!("array wire is not valid JSON: {error}"),
+                ));
+            }
+            Ok(())
         }
         CalculatedValue::Scalar(_) => Ok(()),
     }

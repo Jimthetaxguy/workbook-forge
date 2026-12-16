@@ -529,3 +529,32 @@ fn array_value_json_bytes_over_limit_is_resource_limit() {
     );
     assert!(message.starts_with("array_value_json_bytes exceeded:"));
 }
+
+#[test]
+fn array_value_json_bytes_early_exits_without_full_encode() {
+    // One shared pad across many rows: construction is cheap; a full compact
+    // encode would be hundreds of MiB. Early-exit must keep refusal bounded.
+    let pad = "a".repeat(32_767);
+    let rows = vec![vec![CellValue::Text(pad)]; 40];
+    let wire = CalculatedValue::Array { rows };
+    let started = std::time::Instant::now();
+    let error = admit_array_wire(&wire).expect_err("oversize multi-row must refuse");
+    let elapsed = started.elapsed();
+    assert_eq!(error.code, "resource_limit");
+    assert!(
+        error
+            .message
+            .contains("array_value_json_bytes exceeded: observed"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("(limit 1048576)"),
+        "{}",
+        error.message
+    );
+    assert!(
+        elapsed.as_secs_f64() < 2.0,
+        "admit must early-exit; took {elapsed:?}"
+    );
+}

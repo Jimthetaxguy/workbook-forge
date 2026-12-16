@@ -49,9 +49,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
-| `python/workbook_forge/primitives.py` | 537 | `rust/src/primitives.rs` | 1414 | 0.38 |
+| `python/workbook_forge/primitives.py` | 542 | `rust/src/primitives.rs` | 1414 | 0.383 |
 | `python/workbook_forge/evidence.py` | 395 | `rust/src/evidence.rs` | 950 | 0.416 |
-| `python/workbook_forge/python_engine.py` | 1370 | `rust/src/toolkit.rs` | 5159 | 0.266 |
+| `python/workbook_forge/python_engine.py` | 1387 | `rust/src/toolkit.rs` | 5197 | 0.267 |
 | `python/workbook_forge/canonical_xlsx.py` | 625 | `rust/src/xlsx/mod.rs` | 2867 | 0.218 |
 
 ## Largest modules by area
@@ -64,14 +64,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 6731 | `python/workbook_forge/__init__.py` |
 | 2458 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
-| 1370 | `python/workbook_forge/python_engine.py` |
+| 1387 | `python/workbook_forge/python_engine.py` |
 | 1309 | `python/workbook_forge/model.py` |
 | 900 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 625 | `python/workbook_forge/canonical_xlsx.py` |
 | 625 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
-| 537 | `python/workbook_forge/primitives.py` |
+| 542 | `python/workbook_forge/primitives.py` |
 | 505 | `python/workbook_forge/views.py` |
 | 464 | `python/workbook_forge/cli.py` |
 | 438 | `python/workbook_forge/expressions.py` |
@@ -82,7 +82,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 11327 | `rust/src/worksheet_functions.rs` |
 | 9695 | `rust/src/lib.rs` |
-| 5159 | `rust/src/toolkit.rs` |
+| 5197 | `rust/src/toolkit.rs` |
 | 2867 | `rust/src/xlsx/mod.rs` |
 | 2396 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |

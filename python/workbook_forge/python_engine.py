@@ -75,7 +75,11 @@ assert ARRAY_VALUE_JSON_BYTES == MAX_JSON_BYTES == 1_048_576
 
 
 def compact_json_utf8_bytes(value: object) -> int:
-    """UTF-8 length of compact JSON (no pretty-print; no ASCII-escape inflation)."""
+    """UTF-8 length of compact JSON (no pretty-print; no ASCII-escape inflation).
+
+    Full count for independent arithmetic on bounded fixtures (~1 MiB). Admit
+    paths use :func:`admit_array_wire`, which early-exits past the budget.
+    """
     count = 0
     for piece in json.JSONEncoder(
         ensure_ascii=False, allow_nan=False, separators=(",", ":")
@@ -85,10 +89,23 @@ def compact_json_utf8_bytes(value: object) -> int:
 
 
 def admit_array_wire(wire: dict) -> dict:
-    """Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes."""
-    observed = compact_json_utf8_bytes(wire)
-    if observed > ARRAY_VALUE_JSON_BYTES:
-        _fail("resource_limit", array_value_json_bytes_message(observed))
+    """Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes.
+
+    Early-exit streaming: refuse as soon as compact UTF-8 crosses 1 MiB so a
+    text-heavy under-element-cap array is not fully re-encoded when rejected.
+    """
+    count = 0
+    try:
+        for piece in json.JSONEncoder(
+            ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).iterencode(wire):
+            count += len(piece.encode("utf-8"))
+            if count > ARRAY_VALUE_JSON_BYTES:
+                _fail("resource_limit", array_value_json_bytes_message(count))
+    except ToolkitError:
+        raise
+    except (ValueError, UnicodeError, RecursionError) as error:
+        _fail("invalid_value", f"array wire is not valid JSON: {error}")
     return wire
 
 
