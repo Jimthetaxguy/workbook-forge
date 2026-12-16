@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "7c01daf7b880910db7a22db5a246573f18332f14925202511e667ae4a1ba16ce",
+  "formula_fixture_sha256": "7bb064a7ab2c12a953eac6c2a0377d98f6f93f38ac2af3c6816bcc746dc881c3",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5681,6 +5681,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dmax-apple-pear-age",
         "dmax-apple-pear-height",
         "dmax-apple-pear-profit",
         "dmax-apple-pear-yield",
@@ -9377,6 +9378,7 @@
       "shared_case_ids": [
         "imdiv-bool-is-value",
         "imdiv-eight-over-eight",
+        "imdiv-eleven-over-eleven",
         "imdiv-five-over-five",
         "imdiv-four-over-four",
         "imdiv-i-over-i",
@@ -9510,7 +9512,8 @@
         "imlog10-of-ten-billion",
         "imlog10-of-ten-million",
         "imlog10-of-ten-thousand",
-        "imlog10-of-thousand"
+        "imlog10-of-thousand",
+        "imlog10-of-trillion"
       ],
       "languages": {
         "python": {
@@ -9550,6 +9553,7 @@
         "imlog2-of-five-twelve",
         "imlog2-of-five-twenty-four-thousand-two-eighty-eight",
         "imlog2-of-four",
+        "imlog2-of-four-million-one-ninety-four-thousand-three-oh-four",
         "imlog2-of-four-thousand-ninety-six",
         "imlog2-of-one",
         "imlog2-of-one-million-forty-eight-thousand-five-seventy-six",
@@ -9564,6 +9568,7 @@
         "imlog2-of-thirty-two-thousand-seven-sixty-eight",
         "imlog2-of-two",
         "imlog2-of-two-fifty-six",
+        "imlog2-of-two-million-ninety-seven-thousand-one-fifty-two",
         "imlog2-of-two-sixty-two-thousand-one-forty-four",
         "imlog2-of-two-thousand-forty-eight"
       ],
@@ -9599,6 +9604,7 @@
       "shared_case_ids": [
         "impower-bool-is-value",
         "impower-eight-to-zero",
+        "impower-eighteen-to-zero",
         "impower-eleven-to-zero",
         "impower-fifteen-to-zero",
         "impower-five-to-zero",
@@ -9608,6 +9614,7 @@
         "impower-microsoft-2-3i-cubed",
         "impower-minus-one-to-zero",
         "impower-nine-to-zero",
+        "impower-nineteen-to-zero",
         "impower-nonnumeric-is-value",
         "impower-one-to-five",
         "impower-one-to-zero",
@@ -9654,6 +9661,7 @@
       "shared_case_ids": [
         "improduct-bool-is-value",
         "improduct-eight-times-eight",
+        "improduct-eleven-times-eleven",
         "improduct-five-times-five",
         "improduct-four-times-four",
         "improduct-i-times-i",
@@ -9892,8 +9900,10 @@
         "imsqrt-microsoft-1-i",
         "imsqrt-noncomplex-is-num",
         "imsqrt-of-eighty-one",
+        "imsqrt-of-five-twenty-nine",
         "imsqrt-of-forty-nine",
         "imsqrt-of-four",
+        "imsqrt-of-four-eighty-four",
         "imsqrt-of-four-forty-one",
         "imsqrt-of-four-hundred",
         "imsqrt-of-nine",
@@ -9945,6 +9955,7 @@
       "shared_case_ids": [
         "imsub-bool-is-value",
         "imsub-eight-minus-eight",
+        "imsub-eleven-minus-eleven",
         "imsub-five-minus-five",
         "imsub-four-minus-four",
         "imsub-i-minus-i",
@@ -9996,6 +10007,7 @@
         "imsum-bool-is-value",
         "imsum-conjugates-cancel",
         "imsum-eight-plus-eight",
+        "imsum-eleven-plus-eleven",
         "imsum-five-plus-five",
         "imsum-four-plus-four",
         "imsum-i-plus-minus-i",
