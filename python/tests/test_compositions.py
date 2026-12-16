@@ -793,3 +793,117 @@ def test_extract_refuses_inlined_bool_under_sum_profile_difference():
     assert any(
         b.get("detail") == "profile_difference" for b in ranged["blockers"]
     )
+
+
+def test_extract_refuses_dependency_cycle_without_stack_overflow():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None, "formula": "=B1+1"},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!A1", {}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "dependency_cycle" for b in result["blockers"]
+    ), result["blockers"]
+
+
+def test_place_replays_occurrence_metadata_on_inlined_tree_reuse():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=$A$1+A1"},
+                    "C1": {"value": None, "formula": "=B1+B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!C1", {"x": "S!A1"}, "inline"
+    )
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"], {}, "S!C1", extraction=result["extraction"]
+    )
+    formula = edits[0]["formula"]
+    # Second B1 expansion must keep $A$1, not degrade to A1+A1.
+    assert formula.count("$A$1") == 2, formula
+
+
+def test_place_matches_flattened_ranges_by_occurrence():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {
+                        "value": None,
+                        "formula": "=SUM($A$1:$A$2)+SUM(A1:A2)",
+                    },
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document,
+        "S!B1",
+        {"x": "S!A1", "y": "S!A2"},
+        "inline",
+    )
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"], {}, "S!B1", extraction=result["extraction"]
+    )
+    formula = edits[0]["formula"].upper()
+    assert "SUM($A$1:$A$2)" in formula, formula
+    assert "SUM(A1:A2)" in formula, formula
+    assert formula.count("SUM($A$1:$A$2)") == 1, formula
+
+
+def test_extract_refuses_boolean_comparison_in_direct_sum_arg():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None, "formula": "=SUM(1>0)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!A1", {}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "profile_difference" for b in result["blockers"]
+    ), result["blockers"]

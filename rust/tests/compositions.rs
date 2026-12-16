@@ -950,3 +950,125 @@ fn extract_refuses_inlined_bool_under_sum_profile_difference() {
         "{ranged}"
     );
 }
+
+#[test]
+fn extract_refuses_dependency_cycle_without_stack_overflow() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null, "formula": "=B1+1"},
+                "B1": {"value": null, "formula": "=A1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("dependency_cycle")),
+        "{result}"
+    );
+}
+
+#[test]
+fn place_replays_occurrence_metadata_on_inlined_tree_reuse() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=$A$1+A1"},
+                "C1": {"value": null, "formula": "=B1+B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        &result["composition"],
+        &json!({}),
+        "S!C1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap();
+    assert_eq!(formula.matches("$A$1").count(), 2, "{formula}");
+}
+
+#[test]
+fn place_matches_flattened_ranges_by_occurrence() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM($A$1:$A$2)+SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        &result["composition"],
+        &json!({}),
+        "S!B1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(formula.contains("SUM($A$1:$A$2)"), "{formula}");
+    assert!(formula.contains("SUM(A1:A2)"), "{formula}");
+    assert_eq!(formula.matches("SUM($A$1:$A$2)").count(), 1, "{formula}");
+}
+
+#[test]
+fn extract_refuses_boolean_comparison_in_direct_sum_arg() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null, "formula": "=SUM(1>0)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+        "{result}"
+    );
+}

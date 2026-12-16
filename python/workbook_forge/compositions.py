@@ -9,6 +9,7 @@ engine's output as oracle.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -447,6 +448,11 @@ def _tree_has_bool_or_text_literal(node: _Node) -> bool:
     return False
 
 
+def _direct_aggregate_arg_profile_mismatch(node: _Node) -> bool:
+    """True when a direct SUM/AVERAGE/COUNT arg is boolean-producing (e.g. 1>0)."""
+    return node.kind == "binary" and node.value in _COMPARISONS
+
+
 def _range_cell_anchors(
     address: str,
     start: str,
@@ -498,12 +504,27 @@ class _Lowering:
         self.rewrites: list[dict[str, Any]] = []
         self.range_input_names = {name for name, *_ in range_to_name.values()}
         self._cache: dict[str, _Node] = {}
+        self._occurrence_replay: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+        self._occ_capture_stack: list[list[tuple[str, dict[str, Any]]]] = []
         self._inline_counts: dict[str, int] = {}
+        self._lowering: set[str] = set()
         self._path: list[str] = []
 
     def _add(self, code: str, cell: str | None, detail: str | None = None) -> _Node:
         self.blockers.append(_blocker(code, cell, detail))
         return _Node("missing")  # placeholder; discarded on refusal
+
+    def _record_occurrence(self, name: str, occ: dict[str, Any]) -> None:
+        self.occurrences.setdefault(name, []).append(occ)
+        for bucket in self._occ_capture_stack:
+            bucket.append((name, copy.deepcopy(occ)))
+
+    def _replay_occurrences(self, key: str) -> None:
+        for name, occ in self._occurrence_replay.get(key, ()):
+            copied = copy.deepcopy(occ)
+            self.occurrences.setdefault(name, []).append(copied)
+            for bucket in self._occ_capture_stack:
+                bucket.append((name, copy.deepcopy(occ)))
 
     def lower_cell(self, key: str) -> _Node:
         if key in self.cell_to_name:
@@ -511,7 +532,10 @@ class _Lowering:
             return _Node("input", name)
         if key in self._cache:
             self._inline_counts[key] = self._inline_counts.get(key, 1) + 1
+            self._replay_occurrences(key)
             return self._cache[key]
+        if key in self._lowering:
+            return self._add("invalid_input", key, "dependency_cycle")
         cell = self.graph.cells.get(key, {})
         if cell.get("blocked_reason") is not None:
             return self._add("unsupported_cell", key, cell["blocked_reason"])
@@ -535,10 +559,18 @@ class _Lowering:
         # when analysis left the rendered form absent (graph.named).
         if key in (self.graph.named or ()):
             return self._add("unsupported_operation", key, "defined_name")
-        lowered = self.lower_node(root, key, under_aggregate=None)
-        self._cache[key] = lowered
-        self._inline_counts.setdefault(key, 1)
-        return lowered
+        self._lowering.add(key)
+        bucket: list[tuple[str, dict[str, Any]]] = []
+        self._occ_capture_stack.append(bucket)
+        try:
+            lowered = self.lower_node(root, key, under_aggregate=None)
+            self._cache[key] = lowered
+            self._occurrence_replay[key] = bucket
+            self._inline_counts.setdefault(key, 1)
+            return lowered
+        finally:
+            self._occ_capture_stack.pop()
+            self._lowering.discard(key)
 
     def lower_node(self, node: _Node, at: str, *, under_aggregate: str | None) -> _Node:
         self._path.append(node.kind)
@@ -580,9 +612,7 @@ class _Lowering:
                 # A scalar A1 must not become a range-shaped input (would place as A1:A2).
                 if name in self.range_input_names:
                     return self._add("invalid_input", at, "scalar_into_range_input")
-                self.occurrences.setdefault(name, []).append(
-                    _occurrence(at, ref, ref.sheet)
-                )
+                self._record_occurrence(name, _occurrence(at, ref, ref.sheet))
                 return _Node("input", name)
             # Formula cell in the closure: inline or named intermediate.
             if key in self.graph.formulas or "formula" in self.graph.cells.get(key, {}):
@@ -611,7 +641,8 @@ class _Lowering:
                 self.range_to_name,
             )
             if name is not None:
-                self.occurrences.setdefault(name, []).append(
+                self._record_occurrence(
+                    name,
                     {
                         "at": at,
                         "anchors": {
@@ -625,7 +656,7 @@ class _Lowering:
                             },
                         },
                         "qualified": sheet is not None,
-                    }
+                    },
                 )
                 return _Node("input", name)
             # Ranges flatten only by splicing into an aggregate's argument list
@@ -693,6 +724,15 @@ class _Lowering:
                     args.append(self.lower_node(child, at, under_aggregate=host))
             if name == "SUM" and not (1 <= len(args) <= 255):
                 return self._add("invalid_expression", at, "SUM arity after flatten")
+            # Comparison expressions yield booleans; the primitive aggregate
+            # profile ignores them (SUM(1>0)→0) while the worksheet coerces
+            # TRUE→1. Refuse rather than emit a different value.
+            if name in _PROFILE_LITERAL_HOSTS:
+                for arg in args:
+                    if _direct_aggregate_arg_profile_mismatch(arg):
+                        return self._add(
+                            "unsupported_operation", at, "profile_difference"
+                        )
             return _Node("call", name, tuple(args))
         if node.kind == "array":
             return self._add("unsupported_operation", at, "array_constant")
@@ -744,8 +784,8 @@ class _Lowering:
                     row_abs,
                     col_abs,
                 )
-                self.occurrences.setdefault(name, []).append(
-                    _occurrence(at, cell_ref, written_sheet)
+                self._record_occurrence(
+                    name, _occurrence(at, cell_ref, written_sheet)
                 )
                 args.append(_Node("input", name))
                 continue
@@ -1363,6 +1403,9 @@ def _fold_flattened(
         if isinstance(meta, Mapping) and "cell" in meta and name not in name_to_cell:
             name_to_cell[name] = meta["cell"]
     caller_keys = set(caller_bindings or ())
+    # Consume matching range occurrences in tree order so identical cell lists
+    # with different anchors/qualification each restore their own context.
+    remaining = list(flattened)
 
     def fold(node: _Node) -> _Node:
         children = tuple(fold(child) for child in node.children)
@@ -1378,8 +1421,9 @@ def _fold_flattened(
         cells = [name_to_cell.get(name) for name in names]
         if any(cell is None for cell in cells):
             return node
-        for entry in flattened:
+        for index, entry in enumerate(remaining):
             if entry.get("cells") == cells:
+                entry = remaining.pop(index)
                 start = _fold_range_endpoint(
                     entry["start"], (entry.get("anchors") or {}).get("start")
                 )
