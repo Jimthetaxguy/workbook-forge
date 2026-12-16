@@ -250,6 +250,13 @@ def _parse_target(text: str) -> tuple[str, str] | tuple[str, str, str]:
     return sheet, _canonical(rest.replace("$", ""))
 
 
+def _rect_size(start: str, end: str) -> int:
+    """Cell count for a rectangle from its endpoints (no allocation)."""
+    r1, c1 = _coordinates(start)
+    r2, c2 = _coordinates(end)
+    return (abs(r2 - r1) + 1) * (abs(c2 - c1) + 1)
+
+
 def _rect_cells(sheet: str, start: str, end: str) -> list[str]:
     r1, c1 = _coordinates(start)
     r2, c2 = _coordinates(end)
@@ -299,9 +306,10 @@ def _input_maps(
             name_targets[name] = key
         else:
             sheet, start, end = parsed
+            count = _rect_size(start, end)
+            if count > 255:
+                raise ToolkitError("resource_limit", f"input range has {count} cells")
             cells = _rect_cells(sheet, start, end)
-            if len(cells) > 255:
-                raise ToolkitError("resource_limit", f"input range has {len(cells)} cells")
             range_key = f"{sheet}!{start}:{end}"
             range_to_name[range_key] = (name, start, end)
             for key in cells:
@@ -384,8 +392,14 @@ def _range_matches(
     sheet: str, start: str, end: str, range_to_name: dict[str, tuple[str, str, str]]
 ) -> str | None:
     a, b = _canonical(start.replace("$", "")), _canonical(end.replace("$", ""))
+    size_a = _rect_size(a, b)
+    # Chosen inputs are capped at 255 cells; a larger formula range cannot match.
+    if size_a > 255:
+        return None
     for key, (name, rs, re_) in range_to_name.items():
         if not key.startswith(sheet + "!"):
+            continue
+        if _rect_size(rs, re_) != size_a:
             continue
         cells_a = set(_rect_cells(sheet, a, b))
         cells_b = set(_rect_cells(sheet, rs, re_))
@@ -534,6 +548,9 @@ class _Lowering:
             key = _resolve(self.model, resolved_sheet, _canonical(address.replace("$", "")))
             if key in self.cell_to_name:
                 name = self.cell_to_name[key]
+                # A scalar A1 must not become a range-shaped input (would place as A1:A2).
+                if name in self.range_input_names:
+                    return self._add("invalid_input", at, "scalar_into_range_input")
                 self.occurrences.setdefault(name, []).append(
                     _occurrence(at, ref, ref.sheet)
                 )
@@ -632,7 +649,9 @@ class _Lowering:
                         args.append(self.lower_node(child, at, under_aggregate=host))
                     else:
                         args.extend(
-                            self._flatten_range_args(at, resolved_sheet, start, end, name)
+                            self._flatten_range_args(
+                                at, resolved_sheet, start, end, name, written_sheet=sheet
+                            )
                         )
                 else:
                     args.append(self.lower_node(child, at, under_aggregate=host))
@@ -646,21 +665,37 @@ class _Lowering:
         return self._add("unsupported_operation", at, node.kind)
 
     def _flatten_range_args(
-        self, at: str, sheet: str, start: str, end: str, aggregate: str
+        self,
+        at: str,
+        sheet: str,
+        start: str,
+        end: str,
+        aggregate: str,
+        *,
+        written_sheet: str | None,
     ) -> list[_Node]:
         sheet_name = _resolve(self.model, sheet, "A1").rsplit("!", 1)[0]
-        cells = _rect_cells(
-            sheet_name,
-            _canonical(start.replace("$", "")),
-            _canonical(end.replace("$", "")),
-        )
-        if len(cells) > 255:
-            self._add("resource_limit", at, f"flatten count {len(cells)}")
+        start_bare = _canonical(start.replace("$", ""))
+        end_bare = _canonical(end.replace("$", ""))
+        count = _rect_size(start_bare, end_bare)
+        if count > 255:
+            self._add("resource_limit", at, f"flatten count {count}")
             return []
+        cells = _rect_cells(sheet_name, start_bare, end_bare)
+        try:
+            start_ref = CellReference.parse(start, written_sheet)
+            end_ref = CellReference.parse(end, None)
+        except ValueError:
+            start_ref = CellReference.parse(start_bare, written_sheet)
+            end_ref = CellReference.parse(end_bare, None)
         args: list[_Node] = []
         for key in cells:
             if key in self.cell_to_name:
-                args.append(_Node("input", self.cell_to_name[key]))
+                name = self.cell_to_name[key]
+                if name in self.range_input_names:
+                    self._add("invalid_input", at, "scalar_into_range_input")
+                    return []
+                args.append(_Node("input", name))
                 continue
             cell = self.graph.cells.get(key, {})
             if "formula" not in cell:
@@ -684,10 +719,21 @@ class _Lowering:
             {
                 "at": at,
                 "sheet": sheet_name,
-                "start": _canonical(start.replace("$", "")),
-                "end": _canonical(end.replace("$", "")),
+                "start": start_bare,
+                "end": end_bare,
                 "function": aggregate,
                 "cells": cells,
+                "qualified": written_sheet is not None,
+                "anchors": {
+                    "start": {
+                        "row_absolute": start_ref.row_absolute,
+                        "column_absolute": start_ref.column_absolute,
+                    },
+                    "end": {
+                        "row_absolute": end_ref.row_absolute,
+                        "column_absolute": end_ref.column_absolute,
+                    },
+                },
             }
         )
         return args
@@ -1119,6 +1165,23 @@ def _expanded_binding_node(
     return _binding_to_node(name, binding, at_sheet, occurrence_index)
 
 
+def _binding_sheet_for_node(
+    sheet: str | None, *, qualified: bool, at_sheet: str
+) -> str | None:
+    """Qualify when the record was qualified, or the destination is off the place sheet.
+
+    Extraction merge always supplies ``Sheet!A1`` text, so a bare ``!`` in the
+    binding string is not enough to force qualification — that would break
+    same-sheet round-trips. Cross-sheet destinations must stay qualified even
+    when the original occurrence was unqualified.
+    """
+    if sheet is None:
+        return None
+    if qualified or sheet != at_sheet:
+        return sheet
+    return None
+
+
 def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node:
     """Apply recorded anchors / qualification onto a binding address."""
     if not isinstance(text, str):
@@ -1131,26 +1194,40 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
         start_abs = anchors.get("start", {})
         end_abs = anchors.get("end", {})
         try:
+            written_start = CellReference.parse(start, sheet)
+            written_end = CellReference.parse(end, None)
             start_ref = CellReference.parse(start.replace("$", ""), sheet)
             end_ref = CellReference.parse(end.replace("$", ""), None)
         except ValueError as error:
             raise ToolkitError("invalid_input", str(error)) from error
+        # Prefer $ from the caller's binding text when present.
+        start_row_abs = (
+            written_start.row_absolute
+            if "$" in start
+            else bool(start_abs.get("row_absolute", False))
+        )
+        start_col_abs = (
+            written_start.column_absolute
+            if "$" in start
+            else bool(start_abs.get("column_absolute", False))
+        )
+        end_row_abs = (
+            written_end.row_absolute if "$" in end else bool(end_abs.get("row_absolute", False))
+        )
+        end_col_abs = (
+            written_end.column_absolute
+            if "$" in end
+            else bool(end_abs.get("column_absolute", False))
+        )
         start_ref = CellReference(
-            start_ref.row,
-            start_ref.column,
-            sheet,
-            bool(start_abs.get("row_absolute", False)),
-            bool(start_abs.get("column_absolute", False)),
+            start_ref.row, start_ref.column, sheet, start_row_abs, start_col_abs
         )
         end_ref = CellReference(
-            end_ref.row,
-            end_ref.column,
-            None,
-            bool(end_abs.get("row_absolute", False)),
-            bool(end_abs.get("column_absolute", False)),
+            end_ref.row, end_ref.column, None, end_row_abs, end_col_abs
         )
-        qualified = bool(occ.get("qualified"))
-        sheet_for_node = sheet if qualified else None
+        sheet_for_node = _binding_sheet_for_node(
+            sheet, qualified=bool(occ.get("qualified")), at_sheet=at_sheet
+        )
         return _Node(
             "range",
             (start_ref.render(qualified=False), end_ref.render(qualified=False), sheet_for_node),
@@ -1158,20 +1235,37 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
     sheet, address = _split_sheet_address(text.strip())
     anchors = occ.get("anchors", {})
     try:
+        written = CellReference.parse(address, sheet)
         bare = CellReference.parse(address.replace("$", ""), sheet)
     except ValueError as error:
         raise ToolkitError("invalid_input", str(error)) from error
+    if "$" in address:
+        row_abs, col_abs = written.row_absolute, written.column_absolute
+    else:
+        row_abs = bool(anchors.get("row_absolute", bare.row_absolute))
+        col_abs = bool(anchors.get("column_absolute", bare.column_absolute))
+    ref = CellReference(bare.row, bare.column, sheet, row_abs, col_abs)
+    sheet_for_node = _binding_sheet_for_node(
+        sheet, qualified=bool(occ.get("qualified")), at_sheet=at_sheet
+    )
+    return _Node("cell", (ref.render(qualified=False), sheet_for_node))
+
+
+def _fold_range_endpoint(address: str, anchors: Mapping[str, Any] | None) -> str:
+    """Re-apply recorded absolute anchors onto a bare A1 endpoint."""
+    try:
+        bare = CellReference.parse(address.replace("$", ""), None)
+    except ValueError:
+        return address
+    anchors = anchors or {}
     ref = CellReference(
         bare.row,
         bare.column,
-        sheet,
-        bool(anchors.get("row_absolute", bare.row_absolute)),
-        bool(anchors.get("column_absolute", bare.column_absolute)),
+        None,
+        bool(anchors.get("row_absolute", False)),
+        bool(anchors.get("column_absolute", False)),
     )
-    qualified = bool(occ.get("qualified"))
-    sheet_for_node = sheet if qualified else None
-    _ = at_sheet
-    return _Node("cell", (ref.render(qualified=False), sheet_for_node))
+    return ref.render(qualified=False)
 
 
 def _fold_flattened(
@@ -1180,6 +1274,7 @@ def _fold_flattened(
     member_cells: Mapping[str, str] | None = None,
     *,
     caller_bindings: Mapping[str, Any] | None = None,
+    at_sheet: str | None = None,
 ) -> _Node:
     """Fold a SUM of contiguous set-form intermediates back into a range.
 
@@ -1216,8 +1311,21 @@ def _fold_flattened(
             return node
         for entry in flattened:
             if entry.get("cells") == cells:
-                start, end = entry["start"], entry["end"]
-                return _Node("call", "SUM", (_Node("range", (start, end, None)),))
+                start = _fold_range_endpoint(
+                    entry["start"], (entry.get("anchors") or {}).get("start")
+                )
+                end = _fold_range_endpoint(
+                    entry["end"], (entry.get("anchors") or {}).get("end")
+                )
+                range_sheet = entry.get("sheet")
+                qualified = bool(entry.get("qualified"))
+                if isinstance(range_sheet, str) and (
+                    qualified or (at_sheet is not None and range_sheet != at_sheet)
+                ):
+                    sheet_for = range_sheet
+                else:
+                    sheet_for = None
+                return _Node("call", "SUM", (_Node("range", (start, end, sheet_for)),))
         return node
 
     return fold(root)
@@ -1277,7 +1385,7 @@ def render(
         raise ToolkitError("invalid_expression", node.kind)
 
     folded = _fold_flattened(
-        root, extraction, member_cells, caller_bindings=bindings
+        root, extraction, member_cells, caller_bindings=bindings, at_sheet=sheet
     )
     # Ensure every declared input is bound (after folding removes intermediates).
     declared = {

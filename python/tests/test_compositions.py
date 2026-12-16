@@ -545,3 +545,116 @@ def test_place_refuses_unbound_input_shape_mismatch_3d_and_array_literals():
         extraction=ranged["extraction"],
     )
     assert "A1:A2" in edits[0]["formula"].upper().replace("$", "")
+
+
+def test_place_preserves_explicit_cross_sheet_destination():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"x": "S!A1"}, "inline")
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"],
+        {"x": "T!$C$3"},
+        "S!B1",
+        extraction=result["extraction"],
+    )
+    formula = edits[0]["formula"].upper()
+    assert "T" in formula and "C3" in formula.replace("$", "")
+    assert "$C$3" in formula
+
+
+def test_extract_refuses_oversized_range_before_materializing_cells():
+    from workbook_forge.python_engine import ToolkitError
+
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {"A1": {"value": None, "formula": "=SUM(A1:A1)"}},
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    with pytest.raises(ToolkitError) as raised:
+        C.extract(document, "S!A1", {"vals": "S!A1:XFD1048576"}, "inline")
+    assert raised.value.code == "resource_limit"
+
+
+def test_extract_refuses_scalar_reference_into_range_shaped_input():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "A2": {"value": 2.0},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"vals": "S!A1:A2"}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "scalar_into_range_input" or b.get("code") == "invalid_input"
+        for b in result["blockers"]
+    )
+
+
+def test_place_fold_retains_cross_sheet_range_qualification():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "A2": {"value": 2.0},
+                    "B1": {"value": None, "formula": "=A1*1"},
+                    "B2": {"value": None, "formula": "=A2*1"},
+                },
+                "column_widths": {},
+            },
+            {
+                "id": "s2",
+                "name": "T",
+                "cells": {"C1": {"value": None, "formula": "=SUM(S!$B$1:$B$2)"}},
+                "column_widths": {},
+            },
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "T!C1", {"a1": "S!A1", "a2": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    envelope = result["composition"]["members"]["c1"]
+    edits = C.place(envelope, {}, "T!C1", extraction=result["extraction"])
+    formula = edits[0]["formula"].upper()
+    assert "S" in formula and "B1" in formula.replace("$", "") and "B2" in formula.replace("$", "")
+    assert "SUM(B1:B2)" not in formula.replace("$", "")
