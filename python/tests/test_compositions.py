@@ -1129,6 +1129,71 @@ def test_extract_accepts_quoted_worksheet_output():
     assert Expression.from_dict(bang_result["composition"]).evaluate({"x": 4}) == 5.0
 
 
+def test_extract_refuses_array_producing_intermediate_on_scalar_inline():
+    """Scalar SUM(B1) must not inline B1=A1:A2*2 into SUM(range*2).
+
+    Independent: worksheet calculation refuses C1 with unsupported_array_reference
+    (spill projection unsupported). Composition must not silently succeed.
+    """
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=A1:A2*2"},
+                    "C1": {"value": None, "formula": "=SUM(B1)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"vals": "S!A1:A2"}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "array_producing_intermediate" for b in result["blockers"]
+    ), result["blockers"]
+
+
+def test_extract_flattens_range_on_sheet_name_containing_bang():
+    """Flattened cell keys must split on the last `!` (sheet may contain `!`).
+
+    Independent arithmetic: SUM(3,4)=7.
+    """
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "A!B",
+                "cells": {
+                    "A1": {"value": 3},
+                    "A2": {"value": 4},
+                    "B1": {"value": None, "formula": "=SUM(A1:A2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document,
+        "'A!B'!B1",
+        {"x": "'A!B'!A1", "y": "'A!B'!A2"},
+        "inline",
+    )
+    assert "composition" in result, result
+    assert Expression.from_dict(result["composition"]).evaluate(
+        {"x": 3, "y": 4}
+    ) == 7.0
+
+
 def test_extract_refuses_blank_input_passthrough_profile_difference():
     document = {
         "schema_version": 1,

@@ -760,6 +760,13 @@ class _Lowering:
                     tree
                 ):
                     return self._add("unsupported_operation", at, "profile_difference")
+                # Same guard as range flattening: a scalar A1 to an intermediate
+                # whose tree holds a range input (e.g. A1:A2*2) would place as
+                # SUM(A1:A2*2); the worksheet refuses spill projection.
+                if _tree_has_range_input(tree, self.range_input_names):
+                    return self._add(
+                        "invalid_input", key, "array_producing_intermediate"
+                    )
                 return tree
             return self._add("invalid_input", key, "unbound_reference")
         if node.kind == "range":
@@ -906,8 +913,9 @@ class _Lowering:
                     self._add("invalid_input", at, "scalar_into_range_input")
                     return []
                 # Retain per-cell anchors from the written range so place can
-                # restore $ contexts when fold is skipped.
-                _sheet, address = key.split("!", 1)
+                # restore $ contexts when fold is skipped. Last `!` — sheet
+                # names may contain `!` (same as resolve_output / host sheet).
+                _sheet, address = key.rsplit("!", 1)
                 row_abs, col_abs = _range_cell_anchors(
                     address, start_bare, end_bare, start_ref, end_ref
                 )
@@ -1390,7 +1398,7 @@ def _merge_bindings(
         cell = item.get("cell")
         if name and cell and name not in merged:
             if "!" in cell:
-                sheet_part, address = cell.split("!", 1)
+                sheet_part, address = cell.rsplit("!", 1)
                 if at_sheet is not None and sheet_part == at_sheet:
                     merged[name] = address
                 else:
