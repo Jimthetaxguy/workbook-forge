@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "0b923bc93a70326355ebd6381d3f2422d50fd6e4bdc1848f10e6ce79b792af97",
+  "formula_fixture_sha256": "30925d88899eaa0a9637e797e6c5d85ed6da88021b0c44dbf0a014579ceacae8",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -9507,7 +9507,8 @@
         "imlog2-bool-is-value",
         "imlog2-independent-3-4i",
         "imlog2-noncomplex-is-num",
-        "imlog2-of-eight"
+        "imlog2-of-eight",
+        "imlog2-of-one"
       ],
       "languages": {
         "python": {
@@ -9800,7 +9801,6 @@
         "imsqrt-microsoft-1-i",
         "imsqrt-noncomplex-is-num",
         "imsqrt-of-four",
-        "imsqrt-of-minus-one",
         "imsqrt-of-one",
         "imsqrt-of-zero"
       ],

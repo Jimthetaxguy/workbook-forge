@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (216)
+## Implemented functions with fewer than 5 fixture mentions (215)
 
 | Mentions | Function |
 | ---: | --- |
@@ -338,7 +338,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `IMCOS` |
 | 4 | `IMEXP` |
 | 4 | `IMLN` |
-| 4 | `IMLOG2` |
 | 4 | `IMSIN` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
