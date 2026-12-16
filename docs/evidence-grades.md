@@ -44,19 +44,19 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-One hundred fourteen functions are `semantic`, including the prior batches
-(`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date parts,
-aggregates, lookups/criteria/calendars, `INDEX`, `LARGE`/`SMALL`, and
-related names) and a fourth batch where
+One hundred forty-four functions are `semantic`, including the prior
+batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
+parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
+`INDEX`, `LARGE`/`SMALL`, and related names) and a fifth batch where
 [behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: remaining lookups / blanks (`OFFSET`, `COUNTBLANK`), range
-statistics (`PRODUCT`, `SUMSQ`, `SUMPRODUCT`, `MEDIAN`, `STDEV.S`,
-`STDEV.P`, `VAR.S`, `VAR.P`, `MODE.SNGL`), scalar math domain/coercers
-(`SQRT`, `SIGN`, `POWER`, `EXP`, `LN`, `LOG10`, `LOG`), rounding
-multiples (`CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`),
-text/type helpers (`PROPER`, `VALUE`, `CONCATENATE`, `TYPE`, `N`, `T`),
-and information predicates (`ERROR.TYPE`, `ISNONTEXT`, `ISNA`, `ISERR`,
-`ISERROR`). Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`,
+value: precise ceiling/floor siblings (`CEILING.PRECISE`, `FLOOR.PRECISE`,
+`ISO.CEILING`), text/code-point helpers (`CHAR`, `CODE`, `CLEAN`,
+`UNICHAR`, `UNICODE`), dimensions/address (`AREAS`, `ROW`, `COLUMN`,
+`ROWS`, `COLUMNS`, `ADDRESS`), locale text formatters (`FIXED`, `DOLLAR`,
+`NUMBERVALUE`), bitwise/base conversion (`BITAND`, `BITOR`, `BITXOR`,
+`BITLSHIFT`, `BITRSHIFT`, `BASE`, `DECIMAL`), and remaining IS*
+predicates (`ISBLANK`, `ISTEXT`, `ISEVEN`, `ISODD`, `ISNUMBER`,
+`ISLOGICAL`). Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`,
 `NA`, `PI`): no Forge profile can change their calculated value.
 Everything else remains `unclassified`. Promoting a function to
 `expected_value` or `excel_observed`, or classifying further functions

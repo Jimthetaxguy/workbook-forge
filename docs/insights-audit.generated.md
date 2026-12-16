@@ -13,7 +13,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Semantic specs: **466**
 - Shared fixture cases: **4009**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
-- Profile classes: `{'semantic': 114, 'unclassified': 348, 'cosmetic': 4}`
+- Profile classes: `{'semantic': 144, 'unclassified': 318, 'cosmetic': 4}`
 
 ### Catalog-only by category
 
