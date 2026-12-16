@@ -7982,6 +7982,9 @@ mod tests {
             return actual == Ok(FormulaResult::Scalar(Value::Blank));
         }
         if let Some(code) = object.get("error").and_then(JsonValue::as_str) {
+            if code == "resource_limit" {
+                return matches!(actual, Err(FormulaError::ResourceLimit(_)));
+            }
             return matches!(actual, Err(ref error) if error.excel_code() == Some(code));
         }
         false

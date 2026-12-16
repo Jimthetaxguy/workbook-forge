@@ -698,6 +698,13 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
         "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
+    # Spec 03 array_value_elements: oversize array constructors refuse with
+    # resource_limit on the workbook calculate path (diagnostic), while
+    # standalone evaluate_result returns ErrorValue(code="resource_limit").
+    array_element_refusals = {
+        "sequence-over-100000-cell-limit-profile",
+        "randarray-over-cell-cap-is-num",
+    }
     # Out-of-grid A1 tokens (past XFD) are refused when a workbook graph is
     # built, before ISREF can return FALSE. Standalone evaluate still covers
     # Microsoft's ISREF(XYZ1)=FALSE example.
@@ -736,7 +743,14 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
                     "outputs": {"result": {"sheet": sheet, "address": address}},
                 }
                 report = json.loads(engine.calculate(json.dumps(document)))
-                _assert_workbook_formula_result(case, report)
+                if case["id"] in array_element_refusals:
+                    assert {item["code"] for item in report["diagnostics"]} == {
+                        "resource_limit"
+                    }, case["id"]
+                    assert report["outputs"] == {}, case["id"]
+                    seen_refusals.add(case["id"])
+                else:
+                    _assert_workbook_formula_result(case, report)
             finally:
                 _restore_calc_env(previous)
             ran_context.append(case["id"])
@@ -774,7 +788,7 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
             seen_refusals.add(case["id"])
             continue
         report = json.loads(engine.calculate(json.dumps(document)))
-        if case["id"] in graph_refusals:
+        if case["id"] in graph_refusals or case["id"] in array_element_refusals:
             assert {item["code"] for item in report["diagnostics"]} == {"resource_limit"}, case["id"]
             assert report["outputs"] == {}, case["id"]
             seen_refusals.add(case["id"])
@@ -787,7 +801,10 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
         _assert_workbook_formula_result(case, report)
     assert ran_context == context_ids
     assert {name: os.environ.get(name) for name in _CALC_ENV} == suite_pin
-    assert seen_refusals == model_refusals | graph_refusals | analysis_refusals
+    assert (
+        seen_refusals
+        == model_refusals | graph_refusals | analysis_refusals | array_element_refusals
+    )
 
 
 def test_independent_engines_agree_after_seeded_mixed_edits():

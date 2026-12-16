@@ -1229,7 +1229,7 @@
 {"id":"sequence-zero-rows-profile","formula":"=SEQUENCE(0,2)","cells":{},"expected":{"error":"#NUM!"}}
 {"id":"sequence-negative-columns-profile","formula":"=SEQUENCE(2,-1)","cells":{},"expected":{"error":"#NUM!"}}
 {"id":"sequence-100000-cell-limit-profile","formula":"=SUM(SEQUENCE(100,1000))","cells":{},"expected":{"number":5000050000}}
-{"id":"sequence-over-100000-cell-limit-profile","formula":"=SEQUENCE(100001,1)","cells":{},"expected":{"error":"#NUM!"}}
+{"id":"sequence-over-100000-cell-limit-profile","formula":"=SEQUENCE(100001,1)","cells":{},"expected":{"error":"resource_limit"},"note":"Spec 03 array_value_elements: oversize SEQUENCE is resource_limit before materialising, not #NUM!."}
 {"id":"sequence-empty-start-coercion-profile","formula":"=SEQUENCE(2,1,\"\",2)","cells":{},"expected":{"array":[[0],[2]]}}
 {"id":"sequence-numeric-text-start-coercion-profile","formula":"=SEQUENCE(1,3,\"5\")","cells":{},"expected":{"array":[[5,6,7]]}}
 {"id":"sequence-nonnumeric-argument-profile","formula":"=SEQUENCE(2,\"x\")","cells":{},"expected":{"error":"#VALUE!"}}
@@ -1698,7 +1698,7 @@
 {"id":"randarray-min-above-max-is-value","formula":"=RANDARRAY(1,1,5,1)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"#VALUE!"},"note":"Workbook Forge pass-context profile. Not an Excel observation."}
 {"id":"randarray-fractional-whole-bound-is-value","formula":"=RANDARRAY(1,1,0.5,3,TRUE)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"#VALUE!"},"note":"Workbook Forge pass-context profile. Not an Excel observation."}
 {"id":"randarray-zero-rows-is-num","formula":"=RANDARRAY(0)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"#NUM!"},"note":"Workbook Forge pass-context profile. Not an Excel observation."}
-{"id":"randarray-over-cell-cap-is-num","formula":"=RANDARRAY(1000,101)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"#NUM!"},"note":"Workbook Forge pass-context profile. Not an Excel observation."}
+{"id":"randarray-over-cell-cap-is-num","formula":"=RANDARRAY(1000,101)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"resource_limit"},"note":"Spec 03 array_value_elements: oversize RANDARRAY is resource_limit before materialising. Workbook Forge pass-context profile. Not an Excel observation."}
 {"id":"randarray-too-many-arguments-is-value","formula":"=RANDARRAY(1,1,0,1,TRUE,1)","cells":{},"context":{"now_ms":1768478400000,"utc_offset_minutes":0,"seed":"1","cell":"Sheet1!A1"},"expected":{"error":"#VALUE!"},"note":"Workbook Forge pass-context profile. Not an Excel observation."}
 {"id":"datedif-y-full-years","formula":"=DATEDIF(DATE(2001,6,1),DATE(2026,5,31),\"Y\")","cells":{},"expected":{"number":24}}
 {"id":"datedif-y-on-anniversary","formula":"=DATEDIF(DATE(2001,6,1),DATE(2026,6,1),\"Y\")","cells":{},"expected":{"number":25}}
