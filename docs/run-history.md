@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 13 EXP
+
+- **Change:** Added scalar `EXP` to generated-source profile 13 for independent
+  Rust and Python runtimes. Profiles 2–12 stay frozen; packaged CLI default
+  moves to `graph-v13`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); non-finite / overflow → `#NUM!`;
+  ranges refused at compile time.
+- **Expected values:** Microsoft / independent `EXP(0)=1` plus coercion and
+  overflow arithmetic — never either engine. Float-displayed rows such as
+  `EXP(1)` omitted; nested `LN(EXP(…))` / `EXP(LN(…))` wait for a later slice.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
+
 ## 2026-12-16 — Source compiler profile 12 LN
 
 - **Change:** Added scalar `LN` to generated-source profile 12 for independent

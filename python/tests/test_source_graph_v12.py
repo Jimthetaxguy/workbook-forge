@@ -93,12 +93,15 @@ def test_prior_profiles_do_not_claim_ln(version):
         g.from_excel(g.parse_expression("=LN(1)"), "Calc", version=version)
 
 
-def test_packaged_compiler_defaults_to_graph_v12_for_ln(tmp_path):
+def test_packaged_compiler_still_accepts_explicit_graph_v12_for_ln(tmp_path):
     source = tmp_path / "source.xlsx"
     make_workbook(source)
     bundle = tmp_path / "bundle"
     subprocess.run(
-        [sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle), "--language", "python"],
+        [
+            sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle),
+            "--language", "python", "--profile", "graph-v12",
+        ],
         check=True,
         capture_output=True,
         text=True,

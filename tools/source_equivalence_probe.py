@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 12.
+"""Engine versus generated-runtime equivalence matrix for source profile 13.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 12
+SOURCE_PROFILE = 13
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -448,6 +448,23 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("LN", "error_propagates", "=LN(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through LN"),
+    # EXP (profile 13)
+    Case("EXP", "microsoft_zero", "=EXP(0)", {}, 1.0,
+         "Microsoft / independent arithmetic: EXP(0)=1"),
+    Case("EXP", "overflow_is_num_error", "=EXP(1000)", {}, error("#NUM!"),
+         "independent: platform exp(1000) is non-finite / overflows → profile #NUM!"),
+    Case("EXP", "cell_reference_zero", "=EXP(A1)", {"A1": 0}, 1.0,
+         "independent arithmetic: e^0=1"),
+    Case("EXP", "blank_coerces_to_zero", "=EXP(A3)", MIXED, 1.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; EXP(0)=1"),
+    Case("EXP", "logical_false_is_zero", "=EXP(FALSE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: FALSE becomes 0; EXP(0)=1"),
+    Case("EXP", "numeric_text_coerces", '=EXP("0")', {}, 1.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; EXP(0)=1"),
+    Case("EXP", "non_numeric_text_is_value_error", '=EXP("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("EXP", "error_propagates", "=EXP(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through EXP"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
