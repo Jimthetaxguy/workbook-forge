@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — XLOOKUP/XMATCH binary search_mode ±2 (exact)
+
+- **Change:** Dual-engine exact `match_mode` `0` accepts binary
+  `search_mode` `2` (ascending) and `-2` (descending) on fixture-authored
+  sorted inputs. Approximate or wildcard combined with binary stays a typed
+  `unsupported_formula` refusal. Fixtures 4,009→4,017. No
+  `schema_version` / `model_version` bump. Source profile 6 remains
+  exact-linear only (engines ahead; equivalence-probe divergence).
+- **Expected values:** Independent positions on authored sorted vectors and
+  Microsoft's sorted-input contract — never either engine; no Jim Excel;
+  unsorted / approx+binary / wildcard+binary out of fixture claims.
+- **Profiles:** `docs/behavior-profiles.md` quotes the MS ascending/
+  descending contract and unsorted warning.
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/

@@ -69,10 +69,11 @@ Microsoft also documents approximate match modes `-1` and `1`, wildcard mode
 `2`, and binary search modes `2` and `-2`. This source dialect still compiles
 only exact linear search; a request for the other modes fails with
 `unsupported_formula` rather than being silently treated as exact search. The
-dual engines implement approximate and wildcard match with linear search and
-bounded multi-cell return arrays (no spill); binary search remains a typed
-refusal there too. Array constants and computed array expressions remain
-outside this source dialect. Worksheet spill placement is unsupported.
+dual engines implement approximate and wildcard match with linear search,
+exact-match binary search_mode ±2 on sorted inputs, and bounded multi-cell
+return arrays (no spill) — engines ahead of this compiler profile. Array
+constants and computed array expressions remain outside this source dialect.
+Worksheet spill placement is unsupported.
 
 ## Evidence and limits
 

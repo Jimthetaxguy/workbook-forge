@@ -306,11 +306,15 @@ CASES = [
     Case("XLOOKUP", "wildcard", '=XLOOKUP("ap*",{"apple","apricot","banana"},{1,2,3},,2)', {},
          1.0, "Microsoft XLOOKUP: match_mode 2 is wildcard; ap* matches apple first under "
          "forward search, returning 1"),
-    Case("XLOOKUP", "binary_ascending_refused", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,2)', FRUIT,
-         REFUSED, "Microsoft documents search_mode 2; not implemented, refused",
-         formula_api=error("#VALUE!")),
-    Case("XLOOKUP", "binary_descending_refused", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,-2)', FRUIT,
-         REFUSED, "Microsoft documents search_mode -2; not implemented, refused",
+    Case("XLOOKUP", "binary_ascending_exact", "=XLOOKUP(20,{10,20,30},{100,200,300},,0,2)", {},
+         200.0, "Microsoft XLOOKUP: search_mode 2 binary on ascending {10,20,30}; exact hit "
+         "at position 2 returns 200"),
+    Case("XLOOKUP", "binary_descending_exact", "=XLOOKUP(20,{30,20,10},{300,200,100},,0,-2)", {},
+         200.0, "Microsoft XLOOKUP: search_mode -2 binary on descending {30,20,10}; exact hit "
+         "at position 2 returns 200"),
+    Case("XLOOKUP", "binary_approx_refused", "=XLOOKUP(25,{10,20,30},{100,200,300},,1,2)", {},
+         REFUSED, "Microsoft documents approximate match_mode with binary search_mode; "
+         "Workbook Forge refuses the combination",
          formula_api=error("#VALUE!")),
     Case("XLOOKUP", "match_mode_fractional_is_invalid", '=XLOOKUP("Pear",A1:A4,B1:B4,,0.5)',
          FRUIT, error("#VALUE!"), XLOOKUP_MODES),
@@ -398,6 +402,24 @@ DIVERGENCES = {
          "generated_rust": "refused:unsupported_formula"},
         "Both engines implement wildcard match_mode 2. Source profile 6 still compiles only "
         "exact match_mode=0, so the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "binary_ascending_exact"): Divergence(
+        "semantic difference",
+        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement exact match_mode 0 with ascending binary search_mode 2 on "
+        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "binary_descending_exact"): Divergence(
+        "semantic difference",
+        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement exact match_mode 0 with descending binary search_mode -2 on "
+        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "the generated runtimes refuse the cell.",
     ),
     ("XLOOKUP", "search_mode_zero_is_invalid"): Divergence(
         "semantic difference",

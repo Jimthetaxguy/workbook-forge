@@ -5864,11 +5864,12 @@ fn xlookup_family(
         Some(expression) => mode_argument(name, "search_mode", expression, env)?,
     };
     if matches!(search_mode, 2 | -2) {
-        return Err(FormulaError::Unsupported(format!(
-            "{name} binary search_mode is unsupported"
-        )));
-    }
-    if !matches!(search_mode, 1 | -1) {
+        if match_mode != 0 {
+            return Err(FormulaError::Unsupported(format!(
+                "{name} binary search_mode supports exact match_mode only"
+            )));
+        }
+    } else if !matches!(search_mode, 1 | -1) {
         return Err(FormulaError::Value);
     }
 
@@ -5911,6 +5912,52 @@ fn xlookup_family(
     Err(FormulaError::NA)
 }
 
+fn xlookup_binary_exact_index(
+    lookup: &Value,
+    lookup_values: &[Value],
+    ascending: bool,
+) -> Result<Option<usize>, FormulaError> {
+    // Microsoft: search_mode 2 needs ascending lookup_array; -2 descending.
+    // Unsorted inputs are undefined (no Excel claim). Fixtures author sorted
+    // vectors; expected hits are independent positions.
+    let mut lo = 0usize;
+    let mut hi = lookup_values.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let candidate = &lookup_values[mid];
+        if let Value::Error(error) = candidate {
+            return Err(error.clone());
+        }
+        let matches = match (lookup, candidate) {
+            (Value::Blank, Value::Blank) => true,
+            (Value::Number(_), Value::Number(_))
+            | (Value::Text(_), Value::Text(_))
+            | (Value::Bool(_), Value::Bool(_)) => compare(candidate, lookup)? == 0,
+            _ => false,
+        };
+        if matches {
+            return Ok(Some(mid));
+        }
+        let order = match compare(candidate, lookup) {
+            Ok(order) => order,
+            Err(FormulaError::Value) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if ascending {
+            if order < 0 {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        } else if order > 0 {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(None)
+}
+
 fn xlookup_match_index(
     lookup: &Value,
     lookup_values: &[Value],
@@ -5920,6 +5967,9 @@ fn xlookup_match_index(
     lookup_expr: &Expr,
 ) -> Result<Option<usize>, FormulaError> {
     if match_mode == 0 {
+        if matches!(search_mode, 2 | -2) {
+            return xlookup_binary_exact_index(lookup, lookup_values, search_mode == 2);
+        }
         let mut indexed_resolved = false;
         let mut found = None;
         if let (Some(caches), Some((sheet, start, end))) =
@@ -7409,15 +7459,25 @@ mod tests {
 
     #[test]
     fn parity_lifting_refuses_an_unsupported_xlookup_mode_across_an_array() {
-        // An unsupported XLOOKUP mode is a formula-level refusal. Adding it to
-        // an array must not store that refusal as array elements.
+        // Approximate + binary search_mode remains a formula-level refusal.
+        // Adding it to an array must not store that refusal as array elements.
         let cells = cells(&[("B1", Value::Number(1.0)), ("C1", Value::Number(2.0))]);
         assert_eq!(
-            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)", &cells, "Sheet1"),
+            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1,2)", &cells, "Sheet1"),
             Err(FormulaError::Unsupported(
-                "XLOOKUP binary search_mode is unsupported".into(),
+                "XLOOKUP binary search_mode supports exact match_mode only".into(),
             ))
         );
+    }
+
+    #[test]
+    fn xlookup_binary_ascending_exact_on_sorted_array() {
+        assert_eq!(number("=XLOOKUP(20,{10,20,30},{100,200,300},,0,2)"), 200.0);
+    }
+
+    #[test]
+    fn xlookup_binary_descending_exact_on_sorted_array() {
+        assert_eq!(number("=XLOOKUP(20,{30,20,10},{300,200,100},,0,-2)"), 200.0);
     }
     #[test]
     fn exact_natural_addition_carries_across_limbs_of_either_width() {
@@ -8993,10 +9053,15 @@ mod tests {
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",1)", &c, "S"),
             Ok(Value::Text("one".into()))
         );
-        assert!(matches!(
+        // Exact + ascending binary on authored ascending {1,2}.
+        assert_eq!(
             evaluate("=XMATCH(1,A1:A2,0,2)", &c, "S"),
-            Err(FormulaError::Unsupported(_))
-        ));
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",0,2)", &c, "S"),
+            Ok(Value::Text("one".into()))
+        );
         assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,,-1)", &c, "S"),
             Ok(Value::Text("one".into()))
@@ -9005,15 +9070,19 @@ mod tests {
             evaluate("=XLOOKUP(\"o*\",B1:B2,A1:A2,,2)", &c, "S"),
             Ok(Value::Number(1.0))
         );
-        for mode in [2, -2] {
-            assert!(matches!(
-                evaluate(
-                    &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",0,{mode})"),
-                    &c,
-                    "S"
+        // Approximate or wildcard + binary remains a typed refusal.
+        for (match_mode, search_mode) in [(1, 2), (-1, -2), (2, 2)] {
+            assert!(
+                matches!(
+                    evaluate(
+                        &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",{match_mode},{search_mode})"),
+                        &c,
+                        "S"
+                    ),
+                    Err(FormulaError::Unsupported(_))
                 ),
-                Err(FormulaError::Unsupported(_))
-            ));
+                "match_mode {match_mode} search_mode {search_mode}"
+            );
         }
         assert_eq!(
             evaluate("=XLOOKUP(E1,A1:A2,B1:B2)", &c, "S"),

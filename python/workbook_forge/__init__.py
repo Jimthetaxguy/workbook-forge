@@ -1173,6 +1173,7 @@ def _is_worksheet_refusal(value: object) -> ErrorValue | None:
     if (
         message.startswith("unsupported function ")
         or "binary search_mode is unsupported" in message
+        or "binary search_mode supports exact match_mode only" in message
         or "supports exact match_mode=0 only" in message
         or "search_mode must be 1 or -1" in message
     ):
@@ -4204,7 +4205,7 @@ def _x_match_modes(
     search_mode: object,
     function_name: str,
 ) -> tuple[int, int] | ErrorValue:
-    """Parse match_mode/search_mode; refuse binary search as unsupported."""
+    """Parse match_mode/search_mode; binary ±2 only with exact match_mode 0."""
     match = _number(match_mode)
     direction = _number(search_mode)
     if isinstance(match, ErrorValue):
@@ -4214,12 +4215,55 @@ def _x_match_modes(
     if match not in (-1, 0, 1, 2):
         return ErrorValue("#VALUE!", f"{function_name} match_mode must be -1, 0, 1, or 2")
     if direction in (2, -2):
-        raise _FormulaRefusal(
-            ErrorValue("#VALUE!", f"{function_name} binary search_mode is unsupported")
-        )
+        if match != 0:
+            raise _FormulaRefusal(
+                ErrorValue(
+                    "#VALUE!",
+                    f"{function_name} binary search_mode supports exact match_mode only",
+                )
+            )
+        return int(match), int(direction)
     if direction not in (1, -1):
         return ErrorValue("#VALUE!", f"{function_name} search_mode must be 1, -1, 2, or -2")
     return int(match), int(direction)
+
+
+def _binary_exact_position(
+    lookup_value: object,
+    values: tuple[object, ...],
+    search_mode: int,
+    function_name: str,
+) -> int | ErrorValue:
+    """Exact binary search; ``2`` ascending, ``-2`` descending.
+
+    Microsoft documents that ``search_mode`` 2 requires an ascending
+    ``lookup_array`` and ``-2`` a descending one; unsorted inputs yield
+    invalid results (no Excel claim here). Expected fixture hits use
+    authored sorted vectors and independent positions.
+    """
+    lo = 0
+    hi = len(values) - 1
+    ascending = search_mode == 2
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        candidate = values[mid]
+        if isinstance(candidate, ErrorValue):
+            return candidate
+        if _is_lookup_match(candidate, lookup_value):
+            return mid + 1
+        order = _xlookup_approx_cmp(candidate, lookup_value)
+        if order is None:
+            return ErrorValue("#N/A", f"{function_name} value not found")
+        if ascending:
+            if order < 0:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        elif order > 0:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return ErrorValue("#N/A", f"{function_name} value not found")
 
 
 def _exact_match(
@@ -4249,6 +4293,8 @@ def _exact_match(
     match, direction = modes
     values = lookup_array.values
     if match == 0:
+        if direction in (2, -2):
+            return _binary_exact_position(lookup_value, values, direction, function_name)
         indexed = _indexed_exact_position(
             lookup_value, lookup_array, direction, budget, function_name
         )

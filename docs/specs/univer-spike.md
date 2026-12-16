@@ -194,12 +194,15 @@ evaluators preserve XLOOKUP's six positional arguments:
 This demo supports an omitted/blank lookup value, one-dimensional row or
 column lookup ranges, exact / approximate / wildcard matching (`match_mode`
 omitted, `0`, `-1`, `1`, or `2`), forward or reverse linear search
-(`search_mode` omitted, `1`, or `-1`), and an optional scalar `if_not_found`
-result. Missing middle arguments keep their positions, so a reverse search can
-be written `=XLOOKUP("pear",C1:C3,D1:D3,,,-1)`.
+(`search_mode` omitted, `1`, or `-1`), exact-match binary search
+(`search_mode` `2` ascending / `-2` descending on sorted inputs), and an
+optional scalar `if_not_found` result. Missing middle arguments keep their
+positions, so a reverse search can be written
+`=XLOOKUP("pear",C1:C3,D1:D3,,,-1)`.
 
-Binary search modes (`2`, `-2`) remain typed refusals under Formula issues. The
-demo does not project dynamic array results into neighboring worksheet cells.
+Approximate or wildcard combined with binary `search_mode` remains a typed
+refusal under Formula issues. The demo does not project dynamic array results
+into neighboring worksheet cells.
 A multi-column XLOOKUP return is a bounded array result: the cell stays blank
 in the grid with a notice, while the side panel previews the values. A 1×1
 array result is shown as its single value. This split matches the Developer
@@ -1446,7 +1449,8 @@ tools. Vite 7.3.7 (esbuild/rollup) is used instead.
   resize the table.
 - XLOOKUP has a bounded subset: exact/approximate/wildcard match modes,
   one-dimensional lookup ranges, multi-cell return arrays without spill,
-  forward/reverse linear search, and optional `if_not_found`. Binary search
+  forward/reverse linear search, exact-match binary `search_mode` ±2 on
+  sorted inputs, and optional `if_not_found`. Approximate/wildcard+binary
   and worksheet spill placement remain unsupported.
 - Paste and fill write values and formulas, never formats. Cut, pasting from
   a menu, Paste Special and clearing formats are refused with a notice. The
