@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evidence / profile_class expand batch 10
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Classified thirty additional `semantic` names where
+  `docs/behavior-profiles.md` shows a Forge rule can change a value
+  (A-variants/array modes, distribution remainders/inverses,
+  matrix/LOOKUP/PERCENTOF, combinatorics/forecast/odd-coupon).
+  Two original plan names were already classified on the batch-9 tip
+  (`MODE.MULT`, `KURT`); twenty-eight plan remainders plus two
+  reserve names (`CHISQ.INV`, `ODDFYIELD`) fill this slice. No new
+  `cosmetic` entries. Appendix counts: unclassified 138 / semantic 324 /
+  cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights appendix
+  regenerated.
+- **Left unclassified:** remaining implemented functions; still zero
+  `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 9
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).
