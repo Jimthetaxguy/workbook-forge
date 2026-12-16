@@ -18,6 +18,7 @@ const ARITHMETIC: &[&str] = &["+", "-", "*", "/"];
 const COMPARISONS: &[&str] = &["=", "<>", "<", "<=", ">", ">="];
 const AGGREGATES: &[&str] = &["SUM"];
 const PROFILE_LITERAL_HOSTS: &[&str] = &["SUM", "AVERAGE", "COUNT"];
+const MAX_COMPOSITION_NODES: usize = 1024;
 
 fn blocker(code: &str, cell: Option<&str>, detail: Option<&str>) -> Json {
     let mut map = Map::new();
@@ -544,6 +545,97 @@ fn direct_aggregate_arg_profile_mismatch(node: &CompNode) -> bool {
     matches!(node, CompNode::Binary(op, _, _) if COMPARISONS.contains(&op.as_str()))
 }
 
+fn has_blank_result_passthrough(node: &CompNode, input_names: &BTreeSet<String>) -> bool {
+    match node {
+        CompNode::Input(name) => input_names.contains(name),
+        CompNode::Call(name, args) if name == "IF" => args
+            .iter()
+            .skip(1)
+            .any(|child| has_blank_result_passthrough(child, input_names)),
+        _ => false,
+    }
+}
+
+fn assert_placeable_profiles(
+    node: &CompNode,
+    kinds: &HashMap<String, Option<String>>,
+) -> Result<(), ToolkitError> {
+    fn walk(
+        node: &CompNode,
+        under: Option<&str>,
+        kinds: &HashMap<String, Option<String>>,
+    ) -> Result<(), ToolkitError> {
+        match node {
+            CompNode::Call(name, args) => {
+                let host = if PROFILE_LITERAL_HOSTS.contains(&name.as_str()) {
+                    Some(name.as_str())
+                } else {
+                    under
+                };
+                if PROFILE_LITERAL_HOSTS.contains(&name.as_str()) {
+                    for arg in args {
+                        if direct_aggregate_arg_profile_mismatch(arg)
+                            || tree_has_bool_or_text_literal(arg)
+                        {
+                            return Err(ToolkitError::new(
+                                "unsupported_operation",
+                                "profile_difference",
+                            ));
+                        }
+                    }
+                }
+                for arg in args {
+                    walk(arg, host, kinds)?;
+                }
+                Ok(())
+            }
+            CompNode::Binary(op, left, right) => {
+                if COMPARISONS.contains(&op.as_str())
+                    && !(is_numeric_provable(left, kinds) && is_numeric_provable(right, kinds))
+                {
+                    return Err(ToolkitError::new(
+                        "unsupported_operation",
+                        "profile_difference",
+                    ));
+                }
+                walk(left, under, kinds)?;
+                walk(right, under, kinds)
+            }
+            CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(_)))
+            | CompNode::Literal(PrimitiveValue::Scalar(Value::Text(_)))
+                if under.is_some_and(|h| PROFILE_LITERAL_HOSTS.contains(&h)) =>
+            {
+                Err(ToolkitError::new(
+                    "unsupported_operation",
+                    "profile_difference",
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+    walk(node, None, kinds)
+}
+
+fn input_kinds_from_extraction(extraction: Option<&Json>) -> HashMap<String, Option<String>> {
+    let mut kinds = HashMap::new();
+    let Some(inputs) = extraction
+        .and_then(|e| e.get("inputs"))
+        .and_then(|v| v.as_object())
+    else {
+        return kinds;
+    };
+    for (name, meta) in inputs {
+        if let Some(kind) = meta
+            .get("binding")
+            .and_then(|b| b.get("kind"))
+            .and_then(|k| k.as_str())
+        {
+            kinds.insert(name.clone(), Some(kind.to_string()));
+        }
+    }
+    kinds
+}
+
 fn range_cell_anchors(
     address: &str,
     start: &str,
@@ -595,10 +687,13 @@ struct Lowering<'a> {
     range_flattened: Vec<Json>,
     rewrites: Vec<Json>,
     cache: HashMap<String, CompNode>,
+    cache_sizes: HashMap<String, usize>,
     occurrence_replay: HashMap<String, Vec<(String, Json)>>,
     occ_capture_stack: Vec<Vec<(String, Json)>>,
     inline_counts: HashMap<String, usize>,
     lowering: HashSet<String>,
+    expanded_nodes: usize,
+    expanded_occs: usize,
 }
 
 impl<'a> Lowering<'a> {
@@ -607,29 +702,53 @@ impl<'a> Lowering<'a> {
         CompNode::Omitted
     }
 
+    fn budget_allows(&self, add_nodes: usize, add_occs: usize) -> bool {
+        self.expanded_nodes + add_nodes <= MAX_COMPOSITION_NODES
+            && self.expanded_occs + add_occs <= MAX_COMPOSITION_NODES
+    }
+
     fn record_occurrence(&mut self, name: &str, occ: Json) {
+        if !self.budget_allows(0, 1) {
+            self.add(
+                "resource_limit",
+                None,
+                Some(&format!("occurrences>{MAX_COMPOSITION_NODES}")),
+            );
+            return;
+        }
         self.occurrences
             .entry(name.to_string())
             .or_default()
             .push(occ.clone());
+        self.expanded_occs += 1;
         for bucket in &mut self.occ_capture_stack {
             bucket.push((name.to_string(), occ.clone()));
         }
     }
 
-    fn replay_occurrences(&mut self, cell_key: &str) {
+    fn replay_occurrences(&mut self, cell_key: &str) -> bool {
         let Some(replay) = self.occurrence_replay.get(cell_key).cloned() else {
-            return;
+            return true;
         };
+        if !self.budget_allows(0, replay.len()) {
+            self.add(
+                "resource_limit",
+                Some(cell_key),
+                Some(&format!("occurrences>{MAX_COMPOSITION_NODES}")),
+            );
+            return false;
+        }
         for (name, occ) in replay {
             self.occurrences
                 .entry(name.clone())
                 .or_default()
                 .push(occ.clone());
+            self.expanded_occs += 1;
             for bucket in &mut self.occ_capture_stack {
                 bucket.push((name.clone(), occ.clone()));
             }
         }
+        true
     }
 
     fn lower_cell(&mut self, cell_key: &str) -> CompNode {
@@ -637,8 +756,33 @@ impl<'a> Lowering<'a> {
             return CompNode::Input(name.clone());
         }
         if self.cache.contains_key(cell_key) {
+            let size = self.cache_sizes.get(cell_key).copied().unwrap_or_else(|| {
+                self.cache
+                    .get(cell_key)
+                    .map(CompNode::count_nodes)
+                    .unwrap_or(0)
+            });
+            let replay_n = self
+                .occurrence_replay
+                .get(cell_key)
+                .map(|r| r.len())
+                .unwrap_or(0);
+            if !self.budget_allows(size, replay_n) {
+                return self.add(
+                    "resource_limit",
+                    Some(cell_key),
+                    Some(&format!(
+                        "nodes={} occurrences={}",
+                        self.expanded_nodes + size,
+                        self.expanded_occs + replay_n
+                    )),
+                );
+            }
             *self.inline_counts.entry(cell_key.to_string()).or_insert(1) += 1;
-            self.replay_occurrences(cell_key);
+            if !self.replay_occurrences(cell_key) {
+                return CompNode::Omitted;
+            }
+            self.expanded_nodes += size;
             return self.cache.get(cell_key).cloned().unwrap();
         }
         if self.lowering.contains(cell_key) {
@@ -671,8 +815,18 @@ impl<'a> Lowering<'a> {
         let lowered = self.lower_expr(&parsed.inner, cell_key, None);
         let bucket = self.occ_capture_stack.pop().unwrap_or_default();
         self.lowering.remove(cell_key);
+        let size = lowered.count_nodes();
+        if !self.budget_allows(size, 0) {
+            return self.add(
+                "resource_limit",
+                Some(cell_key),
+                Some(&format!("nodes={}", self.expanded_nodes + size)),
+            );
+        }
         self.cache.insert(cell_key.to_string(), lowered.clone());
+        self.cache_sizes.insert(cell_key.to_string(), size);
         self.occurrence_replay.insert(cell_key.to_string(), bucket);
+        self.expanded_nodes += size;
         self.inline_counts.entry(cell_key.to_string()).or_insert(1);
         lowered
     }
@@ -1189,10 +1343,13 @@ pub fn extract(
         range_flattened: Vec::new(),
         rewrites: Vec::new(),
         cache: HashMap::new(),
+        cache_sizes: HashMap::new(),
         occurrence_replay: HashMap::new(),
         occ_capture_stack: Vec::new(),
         inline_counts: HashMap::new(),
         lowering: HashSet::new(),
+        expanded_nodes: 0,
+        expanded_occs: 0,
     };
     let composition = if form == "inline" {
         let root = lowering.lower_cell(&output_key);
@@ -1200,9 +1357,17 @@ pub fn extract(
         if !blockers.is_empty() {
             return json!({"blockers": unique_blockers(blockers)});
         }
+        let chosen_inputs: BTreeSet<String> = maps.cell_to_name.values().cloned().collect();
+        if has_blank_result_passthrough(&root, &chosen_inputs) {
+            return json!({"blockers": [blocker(
+                "unsupported_operation",
+                Some(&output_key),
+                Some("profile_difference"),
+            )]});
+        }
         match root.to_primitive().and_then(|e| e.to_dict()) {
             Ok(doc) => {
-                if root.count_nodes() > 1024 {
+                if root.count_nodes() > MAX_COMPOSITION_NODES {
                     return json!({"blockers": [blocker("resource_limit", Some(&output_key), Some(&format!("nodes={}", root.count_nodes())))]});
                 }
                 doc
@@ -1229,6 +1394,15 @@ pub fn extract(
             let before = lowering.blockers.len();
             let lowered = lowering.lower_expr(&parsed.inner, &key, None);
             if lowering.blockers.len() > before {
+                continue;
+            }
+            let chosen_inputs: BTreeSet<String> = maps.cell_to_name.values().cloned().collect();
+            if has_blank_result_passthrough(&lowered, &chosen_inputs) {
+                blockers.push(blocker(
+                    "unsupported_operation",
+                    Some(&key),
+                    Some("profile_difference"),
+                ));
                 continue;
             }
             let name = intermediate_names.get(&key).cloned().unwrap_or(key.clone());
@@ -2095,6 +2269,9 @@ fn render_at(
     // Spec D3: form and shape refusals before any formula text.
     check_binding_shapes(bindings, extraction)?;
     let root = comp_from_dict(composition)?;
+    // Authored compositions skip extract-time profile checks; refuse here so
+    // place cannot emit formulas whose worksheet results diverge.
+    assert_placeable_profiles(&root, &input_kinds_from_extraction(extraction))?;
     let folded = if let Some(extraction) = extraction {
         fold_flattened(&root, extraction, bindings, sheet)
     } else {
