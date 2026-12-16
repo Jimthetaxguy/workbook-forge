@@ -138,8 +138,13 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
+# Number/date paths still refuse bare E; scientific formats are handled first.
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
+# Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
+# exponent width zeros — Excel built-ins 0.00E+00 / ##0.0E+0 and the MS TEXT
+# scientific example.
+_SCIENTIFIC_FORMAT = re.compile(r"^([0#]+(?:\.[0#]*)?)([Ee])([+-])(0+)$")
 _MONTH_ABBREV = (
     "Jan",
     "Feb",
@@ -476,6 +481,85 @@ def _text_fraction_format(number: float, format_text: str) -> str | ErrorValue |
     return sign + prefix + body + suffix
 
 
+def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue | None:
+    """Scientific TEXT formats such as ``0.00E+00`` / ``##0.0E+0``.
+
+    Returns ``None`` when the format is not scientific so other paths refuse.
+    Mantissa/exponent use independent log10 arithmetic (never either engine as
+    oracle). Exponent width and mandatory ``+``/``-`` follow the format code;
+    ``E``/``e`` case is preserved from the format string.
+    """
+    match = _SCIENTIFIC_FORMAT.fullmatch(format_text)
+    if match is None:
+        return None
+    mantissa_pat, e_letter, sign_char, exp_zeros = match.groups()
+    if "." in mantissa_pat:
+        integer_pat, _, fraction_pat = mantissa_pat.partition(".")
+    else:
+        integer_pat, fraction_pat = mantissa_pat, None
+    if not integer_pat or any(character not in "0#" for character in integer_pat):
+        return None
+    if fraction_pat is not None and any(character not in "0#" for character in fraction_pat):
+        return None
+    group_size = len(integer_pat)
+    decimals = len(fraction_pat) if fraction_pat is not None else 0
+    always_sign = sign_char == "+"
+    exp_width = len(exp_zeros)
+    sign = "-" if number < 0 else ""
+    magnitude = abs(float(number))
+    if magnitude == 0.0:
+        exponent = 0
+        mantissa_value = 0.0
+    else:
+        # Snap the exponent to a multiple of the integer-placeholder count
+        # (N=1 → standard scientific; N=3 → Excel ##0.0E+0 engineering style).
+        log10 = math.log10(magnitude)
+        raw_exp = math.floor(log10 + 1e-12)
+        power = 10.0**raw_exp
+        while magnitude >= power * 10.0:
+            raw_exp += 1
+            power *= 10.0
+        while magnitude < power:
+            raw_exp -= 1
+            power /= 10.0
+        exponent = raw_exp - (raw_exp % group_size)
+        mantissa_value = magnitude / (10.0**exponent)
+    rounded = _round_to_precision(mantissa_value, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    mantissa_value = abs(float(rounded))
+    limit = 10.0**group_size
+    if mantissa_value >= limit:
+        mantissa_value /= limit
+        exponent += group_size
+    if decimals > 0:
+        body = f"{mantissa_value:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+    else:
+        integer = str(int(mantissa_value)) if mantissa_value != 0 else "0"
+        fraction = ""
+    min_digits = integer_pat.count("0")
+    if len(integer) < min_digits:
+        integer = integer.zfill(min_digits)
+    if set(integer_pat) <= {"#"} and integer == "0":
+        integer = ""
+    if fraction_pat is not None:
+        while len(fraction) < decimals:
+            fraction += "0"
+        fraction = _trim_fraction_digits(fraction, fraction_pat)
+        formatted = f"{integer}.{fraction}" if fraction else integer
+    else:
+        formatted = integer
+    exp_digits = str(abs(exponent)).zfill(exp_width)
+    if exponent < 0:
+        exp_text = f"-{exp_digits}"
+    elif always_sign:
+        exp_text = f"+{exp_digits}"
+    else:
+        exp_text = exp_digits
+    return f"{sign}{formatted}{e_letter}{exp_text}"
+
+
 def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
     """Bounded TEXT number formats used in ledgers: 0/#, commas, $, %."""
     if _NUMBER_FORMAT_FORBIDDEN.search(format_text) or ";" in format_text:
@@ -615,6 +699,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
     if stripped != format_text and all(not character.isalpha() for character in stripped):
         return _text_date_format(float(number), format_text)
+    scientific = _text_scientific_format(float(number), format_text)
+    if scientific is not None:
+        return scientific
     fraction = _text_fraction_format(float(number), format_text)
     if fraction is not None:
         return fraction

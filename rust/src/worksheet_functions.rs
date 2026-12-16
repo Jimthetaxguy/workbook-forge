@@ -6495,8 +6495,9 @@ fn numbervalue_parse(
 }
 
 fn text_format_forbidden(format_text: &str) -> bool {
-    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, fraction /
-    // scientific placeholders, condition/color brackets, and AM/PM clocks.
+    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, bare
+    // scientific `E` (handled by `text_scientific_format` first), condition/
+    // color brackets, and AM/PM clocks.
     let upper = format_text.to_ascii_uppercase();
     upper.contains('E')
         || format_text.contains('?')
@@ -6506,6 +6507,137 @@ fn text_format_forbidden(format_text: &str) -> bool {
         || format_text.contains('@')
         || upper.contains("AM/PM")
         || upper.contains("A/P")
+}
+
+/// Parse a bounded scientific TEXT format (`0.00E+00`, `##0.0E+0`, …).
+///
+/// Returns `None` when the string is not scientific so other paths can refuse.
+fn parse_scientific_format(format_text: &str) -> Option<(&str, char, char, usize)> {
+    // mantissa [Ee] [+-] 0+
+    let e_pos = format_text.find(['E', 'e'])?;
+    let mantissa_pat = &format_text[..e_pos];
+    let e_letter = format_text[e_pos..].chars().next()?;
+    let after_e = &format_text[e_pos + e_letter.len_utf8()..];
+    let sign_char = after_e.chars().next()?;
+    if sign_char != '+' && sign_char != '-' {
+        return None;
+    }
+    let exp_zeros = &after_e[sign_char.len_utf8()..];
+    if exp_zeros.is_empty() || !exp_zeros.chars().all(|c| c == '0') {
+        return None;
+    }
+    if mantissa_pat.is_empty() {
+        return None;
+    }
+    let integer_pat = match mantissa_pat.split_once('.') {
+        Some((integer, fraction)) => {
+            if integer.is_empty()
+                || integer.chars().any(|c| !matches!(c, '0' | '#'))
+                || fraction.chars().any(|c| !matches!(c, '0' | '#'))
+            {
+                return None;
+            }
+            integer
+        }
+        None => {
+            if mantissa_pat.chars().any(|c| !matches!(c, '0' | '#')) {
+                return None;
+            }
+            mantissa_pat
+        }
+    };
+    if integer_pat.is_empty() {
+        return None;
+    }
+    Some((mantissa_pat, e_letter, sign_char, exp_zeros.len()))
+}
+
+fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    let (mantissa_pat, e_letter, sign_char, exp_width) = parse_scientific_format(format_text)?;
+    let (integer_pat, fraction_pat) = match mantissa_pat.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (mantissa_pat, None),
+    };
+    let group_size = integer_pat.chars().count();
+    let decimals = fraction_pat
+        .map(|pattern| pattern.len() as i32)
+        .unwrap_or(0);
+    let always_sign = sign_char == '+';
+    let sign = if number < 0.0 { "-" } else { "" };
+    let magnitude = number.abs();
+    let (mut exponent, mantissa_value) = if magnitude == 0.0 {
+        (0i32, 0.0)
+    } else {
+        let log10 = magnitude.log10();
+        let mut raw_exp = (log10 + 1e-12).floor() as i32;
+        let mut power = 10f64.powi(raw_exp);
+        while magnitude >= power * 10.0 {
+            raw_exp += 1;
+            power *= 10.0;
+        }
+        while magnitude < power {
+            raw_exp -= 1;
+            power /= 10.0;
+        }
+        let group = group_size as i32;
+        let exponent = raw_exp - raw_exp.rem_euclid(group);
+        let mantissa_value = magnitude / 10f64.powi(exponent);
+        (exponent, mantissa_value)
+    };
+    let rounded = match round_to_precision(mantissa_value, decimals, "nearest") {
+        Ok(value) => value.abs(),
+        Err(error) => return Some(Err(error)),
+    };
+    let mut mantissa_value = rounded;
+    let limit = 10f64.powi(group_size as i32);
+    if mantissa_value >= limit {
+        mantissa_value /= limit;
+        exponent += group_size as i32;
+    }
+    let (mut integer, fraction) = if decimals > 0 {
+        let body = format!("{:.*}", decimals as usize, mantissa_value);
+        let (integer, fraction) = body.split_once('.').unwrap();
+        (integer.to_string(), Some(fraction.to_string()))
+    } else {
+        (
+            if mantissa_value == 0.0 {
+                "0".to_string()
+            } else {
+                unsigned_integer_digits(mantissa_value)
+            },
+            None,
+        )
+    };
+    let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+    if integer.len() < min_digits {
+        integer = format!("{integer:0>min_digits$}");
+    }
+    if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+        integer.clear();
+    }
+    let formatted = if let Some(fraction) = fraction {
+        if let Some(pattern) = fraction_pat {
+            let trimmed = trim_fraction_digits(&fraction, pattern);
+            if trimmed.is_empty() {
+                integer
+            } else {
+                format!("{integer}.{trimmed}")
+            }
+        } else {
+            integer
+        }
+    } else {
+        integer
+    };
+    let exp_digits = format!("{:0>width$}", exponent.unsigned_abs(), width = exp_width);
+    let exp_text = if exponent < 0 {
+        format!("-{exp_digits}")
+    } else if always_sign {
+        format!("+{exp_digits}")
+    } else {
+        exp_digits
+    };
+    Some(Ok(format!("{sign}{formatted}{e_letter}{exp_text}")))
 }
 
 fn text_fraction_format_forbidden(format_text: &str) -> bool {
@@ -6917,6 +7049,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     }
     if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
         return text_date_format(number, format_text);
+    }
+    if let Some(scientific) = text_scientific_format(number, format_text) {
+        return scientific;
     }
     if let Some(fraction) = text_fraction_format(number, format_text) {
         return fraction;

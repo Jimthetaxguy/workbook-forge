@@ -1041,6 +1041,18 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS remain
   `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
   in generated source.
+## 2026-12-16 — TEXT scientific notation (`0.00E+00` / `##0.0E+0`)
+
+- **Change:** Dual-engine `TEXT` format deepen for scientific codes
+  (`0.00E+00`, `##0.0E+0`, and the same mantissa/`E`/`e`/`+/-`/exponent-width
+  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,426 on restack onto main (+8 scientific TEXT). No
+  `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT page
+  (`TEXT(12200000,"0.00E+00")=1.22E+07`) and independent mantissa/exponent
+  arithmetic (including Excel built-in `##0.0E+0` engineering-style exponent
+  grouping) — never either engine.
+- **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
+  remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
 
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
