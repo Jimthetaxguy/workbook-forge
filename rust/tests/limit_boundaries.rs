@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 use workbook_forge::agent::{AgentWorkbook, MAX_REQUEST_BYTES};
-use workbook_forge::model::{hydrate, Scalar};
+use workbook_forge::model::{Scalar, hydrate};
 use workbook_forge::toolkit::{CellReference, CellValue};
 use workbook_forge::{operating_scenario, xlsx};
 

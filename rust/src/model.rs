@@ -1039,11 +1039,7 @@ fn cell_text_utf16_message(observed: usize, location: Option<&str>) -> String {
     }
 }
 
-fn parse_value(
-    data: &JsonValue,
-    path: &str,
-    location: Option<&str>,
-) -> Result<Scalar, ModelError> {
+fn parse_value(data: &JsonValue, path: &str, location: Option<&str>) -> Result<Scalar, ModelError> {
     match data {
         JsonValue::Null => Ok(Scalar::Blank),
         JsonValue::Bool(value) => Ok(Scalar::Boolean(*value)),
