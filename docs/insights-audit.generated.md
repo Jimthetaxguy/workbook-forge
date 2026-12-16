@@ -85,7 +85,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 5101 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
-| 1520 | `rust/src/compositions.rs` |
+| 1561 | `rust/src/compositions.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
 | 1411 | `rust/src/primitives.rs` |
