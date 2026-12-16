@@ -778,3 +778,175 @@ fn place_fold_retains_cross_sheet_range_qualification() {
     );
     assert!(!formula.contains("SUM(B1:B2)"), "{formula}");
 }
+
+#[test]
+fn extract_set_reserves_output_name_before_intermediate_names() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "B1": {"value": null, "formula": "=A1+1"},
+                "C1": {"value": null, "formula": "=B1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {"b1": {"sheet": "S", "address": "C1"}}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let members = result["composition"]["members"].as_object().unwrap();
+    assert!(members.contains_key("b1"), "{result}");
+    assert_eq!(members.len(), 2, "{result}");
+    assert!(members.keys().any(|name| name != "b1"), "{result}");
+}
+
+#[test]
+fn place_preserves_anchors_for_scalar_inputs_flattened_from_ranges() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "A2": {"value": 2.0},
+                "B1": {"value": null, "formula": "=SUM($A$1:$A$2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let envelope = &result["composition"]["members"]["b1"];
+    let edits = place(envelope, &json!({}), "S!B1:B2", Some(&result["extraction"])).unwrap();
+    let first = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    let second = edits[1]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(first.contains("$A$1") && first.contains("$A$2"), "{first}");
+    assert!(
+        second.contains("$A$1") && second.contains("$A$2"),
+        "{second}"
+    );
+    assert!(!second.replace('$', "").contains("A3"), "{second}");
+}
+
+#[test]
+fn place_inline_keeps_all_occurrence_contexts() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1.0},
+                "B1": {"value": null, "formula": "=$A$1+1"},
+                "C1": {"value": null, "formula": "=B1+A1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        &result["composition"],
+        &json!({}),
+        "S!C1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(formula.contains("$A$1"), "{formula}");
+    let edits = place(
+        &result["composition"],
+        &json!({}),
+        "S!C1:C2",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    assert!(
+        edits[0]["formula"]
+            .as_str()
+            .unwrap()
+            .to_ascii_uppercase()
+            .contains("$A$1"),
+        "{:?}",
+        edits[0]
+    );
+    assert!(
+        edits[1]["formula"]
+            .as_str()
+            .unwrap()
+            .to_ascii_uppercase()
+            .contains("$A$1"),
+        "{:?}",
+        edits[1]
+    );
+}
+
+#[test]
+fn extract_refuses_inlined_bool_under_sum_profile_difference() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "B1": {"value": null, "formula": "=TRUE"},
+                "C1": {"value": null, "formula": "=SUM(B1)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result = extract(&model, "S!C1", &BTreeMap::new(), "inline", None, None);
+    let blockers = result["blockers"].as_array().expect("{result}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+        "{result}"
+    );
+    let model2: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "B1": {"value": null, "formula": "=TRUE"},
+                "B2": {"value": null, "formula": "=TRUE"},
+                "C1": {"value": null, "formula": "=SUM(B1:B2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let ranged = extract(&model2, "S!C1", &BTreeMap::new(), "inline", None, None);
+    let blockers = ranged["blockers"].as_array().expect("{ranged}");
+    assert!(
+        blockers
+            .iter()
+            .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+        "{ranged}"
+    );
+}

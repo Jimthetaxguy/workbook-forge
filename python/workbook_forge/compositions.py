@@ -434,6 +434,35 @@ def _tree_has_range_input(node: _Node, range_input_names: set[str]) -> bool:
     return False
 
 
+def _tree_has_bool_or_text_literal(node: _Node) -> bool:
+    """True when a tree carries bool/text leaves that change SUM/AVERAGE/COUNT coercion."""
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if current.kind == "native_value" and type(current.value) in (bool, str):
+            return True
+        if current.kind == "literal" and type(current.value) in (bool, str):
+            return True
+        pending.extend(current.children)
+    return False
+
+
+def _range_cell_anchors(
+    address: str,
+    start: str,
+    end: str,
+    start_ref: CellReference,
+    end_ref: CellReference,
+) -> tuple[bool, bool]:
+    """Absolute flags for one cell inside a written range (endpoint inheritance)."""
+    row, col = _coordinates(address)
+    r1, c1 = _coordinates(start)
+    r2, c2 = _coordinates(end)
+    row_abs = start_ref.row_absolute if row == r1 else end_ref.row_absolute
+    col_abs = start_ref.column_absolute if col == c1 else end_ref.column_absolute
+    return row_abs, col_abs
+
+
 def _scalar_flatten_root(node: _Node) -> bool:
     if node.kind == "binary" and node.value in _ARITHMETIC:
         return True
@@ -560,7 +589,14 @@ class _Lowering:
                 if self.form == "set":
                     name = self.intermediate_names[key]
                     return _Node("input", name)
-                return self.lower_cell(key)
+                tree = self.lower_cell(key)
+                # Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion
+                # (SUM(cell→TRUE)=0 on the grid; SUM(TRUE)=1 after inline).
+                if under_aggregate in _PROFILE_LITERAL_HOSTS and _tree_has_bool_or_text_literal(
+                    tree
+                ):
+                    return self._add("unsupported_operation", at, "profile_difference")
+                return tree
             return self._add("invalid_input", key, "unbound_reference")
         if node.kind == "range":
             start, end, sheet = node.value
@@ -695,6 +731,22 @@ class _Lowering:
                 if name in self.range_input_names:
                     self._add("invalid_input", at, "scalar_into_range_input")
                     return []
+                # Retain per-cell anchors from the written range so place can
+                # restore $ contexts when fold is skipped.
+                _sheet, address = key.split("!", 1)
+                row_abs, col_abs = _range_cell_anchors(
+                    address, start_bare, end_bare, start_ref, end_ref
+                )
+                cell_ref = CellReference(
+                    _coordinates(address)[0],
+                    _coordinates(address)[1],
+                    written_sheet,
+                    row_abs,
+                    col_abs,
+                )
+                self.occurrences.setdefault(name, []).append(
+                    _occurrence(at, cell_ref, written_sheet)
+                )
                 args.append(_Node("input", name))
                 continue
             cell = self.graph.cells.get(key, {})
@@ -705,6 +757,9 @@ class _Lowering:
                 tree = _Node("input", self.intermediate_names[key])
             else:
                 tree = self.lower_cell(key)
+                if aggregate in _PROFILE_LITERAL_HOSTS and _tree_has_bool_or_text_literal(tree):
+                    self._add("unsupported_operation", at, "profile_difference")
+                    return []
             if tree.kind not in {"binary", "call", "input", "native_value"}:
                 self._add("invalid_input", key, "range_requires_input")
                 return []
@@ -829,7 +884,16 @@ def extract(
         if key in graph.formulas or "formula" in graph.cells.get(key, {})
     ]
     # Stable intermediate names for set form / flattening references.
+    # Reserve the workbook output name first so an auto intermediate cannot
+    # collide with it and silently overwrite a set member.
     used_names = set(cell_to_name.values())
+    out_name = None
+    for name, binding in model.get("outputs", {}).items():
+        if _resolve(model, binding["sheet"], binding["address"]) == output_key:
+            if _NAME.fullmatch(name):
+                out_name = name
+                used_names.add(name)
+            break
     intermediate_names: dict[str, str] = {}
     for key in sorted(formula_cells):
         if key == output_key:
@@ -838,14 +902,7 @@ def extract(
         used_names.add(name)
         intermediate_names[key] = name
     if output_key in formula_cells:
-        out_name = None
-        for name, binding in model.get("outputs", {}).items():
-            if _resolve(model, binding["sheet"], binding["address"]) == output_key:
-                out_name = name
-                break
-        intermediate_names[output_key] = out_name if out_name and _NAME.fullmatch(out_name) else (
-            _intermediate_name(output_key, used_names)
-        )
+        intermediate_names[output_key] = out_name or _intermediate_name(output_key, used_names)
 
     input_kinds: dict[str, str | None] = {}
     for key, name in cell_to_name.items():
@@ -1076,9 +1133,11 @@ def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
 def _occurrences_for_member(
     occurrences: list[Any],
     at_cell: str | None,
+    *,
+    set_form: bool,
 ) -> list[Any]:
-    """Prefer occurrences recorded at the member being placed (set-form)."""
-    if not at_cell or not occurrences:
+    """Scope occurrences to the placed set member; keep full order for inline."""
+    if not set_form or not at_cell or not occurrences:
         return list(occurrences)
     scoped = [
         occ
@@ -1098,6 +1157,7 @@ def _merge_bindings(
     merged: dict[str, Any] = dict(bindings)
     if extraction is None:
         return merged
+    set_form = extraction.get("form") == "set"
     record_inputs = extraction.get("inputs", {})
     for name, meta in record_inputs.items():
         if name in merged and not isinstance(merged[name], list):
@@ -1105,7 +1165,9 @@ def _merge_bindings(
             text = merged[name]
             if isinstance(text, dict):
                 continue
-            occurrences = _occurrences_for_member(meta.get("occurrences") or [], at_cell)
+            occurrences = _occurrences_for_member(
+                meta.get("occurrences") or [], at_cell, set_form=set_form
+            )
             if not occurrences:
                 continue
             expanded = []
@@ -1114,7 +1176,9 @@ def _merge_bindings(
             merged[name] = expanded
         elif name not in merged:
             cell = meta.get("cell") or meta.get("range")
-            occurrences = _occurrences_for_member(meta.get("occurrences") or [], at_cell)
+            occurrences = _occurrences_for_member(
+                meta.get("occurrences") or [], at_cell, set_form=set_form
+            )
             if occurrences and cell:
                 merged[name] = [{"binding": cell, "occurrence": occ} for occ in occurrences]
             elif cell:
@@ -1293,6 +1357,11 @@ def _fold_flattened(
             for item in extraction.get("intermediates", [])
             if "name" in item
         }
+    # Scalar inputs flattened from a range also participate in fold restoration.
+    name_to_cell = dict(member_cells)
+    for name, meta in (extraction.get("inputs") or {}).items():
+        if isinstance(meta, Mapping) and "cell" in meta and name not in name_to_cell:
+            name_to_cell[name] = meta["cell"]
     caller_keys = set(caller_bindings or ())
 
     def fold(node: _Node) -> _Node:
@@ -1306,7 +1375,7 @@ def _fold_flattened(
         # Explicit caller bindings for these intermediates must not be ignored.
         if any(name in caller_keys for name in names):
             return node
-        cells = [member_cells.get(name) for name in names]
+        cells = [name_to_cell.get(name) for name in names]
         if any(cell is None for cell in cells):
             return node
         for entry in flattened:

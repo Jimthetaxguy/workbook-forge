@@ -658,3 +658,138 @@ def test_place_fold_retains_cross_sheet_range_qualification():
     formula = edits[0]["formula"].upper()
     assert "S" in formula and "B1" in formula.replace("$", "") and "B2" in formula.replace("$", "")
     assert "SUM(B1:B2)" not in formula.replace("$", "")
+
+
+def test_extract_set_reserves_output_name_before_intermediate_names():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                    "C1": {"value": None, "formula": "=B1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {"b1": {"sheet": "S", "address": "C1"}},
+    }
+    result = C.extract(document, "S!C1", {"x": "S!A1"}, "set")
+    assert "composition" in result, result
+    members = result["composition"]["members"]
+    assert "b1" in members
+    assert len(members) == 2
+    assert any(name != "b1" for name in members)
+
+
+def test_place_preserves_anchors_for_scalar_inputs_flattened_from_ranges():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "A2": {"value": 2.0},
+                    "B1": {"value": None, "formula": "=SUM($A$1:$A$2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!B1", {"x": "S!A1", "y": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    envelope = result["composition"]["members"]["b1"]
+    edits = C.place(envelope, {}, "S!B1:B2", extraction=result["extraction"])
+    first = edits[0]["formula"].upper()
+    second = edits[1]["formula"].upper()
+    assert "$A$1" in first and "$A$2" in first
+    assert "$A$1" in second and "$A$2" in second
+    assert "A3" not in second.replace("$", "")
+
+
+def test_place_inline_keeps_all_occurrence_contexts():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1.0},
+                    "B1": {"value": None, "formula": "=$A$1+1"},
+                    "C1": {"value": None, "formula": "=B1+A1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "inline")
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"], {}, "S!C1", extraction=result["extraction"]
+    )
+    formula = edits[0]["formula"].upper()
+    assert "$A$1" in formula
+    edits = C.place(
+        result["composition"], {}, "S!C1:C2", extraction=result["extraction"]
+    )
+    assert "$A$1" in edits[0]["formula"].upper()
+    assert "$A$1" in edits[1]["formula"].upper()
+
+
+def test_extract_refuses_inlined_bool_under_sum_profile_difference():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "B1": {"value": None, "formula": "=TRUE"},
+                    "C1": {"value": None, "formula": "=SUM(B1)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {}, "inline")
+    assert "blockers" in result, result
+    assert any(
+        b.get("detail") == "profile_difference" for b in result["blockers"]
+    )
+    document2 = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "B1": {"value": None, "formula": "=TRUE"},
+                    "B2": {"value": None, "formula": "=TRUE"},
+                    "C1": {"value": None, "formula": "=SUM(B1:B2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    ranged = C.extract(document2, "S!C1", {}, "inline")
+    assert "blockers" in ranged, ranged
+    assert any(
+        b.get("detail") == "profile_difference" for b in ranged["blockers"]
+    )
