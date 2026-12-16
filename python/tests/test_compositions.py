@@ -1536,3 +1536,47 @@ def test_extract_allows_linear_chain_within_node_budget():
     result = C.extract(document, "S!A33", {"x": "S!A1"}, "inline")
     assert "composition" in result, result
     assert "blockers" not in result, result
+
+
+def test_extract_refuses_computed_bool_under_count_and_average():
+    for formula in ("=COUNT(1=1,3)", "=AVERAGE(1=1,3)"):
+        document = {
+            "schema_version": 1,
+            "sheets": [
+                {
+                    "id": "s1",
+                    "name": "S",
+                    "cells": {"A1": {"value": None, "formula": formula}},
+                    "column_widths": {},
+                }
+            ],
+            "inputs": {},
+            "outputs": {},
+        }
+        result = C.extract(document, "S!A1", {}, "inline")
+        assert "blockers" in result, (formula, result)
+        assert any(
+            b.get("detail") == "profile_difference" for b in result["blockers"]
+        ), (formula, result["blockers"])
+
+
+def test_extract_set_iferror_resolves_numeric_intermediate():
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None, "formula": "=1+2"},
+                    "B1": {"value": None, "formula": "=IFERROR(A1,42)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {}, "set")
+    assert "composition" in result, result
+    assert result["composition"]["form"] == "set"

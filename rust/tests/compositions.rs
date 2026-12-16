@@ -1604,6 +1604,62 @@ fn extract_allows_linear_chain_within_node_budget() {
 }
 
 #[test]
+fn extract_refuses_computed_bool_under_count_and_average() {
+    for formula in ["=COUNT(1=1,3)", "=AVERAGE(1=1,3)"] {
+        let model: WorkbookModel = serde_json::from_value(json!({
+            "schema_version": 1,
+            "sheets": [{
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": null, "formula": formula}
+                },
+                "column_widths": {}
+            }],
+            "inputs": {},
+            "outputs": {}
+        }))
+        .unwrap();
+        let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
+        let blockers = result["blockers"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{result}"));
+        assert!(
+            blockers
+                .iter()
+                .any(|b| b.get("detail").and_then(|d| d.as_str()) == Some("profile_difference")),
+            "{formula} => {result}"
+        );
+    }
+}
+
+#[test]
+fn extract_set_iferror_resolves_numeric_intermediate() {
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null, "formula": "=1+2"},
+                "B1": {"value": null, "formula": "=IFERROR(A1,42)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result = extract(&model, "S!B1", &BTreeMap::new(), "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    assert_eq!(
+        result["composition"]["form"].as_str(),
+        Some("set"),
+        "{result}"
+    );
+}
+
+#[test]
 fn place_replays_flattened_range_on_inlined_tree_reuse() {
     // Independent: A1=1, A2=3 → each SUM(A2:A$2)=3; C2 = 3+3 = 6.
     let model: WorkbookModel = serde_json::from_value(json!({

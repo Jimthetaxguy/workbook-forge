@@ -784,6 +784,7 @@ struct Lowering<'a> {
     lowering: HashSet<String>,
     expanded_nodes: usize,
     expanded_occs: usize,
+    cache_only: bool,
 }
 
 impl<'a> Lowering<'a> {
@@ -798,6 +799,9 @@ impl<'a> Lowering<'a> {
     }
 
     fn record_occurrence(&mut self, name: &str, occ: Json) {
+        if self.cache_only {
+            return;
+        }
         if !self.budget_allows(0, 1) {
             self.add(
                 "resource_limit",
@@ -842,6 +846,9 @@ impl<'a> Lowering<'a> {
     }
 
     fn record_flattened(&mut self, entry: Json) {
+        if self.cache_only {
+            return;
+        }
         self.range_flattened.push(entry.clone());
         for bucket in &mut self.flatten_capture_stack {
             bucket.push(entry.clone());
@@ -858,6 +865,19 @@ impl<'a> Lowering<'a> {
                 bucket.push(entry.clone());
             }
         }
+    }
+
+    fn ensure_intermediate_cached(&mut self, cell_key: &str) {
+        // Warm `cache` for set-form blank checks without inline/occurrence side effects.
+        if self.cache.contains_key(cell_key) || self.lowering.contains(cell_key) {
+            return;
+        }
+        self.cache_only = true;
+        self.lower_cell(cell_key);
+        self.inline_counts.remove(cell_key);
+        self.occurrence_replay.remove(cell_key);
+        self.flatten_replay.remove(cell_key);
+        self.cache_only = false;
     }
 
     fn lower_cell(&mut self, cell_key: &str) -> CompNode {
@@ -1043,8 +1063,9 @@ impl<'a> Lowering<'a> {
                             ) else {
                                 return self.add("invalid_reference", Some(at), Some(address));
                             };
+                            let name = name.clone();
                             self.record_occurrence(
-                                name,
+                                &name,
                                 json!({
                                     "at": at,
                                     "anchors": {
@@ -1054,7 +1075,11 @@ impl<'a> Lowering<'a> {
                                     "qualified": !sheet.is_empty(),
                                 }),
                             );
-                            return CompNode::Input(name.clone());
+                            // Populate `cache` so IFERROR blank checks can resolve
+                            // the intermediate tree (set form would otherwise treat
+                            // every intermediate Input as potentially blank).
+                            self.ensure_intermediate_cached(&cell_key);
+                            return CompNode::Input(name);
                         }
                     }
                     let tree = self.lower_cell(&cell_key);
@@ -1402,6 +1427,7 @@ impl<'a> Lowering<'a> {
                 return Vec::new();
             }
             let tree = if self.form == "set" {
+                self.ensure_intermediate_cached(cell);
                 CompNode::Input(
                     self.intermediate_names
                         .get(cell)
@@ -1546,6 +1572,7 @@ pub fn extract(
         lowering: HashSet::new(),
         expanded_nodes: 0,
         expanded_occs: 0,
+        cache_only: false,
     };
     let composition = if form == "inline" {
         let root = lowering.lower_cell(&output_key);
@@ -1575,7 +1602,9 @@ pub fn extract(
     } else {
         let mut members = Map::new();
         let mut keys: Vec<_> = formula_cells.clone();
-        keys.sort_by_key(|k| (k != &output_key, k.clone()));
+        // Non-output members first so IFERROR blank checks can resolve
+        // already-cached intermediate trees when the output refs them.
+        keys.sort_by_key(|k| (k == &output_key, k.clone()));
         for key in keys {
             let Some(formula) = model.get_cell(&key).and_then(|c| c.formula.clone()) else {
                 continue;
@@ -1601,6 +1630,9 @@ pub fn extract(
                 ));
                 continue;
             }
+            // Keep member trees in `cache` for IFERROR blank resolution when a
+            // later member references this intermediate by name.
+            lowering.cache.insert(key.clone(), lowered.clone());
             let name = intermediate_names.get(&key).cloned().unwrap_or(key.clone());
             match lowered.to_primitive().and_then(|e| e.to_dict()) {
                 Ok(doc) => {

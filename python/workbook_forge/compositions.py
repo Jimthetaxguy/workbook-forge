@@ -716,6 +716,7 @@ class _Lowering:
         self._expanded_nodes = 0
         self._expanded_occs = 0
         self._path: list[str] = []
+        self._cache_only = False
 
     def _add(self, code: str, cell: str | None, detail: str | None = None) -> _Node:
         self.blockers.append(_blocker(code, cell, detail))
@@ -728,6 +729,8 @@ class _Lowering:
         )
 
     def _record_occurrence(self, name: str, occ: dict[str, Any]) -> None:
+        if self._cache_only:
+            return
         if not self._budget_allows(add_occs=1):
             self._add("resource_limit", None, f"occurrences>{MAX_NODES}")
             return
@@ -755,6 +758,8 @@ class _Lowering:
 
     def _record_flattened(self, entry: dict[str, Any]) -> None:
         """Append a flatten record and capture it for cache-hit replay."""
+        if self._cache_only:
+            return
         self.range_flattened.append(entry)
         for bucket in self._flatten_capture_stack:
             bucket.append(copy.deepcopy(entry))
@@ -765,6 +770,19 @@ class _Lowering:
             self.range_flattened.append(copied)
             for bucket in self._flatten_capture_stack:
                 bucket.append(copy.deepcopy(entry))
+
+    def _ensure_intermediate_cached(self, key: str) -> None:
+        """Warm `_cache` for set-form blank checks without inline/occurrence side effects."""
+        if key in self._cache or key in self._lowering:
+            return
+        self._cache_only = True
+        try:
+            self.lower_cell(key)
+            self._inline_counts.pop(key, None)
+            self._occurrence_replay.pop(key, None)
+            self._flatten_replay.pop(key, None)
+        finally:
+            self._cache_only = False
 
     def lower_cell(self, key: str) -> _Node:
         if key in self.cell_to_name:
@@ -883,6 +901,10 @@ class _Lowering:
                     name = self.intermediate_names[key]
                     # Record anchors/qualification so place can restore $B$1 vs B1.
                     self._record_occurrence(name, _occurrence(at, ref, ref.sheet))
+                    # Populate `_cache` so IFERROR blank checks can resolve the
+                    # intermediate tree (set form would otherwise treat every
+                    # intermediate Input as potentially blank).
+                    self._ensure_intermediate_cached(key)
                     return _Node("input", name)
                 tree = self.lower_cell(key)
                 # Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion
@@ -1087,6 +1109,7 @@ class _Lowering:
                 self._add("invalid_input", key, "range_requires_input")
                 return []
             if self.form == "set":
+                self._ensure_intermediate_cached(key)
                 tree = _Node("input", self.intermediate_names[key])
             else:
                 tree = self.lower_cell(key)
@@ -1291,7 +1314,9 @@ def extract(
             composition: Any = expression.to_dict()
         else:
             members: dict[str, Any] = {}
-            for key in sorted(formula_cells, key=lambda item: (item != output_key, item)):
+            # Non-output members first so IFERROR blank checks can resolve
+            # already-cached intermediate trees when the output refs them.
+            for key in sorted(formula_cells, key=lambda item: (item == output_key, item)):
                 # Clear per-cell blocker accumulation carefully: lower each cell's
                 # own formula without inlining other formula cells.
                 cell_formula = graph.cells[key]["formula"]
@@ -1317,6 +1342,9 @@ def extract(
                         )
                     )
                     continue
+                # Keep member trees in `_cache` for IFERROR blank resolution when
+                # a later member references this intermediate by name.
+                lowering._cache[key] = lowered
                 members[intermediate_names[key]] = _node_to_expression(lowered).to_dict()
             blockers.extend(lowering.blockers)
             if blockers:
