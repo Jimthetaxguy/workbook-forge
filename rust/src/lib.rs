@@ -7058,8 +7058,13 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     let col_absent = values.len() < 3;
     let col_omitted = !col_absent && matches!(args.get(2), Some(Expr::Missing));
     if row_omitted && (col_absent || col_omitted) {
+        // The whole area of a one-cell reference keeps its reference mark,
+        // so COUNT(INDEX(A1,)) skips a logical in A1 like COUNT(A1).
         return Ok(match &values[0] {
             CalcValue::Range(_) => CalcValue::Range(rows),
+            CalcValue::Scalar(value) if from_reference && !matches!(value, Value::Error(_)) => {
+                CalcValue::Referenced(value.clone())
+            }
             other => other.clone(),
         });
     }
@@ -8531,6 +8536,12 @@ mod tests {
             evaluate("=HLOOKUP(1,INDEX(TRUE,1),1)", &HashMap::new(), "Sheet1"),
             Err(FormulaError::Value)
         );
+        // Omitted positions return the one-cell area with its reference mark.
+        let t = cells(&[("A1", Value::Bool(true))]);
+        assert_eq!(evaluate("=COUNT(INDEX(A1,))", &t, "Sheet1"), Ok(Value::Number(0.0)));
+        assert_eq!(evaluate("=SUM(INDEX(A1,))", &t, "Sheet1"), Ok(Value::Number(0.0)));
+        assert_eq!(evaluate("=COUNTIF(INDEX(A1,),TRUE)", &t, "Sheet1"), Ok(Value::Number(1.0)));
+        assert_eq!(evaluate("=COUNT(INDEX(TRUE,))", &HashMap::new(), "Sheet1"), Ok(Value::Number(1.0)));
     }
 
     #[test]

@@ -67,3 +67,13 @@ def test_countif_and_hlookup_index_offset_one_cell():
     assert evaluate("=COUNTIF(INDEX(OFFSET(A1,0,0),1),1)", cells) == 1
     assert evaluate("=HLOOKUP(1,INDEX(OFFSET(A1,0,0),1),1)", cells) == 1
     assert evaluate("=HLOOKUP(1,A1,1)", cells) == 1
+
+
+def test_index_omitted_positions_keep_one_cell_reference():
+    """INDEX(A1,) returns the area of A1, so it reads like A1 itself."""
+    cells = {"A1": True}
+    assert evaluate("=COUNT(INDEX(A1,))", cells) == 0
+    assert evaluate("=COUNT(A1)", cells) == 0
+    assert evaluate("=SUM(INDEX(A1,))", cells) == 0
+    assert evaluate("=COUNTIF(INDEX(A1,),TRUE)", cells) == 1
+    assert evaluate("=COUNT(INDEX(TRUE,))", {}) == 1
