@@ -1378,6 +1378,7 @@ fn regex_profile_refused(pattern: &str) -> bool {
         || pattern.contains("(?!")
         || pattern.contains("(?<=")
         || pattern.contains("(?<!")
+        || regex_has_pcre_named_group(pattern)
         || pattern.contains("(?>")
         || pattern.contains("(?(")
         || pattern.contains("(*")
@@ -1393,6 +1394,25 @@ fn regex_profile_refused(pattern: &str) -> bool {
         || pattern.contains("?+")
         || pattern.contains("}+")
         || regex_has_backreference(pattern)
+}
+
+/// PCRE `(?<name>…)` named capturing groups (not lookbehind `(?<=` / `(?<!`).
+fn regex_has_pcre_named_group(pattern: &str) -> bool {
+    let bytes = pattern.as_bytes();
+    let mut index = 0;
+    while index + 2 < bytes.len() {
+        if bytes[index] == b'(' && bytes[index + 1] == b'?' && bytes[index + 2] == b'<' {
+            if index + 3 >= bytes.len() {
+                return true;
+            }
+            let next = bytes[index + 3];
+            if next != b'=' && next != b'!' {
+                return true;
+            }
+        }
+        index += 1;
+    }
+    false
 }
 
 fn regex_has_backreference(pattern: &str) -> bool {
@@ -11815,4 +11835,18 @@ fn amordegrc_amount(
         requested_amount = amount;
     }
     Ok(requested_amount)
+}
+
+#[cfg(test)]
+mod excel_regex_profile_tests {
+    use super::regex_profile_refused;
+
+    #[test]
+    fn refuses_pcre_named_groups_but_not_lookbehind_only_via_named_helper() {
+        assert!(regex_profile_refused(r"(?<y>[0-9]{4})"));
+        assert!(regex_profile_refused(r"(?<=a)x"));
+        assert!(regex_profile_refused(r"(?<!a)x"));
+        assert!(!regex_profile_refused(r"(?P<y>[0-9]{4})"));
+        assert!(!regex_profile_refused(r"([0-9]{4})"));
+    }
 }

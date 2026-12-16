@@ -485,13 +485,14 @@ examples or independent split arithmetic.
 `REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE` are dual-engine under an
 explicit **Excel-regex profile**, not a full PCRE2 claim (Microsoft documents
 PCRE2 flavor). The shared subset covers Microsoft's printed examples: literals,
-character classes, quantifiers, anchors, capturing groups, and `$n` /
-`$$` replacement. Lookaround, pattern backreferences, possessive quantifiers,
-recursion/verbs, Unicode property escapes, and empty patterns are refused with
-`#VALUE!`. `REGEXEXTRACT` return_mode `1`/`2` return a bounded `1×n`
-`ArrayValue` (no spill); no match is `#N/A`; mode `2` with no capturing groups
-is `#N/A` (Workbook Forge profile). Expected values come from Microsoft REGEX*
-pages or independent match arithmetic.
+character classes, quantifiers, anchors, numbered capturing groups, and `$n` /
+`$$` replacement. Lookaround, PCRE `(?<name>…)` named capturing groups, pattern
+backreferences, possessive quantifiers, recursion/verbs, Unicode property
+escapes, and empty patterns are refused with `#VALUE!`. `REGEXEXTRACT`
+return_mode `1`/`2` return a bounded `1×n` `ArrayValue` (no spill); no match is
+`#N/A`; mode `2` with no capturing groups is `#N/A` (Workbook Forge profile).
+Expected values come from Microsoft REGEX* pages or independent match
+arithmetic.
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples

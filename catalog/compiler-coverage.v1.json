@@ -15858,8 +15858,11 @@
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
       "shared_case_ids": [
+        "regex-backref-refused-profile",
         "regex-empty-pattern-refused-profile",
         "regex-invalid-pattern-value",
+        "regex-named-group-refused-profile",
+        "regex-possessive-refused-profile",
         "regextest-case-insensitive-flag",
         "regextest-digits-microsoft",
         "regextest-error-propagates",

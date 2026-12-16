@@ -112,12 +112,12 @@ _REGEX_FUNCTION_ARITY = {
     "REGEXEXTRACT": (2, 4),
     "REGEXREPLACE": (3, 5),
 }
-# Workbook Forge Excel-regex profile: refuse PCRE/Python constructs that the
-# shared Rust `regex` crate cannot compile, so both engines agree.
+# Workbook Forge Excel-regex profile: refuse constructs outside the shared
+# subset so both engines agree (not a full PCRE2 claim).
 _REGEX_UNSUPPORTED = re.compile(
     r"(?:"
-    r"\(\?[=!<]"  # lookaround
-    r"|\(\?<[=!]"  # lookbehind
+    r"\(\?[=!]"  # lookahead (?= (?!
+    r"|\(\?<"  # lookbehind (?<= (?<! and PCRE named groups (?<name>…
     r"|\(\?>"  # atomic group
     r"|\(\?\("  # conditional
     r"|\(\*|\(\?R|\(\?0"  # verbs / recursion

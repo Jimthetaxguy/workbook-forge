@@ -25,13 +25,14 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Change:** Dual-engine `REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE`
   behind an explicit Excel-regex semantic profile (not a full PCRE2 claim).
   Shared subset covers Microsoft's documented examples; lookaround,
-  pattern backreferences, possessive quantifiers, recursion/verbs, Unicode
-  property escapes, and empty patterns refuse with `#VALUE!`.
+  PCRE `(?<name>…)` named capturing groups, pattern backreferences,
+  possessive quantifiers, recursion/verbs, Unicode property escapes, and empty
+  patterns refuse with `#VALUE!`.
   `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
 - **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
   crates in `catalog/dependency-licenses.json`.
-- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,429
-  (+25), sources 496→499, semantic specs 466→469.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,432
+  (+28), sources 496→499, semantic specs 466→469.
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
 - **Base:** Restacked onto `main` after #288 (`123a1d2`).

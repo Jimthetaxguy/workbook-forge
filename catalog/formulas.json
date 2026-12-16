@@ -26805,7 +26805,7 @@
       "semantics": {
         "definition": "Returns TRUE when any part of text matches pattern.",
         "documented_behavior": "Microsoft documents REGEXTEST(text, pattern, [case_sensitivity]) with case_sensitivity 0 (sensitive, default) or 1 (insensitive). Example 1 checks alfalfa; example 2 anchors a phone pattern.",
-        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, capturing groups, and $n replacement). Lookaround, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
+        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, numbered capturing groups, and $n replacement). Lookaround, PCRE (?<name>…) named capturing groups, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
         "engine_limits": [
           "scalar text and pattern only",
           "empty and exotic patterns refused with #VALUE!",
@@ -26850,7 +26850,7 @@
         "documented_behavior": "Microsoft documents REGEXEXTRACT(text, pattern, [return_mode], [case_sensitivity]). return_mode 0 is the first match (text); 1 is all matches as an array; 2 is capturing groups from the first match as an array. Results are always text.",
         "array_result_profile": "Modes 1 and 2 return a bounded 1xn ArrayValue through evaluate_result. Worksheet spill projection is unsupported.",
         "no_match_profile": "No match returns #N/A. Mode 2 with no capturing groups returns #N/A (Workbook Forge profile).",
-        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, capturing groups, and $n replacement). Lookaround, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
+        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, numbered capturing groups, and $n replacement). Lookaround, PCRE (?<name>…) named capturing groups, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
         "engine_limits": [
           "scalar text and pattern only",
           "result arrays capped at 100000 cells",
@@ -26900,7 +26900,7 @@
         "definition": "Replaces pattern matches in text with replacement.",
         "documented_behavior": "Microsoft documents REGEXREPLACE(text, pattern, replacement, [occurrence], [case_sensitivity]). occurrence 0 (default) replaces all matches; positive n replaces the nth from the start; negative n replaces counting from the end. Replacement may reference capturing groups as $n.",
         "occurrence_profile": "Out-of-range occurrence leaves text unchanged. $$ inserts a literal dollar sign.",
-        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, capturing groups, and $n replacement). Lookaround, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
+        "excel_regex_profile": "Workbook Forge Excel-regex profile: patterns are compiled by Python's re and Rust's regex crate under a shared subset that covers Microsoft's documented examples (literals, character classes, quantifiers, anchors, numbered capturing groups, and $n replacement). Lookaround, PCRE (?<name>…) named capturing groups, backreferences in the pattern, possessive quantifiers, recursion/verbs, Unicode property escapes, and empty patterns are refused with #VALUE!. This is not a full PCRE2 claim despite Microsoft documenting PCRE2 flavor for Excel.",
         "engine_limits": [
           "scalar arguments only",
           "empty and exotic patterns refused with #VALUE!",
