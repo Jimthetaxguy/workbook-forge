@@ -714,22 +714,38 @@ mod tests {
                 .iter()
                 .all(|item| item.grade != EvidenceGrade::ExcelObserved)
         );
-        assert!(graded
+        assert!(
+            graded
+                .iter()
+                .any(|item| item.profile_class == ProfileClass::Semantic)
+        );
+        assert!(
+            graded
+                .iter()
+                .any(|item| item.profile_class == ProfileClass::Unclassified)
+        );
+        // Expand batch: zero-arg TRUE/FALSE/NA/PI are cosmetic; everything
+        // else reviewed so far stays semantic (including LEN/TRIM/EXACT).
+        assert!(
+            graded
+                .iter()
+                .any(|item| item.profile_class == ProfileClass::Cosmetic)
+        );
+        let semantic = graded
             .iter()
-            .any(|item| item.profile_class == ProfileClass::Semantic));
-        assert!(graded
+            .filter(|item| item.profile_class == ProfileClass::Semantic)
+            .count();
+        let cosmetic = graded
             .iter()
-            .any(|item| item.profile_class == ProfileClass::Unclassified));
-        // Pilot has no cosmetic entries yet: shared Forge text/argument
-        // profiles can change values, so LEN/TRIM/EXACT stay semantic.
-        assert!(graded
-            .iter()
-            .all(|item| item.profile_class != ProfileClass::Cosmetic));
+            .filter(|item| item.profile_class == ProfileClass::Cosmetic)
+            .count();
+        assert_eq!(semantic, 44);
+        assert_eq!(cosmetic, 4);
         let classified = graded
             .iter()
             .filter(|item| item.profile_class != ProfileClass::Unclassified)
             .count();
-        assert_eq!(classified, 9);
+        assert_eq!(classified, 48);
         assert!(
             graded
                 .iter()

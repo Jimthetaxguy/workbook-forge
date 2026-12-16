@@ -92,11 +92,11 @@ def export_canonical(
     ``unclassified`` (or that has no catalog entry) and that has no current
     ``excel_observed`` receipt is refused with :class:`EvidenceGateRefused`
     (``evidence_insufficient``) before any file is written. ``cosmetic``
-    functions pass without an Excel observation. A reviewed pilot set is
-    classified; most catalog functions remain ``unclassified`` and are still
-    refused like ``semantic``. The default (``False``) keeps the existing
-    behaviour. ``evidence`` and ``evidence_root`` override the checked-in
-    catalog and repository root.
+    functions pass without an Excel observation. A reviewed subset is
+    classified (``semantic`` and a few ``cosmetic``); most catalog functions
+    remain ``unclassified`` and are still refused like ``semantic``. The
+    default (``False``) keeps the existing behaviour. ``evidence`` and
+    ``evidence_root`` override the checked-in catalog and repository root.
     """
     workbook.require_supported_versions()
     for sheet in workbook.sheets:

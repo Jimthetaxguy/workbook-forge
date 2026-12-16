@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evidence / profile_class expand (after pilot)
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Expanded `profile_class` beyond the pilot: thirty-five additional
+  `semantic` names where `docs/behavior-profiles.md` shows a Forge rule can
+  change a value (averages/selection, argument/fractional-slot/text helpers,
+  date parts, counts/min/max, concat/textjoin, `INDEX`, `LARGE`/`SMALL`), and
+  four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Appendix
+  counts: unclassified 418 / semantic 44 / cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights appendix
+  regenerated.
+- **Left unclassified:** remaining implemented functions; still zero
+  `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class pilot
 
 - **Change:** Classified nine dual-engine catalog functions' `profile_class`

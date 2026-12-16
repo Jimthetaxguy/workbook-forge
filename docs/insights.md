@@ -17,9 +17,10 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 **Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
-`expected_value` set; a reviewed pilot carries `profile_class: semantic` for
-`SUM`/`IF`/`DATE` and a few text helpers (none `cosmetic` yet) while the rest
-stay `unclassified`; zero `excel_observed`.
+`expected_value` set; a reviewed set carries `profile_class` (`semantic` for
+the pilot plus a second batch of averages/selection/rounding/dates/aggregates,
+`cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) while the rest stay
+`unclassified`; zero `excel_observed`.
 
 ---
 
@@ -109,7 +110,7 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: dual_engine floor for most functions plus a small `expected_value` set; pilot `profile_class` classifications exist, but zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
+| **Evidence** | Appendix: dual_engine floor for most functions plus a small `expected_value` set; reviewed `profile_class` classifications exist (`semantic` + a few `cosmetic`), but zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
 | **Impact** | Strict export (`strict_evidence=True`) would refuse almost everything; marketing and agent claims cannot say "Excel-compatible". |
 | **Effort** | `L` as a program; first slice `S`. |
 | **PR slice** | Sanitize and commit the scalar operating-scenario receipt (spec 01); mark the bound cells `excel_observed`; leave function-wide grades for follow-ups. |
@@ -225,13 +226,13 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | **Status** | Closed: appendix reports **0** implemented functions without a semantic spec (backfill batches landed). |
 | **Evidence** | `docs/insights-audit.generated.md` "Implemented without a semantic_spec (0)". |
 
-### P1-D2 — Evidence / profile classification unused in practice ~~(pilot started)~~
+### P1-D2 — Evidence / profile classification unused in practice ~~(pilot + expand)~~
 
 | | |
 | --- | --- |
-| **Status** | Pilot landed: nine names → `semantic` (`SUM`, `IF`, `DATE`, `LEFT`, `MID`, `SUBSTITUTE`, `LEN`, `TRIM`, `EXACT`). No `cosmetic` yet — shared Forge text/argument profiles can change values. Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set: forty-four `semantic` (pilot nine plus averages, selection, rounding, dates, counts, min/max, concat/textjoin, `INDEX`, `LARGE`/`SMALL`, and related names) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
-| **Impact** | Strict export still refuses the pilot set without Excel receipts; a true `cosmetic` class needs functions whose Forge profiles cannot change values. |
+| **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
 | **Effort** | `S` per follow-up family. |
 | **PR slice** | Classify the next small family the same way; attach `excel_observed` only with a committed receipt. |
 
