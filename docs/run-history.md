@@ -20,6 +20,19 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evaluator peels (Python TVM catch-up + AMOR*)
+
+- **Change:** Zero-behavior moves: Python TVM payment family (`FV`/`PV`/`PMT`/
+  `IPMT`/`PPMT`/`CUMIPMT`/`CUMPRINC` + log helpers) from `__init__.py` into
+  `worksheet_functions.py` (parity with the earlier Rust TVM peel); both
+  engines move `AMORLINC`/`AMORDEGRC` into `worksheet_functions.*`. No fixture
+  or version bump. Scalar math/XOR were already peeled (#279).
+- **Left in entry modules:** coupon day-count helpers; Rust positional
+  text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; delimiter
+  helper still shared with TEXTSPLIT).
+- **Docs:** P1-B1 advanced; insights appendix regenerated.
+- **Restack note:** Rebased onto `main` through #287 (`33824d1`).
+
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 
 - **Change:** Docs-only. Marked insights implementation ranks 1 and 5 as
