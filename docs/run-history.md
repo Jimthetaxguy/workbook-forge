@@ -1059,7 +1059,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   *normal* so rounding boundaries stay exact (`TEXT(10050,"0.00E+00")` →
   `1.01E+04`); use fractional-log10 when the scale is zero/non-finite/
   subnormal so precision-depleted powers of ten cannot distort the mantissa
-  (`1E-322` → `9.88E-323`). Fixtures 4,019→4,023.
+  (`1E-322` → `9.88E-323`). Integer-placeholder groups above 308 (where
+  `10**group` is not finite in binary64) return `#NUM!` so IFERROR can
+  catch them. Fixtures 4,019→4,024.
 - **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
   remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
 

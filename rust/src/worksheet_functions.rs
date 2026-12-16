@@ -6563,6 +6563,12 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
         .map(|pattern| pattern.len() as i32)
         .unwrap_or(0);
     let always_sign = sign_char == '+';
+    // 10^group_size must stay finite in binary64 for the post-round carry
+    // check (10^308 is finite; 10^309 overflows to infinity). Refuse
+    // oversized groups with #NUM! so IFERROR can catch them.
+    if group_size > 308 {
+        return Some(Err(FormulaError::Num));
+    }
     let sign = if number < 0.0 { "-" } else { "" };
     let magnitude = number.abs();
     let (mut exponent, mantissa_value) = if magnitude == 0.0 {
@@ -6595,7 +6601,11 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
         let shift = raw_exp.rem_euclid(group);
         let exponent = raw_exp - shift;
         if shift != 0 {
-            mantissa_value *= 10f64.powi(shift);
+            let factor = 10f64.powi(shift);
+            if !factor.is_finite() {
+                return Some(Err(FormulaError::Num));
+            }
+            mantissa_value *= factor;
         }
         if !mantissa_value.is_finite() || mantissa_value == 0.0 {
             return Some(Err(FormulaError::Num));
@@ -6608,6 +6618,9 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
     };
     let mut mantissa_value = rounded;
     let limit = 10f64.powi(group_size as i32);
+    if !limit.is_finite() {
+        return Some(Err(FormulaError::Num));
+    }
     if mantissa_value >= limit {
         mantissa_value /= limit;
         exponent += group_size as i32;

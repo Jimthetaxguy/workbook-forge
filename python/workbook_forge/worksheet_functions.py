@@ -507,6 +507,14 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
     decimals = len(fraction_pat) if fraction_pat is not None else 0
     always_sign = sign_char == "+"
     exp_width = len(exp_zeros)
+    # 10**group_size must stay finite in binary64 for the post-round carry
+    # check (10**308 is finite; 10**309 overflows). Refuse oversized groups
+    # with #NUM! so IFERROR can catch them instead of an escaped OverflowError.
+    if group_size > 308:
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
     sign = "-" if number < 0 else ""
     magnitude = abs(float(number))
     if magnitude == 0.0:
@@ -538,14 +546,37 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         shift = raw_exp % group_size
         exponent = raw_exp - shift
         if shift:
-            mantissa_value *= 10.0**shift
+            try:
+                factor = 10.0**shift
+            except OverflowError:
+                return ErrorValue(
+                    "#NUM!",
+                    "TEXT scientific magnitude is outside the supported range",
+                )
+            if not math.isfinite(factor):
+                return ErrorValue(
+                    "#NUM!",
+                    "TEXT scientific magnitude is outside the supported range",
+                )
+            mantissa_value *= factor
         if not math.isfinite(mantissa_value) or mantissa_value == 0.0:
             return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
     rounded = _round_to_precision(mantissa_value, decimals, "nearest")
     if isinstance(rounded, ErrorValue):
         return rounded
     mantissa_value = abs(float(rounded))
-    limit = 10.0**group_size
+    try:
+        limit = 10.0**group_size
+    except OverflowError:
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
+    if not math.isfinite(limit):
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
     if mantissa_value >= limit:
         mantissa_value /= limit
         exponent += group_size
