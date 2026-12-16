@@ -20,6 +20,26 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Thin-fixture densification (1-mention aliases)
+
+- **Change:** Added 89 shared fixture cases lifting 1-mention compatibility
+  aliases (`BETAINV`, `BINOMDIST`, `CHIDIST`, `CHITEST`, `CONFIDENCE`, `COVAR`,
+  `CRITBINOM`, `EXPONDIST`, `FTEST`, `HYPGEOMDIST`, `MODE`, `NEGBINOMDIST`,
+  `NORMDIST`, `NORMSDIST`, `NORMSINV`, `PERCENTILE`, `PERCENTRANK`, `POISSON`,
+  `QUARTILE`, `STDEV`, `STDEVP`, `TDIST`, `TTEST`, `VAR`, `VARP`, `WEIBULL`,
+  `ZTEST`) and cheap statistical/engineering names (`GAUSS`, `PHI`,
+  `STANDARDIZE`, `CHISQ.INV`, `CONFIDENCE.NORM`/`T`, `GAMMALN.PRECISE`,
+  `FISHERINV`, `T.DIST.2T`, `NORMINV`, `BITOR`, `BITXOR`, `ERFC.PRECISE`).
+  Fixtures 4,009→4,098. The twelve formerly zero-`shared_case_ids` names were
+  already densified on 2026-12-15.
+- **Expected values:** Microsoft function pages (via `ROUND` when printed
+  digits are truncated), alias identity against modern counterparts, and
+  independent arithmetic / MS domain `#NUM!` / `#N/A` / `#DIV/0!` remarks —
+  never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
+  (no alias-identity fixture against it).
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/
