@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4430**
+- Shared fixture cases: **4442**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'semantic': 462, 'cosmetic': 4}`
 
@@ -149,19 +149,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `AVEDEV` |
 | 1 | `COVARIANCE.S` |
 | 1 | `DEVSQ` |
-| 1 | `FORECAST` |
-| 1 | `FORECAST.LINEAR` |
 | 1 | `GEOMEAN` |
 | 1 | `HARMEAN` |
-| 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
 | 1 | `ISTEXT` |
-| 1 | `PEARSON` |
-| 1 | `RSQ` |
 | 1 | `SKEW.P` |
 | 1 | `STDEVPA` |
-| 1 | `STEYX` |
 | 1 | `SUMX2PY2` |
 | 1 | `SUMXMY2` |
 | 1 | `VARA` |
@@ -175,6 +169,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `DVARP` |
 | 2 | `ERF.PRECISE` |
 | 2 | `FDIST` |
+| 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
 | 2 | `ISBLANK` |
@@ -249,6 +244,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMCOT` |
 | 3 | `IMCSC` |
 | 3 | `IMCSCH` |
+| 3 | `INTERCEPT` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
@@ -266,17 +262,20 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `OCT2DEC` |
 | 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |
+| 3 | `PEARSON` |
 | 3 | `PERCENTILE` |
 | 3 | `PERCENTRANK` |
 | 3 | `PHI` |
 | 3 | `POISSON.DIST` |
 | 3 | `QUARTILE` |
 | 3 | `QUARTILE.EXC` |
+| 3 | `RSQ` |
 | 3 | `SHEETS` |
 | 3 | `SQRTPI` |
 | 3 | `STANDARDIZE` |
 | 3 | `STDEV` |
 | 3 | `STDEVP` |
+| 3 | `STEYX` |
 | 3 | `SUBSTITUTE` |
 | 3 | `T.DIST.RT` |
 | 3 | `TBILLEQ` |
@@ -314,6 +313,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FISHER` |
+| 4 | `FORECAST.LINEAR` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
 | 4 | `GESTEP` |

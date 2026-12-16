@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Regression-family thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine regression /
+  forecast helpers (`INTERCEPT`, `PEARSON`, `RSQ`, `STEYX`, `FORECAST`,
+  `FORECAST.LINEAR`). Fixtures 4,430→4,442 (+12). Stacked on BIT*/engineering
+  densify tip; does not touch IM*/database densify or PERCENTRANK lanes.
+- **Names:** `PEARSON`, `RSQ`, `STEYX`, `INTERCEPT`, `FORECAST.LINEAR`,
+  `FORECAST`. Case ids avoid collisions with BIT tip, IM densify stacks, and
+  existing main regression rows.
+- **Expected values:** Microsoft Support published examples / domain remarks
+  and independent OLS arithmetic (LINEST sales month-9 → 11000) — never
+  either engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — BIT*/engineering thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine BIT* remainders and

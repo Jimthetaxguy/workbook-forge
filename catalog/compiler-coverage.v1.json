@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "79d9e65df7554a5795832842413872630d40e0deb5997050e71cd1f5ced27ee5",
+  "formula_fixture_sha256": "87802bc909c2fe3a8512bdf1bcf3f0665f9367ba190ff32585358ae209ea7260",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -7549,7 +7549,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "forecast-alias-microsoft"
+        "forecast-alias-microsoft",
+        "forecast-alias-sales-month9"
       ],
       "languages": {
         "python": {
@@ -7705,7 +7706,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2016",
       "shared_case_ids": [
-        "forecast-linear-microsoft-example"
+        "forecast-linear-microsoft-example",
+        "forecast-linear-mismatch-na",
+        "forecast-linear-sales-month9",
+        "forecast-linear-zero-variance-div0"
       ],
       "languages": {
         "python": {
@@ -10366,7 +10370,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "intercept-microsoft-example"
+        "intercept-collinear-div0",
+        "intercept-microsoft-example",
+        "intercept-mismatch-na"
       ],
       "languages": {
         "python": {
@@ -14167,7 +14173,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "pearson-alias-of-correl"
+        "pearson-alias-of-correl",
+        "pearson-mismatch-na",
+        "pearson-ms"
       ],
       "languages": {
         "python": {
@@ -16450,6 +16458,7 @@
         "pduration-microsoft-months-example",
         "pduration-microsoft-years-example",
         "pearson-alias-of-correl",
+        "pearson-ms",
         "phi-ms-075",
         "pi-microsoft-example",
         "pi-microsoft-example-area",
@@ -16534,6 +16543,7 @@
         "round-written-half-goes-up-0-285",
         "rri-microsoft-example",
         "rsq-independent",
+        "rsq-ms",
         "scalar-first-error-in-argument-order",
         "scalar-range-round-one-cell-digits-refused",
         "sec-identity-reciprocal-cos",
@@ -16561,6 +16571,7 @@
         "stdeva-text-in-range-ignored",
         "stdevpa-independent",
         "steyx-independent",
+        "steyx-ms",
         "syd-fractional-life-and-period-profile",
         "syd-fractional-period-profile",
         "syd-full-schedule-conserves-depreciable-base",
@@ -16903,7 +16914,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "rsq-independent"
+        "rsq-independent",
+        "rsq-ms",
+        "rsq-single-point-div0"
       ],
       "languages": {
         "python": {
@@ -18149,7 +18162,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "steyx-independent"
+        "steyx-independent",
+        "steyx-ms",
+        "steyx-two-points-div0"
       ],
       "languages": {
         "python": {
