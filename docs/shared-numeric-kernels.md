@@ -11,7 +11,7 @@ published tables, or hand arithmetic — never from either engine.
 | --- | --- | --- | --- |
 | Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
-| A-coercion flatten | `_collect_a_numbers` | `collect_a_numbers` | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` |
+| A-coercion flatten | `_collect_a_numbers` (`text_in_ref="skip"`\|`"zero"`) | `collect_a_numbers` (`TextInRef::Skip`\|`Zero`) | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` (`skip`); `AVERAGEA` (`zero`) |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |
 | Variance / stdev | `_variance_or_stdev` | `variance_or_stdev` | `SUBTOTAL` / `AGGREGATE` cores, `STDEV*` / `VAR*` / `*A`, `DSTDEV*` / `DVAR*` |
 | Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, `_optional_basis` | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, `parse_basis` | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT (ACCRINT and odd coupons call the same period / accrued helpers) |
