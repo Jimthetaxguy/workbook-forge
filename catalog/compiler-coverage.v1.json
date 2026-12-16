@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "8b471c0ce03efbef4cba91f3de6a7e077518bd444a998368b0836383378bf8e6",
+  "formula_fixture_sha256": "7dba7f0a7896da2e6bf920e23728b18ff80cec545c6a4d591c027f2f445601f9",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5674,6 +5674,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dmax-apple-pear-yield",
         "dmax-ms-apple-height",
         "dmax-ms-or-profit"
       ],
@@ -9058,9 +9059,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imaginary-bool-is-value",
         "imaginary-microsoft-0-j",
         "imaginary-microsoft-3-4i",
         "imaginary-microsoft-plain-4",
+        "imaginary-noncomplex-is-num",
         "imaginary-of-minus-i",
         "imaginary-of-plain-four",
         "imaginary-scientific-complex"
@@ -9095,6 +9098,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imargument-bool-is-value",
         "imargument-independent-3-4i",
         "imargument-noncomplex-is-num",
         "imargument-of-one",
@@ -9130,8 +9134,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imconjugate-bool-is-value",
         "imconjugate-independent-3-4i",
+        "imconjugate-noncomplex-is-num",
         "imconjugate-of-real-five",
+        "imconjugate-of-zero",
         "imconjugate-pure-i"
       ],
       "languages": {
@@ -9548,6 +9555,7 @@
         "improduct-independent-3-4i-5-3i",
         "improduct-microsoft-complex-times-real",
         "improduct-of-one",
+        "improduct-of-zero",
         "improduct-range-cells"
       ],
       "languages": {
@@ -9582,6 +9590,8 @@
       "shared_case_ids": [
         "imreal-bool-is-value",
         "imreal-microsoft-6-9i",
+        "imreal-noncomplex-is-num",
+        "imreal-of-minus-i",
         "imreal-of-plain-seven",
         "imreal-scientific-complex"
       ],
@@ -9821,8 +9831,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imsum-conjugates-cancel",
+        "imsum-i-plus-minus-i",
         "imsum-microsoft-3-6i-5-2i",
         "imsum-mixed-suffix-is-value",
+        "imsum-of-one",
         "imsum-of-zero",
         "imsum-range-cells"
       ],

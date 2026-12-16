@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4164**
+- Shared fixture cases: **4176**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (224)
+## Implemented functions with fewer than 5 fixture mentions (221)
 
 | Mentions | Function |
 | ---: | --- |
@@ -174,7 +174,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `COVARIANCE.P` |
 | 2 | `DCOUNTA` |
 | 2 | `DEC2OCT` |
-| 2 | `DMAX` |
 | 2 | `DMIN` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
@@ -239,6 +238,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `CRITBINOM` |
 | 3 | `DCOUNT` |
 | 3 | `DELTA` |
+| 3 | `DMAX` |
 | 3 | `DPRODUCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -257,7 +257,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `GAUSS` |
 | 3 | `HEX2OCT` |
 | 3 | `HYPGEOMDIST` |
-| 3 | `IMCONJUGATE` |
 | 3 | `IMCOS` |
 | 3 | `IMCOSH` |
 | 3 | `IMCOT` |
@@ -340,13 +339,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
-| 4 | `IMARGUMENT` |
 | 4 | `IMDIV` |
 | 4 | `IMEXP` |
 | 4 | `IMLN` |
 | 4 | `IMLOG10` |
 | 4 | `IMLOG2` |
-| 4 | `IMREAL` |
 | 4 | `IMSQRT` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
