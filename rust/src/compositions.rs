@@ -1231,6 +1231,246 @@ fn node_from_json(node: &Json) -> CompNode {
     }
 }
 
+fn binding_has_external(text: &str) -> bool {
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '"' {
+            while let Some(inner) = chars.next() {
+                if inner == '"' {
+                    if chars.peek() == Some(&'"') {
+                        chars.next();
+                        continue;
+                    }
+                    break;
+                }
+            }
+            continue;
+        }
+        if ch == '[' {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_cell_address(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut i = 0;
+    if bytes[i] == b'$' {
+        i += 1;
+    }
+    let col_start = i;
+    while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+        i += 1;
+    }
+    if i == col_start || i - col_start > 3 {
+        return false;
+    }
+    if i < bytes.len() && bytes[i] == b'$' {
+        i += 1;
+    }
+    let row_start = i;
+    if row_start >= bytes.len() || bytes[row_start] == b'0' {
+        return false;
+    }
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    i == bytes.len() && i > row_start
+}
+
+fn is_whole_column(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut i = 0;
+    if bytes[i] == b'$' {
+        i += 1;
+    }
+    let start = i;
+    while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+        i += 1;
+    }
+    i == bytes.len() && i > start && i - start <= 3
+}
+
+fn is_whole_row(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut i = 0;
+    if bytes[i] == b'$' {
+        i += 1;
+    }
+    if i >= bytes.len() || bytes[i] == b'0' || !bytes[i].is_ascii_digit() {
+        return false;
+    }
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    i == bytes.len()
+}
+
+fn split_sheet_address(source: &str) -> Result<(Option<String>, String), ToolkitError> {
+    if let Some((sheet_part, address)) = source.rsplit_once('!') {
+        let sheet = if sheet_part.starts_with('\'') && sheet_part.ends_with('\'') {
+            sheet_part[1..sheet_part.len() - 1].replace("''", "'")
+        } else {
+            sheet_part.to_string()
+        };
+        if sheet.contains(':') {
+            return Err(ToolkitError::new(
+                "invalid_input",
+                "3D references are not allowed",
+            ));
+        }
+        Ok((Some(sheet), address.to_string()))
+    } else {
+        Ok((None, source.to_string()))
+    }
+}
+
+fn refuse_illegal_binding_form(text: &str) -> Result<(), ToolkitError> {
+    let source = text.trim();
+    if source.is_empty() {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "binding address must be text",
+        ));
+    }
+    if source.starts_with('{') {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "array literals are not allowed",
+        ));
+    }
+    if binding_has_external(source) {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "external references are not allowed",
+        ));
+    }
+    let (_sheet, address) = split_sheet_address(source)?;
+    if !address.contains(':') {
+        return Ok(());
+    }
+    let (start, end) = address
+        .split_once(':')
+        .ok_or_else(|| ToolkitError::new("invalid_input", "expected a range binding"))?;
+    if start.contains('!') || end.contains('!') {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "3D references are not allowed",
+        ));
+    }
+    if is_whole_column(start)
+        || is_whole_column(end)
+        || is_whole_row(start)
+        || is_whole_row(end)
+        || !is_cell_address(start)
+        || !is_cell_address(end)
+    {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "whole-column and whole-row ranges are not allowed",
+        ));
+    }
+    Ok(())
+}
+
+fn binding_is_range_address(text: &str) -> Result<bool, ToolkitError> {
+    let (_sheet, address) = split_sheet_address(text.trim())?;
+    Ok(address.contains(':'))
+}
+
+fn input_shapes(extraction: Option<&Json>) -> BTreeMap<String, String> {
+    let mut shapes = BTreeMap::new();
+    let Some(inputs) = extraction
+        .and_then(|e| e.get("inputs"))
+        .and_then(|v| v.as_object())
+    else {
+        return shapes;
+    };
+    for (name, meta) in inputs {
+        if meta.get("range").is_some() {
+            shapes.insert(name.clone(), "range".into());
+        } else if meta.get("cell").is_some() {
+            shapes.insert(name.clone(), "cell".into());
+        }
+    }
+    shapes
+}
+
+fn binding_texts(binding: &Json) -> Vec<String> {
+    if let Some(text) = binding.as_str() {
+        return vec![text.to_string()];
+    }
+    if let Some(arr) = binding.as_array() {
+        return arr.iter().flat_map(binding_texts).collect();
+    }
+    if let Some(obj) = binding.as_object() {
+        if let Some(text) = obj.get("binding").and_then(|v| v.as_str()) {
+            return vec![text.to_string()];
+        }
+        if let Some(text) = obj.get("cell").and_then(|v| v.as_str()) {
+            return vec![text.to_string()];
+        }
+        if let Some(text) = obj.get("range").and_then(|v| v.as_str()) {
+            return vec![text.to_string()];
+        }
+        if let Some(occurrences) = obj.get("occurrences") {
+            return binding_texts(occurrences);
+        }
+    }
+    Vec::new()
+}
+
+fn check_binding_shapes(bindings: &Json, extraction: Option<&Json>) -> Result<(), ToolkitError> {
+    let shapes = input_shapes(extraction);
+    let Some(obj) = bindings.as_object() else {
+        return Ok(());
+    };
+    for (name, binding) in obj {
+        let texts = binding_texts(binding);
+        if texts.is_empty() && !binding.is_null() {
+            return Err(ToolkitError::new(
+                "invalid_input",
+                format!("invalid binding for {name}"),
+            ));
+        }
+        for text in texts {
+            refuse_illegal_binding_form(&text)?;
+            let shape = match shapes.get(name) {
+                Some(shape) => Some(shape.as_str()),
+                None if extraction.is_none() => Some("cell"),
+                None => None,
+            };
+            let Some(shape) = shape else {
+                continue;
+            };
+            let is_range = binding_is_range_address(&text)?;
+            if shape == "cell" && is_range {
+                return Err(ToolkitError::new(
+                    "invalid_input",
+                    format!("shape mismatch for {name}: scalar input bound to a range"),
+                ));
+            }
+            if shape == "range" && !is_range {
+                return Err(ToolkitError::new(
+                    "invalid_input",
+                    format!("shape mismatch for {name}: range input bound to a cell"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn merge_bindings(bindings: &Json, extraction: Option<&Json>) -> BTreeMap<String, Json> {
     let mut merged = BTreeMap::new();
     if let Some(obj) = bindings.as_object() {
@@ -1302,17 +1542,14 @@ fn binding_to_expr(
             .ok_or_else(|| ToolkitError::new("invalid_input", "bad folded range"))?;
         return Ok(Expr::Range(String::new(), start.into(), end.into()));
     }
-    let (sheet, address) = if let Some((sheet_part, addr)) = text.rsplit_once('!') {
-        let sheet = if sheet_part.starts_with('\'') && sheet_part.ends_with('\'') {
-            sheet_part[1..sheet_part.len() - 1].replace("''", "'")
-        } else {
-            sheet_part.to_string()
-        };
-        (Some(sheet), addr.to_string())
-    } else {
-        (None, text.to_string())
-    };
+    // Spec D3: validate before occurrence qualification may drop the sheet.
+    refuse_illegal_binding_form(text)?;
+    let (sheet, address) = split_sheet_address(text)?;
     if let Some((start, end)) = address.split_once(':') {
+        CellReference::parse(sheet.clone(), &start.replace('$', ""))
+            .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
+        CellReference::parse(None, &end.replace('$', ""))
+            .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
         let qualified = occurrence
             .and_then(|o| o.get("qualified").and_then(|v| v.as_bool()))
             .unwrap_or(sheet.is_some());
@@ -1327,7 +1564,8 @@ fn binding_to_expr(
             end.replace('$', ""),
         ));
     }
-    let bare = CellReference::parse(sheet.clone(), &address.replace('$', ""))?;
+    let bare = CellReference::parse(sheet.clone(), &address.replace('$', ""))
+        .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
     let (row_abs, col_abs) = if let Some(occ) = occurrence {
         let anchors = &occ["anchors"];
         (
@@ -1342,7 +1580,8 @@ fn binding_to_expr(
         )
     } else {
         // Honor $ in the binding string.
-        let parsed = CellReference::parse(sheet.clone(), &address)?;
+        let parsed = CellReference::parse(sheet.clone(), &address)
+            .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
         (parsed.absolute_row, parsed.absolute_column)
     };
     let reference = CellReference {
@@ -1442,6 +1681,8 @@ pub fn render(
     sheet: &str,
     extraction: Option<&Json>,
 ) -> Result<String, ToolkitError> {
+    // Spec D3: form and shape refusals before any formula text.
+    check_binding_shapes(bindings, extraction)?;
     let root = comp_from_dict(composition)?;
     let folded = if let Some(extraction) = extraction {
         fold_flattened(&root, extraction)
@@ -1449,6 +1690,8 @@ pub fn render(
         root
     };
     let merged = merge_bindings(bindings, extraction);
+    let merged_json = Json::Object(merged.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    check_binding_shapes(&merged_json, extraction)?;
     let rewrites = extraction
         .and_then(|e| e.get("rewrites"))
         .and_then(|v| v.as_array())
@@ -1497,24 +1740,29 @@ pub fn place(
 }
 
 fn parse_result(result: &str) -> Result<(String, String, String), ToolkitError> {
-    let Some((sheet_part, rest)) = result.rsplit_once('!') else {
+    let (sheet, rest) = split_sheet_address(result.trim())
+        .map_err(|_| ToolkitError::new("invalid_input", "3D result references are not allowed"))?;
+    let Some(sheet) = sheet else {
         return Err(ToolkitError::new(
             "invalid_input",
             "result must be Sheet!A1 or Sheet!A1:B9",
         ));
     };
-    let sheet = if sheet_part.starts_with('\'') && sheet_part.ends_with('\'') {
-        sheet_part[1..sheet_part.len() - 1].replace("''", "'")
-    } else {
-        sheet_part.to_string()
-    };
     let (start, end) = if let Some((a, b)) = rest.split_once(':') {
         (a, b)
     } else {
-        (rest, rest)
+        (rest.as_str(), rest.as_str())
     };
-    CellReference::parse(Some(sheet.clone()), &start.replace('$', ""))?;
-    CellReference::parse(Some(sheet.clone()), &end.replace('$', ""))?;
+    if start.contains('!') || end.contains('!') {
+        return Err(ToolkitError::new(
+            "invalid_input",
+            "3D result references are not allowed",
+        ));
+    }
+    CellReference::parse(Some(sheet.clone()), &start.replace('$', ""))
+        .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
+    CellReference::parse(Some(sheet.clone()), &end.replace('$', ""))
+        .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
     Ok((
         sheet,
         start.replace('$', "").to_uppercase(),

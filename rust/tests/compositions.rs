@@ -339,6 +339,102 @@ fn place_pattern_across_range_shifts_relative_axes_only() {
 }
 
 #[test]
+fn place_refuses_unbound_input_shape_mismatch_3d_and_array_literals() {
+    // Spec D3: illegal bindings are invalid_input before any formula text.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 2.0},
+                "A2": {"value": 3.0},
+                "B1": {"value": null, "formula": "=A1*2"},
+                "C1": {"value": null, "formula": "=SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut scalar_inputs = BTreeMap::new();
+    scalar_inputs.insert("x".into(), "S!A1".into());
+    let scalar = extract(&model, "S!B1", &scalar_inputs, "inline", None, None);
+    assert!(scalar.get("composition").is_some(), "{scalar}");
+    let mut range_inputs = BTreeMap::new();
+    range_inputs.insert("vals".into(), "S!A1:A2".into());
+    let ranged = extract(&model, "S!C1", &range_inputs, "inline", None, None);
+    assert!(ranged.get("composition").is_some(), "{ranged}");
+    assert!(
+        ranged["extraction"]["inputs"]["vals"]
+            .get("range")
+            .is_some()
+    );
+
+    let refuse = |composition: &Json, bindings: Json, extraction: Option<&Json>| {
+        let err = place(composition, &bindings, "S!Z1", extraction).unwrap_err();
+        assert_eq!(err.code, "invalid_input", "{err}");
+        err
+    };
+
+    let err = refuse(&scalar["composition"], json!({}), None);
+    assert!(err.message.contains("unbound"), "{err}");
+
+    for binding in ["A:A", "1:1", "$A:$A", "$1:$1"] {
+        let err = refuse(&scalar["composition"], json!({"x": binding}), None);
+        assert!(
+            err.message.contains("whole-") || err.message.contains("not allowed"),
+            "{err}"
+        );
+    }
+
+    for binding in ["S:T!A1", "[Book.xlsx]S!A1"] {
+        refuse(&scalar["composition"], json!({"x": binding}), None);
+        refuse(
+            &scalar["composition"],
+            json!({"x": binding}),
+            Some(&scalar["extraction"]),
+        );
+    }
+
+    refuse(&scalar["composition"], json!({"x": "{1,2}"}), None);
+
+    let err = refuse(&scalar["composition"], json!({"x": "S!A1:A2"}), None);
+    assert!(err.message.contains("shape mismatch"), "{err}");
+    let err = refuse(
+        &scalar["composition"],
+        json!({"x": "S!A1:A2"}),
+        Some(&scalar["extraction"]),
+    );
+    assert!(err.message.contains("shape mismatch"), "{err}");
+    let err = refuse(
+        &ranged["composition"],
+        json!({"vals": "S!A1"}),
+        Some(&ranged["extraction"]),
+    );
+    assert!(err.message.contains("shape mismatch"), "{err}");
+
+    let edits = place(
+        &scalar["composition"],
+        &json!({"x": "S!A1"}),
+        "S!Z1",
+        Some(&scalar["extraction"]),
+    )
+    .unwrap();
+    assert!(edits[0]["formula"].as_str().unwrap().starts_with('='));
+    let edits = place(
+        &ranged["composition"],
+        &json!({"vals": "S!A1:A2"}),
+        "S!Z1",
+        Some(&ranged["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(formula.replace('$', "").contains("A1:A2"), "{formula}");
+}
+
+#[test]
 fn round_trip_into_same_cells_equals_original_under_normalisation() {
     let raw = fs::read(fixtures().join("operating-scenario.workbook.json")).unwrap();
     let workbook = model::hydrate(&raw).unwrap();
