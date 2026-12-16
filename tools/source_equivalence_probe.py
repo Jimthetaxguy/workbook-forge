@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 14.
+"""Engine versus generated-runtime equivalence matrix for source profile 15.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 14
+SOURCE_PROFILE = 15
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -483,6 +483,24 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("DEGREES", "error_propagates", "=DEGREES(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through DEGREES"),
+    # RADIANS (profile 15)
+    Case("RADIANS", "microsoft_zero", "=RADIANS(0)", {}, 0.0,
+         "independent arithmetic: 0 × (π/180) = 0; " + SIGNED_ZERO),
+    Case("RADIANS", "microsoft_180_surface", "=RADIANS(A1)", {"A1": 180}, 3.141592653589793,
+         "Microsoft surface radians(180°)=π via independent factor π/180 formed before "
+         "multiply; authored expectation is binary64 π (3.141592653589793), not engine-derived"),
+    Case("RADIANS", "cell_reference_zero", "=RADIANS(A1)", {"A1": 0}, 0.0,
+         "independent arithmetic: 0 × (π/180) = 0; " + SIGNED_ZERO),
+    Case("RADIANS", "blank_coerces_to_zero", "=RADIANS(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; RADIANS(0)=0; " + SIGNED_ZERO),
+    Case("RADIANS", "logical_false_is_zero", "=RADIANS(FALSE)", {}, 0.0,
+         "shared Forge scalar numeric coercer: FALSE becomes 0; RADIANS(0)=0; " + SIGNED_ZERO),
+    Case("RADIANS", "numeric_text_coerces", '=RADIANS("0")', {}, 0.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; RADIANS(0)=0; " + SIGNED_ZERO),
+    Case("RADIANS", "non_numeric_text_is_value_error", '=RADIANS("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("RADIANS", "error_propagates", "=RADIANS(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through RADIANS"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
