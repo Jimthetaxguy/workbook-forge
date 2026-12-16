@@ -1,0 +1,19 @@
+--- source_runtime_v16.py
++++ source_runtime_v17.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v16."""
++"""Embedded independent Python runtime for generated source profile v17."""
+ import math
+ import re
+ import sys
+@@ -295,6 +295,10 @@
+             return error("#NUM!")
+         digit_count = int(truncated)
+     return _trunc_at_precision(value[1], digit_count)
++
++
++def pi_value():
++    return num(math.pi)
+ 
+ 
+ def if_value(condition, engine, yes, no):

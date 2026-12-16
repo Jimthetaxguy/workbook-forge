@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 17 PI
+
+- **Change:** Added nullary `PI` to generated-source profile 17 for independent
+  Rust and Python runtimes. Profiles 2–16 stay frozen; packaged CLI default
+  moves to `graph-v17`. Runtime returns platform binary64 π (`math.pi` /
+  `std::f64::consts::PI`); no coercer (arity 0). Wrong arity refused at compile
+  time (`unsupported_formula`). Unlocks nested Microsoft surface
+  `DEGREES(PI())=180` on the source route.
+- **Expected values:** Catalog / independent platform π
+  `3.141592653589793` and Microsoft `DEGREES(PI())=180` — never either engine.
+  Float-displayed half-π rows omitted.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Source compiler profile 16 TRUNC
 
 - **Change:** Added scalar `TRUNC` to generated-source profile 16 for

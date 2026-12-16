@@ -2,10 +2,10 @@
 
 Profile 14 extends the versioned generated-source dialect with `DEGREES` while
 leaving profiles 2–13 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v16` after profile 16; pass `--profile graph-v14` for this
+defaults to `graph-v17` after profile 17; pass `--profile graph-v14` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=14` is supplied. Current tip: [source profile 16](source-graph-v16.md).
+graph-v2 unless `version=14` is supplied. Current tip: [source profile 17](source-graph-v17.md).
 
 ## Source runtime version matrix
 
@@ -31,6 +31,7 @@ assembled by `source_graph.template`.
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | this page | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 | 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
+| 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | [source-graph-v17.md](source-graph-v17.md) | Nullary PI |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v14
@@ -69,8 +70,8 @@ Every inventory name outside
 `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
-`PI` and other dual-engine functions are still deferred to later
-profiles. Profile 15 adds `RADIANS`. Profile 16 adds `TRUNC`.
+`COS`/`SIN`/`TAN` and other dual-engine functions are still deferred to later
+profiles. Profile 15 adds `RADIANS`. Profile 16 adds `TRUNC`. Profile 17 adds `PI`.
 
 ## Evidence
 

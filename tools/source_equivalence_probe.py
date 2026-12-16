@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 16.
+"""Engine versus generated-runtime equivalence matrix for source profile 17.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 16
+SOURCE_PROFILE = 17
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -526,6 +526,13 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("TRUNC", "error_propagates", "=TRUNC(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through TRUNC"),
+    # PI (profile 17)
+    Case("PI", "platform_binary64_pi", "=PI()", {}, 3.141592653589793,
+         "catalog / independent platform binary64 π (3.141592653589793); "
+         "Microsoft documents 15-digit surface 3.14159265358979 — never engine-derived"),
+    Case("PI", "degrees_pi_nest_180", "=DEGREES(PI())", {}, 180.0,
+         "Microsoft DEGREES(PI())=180 once both functions are on the source dialect; "
+         "factor-first multiply already pinned in DEGREES"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
