@@ -307,17 +307,20 @@ def _input_maps(
             name_targets[name] = key
         else:
             sheet, start, end = parsed
+            # Canonicalize worksheet spelling (case-insensitive) before the
+            # range key — cells already resolve that way; mismatched casing
+            # would make _range_matches miss the input (Rust resolve_sheet).
+            actual_sheet = _resolve(model, sheet, start).rsplit("!", 1)[0]
             count = _rect_size(start, end)
             if count > 255:
                 raise ToolkitError("resource_limit", f"input range has {count} cells")
-            cells = _rect_cells(sheet, start, end)
-            range_key = f"{sheet}!{start}:{end}"
+            cells = _rect_cells(actual_sheet, start, end)
+            range_key = f"{actual_sheet}!{start}:{end}"
             range_to_name[range_key] = (name, start, end)
             for key in cells:
-                resolved = _resolve(model, *key.split("!", 1))
-                if resolved in cell_to_name:
-                    raise ToolkitError("invalid_input", f"multiple inputs bind {resolved}")
-                cell_to_name[resolved] = name
+                if key in cell_to_name:
+                    raise ToolkitError("invalid_input", f"multiple inputs bind {key}")
+                cell_to_name[key] = name
             name_targets[name] = range_key
     # Prefer workbook binding names when the chosen cell is a bound input.
     for binding_name, binding in model.get("inputs", {}).items():

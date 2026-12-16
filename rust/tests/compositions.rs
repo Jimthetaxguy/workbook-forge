@@ -1161,6 +1161,42 @@ fn extract_preserves_range_input_when_workbook_names_overlap_cells() {
 }
 
 #[test]
+fn extract_matches_range_input_with_case_insensitive_sheet() {
+    // Sheet name casing in a rectangular input must not miss the range key
+    // (caller "s!A1:A2" vs workbook sheet "S"). Rust already resolve_sheet's.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut mismatched = BTreeMap::new();
+    mismatched.insert("vals".into(), "s!A1:A2".into());
+    let result = extract(&model, "S!B1", &mismatched, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    assert!(result.get("blockers").is_none(), "{result}");
+    assert_eq!(
+        result["composition"]["expression"]["arguments"][0]["name"],
+        "vals"
+    );
+    assert_eq!(result["extraction"]["inputs"]["vals"]["range"], "S!A1:A2");
+    let mut matched = BTreeMap::new();
+    matched.insert("vals".into(), "S!A1:A2".into());
+    let ok = extract(&model, "S!B1", &matched, "inline", None, None);
+    assert_eq!(ok["extraction"]["inputs"]["vals"]["range"], "S!A1:A2");
+}
+
+#[test]
 fn extract_refuses_boolean_comparison_in_direct_sum_arg() {
     let model: WorkbookModel = serde_json::from_value(json!({
         "schema_version": 1,
