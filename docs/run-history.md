@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 11 INT
+
+- **Change:** Added scalar `INT` to generated-source profile 11 for independent
+  Rust and Python runtimes. Profiles 2–10 stay frozen; packaged CLI default
+  moves to `graph-v11`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); floor toward −∞; ranges refused at
+  compile time.
+- **Expected values:** Microsoft INT examples (`INT(8.9)=8`, `INT(-8.9)=-9`)
+  plus independent coercion arithmetic — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
+
 ## 2026-12-16 — Source compiler profile 10 LOG10
 
 - **Change:** Added scalar `LOG10` to generated-source profile 10 for independent

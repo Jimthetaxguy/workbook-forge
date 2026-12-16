@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 10.
+"""Engine versus generated-runtime equivalence matrix for source profile 11.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 10
+SOURCE_PROFILE = 11
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -404,6 +404,31 @@ CASES = [
          "typed formula errors propagate through LOG10"),
     Case("LOG10", "zero_result_is_unsigned", "=LOG10(1)", {}, 0.0,
          "independent arithmetic: log₁₀(1) = 0; " + SIGNED_ZERO),
+    # INT (profile 11)
+    Case("INT", "microsoft_positive_fraction", "=INT(8.9)", {}, 8.0,
+         "Microsoft INT example: INT(8.9)=8"),
+    Case("INT", "microsoft_negative_fraction", "=INT(-8.9)", {}, -9.0,
+         "Microsoft INT example: INT(-8.9)=-9 (floor toward −∞)"),
+    Case("INT", "independent_positive_integer", "=INT(8)", {}, 8.0,
+         "independent arithmetic: already-integer passthrough; INT(8)=8"),
+    Case("INT", "independent_negative_integer", "=INT(-8)", {}, -8.0,
+         "independent arithmetic: already-integer passthrough; INT(-8)=-8"),
+    Case("INT", "independent_half", "=INT(0.5)", {}, 0.0,
+         "independent arithmetic: floor(0.5)=0; " + SIGNED_ZERO),
+    Case("INT", "independent_negative_half", "=INT(-0.5)", {}, -1.0,
+         "independent arithmetic: floor(−0.5)=-1"),
+    Case("INT", "cell_reference", "=INT(A1)", {"A1": 2.7}, 2.0,
+         "independent arithmetic: floor(2.7)=2"),
+    Case("INT", "blank_coerces_to_zero", "=INT(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; floor(0)=0; " + SIGNED_ZERO),
+    Case("INT", "logical_true_is_one", "=INT(TRUE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; floor(1)=1"),
+    Case("INT", "numeric_text_coerces", '=INT("8.9")', {}, 8.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; floor(8.9)=8"),
+    Case("INT", "non_numeric_text_is_value_error", '=INT("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("INT", "error_propagates", "=INT(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through INT"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
