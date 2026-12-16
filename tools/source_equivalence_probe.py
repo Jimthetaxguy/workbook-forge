@@ -1,6 +1,6 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 6.
+"""Engine versus generated-runtime equivalence matrix for source profile 7.
 
-Nobody had measured whether the generated profile-6 runtimes agree with the
+Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
 implementation and classifies the outcome. It decides nothing.
 
@@ -12,8 +12,8 @@ other cell is an authored value. The columns:
   (``WorkbookModel(backend="python").calculate()``), the cell layer.
 - ``rust_engine``: the Rust engine through the native bridge
   (``WorkbookModel(backend="rust").calculate()``).
-- ``generated_python`` and ``generated_rust``: the profile-6 program that the
-  source compiler generates from the exported toolkit workbook
+- ``generated_python`` and ``generated_rust``: the current-profile program that
+  the source compiler generates from the exported toolkit workbook
   (``source_graph.compile_workbook``), run through
   ``source_process.run_validated_source`` by ``source_graph.execute``.
 
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 6
+SOURCE_PROFILE = 7
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -318,7 +318,26 @@ CASES = [
          FRUIT, error("#VALUE!"), XLOOKUP_MODES),
     Case("XLOOKUP", "search_mode_zero_is_invalid", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,0)', FRUIT,
          error("#VALUE!"), XLOOKUP_MODES),
-    # Operators of the profile-6 dialect: + - * / unary signs and the six comparisons
+    # ABS (profile 7)
+    Case("ABS", "microsoft_negative_literal", "=ABS(-2)", {}, 2.0,
+         "Microsoft ABS example: ABS(-2)=2"),
+    Case("ABS", "microsoft_positive_literal", "=ABS(2)", {}, 2.0,
+         "Microsoft ABS example: ABS(2)=2"),
+    Case("ABS", "microsoft_cell_reference", "=ABS(A1)", {"A1": -4}, 4.0,
+         "Microsoft ABS example: ABS(A2)=4 when A2 holds -4"),
+    Case("ABS", "blank_coerces_to_zero", "=ABS(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; abs(0)=0"),
+    Case("ABS", "logical_true_is_one", "=ABS(TRUE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1"),
+    Case("ABS", "numeric_text_coerces", '=ABS("-7")', {}, 7.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text becomes a number"),
+    Case("ABS", "non_numeric_text_is_value_error", '=ABS("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text is #VALUE!"),
+    Case("ABS", "error_propagates", "=ABS(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "Microsoft general rule: an error value in an argument is the result"),
+    Case("ABS", "signed_zero_result_is_positive", "=ABS(-0)", {}, 0.0,
+         "Workbook Forge clears the sign of a calculated zero; " + SIGNED_ZERO),
+    # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
     Case("OPERATORS", "numeric_text_coerces", "=A2+1", MIXED, 8.0,

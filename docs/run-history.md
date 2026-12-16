@@ -20,6 +20,19 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 7 ABS
+
+- **Change:** Added scalar `ABS` to generated-source profile 7 for independent
+  Rust and Python runtimes. Profiles 2–6 stay frozen; packaged CLI default
+  moves to `graph-v7`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); ranges refused at compile time.
+- **Expected values:** Microsoft ABS examples (`ABS(2)`, `ABS(-2)`, cell `-4`)
+  plus independent coercion arithmetic — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
+
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
 - **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/

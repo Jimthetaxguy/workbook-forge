@@ -74,11 +74,12 @@ def test_divergence_table_names_real_cases_and_classifications():
         assert divergence.note
 
 
-def test_every_profile_six_function_and_the_operators_have_cases():
+def test_every_current_profile_function_and_the_operators_have_cases():
     from workbook_forge.source_graph import FUNCTIONS_BY_VERSION
 
     functions = {case.function for case in CASES}
-    assert set(FUNCTIONS_BY_VERSION[6]) | {"OPERATORS"} == functions
+    highest = max(FUNCTIONS_BY_VERSION)
+    assert set(FUNCTIONS_BY_VERSION[highest]) | {"OPERATORS"} == functions
 
 
 def test_render_is_one_spelling_per_value_kind():
