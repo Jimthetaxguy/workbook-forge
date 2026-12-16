@@ -7265,6 +7265,38 @@ mod tests {
         assert!(message.contains("(limit 100000)"), "{message}");
     }
 
+    #[test]
+    fn isref_oversize_array_preserves_resource_limit() {
+        // Codex P2: ISREF must not map ResourceLimit to FALSE.
+        let error = evaluate_result("=ISREF(SEQUENCE(100001))", &HashMap::new(), "Data")
+            .expect_err("resource_limit must propagate through ISREF");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        assert!(
+            error
+                .to_string()
+                .contains("array_value_elements exceeded: observed 100001"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn sheets_oversize_array_preserves_resource_limit_past_iferror() {
+        // Codex P2: SHEETS must not map ResourceLimit to catchable #REF!.
+        let error = evaluate_result(
+            "=IFERROR(SHEETS(SEQUENCE(100001)),42)",
+            &HashMap::new(),
+            "Data",
+        )
+        .expect_err("resource_limit must propagate through SHEETS");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        assert!(
+            error
+                .to_string()
+                .contains("array_value_elements exceeded: observed 100001"),
+            "{error}"
+        );
+    }
+
     #[derive(Debug, PartialEq)]
     enum JsonValue {
         Object(HashMap<String, JsonValue>),

@@ -1719,6 +1719,8 @@ pub(super) fn isref_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 Ok(CalcValue::Scalar(Value::Error(_))) => Ok(Value::Bool(false)),
                 Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Bool(true)),
                 Ok(CalcValue::Scalar(_)) => Ok(Value::Bool(false)),
+                // Worksheet errors map to FALSE; Spec 03 refusals must propagate.
+                Err(error) if error.excel_code().is_none() => Err(error),
                 Err(_) => Ok(Value::Bool(false)),
             },
         },
@@ -1803,6 +1805,9 @@ pub(super) fn sheets_call(args: &[Expr], env: &Environment<'_>) -> Result<Value,
                 Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
                 Ok(CalcValue::Scalar(Value::Error(_))) => Err(FormulaError::Ref),
                 Ok(_) => Err(FormulaError::Ref),
+                // Worksheet errors become #REF!; Spec 03 refusals must propagate
+                // so IFERROR cannot swallow resource_limit.
+                Err(error) if error.excel_code().is_none() => Err(error),
                 Err(_) => Err(FormulaError::Ref),
             },
         },
