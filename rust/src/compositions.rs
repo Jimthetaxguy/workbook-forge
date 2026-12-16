@@ -1,7 +1,9 @@
-//! Composition extract / place / render (spec 12, bounded first slice).
+//! Composition extract / place / render (spec 12, closed nine-function catalog).
 //!
-//! Scalar arithmetic `+ - * /`, unary `-`, `SUM` and `IF`. Chosen cells become
-//! named inputs. Outside the closure is refused with a complete blocker list.
+//! Scalar arithmetic `+ - * /`, unary `-`, and the nine primitive functions
+//! `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF`, `IFERROR`, `ROUND`, `ABS`.
+//! Chosen cells become named inputs. Outside the closure is refused with a
+//! complete blocker list.
 
 use crate::primitives::{Expression as PrimitiveExpression, PrimitiveError, PrimitiveValue};
 use crate::toolkit::{
@@ -13,12 +15,24 @@ use crate::{Expr, FormulaError, Value, decode_ref, encode_ref};
 use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-const ALLOWED_FUNCTIONS: &[&str] = &["SUM", "IF"];
+const ALLOWED_FUNCTIONS: &[&str] = &[
+    "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF", "IFERROR", "ROUND", "ABS",
+];
 const ARITHMETIC: &[&str] = &["+", "-", "*", "/"];
 const COMPARISONS: &[&str] = &["=", "<>", "<", "<=", ">", ">="];
-const AGGREGATES: &[&str] = &["SUM"];
+const AGGREGATES: &[&str] = &["SUM", "AVERAGE", "MIN", "MAX", "COUNT"];
 const PROFILE_LITERAL_HOSTS: &[&str] = &["SUM", "AVERAGE", "COUNT"];
 const MAX_COMPOSITION_NODES: usize = 1024;
+
+fn arity_bounds(name: &str) -> Option<(usize, usize)> {
+    match name {
+        "SUM" | "AVERAGE" | "MIN" | "MAX" | "COUNT" => Some((1, 255)),
+        "IF" => Some((2, 3)),
+        "IFERROR" | "ROUND" => Some((2, 2)),
+        "ABS" => Some((1, 1)),
+        _ => None,
+    }
+}
 
 fn blocker(code: &str, cell: Option<&str>, detail: Option<&str>) -> Json {
     let mut map = Map::new();
@@ -1152,6 +1166,15 @@ impl<'a> Lowering<'a> {
                 if !ALLOWED_FUNCTIONS.contains(&upper.as_str()) {
                     return self.add("unsupported_operation", Some(at), Some(&upper));
                 }
+                if let Some((lo, hi)) = arity_bounds(&upper) {
+                    if !(lo..=hi).contains(&args.len()) {
+                        return self.add(
+                            "invalid_expression",
+                            Some(at),
+                            Some(&format!("{upper} arity")),
+                        );
+                    }
+                }
                 let host = if PROFILE_LITERAL_HOSTS.contains(&upper.as_str()) {
                     Some(upper.as_str())
                 } else {
@@ -1190,6 +1213,17 @@ impl<'a> Lowering<'a> {
                         }
                     }
                     out_args.push(self.lower_expr(arg, at, host));
+                }
+                if AGGREGATES.contains(&upper.as_str()) {
+                    if let Some((lo, hi)) = arity_bounds(&upper) {
+                        if !(lo..=hi).contains(&out_args.len()) {
+                            return self.add(
+                                "invalid_expression",
+                                Some(at),
+                                Some(&format!("{upper} arity after flatten")),
+                            );
+                        }
+                    }
                 }
                 // Comparison expressions yield booleans; the primitive aggregate
                 // profile ignores them (SUM(1>0)→0) while the worksheet coerces
@@ -1664,13 +1698,13 @@ fn fold_flattened(
         at_sheet: &str,
     ) -> CompNode {
         match node {
-            CompNode::Call(name, args) if name == "SUM" => {
+            CompNode::Call(name, args) if AGGREGATES.contains(&name.as_str()) => {
                 let mut folded_args: Vec<_> = args
                     .iter()
                     .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect();
                 // Restore each recorded flattened range as a contiguous input
-                // window, even when SUM also has other arguments.
+                // window, even when the aggregate also has other arguments.
                 let mut changed = true;
                 while changed && !remaining.is_empty() {
                     changed = false;

@@ -20,6 +20,19 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Spec 12 nine-function composition catalog
+
+- **Change:** Composition extract / place allowlist expands from `SUM` / `IF`
+  to the closed nine-function primitive catalog: `AVERAGE`, `MIN`, `MAX`,
+  `COUNT`, `IFERROR`, `ROUND`, `ABS` (plus existing arithmetic / `SUM` /
+  `IF`). Aggregate range flattening and place fold-back cover all five
+  flatten hosts. Shared `fixtures/composition-cases.jsonl` gains happy-path
+  and `profile_difference` cases (bool/text under AVERAGE / COUNT; text under
+  AVERAGE). Expecteds from independent arithmetic / Microsoft profile notes;
+  never either engine. No `schema_version` / `model_version` bump.
+- **Out of slice:** array constants, spill, structured refs, defined-name
+  placement, agent `extract` operation, adding `NA` to the catalog.
+
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 
 - **Change:** Docs-only. Marked insights implementation ranks 1 and 5 as

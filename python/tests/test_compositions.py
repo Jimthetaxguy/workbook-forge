@@ -1,4 +1,4 @@
-"""Spec 12 composition extract / place — bounded first slice.
+"""Spec 12 composition extract / place — closed nine-function catalog.
 
 Expected values are hand-derived (independent arithmetic). Engines are
 checked for agreement with those expecteds, never used as the oracle.

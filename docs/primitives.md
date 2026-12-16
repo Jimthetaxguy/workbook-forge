@@ -173,15 +173,18 @@ trees. Recognizing equivalent behavior in unrelated scripts requires separate
 analysis and evidence.
 
 Native compositions and cell-based workbook expressions use separate authoring
-interfaces. Spec 12's first coding slice adds explicit `extract` / `place` /
-`render` transformations in `workbook_forge.compositions` (Python) and
-`workbook_forge::compositions` (Rust) for a closed subset (scalar arithmetic,
-`SUM`, `IF`); see `docs/specs/proposed/12-composition-transformations.md` and
-`fixtures/composition-cases.jsonl`. Matching scenario outputs still do not imply
-a composition is exportable outside that transformation. The proposed
+interfaces. Spec 12 adds explicit `extract` / `place` / `render` transformations
+in `workbook_forge.compositions` (Python) and `workbook_forge::compositions`
+(Rust) for the closed nine-function catalog (scalar arithmetic plus `SUM`,
+`AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF`, `IFERROR`, `ROUND`, `ABS`); see
+`docs/specs/proposed/12-composition-transformations.md` and
+`fixtures/composition-cases.jsonl`. Direct boolean or text literals under
+`SUM` / `AVERAGE` / `COUNT` remain `profile_difference` blockers. Matching
+scenario outputs still do not imply a composition is exportable outside that
+transformation. The proposed
 [next integration milestone](toolkit-delivery.md#next-integration-milestone-one-authored-calculation)
-covers the remaining binding and catalog work, with refusal when the declared
-behavior cannot be preserved in Excel.
+covers the remaining binding work, with refusal when the declared behavior
+cannot be preserved in Excel.
 
 Further function coverage should follow a concrete composition that the first
 nine functions cannot express, then add its typed contract, native implementations

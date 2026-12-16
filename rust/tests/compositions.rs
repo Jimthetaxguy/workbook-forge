@@ -1,4 +1,4 @@
-//! Spec 12 composition extract / place — bounded first slice.
+//! Spec 12 composition extract / place — closed nine-function catalog.
 //! Shares `fixtures/composition-cases.jsonl` with the Python tests.
 
 use serde_json::{Value as Json, json};

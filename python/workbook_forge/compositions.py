@@ -1,9 +1,10 @@
 """Composition extract / place / render between grid formulas and primitives.
 
-Bounded first slice (spec 12): scalar arithmetic ``+ - * /``, unary ``-``,
-``SUM`` and ``IF`` whose arguments stay in that closure. Chosen cells become
-named inputs. Anything outside the closure is refused with a complete blocker
-list. Expected values for tests come from independent arithmetic, never either
+Spec 12 closed catalog: scalar arithmetic ``+ - * /``, unary ``-``, and the
+nine primitive functions ``SUM``, ``AVERAGE``, ``MIN``, ``MAX``, ``COUNT``,
+``IF``, ``IFERROR``, ``ROUND``, ``ABS``. Chosen cells become named inputs.
+Anything outside the closure is refused with a complete blocker list.
+Expected values for tests come from independent arithmetic, never either
 engine's output as oracle.
 """
 
@@ -39,13 +40,26 @@ from .python_engine import (
 )
 from .volatile import VOLATILE_FUNCTIONS
 
-# First-PR closed catalog: subset of the nine-function primitive catalog.
-_ALLOWED_FUNCTIONS = frozenset({"SUM", "IF"})
+# Closed nine-function catalog (matches primitives._FUNCTIONS).
+_ALLOWED_FUNCTIONS = frozenset(
+    {"SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF", "IFERROR", "ROUND", "ABS"}
+)
 _ARITHMETIC = frozenset({"+", "-", "*", "/"})
 _COMPARISONS = frozenset({"=", "<>", "<", "<=", ">", ">="})
-_AGGREGATES = frozenset({"SUM"})  # flattening hosts in this PR
+_AGGREGATES = frozenset({"SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
 _PROFILE_LITERAL_HOSTS = frozenset({"SUM", "AVERAGE", "COUNT"})
 _FLATTEN_ROOTS = _ARITHMETIC | frozenset({"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
+_ARITY = {
+    "SUM": (1, 255),
+    "AVERAGE": (1, 255),
+    "MIN": (1, 255),
+    "MAX": (1, 255),
+    "COUNT": (1, 255),
+    "IF": (2, 3),
+    "IFERROR": (2, 2),
+    "ROUND": (2, 2),
+    "ABS": (1, 1),
+}
 _ERRORS = frozenset({"#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!"})
 _REFUSE_ERRORS = frozenset({"#NULL!", "#SPILL!"})
 # Sheet may contain `!` (Excel allows it when quoted); split on the last `!`.
@@ -879,10 +893,9 @@ class _Lowering:
                 return _Node("missing")
             if name not in _ALLOWED_FUNCTIONS:
                 return self._add("unsupported_operation", at, name)
-            if name == "IF" and not (2 <= len(node.children) <= 3):
-                return self._add("invalid_expression", at, "IF arity")
-            if name == "SUM" and not (1 <= len(node.children) <= 255):
-                return self._add("invalid_expression", at, "SUM arity")
+            lo, hi = _ARITY[name]
+            if not (lo <= len(node.children) <= hi):
+                return self._add("invalid_expression", at, f"{name} arity")
             host = name if name in _PROFILE_LITERAL_HOSTS else under_aggregate
             args: list[_Node] = []
             for child in node.children:
@@ -906,8 +919,8 @@ class _Lowering:
                         )
                 else:
                     args.append(self.lower_node(child, at, under_aggregate=host))
-            if name == "SUM" and not (1 <= len(args) <= 255):
-                return self._add("invalid_expression", at, "SUM arity after flatten")
+            if name in _AGGREGATES and not (lo <= len(args) <= hi):
+                return self._add("invalid_expression", at, f"{name} arity after flatten")
             # Comparison expressions yield booleans; the primitive aggregate
             # profile ignores them (SUM(1>0)→0) while the worksheet coerces
             # TRUE→1. Refuse rather than emit a different value.
@@ -1654,11 +1667,12 @@ def _fold_flattened(
     caller_bindings: Mapping[str, Any] | None = None,
     at_sheet: str | None = None,
 ) -> _Node:
-    """Fold a SUM of contiguous set-form intermediates back into a range.
+    """Fold an aggregate of contiguous set-form intermediates back into a range.
 
     Operates on the composition tree (input nodes) before cell substitution.
     Skips the fold when the caller rebound any intermediate away from the
-    recorded range, so explicit destinations are honored.
+    recorded range, so explicit destinations are honored. Applies to every
+    Spec D2 flatten host (SUM / AVERAGE / MIN / MAX / COUNT).
 
     Folded inputs become a ``fold_consume`` wrapper around the restored range so
     substitution advances occurrence cursors at the fold's tree position — not
@@ -1710,10 +1724,10 @@ def _fold_flattened(
     def fold(node: _Node) -> _Node:
         children = tuple(fold(child) for child in node.children)
         node = _Node(node.kind, node.value, children) if children != node.children else node
-        if node.kind != "call" or node.value != "SUM":
+        if node.kind != "call" or node.value not in _AGGREGATES:
             return node
         # Restore each recorded flattened range as a contiguous input window,
-        # even when SUM also has other arguments (literals, extra refs).
+        # even when the aggregate also has other arguments (literals, extra refs).
         args = list(node.children)
         changed = True
         while changed and remaining:
@@ -1741,7 +1755,7 @@ def _fold_flattened(
                 if changed:
                     break
         if args != list(node.children):
-            return _Node("call", "SUM", tuple(args))
+            return _Node("call", str(node.value), tuple(args))
         return node
 
     return fold(root)
