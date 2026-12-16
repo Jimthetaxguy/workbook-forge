@@ -537,6 +537,51 @@ fn is_numeric_provable(node: &CompNode, kinds: &HashMap<String, Option<String>>)
     }
 }
 
+/// True when a tree can evaluate to blank under the composition profile.
+/// Worksheet `IFERROR` replaces blank with `""`; primitives keep blank.
+fn may_yield_blank(
+    node: &CompNode,
+    input_kinds: &HashMap<String, Option<String>>,
+    intermediate_names: &HashMap<String, String>,
+    cache: &HashMap<String, CompNode>,
+) -> bool {
+    match node {
+        CompNode::Literal(PrimitiveValue::Scalar(Value::Blank)) | CompNode::Omitted => true,
+        CompNode::Input(name) => {
+            if input_kinds.contains_key(name) {
+                return true;
+            }
+            for (key, iname) in intermediate_names {
+                if iname == name {
+                    if let Some(tree) = cache.get(key) {
+                        return may_yield_blank(tree, input_kinds, intermediate_names, cache);
+                    }
+                }
+            }
+            true
+        }
+        CompNode::Call(name, args) if name == "IF" => args
+            .iter()
+            .skip(1)
+            .any(|a| may_yield_blank(a, input_kinds, intermediate_names, cache)),
+        CompNode::Call(name, args) if name == "IFERROR" => args
+            .iter()
+            .any(|a| may_yield_blank(a, input_kinds, intermediate_names, cache)),
+        CompNode::Binary(op, _, _) if ARITHMETIC.contains(&op.as_str()) => false,
+        CompNode::Call(name, _)
+            if matches!(
+                name.as_str(),
+                "ROUND" | "ABS" | "SUM" | "AVERAGE" | "MIN" | "MAX" | "COUNT"
+            ) =>
+        {
+            false
+        }
+        CompNode::Literal(_) => false,
+        CompNode::Binary(op, _, _) if COMPARISONS.contains(&op.as_str()) => false,
+        _ => false,
+    }
+}
+
 fn tree_has_range_input(node: &CompNode, range_names: &BTreeSet<String>) -> bool {
     match node {
         CompNode::Input(name) => range_names.contains(name),
@@ -1231,6 +1276,27 @@ impl<'a> Lowering<'a> {
                 if PROFILE_LITERAL_HOSTS.contains(&upper.as_str())
                     && out_args.iter().any(direct_aggregate_arg_profile_mismatch)
                 {
+                    return self.add(
+                        "unsupported_operation",
+                        Some(at),
+                        Some("profile_difference"),
+                    );
+                }
+                if upper == "IFERROR"
+                    && out_args.len() == 2
+                    && (may_yield_blank(
+                        &out_args[0],
+                        &self.input_kinds,
+                        self.intermediate_names,
+                        &self.cache,
+                    ) || may_yield_blank(
+                        &out_args[1],
+                        &self.input_kinds,
+                        self.intermediate_names,
+                        &self.cache,
+                    ))
+                {
+                    // Worksheet IFERROR turns blank into ""; primitives keep blank.
                     return self.add(
                         "unsupported_operation",
                         Some(at),

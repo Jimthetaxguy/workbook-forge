@@ -458,6 +458,77 @@ def _is_numeric_provable(node: _Node, input_kinds: Mapping[str, str | None]) -> 
     return False
 
 
+def _may_yield_blank(
+    node: _Node,
+    *,
+    input_kinds: Mapping[str, str | None],
+    intermediate_names: Mapping[str, str],
+    cache: Mapping[str, _Node],
+) -> bool:
+    """True when a tree can evaluate to blank under the composition profile.
+
+    Worksheet ``IFERROR`` replaces a blank result with ``\"\"``; the primitive
+    path keeps blank. Refuse those IFERROR forms rather than change value.
+    Arithmetic and numeric calls coerce blank operands, so they do not yield blank.
+    """
+    if node.kind == "native_value" and node.value is None:
+        return True
+    if node.kind == "missing":
+        return True
+    if node.kind == "input":
+        name = str(node.value)
+        if name in input_kinds:
+            return True
+        for key, iname in intermediate_names.items():
+            if iname == name and key in cache:
+                return _may_yield_blank(
+                    cache[key],
+                    input_kinds=input_kinds,
+                    intermediate_names=intermediate_names,
+                    cache=cache,
+                )
+        return True
+    if node.kind == "call" and node.value == "IF":
+        return any(
+            _may_yield_blank(
+                child,
+                input_kinds=input_kinds,
+                intermediate_names=intermediate_names,
+                cache=cache,
+            )
+            for child in node.children[1:]
+        )
+    if node.kind == "call" and node.value == "IFERROR":
+        return any(
+            _may_yield_blank(
+                child,
+                input_kinds=input_kinds,
+                intermediate_names=intermediate_names,
+                cache=cache,
+            )
+            for child in node.children
+        )
+    if node.kind == "binary" and node.value in _ARITHMETIC:
+        return False
+    if node.kind == "unary" and node.value == "-":
+        return False
+    if node.kind == "call" and node.value in {
+        "ROUND",
+        "ABS",
+        "SUM",
+        "AVERAGE",
+        "MIN",
+        "MAX",
+        "COUNT",
+    }:
+        return False
+    if node.kind in {"number", "native_value"}:
+        return False
+    if node.kind == "binary" and node.value in _COMPARISONS:
+        return False
+    return False
+
+
 def _tree_has_range_input(node: _Node, range_input_names: set[str]) -> bool:
     pending = [node]
     while pending:
@@ -938,6 +1009,22 @@ class _Lowering:
                         return self._add(
                             "unsupported_operation", at, "profile_difference"
                         )
+            if name == "IFERROR" and (
+                _may_yield_blank(
+                    args[0],
+                    input_kinds=self.input_kinds,
+                    intermediate_names=self.intermediate_names,
+                    cache=self._cache,
+                )
+                or _may_yield_blank(
+                    args[1],
+                    input_kinds=self.input_kinds,
+                    intermediate_names=self.intermediate_names,
+                    cache=self._cache,
+                )
+            ):
+                # Worksheet IFERROR turns blank into ""; primitives keep blank.
+                return self._add("unsupported_operation", at, "profile_difference")
             return _Node("call", name, tuple(args))
         if node.kind == "array":
             return self._add("unsupported_operation", at, "array_constant")
