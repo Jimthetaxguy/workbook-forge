@@ -528,6 +528,42 @@ fn tree_has_range_input(node: &CompNode, range_names: &BTreeSet<String>) -> bool
     }
 }
 
+fn tree_has_bool_or_text_literal(node: &CompNode) -> bool {
+    match node {
+        CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(_))) => true,
+        CompNode::Literal(PrimitiveValue::Scalar(Value::Text(_))) => true,
+        CompNode::Call(_, args) => args.iter().any(tree_has_bool_or_text_literal),
+        CompNode::Binary(_, a, b) => {
+            tree_has_bool_or_text_literal(a) || tree_has_bool_or_text_literal(b)
+        }
+        _ => false,
+    }
+}
+
+fn range_cell_anchors(
+    address: &str,
+    start: &str,
+    end: &str,
+    start_row_abs: bool,
+    start_col_abs: bool,
+    end_row_abs: bool,
+    end_col_abs: bool,
+) -> (bool, bool) {
+    let Ok((c, r)) = decode_ref(address) else {
+        return (false, false);
+    };
+    let Ok((c1, r1)) = decode_ref(start) else {
+        return (false, false);
+    };
+    let Ok((c2, r2)) = decode_ref(end) else {
+        return (false, false);
+    };
+    let row_abs = if r == r1 { start_row_abs } else { end_row_abs };
+    let col_abs = if c == c1 { start_col_abs } else { end_col_abs };
+    let _ = (c2, r2); // endpoint decode validates the range end
+    (row_abs, col_abs)
+}
+
 fn scalar_flatten_root(node: &CompNode) -> bool {
     match node {
         CompNode::Binary(op, _, _) if ARITHMETIC.contains(&op.as_str()) => true,
@@ -686,7 +722,18 @@ impl<'a> Lowering<'a> {
                             return CompNode::Input(name.clone());
                         }
                     }
-                    return self.lower_cell(&cell_key);
+                    let tree = self.lower_cell(&cell_key);
+                    // Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion.
+                    if under_aggregate.is_some_and(|h| PROFILE_LITERAL_HOSTS.contains(&h))
+                        && tree_has_bool_or_text_literal(&tree)
+                    {
+                        return self.add(
+                            "unsupported_operation",
+                            Some(at),
+                            Some("profile_difference"),
+                        );
+                    }
+                    return tree;
                 }
                 self.add("invalid_input", Some(&cell_key), Some("unbound_reference"))
             }
@@ -915,6 +962,27 @@ impl<'a> Lowering<'a> {
                     self.add("invalid_input", Some(at), Some("scalar_into_range_input"));
                     return Vec::new();
                 }
+                let address = cell.rsplit_once('!').map(|(_, a)| a).unwrap_or(cell);
+                let (row_abs, col_abs) = range_cell_anchors(
+                    address,
+                    &start_bare,
+                    &end_bare,
+                    start_row_abs,
+                    start_col_abs,
+                    end_row_abs,
+                    end_col_abs,
+                );
+                self.occurrences
+                    .entry(name.clone())
+                    .or_default()
+                    .push(json!({
+                        "at": at,
+                        "anchors": {
+                            "row_absolute": row_abs,
+                            "column_absolute": col_abs,
+                        },
+                        "qualified": qualified,
+                    }));
                 args.push(CompNode::Input(name.clone()));
                 continue;
             }
@@ -935,7 +1003,18 @@ impl<'a> Lowering<'a> {
                         .unwrap_or_else(|| cell.clone()),
                 )
             } else {
-                self.lower_cell(cell)
+                let tree = self.lower_cell(cell);
+                if PROFILE_LITERAL_HOSTS.contains(&aggregate)
+                    && tree_has_bool_or_text_literal(&tree)
+                {
+                    self.add(
+                        "unsupported_operation",
+                        Some(at),
+                        Some("profile_difference"),
+                    );
+                    return Vec::new();
+                }
+                tree
             };
             if !scalar_flatten_root(&tree) {
                 self.add("invalid_input", Some(cell), Some("range_requires_input"));
@@ -1011,6 +1090,17 @@ pub fn extract(
         .cloned()
         .collect();
     let mut used: BTreeSet<String> = maps.cell_to_name.values().cloned().collect();
+    // Reserve the workbook output name first so an auto intermediate cannot collide.
+    let out_name = model.outputs.iter().find_map(|(name, binding)| {
+        resolve_key(model, &binding.sheet, &binding.address)
+            .ok()
+            .filter(|k| k == &output_key)
+            .filter(|_| input_name_ok(name))
+            .map(|_| name.clone())
+    });
+    if let Some(name) = &out_name {
+        used.insert(name.clone());
+    }
     let mut intermediate_names = HashMap::new();
     for key in &formula_cells {
         if key == &output_key {
@@ -1020,16 +1110,9 @@ pub fn extract(
         used.insert(name.clone());
         intermediate_names.insert(key.clone(), name);
     }
-    let out_name = model.outputs.iter().find_map(|(name, binding)| {
-        resolve_key(model, &binding.sheet, &binding.address)
-            .ok()
-            .filter(|k| k == &output_key)
-            .map(|_| name.clone())
-    });
     if formula_cells.iter().any(|k| k == &output_key) {
         let name = out_name
             .clone()
-            .filter(|n| input_name_ok(n))
             .unwrap_or_else(|| intermediate_name(&output_key, &used));
         intermediate_names.insert(output_key.clone(), name);
     }
@@ -1210,6 +1293,17 @@ fn fold_flattened(
                 item.get("cell").and_then(|v| v.as_str()),
             ) {
                 member_cells.insert(name.to_string(), cell.to_string());
+            }
+        }
+    }
+    // Scalar inputs flattened from a range also participate in fold restoration.
+    if let Some(inputs) = extraction.get("inputs").and_then(|v| v.as_object()) {
+        for (name, meta) in inputs {
+            if member_cells.contains_key(name) {
+                continue;
+            }
+            if let Some(cell) = meta.get("cell").and_then(|v| v.as_str()) {
+                member_cells.insert(name.clone(), cell.to_string());
             }
         }
     }
@@ -1610,7 +1704,15 @@ fn check_binding_shapes(bindings: &Json, extraction: Option<&Json>) -> Result<()
     Ok(())
 }
 
-fn occurrences_for_member(occurrences: &[Json], at_cell: Option<&str>) -> Vec<Json> {
+fn occurrences_for_member(
+    occurrences: &[Json],
+    at_cell: Option<&str>,
+    set_form: bool,
+) -> Vec<Json> {
+    // Scope to the placed set member; keep full expanded-tree order for inline.
+    if !set_form {
+        return occurrences.to_vec();
+    }
     let Some(at_cell) = at_cell else {
         return occurrences.to_vec();
     };
@@ -1640,6 +1742,7 @@ fn merge_bindings(
     let Some(extraction) = extraction else {
         return merged;
     };
+    let set_form = extraction.get("form").and_then(|v| v.as_str()) == Some("set");
     if let Some(inputs) = extraction.get("inputs").and_then(|v| v.as_object()) {
         for (name, meta) in inputs {
             let occurrences = meta
@@ -1647,7 +1750,7 @@ fn merge_bindings(
                 .and_then(|v| v.as_array())
                 .cloned()
                 .unwrap_or_default();
-            let scoped = occurrences_for_member(&occurrences, at_cell);
+            let scoped = occurrences_for_member(&occurrences, at_cell, set_form);
             if let Some(existing) = merged.get(name).cloned() {
                 if existing.as_array().is_none() && !existing.is_object() {
                     if let Some(text) = existing.as_str() {
