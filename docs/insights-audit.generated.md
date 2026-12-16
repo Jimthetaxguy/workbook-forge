@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4128**
+- Shared fixture cases: **4140**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (227)
+## Implemented functions with fewer than 5 fixture mentions (224)
 
 | Mentions | Function |
 | ---: | --- |
@@ -153,12 +153,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `FORECAST.LINEAR` |
 | 1 | `GEOMEAN` |
 | 1 | `HARMEAN` |
-| 1 | `IMCOSH` |
-| 1 | `IMCOT` |
-| 1 | `IMCSC` |
-| 1 | `IMCSCH` |
-| 1 | `IMSECH` |
-| 1 | `IMSINH` |
 | 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
@@ -190,11 +184,17 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FDIST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
+| 2 | `IMCOSH` |
+| 2 | `IMCOT` |
+| 2 | `IMCSC` |
+| 2 | `IMCSCH` |
 | 2 | `IMLOG10` |
 | 2 | `IMLOG2` |
 | 2 | `IMPOWER` |
 | 2 | `IMSEC` |
+| 2 | `IMSECH` |
 | 2 | `IMSIN` |
+| 2 | `IMSINH` |
 | 2 | `IMTAN` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
@@ -250,7 +250,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `COUNTBLANK` |
 | 3 | `COVAR` |
 | 3 | `CRITBINOM` |
-| 3 | `DAVERAGE` |
 | 3 | `DCOUNT` |
 | 3 | `DELTA` |
 | 3 | `DSTDEV` |
@@ -276,11 +275,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMDIV` |
 | 3 | `IMEXP` |
 | 3 | `IMLN` |
-| 3 | `IMPRODUCT` |
 | 3 | `IMREAL` |
 | 3 | `IMSQRT` |
 | 3 | `IMSUB` |
-| 3 | `IMSUM` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
@@ -331,6 +328,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `CEILING.PRECISE` |
 | 4 | `CONFIDENCE` |
 | 4 | `CONFIDENCE.NORM` |
+| 4 | `DAVERAGE` |
 | 4 | `DAY` |
 | 4 | `DEC2HEX` |
 | 4 | `DGET` |
@@ -350,7 +348,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
-| 4 | `IMAGINARY` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |
