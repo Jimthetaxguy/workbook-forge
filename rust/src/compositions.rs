@@ -816,17 +816,20 @@ impl<'a> Lowering<'a> {
         let bucket = self.occ_capture_stack.pop().unwrap_or_default();
         self.lowering.remove(cell_key);
         let size = lowered.count_nodes();
-        if !self.budget_allows(size, 0) {
+        // A single formula's tree may not exceed the node cap; do not add its
+        // full size into the shared counter — descendants were already charged
+        // when first lowered (or will be counted once in the final tree). Only
+        // cache-hit duplication charges again below.
+        if size > MAX_COMPOSITION_NODES {
             return self.add(
                 "resource_limit",
                 Some(cell_key),
-                Some(&format!("nodes={}", self.expanded_nodes + size)),
+                Some(&format!("nodes={size}")),
             );
         }
         self.cache.insert(cell_key.to_string(), lowered.clone());
         self.cache_sizes.insert(cell_key.to_string(), size);
         self.occurrence_replay.insert(cell_key.to_string(), bucket);
-        self.expanded_nodes += size;
         self.inline_counts.entry(cell_key.to_string()).or_insert(1);
         lowered
     }
@@ -1513,6 +1516,7 @@ fn fold_flattened(
     extraction: &Json,
     caller_bindings: &Json,
     at_sheet: &str,
+    occurrence_index: &mut HashMap<String, usize>,
 ) -> CompNode {
     let Some(flattened) = extraction.get("range_flattened").and_then(|v| v.as_array()) else {
         return root.clone();
@@ -1555,12 +1559,22 @@ fn fold_flattened(
         member_cells: &HashMap<String, String>,
         caller_keys: &BTreeSet<String>,
         at_sheet: &str,
+        occurrence_index: &mut HashMap<String, usize>,
     ) -> CompNode {
         match node {
             CompNode::Call(name, args) if name == "SUM" => {
                 let folded_args: Vec<_> = args
                     .iter()
-                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
+                    .map(|a| {
+                        fold(
+                            a,
+                            remaining,
+                            member_cells,
+                            caller_keys,
+                            at_sheet,
+                            occurrence_index,
+                        )
+                    })
                     .collect();
                 if folded_args.iter().all(|a| matches!(a, CompNode::Input(_))) {
                     let names: Vec<_> = folded_args
@@ -1609,6 +1623,13 @@ fn fold_flattened(
                             } else {
                                 format!("__range__:{start}:{end}")
                             };
+                            // Fold removes these input nodes; advance occurrence
+                            // cursors so a later +A1 does not reuse the range's
+                            // absolute anchors.
+                            for name in &names {
+                                let next = occurrence_index.get(name).copied().unwrap_or(0) + 1;
+                                occurrence_index.insert(name.clone(), next);
+                            }
                             return CompNode::Call("SUM".into(), vec![CompNode::Input(marker)]);
                         }
                     }
@@ -1618,18 +1639,48 @@ fn fold_flattened(
             CompNode::Call(name, args) => CompNode::Call(
                 name.clone(),
                 args.iter()
-                    .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
+                    .map(|a| {
+                        fold(
+                            a,
+                            remaining,
+                            member_cells,
+                            caller_keys,
+                            at_sheet,
+                            occurrence_index,
+                        )
+                    })
                     .collect(),
             ),
             CompNode::Binary(op, a, b) => CompNode::Binary(
                 op.clone(),
-                Box::new(fold(a, remaining, member_cells, caller_keys, at_sheet)),
-                Box::new(fold(b, remaining, member_cells, caller_keys, at_sheet)),
+                Box::new(fold(
+                    a,
+                    remaining,
+                    member_cells,
+                    caller_keys,
+                    at_sheet,
+                    occurrence_index,
+                )),
+                Box::new(fold(
+                    b,
+                    remaining,
+                    member_cells,
+                    caller_keys,
+                    at_sheet,
+                    occurrence_index,
+                )),
             ),
             other => other.clone(),
         }
     }
-    fold(root, &mut remaining, &member_cells, &caller_keys, at_sheet)
+    fold(
+        root,
+        &mut remaining,
+        &member_cells,
+        &caller_keys,
+        at_sheet,
+        occurrence_index,
+    )
 }
 
 fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
@@ -2272,8 +2323,9 @@ fn render_at(
     // Authored compositions skip extract-time profile checks; refuse here so
     // place cannot emit formulas whose worksheet results diverge.
     assert_placeable_profiles(&root, &input_kinds_from_extraction(extraction))?;
+    let mut occurrence_index = HashMap::new();
     let folded = if let Some(extraction) = extraction {
-        fold_flattened(&root, extraction, bindings, sheet)
+        fold_flattened(&root, extraction, bindings, sheet, &mut occurrence_index)
     } else {
         root
     };
@@ -2284,7 +2336,6 @@ fn render_at(
         .and_then(|e| e.get("rewrites"))
         .and_then(|v| v.as_array())
         .is_some_and(|a| !a.is_empty());
-    let mut occurrence_index = HashMap::new();
     let tree = substitute(&folded, &merged, sheet, rewrites, &mut occurrence_index)?;
     Ok(format!("={}", render_expr(&tree, 0, 0)?))
 }

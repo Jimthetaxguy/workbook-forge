@@ -676,16 +676,15 @@ class _Lowering:
         try:
             lowered = self.lower_node(root, key, under_aggregate=None)
             size = _count_nodes(lowered)
-            if not self._budget_allows(add_nodes=size):
-                return self._add(
-                    "resource_limit",
-                    key,
-                    f"nodes={self._expanded_nodes + size}",
-                )
+            # A single formula's tree may not exceed the node cap; do not add
+            # its full size into the shared counter — descendants were already
+            # charged when first lowered (or will be counted once in the final
+            # tree). Only cache-hit duplication charges again below.
+            if size > MAX_NODES:
+                return self._add("resource_limit", key, f"nodes={size}")
             self._cache[key] = lowered
             self._cache_sizes[key] = size
             self._occurrence_replay[key] = bucket
-            self._expanded_nodes += size
             self._inline_counts.setdefault(key, 1)
             return lowered
         finally:
@@ -1522,12 +1521,16 @@ def _fold_flattened(
     *,
     caller_bindings: Mapping[str, Any] | None = None,
     at_sheet: str | None = None,
+    occurrence_index: dict[str, int] | None = None,
 ) -> _Node:
     """Fold a SUM of contiguous set-form intermediates back into a range.
 
     Operates on the composition tree (input nodes) before cell substitution.
     Skips the fold when the caller rebound any intermediate away from the
     recorded range, so explicit destinations are honored.
+
+    When ``occurrence_index`` is provided, each folded input advances that
+    cursor so later references do not inherit the flattened range's anchors.
     """
     if extraction is None:
         return root
@@ -1581,6 +1584,11 @@ def _fold_flattened(
                     sheet_for = range_sheet
                 else:
                     sheet_for = None
+                # Fold removes these input nodes; advance occurrence cursors so
+                # a later +A1 does not reuse the range's absolute anchors.
+                if occurrence_index is not None:
+                    for name in names:
+                        occurrence_index[name] = occurrence_index.get(name, 0) + 1
                 return _Node("call", "SUM", (_Node("range", (start, end, sheet_for)),))
         return node
 
@@ -1644,7 +1652,12 @@ def render(
         raise ToolkitError("invalid_expression", node.kind)
 
     folded = _fold_flattened(
-        root, extraction, member_cells, caller_bindings=bindings, at_sheet=sheet
+        root,
+        extraction,
+        member_cells,
+        caller_bindings=bindings,
+        at_sheet=sheet,
+        occurrence_index=occurrence_index,
     )
     # Ensure every declared input is bound (after folding removes intermediates).
     declared = {

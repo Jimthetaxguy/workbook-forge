@@ -1048,6 +1048,41 @@ fn place_matches_flattened_ranges_by_occurrence() {
 }
 
 #[test]
+fn place_fold_advances_occurrence_cursors_for_trailing_ref() {
+    // Folding SUM($A$1:$A$2) must consume those occurrence anchors so a later
+    // +A1 stays relative, not inheriting $A$1 from the flattened range.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM($A$1:$A$2)+A1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let envelope = &result["composition"]["members"]["b1"];
+    let edits = place(envelope, &json!({}), "S!B1", Some(&result["extraction"])).unwrap();
+    let formula = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    // Parentheses around the binary are a render detail; the bug was emitting
+    // +$A$1 after fold instead of the relative trailing +A1.
+    assert!(formula.contains("SUM($A$1:$A$2)"), "{formula}");
+    assert!(formula.ends_with("+A1)"), "{formula}");
+    assert_eq!(formula.matches("$A$1").count(), 1, "{formula}");
+}
+
+#[test]
 fn extract_refuses_boolean_comparison_in_direct_sum_arg() {
     let model: WorkbookModel = serde_json::from_value(json!({
         "schema_version": 1,
@@ -1184,4 +1219,36 @@ fn extract_refuses_doubling_chain_before_occurrence_explosion() {
             .any(|b| b.get("code").and_then(|c| c.as_str()) == Some("resource_limit")),
         "{result}"
     );
+}
+
+#[test]
+fn extract_allows_linear_chain_within_node_budget() {
+    // A1 input through A33=A32+1 is ~65 nodes. First-lower must not
+    // re-charge already-budgeted descendants (false nodes=1088).
+    let mut cells = serde_json::Map::new();
+    cells.insert("A1".into(), json!({"value": 1}));
+    for i in 2..=33 {
+        let prev = format!("A{}", i - 1);
+        cells.insert(
+            format!("A{i}"),
+            json!({"value": null, "formula": format!("={prev}+1")}),
+        );
+    }
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": cells,
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    let result = extract(&model, "S!A33", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    assert!(result.get("blockers").is_none(), "{result}");
 }
