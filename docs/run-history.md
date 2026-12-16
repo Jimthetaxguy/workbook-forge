@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evidence / profile_class volatile drain (NOW/TODAY/RAND/RANDBETWEEN)
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Explicit Rank 9 policy review flipped the four remaining zero-arg /
+  scalar volatiles from `unclassified` to `semantic` where
+  `docs/volatile-functions.md` documents Forge pass-context rules that
+  can change a calculated value (`NOW`/`TODAY` clock serial from
+  `now_ms` + `utc_offset_minutes`; `RAND`/`RANDBETWEEN` seed + site
+  draws and refuse paths). Not `cosmetic`: cosmetics are fixed constants
+  whose rules cannot change a value. Did not retouch `RANDARRAY` (already
+  semantic in batch 14). No new `cosmetic` entries. Appendix counts:
+  unclassified 0 / semantic 462 / cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  `docs/behavior-profiles.md` cross-link, evidence-grade tests and the Rust
+  catalog check updated; insights audit regenerated.
+- **Left unclassified:** none; still zero `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 15 (final drain)
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).
