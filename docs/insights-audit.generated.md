@@ -44,7 +44,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 6669 | `rust/src/lib.rs` | 9540 | 0.699 |
 | `python/workbook_forge/worksheet_functions.py` | 9467 | `rust/src/worksheet_functions.rs` | 11324 | 0.836 |
-| `python/workbook_forge/model.py` | 1301 | `rust/src/model.rs` | 2390 | 0.544 |
+| `python/workbook_forge/model.py` | 1301 | `rust/src/model.rs` | 2386 | 0.545 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2867 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
@@ -84,7 +84,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 9540 | `rust/src/lib.rs` |
 | 5098 | `rust/src/toolkit.rs` |
 | 2867 | `rust/src/xlsx/mod.rs` |
-| 2390 | `rust/src/model.rs` |
+| 2386 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
 | 1411 | `rust/src/primitives.rs` |
