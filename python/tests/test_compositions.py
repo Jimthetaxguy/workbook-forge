@@ -1160,6 +1160,80 @@ def test_extract_refuses_array_producing_intermediate_on_scalar_inline():
     ), result["blockers"]
 
 
+def test_extract_allows_scalar_sum_of_range_then_arithmetic():
+    """SUM(range) is scalar; inlining B1=SUM(A1:A2) into B1+1 must succeed.
+
+    Independent arithmetic: SUM(1,2)+1 = 4.
+    """
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=SUM(A1:A2)"},
+                    "C1": {"value": None, "formula": "=B1+1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    from workbook_forge.primitives import range_values
+
+    result = C.extract(document, "S!C1", {"vals": "S!A1:A2"}, "inline")
+    assert "composition" in result, result
+    # Independent arithmetic: SUM(1,2)+1 = 4.
+    assert (
+        Expression.from_dict(result["composition"]).evaluate(
+            {"vals": range_values(((1.0,), (2.0,)))}
+        )
+        == 4.0
+    )
+
+
+def test_place_restores_flattened_range_inside_multi_arg_sum():
+    """SUM(range, literal) must restore the range window, not leave loose cells.
+
+    Independent: A1=1, A2=3 → B1=SUM(A1:A$2,1)=5; copy to B2 → SUM(A2:A$2,1)=4.
+    Loose cells SUM(A2,A$2,1) would wrongly yield 7.
+    """
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 3},
+                    "B1": {"value": None, "formula": "=SUM(A1:A$2,1)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!B1", {"x": "S!A1", "y": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    member = result["composition"]["members"]["b1"]
+    edits = C.place(member, {}, "S!B1:B2", extraction=result["extraction"])
+    assert len(edits) == 2
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert "A1:A$2" in first, first
+    # Anchors: start relative, end row absolute — B2 keeps A$2 end.
+    assert "A2:A$2" in second, second
+    assert second.count(",") == 1, second  # one range arg + literal, not two cells
+
+
 def test_extract_flattens_range_on_sheet_name_containing_bang():
     """Flattened cell keys must split on the last `!` (sheet may contain `!`).
 
