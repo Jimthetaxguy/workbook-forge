@@ -1,16 +1,18 @@
 """Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
 coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
-and array-shaping helpers.
+array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, XOR,
+NPER, depreciation/VDB, and WORKINGDAY*/NETWORKDAYS*.
 
-Twin of the matching slice in ``rust/src/worksheet_functions.rs``. Scalar math
-(including trigonometry) and XOR stay in ``__init__`` until a later extract.
-FILTER/SORT/UNIQUE/SEQUENCE stay beside them in ``__init__``; TRANSPOSE and the
+Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
+FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
 dynamic-array shaping family (including WRAP*/SORTBY/TRIMRANGE) live here.
 Public evaluate APIs remain on the package root.
 """
 
 from __future__ import annotations
 
+import decimal
+from bisect import bisect_left, bisect_right
 import math
 import re
 from collections.abc import Callable, Mapping
@@ -22,18 +24,26 @@ from . import (
     MAX_TEXT_LENGTH_UNITS,
     Scalar,
     _CELL_RE,
+    _Criterion,
     _MAX_EXCEL_DATE_SERIAL,
+    _MAX_EXACT_DEPRECIATION_PERIOD,
     _Node,
     _Range,
     _Referenced,
     _WildcardBudget,
+    _arity,
     _arity_range,
+    _as_range,
     _binary64,
+    _number,
+    _steps_to,
+    _BOUNDARY_STEPS,
     _canonical_function_name,
     _cell_value,
     _column_name,
     _coordinate,
     _coupon_schedule,
+    _criterion_matches,
     _date_time_text_call,
     _day_count_serial,
     _days360_serials,
@@ -43,6 +53,7 @@ from . import (
     _eval_value,
     _excel_text_length_units,
     _excel_ymd_to_serial,
+    _excel_sunday_zero_weekday,
     _OPTIONAL_OMITTED,
     _filter_matrix,
     _finite_number,
@@ -53,6 +64,7 @@ from . import (
     _keeps_reference,
     _number_argument,
     _number_arguments,
+    _parse_criterion,
     _range_value,
     _returns_reference,
     _decimal_digits,
@@ -103,6 +115,7 @@ _TEXT_FORMAT_ARITY = {
     "DOLLAR": (1, 2),
     "NUMBERVALUE": (1, 3),
     "TEXT": (2, 2),
+    "VALUETOTEXT": (1, 2),
 }
 
 _ARRAY_SHAPING_NAMES = frozenset({
@@ -618,11 +631,13 @@ def _text_format_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """FIXED, DOLLAR, NUMBERVALUE and TEXT."""
+    """FIXED, DOLLAR, NUMBERVALUE, TEXT and VALUETOTEXT."""
     low, high = _TEXT_FORMAT_ARITY[name]
     arity_error = _arity_range(name, low, high, len(children))
     if arity_error is not None:
         return arity_error
+    if name == "VALUETOTEXT":
+        return _valuetotext_call(children, cells, sheet_name, budget)
     if name == "TEXT":
         values = _scalar_arguments(children, cells, sheet_name, budget)
         if isinstance(values, ErrorValue):
@@ -691,6 +706,59 @@ def _text_format_call(
     if isinstance(result, ErrorValue):
         return result
     return _bounded_text(result, "FIXED")
+
+
+def _valuetotext_render(value: object, strict: bool) -> str | ErrorValue:
+    """Render one scalar for VALUETOTEXT (Microsoft concise=0 / strict=1)."""
+    value = _dereference(value)
+    if isinstance(value, ErrorValue):
+        return value.code
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "VALUETOTEXT value must be scalar")
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, str):
+        if strict:
+            return '"' + value.replace('"', '""') + '"'
+        return value
+    if isinstance(value, (int, float)):
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        return _excel_general_number(number)
+    return ErrorValue("#VALUE!", "VALUETOTEXT value type is unsupported")
+
+
+def _valuetotext_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """VALUETOTEXT(value, [format]) from Microsoft's concise/strict examples."""
+    value = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        # Propagate input errors only when format itself fails; Microsoft's
+        # examples render error cells as their error text.
+        pass
+    format_mode = 0
+    if len(children) >= 2 and children[1].kind != "missing":
+        mode = _number_argument(children[1], cells, sheet_name, budget)
+        if isinstance(mode, ErrorValue):
+            return mode
+        truncated = math.trunc(mode)
+        if truncated not in (0, 1):
+            return ErrorValue("#VALUE!", "VALUETOTEXT format must be 0 or 1")
+        format_mode = truncated
+    if isinstance(value, ErrorValue):
+        rendered = value.code
+    else:
+        rendered = _valuetotext_render(value, strict=format_mode == 1)
+        if isinstance(rendered, ErrorValue):
+            return rendered
+    return _bounded_text(rendered, "VALUETOTEXT")
 
 
 def _text_call(
@@ -1032,6 +1100,282 @@ def _areas_call(
     if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
         return 1.0
     return ErrorValue("#VALUE!", "AREAS requires a reference")
+
+
+
+def _formula_bar_text(text: str) -> str:
+    """Formula-bar text: leading ``=`` when the stored body lacks one."""
+    body = text.strip()
+    return body if body.startswith("=") else "=" + body
+
+
+def _metadata_formula_key(
+    address: str, sheet: str | None, sheet_name: str
+) -> tuple[str, str]:
+    """Qualified and local keys for a cell's authored formula text."""
+    local = address.replace("$", "").upper()
+    origin = (sheet if sheet is not None else sheet_name).casefold()
+    return f"{origin}!{local}", local
+
+
+def _authored_formula(
+    address: str, sheet: str | None, sheet_name: str, budget: _WildcardBudget
+) -> str | None:
+    """Authored formula text for a cell, or None when the cell holds a value."""
+    qualified, local = _metadata_formula_key(address, sheet, sheet_name)
+    origin = (sheet if sheet is not None else sheet_name)
+    formulas = budget.cell_formulas
+    # Standalone evaluate may store casefolded Sheet!A1 keys; the toolkit keeps
+    # the workbook's authored sheet casing. Try both, then a casefold scan.
+    candidates = (
+        qualified,
+        local,
+        f"{origin}!{local}",
+    )
+    for key in candidates:
+        text = formulas.get(key)
+        if text is not None and str(text).strip():
+            return _formula_bar_text(str(text))
+    folded_sheet = origin.casefold()
+    for key, text in formulas.items():
+        if "!" not in key:
+            continue
+        key_sheet, key_address = key.rsplit("!", 1)
+        if (
+            key_sheet.casefold() == folded_sheet
+            and key_address.replace("$", "").upper() == local
+            and str(text).strip()
+        ):
+            return _formula_bar_text(str(text))
+    # Self-reference: Microsoft documents FORMULATEXT of the formula cell itself.
+    cell_key = budget.cell_key
+    if cell_key and "!" in cell_key:
+        key_sheet, key_address = cell_key.rsplit("!", 1)
+        if (
+            key_sheet.casefold() == folded_sheet
+            and key_address.replace("$", "").upper() == local
+        ):
+            source = budget.formula_source
+            if source:
+                return _formula_bar_text(source)
+    elif cell_key and cell_key.replace("$", "").upper() == local and sheet is None:
+        source = budget.formula_source
+        if source:
+            return _formula_bar_text(source)
+    return None
+
+
+def _reference_within_grid(address: str) -> bool:
+    """Whether an A1 address sits on Excel's worksheet grid."""
+    try:
+        row, column = _coordinate(address)
+    except ValueError:
+        return False
+    return 1 <= row <= _EXCEL_MAX_ROW and 1 <= column <= _EXCEL_MAX_COLUMN
+
+
+def _reference_sheet_and_corner(
+    child: _Node,
+) -> tuple[str | None, str] | ErrorValue | None:
+    """Sheet (or None for current) and upper-left address of a cell/range AST.
+
+    Returns None when the argument is not a written reference. Invalid grid
+    addresses become ``#REF!`` so ISREF can treat them as non-references.
+    """
+    if child.kind == "cell":
+        address, sheet = child.value  # type: ignore[misc]
+        if not _reference_within_grid(address):
+            return ErrorValue("#REF!", "reference is outside the worksheet")
+        return sheet, address
+    if child.kind == "range":
+        start, end, sheet = child.value  # type: ignore[misc]
+        if not _reference_within_grid(start) or not _reference_within_grid(end):
+            return ErrorValue("#REF!", "reference is outside the worksheet")
+        try:
+            first_row, first_column = _coordinate(start)
+            last_row, last_column = _coordinate(end)
+        except ValueError as error:
+            return ErrorValue("#REF!", str(error))
+        corner = f"{_column_name(min(first_column, last_column))}{min(first_row, last_row)}"
+        return sheet, corner
+    return None
+
+
+def _workbook_sheet_names(sheet_name: str, budget: _WildcardBudget) -> tuple[str, ...]:
+    """Workbook sheet order; a scalar evaluate with no list is one sheet."""
+    names = budget.sheet_names
+    if names:
+        return names
+    return (sheet_name,)
+
+
+def _sheet_number(name: str, sheet_name: str, budget: _WildcardBudget) -> float | ErrorValue:
+    """1-based sheet index; unknown name is ``#N/A`` (Microsoft SHEET)."""
+    names = _workbook_sheet_names(sheet_name, budget)
+    folded = name.casefold()
+    for index, candidate in enumerate(names, start=1):
+        if candidate.casefold() == folded:
+            return float(index)
+    return ErrorValue("#N/A", f"unknown sheet {name!r}")
+
+
+def _isref_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ISREF: TRUE when the argument is a reference (Microsoft IS functions).
+
+    A cell or range written in the formula is a reference when it sits on the
+    grid (XYZ1 is outside column XFD, so FALSE). INDEX/OFFSET results that
+    carry reference provenance are references. Typed values, array constants,
+    and Excel errors are not.
+    """
+    arity_error = _arity_range("ISREF", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "ISREF reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        # Out-of-grid A1 text is not a valid reference (Microsoft ISREF(XYZ1)).
+        return False
+    if corner is not None:
+        return True
+    value = _eval(child, cells, sheet_name, budget)
+    if isinstance(value, (_Range, _Referenced)):
+        return True
+    if isinstance(value, ErrorValue):
+        return False
+    if isinstance(value, ArrayValue):
+        return False
+    if _returns_reference(child):
+        return True
+    return False
+
+
+def _formulatext_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FORMULATEXT: formula-bar text of the referenced cell (Microsoft)."""
+    arity_error = _arity_range("FORMULATEXT", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "FORMULATEXT reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is None:
+        value = _eval(child, cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+            # INDEX/OFFSET selected a cell, but FORMULATEXT needs an address.
+            # Without a recoverable A1 corner this slice returns #N/A.
+            return ErrorValue("#N/A", "FORMULATEXT needs a cell with a formula")
+        return ErrorValue("#VALUE!", "FORMULATEXT requires a reference")
+    sheet, address = corner
+    text = _authored_formula(address, sheet, sheet_name, budget)
+    if text is None:
+        return ErrorValue("#N/A", "cell does not contain a formula")
+    if len(text) > 8192:
+        return ErrorValue("#N/A", "formula is longer than 8192 characters")
+    return text
+
+
+def _isformula_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ISFORMULA: TRUE when the referenced cell holds a formula (Microsoft)."""
+    arity_error = _arity_range("ISFORMULA", 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    child = children[0]
+    if child.kind == "missing":
+        return ErrorValue("#VALUE!", "ISFORMULA reference is required")
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return ErrorValue("#VALUE!", "ISFORMULA requires a valid reference")
+    if corner is None:
+        value = _eval(child, cells, sheet_name, budget)
+        if isinstance(value, ErrorValue):
+            return ErrorValue("#VALUE!", "ISFORMULA requires a reference")
+        if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+            return ErrorValue("#VALUE!", "ISFORMULA needs a recoverable cell address")
+        return ErrorValue("#VALUE!", "ISFORMULA requires a reference")
+    sheet, address = corner
+    return _authored_formula(address, sheet, sheet_name, budget) is not None
+
+
+def _sheet_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SHEET: 1-based sheet number of a reference, name, or the formula cell."""
+    arity_error = _arity_range("SHEET", 0, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    if not children or children[0].kind == "missing":
+        if children and children[0].kind == "missing":
+            return ErrorValue("#VALUE!", "SHEET value cannot be an empty argument")
+        return _sheet_number(sheet_name, sheet_name, budget)
+    child = children[0]
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is not None:
+        sheet, _address = corner
+        return _sheet_number(sheet if sheet is not None else sheet_name, sheet_name, budget)
+    value = _eval_value(child, cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        # Microsoft: invalid reference → #REF!; unknown sheet name text → #N/A.
+        if value.code in {"#REF!", "#REF"}:
+            return value
+        return value
+    if isinstance(value, str):
+        return _sheet_number(value, sheet_name, budget)
+    return ErrorValue("#N/A", "SHEET value is not a sheet name or reference")
+
+
+def _sheets_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """SHEETS: workbook sheet count, or 1 for a single-sheet reference."""
+    arity_error = _arity_range("SHEETS", 0, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    if not children or children[0].kind == "missing":
+        if children and children[0].kind == "missing":
+            return ErrorValue("#VALUE!", "SHEETS reference cannot be an empty argument")
+        return float(len(_workbook_sheet_names(sheet_name, budget)))
+    child = children[0]
+    corner = _reference_sheet_and_corner(child)
+    if isinstance(corner, ErrorValue):
+        return corner
+    if corner is not None:
+        # A 3-D reference is not parsed; a single-sheet cell or range is one sheet.
+        return 1.0
+    value = _eval(child, cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        return ErrorValue("#REF!", value.message)
+    if isinstance(value, (_Range, _Referenced)) or _returns_reference(child):
+        return 1.0
+    return ErrorValue("#REF!", "SHEETS requires a reference")
 
 
 def _static_trunc_int(node: _Node) -> int | None:
@@ -1636,6 +1980,19 @@ def _add_years_serial(serial: int, years: int) -> int | ErrorValue:
     return _excel_ymd_to_serial(target_year, month, day)
 
 
+def _optional_basis(value: object) -> int | ErrorValue:
+    """Truncate a bond day-count basis to the integer 0..4 range."""
+    basis_number = _binary64(value)
+    if isinstance(basis_number, ErrorValue):
+        return basis_number
+    if not math.isfinite(basis_number):
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = math.trunc(basis_number)
+    if not 0 <= basis <= 4:
+        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    return basis
+
+
 def _discount_maturity_values(
     children: tuple[_Node, ...],
     cells: Mapping[str, Scalar],
@@ -1679,15 +2036,9 @@ def _discount_maturity_values(
         numbers.append(float(number))
     if not optional_basis:
         return dates, numbers, 0
-    basis_value = values[date_count + number_count]
-    basis_number = _binary64(basis_value)
-    if isinstance(basis_number, ErrorValue):
-        return basis_number
-    if not math.isfinite(basis_number):
-        return ErrorValue("#NUM!", "basis must be from 0 through 4")
-    basis = math.trunc(basis_number)
-    if not 0 <= basis <= 4:
-        return ErrorValue("#NUM!", "basis must be from 0 through 4")
+    basis = _optional_basis(values[date_count + number_count])
+    if isinstance(basis, ErrorValue):
+        return basis
     return dates, numbers, basis
 
 
@@ -1842,6 +2193,14 @@ _COUPON_BOND_ARITY = {
     "ACCRINTM": (4, 5),
     "ACCRINT": (6, 8),
 }
+_ODD_COUPON_ARITY = {
+    "ODDFPRICE": (8, 9),
+    "ODDFYIELD": (8, 9),
+    "ODDLPRICE": (7, 8),
+    "ODDLYIELD": (7, 8),
+}
+_MATRIX_FUNCTIONS = frozenset({"MMULT", "MINVERSE", "MDETERM", "MUNIT"})
+_MATRIX_MAX_DIM = 64
 
 _SUBTOTAL_FUNCTION_NUMS = frozenset(range(1, 12)) | frozenset(range(101, 112))
 _AGGREGATE_EXCEL_FUNCTIONS = frozenset(range(1, 16))  # 1..15; 16..19 refused
@@ -1933,53 +2292,47 @@ def _coupon_duration_value(
         return ErrorValue("#NUM!", "DURATION result is outside the supported numeric range")
 
 
-def _yield_newton(
-    n: int, a: float, e: float, dsc: float, rate: float, price: float, redemption: float, frequency: int
+def _newton_yield(
+    price_at: Callable[[float], float | ErrorValue],
+    price: float,
+    redemption: float,
+    *,
+    label: str,
 ) -> float | ErrorValue:
-    """Newton search for YIELD when more than one coupon remains."""
+    """Shared Newton search used by YIELD and ODDFYIELD."""
     yld = 0.1 if price < redemption else 0.05
     for _ in range(_YIELD_NEWTON_MAX_ITERATIONS):
-        estimated = _coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)
+        estimated = price_at(yld)
         if isinstance(estimated, ErrorValue):
             return estimated
         residual = estimated - price
         if abs(residual) < _YIELD_NEWTON_TOLERANCE:
             return yld
         bump = max(1e-6, abs(yld) * 1e-6)
-        up = _coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)
+        up = price_at(yld + bump)
         if isinstance(up, ErrorValue):
             return up
         derivative = (up - estimated) / bump
         if derivative == 0.0 or not math.isfinite(derivative):
-            return ErrorValue("#NUM!", "YIELD search derivative is zero")
+            return ErrorValue("#NUM!", f"{label} search derivative is zero")
         yld -= residual / derivative
         if not math.isfinite(yld):
-            return ErrorValue("#NUM!", "YIELD search left the finite range")
+            return ErrorValue("#NUM!", f"{label} search left the finite range")
         if yld < -0.99:
             yld = -0.99
-    return ErrorValue("#NUM!", "YIELD search did not converge")
+    return ErrorValue("#NUM!", f"{label} search did not converge")
 
 
-def _accrint_period_days(start: int, end: int, frequency: int, basis: int) -> float:
-    """Normal length NL of a first-interest-anchored quasi-coupon period.
-
-    Matches the PRICE/COUPDAYS denominator profile: Actual/Actual uses the
-    actual period length; Actual/365 uses 365/frequency; US 30/360, Actual/360
-    and European 30/360 use 360/frequency. Basis 2 previously used DAYS360 of
-    the period endpoints, which disagreed with independent Actual/360 arithmetic
-    (``par*rate*actual_days/360``).
-    """
-    if basis == 1:
-        return float(end - start)
-    if basis == 3:
-        return 365.0 / frequency
-    return float(360 // frequency)
-
-
-def _accrint_accrued_days(start: int, end: int, basis: int) -> float:
-    if basis in (0, 4):
-        return float(_days360_serials(start, end, european=(basis == 4)))
-    return float(end - start)
+def _yield_newton(
+    n: int, a: float, e: float, dsc: float, rate: float, price: float, redemption: float, frequency: int
+) -> float | ErrorValue:
+    """Newton search for YIELD when more than one coupon remains."""
+    return _newton_yield(
+        lambda yld: _coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency),
+        price,
+        redemption,
+        label="YIELD",
+    )
 
 
 def _coupon_bond_values(
@@ -2032,17 +2385,11 @@ def _coupon_bond_values(
     basis = 0
     if optional_basis:
         basis_value = values[date_count + number_count]
-        if basis_value is None:
-            basis = 0
-        else:
-            basis_number = _binary64(basis_value)
-            if isinstance(basis_number, ErrorValue):
-                return basis_number
-            if not math.isfinite(basis_number):
-                return ErrorValue("#NUM!", "basis must be from 0 through 4")
-            basis = math.trunc(basis_number)
-            if not 0 <= basis <= 4:
-                return ErrorValue("#NUM!", "basis must be from 0 through 4")
+        if basis_value is not None:
+            parsed = _optional_basis(basis_value)
+            if isinstance(parsed, ErrorValue):
+                return parsed
+            basis = parsed
     trailing_start = date_count + number_count + (1 if optional_basis else 0)
     return dates, numbers, basis, values[trailing_start:]
 
@@ -2113,18 +2460,18 @@ def _coupon_bond_call(
         schedule = _coupon_schedule(settlement, first_interest, frequency)
         previous = schedule.previous
         next_coupon = schedule.next
-        period_days = _accrint_period_days(previous, next_coupon, frequency, basis)
+        period_days = _coupon_period_days(previous, next_coupon, frequency, basis)
         if period_days == 0.0:
             return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
         if issue > previous:
-            accrued = _accrint_accrued_days(issue, settlement, basis)
+            accrued = _coupon_days_bs(issue, settlement, basis)
             return _finite_number(par * rate / frequency * accrued / period_days)
         # Issue on or before the previous coupon: count full periods back to
         # issue. Anchor every step on first_interest's day-of-month / EOM flag
         # (same rule as the maturity-anchored coupon schedule). Walking from
         # each cursor's own EOM-ness treated Nov-30 as month-end and stepped to
         # May-31 instead of the first_interest day (May-30).
-        accrued_fraction = _accrint_accrued_days(previous, settlement, basis) / period_days
+        accrued_fraction = _coupon_days_bs(previous, settlement, basis) / period_days
         cursor_end = previous
         period_months = 12 // frequency
         fi_year, fi_month, fi_day = _excel_serial_ymd(first_interest)
@@ -2144,10 +2491,10 @@ def _coupon_bond_call(
             if isinstance(cursor_start, ErrorValue):
                 return cursor_start
             if issue > cursor_start:
-                part_len = _accrint_period_days(cursor_start, cursor_end, frequency, basis)
+                part_len = _coupon_period_days(cursor_start, cursor_end, frequency, basis)
                 if part_len == 0.0:
                     return ErrorValue("#NUM!", "ACCRINT coupon period length is zero")
-                accrued_fraction += _accrint_accrued_days(issue, cursor_end, basis) / part_len
+                accrued_fraction += _coupon_days_bs(issue, cursor_end, basis) / part_len
                 break
             accrued_fraction += 1.0
             if issue == cursor_start:
@@ -2229,6 +2576,629 @@ def _coupon_bond_call(
     if isinstance(result, ErrorValue):
         return result
     return _finite_number(result)
+
+
+def _coupon_date_by_periods(anchor: int, periods: int, frequency: int) -> int | ErrorValue:
+    """Shift an Excel serial by ``periods`` coupon periods (negative = earlier)."""
+    year, month, day = _excel_serial_ymd(anchor)
+    period_months = 12 // frequency
+    month_index = year * 12 + month - 1 + periods * period_months
+    out_year, month_zero = divmod(month_index, 12)
+    out_month = month_zero + 1
+    last = _days_in_month(out_year, out_month)
+    anchor_eom = day == _days_in_month(year, month)
+    out_day = last if anchor_eom else min(day, last)
+    try:
+        return _excel_ymd_to_serial(out_year, out_month, out_day)
+    except (OverflowError, ValueError):
+        return ErrorValue("#NUM!", "coupon date is outside the supported range")
+
+
+def _oddf_short_price(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Microsoft ODDFPRICE odd-short-first-coupon equation."""
+    schedule = _coupon_schedule(settlement, maturity, frequency)
+    n = int(schedule.coupons_remaining)
+    if n < 1:
+        return ErrorValue("#NUM!", "ODDFPRICE has no remaining coupons")
+    e = _coupon_period_days(schedule.previous, schedule.next, frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
+    dfc = _coupon_days_bs(issue, first_coupon, basis)
+    accrued = _coupon_days_bs(issue, settlement, basis)
+    dsc = _coupon_days_bs(settlement, first_coupon, basis)
+    coupon = 100.0 * rate / frequency
+    try:
+        y = yld / frequency
+        price = redemption / (1.0 + y) ** ((n - 1) + dsc / e)
+        price += (coupon * dfc / e) / (1.0 + y) ** (dsc / e)
+        for k in range(2, n + 1):
+            price += coupon / (1.0 + y) ** ((k - 1) + dsc / e)
+        return price - coupon * accrued / e
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDFPRICE result is outside the supported numeric range")
+
+
+def _oddf_long_price(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Microsoft ODDFPRICE odd-long-first-coupon equation with quasi-coupons."""
+    if first_coupon >= maturity:
+        return ErrorValue("#NUM!", "ODDFPRICE requires first_coupon before maturity")
+    # N = coupons from the coupon after first_coupon through maturity.
+    late = _coupon_schedule(first_coupon, maturity, frequency)
+    n = int(late.coupons_remaining)
+
+    dates: list[int] = [first_coupon]
+    for _ in range(512):
+        earlier = _coupon_date_by_periods(first_coupon, -len(dates), frequency)
+        if isinstance(earlier, ErrorValue):
+            return earlier
+        dates.append(earlier)
+        if earlier <= issue:
+            break
+    else:
+        return ErrorValue("#NUM!", "ODDFPRICE quasi-coupon walk exceeded the supported bound")
+    dates.reverse()
+    if len(dates) < 2:
+        return ErrorValue("#NUM!", "ODDFPRICE long first period has no quasi-coupons")
+
+    e = _coupon_period_days(dates[-2], dates[-1], frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDFPRICE coupon period length is zero")
+
+    settle_index = None
+    for index in range(1, len(dates)):
+        if settlement < dates[index]:
+            settle_index = index
+            break
+        if settlement == dates[index] and index + 1 < len(dates):
+            settle_index = index + 1
+            break
+    if settle_index is None:
+        return ErrorValue("#NUM!", "ODDFPRICE settlement is outside the odd first period")
+
+    next_coupon = dates[settle_index]
+    dsc = _coupon_days_bs(settlement, next_coupon, basis)
+    nq = len(dates) - 1 - settle_index
+
+    dc_over_nl = 0.0
+    a_over_nl = 0.0
+    for index in range(1, len(dates)):
+        start = dates[index - 1]
+        end = dates[index]
+        nl = _coupon_period_days(start, end, frequency, basis)
+        if nl == 0.0:
+            return ErrorValue("#NUM!", "ODDFPRICE quasi-coupon length is zero")
+        if index == 1 and issue > start:
+            dc = _coupon_days_bs(issue, end, basis)
+        else:
+            dc = _coupon_days_bs(start, end, basis)
+        dc_over_nl += dc / nl
+        if settlement <= start:
+            accrued = 0.0
+        elif settlement >= end:
+            accrued = _coupon_days_bs(start, end, basis)
+        else:
+            accrued = _coupon_days_bs(start, settlement, basis)
+        a_over_nl += accrued / nl
+
+    coupon = 100.0 * rate / frequency
+    try:
+        y = yld / frequency
+        price = redemption / (1.0 + y) ** (n + nq + dsc / e)
+        price += (coupon * dc_over_nl) / (1.0 + y) ** (nq + dsc / e)
+        for k in range(1, n + 1):
+            price += coupon / (1.0 + y) ** (k + nq + dsc / e)
+        return price - coupon * a_over_nl
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDFPRICE result is outside the supported numeric range")
+
+
+def _oddf_price_value(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Dispatch short vs long odd-first ODDFPRICE."""
+    previous = _coupon_date_by_periods(first_coupon, -1, frequency)
+    if isinstance(previous, ErrorValue):
+        return previous
+    if issue >= previous:
+        return _oddf_short_price(
+            settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+        )
+    return _oddf_long_price(
+        settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+    )
+
+
+def _oddl_period_fractions(
+    last_interest: int, settlement: int, maturity: int, frequency: int, basis: int
+) -> tuple[float, float, float] | ErrorValue:
+    """Return (DSU/E, DSR/E, A/E) aggregates for ODDLPRICE/ODDLYIELD.
+
+    Microsoft's published ODDL examples use these day-count ratios with a
+    single normal period length E. Quasi-coupon sums collapse to the same
+    ratios when every NL_i equals E (30/360 and Actual/360/365).
+    """
+    next_coupon = _coupon_date_by_periods(last_interest, 1, frequency)
+    if isinstance(next_coupon, ErrorValue):
+        return next_coupon
+    e = _coupon_period_days(last_interest, next_coupon, frequency, basis)
+    if e == 0.0:
+        return ErrorValue("#NUM!", "ODDL coupon period length is zero")
+    dsu = _coupon_days_bs(last_interest, maturity, basis)
+    dsr = _coupon_days_bs(settlement, maturity, basis)
+    accrued = _coupon_days_bs(last_interest, settlement, basis)
+    return dsu / e, dsr / e, accrued / e
+
+
+def _oddl_price_value(
+    last_interest: int,
+    settlement: int,
+    maturity: int,
+    rate: float,
+    yld: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """ODDLPRICE from the published day-count ratio form."""
+    fractions = _oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)
+    if isinstance(fractions, ErrorValue):
+        return fractions
+    dsu_e, dsr_e, a_e = fractions
+    coupon = 100.0 * rate / frequency
+    try:
+        denom = 1.0 + (yld / frequency) * dsr_e
+        if denom == 0.0:
+            return ErrorValue("#NUM!", "ODDLPRICE denominator is zero")
+        return (redemption + coupon * dsu_e) / denom - coupon * a_e
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDLPRICE result is outside the supported numeric range")
+
+
+def _oddl_yield_value(
+    last_interest: int,
+    settlement: int,
+    maturity: int,
+    rate: float,
+    price: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Closed-form ODDLYIELD from the published Microsoft equation."""
+    fractions = _oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)
+    if isinstance(fractions, ErrorValue):
+        return fractions
+    dsu_e, dsr_e, a_e = fractions
+    if dsr_e == 0.0:
+        return ErrorValue("#NUM!", "ODDLYIELD settlement-to-maturity fraction is zero")
+    coupon = 100.0 * rate / frequency
+    try:
+        accrued_value = price + coupon * a_e
+        if accrued_value == 0.0:
+            return ErrorValue("#NUM!", "ODDLYIELD accrued value is zero")
+        return (
+            ((redemption + coupon * dsu_e) - accrued_value) / accrued_value
+        ) * (frequency / dsr_e)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", "ODDLYIELD result is outside the supported numeric range")
+
+
+def _oddf_yield_newton(
+    settlement: int,
+    maturity: int,
+    issue: int,
+    first_coupon: int,
+    rate: float,
+    price: float,
+    redemption: float,
+    frequency: int,
+    basis: int,
+) -> float | ErrorValue:
+    """Newton search for ODDFYIELD against ODDFPRICE (Microsoft: 100 tries)."""
+    return _newton_yield(
+        lambda yld: _oddf_price_value(
+            settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, basis
+        ),
+        price,
+        redemption,
+        label="ODDFYIELD",
+    )
+
+
+def _odd_coupon_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """ODDFPRICE, ODDFYIELD, ODDLPRICE and ODDLYIELD."""
+    low, high = _ODD_COUPON_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name in {"ODDFPRICE", "ODDFYIELD"}:
+        parsed = _coupon_bond_values(
+            children, cells, sheet_name, budget,
+            date_count=4, number_count=4, optional_basis=True,
+        )
+        if isinstance(parsed, ErrorValue):
+            return parsed
+        (settlement, maturity, issue, first_coupon), numbers, basis, _trailing = parsed
+        rate, second, redemption, frequency_value = numbers
+        frequency = math.trunc(frequency_value)
+        if frequency not in (1, 2, 4):
+            return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+        if not (maturity > first_coupon > settlement > issue):
+            return ErrorValue(
+                "#NUM!",
+                f"{name} requires maturity > first_coupon > settlement > issue",
+            )
+        if rate < 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a nonnegative rate")
+        if redemption <= 0.0:
+            return ErrorValue("#NUM!", f"{name} requires a positive redemption")
+        if name == "ODDFPRICE":
+            if second < 0.0:
+                return ErrorValue("#NUM!", "ODDFPRICE requires a nonnegative yield")
+            result = _oddf_price_value(
+                settlement, maturity, issue, first_coupon, rate, second, redemption, frequency, basis
+            )
+        else:
+            if second <= 0.0:
+                return ErrorValue("#NUM!", "ODDFYIELD requires a positive price")
+            result = _oddf_yield_newton(
+                settlement, maturity, issue, first_coupon, rate, second, redemption, frequency, basis
+            )
+        if isinstance(result, ErrorValue):
+            return result
+        return _finite_number(result)
+
+    parsed = _coupon_bond_values(
+        children, cells, sheet_name, budget,
+        date_count=3, number_count=4, optional_basis=True,
+    )
+    if isinstance(parsed, ErrorValue):
+        return parsed
+    (settlement, maturity, last_interest), numbers, basis, _trailing = parsed
+    rate, second, redemption, frequency_value = numbers
+    frequency = math.trunc(frequency_value)
+    if frequency not in (1, 2, 4):
+        return ErrorValue("#NUM!", f"{name} frequency must be 1, 2, or 4")
+    if not (maturity > settlement > last_interest):
+        return ErrorValue("#NUM!", f"{name} requires maturity > settlement > last_interest")
+    if rate < 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a nonnegative rate")
+    if redemption <= 0.0:
+        return ErrorValue("#NUM!", f"{name} requires a positive redemption")
+    if name == "ODDLPRICE":
+        if second < 0.0:
+            return ErrorValue("#NUM!", "ODDLPRICE requires a nonnegative yield")
+        result = _oddl_price_value(
+            last_interest, settlement, maturity, rate, second, redemption, frequency, basis
+        )
+    else:
+        if second <= 0.0:
+            return ErrorValue("#NUM!", "ODDLYIELD requires a positive price")
+        result = _oddl_yield_value(
+            last_interest, settlement, maturity, rate, second, redemption, frequency, basis
+        )
+    if isinstance(result, ErrorValue):
+        return result
+    return _finite_number(result)
+
+
+def _numeric_matrix(
+    value: object, *, name: str
+) -> list[list[float]] | ErrorValue:
+    """Rectangular numeric matrix from a range, array, or scalar; blanks/text → #VALUE!."""
+    matrix = _filter_matrix(value)
+    height = len(matrix)
+    width = len(matrix[0]) if height else 0
+    if height == 0 or width == 0:
+        return ErrorValue("#VALUE!", f"{name} array is empty")
+    if height > _MATRIX_MAX_DIM or width > _MATRIX_MAX_DIM:
+        return ErrorValue("#NUM!", f"{name} exceeds the {_MATRIX_MAX_DIM}-dimension limit")
+    rows: list[list[float]] = []
+    for row in matrix:
+        if len(row) != width:
+            return ErrorValue("#VALUE!", f"{name} array is not rectangular")
+        out: list[float] = []
+        for cell in row:
+            if isinstance(cell, ErrorValue):
+                return cell
+            if cell is None or cell is False or cell is True or isinstance(cell, str):
+                # Blank / logical / text cells are #VALUE! per Microsoft MMULT/MINVERSE/MDETERM.
+                if cell is None or cell == "":
+                    return ErrorValue("#VALUE!", f"{name} array contains a blank")
+                return ErrorValue("#VALUE!", f"{name} array must contain only numbers")
+            number = _binary64(cell)
+            if isinstance(number, ErrorValue):
+                return ErrorValue("#VALUE!", f"{name} array must contain only numbers")
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", f"{name} array values must be finite")
+            out.append(float(number))
+        rows.append(out)
+    return rows
+
+
+def _matrix_determinant(matrix: list[list[float]]) -> float | ErrorValue:
+    """Determinant via Gaussian elimination with partial pivoting."""
+    n = len(matrix)
+    work = [row[:] for row in matrix]
+    det = 1.0
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best == 0.0:
+            return 0.0
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+            det = -det
+        pivot_value = work[column][column]
+        det *= pivot_value
+        inv = 1.0 / pivot_value
+        for row in range(column + 1, n):
+            factor = work[row][column] * inv
+            if factor == 0.0:
+                continue
+            for col in range(column, n):
+                work[row][col] -= factor * work[column][col]
+    if not math.isfinite(det):
+        return ErrorValue("#NUM!", "MDETERM result is outside the supported numeric range")
+    return det
+
+
+def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
+    """Inverse via Gauss–Jordan with partial pivoting; singular → #NUM!."""
+    n = len(matrix)
+    work = [row[:] + [1.0 if i == j else 0.0 for j in range(n)] for i, row in enumerate(matrix)]
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best == 0.0:
+            return ErrorValue("#NUM!", "MINVERSE matrix is singular")
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+        pivot_value = work[column][column]
+        scale = 1.0 / pivot_value
+        for col in range(2 * n):
+            work[column][col] *= scale
+        for row in range(n):
+            if row == column:
+                continue
+            factor = work[row][column]
+            if factor == 0.0:
+                continue
+            for col in range(2 * n):
+                work[row][col] -= factor * work[column][col]
+    inverse = [row[n:] for row in work]
+    for row in inverse:
+        for value in row:
+            if not math.isfinite(value):
+                return ErrorValue("#NUM!", "MINVERSE result is outside the supported numeric range")
+    return inverse
+
+
+def _matrix_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """MMULT, MINVERSE, MDETERM and MUNIT."""
+    if name == "MUNIT":
+        arity_error = _arity_range(name, 1, 1, len(children))
+        if arity_error is not None:
+            return arity_error
+        dimension = _number_argument(children[0], cells, sheet_name, budget)
+        if isinstance(dimension, ErrorValue):
+            return dimension
+        size = math.trunc(dimension)
+        if size <= 0:
+            return ErrorValue("#VALUE!", "MUNIT dimension must be greater than zero")
+        if size > _MATRIX_MAX_DIM:
+            return ErrorValue("#NUM!", f"MUNIT exceeds the {_MATRIX_MAX_DIM}-dimension limit")
+        rows = tuple(
+            tuple(1.0 if row == col else 0.0 for col in range(size)) for row in range(size)
+        )
+        return _formula_array_result(rows)
+
+    if name == "MMULT":
+        arity_error = _arity_range(name, 2, 2, len(children))
+        if arity_error is not None:
+            return arity_error
+        left_value = _eval(children[0], cells, sheet_name, budget)
+        if isinstance(left_value, ErrorValue):
+            return left_value
+        right_value = _eval(children[1], cells, sheet_name, budget)
+        if isinstance(right_value, ErrorValue):
+            return right_value
+        left = _numeric_matrix(left_value, name=name)
+        if isinstance(left, ErrorValue):
+            return left
+        right = _numeric_matrix(right_value, name=name)
+        if isinstance(right, ErrorValue):
+            return right
+        if len(left[0]) != len(right):
+            return ErrorValue("#VALUE!", "MMULT inner dimensions must match")
+        width = len(right[0])
+        height = len(left)
+        if height * width > 100_000:
+            return ErrorValue("#NUM!", "MMULT exceeds the 100000-cell evaluation limit")
+        result_rows: list[list[float]] = []
+        for row in left:
+            out_row: list[float] = []
+            for col in range(width):
+                total = 0.0
+                for k, left_value_k in enumerate(row):
+                    total += left_value_k * right[k][col]
+                if not math.isfinite(total):
+                    return ErrorValue("#NUM!", "MMULT result is outside the supported numeric range")
+                out_row.append(total)
+            result_rows.append(out_row)
+        return _formula_array_result(tuple(tuple(row) for row in result_rows))
+
+    arity_error = _arity_range(name, 1, 1, len(children))
+    if arity_error is not None:
+        return arity_error
+    raw = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(raw, ErrorValue):
+        return raw
+    matrix = _numeric_matrix(raw, name=name)
+    if isinstance(matrix, ErrorValue):
+        return matrix
+    if len(matrix) != len(matrix[0]):
+        return ErrorValue("#VALUE!", f"{name} requires a square array")
+    if name == "MDETERM":
+        det = _matrix_determinant(matrix)
+        if isinstance(det, ErrorValue):
+            return det
+        return _finite_number(det)
+    inverse = _matrix_inverse(matrix)
+    if isinstance(inverse, ErrorValue):
+        return inverse
+    return _formula_array_result(tuple(tuple(row) for row in inverse))
+
+
+def _lookup_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """LOOKUP vector form (3 args) and array form (2 args)."""
+    arity_error = _arity_range("LOOKUP", 2, 3, len(children))
+    if arity_error is not None:
+        return arity_error
+    lookup = _scalar_argument(children[0], cells, sheet_name, budget)
+    if isinstance(lookup, ErrorValue):
+        return lookup
+
+    def as_vector(value: object, *, label: str) -> list[object] | ErrorValue:
+        if isinstance(value, ErrorValue):
+            return value
+        matrix = _filter_matrix(value)
+        height = len(matrix)
+        width = len(matrix[0])
+        if height == 1:
+            return list(matrix[0])
+        if width == 1:
+            return [matrix[row][0] for row in range(height)]
+        return ErrorValue("#VALUE!", f"LOOKUP {label} must be a single row or column")
+
+    if len(children) == 3:
+        lookup_raw = _eval(children[1], cells, sheet_name, budget)
+        result_raw = _eval(children[2], cells, sheet_name, budget)
+        lookup_vector = as_vector(lookup_raw, label="lookup_vector")
+        if isinstance(lookup_vector, ErrorValue):
+            return lookup_vector
+        result_vector = as_vector(result_raw, label="result_vector")
+        if isinstance(result_vector, ErrorValue):
+            return result_vector
+        if len(lookup_vector) != len(result_vector):
+            return ErrorValue("#VALUE!", "LOOKUP vectors must be the same size")
+        found = _approximate_position(lookup_vector, lookup)
+        if found is None:
+            return ErrorValue("#N/A", "LOOKUP value not found")
+        return result_vector[found]
+
+    array_raw = _eval(children[1], cells, sheet_name, budget)
+    if isinstance(array_raw, ErrorValue):
+        return array_raw
+    matrix = _filter_matrix(array_raw)
+    height = len(matrix)
+    width = len(matrix[0])
+    if width > height:
+        keys = list(matrix[0])
+        results = list(matrix[height - 1])
+    else:
+        keys = [matrix[row][0] for row in range(height)]
+        results = [matrix[row][width - 1] for row in range(height)]
+    found = _approximate_position(keys, lookup)
+    if found is None:
+        return ErrorValue("#N/A", "LOOKUP value not found")
+    return results[found]
+
+
+def _percentof_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """PERCENTOF: SUM(data_subset) / SUM(data_all) with SUM's reference rule.
+
+    Microsoft equates PERCENTOF to ``SUM(subset)/SUM(all)``. Direct logicals and
+    plain numeric text coerce; inside a reference or array only numbers count.
+    """
+    arity_error = _arity_range("PERCENTOF", 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    def sum_like(node: _Node) -> float | ErrorValue:
+        numbers: list[float] = []
+        error = _collect_numbers(node, cells, sheet_name, budget, numbers)
+        if error is not None:
+            return error
+        total = 0.0
+        for number in numbers:
+            if not math.isfinite(number):
+                return ErrorValue("#NUM!", "PERCENTOF values must be finite")
+            total += float(number)
+        if not math.isfinite(total):
+            return ErrorValue("#NUM!", "PERCENTOF sum is outside the supported numeric range")
+        return total
+
+    subset = sum_like(children[0])
+    if isinstance(subset, ErrorValue):
+        return subset
+    whole = sum_like(children[1])
+    if isinstance(whole, ErrorValue):
+        return whole
+    if whole == 0.0:
+        return ErrorValue("#DIV/0!", "PERCENTOF denominator is zero")
+    return _finite_number(subset / whole)
 
 
 def _subtotal_core_num(function_num: int) -> int | None:
@@ -2330,17 +3300,39 @@ def _finish_subtotal_stat(core: int, numbers: list[float]) -> object:
         return _finite_number(product)
     if core == 9:  # SUM
         return _finite_number(sum(numbers))
-    sample = core in (7, 10)
+    return _variance_or_stdev(
+        numbers,
+        sample=core in (7, 10),
+        as_stdev=core in (7, 8),
+        empty_error=ErrorValue("#DIV/0!", "SUBTOTAL variance needs more numbers"),
+    )
+
+
+def _variance_or_stdev(
+    numbers: list[float],
+    *,
+    sample: bool,
+    as_stdev: bool,
+    empty_error: ErrorValue,
+) -> object:
+    """Sample/population variance or stdev; shared by SUBTOTAL/aggregates/database.
+
+    Use ``delta * delta`` (not ``** 2``): extreme float powers raise
+    ``OverflowError`` → ``#VALUE!`` in ``evaluate_result``, while multiply
+    overflows to infinity → ``#NUM!`` (Rust and the former STDEV/VAR path).
+    """
     count = len(numbers)
     if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", "SUBTOTAL variance needs more numbers")
+        return empty_error
     mean = sum(numbers) / count
-    squares = sum((number - mean) ** 2 for number in numbers)
-    denom = (count - 1) if sample else count
-    variance = squares / denom
-    if core in (7, 8):
-        return _finite_number(math.sqrt(variance))
-    return _finite_number(variance)
+    squares = 0.0
+    for number in numbers:
+        delta = number - mean
+        squares += delta * delta
+    variance = squares / (count - 1 if sample else count)
+    if not math.isfinite(variance):
+        return ErrorValue("#NUM!", "result is outside the supported numeric range")
+    return _finite_number(math.sqrt(variance) if as_stdev else variance)
 
 
 def _subtotal_call(
@@ -2512,6 +3504,28 @@ _REGRESSION_FUNCTIONS = {
     "COVARIANCE.P",
     "COVARIANCE.S",
     "COVAR",
+}
+
+_REGRESSION_ARRAY_FUNCTIONS = {
+    "LINEST",
+    "LOGEST",
+    "TREND",
+    "GROWTH",
+}
+
+_DATABASE_FUNCTIONS = {
+    "DSUM",
+    "DAVERAGE",
+    "DCOUNT",
+    "DCOUNTA",
+    "DGET",
+    "DMAX",
+    "DMIN",
+    "DPRODUCT",
+    "DSTDEV",
+    "DSTDEVP",
+    "DVAR",
+    "DVARP",
 }
 
 _HYPOTHESIS_FUNCTIONS = {
@@ -3018,14 +4032,21 @@ _COMPLEX_ARITY = {
 
 
 def _excel_general_number(number: float) -> str:
-    """Format a finite float like Excel General for complex text components."""
+    """Format a finite float like Excel General for complex / VALUETOTEXT.
+
+    Twin of Rust ``excel_general_number`` and ``xlsx_features.general_text``:
+    scientific exponents use uppercase ``E`` with a two-digit absolute exponent.
+    """
     if number == 0.0:
         return "0"
     if math.isfinite(number) and number == math.trunc(number) and abs(number) < 1e15:
         return str(int(number))
     text = format(number, ".15g")
     if "e" in text or "E" in text:
-        return text
+        text = text.replace("E", "e")
+        mantissa, exponent = text.split("e", 1)
+        sign = "-" if exponent.startswith("-") else "+"
+        return f"{mantissa}E{sign}{exponent.lstrip('+-').rjust(2, '0')}"
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text
@@ -3291,41 +4312,26 @@ def _complex_call(
         return _complex_out(math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag), suffix)
     if name == "IMCOSH":
         return _complex_out(math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag), suffix)
-    if name == "IMTAN":
+    if name in {"IMTAN", "IMCOT", "IMSEC", "IMCSC"}:
         sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
         cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(sin_r, sin_i, cos_r, cos_i)
+        if name == "IMTAN":
+            divided = _complex_div(sin_r, sin_i, cos_r, cos_i)
+        elif name == "IMCOT":
+            divided = _complex_div(cos_r, cos_i, sin_r, sin_i)
+        elif name == "IMSEC":
+            divided = _complex_div(1.0, 0.0, cos_r, cos_i)
+        else:
+            divided = _complex_div(1.0, 0.0, sin_r, sin_i)
         if isinstance(divided, ErrorValue):
             return divided
         return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCOT":
-        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
-        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(cos_r, cos_i, sin_r, sin_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMSEC":
-        cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
-        divided = _complex_div(1.0, 0.0, cos_r, cos_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCSC":
-        sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
-        divided = _complex_div(1.0, 0.0, sin_r, sin_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMSECH":
-        cosh_r, cosh_i = math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag)
-        divided = _complex_div(1.0, 0.0, cosh_r, cosh_i)
-        if isinstance(divided, ErrorValue):
-            return divided
-        return _complex_out(divided[0], divided[1], suffix)
-    if name == "IMCSCH":
-        sinh_r, sinh_i = math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag)
-        divided = _complex_div(1.0, 0.0, sinh_r, sinh_i)
+    if name in {"IMSECH", "IMCSCH"}:
+        if name == "IMSECH":
+            den_r, den_i = math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag)
+        else:
+            den_r, den_i = math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag)
+        divided = _complex_div(1.0, 0.0, den_r, den_i)
         if isinstance(divided, ErrorValue):
             return divided
         return _complex_out(divided[0], divided[1], suffix)
@@ -3754,23 +4760,12 @@ def _aggregate_call(
             - 3.0 * (count - 1) ** 2 / ((count - 2) * (count - 3))
         )
         return _finite_number(kurtosis)
-    sample = name in {"STDEV.S", "VAR.S", "STDEV", "VAR"}
-    count = len(numbers)
-    if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-    total = 0.0
-    for number in numbers:
-        total += number
-    mean = total / count
-    squares = 0.0
-    for number in numbers:
-        deviation = number - mean
-        squares += deviation * deviation
-    variance = squares / (count - 1 if sample else count)
-    if not math.isfinite(variance):
-        return ErrorValue("#NUM!", "result is outside the supported numeric range")
-    stdev_name = name.startswith("STDEV")
-    return _finite_number(math.sqrt(variance) if stdev_name else variance)
+    return _variance_or_stdev(
+        numbers,
+        sample=name in {"STDEV.S", "VAR.S", "STDEV", "VAR"},
+        as_stdev=name.startswith("STDEV"),
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs more numbers"),
+    )
 
 
 def _order_statistic_call(
@@ -3857,36 +4852,16 @@ def _averagea_call(
     arity_error = _arity_range("AVERAGEA", 1, 255, len(children))
     if arity_error is not None:
         return arity_error
-    total = 0.0
-    count = 0
+    numbers: list[float] = []
     for child in children:
-        evaluated = _eval(child, cells, sheet_name, budget)
-        referenced = _keeps_reference(child, evaluated)
-        for value in _flatten((_dereference(evaluated),)):
-            if isinstance(value, ErrorValue):
-                return value
-            if value is None:
-                continue
-            if isinstance(value, bool):
-                number = 1.0 if value else 0.0
-            elif isinstance(value, str):
-                if referenced:
-                    number = 0.0
-                else:
-                    parsed = _plain_number_text(value)
-                    if parsed is None:
-                        return ErrorValue("#VALUE!", f"{value!r} is not numeric")
-                    number = parsed
-            else:
-                converted = _binary64(value)
-                if isinstance(converted, ErrorValue):
-                    return converted
-                number = converted
-            total += number
-            count += 1
-    if count == 0:
+        error = _collect_a_numbers(
+            child, cells, sheet_name, budget, numbers, text_in_ref="zero"
+        )
+        if error is not None:
+            return error
+    if not numbers:
         return ErrorValue("#DIV/0!", "AVERAGEA has no values")
-    return _finite_number(total / count)
+    return _finite_number(sum(numbers) / len(numbers))
 
 
 def _collect_a_numbers(
@@ -3895,8 +4870,10 @@ def _collect_a_numbers(
     sheet_name: str,
     budget: _WildcardBudget,
     numbers: list[float],
+    *,
+    text_in_ref: str = "skip",
 ) -> ErrorValue | None:
-    """MAXA/MINA/STDEVA/VARA family: numbers and logicals; text in a reference ignored."""
+    """A-family collector: numbers and logicals; ref text is skip (MAXA…) or zero (AVERAGEA)."""
     evaluated = _eval(child, cells, sheet_name, budget)
     referenced = _keeps_reference(child, evaluated)
     for value in _flatten((_dereference(evaluated),)):
@@ -3908,6 +4885,8 @@ def _collect_a_numbers(
             numbers.append(1.0 if value else 0.0)
         elif isinstance(value, str):
             if referenced:
+                if text_in_ref == "zero":
+                    numbers.append(0.0)
                 continue
             parsed = _plain_number_text(value)
             if parsed is None:
@@ -3941,18 +4920,12 @@ def _a_aggregate_call(
         if not numbers:
             return 0.0
         return _finite_number(max(numbers) if name == "MAXA" else min(numbers))
-    sample = name in {"STDEVA", "VARA"}
-    count = len(numbers)
-    if count < (2 if sample else 1):
-        return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-    mean = sum(numbers) / count
-    squares = sum((number - mean) ** 2 for number in numbers)
-    variance = squares / (count - 1 if sample else count)
-    if not math.isfinite(variance):
-        return ErrorValue("#NUM!", "result is outside the supported numeric range")
-    if name.startswith("STDEV"):
-        return _finite_number(math.sqrt(variance))
-    return _finite_number(variance)
+    return _variance_or_stdev(
+        numbers,
+        sample=name in {"STDEVA", "VARA"},
+        as_stdev=name.startswith("STDEV"),
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs more numbers"),
+    )
 
 
 def _prob_call(
@@ -5066,11 +6039,14 @@ _SQRT2PI = math.sqrt(2.0 * math.pi)
 _TWOPI = 2.0 * math.pi
 
 _STAT_DIST_ARITY: dict[str, tuple[int, int]] = {
-    # Engineering error function
+    # Engineering error function / Bessel
     "ERF": (1, 2),
     "ERF.PRECISE": (1, 1),
     "ERFC": (1, 1),
     "ERFC.PRECISE": (1, 1),
+    "BESSELI": (2, 2),
+    "BESSELK": (2, 2),
+    "BESSELY": (2, 2),
     # Normal
     "NORM.DIST": (4, 4),
     "NORMDIST": (4, 4),
@@ -5155,6 +6131,160 @@ def _special_erf(x: float) -> float:
     return p if x > 0.0 else -p
 
 
+_EULER_MASCHERONI = 0.5772156649015328606
+
+
+def _digamma_positive_int(m: int) -> float:
+    """digamma(m) for positive integers via ψ(1)=−γ and recurrence."""
+    return -_EULER_MASCHERONI + sum(1.0 / i for i in range(1, m))
+
+
+def _bessel_i_integer(x: float, n: int) -> float:
+    """Modified Bessel I_n(x) for integer n ≥ 0 via power series."""
+    half = x * 0.5
+    term = 1.0
+    for i in range(1, n + 1):
+        term *= half / i
+    # term = (x/2)^n / n!
+    total = term
+    for k in range(1, 500):
+        term *= (half * half) / (k * (k + n))
+        total += term
+        if abs(term) < 1e-20 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _bessel_j_integer(x: float, n: int) -> float:
+    """Bessel J_n(x) for integer n ≥ 0 via power series (used by Y_n)."""
+    half = x * 0.5
+    term = 1.0
+    for i in range(1, n + 1):
+        term *= half / i
+    total = term
+    for k in range(1, 500):
+        term *= -(half * half) / (k * (k + n))
+        total += term
+        if abs(term) < 1e-20 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _bessel_y1(x: float) -> float:
+    """Weber Y_1(x) via the Abramowitz & Stegun series (independent of Excel)."""
+    j1 = _bessel_j_integer(x, 1)
+    total = (2.0 / math.pi) * j1 * math.log(x * 0.5) - 2.0 / (math.pi * x)
+    half = x * 0.5
+    acc = 0.0
+    for k in range(0, 400):
+        coeff = (_digamma_positive_int(k + 1) + _digamma_positive_int(k + 2)) / (
+            math.factorial(k) * math.factorial(k + 1)
+        )
+        term = ((-1) ** k) * coeff * (half ** (2 * k))
+        acc += term
+        if abs(term) < 1e-20 * max(1.0, abs(acc) if acc else 1.0):
+            break
+    return total - (x / (2.0 * math.pi)) * acc
+
+
+def _bessel_yn_integer(x: float, n: int) -> float:
+    """Y_n(x) for integer n ≥ 0 via Y_0/Y_1 recurrence when needed."""
+    if n == 1:
+        return _bessel_y1(x)
+    if n == 0:
+        # Y0(x) = (2/π) J0(x) ln(x/2) + (2/π) Σ …
+        j0 = _bessel_j_integer(x, 0)
+        total = (2.0 / math.pi) * j0 * math.log(x * 0.5)
+        half2 = (x * 0.5) ** 2
+        term = 1.0
+        acc = _digamma_positive_int(1)  # ψ(1) for k=0 term of Σ ψ(k+1)/(k!)^2 (x/2)^{2k}
+        # Standard: Y0 = (2/π)J0 ln(x/2) + (2/π) Σ_{k=0} ψ(k+1)/(k!)^2 (x/2)^{2k}
+        acc = 0.0
+        term = 1.0
+        for k in range(0, 400):
+            acc += _digamma_positive_int(k + 1) * term
+            term *= half2 / ((k + 1) * (k + 1))
+            if abs(term) < 1e-20:
+                break
+        return total + (2.0 / math.pi) * acc
+    # Forward recurrence: Y_{n+1}(x) = (2n/x) Y_n(x) - Y_{n-1}(x)
+    y_nm1 = _bessel_yn_integer(x, 0)
+    y_n = _bessel_y1(x)
+    for order in range(1, n):
+        y_np1 = (2.0 * order / x) * y_n - y_nm1
+        y_nm1, y_n = y_n, y_np1
+    return y_n
+
+
+def _bessel_k1(x: float) -> float:
+    """Modified Bessel K_1(x) via A&S 9.6.11 series."""
+    i1 = _bessel_i_integer(x, 1)
+    total = math.log(x * 0.5) * i1 + 1.0 / x
+    half = x * 0.5
+    acc = 0.0
+    for k in range(0, 400):
+        num = _digamma_positive_int(k + 1) + _digamma_positive_int(k + 2)
+        den = math.factorial(k) * math.factorial(k + 1)
+        term = (num / den) * (half ** (2 * k + 1))
+        acc += term
+        if abs(term) < 1e-22 * max(1.0, abs(acc) if acc else 1.0):
+            break
+    return total - 0.5 * acc
+
+
+def _bessel_kn_integer(x: float, n: int) -> float:
+    """K_n(x) for integer n ≥ 0."""
+    if n == 1:
+        return _bessel_k1(x)
+    if n == 0:
+        i0 = _bessel_i_integer(x, 0)
+        total = -i0 * math.log(x * 0.5)
+        half2 = (x * 0.5) ** 2
+        term = 1.0
+        acc = 0.0
+        for k in range(0, 400):
+            acc += _digamma_positive_int(k + 1) * term
+            term *= half2 / ((k + 1) * (k + 1))
+            if abs(term) < 1e-20:
+                break
+        return total + acc
+    k_nm1 = _bessel_kn_integer(x, 0)
+    k_n = _bessel_k1(x)
+    for order in range(1, n):
+        k_np1 = k_nm1 + (2.0 * order / x) * k_n
+        k_nm1, k_n = k_n, k_np1
+    return k_n
+
+
+def _bessel_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """BESSELI / BESSELK / BESSELY for non-negative integer order."""
+    numbers = _number_arguments(children, cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
+    x, n_raw = numbers[0], numbers[1]
+    if n_raw < 0:
+        return ErrorValue("#NUM!", f"{name} order must be nonnegative")
+    n = int(math.trunc(n_raw))
+    if name in {"BESSELK", "BESSELY"} and x <= 0:
+        return ErrorValue("#NUM!", f"{name} requires a positive x")
+    try:
+        if name == "BESSELI":
+            result = _bessel_i_integer(x, n)
+        elif name == "BESSELK":
+            result = _bessel_kn_integer(x, n)
+        else:
+            result = _bessel_yn_integer(x, n)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the supported numeric range")
+    return _finite_number(result)
+
+
 def _special_erfc(x: float) -> float:
     """erfc via Q(1/2, x^2) for x>=0 to avoid 1-P cancellation in the tail."""
     if x >= 0.0:
@@ -5222,6 +6352,21 @@ def _normal_inv(p: float) -> float:
 
 def _log_gamma(x: float) -> float:
     return math.lgamma(x)
+
+
+def _binom_pmf(k: int, n: int, p: float) -> float:
+    """Binomial PMF via log-gamma; handles the p∈{0,1} edge cases."""
+    if p == 0.0:
+        return 1.0 if k == 0 else 0.0
+    if p == 1.0:
+        return 1.0 if k == n else 0.0
+    return math.exp(
+        _log_gamma(n + 1)
+        - _log_gamma(k + 1)
+        - _log_gamma(n - k + 1)
+        + k * math.log(p)
+        + (n - k) * math.log(1.0 - p)
+    )
 
 
 def _gamma_value(x: float) -> float:
@@ -5411,6 +6556,9 @@ def _stat_dist_call(
         if name == "ERF.PRECISE":
             return _finite_number(_special_erf(numbers[0]))
         return _finite_number(_special_erfc(numbers[0]))
+
+    if name in {"BESSELI", "BESSELK", "BESSELY"}:
+        return _bessel_call(name, children, cells, sheet_name, budget)
 
     # ---- helpers for cumulative bool ----
     def cumulative_at(index: int) -> bool | ErrorValue:
@@ -5721,19 +6869,7 @@ def _stat_dist_call(
             if ks >= trials:
                 return _finite_number(1.0)
             return _finite_number(_betai(trials - ks, ks + 1, 1.0 - prob))
-        # PMF via log space
-        if prob == 0.0:
-            return _finite_number(1.0 if ks == 0 else 0.0)
-        if prob == 1.0:
-            return _finite_number(1.0 if ks == trials else 0.0)
-        log_pmf = (
-            _log_gamma(trials + 1)
-            - _log_gamma(ks + 1)
-            - _log_gamma(trials - ks + 1)
-            + ks * math.log(prob)
-            + (trials - ks) * math.log(1.0 - prob)
-        )
-        return _finite_number(math.exp(log_pmf))
+        return _finite_number(_binom_pmf(ks, trials, prob))
 
     if name in {"BINOM.INV", "CRITBINOM"}:
         numbers = _number_arguments(children, cells, sheet_name, budget)
@@ -5748,19 +6884,7 @@ def _stat_dist_call(
         # Smallest k such that CDF(k) >= alpha
         cumulative = 0.0
         for k in range(trials + 1):
-            if prob == 0.0:
-                pmf = 1.0 if k == 0 else 0.0
-            elif prob == 1.0:
-                pmf = 1.0 if k == trials else 0.0
-            else:
-                pmf = math.exp(
-                    _log_gamma(trials + 1)
-                    - _log_gamma(k + 1)
-                    - _log_gamma(trials - k + 1)
-                    + k * math.log(prob)
-                    + (trials - k) * math.log(1.0 - prob)
-                )
-            cumulative += pmf
+            cumulative += _binom_pmf(k, trials, prob)
             if cumulative >= alpha:
                 return _finite_number(float(k))
         return _finite_number(float(trials))
@@ -6659,3 +7783,1685 @@ def _fisher_trimmean_mode_mult_call(
 
 
 _FISHER_TRIM_MODE_NAMES = {"FISHER", "FISHERINV", "TRIMMEAN", "MODE.MULT"}
+
+
+def _header_key(value: object) -> str | None:
+    """Case-folded text header used to pair criteria columns with database fields."""
+    if isinstance(value, str) and value != "":
+        return value.casefold()
+    return None
+
+
+def _parse_database_criterion(value: object) -> _Criterion | ErrorValue | None:
+    """Database criteria: blanks are unconstrained; bare text is a begins-with match."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str) and not re.match(r"^(<=|>=|<>|=|<|>)", value, re.DOTALL):
+        if not any(character in value for character in "*?~"):
+            return _parse_criterion(f"{value}*")
+    return _parse_criterion(value)
+
+
+def _database_field_index(
+    name: str,
+    field: object,
+    headers: list[object],
+) -> int | ErrorValue:
+    """Resolve a 1-based column index or header label to a zero-based field index."""
+    if isinstance(field, ErrorValue):
+        return field
+    if isinstance(field, (int, float)) and not isinstance(field, bool):
+        number = _binary64(field)
+        if isinstance(number, ErrorValue):
+            return number
+        index = int(math.trunc(number))
+        if index < 1 or index > len(headers):
+            return ErrorValue("#VALUE!", f"{name} field index is out of range")
+        return index - 1
+    if isinstance(field, str):
+        key = field.casefold()
+        for index, header in enumerate(headers):
+            if _header_key(header) == key:
+                return index
+        return ErrorValue("#VALUE!", f"{name} field label was not found")
+    return ErrorValue("#VALUE!", f"{name} field must be a label or column index")
+
+
+def _database_matching_values(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[object] | ErrorValue:
+    """Field values from database records that match the criteria range."""
+    arity_error = _arity_range(name, 3, 3, len(children))
+    if arity_error is not None:
+        return arity_error
+    database_value = _eval(children[0], cells, sheet_name, budget)
+    if isinstance(database_value, ErrorValue):
+        return database_value
+    database_range = _as_range(database_value, name)
+    if isinstance(database_range, ErrorValue):
+        return database_range
+    field_value = _dereference(_eval(children[1], cells, sheet_name, budget))
+    if isinstance(field_value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} field must be a single value")
+    criteria_value = _eval(children[2], cells, sheet_name, budget)
+    if isinstance(criteria_value, ErrorValue):
+        return criteria_value
+    criteria_range = _as_range(criteria_value, name)
+    if isinstance(criteria_range, ErrorValue):
+        return criteria_range
+    if database_range.rows < 2 or criteria_range.rows < 2:
+        return ErrorValue("#VALUE!", f"{name} requires a header row and at least one data row")
+
+    db_headers = list(database_range.values[: database_range.columns])
+    field_index = _database_field_index(name, field_value, db_headers)
+    if isinstance(field_index, ErrorValue):
+        return field_index
+
+    criteria_headers = [
+        criteria_range.values[column] for column in range(criteria_range.columns)
+    ]
+    header_map: list[int | None] = []
+    for header in criteria_headers:
+        key = _header_key(header)
+        if key is None:
+            header_map.append(None)
+            continue
+        match = next(
+            (
+                index
+                for index, db_header in enumerate(db_headers)
+                if _header_key(db_header) == key
+            ),
+            None,
+        )
+        # Non-matching headers are computed-criteria columns; deferred in this batch.
+        header_map.append(match)
+
+    matched: list[object] = []
+    for record in range(1, database_range.rows):
+        record_offset = record * database_range.columns
+        row_matches = False
+        for criteria_row in range(1, criteria_range.rows):
+            criteria_offset = criteria_row * criteria_range.columns
+            and_match = True
+            for column, db_column in enumerate(header_map):
+                if db_column is None:
+                    continue
+                criterion = _parse_database_criterion(
+                    criteria_range.values[criteria_offset + column]
+                )
+                if isinstance(criterion, ErrorValue):
+                    return criterion
+                if criterion is None:
+                    continue
+                result = _criterion_matches(
+                    database_range.values[record_offset + db_column],
+                    criterion,
+                    budget,
+                )
+                if isinstance(result, ErrorValue):
+                    return result
+                if not result:
+                    and_match = False
+                    break
+            if and_match:
+                # A fully blank criteria row matches every record (entire-column ops).
+                row_matches = True
+                break
+        if row_matches:
+            matched.append(database_range.values[record_offset + field_index])
+    return matched
+
+
+def _database_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """Excel database aggregate family over a criteria range (OR of AND rows)."""
+    matched = _database_matching_values(name, children, cells, sheet_name, budget)
+    if isinstance(matched, ErrorValue):
+        return matched
+    if name == "DGET":
+        if not matched:
+            return ErrorValue("#VALUE!", "DGET found no matching record")
+        if len(matched) > 1:
+            return ErrorValue("#NUM!", "DGET found more than one matching record")
+        value = matched[0]
+        return 0.0 if value is None else value
+    if name == "DCOUNTA":
+        return float(sum(1 for value in matched if value is not None and value != ""))
+    if name == "DCOUNT":
+        return float(
+            sum(
+                1
+                for value in matched
+                if isinstance(value, (int, float)) and not isinstance(value, bool)
+            )
+        )
+
+    numbers: list[float] = []
+    for value in matched:
+        if isinstance(value, ErrorValue):
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            numbers.append(number)
+
+    if name == "DSUM":
+        return _finite_number(sum(numbers))
+    if name == "DPRODUCT":
+        if not numbers:
+            return 0.0
+        product = 1.0
+        for number in numbers:
+            product *= number
+        return _finite_number(product)
+    if name == "DAVERAGE":
+        if not numbers:
+            return ErrorValue("#DIV/0!", "DAVERAGE has no numeric matches")
+        return _finite_number(sum(numbers) / len(numbers))
+    if name == "DMAX":
+        return _finite_number(max(numbers)) if numbers else 0.0
+    if name == "DMIN":
+        return _finite_number(min(numbers)) if numbers else 0.0
+    if name in {"DSTDEV", "DVAR"}:
+        return _variance_or_stdev(
+            numbers,
+            sample=True,
+            as_stdev=name == "DSTDEV",
+            empty_error=ErrorValue("#DIV/0!", f"{name} needs at least two numbers"),
+        )
+    return _variance_or_stdev(
+        numbers,
+        sample=False,
+        as_stdev=name == "DSTDEVP",
+        empty_error=ErrorValue("#DIV/0!", f"{name} needs at least one number"),
+    )
+
+
+def _optional_logical_argument(
+    child: _Node | None,
+    default: bool,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    name: str,
+) -> bool | ErrorValue:
+    """TRUE/FALSE optional flag; omitted slots keep ``default``."""
+    if child is None or child.kind == "missing":
+        return default
+    value = _dereference(_eval(child, cells, sheet_name, budget))
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} flags must be scalar")
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        return value != 0
+    return ErrorValue("#VALUE!", f"{name} flags must be logical")
+
+
+def _collect_regression_vector(
+    child: _Node | None,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    default_length: int | None = None,
+) -> list[float] | ErrorValue:
+    """Flatten one known_y / known_x / new_x argument into a numeric vector."""
+    if child is None or child.kind == "missing":
+        if default_length is None or default_length < 1:
+            return ErrorValue("#VALUE!", "regression array is missing")
+        return [float(index) for index in range(1, default_length + 1)]
+    matrix = _value_matrix(_eval(child, cells, sheet_name, budget))
+    values = [value for row in matrix for value in row]
+    numbers: list[float] = []
+    for value in values:
+        if isinstance(value, ErrorValue):
+            return value
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return ErrorValue("#VALUE!", "regression arrays require numbers")
+        number = _binary64(value)
+        if isinstance(number, ErrorValue):
+            return number
+        numbers.append(number)
+    if not numbers:
+        return ErrorValue("#N/A", "regression arrays are empty")
+    return numbers
+
+
+def _fit_line(
+    ys: list[float],
+    xs: list[float],
+    const: bool,
+) -> tuple[float, float, float, float, float, float, float] | ErrorValue:
+    """Least-squares m,b plus residual sums for the single-variable LINEST family."""
+    if len(ys) != len(xs) or not ys:
+        return ErrorValue("#N/A", "regression arrays have different lengths")
+    count = len(ys)
+    if const:
+        parts = _regression_parts(ys, xs)
+        if isinstance(parts, ErrorValue):
+            return parts
+        _count, mean_x, mean_y, ss_x, ss_y, ss_xy = parts
+        if ss_x == 0:
+            # LINEST returns a zero slope for collinear undetermined data.
+            slope = 0.0
+            intercept = mean_y
+            ss_xy = 0.0
+            ss_x = 0.0
+        else:
+            slope = ss_xy / ss_x
+            intercept = mean_y - slope * mean_x
+        fitted = [slope * x + intercept for x in xs]
+        ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+        sstotal = ss_y
+        return slope, intercept, ssresid, sstotal, ss_x, mean_x, float(count)
+    ss_xx = sum(x * x for x in xs)
+    ss_xy = sum(x * y for x, y in zip(xs, ys, strict=True))
+    if ss_xx == 0:
+        slope = 0.0
+    else:
+        slope = ss_xy / ss_xx
+    intercept = 0.0
+    fitted = [slope * x for x in xs]
+    ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+    sstotal = sum(y * y for y in ys)
+    return slope, intercept, ssresid, sstotal, ss_xx, 0.0, float(count)
+
+
+def _linest_stats_array(
+    slope: float,
+    intercept: float,
+    ssresid: float,
+    sstotal: float,
+    ss_x: float,
+    mean_x: float,
+    count: float,
+    const: bool,
+) -> tuple[tuple[object, ...], ...]:
+    """Microsoft LINEST stats layout for one independent variable."""
+    df = count - (2.0 if const else 1.0)
+    ssreg = sstotal - ssresid
+    if df <= 0 or ssresid < 0:
+        sey: object = ErrorValue("#NUM!", "LINEST degrees of freedom are invalid")
+        se_m: object = sey
+        se_b: object = sey
+        f_stat: object = sey
+    elif ssresid == 0:
+        sey = 0.0
+        se_m = 0.0
+        se_b = 0.0 if const else ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        f_stat = ErrorValue("#NUM!", "LINEST F is undefined for a perfect fit")
+    else:
+        sey = math.sqrt(ssresid / df)
+        se_m = sey / math.sqrt(ss_x) if ss_x > 0 else ErrorValue("#NUM!", "LINEST se_m undefined")
+        if const:
+            se_b = sey * math.sqrt(1.0 / count + (mean_x * mean_x) / ss_x) if ss_x > 0 else sey / math.sqrt(count)
+        else:
+            se_b = ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        f_stat = (ssreg / 1.0) / (ssresid / df) if ssresid > 0 else ErrorValue("#NUM!", "LINEST F undefined")
+    r2 = 1.0 if sstotal == 0 else (ssreg / sstotal if sstotal != 0 else 0.0)
+    return (
+        (slope, intercept),
+        (se_m, se_b),
+        (r2, sey),
+        (f_stat, df),
+        (ssreg, ssresid),
+    )
+
+
+def _regression_array_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x)."""
+    arity_error = _arity_range(name, 1, 4, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
+    if isinstance(ys, ErrorValue):
+        return ys
+    xs = _collect_regression_vector(
+        children[1] if len(children) > 1 else None,
+        cells,
+        sheet_name,
+        budget,
+        default_length=len(ys),
+    )
+    if isinstance(xs, ErrorValue):
+        return xs
+    if len(xs) != len(ys):
+        return ErrorValue("#REF!", f"{name} known_x's must match known_y's length")
+
+    if name in {"TREND", "GROWTH"}:
+        if len(children) > 2 and children[2].kind != "missing":
+            new_xs = _collect_regression_vector(children[2], cells, sheet_name, budget)
+            if isinstance(new_xs, ErrorValue):
+                return new_xs
+        else:
+            new_xs = xs
+        const = _optional_logical_argument(
+            children[3] if len(children) > 3 else None,
+            True,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(const, ErrorValue):
+            return const
+        if name == "GROWTH":
+            if any(y <= 0 for y in ys):
+                return ErrorValue("#NUM!", "GROWTH requires positive known_y's")
+            fit = _fit_line([math.log(y) for y in ys], xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            log_m, log_b, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+            slope = math.exp(log_m)
+            intercept = 1.0 if not const else math.exp(log_b)
+            predicted = [intercept * (slope**x) for x in new_xs]
+        else:
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
+            predicted = [intercept + slope * x for x in new_xs]
+        return _formula_array_result(tuple((value,) for value in predicted))
+
+    const = _optional_logical_argument(
+        children[2] if len(children) > 2 else None,
+        True,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(const, ErrorValue):
+        return const
+    stats = _optional_logical_argument(
+        children[3] if len(children) > 3 else None,
+        False,
+        cells,
+        sheet_name,
+        budget,
+        name,
+    )
+    if isinstance(stats, ErrorValue):
+        return stats
+
+    if name == "LOGEST":
+        if any(y <= 0 for y in ys):
+            return ErrorValue("#NUM!", "LOGEST requires positive known_y's")
+        log_ys = [math.log(y) for y in ys]
+        fit = _fit_line(log_ys, xs, const)
+        if isinstance(fit, ErrorValue):
+            return fit
+        log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
+        slope = math.exp(log_m)
+        intercept = 1.0 if not const else math.exp(log_b)
+        if not stats:
+            return _formula_array_result(((slope, intercept),))
+        rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
+        return _formula_array_result(((slope, intercept),) + rows[1:])
+
+    fit = _fit_line(ys, xs, const)
+    if isinstance(fit, ErrorValue):
+        return fit
+    slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
+    if not stats:
+        return _formula_array_result(((slope, intercept),))
+    return _formula_array_result(
+        _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
+    )
+
+
+# Scalar math, bitwise/BASE, and XOR (peeled from __init__).
+# Each states its Workbook Forge profile in the catalog's semantic spec.
+# The Rust evaluator implements the same rules by hand.
+
+_SCALAR_MATH_ARITY = {
+    "PI": (0, 0),
+    "TRUE": (0, 0),
+    "FALSE": (0, 0),
+    "SQRT": (1, 1),
+    "EXP": (1, 1),
+    "LN": (1, 1),
+    "LOG10": (1, 1),
+    "SIGN": (1, 1),
+    "SIN": (1, 1),
+    "COS": (1, 1),
+    "TAN": (1, 1),
+    "ASIN": (1, 1),
+    "ACOS": (1, 1),
+    "ATAN": (1, 1),
+    "SINH": (1, 1),
+    "COSH": (1, 1),
+    "TANH": (1, 1),
+    "ASINH": (1, 1),
+    "ACOSH": (1, 1),
+    "ATANH": (1, 1),
+    "COT": (1, 1),
+    "CSC": (1, 1),
+    "SEC": (1, 1),
+    "ACOT": (1, 1),
+    "COTH": (1, 1),
+    "CSCH": (1, 1),
+    "SECH": (1, 1),
+    "ACOTH": (1, 1),
+    "DEGREES": (1, 1),
+    "RADIANS": (1, 1),
+    "ATAN2": (2, 2),
+    "LOG": (1, 2),
+    "POWER": (2, 2),
+    "CEILING": (2, 2),
+    "FLOOR": (2, 2),
+    "MROUND": (2, 2),
+    "CEILING.MATH": (1, 3),
+    "FLOOR.MATH": (1, 3),
+    "CEILING.PRECISE": (1, 2),
+    "FLOOR.PRECISE": (1, 2),
+    "ISO.CEILING": (1, 2),
+}
+
+
+_BIT_MAX = (1 << 48) - 1
+_BASE_NUM_MAX = 1 << 53
+_SHIFT_ABS_MAX = 53
+_BASE_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _coerce_finite_number(value: object) -> float | ErrorValue:
+    """A finite scalar number, or the usual coercion error."""
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        numeric = float(number)
+    except (OverflowError, TypeError, ValueError):
+        return ErrorValue("#NUM!", "number is outside the supported numeric range")
+    if not math.isfinite(numeric):
+        return ErrorValue("#NUM!", "number must be finite")
+    return numeric
+
+
+def _bit_integer(
+    value: object, *, allow_negative: bool = False, truncate: bool = False
+) -> int | ErrorValue:
+    """A whole number for a bitwise or base argument.
+
+    Non-numeric values are ``#VALUE!``. Without ``truncate``, a non-integer is
+    ``#NUM!`` (bitwise). With ``truncate``, Microsoft's BASE rule applies.
+    """
+    numeric = _coerce_finite_number(value)
+    if isinstance(numeric, ErrorValue):
+        return numeric
+    # Microsoft requires these arguments to be at least 0, so a negative
+    # fraction such as -0.5 is refused before truncation can turn it into 0.
+    if not allow_negative and numeric < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
+    if truncate:
+        whole = int(math.trunc(numeric))
+    else:
+        if numeric != math.floor(numeric):
+            return ErrorValue("#NUM!", "argument must be a whole number")
+        whole = int(numeric)
+    if not allow_negative and whole < 0:
+        return ErrorValue("#NUM!", "argument must be greater than or equal to 0")
+    return whole
+
+
+def _bit_operand(value: object) -> int | ErrorValue:
+    """A bitwise number: whole, >= 0, and at most (2^48)-1."""
+    whole = _bit_integer(value)
+    if isinstance(whole, ErrorValue):
+        return whole
+    if whole > _BIT_MAX:
+        return ErrorValue("#NUM!", "argument exceeds (2^48)-1")
+    return whole
+
+
+def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
+    """Bitwise operators and BASE/DECIMAL conversions from Microsoft's pages."""
+    if name in {"BITAND", "BITOR", "BITXOR"}:
+        left = _bit_operand(args[0])
+        if isinstance(left, ErrorValue):
+            return left
+        right = _bit_operand(args[1])
+        if isinstance(right, ErrorValue):
+            return right
+        if name == "BITAND":
+            return left & right
+        if name == "BITOR":
+            return left | right
+        return left ^ right
+    if name in {"BITLSHIFT", "BITRSHIFT"}:
+        number = _bit_operand(args[0])
+        if isinstance(number, ErrorValue):
+            return number
+        shift = _bit_integer(args[1], allow_negative=True)
+        if isinstance(shift, ErrorValue):
+            return shift
+        if abs(shift) > _SHIFT_ABS_MAX:
+            return ErrorValue("#NUM!", "shift_amount absolute value exceeds 53")
+        # A negative shift amount reverses direction (Microsoft BITLSHIFT/BITRSHIFT).
+        if name == "BITRSHIFT":
+            shift = -shift
+        if shift >= 0:
+            if shift and number > (_BIT_MAX >> shift):
+                return ErrorValue("#NUM!", "shifted result exceeds (2^48)-1")
+            return number << shift
+        return number >> (-shift)
+    if name == "BASE":
+        number = _bit_integer(args[0], truncate=True)
+        if isinstance(number, ErrorValue):
+            return number
+        if number >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "BASE number must be less than 2^53")
+        radix = _bit_integer(args[1], truncate=True)
+        if isinstance(radix, ErrorValue):
+            return radix
+        if radix < 2 or radix > 36:
+            return ErrorValue("#NUM!", "BASE radix must be from 2 to 36")
+        min_length = 0
+        if len(args) == 3:
+            min_length = _bit_integer(args[2], truncate=True)
+            if isinstance(min_length, ErrorValue):
+                return min_length
+            if min_length > 255:
+                return ErrorValue("#NUM!", "BASE min_length must be from 0 to 255")
+        if number == 0:
+            digits = "0"
+        else:
+            chars: list[str] = []
+            value = number
+            while value:
+                value, rem = divmod(value, radix)
+                chars.append(_BASE_DIGITS[rem])
+            digits = "".join(reversed(chars))
+        if len(digits) < min_length:
+            digits = ("0" * (min_length - len(digits))) + digits
+        return digits
+    # DECIMAL
+    text_arg, radix_arg = args[0], args[1]
+    if isinstance(text_arg, (_Range, ArrayValue)) or isinstance(radix_arg, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", "argument must be a single value")
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    if isinstance(radix_arg, ErrorValue):
+        return radix_arg
+    if isinstance(text_arg, bool):
+        text = "TRUE" if text_arg else "FALSE"
+    elif isinstance(text_arg, (int, float)):
+        if isinstance(text_arg, float) and not math.isfinite(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL text is outside the supported range")
+        if isinstance(text_arg, float) and text_arg != math.floor(text_arg):
+            return ErrorValue("#NUM!", "DECIMAL numeric text must be a whole number")
+        text = str(int(text_arg))
+    elif text_arg is None:
+        text = ""
+    elif isinstance(text_arg, str):
+        text = text_arg
+    else:
+        return ErrorValue("#VALUE!", "DECIMAL text must be text or a number")
+    if _excel_text_length_units(text) > 255:
+        return ErrorValue("#VALUE!", "DECIMAL text exceeds 255 characters")
+    radix = _bit_integer(radix_arg, truncate=True)
+    if isinstance(radix, ErrorValue):
+        return radix
+    if radix < 2 or radix > 36:
+        return ErrorValue("#NUM!", "DECIMAL radix must be from 2 to 36")
+    if text == "":
+        return ErrorValue("#NUM!", "DECIMAL text is empty")
+    total = 0
+    digits = _BASE_DIGITS[:radix]
+    for char in text:
+        # Only ASCII letters and digits can be digits. Unicode case mapping
+        # would otherwise turn characters such as "ı" or "ſ" into "I" or "S".
+        if not (char.isascii() and char.isalnum()):
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        upper = char.upper()
+        index = digits.find(upper)
+        if index < 0:
+            return ErrorValue("#NUM!", f"character {char!r} is invalid for radix {radix}")
+        total = total * radix + index
+        if total >= _BASE_NUM_MAX:
+            return ErrorValue("#NUM!", "DECIMAL result must be less than 2^53")
+    return total
+_TRIG_MAGNITUDE_LIMIT = float(1 << 27)
+
+
+def _trig_call(name: str, numbers: list[float]) -> object:
+    """Circular, hyperbolic and reciprocal trigonometry and degree/radian conversion.
+
+    ASIN and ACOS reject an argument outside -1 to 1 with ``#NUM!``. ACOSH
+    rejects a number below 1, and ATANH rejects a number outside the open
+    interval (-1, 1). ACOTH rejects when the absolute value is not greater
+    than 1. Microsoft states those domains and does not always name the
+    errors. ``ATAN2(0, 0)`` and ``COT(0)`` are ``#DIV/0!``, which Microsoft
+    documents. Reciprocal and hyperbolic-reciprocal pages also require
+    ``|number| < 2^27``. ``DEGREES`` and ``RADIANS`` use the same pi as
+    ``PI()``. ``ATAN2`` takes Excel's order, x then y. ``ACOT`` returns an
+    angle in ``[0, pi]`` as ``pi/2 - atan(number)``.
+    """
+    if name in {"ASIN", "ACOS"} and not -1.0 <= numbers[0] <= 1.0:
+        return ErrorValue("#NUM!", f"{name} argument must be from -1 to 1")
+    if name == "ACOSH" and numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ACOSH argument must be greater than or equal to 1")
+    if name == "ATANH" and not -1.0 < numbers[0] < 1.0:
+        return ErrorValue("#NUM!", "ATANH argument must be between -1 and 1, excluding the endpoints")
+    if name == "ACOTH" and not abs(numbers[0]) > 1.0:
+        return ErrorValue("#NUM!", "ACOTH argument absolute value must be greater than 1")
+    if name in {"COT", "CSC", "SEC", "COTH", "CSCH", "SECH"} and abs(numbers[0]) >= _TRIG_MAGNITUDE_LIMIT:
+        return ErrorValue("#NUM!", f"{name} argument absolute value must be less than 2^27")
+    if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
+        return ErrorValue("#DIV/0!", "ATAN2 of the origin")
+    if name in {"COT", "CSC"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
+    if name in {"COTH", "CSCH"} and numbers[0] == 0.0:
+        return ErrorValue("#DIV/0!", f"{name} of zero")
+    try:
+        if name == "SIN":
+            result = math.sin(numbers[0])
+        elif name == "COS":
+            result = math.cos(numbers[0])
+        elif name == "TAN":
+            result = math.tan(numbers[0])
+        elif name == "ASIN":
+            result = math.asin(numbers[0])
+        elif name == "ACOS":
+            result = math.acos(numbers[0])
+        elif name == "ATAN":
+            result = math.atan(numbers[0])
+        elif name == "SINH":
+            result = math.sinh(numbers[0])
+        elif name == "COSH":
+            result = math.cosh(numbers[0])
+        elif name == "TANH":
+            result = math.tanh(numbers[0])
+        elif name == "ASINH":
+            result = math.asinh(numbers[0])
+        elif name == "ACOSH":
+            result = math.acosh(numbers[0])
+        elif name == "ATANH":
+            result = math.atanh(numbers[0])
+        elif name == "COT":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "COT of a multiple of pi")
+            result = math.cos(numbers[0]) / sine
+        elif name == "CSC":
+            sine = math.sin(numbers[0])
+            if sine == 0.0:
+                return ErrorValue("#DIV/0!", "CSC of a multiple of pi")
+            result = 1.0 / sine
+        elif name == "SEC":
+            cosine = math.cos(numbers[0])
+            if cosine == 0.0:
+                return ErrorValue("#DIV/0!", "SEC where cosine is zero")
+            result = 1.0 / cosine
+        elif name == "ACOT":
+            # Microsoft: result in [0, pi]. pi/2 - atan(x) maps all reals into that range.
+            result = (math.pi / 2.0) - math.atan(numbers[0])
+        elif name == "COTH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "COTH of zero")
+            result = math.cosh(numbers[0]) / sinh
+        elif name == "CSCH":
+            sinh = math.sinh(numbers[0])
+            if sinh == 0.0:
+                return ErrorValue("#DIV/0!", "CSCH of zero")
+            result = 1.0 / sinh
+        elif name == "SECH":
+            result = 1.0 / math.cosh(numbers[0])
+        elif name == "ACOTH":
+            # 0.5 * ln((x+1)/(x-1)) for |x| > 1.
+            result = 0.5 * math.log((numbers[0] + 1.0) / (numbers[0] - 1.0))
+        elif name == "ATAN2":
+            # Excel ATAN2(x_num, y_num); math.atan2 takes y, then x.
+            # A signed zero is the same coordinate as zero. Leaving the sign on
+            # would make atan2 return -pi, which Microsoft's range excludes.
+            x = 0.0 if numbers[0] == 0.0 else numbers[0]
+            y = 0.0 if numbers[1] == 0.0 else numbers[1]
+            result = math.atan2(y, x)
+        elif name == "DEGREES":
+            # Form 180/pi first. angle * 180 can overflow when the conversion fits.
+            result = numbers[0] * (180.0 / math.pi)
+        else:
+            result = numbers[0] * (math.pi / 180.0)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
+    return _finite_number(result)
+def _multiple_count(number: float, significance: float, upward: bool) -> float | ErrorValue:
+    """How many whole multiples of `significance` the rounded number holds.
+
+    The quotient is rounded to a whole number by the evaluator's directed
+    rounding rule, so a quotient within `_BOUNDARY_STEPS` binary64 values of a
+    whole number is that whole number: 0.3/0.1 is three multiples, not 2.99.
+    """
+    quotient = number / significance
+    if not math.isfinite(quotient):
+        return ErrorValue("#NUM!", "quotient is outside the supported numeric range")
+    mode = "away-from-zero" if (quotient > 0) == upward else "toward-zero"
+    return _round_to_precision(quotient, 0, mode)
+
+
+def _multiple_product(count: float | ErrorValue, significance: float) -> float | ErrorValue:
+    """`count` multiples of `significance` as one binary64 product.
+
+    A product that is not a whole number and lies within `_BOUNDARY_STEPS`
+    binary64 values of its own 15-significant-digit decimal is returned as
+    that decimal, so 15 multiples of 0.1 are 1.5 and not 1.5000000000000002.
+    """
+    if isinstance(count, ErrorValue):
+        return count
+    product = count * significance
+    if not math.isfinite(product):
+        return ErrorValue("#NUM!", "result is outside the supported numeric range")
+    if product == 0 or product == math.floor(product):
+        return _finite_number(product)
+    magnitude = abs(product)
+    written = decimal.Decimal(f"{magnitude:.14e}")
+    if _steps_to(magnitude, written) <= _BOUNDARY_STEPS:
+        return _finite_number(math.copysign(float(written), product))
+    return _finite_number(product)
+
+
+def _rounded_multiple(name: str, numbers: list[float]) -> float | ErrorValue:
+    number = numbers[0]
+    if name in {"CEILING", "FLOOR"}:
+        significance = numbers[1]
+        if significance == 0:
+            if name == "CEILING":
+                return 0.0
+            return ErrorValue("#DIV/0!", "FLOOR significance is zero")
+        if number > 0 and significance < 0:
+            return ErrorValue("#NUM!", f"{name} of a positive number needs positive significance")
+        count = _multiple_count(number, significance, name == "CEILING")
+        return _multiple_product(count, significance)
+    if name in {"CEILING.MATH", "FLOOR.MATH", "CEILING.PRECISE", "FLOOR.PRECISE", "ISO.CEILING"}:
+        significance = abs(numbers[1]) if len(numbers) > 1 else 1.0
+        mode = numbers[2] if name in {"CEILING.MATH", "FLOOR.MATH"} and len(numbers) > 2 else 0.0
+        if significance == 0:
+            return 0.0
+        # PRECISE / ISO.CEILING always use abs(significance) and no mode.
+        # A nonzero MATH mode reverses the direction for negative numbers only.
+        reverse = number < 0 and mode != 0
+        ceiling = name in {"CEILING.MATH", "CEILING.PRECISE", "ISO.CEILING"}
+        upward = ceiling != reverse
+        return _multiple_product(_multiple_count(number, significance, upward), significance)
+    # MROUND rounds the computed binary64 quotient half away from zero.
+    multiple = numbers[1]
+    if (number > 0 and multiple < 0) or (number < 0 and multiple > 0):
+        return ErrorValue("#NUM!", "MROUND number and multiple must have the same sign")
+    if number == 0 or multiple == 0:
+        return 0.0
+    quotient = number / multiple
+    if not math.isfinite(quotient):
+        return ErrorValue("#NUM!", "quotient is outside the supported numeric range")
+    lower = float(math.floor(quotient))
+    count = lower + 1.0 if quotient - lower >= 0.5 else lower
+    return _multiple_product(count, multiple)
+
+
+def _scalar_math_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    low, high = _SCALAR_MATH_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+    numbers = _number_arguments(children, cells, sheet_name, budget)
+    if isinstance(numbers, ErrorValue):
+        return numbers
+    if name in {
+        "SIN",
+        "COS",
+        "TAN",
+        "ASIN",
+        "ACOS",
+        "ATAN",
+        "SINH",
+        "COSH",
+        "TANH",
+        "ASINH",
+        "ACOSH",
+        "ATANH",
+        "COT",
+        "CSC",
+        "SEC",
+        "ACOT",
+        "COTH",
+        "CSCH",
+        "SECH",
+        "ACOTH",
+        "ATAN2",
+        "DEGREES",
+        "RADIANS",
+    }:
+        return _trig_call(name, numbers)
+    if name == "PI":
+        return math.pi
+    if name in {"TRUE", "FALSE"}:
+        return name == "TRUE"
+    if name == "SIGN":
+        return 1.0 if numbers[0] > 0 else (-1.0 if numbers[0] < 0 else 0.0)
+    if name in {
+        "CEILING",
+        "FLOOR",
+        "CEILING.MATH",
+        "FLOOR.MATH",
+        "CEILING.PRECISE",
+        "FLOOR.PRECISE",
+        "ISO.CEILING",
+        "MROUND",
+    }:
+        return _rounded_multiple(name, numbers)
+    try:
+        if name == "SQRT":
+            if numbers[0] < 0:
+                return ErrorValue("#NUM!", "SQRT of a negative number")
+            return _finite_number(math.sqrt(numbers[0]))
+        if name == "POWER":
+            return _finite_number(math.pow(numbers[0], numbers[1]))
+        if name == "EXP":
+            return _finite_number(math.exp(numbers[0]))
+        if name in {"LN", "LOG10"}:
+            if numbers[0] <= 0:
+                return ErrorValue("#NUM!", f"{name} needs a positive number")
+            return _finite_number(math.log(numbers[0]) if name == "LN" else math.log10(numbers[0]))
+        number = numbers[0]
+        base = numbers[1] if len(numbers) > 1 else 10.0
+        if number <= 0 or base <= 0:
+            return ErrorValue("#NUM!", "LOG needs a positive number and a positive base")
+        if base == 1:
+            return ErrorValue("#DIV/0!", "LOG base 1 has no logarithm")
+        if base == 10:
+            return _finite_number(math.log10(number))
+        if base == 2:
+            return _finite_number(math.log2(number))
+        return _finite_number(math.log(number) / math.log(base))
+    except (OverflowError, ValueError):
+        # math raises where binary64 arithmetic gives an infinity or a NaN.
+        return ErrorValue("#NUM!", f"{name} result is outside the numeric domain")
+
+
+def _xor_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """XOR: TRUE when an odd number of logical values are TRUE.
+
+    Text and empty cells inside an array or reference are ignored, as for AND
+    and OR. Every argument is evaluated, in order.
+    """
+    arity_error = _arity_range("XOR", 1, 254, len(children))
+    if arity_error is not None:
+        return arity_error
+    tested = False
+    result = False
+    for child in children:
+        evaluated = _eval(child, cells, sheet_name, budget)
+        referenced = _keeps_reference(child, evaluated)
+        for value in _flatten((_dereference(evaluated),)):
+            if referenced and (value is None or isinstance(value, str)):
+                continue
+            tested = True
+            truth = _truth(value)
+            if isinstance(truth, ErrorValue):
+                return truth
+            result = result != truth
+    if not tested:
+        return ErrorValue("#VALUE!", "XOR has no logical values to test")
+    return result
+
+
+# NPER, depreciation (SLN/SYD/DB/DDB/VDB), and WORKINGDAY*/NETWORKDAYS*
+# (peeled from __init__.py).
+
+def _nper_call(args: tuple[object, ...]) -> object:
+    """Invert the periodic cash-flow equation under an explicit scalar profile."""
+    values: list[float] = []
+    for argument in args:
+        number = _number(argument)
+        if isinstance(number, ErrorValue):
+            return number
+        try:
+            numeric = float(number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
+        if not math.isfinite(numeric):
+            return ErrorValue("#NUM!", "financial arguments must be finite")
+        values.append(numeric)
+
+    rate, payment, present_value = values[:3]
+    optional = values[3:] + [0.0] * (2 - len(values[3:]))
+    future_value, payment_type = optional
+    if rate <= -1.0:
+        return ErrorValue("#NUM!", "rate at or below -100% is outside this evaluator profile")
+    if payment_type not in (0.0, 1.0):
+        return ErrorValue("#NUM!", "type must be 0 or 1 in this evaluator")
+
+    scale = max(abs(payment), abs(present_value), abs(future_value))
+    if scale == 0.0:
+        return ErrorValue("#NUM!", "NPER has no unique finite solution for zero cash flows")
+    scaled_payment = payment / scale
+    scaled_present = present_value / scale
+    scaled_future = future_value / scale
+
+    if rate == 0.0:
+        total_value = scaled_present + scaled_future
+        if payment == 0.0:
+            return ErrorValue(
+                "#NUM!", "NPER has no unique finite solution when rate and payment are zero"
+            )
+        if total_value == 0.0:
+            return 0.0
+        if scaled_payment == 0.0:
+            return ErrorValue("#NUM!", "NPER result exceeds the supported numeric range")
+        result = -total_value / scaled_payment
+    else:
+        rate_scale = max(1.0, abs(rate))
+        scaled_rate = rate / rate_scale
+        payment_factor = (1.0 + rate * payment_type) / rate_scale
+        numerator = scaled_payment * payment_factor - scaled_future * scaled_rate
+        denominator = scaled_payment * payment_factor + scaled_present * scaled_rate
+        if not math.isfinite(numerator) or not math.isfinite(denominator):
+            return ErrorValue("#NUM!", "NPER logarithm terms exceed the supported numeric range")
+        if numerator == 0.0 or denominator == 0.0:
+            return ErrorValue("#NUM!", "NPER has no finite logarithmic solution")
+        if (numerator < 0.0) != (denominator < 0.0):
+            return ErrorValue("#NUM!", "NPER logarithm ratio has no real solution")
+
+        # This difference-over-denominator form preserves tiny rate effects
+        # that would disappear if numerator / denominator were rounded first.
+        try:
+            ratio_delta = -(scaled_rate * (scaled_present + scaled_future) / denominator)
+        except OverflowError:
+            ratio_delta = math.inf
+        if math.isfinite(ratio_delta) and ratio_delta > -1.0:
+            log_ratio = math.log1p(ratio_delta)
+        else:
+            # Taking the difference of logs avoids overflow in the raw ratio.
+            log_ratio = math.log(abs(numerator)) - math.log(abs(denominator))
+        log_growth = math.log1p(rate)
+        result = log_ratio / log_growth
+
+    if not math.isfinite(result):
+        return ErrorValue("#NUM!", "NPER result must be finite")
+    return result
+
+def _depreciation_period(value: float, label: str) -> int | ErrorValue:
+    """Truncate a period input and keep it within the exact binary64 integer range."""
+    if abs(value) > _MAX_EXACT_DEPRECIATION_PERIOD:
+        return ErrorValue("#NUM!", f"{label} exceeds the supported exact-period range")
+    return math.trunc(value)
+
+
+def _db_rate(cost: float, salvage: float, life: int) -> float:
+    """Return DB's three-decimal rate without losing near-equal cost/salvage bits."""
+    if salvage == 0.0:
+        return 1.0
+    ratio = salvage / cost
+    log_ratio = (
+        math.log1p((salvage - cost) / cost) if ratio > 0.5 else math.log(salvage) - math.log(cost)
+    )
+    raw_rate = -math.expm1(log_ratio / life)
+    rounded = _round_to_precision(raw_rate, 3, "nearest")
+    return rounded if isinstance(rounded, float) else raw_rate
+
+
+def _db_depreciation(
+    cost: float, salvage: float, life: float, period: float, month: float
+) -> float | ErrorValue:
+    if cost <= 0.0 or salvage < 0.0 or salvage > cost:
+        return ErrorValue("#NUM!", "DB profile requires cost>0 and 0<=salvage<=cost")
+    integer_life = _depreciation_period(life, "life")
+    integer_period = _depreciation_period(period, "period")
+    integer_month = _depreciation_period(month, "month")
+    if isinstance(integer_life, ErrorValue):
+        return integer_life
+    if isinstance(integer_period, ErrorValue):
+        return integer_period
+    if isinstance(integer_month, ErrorValue):
+        return integer_month
+    if integer_life < 1 or integer_period < 1 or integer_period > integer_life + 1:
+        return ErrorValue(
+            "#NUM!", "DB life and period must fit the positive life-plus-final-period profile"
+        )
+    if not 1 <= integer_month <= 12:
+        return ErrorValue("#NUM!", "DB month must truncate to an integer from 1 through 12")
+
+    rate = _db_rate(cost, salvage, integer_life)
+    first = cost * rate * (integer_month / 12.0)
+    remaining_after_first = cost - first
+    if integer_period == 1:
+        result = first
+    elif integer_period == integer_life + 1:
+        remaining = remaining_after_first * math.pow(1.0 - rate, integer_life - 1)
+        result = remaining * rate * ((12 - integer_month) / 12.0)
+    else:
+        remaining = remaining_after_first * math.pow(1.0 - rate, integer_period - 2)
+        result = remaining * rate
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "DB result must be finite")
+
+
+def _ddb_depreciation(
+    cost: float, salvage: float, life: float, period: float, factor: float
+) -> float | ErrorValue:
+    if cost < 0.0 or salvage < 0.0 or salvage > cost or factor <= 0.0:
+        return ErrorValue("#NUM!", "DDB profile requires cost>=salvage>=0 and factor>0")
+    integer_life = _depreciation_period(life, "life")
+    integer_period = _depreciation_period(period, "period")
+    if isinstance(integer_life, ErrorValue):
+        return integer_life
+    if isinstance(integer_period, ErrorValue):
+        return integer_period
+    if integer_life < 1 or integer_period < 1 or integer_period > integer_life:
+        return ErrorValue("#NUM!", "DDB period must truncate to an integer from 1 through life")
+
+    rate = factor / integer_life
+    depreciable_basis = cost - salvage
+    if integer_period == 1 and rate >= 1.0:
+        return depreciable_basis
+    if rate == 0.0:
+        if cost == 0.0:
+            return 0.0
+        # A positive factor divided by a large life can underflow to zero
+        # even when cost*factor/life is representable. Compute that amount
+        # in log space; the omitted geometric decay is below binary64
+        # precision throughout the accepted period range for this branch.
+        try:
+            amount = math.exp(math.log(cost) + math.log(factor) - math.log(integer_life))
+        except OverflowError:
+            return ErrorValue("#NUM!", "DDB result must be finite")
+        result = min(amount, depreciable_basis)
+        return result if math.isfinite(result) else ErrorValue("#NUM!", "DDB result must be finite")
+    if rate >= 1.0:
+        return 0.0
+    book_value = cost * math.pow(1.0 - rate, integer_period - 1)
+    available = max(book_value - salvage, 0.0)
+    result = min(book_value * rate, available)
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "DDB result must be finite")
+
+
+def _vdb_switches_at(
+    cost: float,
+    salvage: float,
+    life: float,
+    factor: float,
+    rate: float,
+    log_q: float,
+    period: int,
+) -> bool:
+    remaining_life = life - period
+    if remaining_life <= 0.0 or cost <= salvage:
+        return False
+    if rate >= 1.0:
+        return period == 0 and life < 1.0
+
+    log_book = math.log(cost) + period * log_q
+    if salvage > 0.0 and log_book <= math.log(salvage):
+        return False
+    if remaining_life < 1.0:
+        # The DDB amount is capped at the remaining basis, while SLN spreads
+        # that basis over a sub-period. The reference behavior switches here.
+        return True
+
+    log_available = (
+        log_book
+        if salvage == 0.0
+        else log_book + math.log(-math.expm1(math.log(salvage) - log_book))
+    )
+    log_ddb = log_book + math.log(factor) - math.log(life)
+    log_sln = log_available - math.log(remaining_life)
+    return log_ddb < log_sln
+
+
+def _vdb_switch_period(
+    cost: float, salvage: float, life: float, factor: float, rate: float, log_q: float
+) -> int | None:
+    """Find the first DDB period where SLN wins, in logarithmic time."""
+    if cost <= salvage:
+        return None
+    period_count = math.ceil(life)
+    last = period_count - 1
+    if not _vdb_switches_at(cost, salvage, life, factor, rate, log_q, last):
+        return None
+    low = 0
+    high = last
+    while low < high:
+        middle = (low + high) // 2
+        if _vdb_switches_at(cost, salvage, life, factor, rate, log_q, middle):
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def _vdb_cap_period(
+    cost: float, salvage: float, life: float, rate: float, log_q: float
+) -> int | None:
+    """Find the final capped DDB period without traversing the schedule."""
+    if salvage <= 0.0 or cost <= salvage or rate == 0.0:
+        return None
+    if rate >= 1.0:
+        return 0
+
+    period_count = math.ceil(life)
+    log_cost = math.log(cost)
+    log_salvage = math.log(salvage)
+
+    def capped_after(period: int) -> bool:
+        return log_cost + (period + 1) * log_q <= log_salvage
+
+    last = period_count - 1
+    if not capped_after(last):
+        return None
+    low = 0
+    high = last
+    while low < high:
+        middle = (low + high) // 2
+        if capped_after(middle):
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def _vdb_period_amount(
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    period: int,
+) -> float:
+    if basis <= 0.0:
+        return 0.0
+    if rate >= 1.0:
+        return basis if period == 0 else 0.0
+    if rate == 0.0:
+        amount = math.exp(math.log(cost) + math.log(factor) - math.log(life))
+        prior = amount * period
+        remaining = max(basis - min(prior, basis), 0.0)
+        return min(amount, remaining)
+
+    log_book = math.log(cost) + period * log_q
+    book = math.exp(log_book)
+    available = max(book - salvage, 0.0)
+    return min(book * rate, available)
+
+
+def _vdb_geometric_sum(cost: float, rate: float, log_q: float, start: int, count: int) -> float:
+    if count <= 0:
+        return 0.0
+    log_first_book = math.log(cost) + start * log_q
+    first_book = math.exp(log_first_book)
+    fraction_depreciated = -math.expm1(count * log_q)
+    return max(first_book * fraction_depreciated, 0.0)
+
+
+def _vdb_declining_sum(
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    cap_period: int | None,
+    start: int,
+    count: int,
+) -> float:
+    if count <= 0 or basis <= 0.0:
+        return 0.0
+    if rate >= 1.0:
+        return basis if start == 0 else 0.0
+    if rate == 0.0:
+        amount = math.exp(math.log(cost) + math.log(factor) - math.log(life))
+        prior = amount * start
+        already_depreciated = min(prior, basis)
+        available = max(basis - already_depreciated, 0.0)
+        return min(amount * count, available)
+
+    uncapped_count = count if cap_period is None else max(min(count, cap_period - start), 0)
+    total = _vdb_geometric_sum(cost, rate, log_q, start, uncapped_count)
+    if cap_period is not None and start <= cap_period < start + count:
+        log_cap_book = math.log(cost) + cap_period * log_q
+        total += max(math.exp(log_cap_book) - salvage, 0.0)
+    return min(max(total, 0.0), basis)
+
+
+def _vdb_declining_interval(
+    start: float,
+    end: float,
+    cost: float,
+    salvage: float,
+    basis: float,
+    factor: float,
+    life: float,
+    rate: float,
+    log_q: float,
+    cap_period: int | None,
+) -> float:
+    first_period = math.floor(start)
+    last_period = math.floor(end)
+    if first_period == last_period:
+        amount = _vdb_period_amount(cost, salvage, basis, factor, life, rate, log_q, first_period)
+        return amount * (end - start)
+
+    first_amount = _vdb_period_amount(cost, salvage, basis, factor, life, rate, log_q, first_period)
+    total = first_amount * (first_period + 1.0 - start)
+    interior_start = first_period + 1
+    interior_count = max(last_period - interior_start, 0)
+    total += _vdb_declining_sum(
+        cost, salvage, basis, factor, life, rate, log_q, cap_period, interior_start, interior_count
+    )
+    if end > last_period:
+        last_amount = _vdb_period_amount(
+            cost, salvage, basis, factor, life, rate, log_q, last_period
+        )
+        total += last_amount * (end - last_period)
+    return min(max(total, 0.0), basis)
+
+
+def _vdb_depreciation(
+    cost: float,
+    salvage: float,
+    life: float,
+    start: float,
+    end: float,
+    factor: float,
+    no_switch: bool,
+) -> float | ErrorValue:
+    if cost <= 0.0 or salvage < 0.0 or salvage > cost or life <= 0.0 or factor <= 0.0:
+        return ErrorValue(
+            "#NUM!", "VDB profile requires cost>0, 0<=salvage<=cost, life>0, and factor>0"
+        )
+    if life > _MAX_EXACT_DEPRECIATION_PERIOD:
+        return ErrorValue("#NUM!", "VDB life exceeds the supported exact-period range")
+    if start < 0.0 or end < start or end > life:
+        return ErrorValue("#NUM!", "VDB profile requires 0<=start_period<=end_period<=life")
+
+    basis = cost - salvage
+    if basis == 0.0 or start == end:
+        return 0.0
+
+    rate = 1.0 if factor >= life else factor / life
+    log_q = math.log1p(-rate) if rate < 1.0 else 0.0
+    cap_period = _vdb_cap_period(cost, salvage, life, rate, log_q)
+    switch_period = (
+        None if no_switch else _vdb_switch_period(cost, salvage, life, factor, rate, log_q)
+    )
+    if switch_period is None or end <= switch_period:
+        result = _vdb_declining_interval(
+            start, end, cost, salvage, basis, factor, life, rate, log_q, cap_period
+        )
+    else:
+        result = 0.0
+        if start < switch_period:
+            result += _vdb_declining_interval(
+                start,
+                float(switch_period),
+                cost,
+                salvage,
+                basis,
+                factor,
+                life,
+                rate,
+                log_q,
+                cap_period,
+            )
+        straight_start = max(start, float(switch_period))
+        log_book = math.log(cost) + switch_period * log_q if rate < 1.0 else math.log(cost)
+        remaining_basis = max(math.exp(log_book) - salvage, 0.0)
+        remaining_life = life - switch_period
+        result += remaining_basis * ((end - straight_start) / remaining_life)
+        result = min(result, basis)
+
+    return result if math.isfinite(result) else ErrorValue("#NUM!", "VDB result must be finite")
+
+
+def _depreciation_call(name: str, args: tuple[object, ...]) -> object:
+    """Evaluate scalar depreciation kernels after shared coercion and validation."""
+    if name == "VDB":
+        values: list[float] = []
+        for argument in args[:5]:
+            number = _number(argument)
+            if isinstance(number, ErrorValue):
+                return number
+            try:
+                numeric = float(number)
+            except (OverflowError, TypeError, ValueError):
+                return ErrorValue("#NUM!", "VDB argument is outside the supported numeric range")
+            if not math.isfinite(numeric):
+                return ErrorValue("#NUM!", "VDB arguments must be finite")
+            values.append(numeric)
+
+        factor = 2.0
+        if len(args) >= 6 and args[5] is not _OPTIONAL_OMITTED:
+            number = _number(args[5])
+            if isinstance(number, ErrorValue):
+                return number
+            try:
+                factor = float(number)
+            except (OverflowError, TypeError, ValueError):
+                return ErrorValue("#NUM!", "VDB factor is outside the supported numeric range")
+            if not math.isfinite(factor):
+                return ErrorValue("#NUM!", "VDB arguments must be finite")
+
+        no_switch = False
+        if len(args) >= 7 and args[6] is not _OPTIONAL_OMITTED:
+            no_switch = _truth(args[6])
+            if isinstance(no_switch, ErrorValue):
+                return no_switch
+            if isinstance(args[6], (int, float)) and not isinstance(args[6], bool):
+                if not math.isfinite(float(args[6])):
+                    return ErrorValue("#NUM!", "VDB arguments must be finite")
+
+        return _vdb_depreciation(*values, factor, no_switch)
+
+    values: list[float] = []
+    for argument in args:
+        number = _number(argument)
+        if isinstance(number, ErrorValue):
+            return number
+        try:
+            numeric = float(number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue(
+                "#NUM!", "depreciation argument is outside the supported numeric range"
+            )
+        if not math.isfinite(numeric):
+            return ErrorValue("#NUM!", "depreciation arguments must be finite")
+        values.append(numeric)
+
+    cost, salvage, life = values[:3]
+    if name == "DB":
+        month = 12.0 if len(args) == 4 else values[4]
+        return _db_depreciation(cost, salvage, life, values[3], month)
+    if name == "DDB":
+        factor = 2.0 if len(args) == 4 else values[4]
+        return _ddb_depreciation(cost, salvage, life, values[3], factor)
+    if cost < 0.0 or salvage < 0.0 or life <= 0.0:
+        return ErrorValue("#NUM!", "cost and salvage must be nonnegative and life must be positive")
+
+    depreciable_basis = cost - salvage
+    if name == "SLN":
+        result = depreciable_basis / life
+    else:
+        period = values[3]
+        if period <= 0.0 or period > life:
+            return ErrorValue("#NUM!", "period must be greater than zero and no greater than life")
+        # Keep the period weight bounded before scaling the basis. Dividing
+        # 2 by a tiny fractional life first can overflow even when the final
+        # product is finite.
+        period_weight = 2.0 * ((life - period + 1.0) / (life + 1.0))
+        result = (depreciable_basis / life) * period_weight
+
+    if not math.isfinite(result):
+        return ErrorValue("#NUM!", "depreciation result must be finite")
+    return result
+
+_STANDARD_WEEKEND = (False, False, False, False, False, True, True)
+
+
+def _workday_date_serial(value: object, *, out_of_range_code: str = "#VALUE!") -> int | ErrorValue:
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        finite = math.isfinite(number)
+    except OverflowError:
+        finite = False
+    if not finite:
+        return ErrorValue("#NUM!", "date argument must be finite")
+    serial_day = math.floor(number)
+    if not 0 <= serial_day <= _MAX_EXCEL_DATE_SERIAL:
+        return ErrorValue(out_of_range_code, "date argument is outside the supported range")
+    return serial_day
+
+
+def _workday_holidays(
+    value: object, *, out_of_range_code: str = "#VALUE!"
+) -> set[int] | ErrorValue:
+    if isinstance(value, ErrorValue):
+        return value
+    is_range = isinstance(value, _Range)
+    # An array constant is a list of values, not a cell range, so text in it
+    # is not the ignored text cell of a holiday range.
+    if is_range:
+        values = value.values
+    elif isinstance(value, ArrayValue):
+        values = tuple(item for row in value.rows for item in row)
+    else:
+        values = (value,)
+    holidays: set[int] = set()
+    for item in values:
+        if item is None or item == "":
+            continue
+        # Text inside a referenced holidays range is ignored as a non-date cell.
+        if is_range and isinstance(item, str):
+            continue
+        serial_day = _workday_date_serial(item, out_of_range_code=out_of_range_code)
+        if isinstance(serial_day, ErrorValue):
+            return serial_day
+        holidays.add(serial_day)
+    return holidays
+
+
+def _is_nonworking_day(serial_day: int, weekend: tuple[bool, ...]) -> bool:
+    monday_first_weekday = (_excel_sunday_zero_weekday(serial_day) + 6) % 7
+    return weekend[monday_first_weekday]
+
+
+def _weekend_mask(value: object) -> tuple[bool, ...] | ErrorValue:
+    if isinstance(value, str):
+        if len(value) != 7 or any(character not in "01" for character in value):
+            return ErrorValue("#VALUE!", "weekend mask must contain exactly seven 0/1 characters")
+        return tuple(character == "1" for character in value)
+    if isinstance(value, _Range):
+        return ErrorValue("#VALUE!", "weekend must be a scalar code or mask")
+    number = _number(value)
+    if isinstance(number, ErrorValue):
+        return number
+    try:
+        finite = math.isfinite(number)
+    except OverflowError:
+        finite = False
+    if not finite or math.trunc(number) != number:
+        return ErrorValue("#NUM!", "weekend code must be a supported integer")
+    code = int(number)
+    if 1 <= code <= 7:
+        first_weekend_day = (code - 3) % 7
+        return tuple(
+            index in {first_weekend_day, (first_weekend_day + 1) % 7} for index in range(7)
+        )
+    if 11 <= code <= 17:
+        weekend_day = (code - 12) % 7
+        return tuple(index == weekend_day for index in range(7))
+    return ErrorValue("#NUM!", "weekend code must be 1-7 or 11-17")
+
+
+def _business_days_in_range(
+    first_day: int,
+    last_day: int,
+    holidays: list[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int:
+    if first_day > last_day:
+        return 0
+    length = last_day - first_day + 1
+    full_weeks, remaining_days = divmod(length, 7)
+    count = full_weeks * (7 - sum(weekend))
+    first_remainder_day = first_day + full_weeks * 7
+    for offset in range(remaining_days):
+        if not _is_nonworking_day(first_remainder_day + offset, weekend):
+            count += 1
+    first_holiday = bisect_left(holidays, first_day)
+    after_last_holiday = bisect_right(holidays, last_day)
+    return count - (after_last_holiday - first_holiday)
+
+
+def _weekday_holidays(
+    holidays: set[int], weekend: tuple[bool, ...] = _STANDARD_WEEKEND
+) -> list[int]:
+    return sorted(holiday for holiday in holidays if not _is_nonworking_day(holiday, weekend))
+
+
+def _networkdays_count(
+    start_day: int,
+    end_day: int,
+    holidays: set[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int:
+    direction = 1 if start_day <= end_day else -1
+    first_day, last_day = sorted((start_day, end_day))
+    return direction * _business_days_in_range(
+        first_day, last_day, _weekday_holidays(holidays, weekend), weekend
+    )
+
+
+def _workday_result(
+    start_day: int,
+    offset: int,
+    holidays: set[int],
+    weekend: tuple[bool, ...] = _STANDARD_WEEKEND,
+) -> int | None:
+    if offset == 0:
+        return start_day
+    direction = 1 if offset > 0 else -1
+    maximum_distance = _MAX_EXCEL_DATE_SERIAL - start_day if direction > 0 else start_day
+    if maximum_distance == 0:
+        return None
+    holiday_days = _weekday_holidays(holidays, weekend)
+
+    def count_at_distance(distance: int) -> int:
+        if direction > 0:
+            return _business_days_in_range(
+                start_day + 1, start_day + distance, holiday_days, weekend
+            )
+        return _business_days_in_range(start_day - distance, start_day - 1, holiday_days, weekend)
+
+    target = abs(offset)
+    if count_at_distance(maximum_distance) < target:
+        return None
+    low, high = 1, maximum_distance
+    while low < high:
+        middle = (low + high) // 2
+        if count_at_distance(middle) >= target:
+            high = middle
+        else:
+            low = middle + 1
+    return start_day + direction * low
+
+
+def _working_day_call(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    international = name.endswith(".INTL")
+    is_workday = name.startswith("WORKDAY")
+    maximum_arity = 4 if international else 3
+    if not 2 <= len(arguments) <= maximum_arity:
+        return _arity(name, f"2 or {maximum_arity}", len(arguments))
+
+    holiday_index = 3 if international else 2
+    # Shared precedence: evaluate scalar slots (and a scalar holiday) first,
+    # refuse ranges on date/day/weekend, then first error before domain checks.
+    start_value = _eval_value(arguments[0], cells, sheet_name, budget)
+    second_value = _eval_value(arguments[1], cells, sheet_name, budget)
+    weekend_value: object | None = None
+    if international and len(arguments) >= 3 and arguments[2].kind != "missing":
+        weekend_value = _eval_value(arguments[2], cells, sheet_name, budget)
+    holiday_value: object | None = None
+    if len(arguments) > holiday_index and arguments[holiday_index].kind != "missing":
+        holiday_value = _eval_value(arguments[holiday_index], cells, sheet_name, budget)
+
+    scalar_slots: list[object] = [start_value, second_value]
+    if weekend_value is not None:
+        scalar_slots.append(weekend_value)
+    if any(isinstance(value, (_Range, ArrayValue)) for value in scalar_slots):
+        return ErrorValue("#VALUE!", f"{name} date/day/weekend arguments must be scalar")
+    if holiday_value is not None and not isinstance(holiday_value, (_Range, ArrayValue)):
+        scalar_slots.append(holiday_value)
+    for value in scalar_slots:
+        if isinstance(value, ErrorValue):
+            return value
+
+    date_range_error = "#NUM!" if international else "#VALUE!"
+    start_day = _workday_date_serial(start_value, out_of_range_code=date_range_error)
+    if isinstance(start_day, ErrorValue):
+        return start_day
+
+    if is_workday:
+        days = _number(second_value)
+        if isinstance(days, ErrorValue):
+            return days
+        try:
+            finite = math.isfinite(days)
+        except OverflowError:
+            finite = False
+        if not finite or abs(days) > _MAX_EXCEL_DATE_SERIAL + 1:
+            return ErrorValue("#NUM!", "working-day offset is outside the supported range")
+        offset = math.trunc(days)
+        if abs(offset) > _MAX_EXCEL_DATE_SERIAL + 1:
+            return ErrorValue("#NUM!", "working-day offset is outside the supported range")
+    else:
+        end_day = _workday_date_serial(second_value, out_of_range_code=date_range_error)
+        if isinstance(end_day, ErrorValue):
+            return end_day
+
+    weekend = _STANDARD_WEEKEND
+    if weekend_value is not None:
+        weekend_result = _weekend_mask(weekend_value)
+        if isinstance(weekend_result, ErrorValue):
+            return weekend_result
+        weekend = weekend_result
+    if name == "WORKDAY.INTL" and all(weekend):
+        return ErrorValue("#VALUE!", "WORKDAY.INTL does not accept a seven-day weekend")
+
+    holidays: set[int] = set()
+    if holiday_value is not None:
+        holiday_result = _workday_holidays(holiday_value, out_of_range_code=date_range_error)
+        if isinstance(holiday_result, ErrorValue):
+            return holiday_result
+        holidays = holiday_result
+
+    if not is_workday:
+        return _networkdays_count(start_day, end_day, holidays, weekend)
+    result = _workday_result(start_day, offset, holidays, weekend)
+    if result is None:
+        return ErrorValue("#NUM!", "WORKDAY result is outside the supported date range")
+    return result

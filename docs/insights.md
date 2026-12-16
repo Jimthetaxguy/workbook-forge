@@ -14,10 +14,12 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 429 implemented / 92 catalog-only of
-521 inventory functions; 3,771 shared fixture cases; 429 semantic specs; every
-implemented function is still `evidence_grade: dual_engine` and
-`profile_class: unclassified`; zero `excel_observed`.
+**Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
+521 inventory functions; 3,997 shared fixture cases; 466 semantic specs;
+456 remain `evidence_grade: dual_engine` and ten (`LET`, `VALUETOTEXT`,
+`BESSELI`/`BESSELK`/`BESSELY`, `FORMULATEXT`, `ISFORMULA`, `ISREF`, `SHEET`,
+`SHEETS`) are `expected_value`; all are still `profile_class: unclassified`;
+zero `excel_observed`.
 
 ---
 
@@ -77,11 +79,12 @@ Nothing here invents an Excel result.
 | **Status** | Closed: both engines skip other-type values in approximate `MATCH`/`VLOOKUP`, matching the HLOOKUP same-type profile. |
 | **Evidence** | Fixtures `match-approximate-mixed-type-skips-profile`, `vlookup-approximate-mixed-type-skips-profile`. |
 
-### P0-6 — Financial / coupon / date error precedence
+### P0-6 — Financial / coupon / date error precedence ~~(closed)~~
 
 | | |
 | --- | --- |
-| **Evidence** | `docs/behavior-profiles.md` TVM and depreciation sections mark error precedence as unverified profiles; engine audits still list argument-order disagreements on financial, coupon, and date functions that evaluate/validate in different orders. Scalar math already has an explicit left-to-right profile with fixtures (`scalar-first-error-in-argument-order`, etc.). |
+| **Status** | Closed: both engines share the scalar-math left-to-right helper (`scalar_arguments` / `_scalar_arguments`, with optional omitted slots). TVM / IPMT / PPMT / CUM* / COUP* / NPER / depreciation / VDB / WORKDAY* evaluate while holding Excel errors as values, refuse ranges first, then return the first error before coercion/domain. Differential probe cases that previously disagreed (`FV(#N/A,1/0,…)`, `IPMT(#N/A,1E308*10,…)`, COUP domain-vs-error, WORKDAY domain-vs-error) now agree. Fixtures `fv-first-error-in-argument-order-profile`, `coup-error-precedes-domain-profile`, `workday-error-precedes-domain-profile`, etc. |
+| **Evidence** | Shared helper + profile fixtures; `docs/behavior-profiles.md` TVM / coupon / WORKDAY notes. Excel not observed — Jim spot-check still useful for holiday-range error cells and any Excel divergence from the profile. |
 | **Impact** | Silent dual-engine drift on `#NUM!` vs `#VALUE!` vs `#N/A` when several arguments are wrong. |
 | **Effort** | `M` (sweep + shared helper). |
 | **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
@@ -106,7 +109,7 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: all 249 implemented functions are `dual_engine` / `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
+| **Evidence** | Appendix: 455 `dual_engine` + five `expected_value` (`LET`, `VALUETOTEXT`, `BESSELI`/`K`/`Y`); all 460 `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
 | **Impact** | Strict export (`strict_evidence=True`) would refuse almost everything; marketing and agent claims cannot say "Excel-compatible". |
 | **Effort** | `L` as a program; first slice `S`. |
 | **PR slice** | Sanitize and commit the scalar operating-scenario receipt (spec 01); mark the bound cells `excel_observed`; leave function-wide grades for follow-ups. |
@@ -124,8 +127,12 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-92 catalog-only names. **Skipped families** from the appendix: BESSEL*,
-ARRAYTOTEXT, ODDF*/ODDL*. Rank 6 reciprocal trigonometry and rank 7 simple
+55 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
+`ARRAYTOTEXT`. `TEXTSPLIT` shipped 2026-12-15 (array result, no spill).
+`LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY` shipped
+2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
+(`MMULT`/…), `LOOKUP`, and `PERCENTOF` shipped 2026-12-15 (batch thirteen).
+Rank 6 reciprocal trigonometry and rank 7 simple
 financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/
 `DOLLARDE`/`DOLLARFR`/`ISPMT`) shipped 2026-12-13 / 2026-12-14. Rank 3 ledger
 text formats (`TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR`) plus
@@ -157,10 +164,10 @@ hypothesis/descriptive batch (2026-12-15).
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. Follow-on `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` shipped 2026-12-14; `ARRAYTOTEXT` deferred (General-format rendering). Still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. Follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
-| 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Leave odd first/last (`ODDF*`/`ODDL*`) for later. |
+| 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
-| 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, and descriptive aggregates shipped in the follow-on batch the same day. Leftover ETS/`LINEST`/`FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A` remain. | `L` | Closed for the erf/distributions and hypothesis/descriptive slices; leave ETS/`LINEST` and specialty distributions for later. |
-| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; BESSEL* deferred (printed J digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
+| 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, descriptive aggregates, `FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A`, and single-variable `LINEST`/`LOGEST`/`TREND`/`GROWTH` shipped the same day. Leftover `FORECAST.ETS*` and multiple regression remain. | `L` | Closed for the erf/distributions, hypothesis/descriptive, and single-variable LINEST slices; leave ETS and multiple regression for later. |
+| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; `BESSELI`/`K`/`Y` + `LET`/`VALUETOTEXT` shipped 2026-12-15; `BESSELJ` deferred (printed digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---
 
@@ -168,15 +175,15 @@ hypothesis/descriptive batch (2026-12-15).
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths ~~(text/lookup extract landed)~~
+### P1-B1 — Evaluator monoliths ~~(NPER / depreciation / WORKINGDAY peels landed)~~
 
 | | |
 | --- | --- |
-| **Status** | Second extract: Python aggregates/stat (`PRODUCT`…`SUMPRODUCT`) and iterative cash-flow (`NPV`…`MIRR`) join text/lookup/type-info/simple-financial in `python/workbook_forge/worksheet_functions.py`. Rust `eval_call` also peels `SUM`/`AVERAGE`/`COUNT`/`COUNTBLANK`/`AND`/`OR` into `rust/src/worksheet_functions.rs` (alongside the earlier clock/trunc/type-info peels). Paired audit lists both modules. Remaining debt: Python scalar math and XOR still in `__init__.py`; Rust `lib.rs` still holds the large positional text/date/lookup and TVM/depreciation tails. |
+| **Status** | Fourth extract: Python and Rust move `NPER`, depreciation (`SLN`/`SYD`/`DB`/`DDB`/`VDB`), and `WORKDAY*`/`NETWORKDAYS*` into `worksheet_functions.*` (joining scalar math/XOR/bit, TVM payment, aggregates/cash-flow/text/lookup). Rank-13 leftover: AVERAGEA now shares the A-collector with a `text_in_ref` mode (`zero` vs `skip`). Paired audit lists both modules. Remaining debt: Rust `lib.rs` still holds positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`) and AMOR*/coupon day-count helpers; optional family dispatch map still open. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for aggregate/cash-flow and core SUM/COUNT edits; further family extracts still needed. |
-| **Effort** | Remaining program `M`–`L`. |
-| **PR slice** | Next: move Python scalar math (including reciprocal trig) + XOR into `worksheet_functions.py`, or peel Rust positional text/date/lookup or TVM/depreciation from `eval_call`. |
+| **Impact** | Review cost and merge conflicts drop for NPER/depreciation/working-day edits; further family extracts still available. |
+| **Effort** | Remaining program `S`–`M`. |
+| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH` / `TEXTBEFORE`/`TEXTAFTER`) or AMOR*/coupon helpers from `lib.rs`. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -204,8 +211,8 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | P0-1 closed with Rust `to_whole_number` beside Python `_whole_number` for the refused character-count family. Truncating helpers remain for `REPT`/`REPLACE`/`INDEX` positions. Financial precedence (P0-6) still re-stated per family. |
-| **PR slice** | After P0-6 settles, share one precedence helper per language across financial/coupon/date families. |
+| **Status** | P0-1 closed with Rust `to_whole_number` beside Python `_whole_number` for the refused character-count family. Truncating helpers remain for `REPT`/`REPLACE`/`INDEX` positions. P0-6 closed: one precedence helper per language now covers financial/coupon/date scalar slots. |
+| **PR slice** | Done with P0-6. |
 
 ---
 
@@ -222,7 +229,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Evidence** | All 249 functions `dual_engine` + `unclassified`. `docs/evidence-grades.md` describes grades the catalog never applies. |
+| **Evidence** | 455 `dual_engine` + five `expected_value`; all 460 `unclassified`. `docs/evidence-grades.md` describes grades the catalog rarely applies. |
 | **Impact** | Strict export gate and reviewer tooling have nothing to rank. |
 | **Effort** | `S` for a pilot set. |
 | **PR slice** | Classify a small semantic set (`SUM`, `IF`, `DATE`, text helpers) as `semantic` vs `cosmetic`; attach `excel_observed` only with a committed receipt. |
@@ -253,9 +260,9 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 1. ~~**Parity fix P0-1…P0-5**~~ — closed (fractional integers; DATE month-zero; TEXTAFTER empty; lookup error-cell policy; mixed-type approximate match). Excel spot-check still open where noted as profile.
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
-3. **P0-6** financial precedence (sibling coupon/price batch owns helpers). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
+3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info then aggregates/cash-flow landed; continue with scalar math/XOR and more Rust `eval_call` peels (coordinate with catalog batches).
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, Rust TVM, then NPER/depreciation/WORKINGDAY* peels landed; optional positional text/date / AMOR* peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---

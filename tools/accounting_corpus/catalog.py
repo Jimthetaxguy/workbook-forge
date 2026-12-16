@@ -23,34 +23,9 @@ UNSUPPORTED_WANTED: tuple[dict[str, str], ...] = (
         "workaround": "Use fixed sheet-qualified ranges per entity",
     },
     {
-        "name": "MMULT",
-        "want": "Matrix multiply for multi-factor apportionment",
-        "workaround": "SUMPRODUCT over explicit factor columns",
-    },
-    {
-        "name": "MINVERSE",
-        "want": "Solve linear allocation systems",
-        "workaround": "Closed-form percentage allocations with SUM checks",
-    },
-    {
-        "name": "LOOKUP",
-        "want": "Approximate legacy lookups",
-        "workaround": "VLOOKUP / XLOOKUP / INDEX+MATCH (all supported)",
-    },
-    {
-        "name": "TREND",
-        "want": "Linear trend projections",
-        "workaround": "FORECAST.LINEAR / SLOPE / INTERCEPT, or authored arithmetic",
-    },
-    {
-        "name": "GROWTH",
-        "want": "Exponential growth projections",
-        "workaround": "POWER / successive growth factors",
-    },
-    {
-        "name": "LINEST",
-        "want": "Regression coefficients for sensitivity",
-        "workaround": "Supply coefficients as inputs; STDEV.P/S for dispersion",
+        "name": "FORECAST.ETS",
+        "want": "Seasonal exponential-smoothing forecasts",
+        "workaround": "FORECAST.LINEAR / TREND / GROWTH for non-seasonal series",
     },
 )
 

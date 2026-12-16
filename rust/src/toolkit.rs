@@ -6,7 +6,7 @@ use crate::lookup_index::LookupCaches;
 use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::{
     DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
-    evaluate_result_with_caches,
+    evaluate_result_with_workbook_meta,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value as JsonValue, json};
@@ -53,6 +53,9 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "AVERAGEIF",
     "AVERAGEIFS",
     "BASE",
+    "BESSELI",
+    "BESSELK",
+    "BESSELY",
     "BETA.DIST",
     "BETADIST",
     "BETAINV",
@@ -123,10 +126,13 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "DATE",
     "DATEDIF",
     "DATEVALUE",
+    "DAVERAGE",
     "DAY",
     "DAYS",
     "DAYS360",
     "DB",
+    "DCOUNT",
+    "DCOUNTA",
     "DDB",
     "DEC2BIN",
     "DEC2HEX",
@@ -135,12 +141,21 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "DEGREES",
     "DELTA",
     "DEVSQ",
+    "DGET",
     "DISC",
+    "DMAX",
+    "DMIN",
     "DOLLAR",
     "DOLLARDE",
     "DOLLARFR",
+    "DPRODUCT",
     "DROP",
+    "DSTDEV",
+    "DSTDEVP",
+    "DSUM",
     "DURATION",
+    "DVAR",
+    "DVARP",
     "EDATE",
     "EFFECT",
     "EOMONTH",
@@ -175,6 +190,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "FLOOR.PRECISE",
     "FORECAST",
     "FORECAST.LINEAR",
+    "FORMULATEXT",
     "FREQUENCY",
     "FTEST",
     "FV",
@@ -190,6 +206,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "GCD",
     "GEOMEAN",
     "GESTEP",
+    "GROWTH",
     "HARMEAN",
     "HEX2BIN",
     "HEX2DEC",
@@ -238,6 +255,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ISERR",
     "ISERROR",
     "ISEVEN",
+    "ISFORMULA",
     "ISLOGICAL",
     "ISNA",
     "ISNONTEXT",
@@ -246,32 +264,40 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ISODD",
     "ISOWEEKNUM",
     "ISPMT",
+    "ISREF",
     "ISTEXT",
     "KURT",
     "LARGE",
     "LCM",
     "LEFT",
     "LEN",
+    "LET",
+    "LINEST",
     "LN",
     "LOG",
     "LOG10",
+    "LOGEST",
     "LOGINV",
     "LOGNORM.DIST",
     "LOGNORM.INV",
     "LOGNORMDIST",
+    "LOOKUP",
     "LOWER",
     "MATCH",
     "MAX",
     "MAXA",
     "MAXIFS",
+    "MDETERM",
     "MDURATION",
     "MEDIAN",
     "MID",
     "MIN",
     "MINA",
     "MINIFS",
+    "MINVERSE",
     "MINUTE",
     "MIRR",
+    "MMULT",
     "MOD",
     "MODE",
     "MODE.MULT",
@@ -279,6 +305,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "MONTH",
     "MROUND",
     "MULTINOMIAL",
+    "MUNIT",
     "N",
     "NA",
     "NEGBINOM.DIST",
@@ -303,6 +330,10 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "OCT2DEC",
     "OCT2HEX",
     "ODD",
+    "ODDFPRICE",
+    "ODDFYIELD",
+    "ODDLPRICE",
+    "ODDLYIELD",
     "OFFSET",
     "OR",
     "PDURATION",
@@ -310,6 +341,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "PERCENTILE",
     "PERCENTILE.EXC",
     "PERCENTILE.INC",
+    "PERCENTOF",
     "PERCENTRANK",
     "PERCENTRANK.EXC",
     "PERCENTRANK.INC",
@@ -359,6 +391,8 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "SECOND",
     "SEQUENCE",
     "SERIESSUM",
+    "SHEET",
+    "SHEETS",
     "SIGN",
     "SIN",
     "SINH",
@@ -409,6 +443,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "TEXTAFTER",
     "TEXTBEFORE",
     "TEXTJOIN",
+    "TEXTSPLIT",
     "TIME",
     "TIMEVALUE",
     "TINV",
@@ -416,6 +451,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "TODAY",
     "TOROW",
     "TRANSPOSE",
+    "TREND",
     "TRIM",
     "TRIMMEAN",
     "TRIMRANGE",
@@ -428,6 +464,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "UNIQUE",
     "UPPER",
     "VALUE",
+    "VALUETOTEXT",
     "VAR",
     "VAR.P",
     "VAR.S",
@@ -1091,6 +1128,7 @@ fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
         Expr::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
         Expr::Error(error) => error.to_string(),
         Expr::Missing => String::new(),
+        Expr::Ident(name) => name.clone(),
         Expr::Native(_) => {
             return Err(ToolkitError::new(
                 "unsupported_operation",
@@ -2220,7 +2258,20 @@ fn evaluate_node<'a>(
         }
     }
     let sheet = current.rsplit_once('!').unwrap().0;
-    match evaluate_result_with_caches(
+    let mut cell_formulas = HashMap::new();
+    for workbook_sheet in &model.sheets {
+        for (address, cell) in &workbook_sheet.cells {
+            if let Some(text) = &cell.formula {
+                cell_formulas.insert(key(&workbook_sheet.name, address), text.clone());
+            }
+        }
+    }
+    let sheet_names: Vec<String> = model
+        .sheets
+        .iter()
+        .map(|sheet| sheet.name.clone())
+        .collect();
+    match evaluate_result_with_workbook_meta(
         formula,
         &environment,
         sheet,
@@ -2228,6 +2279,8 @@ fn evaluate_node<'a>(
         current,
         names,
         lookup_caches,
+        Some(&cell_formulas),
+        Some(sheet_names.as_slice()),
     ) {
         // Excel stores a scalar formula referring to an empty cell as numeric
         // zero. Authored blanks and array blanks remain distinct in the model.

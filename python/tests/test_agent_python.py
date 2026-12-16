@@ -135,7 +135,7 @@ def test_direct_dependencies_are_bounded_with_accurate_counts(tmp_path):
 
 
 def test_selected_output_avoids_unrelated_unsupported_output_and_never_uses_cache(tmp_path):
-    agent, _ = adapter(tmp_path, cells={"A1": {"value": 5}, "B1": {"formula": "=LET(x,1,x)", "cached_value": 123}}, outputs={"safe": "A1", "unknown": "B1"})
+    agent, _ = adapter(tmp_path, cells={"A1": {"value": 5}, "B1": {"formula": "=LAMBDA(x,x)(1)", "cached_value": 123}}, outputs={"safe": "A1", "unknown": "B1"})
     selected = success(agent, "calculate", {"outputs": ["safe"]})["result"]
     assert selected["outputs"] == {"safe": 5} and selected["diagnostics"] == []
     failed = success(agent, "explain", {"output": "unknown"})["result"]

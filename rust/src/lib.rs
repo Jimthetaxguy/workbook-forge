@@ -32,7 +32,7 @@ pub use toolkit::{
 };
 pub use volatile::CalcContext;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -204,6 +204,33 @@ pub fn evaluate_result_with_caches(
     names: Option<&DefinedNames>,
     lookup_caches: Option<&LookupCaches>,
 ) -> Result<FormulaResult, FormulaError> {
+    evaluate_result_with_workbook_meta(
+        formula,
+        cells,
+        sheet_name,
+        context,
+        cell_key,
+        names,
+        lookup_caches,
+        None,
+        None,
+    )
+}
+
+/// [`evaluate_result_with_caches`] with authored formula text and sheet order
+/// for FORMULATEXT / ISFORMULA / SHEET / SHEETS.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_result_with_workbook_meta(
+    formula: &str,
+    cells: &HashMap<String, Value>,
+    sheet_name: &str,
+    context: Option<&CalcContext>,
+    cell_key: &str,
+    names: Option<&DefinedNames>,
+    lookup_caches: Option<&LookupCaches>,
+    cell_formulas: Option<&HashMap<String, String>>,
+    sheet_names: Option<&[String]>,
+) -> Result<FormulaResult, FormulaError> {
     let mut parser = Parser::with_names(formula, names.map(|names| names.scope(sheet_name)))?;
     let expression = parser.parse_expression(0)?;
     if parser.peek().is_some() {
@@ -215,6 +242,13 @@ pub fn evaluate_result_with_caches(
     // caller did not supply a shared pass-level store.
     let local_caches = LookupCaches::default();
     let caches = lookup_caches.unwrap_or(&local_caches);
+    let formula_source = if formula.trim_start().starts_with('=') {
+        formula
+    } else {
+        // Keep a leading "=" available for FORMULATEXT self-reference without
+        // allocating when the caller already supplied one.
+        formula
+    };
     let env = Environment {
         cells,
         sheet_name,
@@ -224,6 +258,10 @@ pub fn evaluate_result_with_caches(
         cell_key,
         random_sites,
         lookup_caches: Some(caches),
+        let_bindings: RefCell::new(HashMap::new()),
+        cell_formulas,
+        sheet_names,
+        formula_source,
     };
     match eval(&expression, &env)? {
         CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
@@ -290,7 +328,9 @@ enum Expr {
     Error(FormulaError),
     Missing,
     Native(CalcValue), // typed primitive values; never emitted by the formula parser
-    Ref(String, String), // sheet, A1
+    /// A LET-bound name (uppercase). Only emitted inside LET value/calc parse.
+    Ident(String),
+    Ref(String, String),           // sheet, A1
     Range(String, String, String), // sheet, start, end
     Unary(char, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>),
@@ -333,6 +373,14 @@ struct Environment<'a> {
     random_sites: HashMap<usize, u64>,
     /// Pass-level range and exact-match caches; shared across formulas when set.
     lookup_caches: Option<&'a LookupCaches>,
+    /// Runtime bindings for LET name/value pairs (uppercase keys).
+    let_bindings: RefCell<HashMap<String, CalcValue>>,
+    /// Authored formula text for FORMULATEXT / ISFORMULA (`Sheet!A1` / `A1`).
+    cell_formulas: Option<&'a HashMap<String, String>>,
+    /// Workbook sheet order for SHEET / SHEETS; absent means only `sheet_name`.
+    sheet_names: Option<&'a [String]>,
+    /// Formula text under evaluation (may lack a leading `=`).
+    formula_source: &'a str,
 }
 
 impl Environment<'_> {
@@ -590,6 +638,8 @@ struct Parser<'n> {
     tokens: Vec<Token>,
     pos: usize,
     names: Option<names::NameScope<'n>>,
+    /// Uppercase names bound by an enclosing LET during value/calc parse.
+    let_names: HashSet<String>,
 }
 
 impl<'n> Parser<'n> {
@@ -623,6 +673,7 @@ impl<'n> Parser<'n> {
             tokens,
             pos: 0,
             names,
+            let_names: HashSet::new(),
         };
         parser.validate_nesting()?;
         Ok(parser)
@@ -838,7 +889,7 @@ impl<'n> Parser<'n> {
         }
     }
 
-    fn parse_name_or_call(&mut self, mut name: String, quoted: bool) -> Result<Expr, FormulaError> {
+    fn parse_name_or_call(&mut self, name: String, quoted: bool) -> Result<Expr, FormulaError> {
         // A 3D reference spans a run of sheets: `Jan:Mar!B2` lexes as
         // name, colon, name, bang; `'Q2 Apr:Q2 May'!B2` as one quoted name
         // holding the colon (Excel forbids ':' in a sheet name).
@@ -882,6 +933,10 @@ impl<'n> Parser<'n> {
             return Ok(Expr::Ref(sheet, address));
         }
         if self.peek() == Some(&Token::LParen) {
+            let upper = name.to_ascii_uppercase();
+            if upper == "LET" {
+                return self.parse_let_call();
+            }
             self.take();
             let mut args = Vec::new();
             if self.peek() != Some(&Token::RParen) {
@@ -902,7 +957,11 @@ impl<'n> Parser<'n> {
                 }
             }
             self.expect(Token::RParen)?;
-            return Ok(Expr::Call(name.to_ascii_uppercase(), args));
+            return Ok(Expr::Call(upper, args));
+        }
+        let upper = name.to_ascii_uppercase();
+        if self.let_names.contains(&upper) {
+            return Ok(Expr::Ident(upper));
         }
         // An unqualified identifier is an A1 reference if it has the expected
         // shape; anything else (R1C1Total, C3PO, RC_Rate) is a name, reported
@@ -915,8 +974,91 @@ impl<'n> Parser<'n> {
                 "unsupported name '{name}'"
             )));
         }
-        name.make_ascii_uppercase();
-        Ok(Expr::Ref(String::new(), name))
+        Ok(Expr::Ref(String::new(), upper))
+    }
+
+    fn parse_let_call(&mut self) -> Result<Expr, FormulaError> {
+        // Caller already saw LET + '(' peek; consume '('.
+        self.take();
+        let saved_names = self.let_names.clone();
+        let mut args = Vec::new();
+        let result = (|| {
+            loop {
+                match self.peek().cloned() {
+                    Some(Token::Ident(raw))
+                        if self.tokens.get(self.pos + 1) != Some(&Token::LParen)
+                            && self.tokens.get(self.pos + 1) != Some(&Token::Bang) =>
+                    {
+                        let name_upper = raw.to_ascii_uppercase();
+                        let next = self.tokens.get(self.pos + 1).cloned();
+                        if next == Some(Token::RParen) {
+                            self.take();
+                            if name_upper == "TRUE" {
+                                args.push(Expr::Bool(true));
+                            } else if name_upper == "FALSE" {
+                                args.push(Expr::Bool(false));
+                            } else if self.let_names.contains(&name_upper) {
+                                args.push(Expr::Ident(name_upper));
+                            } else if validate_cell_ref(&raw).is_ok() {
+                                args.push(Expr::Ref(String::new(), name_upper));
+                            } else if let Some(scope) = &self.names {
+                                args.push(scope.resolve(&raw)?);
+                            } else {
+                                return Err(FormulaError::Unsupported(format!(
+                                    "unsupported name '{raw}'"
+                                )));
+                            }
+                            self.expect(Token::RParen)?;
+                            break;
+                        }
+                        if next == Some(Token::Comma) {
+                            if name_upper == "TRUE" || name_upper == "FALSE" {
+                                return Err(FormulaError::Parse(
+                                    "LET name cannot be TRUE or FALSE".into(),
+                                ));
+                            }
+                            if validate_cell_ref(&raw).is_ok() {
+                                // Cell-shaped tokens cannot be LET names (Excel
+                                // range-syntax rule); treat as a calculation.
+                                args.push(self.parse_expression(0)?);
+                                self.expect(Token::RParen)?;
+                                break;
+                            }
+                            self.take();
+                            self.take(); // comma
+                            let value = self.parse_expression(0)?;
+                            args.push(Expr::Ident(name_upper.clone()));
+                            args.push(value);
+                            self.let_names.insert(name_upper);
+                            if self.peek() == Some(&Token::RParen) {
+                                return Err(FormulaError::Parse(
+                                    "LET requires a calculation as the final argument".into(),
+                                ));
+                            }
+                            self.expect(Token::Comma)?;
+                            continue;
+                        }
+                        // Ident starts a calculation expression.
+                        args.push(self.parse_expression(0)?);
+                        self.expect(Token::RParen)?;
+                        break;
+                    }
+                    _ => {
+                        args.push(self.parse_expression(0)?);
+                        self.expect(Token::RParen)?;
+                        break;
+                    }
+                }
+            }
+            if args.len() < 3 || args.len() % 2 == 0 {
+                return Err(FormulaError::Parse(
+                    "LET requires one or more name/value pairs and a final calculation".into(),
+                ));
+            }
+            Ok(Expr::Call("LET".into(), args))
+        })();
+        self.let_names = saved_names;
+        result
     }
 
     fn expect(&mut self, expected: Token) -> Result<(), FormulaError> {
@@ -1195,6 +1337,12 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
         Expr::Error(error) => Ok(scalar(Value::Error(error.clone()))),
         Expr::Missing => Err(FormulaError::Value),
         Expr::Native(value) => Ok(value.clone()),
+        Expr::Ident(name) => env
+            .let_bindings
+            .borrow()
+            .get(name)
+            .cloned()
+            .ok_or(FormulaError::Name),
         Expr::Array(columns, items) => {
             let items: Vec<Value> = items
                 .iter()
@@ -1257,11 +1405,13 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "FILTER" => filter_call(args, env),
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
+                "TEXTSPLIT" => textsplit_call(args, env),
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
                 | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
                 | "SORTBY" | "TRIMRANGE" => {
                     worksheet_functions::array_shaping_call(name, args, env)
                 }
+                "LET" => let_call(args, env),
                 "IF" | "IFERROR" | "IFNA" | "IFS" | "SWITCH" => selection_call(name, args, env),
                 "XLOOKUP" | "XMATCH" => xlookup_family(name, args, env),
                 "INDEX" => index_call(name, args, env),
@@ -1271,6 +1421,12 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                     worksheet_functions::fisher_trimmean_mode_mult_call(name, args, env)
                 }
                 "FREQUENCY" => worksheet_functions::frequency_call(args, env),
+                _ if worksheet_functions::is_regression_array_function(name) => {
+                    worksheet_functions::regression_array_call(name, args, env)
+                }
+                _ if worksheet_functions::is_matrix_function(name) => {
+                    worksheet_functions::matrix_call(name, args, env)
+                }
                 _ => eval_call(name, args, env).map(scalar),
             }
         }
@@ -3889,18 +4045,22 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "AVERAGE" => return worksheet_functions::average_call(args, env),
         "WEEKDAY" | "WEEKNUM" | "ISOWEEKNUM" => return week_call(name, args, env),
         "DAYS360" | "YEARFRAC" => return day_count_call(name, args, env),
-        "FV" | "PV" | "PMT" => return tvm_call(name, args, env),
-        "NPER" => return nper_call(args, env),
-        "SLN" | "SYD" | "DB" | "DDB" => return depreciation_call(name, args, env),
-        "VDB" => return vdb_call(args, env),
+        "FV" | "PV" | "PMT" => return worksheet_functions::tvm_call(name, args, env),
+        "NPER" => return worksheet_functions::nper_call(args, env),
+        "SLN" | "SYD" | "DB" | "DDB" => {
+            return worksheet_functions::depreciation_call(name, args, env);
+        }
+        "VDB" => return worksheet_functions::vdb_call(args, env),
         "AMORLINC" | "AMORDEGRC" => return amortization_call(name, args, env),
-        "IPMT" | "PPMT" => return payment_component_call(name, args, env),
-        "CUMIPMT" | "CUMPRINC" => return cumulative_payment_call(name, args, env),
+        "IPMT" | "PPMT" => return worksheet_functions::payment_component_call(name, args, env),
+        "CUMIPMT" | "CUMPRINC" => {
+            return worksheet_functions::cumulative_payment_call(name, args, env);
+        }
         "COUPDAYBS" | "COUPDAYS" | "COUPDAYSNC" | "COUPNCD" | "COUPNUM" | "COUPPCD" => {
             return coupon_call(name, args, env);
         }
         "WORKDAY" | "NETWORKDAYS" | "WORKDAY.INTL" | "NETWORKDAYS.INTL" => {
-            return working_day_call(name, args, env);
+            return worksheet_functions::working_day_call(name, args, env);
         }
         "GCD" | "LCM" | "FACT" | "FACTDOUBLE" | "COMBIN" | "COMBINA" | "PERMUT"
         | "PERMUTATIONA" => {
@@ -3934,6 +4094,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         _ if worksheet_functions::is_regression_function(name) => {
             return worksheet_functions::regression_call(name, args, env);
         }
+        _ if worksheet_functions::is_database_function(name) => {
+            return worksheet_functions::database_call(name, args, env);
+        }
         _ if worksheet_functions::is_hypothesis_function(name) => {
             return worksheet_functions::hypothesis_call(name, args, env);
         }
@@ -3947,14 +4110,21 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         | "CODE" | "UNICHAR" | "UNICODE" => {
             return worksheet_functions::text_call(name, args, env);
         }
-        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" => {
+        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
             return worksheet_functions::text_format_call(name, args, env);
         }
         "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),
         "ROW" | "COLUMN" => return worksheet_functions::row_column_call(name, args, env),
         "ADDRESS" => return worksheet_functions::address_call(args, env),
         "AREAS" => return worksheet_functions::areas_call(args, env),
+        "ISREF" => return worksheet_functions::isref_call(args, env),
+        "FORMULATEXT" => return worksheet_functions::formulatext_call(args, env),
+        "ISFORMULA" => return worksheet_functions::isformula_call(args, env),
+        "SHEET" => return worksheet_functions::sheet_call(args, env),
+        "SHEETS" => return worksheet_functions::sheets_call(args, env),
         "HLOOKUP" => return worksheet_functions::hlookup_call(args, env),
+        "LOOKUP" => return worksheet_functions::lookup_call(args, env),
+        "PERCENTOF" => return worksheet_functions::percentof_call(args, env),
         "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
             return worksheet_functions::cash_flow_call(name, args, env);
         }
@@ -3968,6 +4138,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         }
         "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
             return worksheet_functions::coupon_bond_call(name, args, env);
+        }
+        _ if worksheet_functions::is_odd_coupon_function(name) => {
+            return worksheet_functions::odd_coupon_call(name, args, env);
         }
         "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
         | "SUMXMY2" | "DELTA" | "GESTEP" => {
@@ -4612,17 +4785,18 @@ struct CouponSchedule {
 
 fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity(name, args, 3, 4)?;
-    let settlement_value = eval_scalar(&args[0], env)?;
-    let settlement = day_count_serial(&settlement_value, FormulaError::Value)?;
-    let maturity_value = eval_scalar(&args[1], env)?;
-    let maturity = day_count_serial(&maturity_value, FormulaError::Value)?;
-    let frequency = coupon_integer(&eval_scalar(&args[2], env)?)?;
+    // Shared left-to-right precedence: formula errors before domain checks.
+    let values = worksheet_functions::scalar_arguments_with_omitted(args, env, |index| index == 3)?;
+    let settlement = day_count_serial(&values[0], FormulaError::Value)?;
+    let maturity = day_count_serial(&values[1], FormulaError::Value)?;
+    let frequency = coupon_integer(&values[2])?;
     if ![1, 2, 4].contains(&frequency) {
         return Err(FormulaError::Num);
     }
-    let basis = match args.get(3) {
-        None | Some(Expr::Missing) => 0,
-        Some(expression) => coupon_integer(&eval_scalar(expression, env)?)?,
+    let basis = if values.len() < 4 {
+        0
+    } else {
+        coupon_integer(&values[3])?
     };
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
@@ -4665,167 +4839,6 @@ fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value
     Ok(Value::Number(result))
 }
 
-fn nper_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
-    arity("NPER", args, 3, 5)?;
-    let mut raw_values = Vec::with_capacity(5);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 3 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(5);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-    values.resize(5, 0.0);
-    let [rate, payment, present_value, future_value, payment_type]: [f64; 5] =
-        values.try_into().expect("NPER arity was checked above");
-    if rate <= -1.0 {
-        return Err(FormulaError::Num);
-    }
-    if payment_type != 0.0 && payment_type != 1.0 {
-        return Err(FormulaError::Num);
-    }
-
-    let scale = payment
-        .abs()
-        .max(present_value.abs())
-        .max(future_value.abs());
-    if scale == 0.0 {
-        return Err(FormulaError::Num);
-    }
-    let scaled_payment = payment / scale;
-    let scaled_present = present_value / scale;
-    let scaled_future = future_value / scale;
-
-    let result = if rate == 0.0 {
-        let total_value = scaled_present + scaled_future;
-        if payment == 0.0 {
-            return Err(FormulaError::Num);
-        }
-        if total_value == 0.0 {
-            0.0
-        } else if scaled_payment == 0.0 {
-            return Err(FormulaError::Num);
-        } else {
-            -total_value / scaled_payment
-        }
-    } else {
-        let rate_scale = 1.0_f64.max(rate.abs());
-        let scaled_rate = rate / rate_scale;
-        let payment_factor = (1.0 + rate * payment_type) / rate_scale;
-        let numerator = scaled_payment * payment_factor - scaled_future * scaled_rate;
-        let denominator = scaled_payment * payment_factor + scaled_present * scaled_rate;
-        if !numerator.is_finite() || !denominator.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        if numerator == 0.0 || denominator == 0.0 {
-            return Err(FormulaError::Num);
-        }
-        if numerator.is_sign_negative() != denominator.is_sign_negative() {
-            return Err(FormulaError::Num);
-        }
-
-        // Preserve tiny rate effects before rounding the numerator/denominator ratio.
-        let ratio_delta = -(scaled_rate * (scaled_present + scaled_future) / denominator);
-        let log_ratio = if ratio_delta.is_finite() && ratio_delta > -1.0 {
-            ratio_delta.ln_1p()
-        } else {
-            // A log difference avoids overflow in the raw ratio.
-            numerator.abs().ln() - denominator.abs().ln()
-        };
-        log_ratio / rate.ln_1p()
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn depreciation_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    let expected_arity = match name {
-        "SLN" => (3, 3),
-        "SYD" => (4, 4),
-        "DB" | "DDB" => (4, 5),
-        _ => unreachable!("depreciation_call is only used for depreciation functions"),
-    };
-    arity(name, args, expected_arity.0, expected_arity.1)?;
-
-    let mut raw_values = Vec::with_capacity(args.len());
-    for expression in args {
-        if matches!(expression, Expr::Missing) {
-            return Err(FormulaError::Value);
-        }
-        raw_values.push(eval_scalar(expression, env)?);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-
-    let mut values = Vec::with_capacity(raw_values.len());
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-
-    let cost = values[0];
-    let salvage = values[1];
-    let life = values[2];
-    if name == "DB" {
-        let month = if values.len() == 4 { 12.0 } else { values[4] };
-        return db_depreciation(cost, salvage, life, values[3], month);
-    }
-    if name == "DDB" {
-        let factor = if values.len() == 4 { 2.0 } else { values[4] };
-        return ddb_depreciation(cost, salvage, life, values[3], factor);
-    }
-    if cost < 0.0 || salvage < 0.0 || life <= 0.0 {
-        return Err(FormulaError::Num);
-    }
-
-    let depreciable_basis = cost - salvage;
-    let result = if name == "SLN" {
-        depreciable_basis / life
-    } else {
-        let period = values[3];
-        if period <= 0.0 || period > life {
-            return Err(FormulaError::Num);
-        }
-        // The weight stays below 2 across the accepted period range. Scale
-        // the basis by life first so tiny fractional lives do not overflow
-        // the intermediate 2/life when the final result is still finite.
-        let period_weight = 2.0 * ((life - period + 1.0) / (life + 1.0));
-        (depreciable_basis / life) * period_weight
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
 fn amortization_call(
     name: &str,
     args: &[Expr],
@@ -4833,8 +4846,11 @@ fn amortization_call(
 ) -> Result<Value, FormulaError> {
     arity(name, args, 6, 7)?;
 
+    // Evaluate every slot first (holding Excel errors as values) so a later
+    // formula error wins over an earlier omitted required argument.
     let mut raw_values = Vec::with_capacity(args.len());
     let mut missing_required = false;
+    let mut has_range = false;
     for (index, expression) in args.iter().enumerate() {
         match expression {
             Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
@@ -4842,8 +4858,19 @@ fn amortization_call(
                 raw_values.push(None);
                 missing_required = true;
             }
-            _ => raw_values.push(Some(eval_scalar(expression, env)?)),
+            _ => match worksheet_functions::argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    raw_values.push(Some(value));
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => {
+                    has_range = true;
+                    raw_values.push(None);
+                }
+            },
         }
+    }
+    if has_range {
+        return Err(FormulaError::Value);
     }
     if let Some(error) =
         raw_values
@@ -5112,779 +5139,6 @@ fn amordegrc_amount(
 
 const MAX_EXACT_DEPRECIATION_PERIOD: f64 = 9_007_199_254_740_991.0;
 
-fn depreciation_period(value: f64) -> Result<i64, FormulaError> {
-    if value.abs() > MAX_EXACT_DEPRECIATION_PERIOD {
-        return Err(FormulaError::Num);
-    }
-    Ok(value.trunc() as i64)
-}
-
-fn db_rate(cost: f64, salvage: f64, life: i64) -> f64 {
-    if salvage == 0.0 {
-        return 1.0;
-    }
-    let ratio = salvage / cost;
-    let log_ratio = if ratio > 0.5 {
-        ((salvage - cost) / cost).ln_1p()
-    } else {
-        salvage.ln() - cost.ln()
-    };
-    let raw_rate = -(log_ratio / life as f64).exp_m1();
-    round_to_precision(raw_rate, 3, "nearest").unwrap_or(raw_rate)
-}
-
-fn db_depreciation(
-    cost: f64,
-    salvage: f64,
-    life: f64,
-    period: f64,
-    month: f64,
-) -> Result<Value, FormulaError> {
-    if cost <= 0.0 || salvage < 0.0 || salvage > cost {
-        return Err(FormulaError::Num);
-    }
-    let life = depreciation_period(life)?;
-    let period = depreciation_period(period)?;
-    let month = depreciation_period(month)?;
-    if life < 1 || period < 1 || period > life + 1 || !(1..=12).contains(&month) {
-        return Err(FormulaError::Num);
-    }
-
-    let rate = db_rate(cost, salvage, life);
-    let first = cost * rate * (month as f64 / 12.0);
-    let remaining_after_first = cost - first;
-    let result = if period == 1 {
-        first
-    } else if period == life + 1 {
-        let remaining = remaining_after_first * (1.0 - rate).powf((life - 1) as f64);
-        remaining * rate * ((12 - month) as f64 / 12.0)
-    } else {
-        let remaining = remaining_after_first * (1.0 - rate).powf((period - 2) as f64);
-        remaining * rate
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn ddb_depreciation(
-    cost: f64,
-    salvage: f64,
-    life: f64,
-    period: f64,
-    factor: f64,
-) -> Result<Value, FormulaError> {
-    if cost < 0.0 || salvage < 0.0 || salvage > cost || factor <= 0.0 {
-        return Err(FormulaError::Num);
-    }
-    let life = depreciation_period(life)?;
-    let period = depreciation_period(period)?;
-    if life < 1 || period < 1 || period > life {
-        return Err(FormulaError::Num);
-    }
-
-    let rate = factor / life as f64;
-    let basis = cost - salvage;
-    if period == 1 && rate >= 1.0 {
-        return Ok(Value::Number(basis));
-    }
-    if rate == 0.0 {
-        if cost == 0.0 {
-            return Ok(Value::Number(0.0));
-        }
-        // A positive factor divided by a large life can underflow to zero
-        // even when cost*factor/life is representable. Compute that amount
-        // in log space; the omitted geometric decay is below binary64
-        // precision throughout the accepted period range for this branch.
-        let amount = (cost.ln() + factor.ln() - (life as f64).ln()).exp();
-        let result = amount.min(basis);
-        if !result.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        return Ok(Value::Number(result));
-    }
-    if rate >= 1.0 {
-        return Ok(Value::Number(0.0));
-    }
-    let book = cost * (1.0 - rate).powf((period - 1) as f64);
-    let available = (book - salvage).max(0.0);
-    let result = (book * rate).min(available);
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn vdb_switches_at(
-    cost: f64,
-    salvage: f64,
-    life: f64,
-    factor: f64,
-    rate: f64,
-    log_q: f64,
-    period: i64,
-) -> bool {
-    let remaining_life = life - period as f64;
-    if remaining_life <= 0.0 || cost <= salvage {
-        return false;
-    }
-    if rate >= 1.0 {
-        return period == 0 && life < 1.0;
-    }
-
-    let log_book = cost.ln() + period as f64 * log_q;
-    if salvage > 0.0 && log_book <= salvage.ln() {
-        return false;
-    }
-    if remaining_life < 1.0 {
-        // The DDB amount is capped at remaining basis, while SLN spreads
-        // that basis across a sub-period. The reference behavior switches.
-        return true;
-    }
-
-    let log_available = if salvage == 0.0 {
-        log_book
-    } else {
-        let delta = salvage.ln() - log_book;
-        log_book + (-delta.exp_m1()).ln()
-    };
-    let log_ddb = log_book + factor.ln() - life.ln();
-    let log_sln = log_available - remaining_life.ln();
-    log_ddb < log_sln
-}
-
-fn vdb_switch_period(
-    cost: f64,
-    salvage: f64,
-    life: f64,
-    factor: f64,
-    rate: f64,
-    log_q: f64,
-) -> Option<i64> {
-    if cost <= salvage {
-        return None;
-    }
-    let period_count = life.ceil() as i64;
-    let last = period_count - 1;
-    if !vdb_switches_at(cost, salvage, life, factor, rate, log_q, last) {
-        return None;
-    }
-    let mut low = 0_i64;
-    let mut high = last;
-    while low < high {
-        let middle = low + (high - low) / 2;
-        if vdb_switches_at(cost, salvage, life, factor, rate, log_q, middle) {
-            high = middle;
-        } else {
-            low = middle + 1;
-        }
-    }
-    Some(low)
-}
-
-fn vdb_cap_period(cost: f64, salvage: f64, life: f64, rate: f64, log_q: f64) -> Option<i64> {
-    if salvage <= 0.0 || cost <= salvage || rate == 0.0 {
-        return None;
-    }
-    if rate >= 1.0 {
-        return Some(0);
-    }
-
-    let period_count = life.ceil() as i64;
-    let last = period_count - 1;
-    let log_cost = cost.ln();
-    let log_salvage = salvage.ln();
-    let capped_after = |period: i64| log_cost + (period + 1) as f64 * log_q <= log_salvage;
-    if !capped_after(last) {
-        return None;
-    }
-    let mut low = 0_i64;
-    let mut high = last;
-    while low < high {
-        let middle = low + (high - low) / 2;
-        if capped_after(middle) {
-            high = middle;
-        } else {
-            low = middle + 1;
-        }
-    }
-    Some(low)
-}
-
-#[derive(Clone, Copy)]
-struct VdbKernel {
-    cost: f64,
-    salvage: f64,
-    basis: f64,
-    factor: f64,
-    life: f64,
-    rate: f64,
-    log_q: f64,
-    cap_period: Option<i64>,
-}
-
-fn vdb_period_amount(kernel: &VdbKernel, period: i64) -> f64 {
-    if kernel.basis <= 0.0 {
-        return 0.0;
-    }
-    if kernel.rate >= 1.0 {
-        return if period == 0 { kernel.basis } else { 0.0 };
-    }
-    if kernel.rate == 0.0 {
-        let amount = (kernel.cost.ln() + kernel.factor.ln() - kernel.life.ln()).exp();
-        let prior = amount * period as f64;
-        let remaining = (kernel.basis - prior.min(kernel.basis)).max(0.0);
-        return amount.min(remaining);
-    }
-
-    let log_book = kernel.cost.ln() + period as f64 * kernel.log_q;
-    let book = log_book.exp();
-    let available = (book - kernel.salvage).max(0.0);
-    (book * kernel.rate).min(available)
-}
-
-fn vdb_geometric_sum(kernel: &VdbKernel, start: i64, count: i64) -> f64 {
-    if count <= 0 {
-        return 0.0;
-    }
-    let log_first_book = kernel.cost.ln() + start as f64 * kernel.log_q;
-    let first_book = log_first_book.exp();
-    let fraction_depreciated = -((count as f64 * kernel.log_q).exp_m1());
-    (first_book * fraction_depreciated).max(0.0)
-}
-
-fn vdb_declining_sum(kernel: &VdbKernel, start: i64, count: i64) -> f64 {
-    if count <= 0 || kernel.basis <= 0.0 {
-        return 0.0;
-    }
-    if kernel.rate >= 1.0 {
-        return if start == 0 { kernel.basis } else { 0.0 };
-    }
-    if kernel.rate == 0.0 {
-        let amount = (kernel.cost.ln() + kernel.factor.ln() - kernel.life.ln()).exp();
-        let prior = amount * start as f64;
-        let already_depreciated = prior.min(kernel.basis);
-        let available = (kernel.basis - already_depreciated).max(0.0);
-        return (amount * count as f64).min(available);
-    }
-
-    let uncapped_count = kernel
-        .cap_period
-        .map_or(count, |cap| count.min((cap - start).max(0)));
-    let mut total = vdb_geometric_sum(kernel, start, uncapped_count);
-    if let Some(cap) = kernel.cap_period
-        && start <= cap
-        && cap < start + count
-    {
-        let log_cap_book = kernel.cost.ln() + cap as f64 * kernel.log_q;
-        total += (log_cap_book.exp() - kernel.salvage).max(0.0);
-    }
-    total.clamp(0.0, kernel.basis)
-}
-
-fn vdb_declining_interval(kernel: &VdbKernel, start: f64, end: f64) -> f64 {
-    let first_period = start.floor() as i64;
-    let last_period = end.floor() as i64;
-    if first_period == last_period {
-        let amount = vdb_period_amount(kernel, first_period);
-        return amount * (end - start);
-    }
-
-    let first_amount = vdb_period_amount(kernel, first_period);
-    let mut total = first_amount * (first_period as f64 + 1.0 - start);
-    let interior_start = first_period + 1;
-    let interior_count = (last_period - interior_start).max(0);
-    total += vdb_declining_sum(kernel, interior_start, interior_count);
-    if end > last_period as f64 {
-        let last_amount = vdb_period_amount(kernel, last_period);
-        total += last_amount * (end - last_period as f64);
-    }
-    total.clamp(0.0, kernel.basis)
-}
-
-fn vdb_depreciation(
-    cost: f64,
-    salvage: f64,
-    life: f64,
-    start: f64,
-    end: f64,
-    factor: f64,
-    no_switch: bool,
-) -> Result<Value, FormulaError> {
-    if [cost, salvage, life, start, end, factor]
-        .iter()
-        .any(|value| !value.is_finite())
-    {
-        return Err(FormulaError::Num);
-    }
-    if cost <= 0.0 || salvage < 0.0 || salvage > cost || life <= 0.0 || factor <= 0.0 {
-        return Err(FormulaError::Num);
-    }
-    if life > MAX_EXACT_DEPRECIATION_PERIOD {
-        return Err(FormulaError::Num);
-    }
-    if start < 0.0 || end < start || end > life {
-        return Err(FormulaError::Num);
-    }
-
-    let basis = cost - salvage;
-    if basis == 0.0 || start == end {
-        return Ok(Value::Number(0.0));
-    }
-
-    let rate = if factor >= life { 1.0 } else { factor / life };
-    let log_q = if rate < 1.0 { (-rate).ln_1p() } else { 0.0 };
-    let cap_period = vdb_cap_period(cost, salvage, life, rate, log_q);
-    let kernel = VdbKernel {
-        cost,
-        salvage,
-        basis,
-        factor,
-        life,
-        rate,
-        log_q,
-        cap_period,
-    };
-    let switch_period = if no_switch {
-        None
-    } else {
-        vdb_switch_period(cost, salvage, life, factor, rate, log_q)
-    };
-    let result = if switch_period.is_none_or(|period| end <= period as f64) {
-        vdb_declining_interval(&kernel, start, end)
-    } else {
-        let switch = switch_period.expect("checked above");
-        let mut total = 0.0;
-        if start < switch as f64 {
-            total += vdb_declining_interval(&kernel, start, switch as f64);
-        }
-        let straight_start = start.max(switch as f64);
-        let log_book = if rate < 1.0 {
-            cost.ln() + switch as f64 * log_q
-        } else {
-            cost.ln()
-        };
-        let remaining_basis = (log_book.exp() - salvage).max(0.0);
-        let remaining_life = life - switch as f64;
-        total += remaining_basis * ((end - straight_start) / remaining_life);
-        total.min(basis)
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn vdb_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
-    arity("VDB", args, 5, 7)?;
-    let mut raw_values = Vec::with_capacity(args.len());
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 5 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-
-    let mut values = Vec::with_capacity(5);
-    for value in raw_values.iter().take(5) {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-    let factor = if args.len() < 6 || matches!(args[5], Expr::Missing) {
-        2.0
-    } else {
-        let number = to_number(&raw_values[5])?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        number
-    };
-    let no_switch = if args.len() < 7 || matches!(args[6], Expr::Missing) {
-        false
-    } else {
-        if matches!(raw_values[6], Value::Number(number) if !number.is_finite()) {
-            return Err(FormulaError::Num);
-        }
-        truthy(&raw_values[6])?
-    };
-    vdb_depreciation(
-        values[0], values[1], values[2], values[3], values[4], factor, no_switch,
-    )
-}
-
-fn tvm_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
-    arity(name, args, 3, 5)?;
-    let may_omit_payment = matches!(name, "FV" | "PV")
-        && args
-            .get(3)
-            .is_some_and(|endpoint| !matches!(endpoint, Expr::Missing));
-    let mut raw_values = Vec::with_capacity(5);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 3 => Value::Blank,
-            Expr::Missing if index == 2 && may_omit_payment => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(5);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-    values.resize(5, 0.0);
-    let values: [f64; 5] = values.try_into().expect("TVM arity was checked above");
-    tvm_values(name, values)
-}
-
-fn tvm_values(name: &str, values: [f64; 5]) -> Result<Value, FormulaError> {
-    let [rate, nper, cash_input, endpoint_value, payment_type] = values;
-    if values.iter().any(|value| !value.is_finite()) {
-        return Err(FormulaError::Num);
-    }
-    if rate <= -1.0 {
-        return Err(FormulaError::Num);
-    }
-    if nper < 0.0 {
-        return Err(FormulaError::Num);
-    }
-    if payment_type != 0.0 && payment_type != 1.0 {
-        return Err(FormulaError::Num);
-    }
-
-    let result = if rate == 0.0 {
-        match name {
-            "FV" | "PV" => -(endpoint_value + cash_input * nper),
-            "PMT" if nper == 0.0 => return Err(FormulaError::Div0),
-            "PMT" => -(cash_input + endpoint_value) / nper,
-            _ => return Err(FormulaError::Name),
-        }
-    } else {
-        let exponent = nper * rate.ln_1p();
-        if !exponent.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        let payment_factor = 1.0 + rate * payment_type;
-        if !payment_factor.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        match name {
-            "FV" => {
-                let growth = exponent.exp();
-                let annuity = exponent.exp_m1() / rate;
-                -(endpoint_value * growth + cash_input * payment_factor * annuity)
-            }
-            "PV" => {
-                let discount = (-exponent).exp();
-                let annuity = -(-exponent).exp_m1() / rate * payment_factor;
-                -(endpoint_value * discount + cash_input * annuity)
-            }
-            "PMT" => {
-                let discount = (-exponent).exp();
-                let annuity = -(-exponent).exp_m1() / rate * payment_factor;
-                if annuity == 0.0 {
-                    return Err(FormulaError::Div0);
-                }
-                -(cash_input + endpoint_value * discount) / annuity
-            }
-            _ => return Err(FormulaError::Name),
-        }
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn payment_component_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    arity(name, args, 4, 6)?;
-    let mut raw_values = Vec::with_capacity(6);
-    for (index, expression) in args.iter().enumerate() {
-        let value = match expression {
-            Expr::Missing if index >= 4 => Value::Blank,
-            Expr::Missing => return Err(FormulaError::Value),
-            _ => eval_scalar(expression, env)?,
-        };
-        raw_values.push(value);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(6);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-    values.resize(6, 0.0);
-    let values: [f64; 6] = values
-        .try_into()
-        .expect("IPMT/PPMT arity was checked above");
-    payment_component_values(name, values)
-}
-
-fn payment_component_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
-    let [
-        rate,
-        period,
-        nper,
-        present_value,
-        future_value,
-        payment_type,
-    ] = values;
-    if rate <= -1.0 || (payment_type != 0.0 && payment_type != 1.0) {
-        return Err(FormulaError::Num);
-    }
-    if period < 1.0 || period > nper {
-        return Err(FormulaError::Num);
-    }
-
-    let pmt_due = match tvm_values(
-        "PMT",
-        [rate, nper, present_value, future_value, payment_type],
-    )? {
-        Value::Number(value) => value,
-        _ => return Err(FormulaError::Value),
-    };
-    if rate == 0.0 {
-        return Ok(Value::Number(if name == "IPMT" { 0.0 } else { pmt_due }));
-    }
-    let pmt_end = if payment_type == 0.0 {
-        pmt_due
-    } else {
-        match tvm_values("PMT", [rate, nper, present_value, future_value, 0.0])? {
-            Value::Number(value) => value,
-            _ => return Err(FormulaError::Value),
-        }
-    };
-    let exponent = (period - 1.0) * rate.ln_1p();
-    if !exponent.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    let previous_growth = exponent.exp();
-    let previous_growth_delta = exponent.exp_m1();
-    if !previous_growth.is_finite() || !previous_growth_delta.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    let interest_end = -(present_value * rate * previous_growth + pmt_end * previous_growth_delta);
-    let interest = if payment_type == 1.0 {
-        if period == 1.0 {
-            0.0
-        } else {
-            interest_end / (1.0 + rate)
-        }
-    } else {
-        interest_end
-    };
-    let result = if name == "IPMT" {
-        interest
-    } else {
-        pmt_due - interest
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn cumulative_payment_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    arity(name, args, 6, 6)?;
-    let mut raw_values = Vec::with_capacity(6);
-    for expression in args {
-        raw_values.push(eval_scalar(expression, env)?);
-    }
-    if let Some(error) = raw_values.iter().find_map(|value| match value {
-        Value::Error(error) => Some(error.clone()),
-        _ => None,
-    }) {
-        return Err(error);
-    }
-    let mut values = Vec::with_capacity(6);
-    for value in &raw_values {
-        let number = to_number(value)?;
-        if !number.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        values.push(number);
-    }
-    let values: [f64; 6] = values
-        .try_into()
-        .expect("cumulative payment arity was checked above");
-    cumulative_payment_values(name, values)
-}
-
-fn cumulative_payment_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
-    let [
-        rate,
-        nper,
-        present_value,
-        start_period,
-        end_period,
-        payment_type,
-    ] = values;
-    if rate <= 0.0 || nper <= 0.0 || present_value <= 0.0 {
-        return Err(FormulaError::Num);
-    }
-    if start_period < 1.0 || end_period < 1.0 || start_period > end_period {
-        return Err(FormulaError::Num);
-    }
-    if payment_type != 0.0 && payment_type != 1.0 {
-        return Err(FormulaError::Num);
-    }
-    const MAX_EXACT_PERIOD: f64 = 9_007_199_254_740_992.0;
-    if end_period > nper || end_period > MAX_EXACT_PERIOD {
-        return Err(FormulaError::Num);
-    }
-
-    let first_period = start_period.ceil();
-    let last_period = end_period.floor();
-    if first_period > last_period {
-        return Ok(Value::Number(0.0));
-    }
-    let period_count = last_period - first_period + 1.0;
-
-    let log_growth = rate.ln_1p();
-    let horizon = nper * rate;
-    let interest_first = if payment_type == 1.0 {
-        first_period.max(2.0)
-    } else {
-        first_period
-    };
-    let cumulative_interest = if name != "CUMIPMT" || interest_first > last_period {
-        0.0
-    } else {
-        let interest_count = last_period - interest_first + 1.0;
-        let mut result = if horizon < 1e-12 {
-            // The closed form approaches an average-balance limit here. Using
-            // it directly avoids cancellation among tiny logarithmic terms.
-            let midpoint_before_payment = (interest_first - 1.0) + (interest_count - 1.0) / 2.0;
-            let remaining_fraction = (nper - midpoint_before_payment) / nper;
-            let interest_factor = interest_count * remaining_fraction;
-            -present_value * rate * interest_factor
-        } else {
-            let first_exponent = (interest_first - 1.0 - nper) * log_growth;
-            let range_log = interest_count * log_growth;
-            let denominator_log = -(-nper * log_growth).exp_m1();
-            let log_average = first_exponent + log_exprel(range_log) + log_log1p_over_rate(rate);
-            let interest_weight = -interest_count * log_average.exp_m1();
-            -present_value * rate * interest_weight / denominator_log
-        };
-        if payment_type == 1.0 {
-            result /= 1.0 + rate;
-        }
-        if !result.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        result
-    };
-
-    let cumulative_principal = if name != "CUMPRINC" {
-        0.0
-    } else if horizon < 1e-12 {
-        -present_value * (period_count / nper)
-    } else {
-        let principal_first = if payment_type == 1.0 {
-            first_period.max(2.0)
-        } else {
-            first_period
-        };
-        let mut result = 0.0;
-        if principal_first <= last_period {
-            let principal_count = last_period - principal_first + 1.0;
-            let principal_range_log = principal_count * log_growth;
-            let log_principal_magnitude = present_value.ln()
-                + (last_period - nper) * log_growth
-                + log1mexp_negative(principal_range_log)
-                - log1mexp_negative(nper * log_growth);
-            result = -log_principal_magnitude.exp();
-            if payment_type == 1.0 {
-                result /= 1.0 + rate;
-            }
-        }
-        if payment_type == 1.0 && first_period <= 1.0 && last_period >= 1.0 {
-            let payment_due = match tvm_values("PMT", [rate, nper, present_value, 0.0, 1.0])? {
-                Value::Number(value) => value,
-                _ => return Err(FormulaError::Value),
-            };
-            result += payment_due;
-        }
-        result
-    };
-    let result = if name == "CUMIPMT" {
-        cumulative_interest
-    } else {
-        cumulative_principal
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn log_exprel(value: f64) -> f64 {
-    if value < 1e-4 {
-        let square = value * value;
-        value / 2.0 + square / 24.0 - square * square / 2880.0
-            + square * square * square / 181_440.0
-    } else if value > 50.0 {
-        value + (-(-value).exp()).ln_1p() - value.ln()
-    } else {
-        (value.exp_m1() / value).ln()
-    }
-}
-
-fn log_log1p_over_rate(rate: f64) -> f64 {
-    if rate < 1e-4 {
-        let square = rate * rate;
-        -rate / 2.0 + 5.0 * square / 24.0 - square * rate / 8.0 + 251.0 * square * square / 2880.0
-    } else {
-        (rate.ln_1p() / rate).ln()
-    }
-}
-
-fn log1mexp_negative(value: f64) -> f64 {
-    if value <= std::f64::consts::LN_2 {
-        (-(-value).exp_m1()).ln()
-    } else {
-        (-(-value).exp()).ln_1p()
-    }
-}
-
 fn coupon_integer(value: &Value) -> Result<i64, FormulaError> {
     let number = to_number(value)?;
     let truncated = number.trunc();
@@ -6057,6 +5311,36 @@ fn is_gregorian_leap_year(year: i32) -> bool {
 }
 
 #[inline(never)]
+fn let_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+    if args.len() < 3 || args.len() % 2 == 0 {
+        return Err(FormulaError::Value);
+    }
+    let saved = env.let_bindings.borrow().clone();
+    let result = (|| {
+        let mut index = 0;
+        while index + 1 < args.len() - 1 {
+            let Expr::Ident(name) = &args[index] else {
+                return Err(FormulaError::Value);
+            };
+            // Bind Excel errors as values so later pairs / the calculation can
+            // catch them with IFERROR/IFNA (Microsoft LET stores intermediate
+            // results, including errors). Match the IFERROR / array paths.
+            let value = match eval(&args[index + 1], env) {
+                Ok(value) => value,
+                Err(error) if error.excel_code().is_some() => {
+                    CalcValue::Scalar(Value::Error(error))
+                }
+                Err(error) => return Err(error),
+            };
+            env.let_bindings.borrow_mut().insert(name.clone(), value);
+            index += 2;
+        }
+        eval(&args[args.len() - 1], env)
+    })();
+    *env.let_bindings.borrow_mut() = saved;
+    result
+}
+
 fn selection_call(
     name: &str,
     args: &[Expr],
@@ -6177,6 +5461,170 @@ fn switch_equal(left: &Value, right: &Value) -> Result<bool, FormulaError> {
         (Value::Blank, Value::Blank) => Ok(true),
         _ => Ok(false),
     }
+}
+
+fn textsplit_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+    arity("TEXTSPLIT", args, 2, 6)?;
+
+    let text_value = match args.first() {
+        None | Some(Expr::Missing) => Value::Blank,
+        Some(expression) => eval_scalar(expression, env)?,
+    };
+    propagate_value_error(&text_value)?;
+    let text = to_text(&text_value)?;
+
+    let col_delimiters = textsplit_delimiter_list(args, 1, env)?;
+    let row_delimiters = textsplit_delimiter_list(args, 2, env)?;
+    if col_delimiters.is_empty() && row_delimiters.is_empty() {
+        return Err(FormulaError::Value);
+    }
+
+    let ignore_empty = match optional_scalar(args, 3, env)? {
+        None => false,
+        Some(value) => truthy(&value)?,
+    };
+    let match_mode = match optional_scalar(args, 4, env)? {
+        None => 0,
+        Some(value) => match to_number(&value)? {
+            0.0 => 0,
+            1.0 => 1,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+    let pad = match args.get(5) {
+        None | Some(Expr::Missing) => Value::Error(FormulaError::NA),
+        Some(expression) => {
+            // Evaluated Excel errors become pad *values* (same as EXPAND).
+            match eval(expression, env) {
+                Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => value,
+                Ok(CalcValue::Range(_)) | Ok(CalcValue::Array(_)) => {
+                    return Err(FormulaError::Value);
+                }
+                Err(error) if error.excel_code().is_some() => Value::Error(error),
+                Err(error) => return Err(error),
+            }
+        }
+    };
+
+    let case_insensitive = match_mode == 1;
+    let row_parts = if row_delimiters.is_empty() {
+        vec![text.clone()]
+    } else {
+        textsplit_parts(&text, &row_delimiters, case_insensitive, ignore_empty)
+    };
+
+    let mut rows: Vec<Vec<Value>> = Vec::with_capacity(row_parts.len());
+    for row_text in &row_parts {
+        let cells = if col_delimiters.is_empty() {
+            vec![row_text.clone()]
+        } else {
+            textsplit_parts(row_text, &col_delimiters, case_insensitive, ignore_empty)
+        };
+        rows.push(cells.into_iter().map(Value::Text).collect());
+    }
+
+    if rows.is_empty() || rows.iter().all(|row| row.is_empty()) {
+        return Err(FormulaError::Calc);
+    }
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if width == 0 {
+        return Err(FormulaError::Calc);
+    }
+    if rows.len().saturating_mul(width) > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    for row in &mut rows {
+        while row.len() < width {
+            row.push(pad.clone());
+        }
+    }
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+fn textsplit_delimiter_list(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+) -> Result<Vec<String>, FormulaError> {
+    match args.get(index) {
+        None | Some(Expr::Missing) => Ok(Vec::new()),
+        Some(expression) => {
+            let value = eval(expression, env)?;
+            let items: Vec<Value> = match value {
+                CalcValue::Scalar(Value::Error(error))
+                | CalcValue::Referenced(Value::Error(error)) => return Err(error),
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => vec![value],
+                CalcValue::Array(array) => array
+                    .rows()
+                    .iter()
+                    .flat_map(|row| row.iter().cloned())
+                    .collect(),
+                CalcValue::Range(rows) => rows.into_iter().flatten().collect(),
+            };
+            if items.is_empty() {
+                return Err(FormulaError::Value);
+            }
+            let mut delimiters = Vec::with_capacity(items.len());
+            for item in items {
+                propagate_value_error(&item)?;
+                let text = to_text(&item)?;
+                if text.is_empty() {
+                    return Err(FormulaError::Value);
+                }
+                delimiters.push(text);
+            }
+            Ok(delimiters)
+        }
+    }
+}
+
+fn textsplit_parts(
+    text: &str,
+    delimiters: &[String],
+    case_insensitive: bool,
+    ignore_empty: bool,
+) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut parts: Vec<String> = Vec::new();
+    let mut cursor = 0usize;
+    loop {
+        match textsplit_next_delimiter(text, cursor, delimiters, case_insensitive) {
+            None => {
+                parts.push(chars[cursor..].iter().collect());
+                break;
+            }
+            Some((start, end)) => {
+                parts.push(chars[cursor..start].iter().collect());
+                cursor = end;
+            }
+        }
+    }
+    if ignore_empty {
+        parts.into_iter().filter(|part| !part.is_empty()).collect()
+    } else {
+        parts
+    }
+}
+
+fn textsplit_next_delimiter(
+    text: &str,
+    cursor: usize,
+    delimiters: &[String],
+    case_insensitive: bool,
+) -> Option<(usize, usize)> {
+    let mut best: Option<(usize, usize)> = None;
+    for delimiter in delimiters {
+        for (start, end) in text_delimiter_matches(text, delimiter, case_insensitive) {
+            if start < cursor {
+                continue;
+            }
+            if best.is_none_or(|(best_start, _)| start < best_start) {
+                best = Some((start, end));
+            }
+            break;
+        }
+    }
+    best
 }
 
 fn text_extract(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
@@ -6385,19 +5833,20 @@ fn xlookup_family(
         eval_scalar(&args[0], env)?
     };
     propagate_value_error(&lookup)?;
-    let lookup_values = as_vector(eval(&args[1], env)?)?;
+    let lookup_grid = as_grid(eval(&args[1], env)?)?;
+    let lookup_rows = lookup_grid.len();
+    let lookup_cols = lookup_grid[0].len();
+    let lookup_values = grid_as_lookup_vector(&lookup_grid)?;
 
-    let (return_values, return_is_reference) = if name == "XLOOKUP" {
+    let (return_grid, return_is_reference) = if name == "XLOOKUP" {
         let evaluated = eval(&args[2], env)?;
         // A range, a cell, INDEX, or a value that already came from a reference
-        // makes a hit a reference. A scalar literal return array does not.
+        // makes a scalar hit a reference. A multi-cell return is an ArrayValue.
         let is_reference = returns_reference(&args[2])
             || matches!(evaluated, CalcValue::Range(_) | CalcValue::Referenced(_));
-        let values = as_vector(evaluated)?;
-        if values.len() != lookup_values.len() {
-            return Err(FormulaError::Value);
-        }
-        (Some(values), is_reference)
+        let grid = as_grid(evaluated)?;
+        xlookup_check_return_shape(&grid, lookup_rows, lookup_cols)?;
+        (Some(grid), is_reference)
     } else {
         (None, false)
     };
@@ -6407,79 +5856,37 @@ fn xlookup_family(
         None | Some(Expr::Missing) => 0,
         Some(expression) => mode_argument(name, "match_mode", expression, env)?,
     };
-    if match_mode != 0 {
-        return Err(FormulaError::Unsupported(
-            "XLOOKUP/XMATCH currently support exact match_mode=0 only".into(),
-        ));
+    if !matches!(match_mode, -1..=2) {
+        return Err(FormulaError::Value);
     }
     let search_mode = match args.get(search_index) {
         None | Some(Expr::Missing) => 1,
         Some(expression) => mode_argument(name, "search_mode", expression, env)?,
     };
+    if matches!(search_mode, 2 | -2) {
+        return Err(FormulaError::Unsupported(format!(
+            "{name} binary search_mode is unsupported"
+        )));
+    }
     if !matches!(search_mode, 1 | -1) {
-        return Err(FormulaError::Unsupported(
-            "XLOOKUP/XMATCH currently support search_mode=1 or -1 only".into(),
-        ));
+        return Err(FormulaError::Value);
     }
 
-    let mut found = None;
-    let mut indexed_resolved = false;
-    if let (Some(caches), Some((sheet, start, end))) =
-        (env.lookup_caches, range_origin(&args[1], env.sheet_name))
-        && let Some(indexed) = caches.exact_position(
-            &sheet,
-            &start,
-            &end,
-            "",
-            &lookup_values,
-            &lookup,
-            search_mode == -1,
-        )
-    {
-        indexed_resolved = true;
-        match indexed {
-            Ok(index) => found = Some(index),
-            Err(FormulaError::NA) => {}
-            Err(error) => return Err(error),
-        }
-    }
-    if !indexed_resolved {
-        let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
-            Box::new(0..lookup_values.len())
-        } else {
-            Box::new((0..lookup_values.len()).rev())
-        };
-        for index in indices {
-            let candidate = &lookup_values[index];
-            if let Value::Error(error) = candidate {
-                return Err(error.clone());
-            }
-            let matches = match (&lookup, candidate) {
-                (Value::Blank, Value::Blank) => true,
-                (Value::Number(_), Value::Number(_))
-                | (Value::Text(_), Value::Text(_))
-                | (Value::Bool(_), Value::Bool(_)) => compare(candidate, &lookup)? == 0,
-                // An exact match never equates different types, so an empty or
-                // text-filled lookup range gives #N/A rather than #VALUE!.
-                _ => false,
-            };
-            if matches {
-                found = Some(index);
-                break;
-            }
-        }
-    }
+    let found = xlookup_match_index(
+        &lookup,
+        &lookup_values,
+        match_mode,
+        search_mode,
+        env,
+        &args[1],
+    )?;
+
     if let Some(index) = found {
         return if name == "XMATCH" {
             Ok(scalar(Value::Number((index + 1) as f64)))
         } else {
-            let value = return_values.expect("XLOOKUP return array was validated")[index].clone();
-            propagate_value_error(&value)?;
-            Ok(if return_is_reference {
-                CalcValue::Referenced(value)
-            } else {
-                scalar(value)
-            })
+            let grid = return_grid.expect("XLOOKUP return array was validated");
+            xlookup_take_return(&grid, lookup_rows, lookup_cols, index, return_is_reference)
         };
     }
 
@@ -6504,22 +5911,260 @@ fn xlookup_family(
     Err(FormulaError::NA)
 }
 
-fn as_vector(value: CalcValue) -> Result<Vec<Value>, FormulaError> {
-    // Microsoft's XLOOKUP page calls lookup_array and return_array "the array
-    // or range". A computed array is that array when it is one row or one
-    // column, the same shape this evaluator already requires of a range.
+fn xlookup_match_index(
+    lookup: &Value,
+    lookup_values: &[Value],
+    match_mode: i32,
+    search_mode: i32,
+    env: &Environment<'_>,
+    lookup_expr: &Expr,
+) -> Result<Option<usize>, FormulaError> {
+    if match_mode == 0 {
+        let mut indexed_resolved = false;
+        let mut found = None;
+        if let (Some(caches), Some((sheet, start, end))) =
+            (env.lookup_caches, range_origin(lookup_expr, env.sheet_name))
+            && let Some(indexed) = caches.exact_position(
+                &sheet,
+                &start,
+                &end,
+                "",
+                lookup_values,
+                lookup,
+                search_mode == -1,
+            )
+        {
+            indexed_resolved = true;
+            match indexed {
+                Ok(index) => found = Some(index),
+                Err(FormulaError::NA) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if !indexed_resolved {
+            let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
+                Box::new(0..lookup_values.len())
+            } else {
+                Box::new((0..lookup_values.len()).rev())
+            };
+            for index in indices {
+                let candidate = &lookup_values[index];
+                if let Value::Error(error) = candidate {
+                    return Err(error.clone());
+                }
+                let matches = match (lookup, candidate) {
+                    (Value::Blank, Value::Blank) => true,
+                    (Value::Number(_), Value::Number(_))
+                    | (Value::Text(_), Value::Text(_))
+                    | (Value::Bool(_), Value::Bool(_)) => compare(candidate, lookup)? == 0,
+                    _ => false,
+                };
+                if matches {
+                    found = Some(index);
+                    break;
+                }
+            }
+        }
+        return Ok(found);
+    }
+    if match_mode == 2 {
+        let mut wildcard_pattern = None;
+        let indices: Box<dyn Iterator<Item = usize>> = if search_mode == 1 {
+            Box::new(0..lookup_values.len())
+        } else {
+            Box::new((0..lookup_values.len()).rev())
+        };
+        for index in indices {
+            let candidate = &lookup_values[index];
+            if let Value::Error(error) = candidate {
+                return Err(error.clone());
+            }
+            if exact_lookup_equal(
+                candidate,
+                lookup,
+                &mut wildcard_pattern,
+                &env.wildcard_work_remaining,
+            )? {
+                return Ok(Some(index));
+            }
+        }
+        return Ok(None);
+    }
+    // Approximate: next larger (1) or next smaller (-1). Ties follow search_mode.
+    // Error cells and mixed types are skipped (Workbook Forge profile).
+    let mut best_index = None;
+    let mut best_value: Option<&Value> = None;
+    for (index, candidate) in lookup_values.iter().enumerate() {
+        if matches!(candidate, Value::Error(_)) {
+            continue;
+        }
+        let order = match compare(candidate, lookup) {
+            Ok(order) => order,
+            Err(FormulaError::Value) => continue,
+            Err(error) => return Err(error),
+        };
+        if match_mode == 1 {
+            if order < 0 {
+                continue;
+            }
+            match best_value {
+                None => {
+                    best_index = Some(index);
+                    best_value = Some(candidate);
+                }
+                Some(best) => match compare(candidate, best)? {
+                    x if x < 0 => {
+                        best_index = Some(index);
+                        best_value = Some(candidate);
+                    }
+                    0 if search_mode == -1 => best_index = Some(index),
+                    0 if search_mode == 1 => {
+                        best_index = Some(best_index.unwrap().min(index));
+                    }
+                    _ => {}
+                },
+            }
+        } else if order <= 0 {
+            match best_value {
+                None => {
+                    best_index = Some(index);
+                    best_value = Some(candidate);
+                }
+                Some(best) => match compare(candidate, best)? {
+                    x if x > 0 => {
+                        best_index = Some(index);
+                        best_value = Some(candidate);
+                    }
+                    0 if search_mode == -1 => best_index = Some(index),
+                    0 if search_mode == 1 => {
+                        best_index = Some(best_index.unwrap().min(index));
+                    }
+                    _ => {}
+                },
+            }
+        }
+    }
+    Ok(best_index)
+}
+
+fn xlookup_check_return_shape(
+    return_grid: &[Vec<Value>],
+    lookup_rows: usize,
+    lookup_cols: usize,
+) -> Result<(), FormulaError> {
+    let return_rows = return_grid.len();
+    let return_cols = return_grid[0].len();
+    let lookup_len = if lookup_rows == 1 {
+        lookup_cols
+    } else if lookup_cols == 1 {
+        lookup_rows
+    } else {
+        return Err(FormulaError::Value);
+    };
+    if return_rows == 1 || return_cols == 1 {
+        let flat_len = if return_rows == 1 {
+            return_cols
+        } else {
+            return_rows
+        };
+        return if flat_len == lookup_len {
+            Ok(())
+        } else {
+            Err(FormulaError::Value)
+        };
+    }
+    if lookup_cols == 1 && return_rows == lookup_rows {
+        return Ok(());
+    }
+    if lookup_rows == 1 && return_cols == lookup_cols {
+        return Ok(());
+    }
+    Err(FormulaError::Value)
+}
+
+fn xlookup_take_return(
+    return_grid: &[Vec<Value>],
+    lookup_rows: usize,
+    lookup_cols: usize,
+    index: usize,
+    return_is_reference: bool,
+) -> Result<CalcValue, FormulaError> {
+    let return_rows = return_grid.len();
+    let return_cols = return_grid[0].len();
+    // Shape already validated by xlookup_check_return_shape.
+    if return_rows == 1 || return_cols == 1 {
+        let flat: Vec<Value> = if return_rows == 1 {
+            return_grid[0].clone()
+        } else {
+            return_grid.iter().map(|row| row[0].clone()).collect()
+        };
+        let value = flat[index].clone();
+        propagate_value_error(&value)?;
+        return Ok(if return_is_reference {
+            CalcValue::Referenced(value)
+        } else {
+            scalar(value)
+        });
+    }
+    if lookup_cols == 1 && return_rows == lookup_rows {
+        let row = return_grid[index].clone();
+        if row.len() == 1 {
+            let value = row.into_iter().next().unwrap();
+            propagate_value_error(&value)?;
+            return Ok(if return_is_reference {
+                CalcValue::Referenced(value)
+            } else {
+                scalar(value)
+            });
+        }
+        for value in &row {
+            propagate_value_error(value)?;
+        }
+        return Ok(CalcValue::Array(ArrayValue::new(vec![row])?));
+    }
+    if lookup_rows == 1 && return_cols == lookup_cols {
+        let column: Vec<Value> = return_grid.iter().map(|row| row[index].clone()).collect();
+        if column.len() == 1 {
+            let value = column.into_iter().next().unwrap();
+            propagate_value_error(&value)?;
+            return Ok(if return_is_reference {
+                CalcValue::Referenced(value)
+            } else {
+                scalar(value)
+            });
+        }
+        for value in &column {
+            propagate_value_error(value)?;
+        }
+        return Ok(CalcValue::Array(ArrayValue::new(
+            column.into_iter().map(|value| vec![value]).collect(),
+        )?));
+    }
+    Err(FormulaError::Value)
+}
+
+fn as_grid(value: CalcValue) -> Result<Vec<Vec<Value>>, FormulaError> {
     let rows = match value {
-        CalcValue::Scalar(value) | CalcValue::Referenced(value) => return Ok(vec![value]),
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => return Ok(vec![vec![value]]),
         CalcValue::Range(rows) | CalcValue::Array(ArrayValue { rows, .. }) => rows,
     };
+    if rows.is_empty() || rows.iter().any(|row| row.is_empty()) {
+        return Err(FormulaError::Value);
+    }
+    let width = rows[0].len();
+    if rows.iter().any(|row| row.len() != width) {
+        return Err(FormulaError::Value);
+    }
+    Ok(rows)
+}
+
+fn grid_as_lookup_vector(rows: &[Vec<Value>]) -> Result<Vec<Value>, FormulaError> {
+    // Microsoft's XLOOKUP page: lookup_array is a one-dimensional array or range.
     if rows.len() == 1 {
-        return Ok(rows.into_iter().next().unwrap());
+        return Ok(rows[0].clone());
     }
     if rows.iter().all(|row| row.len() == 1) {
-        return Ok(rows
-            .into_iter()
-            .map(|row| row.into_iter().next().unwrap())
-            .collect());
+        return Ok(rows.iter().map(|row| row[0].clone()).collect());
     }
     Err(FormulaError::Value)
 }
@@ -7686,234 +7331,6 @@ fn excel_iso_week_number(year: i32, day_of_year: i32, weekday_sunday_zero: i32) 
     }
     week
 }
-const STANDARD_WEEKEND_MASK: [bool; 7] = [false, false, false, false, false, true, true];
-
-fn workday_date_serial(value: &Value, international: bool) -> Result<i64, FormulaError> {
-    let serial = to_number(value)?;
-    if !serial.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    let day = serial.floor();
-    if day < 0.0 || day > MAX_EXCEL_DATE_SERIAL as f64 {
-        return Err(if international {
-            FormulaError::Num
-        } else {
-            FormulaError::Value
-        });
-    }
-    Ok(day as i64)
-}
-fn is_nonworking_day(serial_day: i64, weekend: &[bool; 7]) -> bool {
-    let monday_first_weekday = (excel_weekday_sunday_zero(serial_day) + 6).rem_euclid(7) as usize;
-    weekend[monday_first_weekday]
-}
-fn weekend_mask(value: &Value) -> Result<[bool; 7], FormulaError> {
-    if let Value::Text(text) = value {
-        let characters = text.chars().collect::<Vec<_>>();
-        if characters.len() != 7
-            || characters
-                .iter()
-                .any(|character| !matches!(character, '0' | '1'))
-        {
-            return Err(FormulaError::Value);
-        }
-        let mut mask = [false; 7];
-        for (index, character) in characters.iter().enumerate() {
-            mask[index] = *character == '1';
-        }
-        return Ok(mask);
-    }
-    let code = to_number(value)?;
-    if !code.is_finite() || code.fract() != 0.0 || !(1.0..=17.0).contains(&code) {
-        return Err(FormulaError::Num);
-    }
-    let code = code as i64;
-    let mut mask = [false; 7];
-    if (1..=7).contains(&code) {
-        let first_day = (code - 3).rem_euclid(7) as usize;
-        mask[first_day] = true;
-        mask[(first_day + 1) % 7] = true;
-        return Ok(mask);
-    }
-    if (11..=17).contains(&code) {
-        mask[(code - 12).rem_euclid(7) as usize] = true;
-        return Ok(mask);
-    }
-    Err(FormulaError::Num)
-}
-fn workday_holidays(
-    expression: &Expr,
-    env: &Environment<'_>,
-    international: bool,
-) -> Result<HashSet<i64>, FormulaError> {
-    let evaluated = eval(expression, env)?;
-    let (values, is_range) = match evaluated {
-        CalcValue::Scalar(value) | CalcValue::Referenced(value) => (vec![value], false),
-        CalcValue::Range(rows) => (rows.into_iter().flatten().collect(), true),
-        // An array constant is a list of values, not a cell range, so text in
-        // it is not the ignored text cell of a holiday range.
-        CalcValue::Array(array) => (array.rows.into_iter().flatten().collect(), false),
-    };
-    let mut holidays = HashSet::new();
-    for value in values {
-        if matches!(value, Value::Blank) || matches!(&value, Value::Text(text) if text.is_empty()) {
-            continue;
-        }
-        // Text cells in a referenced holidays range are treated as non-date cells.
-        if is_range && matches!(value, Value::Text(_)) {
-            continue;
-        }
-        holidays.insert(workday_date_serial(&value, international)?);
-    }
-    Ok(holidays)
-}
-fn business_days_in_range(
-    first_day: i64,
-    last_day: i64,
-    holidays: &[i64],
-    weekend: &[bool; 7],
-) -> i64 {
-    if first_day > last_day {
-        return 0;
-    }
-    let length = last_day - first_day + 1;
-    let full_weeks = length / 7;
-    let remainder = length % 7;
-    let workdays_per_week = 7 - weekend.iter().filter(|is_weekend| **is_weekend).count() as i64;
-    let mut count = full_weeks * workdays_per_week;
-    let first_remainder_day = first_day + full_weeks * 7;
-    for offset in 0..remainder {
-        if !is_nonworking_day(first_remainder_day + offset, weekend) {
-            count += 1;
-        }
-    }
-    let first_holiday = holidays.partition_point(|holiday| *holiday < first_day);
-    let after_last_holiday = holidays.partition_point(|holiday| *holiday <= last_day);
-    count - (after_last_holiday - first_holiday) as i64
-}
-fn weekday_holidays(holidays: &HashSet<i64>, weekend: &[bool; 7]) -> Vec<i64> {
-    let mut days = holidays
-        .iter()
-        .copied()
-        .filter(|holiday| !is_nonworking_day(*holiday, weekend))
-        .collect::<Vec<_>>();
-    days.sort_unstable();
-    days
-}
-fn networkdays_count(
-    start_day: i64,
-    end_day: i64,
-    holidays: &HashSet<i64>,
-    weekend: &[bool; 7],
-) -> i64 {
-    let (first_day, last_day, direction) = if start_day <= end_day {
-        (start_day, end_day, 1)
-    } else {
-        (end_day, start_day, -1)
-    };
-    direction
-        * business_days_in_range(
-            first_day,
-            last_day,
-            &weekday_holidays(holidays, weekend),
-            weekend,
-        )
-}
-fn workday_result(
-    start_day: i64,
-    offset: i64,
-    holidays: &HashSet<i64>,
-    weekend: &[bool; 7],
-) -> Result<i64, FormulaError> {
-    if offset == 0 {
-        return Ok(start_day);
-    }
-    let direction = if offset > 0 { 1 } else { -1 };
-    let maximum_distance = if direction > 0 {
-        MAX_EXCEL_DATE_SERIAL - start_day
-    } else {
-        start_day
-    };
-    if maximum_distance == 0 {
-        return Err(FormulaError::Num);
-    }
-    let holiday_days = weekday_holidays(holidays, weekend);
-    let count_at_distance = |distance: i64| {
-        if direction > 0 {
-            business_days_in_range(start_day + 1, start_day + distance, &holiday_days, weekend)
-        } else {
-            business_days_in_range(start_day - distance, start_day - 1, &holiday_days, weekend)
-        }
-    };
-    let target = offset.unsigned_abs() as i64;
-    if count_at_distance(maximum_distance) < target {
-        return Err(FormulaError::Num);
-    }
-    let mut low = 1;
-    let mut high = maximum_distance;
-    while low < high {
-        let middle = (low + high) / 2;
-        if count_at_distance(middle) >= target {
-            high = middle;
-        } else {
-            low = middle + 1;
-        }
-    }
-    Ok(start_day + direction * low)
-}
-fn working_day_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    let international = name.ends_with(".INTL");
-    let is_workday = name.starts_with("WORKDAY");
-    arity(name, args, 2, if international { 4 } else { 3 })?;
-    let start = eval_scalar(&args[0], env)?;
-    let start_day = workday_date_serial(&start, international)?;
-    let second = eval_scalar(&args[1], env)?;
-
-    let offset = if is_workday {
-        let days = to_number(&second)?;
-        if !days.is_finite() || days.abs() > (MAX_EXCEL_DATE_SERIAL + 1) as f64 {
-            return Err(FormulaError::Num);
-        }
-        days.trunc() as i64
-    } else {
-        0
-    };
-    let end_day = if !is_workday {
-        Some(workday_date_serial(&second, international)?)
-    } else {
-        None
-    };
-
-    let weekend = if international {
-        match args.get(2) {
-            None | Some(Expr::Missing) => STANDARD_WEEKEND_MASK,
-            Some(expression) => weekend_mask(&eval_scalar(expression, env)?)?,
-        }
-    } else {
-        STANDARD_WEEKEND_MASK
-    };
-    if name == "WORKDAY.INTL" && weekend.iter().all(|is_weekend| *is_weekend) {
-        return Err(FormulaError::Value);
-    }
-
-    let holiday_index = if international { 3 } else { 2 };
-    let holidays = match args.get(holiday_index) {
-        None | Some(Expr::Missing) => HashSet::new(),
-        Some(expression) => workday_holidays(expression, env, international)?,
-    };
-    if let Some(end_day) = end_day {
-        return Ok(Value::Number(
-            networkdays_count(start_day, end_day, &holidays, &weekend) as f64,
-        ));
-    }
-    Ok(Value::Number(
-        workday_result(start_day, offset, &holidays, &weekend)? as f64,
-    ))
-}
 fn excel_time_hms(serial: f64) -> Result<(i64, i64, i64), FormulaError> {
     excel_serial_ymd(serial)?;
     let mut elapsed_seconds = (serial - serial.floor()) * 86_400.0;
@@ -7996,9 +7413,9 @@ mod tests {
         // an array must not store that refusal as array elements.
         let cells = cells(&[("B1", Value::Number(1.0)), ("C1", Value::Number(2.0))]);
         assert_eq!(
-            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1)", &cells, "Sheet1"),
+            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)", &cells, "Sheet1"),
             Err(FormulaError::Unsupported(
-                "XLOOKUP/XMATCH currently support exact match_mode=0 only".into(),
+                "XLOOKUP binary search_mode is unsupported".into(),
             ))
         );
     }
@@ -8051,6 +7468,13 @@ mod tests {
         fn as_object(&self) -> Option<&HashMap<String, JsonValue>> {
             match self {
                 Self::Object(object) => Some(object),
+                _ => None,
+            }
+        }
+
+        fn as_array(&self) -> Option<&Vec<JsonValue>> {
+            match self {
+                Self::Array(values) => Some(values),
                 _ => None,
             }
         }
@@ -8565,6 +7989,28 @@ mod tests {
                 .iter()
                 .map(|(key, value)| (key.clone(), json_value(value)))
                 .collect();
+            let cell_formulas: Option<HashMap<String, String>> =
+                case.get("formulas").map(|value| {
+                    value
+                        .as_object()
+                        .expect("fixture formulas object")
+                        .iter()
+                        .map(|(key, text)| {
+                            (
+                                key.clone(),
+                                text.as_str().expect("fixture formula text").to_string(),
+                            )
+                        })
+                        .collect()
+                });
+            let sheet_names: Option<Vec<String>> = case.get("sheet_names").map(|value| {
+                value
+                    .as_array()
+                    .expect("fixture sheet_names array")
+                    .iter()
+                    .map(|item| item.as_str().expect("fixture sheet name").to_string())
+                    .collect()
+            });
             let expected = case.get("expected").expect("fixture expected result");
             // A volatile case pins its clock and seed; `cell` keys its streams.
             let context = case.get("context").map(|context| {
@@ -8589,8 +8035,17 @@ mod tests {
                 .and_then(|context| context.get("cell"))
                 .and_then(JsonValue::as_str)
                 .unwrap_or("");
-            let actual =
-                evaluate_result_in(formula, &cells, sheet_name, context.as_ref(), cell_key);
+            let actual = evaluate_result_with_workbook_meta(
+                formula,
+                &cells,
+                sheet_name,
+                context.as_ref(),
+                cell_key,
+                None,
+                None,
+                cell_formulas.as_ref(),
+                sheet_names.as_deref(),
+            );
             let actual = if expected.get("array").is_some() {
                 actual
             } else {
@@ -9194,6 +8649,23 @@ mod tests {
     }
 
     #[test]
+    fn let_binds_names_for_calculation() {
+        // Microsoft LET page: LET(x, 5, SUM(x, 1)) = 6.
+        assert_eq!(
+            evaluate("=LET(x, 5, SUM(x, 1))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(6.0))
+        );
+        assert_eq!(
+            evaluate("=LET(x, 1, LET(y, x+1, y*2))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(4.0))
+        );
+        assert_eq!(
+            evaluate("=LET(x, 1, LET(x, 2, x))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(2.0))
+        );
+    }
+
+    #[test]
     fn lazy_conditionals_and_errors() {
         assert_eq!(
             evaluate(
@@ -9488,9 +8960,21 @@ mod tests {
             evaluate("=XLOOKUP(2,F1:G1,F2:G2)", &c, "S"),
             Ok(Value::Number(20.0))
         );
+        // Multi-column return is a formula array (no spill). The scalar
+        // evaluate API keeps its local #VALUE! boundary for top-level arrays.
         assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,C1:D2)", &c, "S"),
             Err(FormulaError::Value)
+        );
+        assert_eq!(
+            evaluate_result("=XLOOKUP(1,A1:A2,C1:D2)", &c, "S"),
+            Ok(FormulaResult::Array(
+                ArrayValue::new(vec![vec![
+                    Value::Text("top-left".into()),
+                    Value::Text("top-right".into()),
+                ]])
+                .unwrap()
+            ))
         );
         assert_eq!(
             evaluate("=XLOOKUP(9,A1:A2,B1:B2,1/0)", &c, "S"),
@@ -9504,24 +8988,23 @@ mod tests {
             evaluate("=XMATCH(1,C1:D2)", &c, "S"),
             Err(FormulaError::Value)
         );
-        assert!(matches!(
+        // Approximate match_mode 1 finds the exact hit here.
+        assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",1)", &c, "S"),
-            Err(FormulaError::Unsupported(_))
-        ));
+            Ok(Value::Text("one".into()))
+        );
         assert!(matches!(
             evaluate("=XMATCH(1,A1:A2,0,2)", &c, "S"),
             Err(FormulaError::Unsupported(_))
         ));
-        for mode in [-1, 1, 2] {
-            assert!(matches!(
-                evaluate(
-                    &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",{mode})"),
-                    &c,
-                    "S"
-                ),
-                Err(FormulaError::Unsupported(_))
-            ));
-        }
+        assert_eq!(
+            evaluate("=XLOOKUP(1,A1:A2,B1:B2,,-1)", &c, "S"),
+            Ok(Value::Text("one".into()))
+        );
+        assert_eq!(
+            evaluate("=XLOOKUP(\"o*\",B1:B2,A1:A2,,2)", &c, "S"),
+            Ok(Value::Number(1.0))
+        );
         for mode in [2, -2] {
             assert!(matches!(
                 evaluate(

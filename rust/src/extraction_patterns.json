@@ -345,8 +345,8 @@
       "name": "BESSELI",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BESSELJ": {
       "name": "BESSELJ",
@@ -359,15 +359,15 @@
       "name": "BESSELK",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BESSELY": {
       "name": "BESSELY",
       "known": true,
       "category": "Engineering",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "BETA.DIST": {
       "name": "BETA.DIST",
@@ -947,8 +947,8 @@
       "name": "DAVERAGE",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DAY": {
       "name": "DAY",
@@ -989,15 +989,15 @@
       "name": "DCOUNT",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DCOUNTA": {
       "name": "DCOUNTA",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DDB": {
       "name": "DDB",
@@ -1066,8 +1066,8 @@
       "name": "DGET",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DISC": {
       "name": "DISC",
@@ -1080,15 +1080,15 @@
       "name": "DMAX",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DMIN": {
       "name": "DMIN",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DOLLAR": {
       "name": "DOLLAR",
@@ -1115,8 +1115,8 @@
       "name": "DPRODUCT",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DROP": {
       "name": "DROP",
@@ -1129,22 +1129,22 @@
       "name": "DSTDEV",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSTDEVP": {
       "name": "DSTDEVP",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DSUM": {
       "name": "DSUM",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DURATION": {
       "name": "DURATION",
@@ -1157,15 +1157,15 @@
       "name": "DVAR",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "DVARP": {
       "name": "DVARP",
       "known": true,
       "category": "Database",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "EDATE": {
       "name": "EDATE",
@@ -1465,8 +1465,8 @@
       "name": "FORMULATEXT",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FREQUENCY": {
       "name": "FREQUENCY",
@@ -1591,8 +1591,8 @@
       "name": "GROWTH",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "HARMEAN": {
       "name": "HARMEAN",
@@ -1962,8 +1962,8 @@
       "name": "ISFORMULA",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISLOGICAL": {
       "name": "ISLOGICAL",
@@ -2032,8 +2032,8 @@
       "name": "ISREF",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ISTEXT": {
       "name": "ISTEXT",
@@ -2109,15 +2109,15 @@
       "name": "LET",
       "known": true,
       "category": "Logical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LINEST": {
       "name": "LINEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LN": {
       "name": "LN",
@@ -2144,8 +2144,8 @@
       "name": "LOGEST",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOGINV": {
       "name": "LOGINV",
@@ -2179,8 +2179,8 @@
       "name": "LOOKUP",
       "known": true,
       "category": "Lookup and reference",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "LOWER": {
       "name": "LOWER",
@@ -2235,8 +2235,8 @@
       "name": "MDETERM",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MDURATION": {
       "name": "MDURATION",
@@ -2298,8 +2298,8 @@
       "name": "MINVERSE",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MIRR": {
       "name": "MIRR",
@@ -2312,8 +2312,8 @@
       "name": "MMULT",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "MOD": {
       "name": "MOD",
@@ -2368,8 +2368,8 @@
       "name": "MUNIT",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "N": {
       "name": "N",
@@ -2543,29 +2543,29 @@
       "name": "ODDFPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDFYIELD": {
       "name": "ODDFYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDLPRICE": {
       "name": "ODDLPRICE",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "ODDLYIELD": {
       "name": "ODDLYIELD",
       "known": true,
       "category": "Financial",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "OFFSET": {
       "name": "OFFSET",
@@ -2620,8 +2620,8 @@
       "name": "PERCENTOF",
       "known": true,
       "category": "Math and trigonometry",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "PERCENTRANK": {
       "name": "PERCENTRANK",
@@ -3054,15 +3054,15 @@
       "name": "SHEET",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SHEETS": {
       "name": "SHEETS",
       "known": true,
       "category": "Information",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "SIGN": {
       "name": "SIGN",
@@ -3425,8 +3425,8 @@
       "name": "TEXTSPLIT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TIME": {
       "name": "TIME",
@@ -3488,8 +3488,8 @@
       "name": "TREND",
       "known": true,
       "category": "Statistical",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "TRIM": {
       "name": "TRIM",
@@ -3579,8 +3579,8 @@
       "name": "VALUETOTEXT",
       "known": true,
       "category": "Text",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "VAR": {
       "name": "VAR",

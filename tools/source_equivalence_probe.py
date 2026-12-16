@@ -297,15 +297,15 @@ CASES = [
     Case("XLOOKUP", "error_after_match_not_reached", '=XLOOKUP("Pear",C1:C3,B1:B3)',
          {**FRUIT, "C1": "Pear", "C2": error("#REF!"), "C3": "x"}, 10.0,
          "Pear matches row 1 before the forward search reaches the error in row 2"),
-    Case("XLOOKUP", "approximate_next_smaller_refused", '=XLOOKUP("x",A1:A4,B1:B4,,-1)', FRUIT,
-         REFUSED, "Microsoft documents match_mode -1; docs/source-graph-v6.md: not implemented, "
-         "refused rather than treated as exact", formula_api=error("#VALUE!")),
-    Case("XLOOKUP", "approximate_next_larger_refused", '=XLOOKUP("x",A1:A4,B1:B4,,1)', FRUIT,
-         REFUSED, "Microsoft documents match_mode 1; not implemented, refused",
-         formula_api=error("#VALUE!")),
-    Case("XLOOKUP", "wildcard_refused", '=XLOOKUP("P*",A1:A4,B1:B4,,2)', FRUIT, REFUSED,
-         "Microsoft documents match_mode 2; not implemented, refused",
-         formula_api=error("#VALUE!")),
+    Case("XLOOKUP", "approximate_next_smaller", "=XLOOKUP(25,{10,20,30},{100,200,300},,-1)", {},
+         200.0, "Microsoft XLOOKUP: match_mode -1 is exact or next smaller; among 10,20,30 the "
+         "next smaller than 25 is 20, returning 200"),
+    Case("XLOOKUP", "approximate_next_larger", "=XLOOKUP(25,{10,20,30},{100,200,300},,1)", {},
+         300.0, "Microsoft XLOOKUP: match_mode 1 is exact or next larger; among 10,20,30 the "
+         "next larger than 25 is 30, returning 300"),
+    Case("XLOOKUP", "wildcard", '=XLOOKUP("ap*",{"apple","apricot","banana"},{1,2,3},,2)', {},
+         1.0, "Microsoft XLOOKUP: match_mode 2 is wildcard; ap* matches apple first under "
+         "forward search, returning 1"),
     Case("XLOOKUP", "binary_ascending_refused", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,2)', FRUIT,
          REFUSED, "Microsoft documents search_mode 2; not implemented, refused",
          formula_api=error("#VALUE!")),
@@ -375,32 +375,38 @@ CASES = [
 # until it is examined and added here with the observed renderings and one
 # classification. Columns absent from an installation are not compared.
 DIVERGENCES = {
-    ("XLOOKUP", "match_mode_fractional_is_invalid"): Divergence(
+    ("XLOOKUP", "approximate_next_smaller"): Divergence(
         "semantic difference",
-        {"python_engine": "#VALUE!", "python_session": "refused:unsupported_formula",
-         "rust_engine": "#VALUE!", "generated_python": "#VALUE!", "generated_rust": "#VALUE!"},
-        "The Python engine tests match_mode != 0 before checking that it is an integer, so "
-        "0.5 is an unsupported mode and the session refuses the cell; the Rust engine "
-        "(mode_argument) and both generated runtimes (lookup_mode) reject a fractional mode as "
-        "an invalid argument, #VALUE!, before the unsupported-mode check.",
-    ),
-    ("XLOOKUP", "search_mode_fractional_is_invalid"): Divergence(
-        "semantic difference",
-        {"python_engine": "#VALUE!", "python_session": "refused:unsupported_formula",
-         "rust_engine": "#VALUE!", "generated_python": "#VALUE!", "generated_rust": "#VALUE!"},
-        "Same ordering difference as match_mode: the Python engine treats 1.5 as an "
-        "unsupported search mode and the session refuses; the Rust engine and both generated "
-        "runtimes return #VALUE! for a non-integer mode.",
-    ),
-    ("XLOOKUP", "search_mode_zero_is_invalid"): Divergence(
-        "shared deviation",
-        {"python_engine": "#VALUE!", "python_session": "refused:unsupported_formula",
-         "rust_engine": "refused:unsupported_formula",
+        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
          "generated_python": "refused:unsupported_formula",
          "generated_rust": "refused:unsupported_formula"},
-        "Every implementation treats search_mode 0, which Microsoft does not list, as an "
-        "unimplemented mode and refuses the cell (unsupported_formula) instead of returning "
-        "an invalid-argument error value; the Python formula API shows the refusal as #VALUE!.",
+        "Both engines implement approximate match_mode -1 (next smaller). Source profile 6 "
+        "still compiles only exact match_mode=0, so the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "approximate_next_larger"): Divergence(
+        "semantic difference",
+        {"python_engine": "300.0", "python_session": "300.0", "rust_engine": "300.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement approximate match_mode 1 (next larger). Source profile 6 "
+        "still compiles only exact match_mode=0, so the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "wildcard"): Divergence(
+        "semantic difference",
+        {"python_engine": "1.0", "python_session": "1.0", "rust_engine": "1.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement wildcard match_mode 2. Source profile 6 still compiles only "
+        "exact match_mode=0, so the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "search_mode_zero_is_invalid"): Divergence(
+        "semantic difference",
+        {"python_engine": "#VALUE!", "python_session": "#VALUE!", "rust_engine": "#VALUE!",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines treat search_mode 0 (not in Microsoft's 1/-1/2/-2 list) as an invalid "
+        "argument (#VALUE!). Source profile 6 still treats any non-1/-1 search_mode as an "
+        "unimplemented mode and refuses the cell.",
     ),
     ("OPERATORS", "unary_plus_leaves_text"): Divergence(
         "shared deviation",

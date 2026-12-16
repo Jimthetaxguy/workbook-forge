@@ -120,10 +120,10 @@ def test_defined_name_keeps_spill_and_unknown_literal_messages():
 
 
 def test_array_plus_unsupported_xlookup_mode_is_refused():
-    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
+    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
     assert result["outputs"] == {}
     codes = {(item["code"], item["message"]) for item in result["diagnostics"]}
-    assert ("unsupported_formula", "XLOOKUP supports exact match_mode=0 only") in codes, codes
+    assert ("unsupported_formula", "XLOOKUP binary search_mode is unsupported") in codes, codes
 
 
 def test_na_bang_is_not_a_formula_literal():
@@ -283,12 +283,19 @@ def test_integral_reference_arguments_and_stored_error_messages():
     assert result["outputs"] == {"index": 22, "error": {"error": "#NAME?"}}
 
 
-def test_unsupported_let_name_is_a_capability_diagnostic_not_parse_error():
-    source = model({"A1": {"formula": "=LET(x,1,x)"}}, {"out": "A1"})
+def test_let_calculates_bound_names():
+    # Microsoft LET page: LET(x, 5, SUM(x, 1)) = 6.
+    source = model({"A1": {"formula": "=LET(x,5,SUM(x,1))"}}, {"out": "A1"})
+    result = json.loads(engine.calculate(source))
+    assert result["outputs"] == {"out": 6}
+    assert result["diagnostics"] == []
+
+
+def test_unsupported_lambda_is_a_capability_diagnostic_not_parse_error():
+    source = model({"A1": {"formula": "=LAMBDA(x,x)(1)"}}, {"out": "A1"})
     result = json.loads(engine.calculate(source))
     assert result["outputs"] == {}
     assert result["diagnostics"][0]["code"] == "unsupported_formula"
-    assert "unsupported name" in result["diagnostics"][0]["message"]
 
 
 @pytest.mark.parametrize(

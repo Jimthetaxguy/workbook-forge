@@ -274,6 +274,9 @@ def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
             )
         elif node.kind == "missing":
             continue
+        elif node.kind == "ident":
+            # LET-bound names are not cell references; copy offsets do not apply.
+            pending.append(str(node.value))
         elif node.kind == "cell":
             address, sheet = node.value
             pending.append(CellReference.parse(address, sheet).shifted(rows, columns).render())

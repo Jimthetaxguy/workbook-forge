@@ -19,6 +19,94 @@ from workbook_forge.source_graph import ERRORS, SOURCE_FUNCTIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Intentionally unsupported inventory names (catalog-only) get an explicit reason
+# so they are not silently missing from the dual-engine surface.
+_UNSUPPORTED_BY_NAME: dict[str, str] = {
+    "ARRAYTOTEXT": (
+        "Concise format (0) uses locale General rendering including thousands "
+        "separators (Microsoft example maps currency-formatted 1123 to '1,123'); "
+        "strict format (1) returns a same-shape array and stays deferred with "
+        "concise until an en-US General+grouping profile is pinned"
+    ),
+    "BESSELJ": (
+        "Microsoft printed BESSELJ(1.9,2)=0.329925829 disagrees with independent "
+        "power-series J_2(1.9)≈0.329925728 at ~1e-7; needs an Excel observation "
+        "receipt before pinning (BESSELI/K/Y are implemented)"
+    ),
+    "BETA.INVN": "Inventory oddity / incomplete surface; not a clear Microsoft alias pin",
+    "FORECAST.ETS": (
+        "ETS seasonal/smoothing state is not recoverable from Microsoft's short "
+        "numeric examples without an Excel observation of the same series"
+    ),
+    "FORECAST.ETS.CONFINT": (
+        "ETS confidence interval depends on FORECAST.ETS seasonal state; not "
+        "verifiable from a short closed-form Microsoft numeric example"
+    ),
+    "FORECAST.ETS.SEASONALITY": (
+        "ETS seasonality detection is not a short closed-form Microsoft example; "
+        "needs an Excel observation of a pinned series"
+    ),
+    "FORECAST.ETS.STAT": (
+        "ETS statistics depend on the same seasonal state as FORECAST.ETS; not "
+        "verifiable from a short closed-form Microsoft numeric example"
+    ),
+    "GETPIVOTDATA": "Pivot cache / layout semantics are out of scope",
+    "GROUPBY": "Dynamic aggregation / lambda-adjacent surface",
+    "PIVOTBY": "Dynamic aggregation / lambda-adjacent surface",
+    "HYPERLINK": "Host navigation side effect; not a pure calc value",
+    "IMAGE": "Host/media surface; not a pure calc value",
+    "INDIRECT": "Runtime reference indirection requires an explicit provider binding",
+    "RTD": "Real-time data provider binding",
+    "STOCKHISTORY": "Network / market-data provider binding",
+    "CALL": "Add-in / automation runtime",
+    "EUROCONVERT": "Add-in / provider binding",
+    "REGISTER.ID": "Add-in / automation runtime",
+    "ENCODEURL": "Web / network surface",
+    "FILTERXML": "Web / network surface",
+    "WEBSERVICE": "Web / network surface",
+    "ASC": "Locale / DBCS text",
+    "BAHTTEXT": "Locale text",
+    "DBCS": "Locale / DBCS text",
+    "DETECTLANGUAGE": "Locale / ML host surface",
+    "FINDB": "DBCS byte-index text",
+    "JIS": "Locale / DBCS text",
+    "LEFTB": "DBCS byte text",
+    "LENB": "DBCS byte text",
+    "MIDB": "DBCS byte text",
+    "PHONETIC": "Locale / East-Asian phonetic",
+    "REPLACEB": "DBCS byte text",
+    "RIGHTB": "DBCS byte text",
+    "SEARCHB": "DBCS byte text",
+    "TRANSLATE": "Network / ML host surface",
+    "REGEXEXTRACT": "Regex engine surface deferred with Excel regex semantics",
+    "REGEXREPLACE": "Regex engine surface deferred with Excel regex semantics",
+    "REGEXTEST": "Regex engine surface deferred with Excel regex semantics",
+    "BYCOL": "LAMBDA runtime (closure / array mapper; LET is implemented separately)",
+    "BYROW": "LAMBDA runtime (closure / array mapper; LET is implemented separately)",
+    "LAMBDA": "LAMBDA runtime (user-defined closures; LET name bindings are separate)",
+    "MAKEARRAY": "LAMBDA runtime",
+    "MAP": "LAMBDA runtime",
+    "REDUCE": "LAMBDA runtime",
+    "SCAN": "LAMBDA runtime",
+    "CELL": "Host/info runtime",
+    "INFO": "Host/info runtime",
+    "ISOMITTED": "LAMBDA optional-arg runtime",
+}
+
+
+def _unsupported_reason(name: str, category: str, runtime_contract: str) -> str | None:
+    if name in _UNSUPPORTED_BY_NAME:
+        return _UNSUPPORTED_BY_NAME[name]
+    if category == "Cube":
+        return "Cube / OLAP provider binding"
+    if category == "Web":
+        return "Web / network surface"
+    if category == "Add-in and Automation":
+        return "Add-in / automation runtime"
+    if runtime_contract == "explicit_provider_binding_planned":
+        return "Explicit provider binding planned; not dual-engine calc"
+    return "Intentionally unsupported in the current dual-engine surface"
+
 
 def build(binary: Path) -> dict:
     raw = (ROOT / "catalog/function_inventory.json").read_bytes()
@@ -71,11 +159,16 @@ def build(binary: Path) -> dict:
             runtime_contract = "explicit_provider_binding_planned"
         else:
             runtime_contract = "deterministic_excel_semantics_target"
-        rows.append({"name": name, "category": entry["category"],
-                     "availability": entry["excel_365_desktop_availability"],
-                     "introduced_version_marker": entry["introduced_version_marker"],
-                     "shared_case_ids": sorted(cases[name]), "languages": languages,
-                     "runtime_contract": runtime_contract})
+        row = {"name": name, "category": entry["category"],
+               "availability": entry["excel_365_desktop_availability"],
+               "introduced_version_marker": entry["introduced_version_marker"],
+               "shared_case_ids": sorted(cases[name]), "languages": languages,
+               "runtime_contract": runtime_contract}
+        if languages["python"]["unsupported_now"]:
+            reason = _unsupported_reason(name, entry["category"], runtime_contract)
+            if reason is not None:
+                row["unsupported_reason"] = reason
+        rows.append(row)
     assert len(rows) == inventory["function_count"]
     assert len({r["name"] for r in rows}) == len(rows)
     return {"mapping_version": 1, "target": "full custom Excel language and runtime coverage",

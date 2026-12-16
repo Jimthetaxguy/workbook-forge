@@ -20,6 +20,189 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
+
+- **Change:** Zero-behavior moves of `NPER`, depreciation (`SLN`/`SYD`/`DB`/
+  `DDB`/`VDB`), and `WORKDAY*`/`NETWORKDAYS*` from Python `__init__.py` /
+  Rust `lib.rs` into `worksheet_functions.*`. AVERAGEA shares the A-collector
+  via a `text_in_ref` mode (`zero` vs `skip`). No fixture or version bump.
+- **Left in entry modules:** AMORLINC/AMORDEGRC, coupon day-count helpers,
+  Rust positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`).
+- **Docs:** P1-B1 advanced; `shared-numeric-kernels.md` notes the A-collector
+  mode; insights appendix regenerated.
+
+## 2026-12-15 — XLOOKUP/XMATCH mode expansion
+
+- **Change:** Dual-engine XLOOKUP/XMATCH expand beyond exact linear search:
+  approximate `match_mode` `-1`/`1` (next smaller/larger), wildcard
+  `match_mode` `2`, and multi-column/row return arrays as bounded
+  `ArrayValue` results (no spill). Binary `search_mode` `±2` stays a typed
+  `unsupported_formula` refusal. Fixtures 3,997→4,009.
+- **Expected values:** Microsoft XLOOKUP/XMATCH pages (including
+  `XMATCH(4.5,{5,4,3,2,1},1)=1`) and independent hand arithmetic — never
+  either engine.
+- **Profiles:** approximate skips mixed types and error cells; text order is
+  case-insensitive; ties follow search direction. Not MATCH's ordered-scan
+  approximate profile.
+- **Boundary:** No `schema_version` / `model_version` bump. Source-compiler
+  profile 6 remains exact-linear only.
+
+## 2026-12-15 — TEXTSPLIT (array result, no spill)
+
+- **Change:** Dual-engine `TEXTSPLIT` returns a bounded `ArrayValue` (no
+  worksheet spill), matching FILTER/SORT/UNIQUE/SEQUENCE. Supports column and
+  optional row delimiters (scalar or array-constant / range lists),
+  `ignore_empty`, `match_mode` 0/1, and `pad_with` (default `#N/A`). Coverage
+  465→466 implemented; catalog-only 56→55; fixtures 3,977→3,997; sources
+  495→496; semantic specs 465→466. `ARRAYTOTEXT` stays catalog-only pending
+  Jim's en-US General+thousands-grouping profile pin.
+- **Expected values:** Microsoft TEXTSPLIT examples (support.microsoft.com)
+  and independent split arithmetic — never either engine.
+- **Profiles:** empty delimiter string → `#VALUE!`; all segments removed by
+  `ignore_empty` → `#CALC!`; case-insensitive matching reuses TEXTBEFORE/
+  TEXTAFTER Unicode case folding.
+- **Boundary:** No `schema_version` / `model_version` bump.
+
+## 2026-12-15 — P0-6 financial / coupon / date error precedence
+
+- **Change:** Shared left-to-right scalar error-precedence helpers
+  (`_scalar_arguments` / `scalar_arguments`, with optional omitted slots) now
+  cover TVM (`FV`/`PV`/`PMT`), `IPMT`/`PPMT`/`CUM*`, `COUP*`, `NPER`,
+  depreciation/`VDB`, and `WORKDAY*`/`NETWORKDAYS*` scalar slots in both
+  engines. Rust no longer short-circuits on `eval_scalar()?` for operator
+  errors such as `1/0`, and coupon/WORKDAY no longer interleave domain checks
+  before later formula errors. Ten profile fixtures (3,967 → 3,977). Docs:
+  `behavior-profiles.md`, `shared-numeric-kernels.md`, `insights.md` P0-6
+  closed; appendix regenerated.
+- **Expected values:** Profile rule already settled by scalar math /
+  `db-error-precedes-domain` (never from either engine). Excel not observed.
+- **Left for Excel:** holiday-*range* error-cell order; any Excel divergence
+  from the shared profile on mixed `#N/A` vs domain `#VALUE!`/`#NUM!`.
+- **Boundary:** No `schema_version` / `model_version` bump.
+
+## 2026-12-15 — Evaluator peels: Python scalar math/XOR + Rust TVM
+
+- **Change:** Behavior-preserving extract only. Python moves scalar math
+  (including reciprocal trig), bitwise/BASE helpers, and XOR from
+  `python/workbook_forge/__init__.py` into
+  `python/workbook_forge/worksheet_functions.py`. Rust peels the TVM payment
+  family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUMIPMT`/`CUMPRINC` and the stable
+  log helpers) from `rust/src/lib.rs` into `rust/src/worksheet_functions.rs`.
+  Docs: `docs/insights.md` P1-B1 status advanced; appendix regenerated.
+  Docs hygiene items from the ranked audit (stale “249 dual_engine”,
+  `function.let` / `function.lambda` grammar split) were already on `main`
+  via the thin-fixture densification pass.
+- **Deferred:** P0-6 financial error-precedence helper — not a safe zero-
+  behavior peel (engines can still disagree on mixed `#NUM!`/`#VALUE!`; needs
+  a differential harness + profile/fixture decisions). Optional further Rust
+  peels: positional text/date tails and depreciation/`NPER`/`WORKINGDAY*`.
+- **Boundary:** No fixture changes; no `schema_version`/`model_version` bump;
+  no intentional evaluator behavior change.
+
+## 2026-12-15 — Workbook metadata pack: FORMULATEXT / ISFORMULA / SHEET / SHEETS / ISREF
+
+- **Change:** Dual-engine workbook-metadata functions over authored formula
+  text and sheet identity: `FORMULATEXT`, `ISFORMULA`, `SHEET`, `SHEETS`, and
+  `ISREF`. Evaluate gains optional `formulas=` / `sheet_names=`; toolkit /
+  session passes graph formula text and workbook sheet order. Coverage
+  460→465 implemented; catalog-only 61→56; fixtures 3945→3967 (on top of the
+  thin-fixture densification below); sources 490→495; semantic specs
+  460→465. Expected values from Microsoft pages
+  (FORMULATEXT/ISFORMULA/SHEET/SHEETS/IS examples) or hand reasoning
+  (out-of-grid ISREF, single-sheet SHEETS). Remaining catalog-only names keep
+  a precise `unsupported_reason` in `catalog/compiler-coverage.v1.json` and
+  `tools/compiler_coverage.py`.
+- **Deferred / skipped:** `BESSELJ`, `ARRAYTOTEXT`, `TEXTSPLIT`, `REGEX*`,
+  `FORECAST.ETS*`, cube, web, LAMBDA closures, locale/DBCS, host `CELL`/`INFO`.
+  3-D `SHEETS` spans stay unparsed.
+- **Boundary:** No `schema_version`/`model_version` bump. Out-of-grid A1
+  tokens such as `XYZ1` still fail workbook graph analysis before ISREF runs;
+  standalone evaluate covers Microsoft's `ISREF(XYZ1)=FALSE`.
+  Independent review: Python workbook calculate passed AST-rendered
+  formula text into FORMULATEXT; switched to authored `cell.formula` for
+  parity with Rust (casing/spacing). Added `formulatext-preserves-authored-casing`.
+
+## 2026-12-15 — Thin-fixture densification + docs hygiene
+
+- **Change:** Added 37 shared fixture cases for the twelve implemented names that
+  previously had zero formula mentions (`BETADIST`, `CHIINV`, `FINV`,
+  `GAMMADIST`, `GAMMAINV`, `LOGNORMDIST`, `TINV`, `F.DIST.RT`, `F.INV`,
+  `F.INV.RT`, `T.DIST.RT`, `T.INV.2T`), plus one densifying `BETA.DIST` case.
+  Expected values from Microsoft function pages (via `ROUND` where printed
+  digits are truncated) or independent arithmetic / published Student-t
+  tables — never from either engine. Independent review (PR #277) added four
+  coverage fills: `BETADIST` domain `#NUM!`, `BETA.DIST` bounded PDF,
+  `GAMMADIST`↔`GAMMA.DIST` alias identity, and `TINV`≠ left-tailed `T.INV`.
+  Fixtures 3904→3945. Split catalog grammar `function.let-lambda` into
+  `function.let` (conformance-tested) and `function.lambda` (catalogued).
+  Fixed stale “249 dual_engine” wording in `docs/insights.md` and the
+  `LET`/`uncatalogued` example in `docs/evidence-grades.md`.
+- **Boundary:** No evaluator behavior change intended; no
+  `schema_version`/`model_version` bump. Microsoft `T.INV.2T` remark digit
+  2.28139 for `(0.05,10)` was not used (disagrees with published t tables
+  ≈2.228).
+
+## 2026-12-15 — Feasibility re-audit: LET, VALUETOTEXT, BESSELI/K/Y
+
+- **Change:** Dual-engine `LET` (parser Ident + runtime bindings),
+  `VALUETOTEXT` (concise/strict from Microsoft examples), and
+  `BESSELI`/`BESSELK`/`BESSELY` (independent series matching Microsoft printed
+  digits after `ROUND`). Coverage 455→460 implemented; catalog-only 66→61;
+  fixtures 3876→3892; sources 485→490; semantic specs 455→460. Remaining
+  catalog-only names keep a precise `unsupported_reason` in
+  `catalog/compiler-coverage.v1.json` and `tools/compiler_coverage.py`.
+  Independent review (PR #275) fixed LET error-value binding (store errors so
+  `IFERROR` can catch them; unused error bindings do not poison the result)
+  and Python General/`VALUETOTEXT` uppercase-`E` parity with Rust; fixtures
+  3892→3904.
+- **Deferred / skipped:** `BESSELJ` (Microsoft `BESSELJ(1.9,2)=0.329925829`
+  disagrees with independent `J_2(1.9)≈0.329925728` at ~1e-7; needs Excel
+  observation); `ARRAYTOTEXT` (concise General+thousands grouping /
+  currency-cell rendering); `FORECAST.ETS*` (seasonal state); cube, web,
+  LAMBDA closures, locale/DBCS, host/info.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. LET is
+  not a LAMBDA runtime; name bindings do not require closures.
+
+## 2026-12-15 — Odd coupon / matrix / LOOKUP / PERCENTOF catalog batch
+
+- **Change:** Dual-engine `ODDFPRICE`/`ODDFYIELD`/`ODDLPRICE`/`ODDLYIELD`,
+  `MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`, `LOOKUP`, and `PERCENTOF` with shared
+  fixtures. Coverage 445→455 implemented; catalog-only 76→66; fixtures
+  3823→3846; sources 475→485; semantic specs 445→455. Remaining catalog-only
+  inventory names carry an explicit `unsupported_reason` in
+  `catalog/compiler-coverage.v1.json`.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`/
+  `VALUETOTEXT`/`TEXTSPLIT` (display/spill); `FORECAST.ETS*` (not verifiable
+  from published closed forms here); cube, web, LAMBDA runtime, locale/DBCS
+  text, and host/info surfaces.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. Matrix
+  results are preview arrays without worksheet spill. Odd-coupon kernels reuse
+  existing day-count/coupon helpers; ODDFYIELD Newton-searches ODDFPRICE.
+
+## 2026-12-15 — Database D* and single-variable LINEST/LOGEST/TREND/GROWTH batch
+
+- **Change:** Dual-engine database aggregates `DSUM`/`DAVERAGE`/`DCOUNT`/
+  `DCOUNTA`/`DGET`/`DMAX`/`DMIN`/`DPRODUCT`/`DSTDEV`/`DSTDEVP`/`DVAR`/
+  `DVARP` and single-variable array regression `LINEST`/`LOGEST`/`TREND`/
+  `GROWTH` (with LINEST stats layout). Coverage 429→445 implemented;
+  catalog-only 92→76; fixtures 3771→3793 (independent review later 3793→3823);
+  sources 459→475; semantic specs 429→445.
+- **Deferred / skipped:** `BESSEL*` (series still not matched to Microsoft
+  printed digits without a heavy special-function dependency); `ARRAYTOTEXT`
+  (General-format array rendering); `ODDF*`/`ODDL*` (odd coupon cash-flows
+  only printed to 2 d.p. on Microsoft pages; need higher-precision independent
+  verification); `FORECAST.ETS*` (not verifiable from published closed forms
+  here); multiple regression; computed database criteria formulas; cube, web,
+  LAMBDA runtime, matrix (`MMULT`/`MINVERSE`/…), locale/DBCS text, and host
+  information functions.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft pages (often via `ROUND`) or independent arithmetic only. Criteria
+  rows OR, same-row AND; bare text begins-with; shared criteria/regression
+  kernels reused.
+
 ## 2026-12-15 — Kurtosis / frequency / hypgeom / *A aggregates catalog batch
 
 - **Change:** Dual-engine `KURT`, `PROB`, `FREQUENCY`, `HYPGEOM.DIST`/

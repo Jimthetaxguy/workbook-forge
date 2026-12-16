@@ -1,0 +1,67 @@
+# Shared numeric kernels
+
+Workbook Forge keeps independent Python and Rust evaluators. Shared *helpers*
+inside each language remove copy-paste within that engine; neither engine calls
+the other. Expected fixture values still come only from Microsoft docs,
+published tables, or hand arithmetic — never from either engine.
+
+## Where families live
+
+| Family | Python | Rust | Used by |
+| --- | --- | --- | --- |
+| Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
+| SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
+| A-coercion flatten | `_collect_a_numbers` (`text_in_ref="skip"`\|`"zero"`) | `collect_a_numbers` (`TextInRef::Skip`\|`Zero`) | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` (`skip`); `AVERAGEA` (`zero`) |
+| Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |
+| Variance / stdev | `_variance_or_stdev` | `variance_or_stdev` | `SUBTOTAL` / `AGGREGATE` cores, `STDEV*` / `VAR*` / `*A`, `DSTDEV*` / `DVAR*` |
+| Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, `_optional_basis` | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, `parse_basis` | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT (ACCRINT and odd coupons call the same period / accrued helpers) |
+| Yield Newton | `_newton_yield` (+ thin `_yield_newton` / `_oddf_yield_newton`) | `newton_yield` (+ thin `yield_newton` / `oddf_yield_newton`) | `YIELD`, `ODDFYIELD` |
+| ERF / incomplete gamma / beta | `_special_erf` … `_betai`, `_binom_pmf` | `special_erf` … `betai`, `binom_pmf` | Stat distributions, ERF, `BINOM.DIST` / `BINOM.INV` |
+| Bessel I / K / Y | `_bessel_*` next to ERF | `bessel_*` next to ERF | `BESSELI`, `BESSELK`, `BESSELY` |
+| Inverse monotone | `_inv_monotone` | `inv_monotone` | `*INV` distributions |
+| Complex parse/format | `_parse_complex` … `_complex_div`, `_excel_general_number` | `parse_complex` … `complex_div`, `excel_general_number` | `IM*` (reciprocal trig shares one sin/cos pair), `VALUETOTEXT` General digits |
+| Twos-complement base | `_parse_twos_complement` … | `parse_twos_complement` … | `BIN2*` / `DEC2*` / `HEX2*` / `OCT2*` |
+| CONVERT units | `_init_convert_units` | `convert_units` | `CONVERT` |
+| Matrix | `_numeric_matrix` … `_matrix_inverse` | `numeric_matrix` … `matrix_inverse` | `MMULT` / `MINVERSE` / `MDETERM` / `MUNIT` |
+| Regression | `_regression_parts`, `_fit_line` | `regression_parts`, `fit_line` | `SLOPE`… / `LINEST` / `TREND` / `GROWTH` |
+
+Language-construct evaluation (lazy `IF` family, `LET` name bindings) lives in
+`python/workbook_forge/__init__.py` and `rust/src/lib.rs`, not in the worksheet
+helper module.
+
+## How to add a function to both engines
+
+1. Implement the kernel in `python/workbook_forge/worksheet_functions.py` and
+   `rust/src/worksheet_functions.rs` (or the `__init__.py` / `lib.rs` specials
+   path when arguments must stay lazy, as with `LET` / `IF`).
+2. Wire dispatch in both languages; add the name to
+   `rust/src/toolkit.rs` `SUPPORTED_FUNCTIONS`.
+3. Add a `catalog/formulas.json` function row + `semantic_specs` entry and a
+   Microsoft (or independent) `sources` record.
+4. Append shared cases to `fixtures/formula-cases.jsonl`. Expected values must
+   cite Microsoft pages, published tables, or hand arithmetic — never an engine
+   dump. Prefer `ROUND(...)` when pinning printed digits.
+5. Refresh projections: `python tools/sync_extraction_catalog.py --write`,
+   `python tools/compiler_coverage.py --output catalog/compiler-coverage.v1.json`
+   (needs the release `compiler_roundtrip` example), 
+   `python tools/capability_matrix.py --write`, and
+   `python tools/insights_audit.py --write`.
+6. Note the function in `web/univer-spike/src/function-notes.ts`.
+7. Update counts in `README.md`, `CONTEXT.md`, and prepend
+   `docs/run-history.md`.
+8. If the name was listed in `tools/compiler_coverage.py`
+   `_UNSUPPORTED_BY_NAME`, remove it (or keep a precise reason if it stays
+   catalog-only).
+9. Run `bash tools/gate.sh` and paste the results in the PR. Do not bump
+   `schema_version` or `model_version` without approval.
+
+## Parity workflow
+
+- Shared fixtures drive both engines (`python/tests/test_evaluate.py` and the
+  Rust corpus path).
+- `tools/verify_toolkit.sh` (part of the gate) compares both engines on the
+  shared corpus after the native bridge is built.
+- A catalog function is `conformance-tested` only when both languages have
+  status and at least one shared fixture names it.
+- Dual-engine agreement alone is never Excel evidence; see
+  `docs/evidence-grades.md`.

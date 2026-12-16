@@ -89,7 +89,7 @@ def test_shared_groups_keep_raw_formula_and_copy_anchors(tmp_path):
     '<c r="B2"><f t="shared" si="4294967296" ref="B2">1</f></c>',
     '<c r="B2"><f t="shared" si="0" ref="B2:B3">A1</f></c>'
     '<c r="B4"><f t="shared" si="0"/></c>',
-    '<c r="B2"><f t="shared" si="0" ref="B2:B3">LET(x,1,x)</f></c>'
+    '<c r="B2"><f t="shared" si="0" ref="B2:B3">LAMBDA(x,x)(1)</f></c>'
     '<c r="B3"><f t="shared" si="0"/></c>',
     '<c r="B2"><f t="shared" si="0" ref="B3:B2">A1</f></c>',
     '<c r="B2"><f t="shared" si="-1" ref="B2">1</f></c>',
@@ -162,7 +162,7 @@ def test_function_mapping_does_not_guess_from_unsupported_syntax_or_literals(tmp
     source = tmp_path / "formulas.xlsx"
     make_xlsx(source, {"xl/worksheets/sheet1.xml": worksheet(
         '<c r="A1"><f>UNLISTED(&quot;SUM(B3)&quot;)</f></c>'
-        '<c r="B1"><f>LET(x,1,x)</f></c>'
+        '<c r="B1"><f>LAMBDA(x,x)(1)</f></c>'
         '<c r="C1"><f t="array" ref="C1:C2">SUM(A1,2)</f></c>'
     )})
     report = extract_xlsx(source, patterns=["formula"])
@@ -193,7 +193,7 @@ def test_explicit_option_validation(tmp_path, options):
 def test_pages_count_full_selection_and_limits_refuse_output(tmp_path, monkeypatch):
     source = tmp_path / "limits.xlsx"
     make_xlsx(source, {"xl/worksheets/sheet1.xml": worksheet(
-        ''.join(f'<c r="A{row}"><f>LET(x,1,x)</f></c>' for row in range(1, 111))
+        ''.join(f'<c r="A{row}"><f>LAMBDA(x,x)(1)</f></c>' for row in range(1, 111))
     )})
     report = extract_xlsx(source, patterns=["formula"], offset=109, limit=1)
     assert report["total_records"] == 110

@@ -66,11 +66,13 @@ The implemented subset is deliberately narrow:
   tests in both languages.
 
 Microsoft also documents approximate match modes `-1` and `1`, wildcard mode
-`2`, and binary search modes `2` and `-2`. Those valid Excel features are not
-implemented here; a request for them fails with `unsupported_formula` rather
-than being silently treated as exact search. Array constants and computed array
-expressions are outside this source dialect. Two-dimensional returns,
-multi-cell results, and worksheet spill placement are unsupported.
+`2`, and binary search modes `2` and `-2`. This source dialect still compiles
+only exact linear search; a request for the other modes fails with
+`unsupported_formula` rather than being silently treated as exact search. The
+dual engines implement approximate and wildcard match with linear search and
+bounded multi-cell return arrays (no spill); binary search remains a typed
+refusal there too. Array constants and computed array expressions remain
+outside this source dialect. Worksheet spill placement is unsupported.
 
 ## Evidence and limits
 

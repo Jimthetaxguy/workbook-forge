@@ -1,24 +1,27 @@
 //! Everyday worksheet functions: scalar math, aggregates (including SUM,
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
-//! predicates, clock parts, cash-flow finance, simple closed-form financial
-//! leftovers, discount/maturity securities, coupon-bond pricing/duration/
-//! accrued interest, and SUBTOTAL/AGGREGATE.
+//! predicates, clock parts, cash-flow finance, TVM payment components
+//! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
+//! WORKINGDAY*/NETWORKDAYS*, simple closed-form financial leftovers,
+//! discount/maturity securities, coupon-bond pricing/duration/accrued
+//! interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
-//! `python/workbook_forge/worksheet_functions.py` (text, lookup, type info,
-//! aggregates/stat, cash-flow and simple financial leftovers) with scalar
-//! math and XOR still in `python/workbook_forge/__init__.py` until a later
-//! extract. Neither engine calls the other.
+//! `python/workbook_forge/worksheet_functions.py`. Neither engine calls the
+//! other.
 
 use super::*;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 /// Evaluate one argument. An Excel error becomes an error value so that the
 /// caller decides which error comes first; a refusal still stops evaluation.
-fn argument(expression: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
+pub(super) fn argument(
+    expression: &Expr,
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
     match eval(expression, env) {
         Ok(value) => Ok(value),
         Err(error) if error.excel_code().is_some() => Ok(scalar(Value::Error(error))),
@@ -26,15 +29,36 @@ fn argument(expression: &Expr, env: &Environment<'_>) -> Result<CalcValue, Formu
     }
 }
 
-/// Scalar arguments in order. A range or array argument is `#VALUE!`; after
-/// that the first error value in argument order is returned.
-fn scalar_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<Value>, FormulaError> {
+/// Left-to-right scalar argument precedence (Workbook Forge profile shared with
+/// scalar math): evaluate every argument while holding Excel errors as values
+/// (so a later `1/0` does not mask an earlier `#N/A`); refuse a range or array
+/// as `#VALUE!`; then return the first error value in argument order.
+pub(super) fn scalar_arguments(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<Value>, FormulaError> {
+    scalar_arguments_with_omitted(args, env, |_| false)
+}
+
+/// Like [`scalar_arguments`], but `omitted_ok(index)` may treat `Missing` as blank.
+pub(super) fn scalar_arguments_with_omitted(
+    args: &[Expr],
+    env: &Environment<'_>,
+    mut omitted_ok: impl FnMut(usize) -> bool,
+) -> Result<Vec<Value>, FormulaError> {
     let mut values = Vec::with_capacity(args.len());
     let mut has_range = false;
-    for expression in args {
-        match argument(expression, env)? {
-            CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
-            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+    for (index, expression) in args.iter().enumerate() {
+        match expression {
+            // Hold an omitted required slot as #VALUE! so argument order is
+            // preserved against later formula errors (same as evaluating
+            // Missing through `argument`).
+            Expr::Missing if omitted_ok(index) => values.push(Value::Blank),
+            Expr::Missing => values.push(Value::Error(FormulaError::Value)),
+            _ => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => values.push(value),
+                CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+            },
         }
     }
     if has_range {
@@ -47,8 +71,23 @@ fn scalar_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<Value>, 
 }
 
 /// Scalar arguments coerced to numbers left to right with the shared coercer.
-fn number_arguments(args: &[Expr], env: &Environment<'_>) -> Result<Vec<f64>, FormulaError> {
-    scalar_arguments(args, env)?.iter().map(to_number).collect()
+pub(super) fn number_arguments(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<f64>, FormulaError> {
+    number_arguments_with_omitted(args, env, |_| false)
+}
+
+/// Like [`number_arguments`], but `omitted_ok(index)` may treat `Missing` as blank.
+pub(super) fn number_arguments_with_omitted(
+    args: &[Expr],
+    env: &Environment<'_>,
+    omitted_ok: impl FnMut(usize) -> bool,
+) -> Result<Vec<f64>, FormulaError> {
+    scalar_arguments_with_omitted(args, env, omitted_ok)?
+        .iter()
+        .map(to_number)
+        .collect()
 }
 
 /// A finite result; a zero result carries no sign.
@@ -832,26 +871,11 @@ pub(super) fn aggregate_call(
                     - 3.0 * (n - 1.0).powi(2) / ((n - 2.0) * (n - 3.0)),
             )
         }
-        _ => {
-            let sample = matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR");
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let total = numbers.iter().fold(0.0, |total, number| total + number);
-            let mean = total / count as f64;
-            let squares = numbers.iter().fold(0.0, |total, number| {
-                let deviation = number - mean;
-                total + deviation * deviation
-            });
-            let divisor = if sample { count - 1 } else { count };
-            let variance = squares / divisor as f64;
-            finite_number(if name.starts_with("STDEV") {
-                variance.sqrt()
-            } else {
-                variance
-            })
-        }
+        _ => variance_or_stdev(
+            &numbers,
+            matches!(name, "STDEV.S" | "VAR.S" | "STDEV" | "VAR"),
+            name.starts_with("STDEV"),
+        ),
     }
 }
 
@@ -935,39 +959,30 @@ pub(super) fn rank_call(
 #[inline(never)]
 pub(super) fn averagea_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity("AVERAGEA", args, 1, 255)?;
-    let mut total = 0.0;
-    let mut count = 0_usize;
+    let mut numbers = Vec::new();
     for expression in args {
-        let evaluated = eval(expression, env)?;
-        let referenced = keeps_reference(expression, &evaluated);
-        for value in flatten(evaluated) {
-            total += match value {
-                Value::Error(error) => return Err(error),
-                Value::Blank => continue,
-                Value::Number(number) => number,
-                Value::Bool(flag) => {
-                    if flag {
-                        1.0
-                    } else {
-                        0.0
-                    }
-                }
-                Value::Text(_) if referenced => 0.0,
-                Value::Text(text) => plain_number_text(&text).ok_or(FormulaError::Value)?,
-            };
-            count += 1;
-        }
+        collect_a_numbers(expression, env, &mut numbers, TextInRef::Zero)?;
     }
-    if count == 0 {
+    if numbers.is_empty() {
         return Err(FormulaError::Div0);
     }
-    finite_number(total / count as f64)
+    let count = numbers.len();
+    finite_number(numbers.into_iter().sum::<f64>() / count as f64)
+}
+
+#[derive(Clone, Copy)]
+enum TextInRef {
+    /// MAXA/MINA/STDEV*A/VAR*A: text in a referenced cell is ignored.
+    Skip,
+    /// AVERAGEA: text in a referenced cell counts as 0.
+    Zero,
 }
 
 fn collect_a_numbers(
     expression: &Expr,
     env: &Environment<'_>,
     numbers: &mut Vec<f64>,
+    text_in_ref: TextInRef,
 ) -> Result<(), FormulaError> {
     let evaluated = eval(expression, env)?;
     let referenced = keeps_reference(expression, &evaluated);
@@ -977,7 +992,10 @@ fn collect_a_numbers(
             Value::Blank => {}
             Value::Number(number) => numbers.push(number),
             Value::Bool(flag) => numbers.push(if flag { 1.0 } else { 0.0 }),
-            Value::Text(_) if referenced => {}
+            Value::Text(_) if referenced => match text_in_ref {
+                TextInRef::Skip => {}
+                TextInRef::Zero => numbers.push(0.0),
+            },
             Value::Text(text) => {
                 numbers.push(plain_number_text(&text).ok_or(FormulaError::Value)?);
             }
@@ -996,7 +1014,7 @@ pub(super) fn a_aggregate_call(
     arity(name, args, 1, 255)?;
     let mut numbers = Vec::new();
     for expression in args {
-        collect_a_numbers(expression, env, &mut numbers)?;
+        collect_a_numbers(expression, env, &mut numbers, TextInRef::Skip)?;
     }
     match name {
         "MAXA" | "MINA" => {
@@ -1009,27 +1027,11 @@ pub(super) fn a_aggregate_call(
                 numbers.into_iter().reduce(f64::min).expect("non-empty")
             })
         }
-        _ => {
-            let sample = matches!(name, "STDEVA" | "VARA");
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let mean = numbers.iter().sum::<f64>() / count as f64;
-            let squares = numbers
-                .iter()
-                .map(|number| {
-                    let deviation = number - mean;
-                    deviation * deviation
-                })
-                .sum::<f64>();
-            let variance = squares / if sample { count - 1 } else { count } as f64;
-            finite_number(if name.starts_with("STDEV") {
-                variance.sqrt()
-            } else {
-                variance
-            })
-        }
+        _ => variance_or_stdev(
+            &numbers,
+            matches!(name, "STDEVA" | "VARA"),
+            name.starts_with("STDEV"),
+        ),
     }
 }
 
@@ -1582,6 +1584,229 @@ pub(super) fn areas_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
             Ok(CalcValue::Scalar(_)) => Err(FormulaError::Value),
             Err(error) => Err(error),
+        },
+    }
+}
+
+fn formula_bar_text(text: &str) -> String {
+    let body = text.trim();
+    if body.starts_with('=') {
+        body.to_string()
+    } else {
+        format!("={body}")
+    }
+}
+
+fn reference_within_grid(address: &str) -> bool {
+    match decode_ref(address) {
+        Ok((column, row)) => {
+            (1..=EXCEL_MAX_ROW).contains(&row) && (1..=EXCEL_MAX_COLUMN).contains(&column)
+        }
+        Err(_) => false,
+    }
+}
+
+fn reference_sheet_and_corner(expression: &Expr) -> Result<Option<(&str, String)>, FormulaError> {
+    match expression {
+        Expr::Ref(sheet, address) => {
+            if !reference_within_grid(address) {
+                return Err(FormulaError::Ref);
+            }
+            Ok(Some((sheet.as_str(), address.clone())))
+        }
+        Expr::Range(sheet, start, end) => {
+            if !reference_within_grid(start) || !reference_within_grid(end) {
+                return Err(FormulaError::Ref);
+            }
+            let (first_column, first_row) = decode_ref(start)?;
+            let (last_column, last_row) = decode_ref(end)?;
+            let corner = format!(
+                "{}{}",
+                column_letters(first_column.min(last_column)),
+                first_row.min(last_row)
+            );
+            Ok(Some((sheet.as_str(), corner)))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn authored_formula(address: &str, sheet: &str, env: &Environment<'_>) -> Option<String> {
+    let local = address.replace('$', "").to_ascii_uppercase();
+    let origin = if sheet.is_empty() {
+        env.sheet_name
+    } else {
+        sheet
+    };
+    let qualified = format!("{}!{local}", origin.to_ascii_lowercase());
+    if let Some(formulas) = env.cell_formulas {
+        for key in [&qualified, &local] {
+            if let Some(text) = formulas.get(key) {
+                if !text.trim().is_empty() {
+                    return Some(formula_bar_text(text));
+                }
+            }
+        }
+        // Toolkit keys keep the sheet's authored casing; try an exact Sheet!A1.
+        let exact = format!("{origin}!{local}");
+        if let Some(text) = formulas.get(&exact) {
+            if !text.trim().is_empty() {
+                return Some(formula_bar_text(text));
+            }
+        }
+        // Case-insensitive scan for Sheet!A1 when casing differs.
+        let folded_sheet = origin.to_ascii_lowercase();
+        for (key, text) in formulas {
+            if let Some((key_sheet, key_address)) = key.rsplit_once('!') {
+                if key_sheet.eq_ignore_ascii_case(&folded_sheet)
+                    && key_address.eq_ignore_ascii_case(&local)
+                    && !text.trim().is_empty()
+                {
+                    return Some(formula_bar_text(text));
+                }
+            }
+        }
+    }
+    if !env.cell_key.is_empty() {
+        if let Some((key_sheet, key_address)) = env.cell_key.rsplit_once('!') {
+            if key_sheet.eq_ignore_ascii_case(origin)
+                && key_address.replace('$', "").eq_ignore_ascii_case(&local)
+                && !env.formula_source.trim().is_empty()
+            {
+                return Some(formula_bar_text(env.formula_source));
+            }
+        } else if env.cell_key.replace('$', "").eq_ignore_ascii_case(&local)
+            && sheet.is_empty()
+            && !env.formula_source.trim().is_empty()
+        {
+            return Some(formula_bar_text(env.formula_source));
+        }
+    }
+    None
+}
+
+fn workbook_sheet_names<'a>(env: &'a Environment<'_>) -> Vec<&'a str> {
+    if let Some(names) = env.sheet_names {
+        if !names.is_empty() {
+            return names.iter().map(String::as_str).collect();
+        }
+    }
+    vec![env.sheet_name]
+}
+
+fn sheet_number(name: &str, env: &Environment<'_>) -> Result<Value, FormulaError> {
+    for (index, candidate) in workbook_sheet_names(env).into_iter().enumerate() {
+        if candidate.eq_ignore_ascii_case(name) {
+            return Ok(Value::Number((index + 1) as f64));
+        }
+    }
+    Err(FormulaError::NA)
+}
+
+/// ISREF: TRUE when the argument is a reference (Microsoft IS functions).
+pub(super) fn isref_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("ISREF", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression) {
+            Err(FormulaError::Ref) => Ok(Value::Bool(false)),
+            Err(error) => Err(error),
+            Ok(Some(_)) => Ok(Value::Bool(true)),
+            Ok(None) => match eval(expression, env) {
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Bool(true)),
+                Ok(CalcValue::Array(_)) => Ok(Value::Bool(false)),
+                Ok(CalcValue::Scalar(Value::Error(_))) => Ok(Value::Bool(false)),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Bool(true)),
+                Ok(CalcValue::Scalar(_)) => Ok(Value::Bool(false)),
+                Err(_) => Ok(Value::Bool(false)),
+            },
+        },
+    }
+}
+
+/// FORMULATEXT: formula-bar text of the referenced cell (Microsoft).
+pub(super) fn formulatext_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity("FORMULATEXT", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression)? {
+            Some((sheet, address)) => match authored_formula(&address, sheet, env) {
+                Some(text) if text.chars().count() <= 8192 => Ok(Value::Text(text)),
+                Some(_) => Err(FormulaError::NA),
+                None => Err(FormulaError::NA),
+            },
+            None => match eval(expression, env) {
+                Ok(CalcValue::Scalar(Value::Error(error))) => Err(error),
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) | Ok(CalcValue::Scalar(_))
+                    if returns_reference(expression) =>
+                {
+                    Err(FormulaError::NA)
+                }
+                Ok(_) => Err(FormulaError::Value),
+                Err(error) => Err(error),
+            },
+        },
+    }
+}
+
+/// ISFORMULA: TRUE when the referenced cell holds a formula (Microsoft).
+pub(super) fn isformula_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("ISFORMULA", args, 1, 1)?;
+    match &args[0] {
+        Expr::Missing => Err(FormulaError::Value),
+        expression => match reference_sheet_and_corner(expression) {
+            Err(_) => Err(FormulaError::Value),
+            Ok(Some((sheet, address))) => Ok(Value::Bool(
+                authored_formula(&address, sheet, env).is_some(),
+            )),
+            Ok(None) => Err(FormulaError::Value),
+        },
+    }
+}
+
+/// SHEET: 1-based sheet number of a reference, name, or the formula cell.
+pub(super) fn sheet_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SHEET", args, 0, 1)?;
+    match args.first() {
+        None => sheet_number(env.sheet_name, env),
+        Some(Expr::Missing) => Err(FormulaError::Value),
+        Some(expression) => match reference_sheet_and_corner(expression)? {
+            Some((sheet, _)) => {
+                let name = if sheet.is_empty() {
+                    env.sheet_name
+                } else {
+                    sheet
+                };
+                sheet_number(name, env)
+            }
+            None => match scalar_argument(expression, env)? {
+                Value::Error(FormulaError::Ref) => Err(FormulaError::Ref),
+                Value::Error(error) => Err(error),
+                Value::Text(name) => sheet_number(&name, env),
+                _ => Err(FormulaError::NA),
+            },
+        },
+    }
+}
+
+/// SHEETS: workbook sheet count, or 1 for a single-sheet reference.
+pub(super) fn sheets_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("SHEETS", args, 0, 1)?;
+    match args.first() {
+        None => Ok(Value::Number(workbook_sheet_names(env).len() as f64)),
+        Some(Expr::Missing) => Err(FormulaError::Value),
+        Some(expression) => match reference_sheet_and_corner(expression)? {
+            Some(_) => Ok(Value::Number(1.0)),
+            None => match eval(expression, env) {
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Number(1.0)),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
+                Ok(CalcValue::Scalar(Value::Error(_))) => Err(FormulaError::Ref),
+                Ok(_) => Err(FormulaError::Ref),
+                Err(_) => Err(FormulaError::Ref),
+            },
         },
     }
 }
@@ -2869,44 +3094,32 @@ pub(super) fn complex_call(
             items[0].0.sinh() * items[0].1.sin(),
             &suffix_text,
         ),
-        "IMTAN" => {
+        "IMTAN" | "IMCOT" | "IMSEC" | "IMCSC" => {
             let sin_r = items[0].0.sin() * items[0].1.cosh();
             let sin_i = items[0].0.cos() * items[0].1.sinh();
             let cos_r = items[0].0.cos() * items[0].1.cosh();
             let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(sin_r, sin_i, cos_r, cos_i)?;
+            let (real, imag) = match name {
+                "IMTAN" => complex_div(sin_r, sin_i, cos_r, cos_i)?,
+                "IMCOT" => complex_div(cos_r, cos_i, sin_r, sin_i)?,
+                "IMSEC" => complex_div(1.0, 0.0, cos_r, cos_i)?,
+                _ => complex_div(1.0, 0.0, sin_r, sin_i)?,
+            };
             complex_out(real, imag, &suffix_text)
         }
-        "IMCOT" => {
-            let sin_r = items[0].0.sin() * items[0].1.cosh();
-            let sin_i = items[0].0.cos() * items[0].1.sinh();
-            let cos_r = items[0].0.cos() * items[0].1.cosh();
-            let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(cos_r, cos_i, sin_r, sin_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMSEC" => {
-            let cos_r = items[0].0.cos() * items[0].1.cosh();
-            let cos_i = -items[0].0.sin() * items[0].1.sinh();
-            let (real, imag) = complex_div(1.0, 0.0, cos_r, cos_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMCSC" => {
-            let sin_r = items[0].0.sin() * items[0].1.cosh();
-            let sin_i = items[0].0.cos() * items[0].1.sinh();
-            let (real, imag) = complex_div(1.0, 0.0, sin_r, sin_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMSECH" => {
-            let cosh_r = items[0].0.cosh() * items[0].1.cos();
-            let cosh_i = items[0].0.sinh() * items[0].1.sin();
-            let (real, imag) = complex_div(1.0, 0.0, cosh_r, cosh_i)?;
-            complex_out(real, imag, &suffix_text)
-        }
-        "IMCSCH" => {
-            let sinh_r = items[0].0.sinh() * items[0].1.cos();
-            let sinh_i = items[0].0.cosh() * items[0].1.sin();
-            let (real, imag) = complex_div(1.0, 0.0, sinh_r, sinh_i)?;
+        "IMSECH" | "IMCSCH" => {
+            let (den_r, den_i) = if name == "IMSECH" {
+                (
+                    items[0].0.cosh() * items[0].1.cos(),
+                    items[0].0.sinh() * items[0].1.sin(),
+                )
+            } else {
+                (
+                    items[0].0.sinh() * items[0].1.cos(),
+                    items[0].0.cosh() * items[0].1.sin(),
+                )
+            };
+            let (real, imag) = complex_div(1.0, 0.0, den_r, den_i)?;
             complex_out(real, imag, &suffix_text)
         }
         _ => unreachable!("complex_call name is closed"),
@@ -4659,7 +4872,15 @@ fn discount_maturity_parts(
     if !optional_basis {
         return Ok((dates, numbers, 0));
     }
-    let basis_number = to_number(&values[date_count + number_count])?;
+    Ok((
+        dates,
+        numbers,
+        parse_basis(&values[date_count + number_count])?,
+    ))
+}
+
+fn parse_basis(value: &Value) -> Result<i32, FormulaError> {
+    let basis_number = to_number(value)?;
     if !basis_number.is_finite() {
         return Err(FormulaError::Num);
     }
@@ -4667,7 +4888,7 @@ fn discount_maturity_parts(
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
     }
-    Ok((dates, numbers, basis))
+    Ok(basis)
 }
 
 /// TBILL*, DISC, INTRATE, RECEIVED, PRICEDISC, YIELDDISC, PRICEMAT and YIELDMAT.
@@ -4916,26 +5137,19 @@ fn coupon_duration_value(
     Ok(mac)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn yield_newton(
-    n: i64,
-    a: f64,
-    e: f64,
-    dsc: f64,
-    rate: f64,
-    price: f64,
-    redemption: f64,
-    frequency: i64,
-) -> Result<f64, FormulaError> {
+fn newton_yield<F>(mut price_at: F, price: f64, redemption: f64) -> Result<f64, FormulaError>
+where
+    F: FnMut(f64) -> Result<f64, FormulaError>,
+{
     let mut yld = if price < redemption { 0.1 } else { 0.05 };
     for _ in 0..YIELD_NEWTON_MAX_ITERATIONS {
-        let estimated = coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency)?;
+        let estimated = price_at(yld)?;
         let residual = estimated - price;
         if residual.abs() < YIELD_NEWTON_TOLERANCE {
             return Ok(yld);
         }
         let bump = (yld.abs() * 1e-6).max(1e-6);
-        let up = coupon_price_value(n, a, e, dsc, rate, yld + bump, redemption, frequency)?;
+        let up = price_at(yld + bump)?;
         let derivative = (up - estimated) / bump;
         if derivative == 0.0 || !derivative.is_finite() {
             return Err(FormulaError::Num);
@@ -4951,26 +5165,22 @@ fn yield_newton(
     Err(FormulaError::Num)
 }
 
-fn accrint_period_days(start: i64, end: i64, frequency: i64, basis: i32) -> f64 {
-    // NL matches the PRICE/COUPDAYS denominator: Actual/Actual uses the actual
-    // period length; Actual/365 uses 365/frequency; 30/360 and Actual/360 use
-    // 360/frequency. Basis 2 previously used DAYS360 of the endpoints.
-    if basis == 1 {
-        (end - start) as f64
-    } else if basis == 3 {
-        365.0 / frequency as f64
-    } else {
-        let _ = (start, end);
-        (360 / frequency) as f64
-    }
-}
-
-fn accrint_accrued_days(start: i64, end: i64, basis: i32) -> f64 {
-    if basis == 0 || basis == 4 {
-        days_360_between(start, end, basis == 4) as f64
-    } else {
-        (end - start) as f64
-    }
+#[allow(clippy::too_many_arguments)]
+fn yield_newton(
+    n: i64,
+    a: f64,
+    e: f64,
+    dsc: f64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+) -> Result<f64, FormulaError> {
+    newton_yield(
+        |yld| coupon_price_value(n, a, e, dsc, rate, yld, redemption, frequency),
+        price,
+        redemption,
+    )
 }
 
 #[allow(clippy::type_complexity)]
@@ -5025,18 +5235,8 @@ fn coupon_bond_parts(
     }
     let mut basis = 0;
     if optional_basis {
-        match &values[date_count + number_count] {
-            None => basis = 0,
-            Some(value) => {
-                let basis_number = to_number(value)?;
-                if !basis_number.is_finite() {
-                    return Err(FormulaError::Num);
-                }
-                basis = basis_number.trunc() as i32;
-                if !(0..=4).contains(&basis) {
-                    return Err(FormulaError::Num);
-                }
-            }
+        if let Some(value) = &values[date_count + number_count] {
+            basis = parse_basis(value)?;
         }
     }
     let trailing_start = date_count + number_count + usize::from(optional_basis);
@@ -5091,16 +5291,15 @@ pub(super) fn coupon_bond_call(
             let schedule = coupon_schedule(settlement, first_interest, frequency)?;
             let previous = schedule.previous;
             let next_coupon = schedule.next;
-            let period_days = accrint_period_days(previous, next_coupon, frequency, basis);
+            let period_days = coupon_period_days(previous, next_coupon, frequency, basis);
             if period_days == 0.0 {
                 return Err(FormulaError::Num);
             }
             if issue > previous {
-                let accrued = accrint_accrued_days(issue, settlement, basis);
+                let accrued = coupon_days_bs(issue, settlement, basis);
                 return finite_number(par * rate / frequency as f64 * accrued / period_days);
             }
-            let mut accrued_fraction =
-                accrint_accrued_days(previous, settlement, basis) / period_days;
+            let mut accrued_fraction = coupon_days_bs(previous, settlement, basis) / period_days;
             let mut cursor_end = previous;
             let period_months = 12 / frequency;
             // Anchor every backward step on first_interest's day / EOM flag.
@@ -5121,11 +5320,11 @@ pub(super) fn coupon_bond_call(
                 };
                 let cursor_start = excel_ymd_to_serial(start_year, start_month, start_day)?;
                 if issue > cursor_start {
-                    let part_len = accrint_period_days(cursor_start, cursor_end, frequency, basis);
+                    let part_len = coupon_period_days(cursor_start, cursor_end, frequency, basis);
                     if part_len == 0.0 {
                         return Err(FormulaError::Num);
                     }
-                    accrued_fraction += accrint_accrued_days(issue, cursor_end, basis) / part_len;
+                    accrued_fraction += coupon_days_bs(issue, cursor_end, basis) / part_len;
                     walked = true;
                     break;
                 }
@@ -5202,6 +5401,717 @@ pub(super) fn coupon_bond_call(
         }
         _ => unreachable!("coupon_bond_call name is a closed coupon-bond function"),
     }
+}
+
+const MATRIX_MAX_DIM: usize = 64;
+
+fn coupon_date_by_periods(anchor: i64, periods: i64, frequency: i64) -> Result<i64, FormulaError> {
+    let (year, month, day) = excel_serial_ymd(anchor as f64)?;
+    let period_months = 12 / frequency;
+    let month_index = year as i64 * 12 + month as i64 - 1 + periods * period_months;
+    let out_year = month_index.div_euclid(12) as i32;
+    let out_month = month_index.rem_euclid(12) as i32 + 1;
+    let last = days_in_month(out_year, out_month);
+    let anchor_eom = day == days_in_month(year, month);
+    let out_day = if anchor_eom { last } else { day.min(last) };
+    excel_ymd_to_serial(out_year, out_month, out_day)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_short_price(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let schedule = coupon_schedule(settlement, maturity, frequency)?;
+    let n = schedule.coupons_remaining;
+    if n < 1 {
+        return Err(FormulaError::Num);
+    }
+    let e = coupon_period_days(schedule.previous, schedule.next, frequency, basis);
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let dfc = coupon_days_bs(issue, first_coupon, basis);
+    let accrued = coupon_days_bs(issue, settlement, basis);
+    let dsc = coupon_days_bs(settlement, first_coupon, basis);
+    let coupon = 100.0 * rate / frequency as f64;
+    let y = yld / frequency as f64;
+    let mut price = redemption / (1.0 + y).powf((n - 1) as f64 + dsc / e);
+    price += (coupon * dfc / e) / (1.0 + y).powf(dsc / e);
+    for k in 2..=n {
+        price += coupon / (1.0 + y).powf((k - 1) as f64 + dsc / e);
+    }
+    let result = price - coupon * accrued / e;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_long_price(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    if first_coupon >= maturity {
+        return Err(FormulaError::Num);
+    }
+    let late = coupon_schedule(first_coupon, maturity, frequency)?;
+    let n = late.coupons_remaining;
+    let mut dates = vec![first_coupon];
+    for _ in 0..512 {
+        let earlier = coupon_date_by_periods(first_coupon, -(dates.len() as i64), frequency)?;
+        dates.push(earlier);
+        if earlier <= issue {
+            break;
+        }
+    }
+    if dates[dates.len() - 1] > issue {
+        return Err(FormulaError::Num);
+    }
+    dates.reverse();
+    if dates.len() < 2 {
+        return Err(FormulaError::Num);
+    }
+    let e = coupon_period_days(
+        dates[dates.len() - 2],
+        dates[dates.len() - 1],
+        frequency,
+        basis,
+    );
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let mut settle_index = None;
+    for index in 1..dates.len() {
+        if settlement < dates[index] {
+            settle_index = Some(index);
+            break;
+        }
+        if settlement == dates[index] && index + 1 < dates.len() {
+            settle_index = Some(index + 1);
+            break;
+        }
+    }
+    let settle_index = settle_index.ok_or(FormulaError::Num)?;
+    let next_coupon = dates[settle_index];
+    let dsc = coupon_days_bs(settlement, next_coupon, basis);
+    let nq = (dates.len() - 1 - settle_index) as i64;
+    let mut dc_over_nl = 0.0;
+    let mut a_over_nl = 0.0;
+    for index in 1..dates.len() {
+        let start = dates[index - 1];
+        let end = dates[index];
+        let nl = coupon_period_days(start, end, frequency, basis);
+        if nl == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        let dc = if index == 1 && issue > start {
+            coupon_days_bs(issue, end, basis)
+        } else {
+            coupon_days_bs(start, end, basis)
+        };
+        dc_over_nl += dc / nl;
+        let accrued = if settlement <= start {
+            0.0
+        } else if settlement >= end {
+            coupon_days_bs(start, end, basis)
+        } else {
+            coupon_days_bs(start, settlement, basis)
+        };
+        a_over_nl += accrued / nl;
+    }
+    let coupon = 100.0 * rate / frequency as f64;
+    let y = yld / frequency as f64;
+    let mut price = redemption / (1.0 + y).powf(n as f64 + nq as f64 + dsc / e);
+    price += (coupon * dc_over_nl) / (1.0 + y).powf(nq as f64 + dsc / e);
+    for k in 1..=n {
+        price += coupon / (1.0 + y).powf(k as f64 + nq as f64 + dsc / e);
+    }
+    let result = price - coupon * a_over_nl;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_price_value(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let previous = coupon_date_by_periods(first_coupon, -1, frequency)?;
+    if issue >= previous {
+        oddf_short_price(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld,
+            redemption,
+            frequency,
+            basis,
+        )
+    } else {
+        oddf_long_price(
+            settlement,
+            maturity,
+            issue,
+            first_coupon,
+            rate,
+            yld,
+            redemption,
+            frequency,
+            basis,
+        )
+    }
+}
+
+fn oddl_period_fractions(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    frequency: i64,
+    basis: i32,
+) -> Result<(f64, f64, f64), FormulaError> {
+    let next_coupon = coupon_date_by_periods(last_interest, 1, frequency)?;
+    let e = coupon_period_days(last_interest, next_coupon, frequency, basis);
+    if e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let dsu = coupon_days_bs(last_interest, maturity, basis);
+    let dsr = coupon_days_bs(settlement, maturity, basis);
+    let accrued = coupon_days_bs(last_interest, settlement, basis);
+    Ok((dsu / e, dsr / e, accrued / e))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddl_price_value(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    rate: f64,
+    yld: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let (dsu_e, dsr_e, a_e) =
+        oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)?;
+    let coupon = 100.0 * rate / frequency as f64;
+    let denom = 1.0 + (yld / frequency as f64) * dsr_e;
+    if denom == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = (redemption + coupon * dsu_e) / denom - coupon * a_e;
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddl_yield_value(
+    last_interest: i64,
+    settlement: i64,
+    maturity: i64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let (dsu_e, dsr_e, a_e) =
+        oddl_period_fractions(last_interest, settlement, maturity, frequency, basis)?;
+    if dsr_e == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let coupon = 100.0 * rate / frequency as f64;
+    let accrued_value = price + coupon * a_e;
+    if accrued_value == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = ((redemption + coupon * dsu_e) - accrued_value) / accrued_value
+        * (frequency as f64 / dsr_e);
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn oddf_yield_newton(
+    settlement: i64,
+    maturity: i64,
+    issue: i64,
+    first_coupon: i64,
+    rate: f64,
+    price: f64,
+    redemption: f64,
+    frequency: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    newton_yield(
+        |yld| {
+            oddf_price_value(
+                settlement,
+                maturity,
+                issue,
+                first_coupon,
+                rate,
+                yld,
+                redemption,
+                frequency,
+                basis,
+            )
+        },
+        price,
+        redemption,
+    )
+}
+
+pub(super) fn odd_coupon_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "ODDFPRICE" | "ODDFYIELD" => {
+            arity(name, args, 8, 9)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 4, 4, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let issue = dates[2];
+            let first_coupon = dates[3];
+            let rate = numbers[0];
+            let second = numbers[1];
+            let redemption = numbers[2];
+            let frequency = numbers[3].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if !(maturity > first_coupon && first_coupon > settlement && settlement > issue) {
+                return Err(FormulaError::Num);
+            }
+            if rate < 0.0 || redemption <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if name == "ODDFPRICE" {
+                if second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddf_price_value(
+                    settlement,
+                    maturity,
+                    issue,
+                    first_coupon,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            } else {
+                if second <= 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddf_yield_newton(
+                    settlement,
+                    maturity,
+                    issue,
+                    first_coupon,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            }
+        }
+        "ODDLPRICE" | "ODDLYIELD" => {
+            arity(name, args, 7, 8)?;
+            let (dates, numbers, basis, _) = coupon_bond_parts(args, env, 3, 4, true, 0)?;
+            let settlement = dates[0];
+            let maturity = dates[1];
+            let last_interest = dates[2];
+            let rate = numbers[0];
+            let second = numbers[1];
+            let redemption = numbers[2];
+            let frequency = numbers[3].trunc() as i64;
+            if ![1, 2, 4].contains(&frequency) {
+                return Err(FormulaError::Num);
+            }
+            if !(maturity > settlement && settlement > last_interest) {
+                return Err(FormulaError::Num);
+            }
+            if rate < 0.0 || redemption <= 0.0 {
+                return Err(FormulaError::Num);
+            }
+            if name == "ODDLPRICE" {
+                if second < 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddl_price_value(
+                    last_interest,
+                    settlement,
+                    maturity,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            } else {
+                if second <= 0.0 {
+                    return Err(FormulaError::Num);
+                }
+                finite_number(oddl_yield_value(
+                    last_interest,
+                    settlement,
+                    maturity,
+                    rate,
+                    second,
+                    redemption,
+                    frequency,
+                    basis,
+                )?)
+            }
+        }
+        _ => unreachable!("odd_coupon_call name is a closed odd-coupon function"),
+    }
+}
+
+fn numeric_matrix(value: CalcValue, _name: &str) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let matrix = calc_value_matrix(value);
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    if height == 0 || width == 0 {
+        return Err(FormulaError::Value);
+    }
+    if height > MATRIX_MAX_DIM || width > MATRIX_MAX_DIM {
+        return Err(FormulaError::Num);
+    }
+    let mut rows = Vec::with_capacity(height);
+    for row in matrix {
+        if row.len() != width {
+            return Err(FormulaError::Value);
+        }
+        let mut out = Vec::with_capacity(width);
+        for cell in row {
+            match cell {
+                Value::Error(error) => return Err(error),
+                Value::Blank | Value::Text(_) | Value::Bool(_) => return Err(FormulaError::Value),
+                Value::Number(number) if number.is_finite() => out.push(number),
+                Value::Number(_) => return Err(FormulaError::Num),
+            }
+        }
+        rows.push(out);
+    }
+    Ok(rows)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gaussian elimination indexes the same matrix
+fn matrix_determinant(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
+    let n = matrix.len();
+    let mut work: Vec<Vec<f64>> = matrix.to_vec();
+    let mut det = 1.0;
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best == 0.0 {
+            return Ok(0.0);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+            det = -det;
+        }
+        let pivot_value = work[column][column];
+        det *= pivot_value;
+        let inv = 1.0 / pivot_value;
+        for row in (column + 1)..n {
+            let factor = work[row][column] * inv;
+            if factor == 0.0 {
+                continue;
+            }
+            for col in column..n {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    if det.is_finite() {
+        Ok(det)
+    } else {
+        Err(FormulaError::Num)
+    }
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let n = matrix.len();
+    let mut work = Vec::with_capacity(n);
+    for (i, row) in matrix.iter().enumerate() {
+        let mut extended = row.clone();
+        extended.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+        work.push(extended);
+    }
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+        }
+        let pivot_value = work[column][column];
+        let scale = 1.0 / pivot_value;
+        for col in 0..(2 * n) {
+            work[column][col] *= scale;
+        }
+        for row in 0..n {
+            if row == column {
+                continue;
+            }
+            let factor = work[row][column];
+            if factor == 0.0 {
+                continue;
+            }
+            for col in 0..(2 * n) {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    let mut inverse = Vec::with_capacity(n);
+    for row in work {
+        let slice = row[n..].to_vec();
+        if slice.iter().any(|value| !value.is_finite()) {
+            return Err(FormulaError::Num);
+        }
+        inverse.push(slice);
+    }
+    Ok(inverse)
+}
+
+pub(super) fn matrix_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "MUNIT" => {
+            arity(name, args, 1, 1)?;
+            let dimension = number_argument(&args[0], env)?;
+            let size = dimension.trunc() as i64;
+            if size <= 0 {
+                return Err(FormulaError::Value);
+            }
+            if size as usize > MATRIX_MAX_DIM {
+                return Err(FormulaError::Num);
+            }
+            let size = size as usize;
+            let rows = (0..size)
+                .map(|row| {
+                    (0..size)
+                        .map(|col| Value::Number(if row == col { 1.0 } else { 0.0 }))
+                        .collect()
+                })
+                .collect();
+            finish_array(rows)
+        }
+        "MMULT" => {
+            arity(name, args, 2, 2)?;
+            let left_raw = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &left_raw {
+                return Err(error.clone());
+            }
+            let right_raw = eval(&args[1], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &right_raw {
+                return Err(error.clone());
+            }
+            let left = numeric_matrix(left_raw, name)?;
+            let right = numeric_matrix(right_raw, name)?;
+            if left[0].len() != right.len() {
+                return Err(FormulaError::Value);
+            }
+            let width = right[0].len();
+            let height = left.len();
+            if height * width > 100_000 {
+                return Err(FormulaError::Num);
+            }
+            let mut result_rows = Vec::with_capacity(height);
+            for row in &left {
+                let mut out_row = Vec::with_capacity(width);
+                for col in 0..width {
+                    let mut total = 0.0;
+                    for (k, left_value) in row.iter().enumerate() {
+                        total += left_value * right[k][col];
+                    }
+                    if !total.is_finite() {
+                        return Err(FormulaError::Num);
+                    }
+                    out_row.push(Value::Number(total));
+                }
+                result_rows.push(out_row);
+            }
+            finish_array(result_rows)
+        }
+        "MDETERM" | "MINVERSE" => {
+            arity(name, args, 1, 1)?;
+            let raw = eval(&args[0], env)?;
+            if let CalcValue::Scalar(Value::Error(error)) = &raw {
+                return Err(error.clone());
+            }
+            let matrix = numeric_matrix(raw, name)?;
+            if matrix.len() != matrix[0].len() {
+                return Err(FormulaError::Value);
+            }
+            if name == "MDETERM" {
+                return Ok(CalcValue::Scalar(Value::Number(matrix_determinant(
+                    &matrix,
+                )?)));
+            }
+            let inverse = matrix_inverse(&matrix)?;
+            let rows = inverse
+                .into_iter()
+                .map(|row| row.into_iter().map(Value::Number).collect())
+                .collect();
+            finish_array(rows)
+        }
+        _ => unreachable!("matrix_call name is a closed matrix function"),
+    }
+}
+
+pub(super) fn lookup_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("LOOKUP", args, 2, 3)?;
+    let lookup = scalar_argument(&args[0], env)?;
+    let as_vector = |value: CalcValue| -> Result<Vec<Value>, FormulaError> {
+        let matrix = calc_value_matrix(value);
+        let height = matrix.len();
+        let width = matrix.first().map_or(0, Vec::len);
+        if height == 1 {
+            return Ok(matrix.into_iter().next().unwrap_or_default());
+        }
+        if width == 1 {
+            return Ok(matrix
+                .into_iter()
+                .map(|row| row.into_iter().next().unwrap_or(Value::Blank))
+                .collect());
+        }
+        Err(FormulaError::Value)
+    };
+    if args.len() == 3 {
+        let lookup_raw = eval(&args[1], env)?;
+        if let CalcValue::Scalar(Value::Error(error)) = &lookup_raw {
+            return Err(error.clone());
+        }
+        let result_raw = eval(&args[2], env)?;
+        if let CalcValue::Scalar(Value::Error(error)) = &result_raw {
+            return Err(error.clone());
+        }
+        let lookup_vector = as_vector(lookup_raw)?;
+        let result_vector = as_vector(result_raw)?;
+        if lookup_vector.len() != result_vector.len() {
+            return Err(FormulaError::Value);
+        }
+        let found = approximate_position(&lookup_vector, &lookup).ok_or(FormulaError::NA)?;
+        return Ok(result_vector[found].clone());
+    }
+    let array_raw = eval(&args[1], env)?;
+    if let CalcValue::Scalar(Value::Error(error)) = &array_raw {
+        return Err(error.clone());
+    }
+    let matrix = calc_value_matrix(array_raw);
+    let height = matrix.len();
+    let width = matrix.first().map_or(0, Vec::len);
+    let (keys, results) = if width > height {
+        (matrix[0].clone(), matrix[height - 1].clone())
+    } else {
+        (
+            matrix.iter().map(|row| row[0].clone()).collect::<Vec<_>>(),
+            matrix
+                .iter()
+                .map(|row| row[width - 1].clone())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let found = approximate_position(&keys, &lookup).ok_or(FormulaError::NA)?;
+    Ok(results[found].clone())
+}
+
+pub(super) fn percentof_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    // Microsoft: PERCENTOF is SUM(data_subset)/SUM(data_all). Reuse the shared
+    // aggregate reference rule so direct logicals and plain numeric text coerce
+    // while referenced/array non-numbers are ignored.
+    arity("PERCENTOF", args, 2, 2)?;
+    let sum_like = |expression: &Expr| -> Result<f64, FormulaError> {
+        let mut numbers = Vec::new();
+        collect_numbers(expression, env, &mut numbers)?;
+        let mut total = 0.0;
+        for number in numbers {
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            total += number;
+        }
+        if !total.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        Ok(total)
+    };
+    let subset = sum_like(&args[0])?;
+    let whole = sum_like(&args[1])?;
+    if whole == 0.0 {
+        return Err(FormulaError::Div0);
+    }
+    finite_number(subset / whole)
+}
+
+pub(super) fn is_odd_coupon_function(name: &str) -> bool {
+    matches!(name, "ODDFPRICE" | "ODDFYIELD" | "ODDLPRICE" | "ODDLYIELD")
+}
+
+pub(super) fn is_matrix_function(name: &str) -> bool {
+    matches!(name, "MMULT" | "MINVERSE" | "MDETERM" | "MUNIT")
 }
 
 fn subtotal_core_num(function_num: i64) -> Option<i64> {
@@ -5310,33 +6220,32 @@ fn finish_subtotal_stat(core: i64, numbers: &[f64]) -> Result<Value, FormulaErro
         }
         9 => finite_number(numbers.iter().sum()),
         7 | 8 | 10 | 11 => {
-            let sample = core == 7 || core == 10;
-            let count = numbers.len();
-            if count < if sample { 2 } else { 1 } {
-                return Err(FormulaError::Div0);
-            }
-            let mean = numbers.iter().sum::<f64>() / count as f64;
-            let squares = numbers
-                .iter()
-                .map(|number| {
-                    let delta = number - mean;
-                    delta * delta
-                })
-                .sum::<f64>();
-            let denom = if sample {
-                (count - 1) as f64
-            } else {
-                count as f64
-            };
-            let variance = squares / denom;
-            if core == 7 || core == 8 {
-                finite_number(variance.sqrt())
-            } else {
-                finite_number(variance)
-            }
+            variance_or_stdev(numbers, core == 7 || core == 10, core == 7 || core == 8)
         }
         _ => Err(FormulaError::Value),
     }
+}
+
+fn variance_or_stdev(numbers: &[f64], sample: bool, as_stdev: bool) -> Result<Value, FormulaError> {
+    let count = numbers.len();
+    if count < if sample { 2 } else { 1 } {
+        return Err(FormulaError::Div0);
+    }
+    let mean = numbers.iter().sum::<f64>() / count as f64;
+    let squares = numbers
+        .iter()
+        .map(|number| {
+            let delta = number - mean;
+            delta * delta
+        })
+        .sum::<f64>();
+    let variance = squares
+        / if sample {
+            (count - 1) as f64
+        } else {
+            count as f64
+        };
+    finite_number(if as_stdev { variance.sqrt() } else { variance })
 }
 
 /// SUBTOTAL(function_num, ref1, ...). Hidden-row 101-111 match 1-11 here.
@@ -6017,7 +6926,7 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     text_number_format(number, format_text)
 }
 
-/// FIXED, DOLLAR, NUMBERVALUE and TEXT.
+/// FIXED, DOLLAR, NUMBERVALUE, TEXT and VALUETOTEXT.
 #[inline(never)]
 pub(super) fn text_format_call(
     name: &str,
@@ -6029,9 +6938,13 @@ pub(super) fn text_format_call(
         "DOLLAR" => (1, 2),
         "NUMBERVALUE" => (1, 3),
         "TEXT" => (2, 2),
+        "VALUETOTEXT" => (1, 2),
         _ => unreachable!("text_format_call name is a ledger text-format function"),
     };
     arity(name, args, min, max)?;
+    if name == "VALUETOTEXT" {
+        return valuetotext_call(args, env);
+    }
     if args
         .iter()
         .any(|argument| matches!(argument, Expr::Missing))
@@ -6085,6 +6998,43 @@ pub(super) fn text_format_call(
         }
         _ => unreachable!("text_format_call name is a ledger text-format function"),
     }
+}
+
+fn valuetotext_render(value: &Value, strict: bool) -> Result<String, FormulaError> {
+    match value {
+        Value::Error(error) => Ok(error.excel_code().unwrap_or("#VALUE!").to_string()),
+        Value::Blank => Ok(String::new()),
+        Value::Bool(flag) => Ok(if *flag { "TRUE" } else { "FALSE" }.into()),
+        Value::Text(text) => Ok(if strict {
+            format!("\"{}\"", text.replace('"', "\"\""))
+        } else {
+            text.clone()
+        }),
+        Value::Number(number) => {
+            if !number.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            Ok(excel_general_number(*number))
+        }
+    }
+}
+
+fn valuetotext_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    // Microsoft examples render error cells as their error text.
+    let value = match argument(&args[0], env)? {
+        CalcValue::Scalar(v) | CalcValue::Referenced(v) => v,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    let mut format_mode = 0_i64;
+    if args.len() >= 2 && !matches!(&args[1], Expr::Missing) {
+        let mode = to_number(&eval_scalar(&args[1], env)?)?;
+        let truncated = mode.trunc() as i64;
+        if truncated != 0 && truncated != 1 {
+            return Err(FormulaError::Value);
+        }
+        format_mode = truncated;
+    }
+    bounded_text(valuetotext_render(&value, format_mode == 1)?)
 }
 
 /// Dynamic-array shaping: TRANSPOSE, TOCOL, TOROW, HSTACK, VSTACK, CHOOSE*,
@@ -7115,6 +8065,21 @@ fn special_gamma(x: f64) -> Result<f64, FormulaError> {
     }
 }
 
+fn binom_pmf(k: i64, n: i64, p: f64) -> f64 {
+    if p == 0.0 {
+        return if k == 0 { 1.0 } else { 0.0 };
+    }
+    if (p - 1.0).abs() == 0.0 {
+        return if k == n { 1.0 } else { 0.0 };
+    }
+    (special_lgamma((n + 1) as f64)
+        - special_lgamma((k + 1) as f64)
+        - special_lgamma((n - k + 1) as f64)
+        + k as f64 * p.ln()
+        + (n - k) as f64 * (1.0 - p).ln())
+    .exp()
+}
+
 fn gamma_series_p(s: f64, x: f64) -> f64 {
     let mut term = 1.0 / s;
     let mut total = term;
@@ -7190,6 +8155,175 @@ fn special_erfc(x: f64) -> f64 {
     } else {
         1.0 + gamma_p(0.5, x * x)
     }
+}
+
+const EULER_MASCHERONI: f64 = 0.577_215_664_901_532_9;
+
+fn digamma_positive_int(m: i32) -> f64 {
+    let mut sum = -EULER_MASCHERONI;
+    for i in 1..m {
+        sum += 1.0 / f64::from(i);
+    }
+    sum
+}
+
+fn factorial_u(n: u32) -> f64 {
+    let mut out = 1.0;
+    for i in 2..=n {
+        out *= f64::from(i);
+    }
+    out
+}
+
+fn bessel_i_integer(x: f64, n: i32) -> f64 {
+    let half = x * 0.5;
+    let mut term = 1.0;
+    for i in 1..=n {
+        term *= half / f64::from(i);
+    }
+    let mut total = term;
+    for k in 1..500 {
+        term *= (half * half) / (f64::from(k) * f64::from(k + n));
+        total += term;
+        if term.abs() < 1e-20 * total.abs().max(1.0) {
+            break;
+        }
+    }
+    total
+}
+
+fn bessel_j_integer(x: f64, n: i32) -> f64 {
+    let half = x * 0.5;
+    let mut term = 1.0;
+    for i in 1..=n {
+        term *= half / f64::from(i);
+    }
+    let mut total = term;
+    for k in 1..500 {
+        term *= -(half * half) / (f64::from(k) * f64::from(k + n));
+        total += term;
+        if term.abs() < 1e-20 * total.abs().max(1.0) {
+            break;
+        }
+    }
+    total
+}
+
+fn bessel_y1(x: f64) -> f64 {
+    let j1 = bessel_j_integer(x, 1);
+    let total =
+        (2.0 / std::f64::consts::PI) * j1 * (x * 0.5).ln() - 2.0 / (std::f64::consts::PI * x);
+    let half = x * 0.5;
+    let mut acc = 0.0;
+    for k in 0..400 {
+        let coeff = (digamma_positive_int(k + 1) + digamma_positive_int(k + 2))
+            / (factorial_u(k as u32) * factorial_u((k + 1) as u32));
+        let term = if k % 2 == 0 {
+            coeff * half.powi(2 * k)
+        } else {
+            -coeff * half.powi(2 * k)
+        };
+        acc += term;
+        if term.abs() < 1e-20 * acc.abs().max(1.0) {
+            break;
+        }
+    }
+    total - (x / (2.0 * std::f64::consts::PI)) * acc
+}
+
+fn bessel_yn_integer(x: f64, n: i32) -> f64 {
+    if n == 1 {
+        return bessel_y1(x);
+    }
+    if n == 0 {
+        let j0 = bessel_j_integer(x, 0);
+        let total = (2.0 / std::f64::consts::PI) * j0 * (x * 0.5).ln();
+        let half2 = (x * 0.5) * (x * 0.5);
+        let mut term = 1.0;
+        let mut acc = 0.0;
+        for k in 0..400 {
+            acc += digamma_positive_int(k + 1) * term;
+            term *= half2 / (f64::from(k + 1) * f64::from(k + 1));
+            if term.abs() < 1e-20 {
+                break;
+            }
+        }
+        return total + (2.0 / std::f64::consts::PI) * acc;
+    }
+    let mut y_nm1 = bessel_yn_integer(x, 0);
+    let mut y_n = bessel_y1(x);
+    for order in 1..n {
+        let y_np1 = (2.0 * f64::from(order) / x) * y_n - y_nm1;
+        y_nm1 = y_n;
+        y_n = y_np1;
+    }
+    y_n
+}
+
+fn bessel_k1(x: f64) -> f64 {
+    let i1 = bessel_i_integer(x, 1);
+    let total = (x * 0.5).ln() * i1 + 1.0 / x;
+    let half = x * 0.5;
+    let mut acc = 0.0;
+    for k in 0..400 {
+        let num = digamma_positive_int(k + 1) + digamma_positive_int(k + 2);
+        let den = factorial_u(k as u32) * factorial_u((k + 1) as u32);
+        let term = (num / den) * half.powi(2 * k + 1);
+        acc += term;
+        if term.abs() < 1e-22 * acc.abs().max(1.0) {
+            break;
+        }
+    }
+    total - 0.5 * acc
+}
+
+fn bessel_kn_integer(x: f64, n: i32) -> f64 {
+    if n == 1 {
+        return bessel_k1(x);
+    }
+    if n == 0 {
+        let i0 = bessel_i_integer(x, 0);
+        let total = -i0 * (x * 0.5).ln();
+        let half2 = (x * 0.5) * (x * 0.5);
+        let mut term = 1.0;
+        let mut acc = 0.0;
+        for k in 0..400 {
+            acc += digamma_positive_int(k + 1) * term;
+            term *= half2 / (f64::from(k + 1) * f64::from(k + 1));
+            if term.abs() < 1e-20 {
+                break;
+            }
+        }
+        return total + acc;
+    }
+    let mut k_nm1 = bessel_kn_integer(x, 0);
+    let mut k_n = bessel_k1(x);
+    for order in 1..n {
+        let k_np1 = k_nm1 + (2.0 * f64::from(order) / x) * k_n;
+        k_nm1 = k_n;
+        k_n = k_np1;
+    }
+    k_n
+}
+
+fn bessel_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    let numbers = number_arguments(args, env)?;
+    let x = numbers[0];
+    let n_raw = numbers[1];
+    if n_raw < 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let n = n_raw.trunc() as i32;
+    if matches!(name, "BESSELK" | "BESSELY") && x <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let result = match name {
+        "BESSELI" => bessel_i_integer(x, n),
+        "BESSELK" => bessel_kn_integer(x, n),
+        "BESSELY" => bessel_yn_integer(x, n),
+        _ => unreachable!("bessel_call only handles BESSEL I/K/Y"),
+    };
+    finite_number(result)
 }
 
 fn normal_pdf(z: f64) -> f64 {
@@ -7376,6 +8510,7 @@ fn distribution_arity(name: &str) -> Option<(usize, usize)> {
     Some(match name {
         "ERF" => (1, 2),
         "ERF.PRECISE" | "ERFC" | "ERFC.PRECISE" => (1, 1),
+        "BESSELI" | "BESSELK" | "BESSELY" => (2, 2),
         "NORM.DIST" | "NORMDIST" => (4, 4),
         "NORM.INV" | "NORMINV" => (3, 3),
         "NORM.S.DIST" => (2, 2),
@@ -7444,6 +8579,7 @@ pub(super) fn distribution_call(
                 _ => finite_number(special_erfc(numbers[0])),
             }
         }
+        "BESSELI" | "BESSELK" | "BESSELY" => bessel_call(name, args, env),
         "NORM.S.DIST" => {
             let z = to_number(&scalar_value(&args[0], env)?)?;
             let cum = truthy(&scalar_value(&args[1], env)?)?;
@@ -7664,17 +8800,8 @@ pub(super) fn distribution_call(
                 } else {
                     finite_number(betai((trials - ks) as f64, (ks + 1) as f64, 1.0 - prob))
                 }
-            } else if prob == 0.0 {
-                finite_number(if ks == 0 { 1.0 } else { 0.0 })
-            } else if (prob - 1.0).abs() == 0.0 {
-                finite_number(if ks == trials { 1.0 } else { 0.0 })
             } else {
-                let log_pmf = special_lgamma((trials + 1) as f64)
-                    - special_lgamma((ks + 1) as f64)
-                    - special_lgamma((trials - ks + 1) as f64)
-                    + ks as f64 * prob.ln()
-                    + (trials - ks) as f64 * (1.0 - prob).ln();
-                finite_number(log_pmf.exp())
+                finite_number(binom_pmf(ks, trials, prob))
             }
         }
         "BINOM.DIST.RANGE" => {
@@ -7714,19 +8841,7 @@ pub(super) fn distribution_call(
             }
             let mut cumulative = 0.0;
             for k in 0..=trials {
-                let pmf = if prob == 0.0 {
-                    if k == 0 { 1.0 } else { 0.0 }
-                } else if (prob - 1.0).abs() == 0.0 {
-                    if k == trials { 1.0 } else { 0.0 }
-                } else {
-                    (special_lgamma((trials + 1) as f64)
-                        - special_lgamma((k + 1) as f64)
-                        - special_lgamma((trials - k + 1) as f64)
-                        + k as f64 * prob.ln()
-                        + (trials - k) as f64 * (1.0 - prob).ln())
-                    .exp()
-                };
-                cumulative += pmf;
+                cumulative += binom_pmf(k, trials, prob);
                 if cumulative >= alpha {
                     return finite_number(k as f64);
                 }
@@ -8639,9 +9754,1571 @@ pub(super) fn is_regression_function(name: &str) -> bool {
     )
 }
 
+pub(super) fn is_regression_array_function(name: &str) -> bool {
+    matches!(name, "LINEST" | "LOGEST" | "TREND" | "GROWTH")
+}
+
+pub(super) fn is_database_function(name: &str) -> bool {
+    matches!(
+        name,
+        "DSUM"
+            | "DAVERAGE"
+            | "DCOUNT"
+            | "DCOUNTA"
+            | "DGET"
+            | "DMAX"
+            | "DMIN"
+            | "DPRODUCT"
+            | "DSTDEV"
+            | "DSTDEVP"
+            | "DVAR"
+            | "DVARP"
+    )
+}
+
 pub(super) fn is_hypothesis_function(name: &str) -> bool {
     matches!(
         name,
         "CHISQ.TEST" | "CHITEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "Z.TEST" | "ZTEST"
     )
+}
+
+fn header_key(value: &Value) -> Option<String> {
+    match value {
+        Value::Text(text) if !text.is_empty() => Some(text.to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+fn parse_database_criterion(value: &Value) -> Result<Option<Criteria>, FormulaError> {
+    match value {
+        Value::Blank => Ok(None),
+        Value::Text(text) if text.is_empty() => Ok(None),
+        Value::Text(text)
+            if !(text.starts_with("<=")
+                || text.starts_with(">=")
+                || text.starts_with("<>")
+                || text.starts_with('=')
+                || text.starts_with('<')
+                || text.starts_with('>')
+                || text.contains(['*', '?', '~'])) =>
+        {
+            parse_criteria(&CalcValue::Scalar(Value::Text(format!("{text}*")))).map(Some)
+        }
+        other => parse_criteria(&CalcValue::Scalar(other.clone())).map(Some),
+    }
+}
+
+fn database_field_index(field: &Value, headers: &[Value]) -> Result<usize, FormulaError> {
+    match field {
+        Value::Error(error) => Err(error.clone()),
+        Value::Number(number) => {
+            let index = number.trunc() as i64;
+            if index < 1 || index as usize > headers.len() {
+                return Err(FormulaError::Value);
+            }
+            Ok((index as usize) - 1)
+        }
+        Value::Text(label) => {
+            let key = label.to_ascii_lowercase();
+            headers
+                .iter()
+                .position(|header| header_key(header).as_deref() == Some(key.as_str()))
+                .ok_or(FormulaError::Value)
+        }
+        _ => Err(FormulaError::Value),
+    }
+}
+
+fn database_matching_values(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Vec<Value>, FormulaError> {
+    arity(name, args, 3, 3)?;
+    let database = criteria_grid(&argument(&args[0], env)?, &args[0], env.sheet_name)?;
+    let field = match argument(&args[1], env)? {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    let criteria = criteria_grid(&argument(&args[2], env)?, &args[2], env.sheet_name)?;
+    if database.rows < 2 || criteria.rows < 2 {
+        return Err(FormulaError::Value);
+    }
+    let db_headers = database.cells[..database.columns].to_vec();
+    let field_index = database_field_index(&field, &db_headers)?;
+    let header_map: Vec<Option<usize>> = (0..criteria.columns)
+        .map(|column| {
+            let key = header_key(&criteria.cells[column])?;
+            db_headers
+                .iter()
+                .position(|header| header_key(header).as_deref() == Some(key.as_str()))
+        })
+        .collect();
+
+    let mut matched = Vec::new();
+    for record in 1..database.rows {
+        let record_offset = record * database.columns;
+        let mut row_matches = false;
+        for criteria_row in 1..criteria.rows {
+            let criteria_offset = criteria_row * criteria.columns;
+            let mut and_match = true;
+            for (column, db_column) in header_map.iter().enumerate() {
+                let Some(db_column) = db_column else {
+                    continue;
+                };
+                let criterion =
+                    parse_database_criterion(&criteria.cells[criteria_offset + column])?;
+                let Some(criterion) = criterion else {
+                    continue;
+                };
+                if !criterion_matches(
+                    &database.cells[record_offset + db_column],
+                    &criterion,
+                    &env.wildcard_work_remaining,
+                )? {
+                    and_match = false;
+                    break;
+                }
+            }
+            if and_match {
+                row_matches = true;
+                break;
+            }
+        }
+        if row_matches {
+            matched.push(database.cells[record_offset + field_index].clone());
+        }
+    }
+    Ok(matched)
+}
+
+/// Excel database aggregate family over a criteria range (OR of AND rows).
+#[inline(never)]
+pub(super) fn database_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let matched = database_matching_values(name, args, env)?;
+    match name {
+        "DGET" => match matched.as_slice() {
+            [] => Err(FormulaError::Value),
+            [value] => Ok(match value {
+                Value::Blank => Value::Number(0.0),
+                other => other.clone(),
+            }),
+            _ => Err(FormulaError::Num),
+        },
+        "DCOUNTA" => finite_number(
+            matched
+                .iter()
+                .filter(|value| match value {
+                    Value::Blank => false,
+                    Value::Text(text) if text.is_empty() => false,
+                    _ => true,
+                })
+                .count() as f64,
+        ),
+        "DCOUNT" => finite_number(
+            matched
+                .iter()
+                .filter(|value| matches!(value, Value::Number(_)))
+                .count() as f64,
+        ),
+        _ => {
+            let mut numbers = Vec::new();
+            for value in matched {
+                match value {
+                    Value::Error(error) => return Err(error),
+                    Value::Number(number) => numbers.push(number),
+                    _ => {}
+                }
+            }
+            match name {
+                "DSUM" => finite_number(numbers.iter().sum()),
+                "DPRODUCT" => {
+                    if numbers.is_empty() {
+                        return finite_number(0.0);
+                    }
+                    finite_number(numbers.iter().product())
+                }
+                "DAVERAGE" => {
+                    if numbers.is_empty() {
+                        return Err(FormulaError::Div0);
+                    }
+                    finite_number(numbers.iter().sum::<f64>() / numbers.len() as f64)
+                }
+                "DMAX" => {
+                    if numbers.is_empty() {
+                        finite_number(0.0)
+                    } else {
+                        finite_number(numbers.into_iter().fold(f64::NEG_INFINITY, f64::max))
+                    }
+                }
+                "DMIN" => {
+                    if numbers.is_empty() {
+                        finite_number(0.0)
+                    } else {
+                        finite_number(numbers.into_iter().fold(f64::INFINITY, f64::min))
+                    }
+                }
+                "DSTDEV" | "DVAR" => variance_or_stdev(&numbers, true, name == "DSTDEV"),
+                "DSTDEVP" | "DVARP" => variance_or_stdev(&numbers, false, name == "DSTDEVP"),
+                _ => unreachable!("database_call name is closed"),
+            }
+        }
+    }
+}
+
+fn optional_logical_argument(
+    expression: Option<&Expr>,
+    default: bool,
+    env: &Environment<'_>,
+) -> Result<bool, FormulaError> {
+    let Some(expression) = expression else {
+        return Ok(default);
+    };
+    if matches!(expression, Expr::Missing) {
+        return Ok(default);
+    }
+    match argument(expression, env)? {
+        CalcValue::Scalar(Value::Bool(flag)) | CalcValue::Referenced(Value::Bool(flag)) => Ok(flag),
+        CalcValue::Scalar(Value::Blank) | CalcValue::Referenced(Value::Blank) => Ok(false),
+        CalcValue::Scalar(Value::Number(number)) | CalcValue::Referenced(Value::Number(number)) => {
+            Ok(number != 0.0)
+        }
+        CalcValue::Scalar(Value::Error(error)) | CalcValue::Referenced(Value::Error(error)) => {
+            Err(error)
+        }
+        _ => Err(FormulaError::Value),
+    }
+}
+
+fn collect_regression_vector(
+    expression: Option<&Expr>,
+    env: &Environment<'_>,
+    default_length: Option<usize>,
+) -> Result<Vec<f64>, FormulaError> {
+    let Some(expression) = expression else {
+        let length = default_length.ok_or(FormulaError::Value)?;
+        return Ok((1..=length).map(|index| index as f64).collect());
+    };
+    if matches!(expression, Expr::Missing) {
+        let length = default_length.ok_or(FormulaError::Value)?;
+        return Ok((1..=length).map(|index| index as f64).collect());
+    }
+    let matrix = calc_value_matrix(argument(expression, env)?);
+    let mut numbers = Vec::new();
+    for value in matrix.into_iter().flatten() {
+        match value {
+            Value::Error(error) => return Err(error),
+            Value::Number(number) => numbers.push(number),
+            _ => return Err(FormulaError::Value),
+        }
+    }
+    if numbers.is_empty() {
+        return Err(FormulaError::NA);
+    }
+    Ok(numbers)
+}
+
+#[allow(clippy::type_complexity)]
+fn fit_line(
+    ys: &[f64],
+    xs: &[f64],
+    const_term: bool,
+) -> Result<(f64, f64, f64, f64, f64, f64, f64), FormulaError> {
+    if ys.len() != xs.len() || ys.is_empty() {
+        return Err(FormulaError::NA);
+    }
+    let count = ys.len() as f64;
+    if const_term {
+        let (_count, mean_x, mean_y, ss_x, ss_y, ss_xy) = regression_parts(ys, xs)?;
+        let (slope, intercept) = if ss_x == 0.0 {
+            (0.0, mean_y)
+        } else {
+            let slope = ss_xy / ss_x;
+            (slope, mean_y - slope * mean_x)
+        };
+        let ssresid = ys
+            .iter()
+            .zip(xs.iter())
+            .map(|(y, x)| {
+                let residual = y - (slope * x + intercept);
+                residual * residual
+            })
+            .sum::<f64>();
+        Ok((slope, intercept, ssresid, ss_y, ss_x, mean_x, count))
+    } else {
+        let ss_xx = xs.iter().map(|x| x * x).sum::<f64>();
+        let ss_xy = xs.iter().zip(ys.iter()).map(|(x, y)| x * y).sum::<f64>();
+        let slope = if ss_xx == 0.0 { 0.0 } else { ss_xy / ss_xx };
+        let intercept = 0.0;
+        let ssresid = ys
+            .iter()
+            .zip(xs.iter())
+            .map(|(y, x)| {
+                let residual = y - slope * x;
+                residual * residual
+            })
+            .sum::<f64>();
+        let sstotal = ys.iter().map(|y| y * y).sum::<f64>();
+        Ok((slope, intercept, ssresid, sstotal, ss_xx, 0.0, count))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn linest_stats_array(
+    slope: f64,
+    intercept: f64,
+    ssresid: f64,
+    sstotal: f64,
+    ss_x: f64,
+    mean_x: f64,
+    count: f64,
+    const_term: bool,
+) -> Vec<Vec<Value>> {
+    let df = count - if const_term { 2.0 } else { 1.0 };
+    let ssreg = sstotal - ssresid;
+    // When df is non-positive, still return coefficients and pad the stats
+    // block with #NUM! (Excel keeps the array shape; a top-level #NUM! would
+    // disagree with Python and with INDEX into the stats block).
+    let (sey, se_m, se_b, f_stat) = if df <= 0.0 || ssresid < 0.0 {
+        let num = Value::Error(FormulaError::Num);
+        (num.clone(), num.clone(), num.clone(), num)
+    } else if ssresid == 0.0 {
+        (
+            Value::Number(0.0),
+            Value::Number(0.0),
+            if const_term {
+                Value::Number(0.0)
+            } else {
+                Value::Error(FormulaError::NA)
+            },
+            Value::Error(FormulaError::Num),
+        )
+    } else {
+        let sey = (ssresid / df).sqrt();
+        let se_m = if ss_x > 0.0 {
+            Value::Number(sey / ss_x.sqrt())
+        } else {
+            Value::Error(FormulaError::Num)
+        };
+        let se_b = if const_term {
+            if ss_x > 0.0 {
+                Value::Number(sey * (1.0 / count + (mean_x * mean_x) / ss_x).sqrt())
+            } else {
+                Value::Number(sey / count.sqrt())
+            }
+        } else {
+            Value::Error(FormulaError::NA)
+        };
+        let f_stat = Value::Number((ssreg / 1.0) / (ssresid / df));
+        (Value::Number(sey), se_m, se_b, f_stat)
+    };
+    let r2 = if sstotal == 0.0 { 1.0 } else { ssreg / sstotal };
+    vec![
+        vec![Value::Number(slope), Value::Number(intercept)],
+        vec![se_m, se_b],
+        vec![Value::Number(r2), sey],
+        vec![f_stat, Value::Number(df)],
+        vec![Value::Number(ssreg), Value::Number(ssresid)],
+    ]
+}
+
+/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x).
+#[inline(never)]
+pub(super) fn regression_array_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    arity(name, args, 1, 4)?;
+    let ys = collect_regression_vector(Some(&args[0]), env, None)?;
+    let xs = collect_regression_vector(args.get(1), env, Some(ys.len()))?;
+    if xs.len() != ys.len() {
+        return Err(FormulaError::Ref);
+    }
+
+    if matches!(name, "TREND" | "GROWTH") {
+        let new_xs = if args
+            .get(2)
+            .is_some_and(|expression| !matches!(expression, Expr::Missing))
+        {
+            collect_regression_vector(args.get(2), env, None)?
+        } else {
+            xs.clone()
+        };
+        let const_term = optional_logical_argument(args.get(3), true, env)?;
+        let predicted = if name == "GROWTH" {
+            if ys.iter().any(|y| *y <= 0.0) {
+                return Err(FormulaError::Num);
+            }
+            let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
+            let (log_m, log_b, _, _, _, _, _) = fit_line(&log_ys, &xs, const_term)?;
+            let slope = log_m.exp();
+            let intercept = if const_term { log_b.exp() } else { 1.0 };
+            new_xs
+                .iter()
+                .map(|x| intercept * slope.powf(*x))
+                .collect::<Vec<_>>()
+        } else {
+            let (slope, intercept, _, _, _, _, _) = fit_line(&ys, &xs, const_term)?;
+            new_xs
+                .iter()
+                .map(|x| intercept + slope * x)
+                .collect::<Vec<_>>()
+        };
+        let rows = predicted
+            .into_iter()
+            .map(|value| vec![Value::Number(value)])
+            .collect();
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
+    let const_term = optional_logical_argument(args.get(2), true, env)?;
+    let stats = optional_logical_argument(args.get(3), false, env)?;
+    if name == "LOGEST" {
+        if ys.iter().any(|y| *y <= 0.0) {
+            return Err(FormulaError::Num);
+        }
+        let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
+        let (log_m, log_b, ssresid, sstotal, ss_x, mean_x, count) =
+            fit_line(&log_ys, &xs, const_term)?;
+        let slope = log_m.exp();
+        let intercept = if const_term { log_b.exp() } else { 1.0 };
+        if !stats {
+            return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+                .map(CalcValue::Array);
+        }
+        let mut rows = linest_stats_array(
+            log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const_term,
+        );
+        rows[0] = vec![Value::Number(slope), Value::Number(intercept)];
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
+    let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) = fit_line(&ys, &xs, const_term)?;
+    if !stats {
+        return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+            .map(CalcValue::Array);
+    }
+    let rows = linest_stats_array(
+        slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
+    );
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+// TVM payment family (peeled from lib.rs eval_call helpers).
+
+pub(super) fn tvm_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 3, 5)?;
+    let may_omit_payment = matches!(name, "FV" | "PV")
+        && args
+            .get(3)
+            .is_some_and(|endpoint| !matches!(endpoint, Expr::Missing));
+    let mut values = number_arguments_with_omitted(args, env, |index| {
+        index >= 3 || (index == 2 && may_omit_payment)
+    })?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    values.resize(5, 0.0);
+    let values: [f64; 5] = values.try_into().expect("TVM arity was checked above");
+    tvm_values(name, values)
+}
+
+fn tvm_values(name: &str, values: [f64; 5]) -> Result<Value, FormulaError> {
+    let [rate, nper, cash_input, endpoint_value, payment_type] = values;
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    if rate <= -1.0 {
+        return Err(FormulaError::Num);
+    }
+    if nper < 0.0 {
+        return Err(FormulaError::Num);
+    }
+    if payment_type != 0.0 && payment_type != 1.0 {
+        return Err(FormulaError::Num);
+    }
+
+    let result = if rate == 0.0 {
+        match name {
+            "FV" | "PV" => -(endpoint_value + cash_input * nper),
+            "PMT" if nper == 0.0 => return Err(FormulaError::Div0),
+            "PMT" => -(cash_input + endpoint_value) / nper,
+            _ => return Err(FormulaError::Name),
+        }
+    } else {
+        let exponent = nper * rate.ln_1p();
+        if !exponent.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        let payment_factor = 1.0 + rate * payment_type;
+        if !payment_factor.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        match name {
+            "FV" => {
+                let growth = exponent.exp();
+                let annuity = exponent.exp_m1() / rate;
+                -(endpoint_value * growth + cash_input * payment_factor * annuity)
+            }
+            "PV" => {
+                let discount = (-exponent).exp();
+                let annuity = -(-exponent).exp_m1() / rate * payment_factor;
+                -(endpoint_value * discount + cash_input * annuity)
+            }
+            "PMT" => {
+                let discount = (-exponent).exp();
+                let annuity = -(-exponent).exp_m1() / rate * payment_factor;
+                if annuity == 0.0 {
+                    return Err(FormulaError::Div0);
+                }
+                -(cash_input + endpoint_value * discount) / annuity
+            }
+            _ => return Err(FormulaError::Name),
+        }
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+pub(super) fn payment_component_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 4, 6)?;
+    let mut values = number_arguments_with_omitted(args, env, |index| index >= 4)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    values.resize(6, 0.0);
+    let values: [f64; 6] = values
+        .try_into()
+        .expect("IPMT/PPMT arity was checked above");
+    payment_component_values(name, values)
+}
+
+fn payment_component_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
+    let [
+        rate,
+        period,
+        nper,
+        present_value,
+        future_value,
+        payment_type,
+    ] = values;
+    if rate <= -1.0 || (payment_type != 0.0 && payment_type != 1.0) {
+        return Err(FormulaError::Num);
+    }
+    if period < 1.0 || period > nper {
+        return Err(FormulaError::Num);
+    }
+
+    let pmt_due = match tvm_values(
+        "PMT",
+        [rate, nper, present_value, future_value, payment_type],
+    )? {
+        Value::Number(value) => value,
+        _ => return Err(FormulaError::Value),
+    };
+    if rate == 0.0 {
+        return Ok(Value::Number(if name == "IPMT" { 0.0 } else { pmt_due }));
+    }
+    let pmt_end = if payment_type == 0.0 {
+        pmt_due
+    } else {
+        match tvm_values("PMT", [rate, nper, present_value, future_value, 0.0])? {
+            Value::Number(value) => value,
+            _ => return Err(FormulaError::Value),
+        }
+    };
+    let exponent = (period - 1.0) * rate.ln_1p();
+    if !exponent.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let previous_growth = exponent.exp();
+    let previous_growth_delta = exponent.exp_m1();
+    if !previous_growth.is_finite() || !previous_growth_delta.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let interest_end = -(present_value * rate * previous_growth + pmt_end * previous_growth_delta);
+    let interest = if payment_type == 1.0 {
+        if period == 1.0 {
+            0.0
+        } else {
+            interest_end / (1.0 + rate)
+        }
+    } else {
+        interest_end
+    };
+    let result = if name == "IPMT" {
+        interest
+    } else {
+        pmt_due - interest
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+pub(super) fn cumulative_payment_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 6, 6)?;
+    let values = number_arguments(args, env)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    let values: [f64; 6] = values
+        .try_into()
+        .expect("cumulative payment arity was checked above");
+    cumulative_payment_values(name, values)
+}
+
+fn cumulative_payment_values(name: &str, values: [f64; 6]) -> Result<Value, FormulaError> {
+    let [
+        rate,
+        nper,
+        present_value,
+        start_period,
+        end_period,
+        payment_type,
+    ] = values;
+    if rate <= 0.0 || nper <= 0.0 || present_value <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+    if start_period < 1.0 || end_period < 1.0 || start_period > end_period {
+        return Err(FormulaError::Num);
+    }
+    if payment_type != 0.0 && payment_type != 1.0 {
+        return Err(FormulaError::Num);
+    }
+    const MAX_EXACT_PERIOD: f64 = 9_007_199_254_740_992.0;
+    if end_period > nper || end_period > MAX_EXACT_PERIOD {
+        return Err(FormulaError::Num);
+    }
+
+    let first_period = start_period.ceil();
+    let last_period = end_period.floor();
+    if first_period > last_period {
+        return Ok(Value::Number(0.0));
+    }
+    let period_count = last_period - first_period + 1.0;
+
+    let log_growth = rate.ln_1p();
+    let horizon = nper * rate;
+    let interest_first = if payment_type == 1.0 {
+        first_period.max(2.0)
+    } else {
+        first_period
+    };
+    let cumulative_interest = if name != "CUMIPMT" || interest_first > last_period {
+        0.0
+    } else {
+        let interest_count = last_period - interest_first + 1.0;
+        let mut result = if horizon < 1e-12 {
+            // The closed form approaches an average-balance limit here. Using
+            // it directly avoids cancellation among tiny logarithmic terms.
+            let midpoint_before_payment = (interest_first - 1.0) + (interest_count - 1.0) / 2.0;
+            let remaining_fraction = (nper - midpoint_before_payment) / nper;
+            let interest_factor = interest_count * remaining_fraction;
+            -present_value * rate * interest_factor
+        } else {
+            let first_exponent = (interest_first - 1.0 - nper) * log_growth;
+            let range_log = interest_count * log_growth;
+            let denominator_log = -(-nper * log_growth).exp_m1();
+            let log_average = first_exponent + log_exprel(range_log) + log_log1p_over_rate(rate);
+            let interest_weight = -interest_count * log_average.exp_m1();
+            -present_value * rate * interest_weight / denominator_log
+        };
+        if payment_type == 1.0 {
+            result /= 1.0 + rate;
+        }
+        if !result.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        result
+    };
+
+    let cumulative_principal = if name != "CUMPRINC" {
+        0.0
+    } else if horizon < 1e-12 {
+        -present_value * (period_count / nper)
+    } else {
+        let principal_first = if payment_type == 1.0 {
+            first_period.max(2.0)
+        } else {
+            first_period
+        };
+        let mut result = 0.0;
+        if principal_first <= last_period {
+            let principal_count = last_period - principal_first + 1.0;
+            let principal_range_log = principal_count * log_growth;
+            let log_principal_magnitude = present_value.ln()
+                + (last_period - nper) * log_growth
+                + log1mexp_negative(principal_range_log)
+                - log1mexp_negative(nper * log_growth);
+            result = -log_principal_magnitude.exp();
+            if payment_type == 1.0 {
+                result /= 1.0 + rate;
+            }
+        }
+        if payment_type == 1.0 && first_period <= 1.0 && last_period >= 1.0 {
+            let payment_due = match tvm_values("PMT", [rate, nper, present_value, 0.0, 1.0])? {
+                Value::Number(value) => value,
+                _ => return Err(FormulaError::Value),
+            };
+            result += payment_due;
+        }
+        result
+    };
+    let result = if name == "CUMIPMT" {
+        cumulative_interest
+    } else {
+        cumulative_principal
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+fn log_exprel(value: f64) -> f64 {
+    if value < 1e-4 {
+        let square = value * value;
+        value / 2.0 + square / 24.0 - square * square / 2880.0
+            + square * square * square / 181_440.0
+    } else if value > 50.0 {
+        value + (-(-value).exp()).ln_1p() - value.ln()
+    } else {
+        (value.exp_m1() / value).ln()
+    }
+}
+
+fn log_log1p_over_rate(rate: f64) -> f64 {
+    if rate < 1e-4 {
+        let square = rate * rate;
+        -rate / 2.0 + 5.0 * square / 24.0 - square * rate / 8.0 + 251.0 * square * square / 2880.0
+    } else {
+        (rate.ln_1p() / rate).ln()
+    }
+}
+
+fn log1mexp_negative(value: f64) -> f64 {
+    if value <= std::f64::consts::LN_2 {
+        (-(-value).exp_m1()).ln()
+    } else {
+        (-(-value).exp()).ln_1p()
+    }
+}
+
+// NPER, depreciation (SLN/SYD/DB/DDB/VDB), and WORKINGDAY*/NETWORKDAYS*
+// family (peeled from lib.rs eval_call helpers).
+
+pub(super) fn nper_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("NPER", args, 3, 5)?;
+    let mut values = number_arguments_with_omitted(args, env, |index| index >= 3)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    values.resize(5, 0.0);
+    let [rate, payment, present_value, future_value, payment_type]: [f64; 5] =
+        values.try_into().expect("NPER arity was checked above");
+    if rate <= -1.0 {
+        return Err(FormulaError::Num);
+    }
+    if payment_type != 0.0 && payment_type != 1.0 {
+        return Err(FormulaError::Num);
+    }
+
+    let scale = payment
+        .abs()
+        .max(present_value.abs())
+        .max(future_value.abs());
+    if scale == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let scaled_payment = payment / scale;
+    let scaled_present = present_value / scale;
+    let scaled_future = future_value / scale;
+
+    let result = if rate == 0.0 {
+        let total_value = scaled_present + scaled_future;
+        if payment == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        if total_value == 0.0 {
+            0.0
+        } else if scaled_payment == 0.0 {
+            return Err(FormulaError::Num);
+        } else {
+            -total_value / scaled_payment
+        }
+    } else {
+        let rate_scale = 1.0_f64.max(rate.abs());
+        let scaled_rate = rate / rate_scale;
+        let payment_factor = (1.0 + rate * payment_type) / rate_scale;
+        let numerator = scaled_payment * payment_factor - scaled_future * scaled_rate;
+        let denominator = scaled_payment * payment_factor + scaled_present * scaled_rate;
+        if !numerator.is_finite() || !denominator.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        if numerator == 0.0 || denominator == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        if numerator.is_sign_negative() != denominator.is_sign_negative() {
+            return Err(FormulaError::Num);
+        }
+
+        // Preserve tiny rate effects before rounding the numerator/denominator ratio.
+        let ratio_delta = -(scaled_rate * (scaled_present + scaled_future) / denominator);
+        let log_ratio = if ratio_delta.is_finite() && ratio_delta > -1.0 {
+            ratio_delta.ln_1p()
+        } else {
+            // A log difference avoids overflow in the raw ratio.
+            numerator.abs().ln() - denominator.abs().ln()
+        };
+        log_ratio / rate.ln_1p()
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+pub(super) fn depreciation_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let expected_arity = match name {
+        "SLN" => (3, 3),
+        "SYD" => (4, 4),
+        "DB" | "DDB" => (4, 5),
+        _ => unreachable!("depreciation_call is only used for depreciation functions"),
+    };
+    arity(name, args, expected_arity.0, expected_arity.1)?;
+
+    let values = number_arguments(args, env)?;
+    if values.iter().any(|number| !number.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+
+    let cost = values[0];
+    let salvage = values[1];
+    let life = values[2];
+    if name == "DB" {
+        let month = if values.len() == 4 { 12.0 } else { values[4] };
+        return db_depreciation(cost, salvage, life, values[3], month);
+    }
+    if name == "DDB" {
+        let factor = if values.len() == 4 { 2.0 } else { values[4] };
+        return ddb_depreciation(cost, salvage, life, values[3], factor);
+    }
+    if cost < 0.0 || salvage < 0.0 || life <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+
+    let depreciable_basis = cost - salvage;
+    let result = if name == "SLN" {
+        depreciable_basis / life
+    } else {
+        let period = values[3];
+        if period <= 0.0 || period > life {
+            return Err(FormulaError::Num);
+        }
+        // The weight stays below 2 across the accepted period range. Scale
+        // the basis by life first so tiny fractional lives do not overflow
+        // the intermediate 2/life when the final result is still finite.
+        let period_weight = 2.0 * ((life - period + 1.0) / (life + 1.0));
+        (depreciable_basis / life) * period_weight
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+fn depreciation_period(value: f64) -> Result<i64, FormulaError> {
+    if value.abs() > MAX_EXACT_DEPRECIATION_PERIOD {
+        return Err(FormulaError::Num);
+    }
+    Ok(value.trunc() as i64)
+}
+
+fn db_rate(cost: f64, salvage: f64, life: i64) -> f64 {
+    if salvage == 0.0 {
+        return 1.0;
+    }
+    let ratio = salvage / cost;
+    let log_ratio = if ratio > 0.5 {
+        ((salvage - cost) / cost).ln_1p()
+    } else {
+        salvage.ln() - cost.ln()
+    };
+    let raw_rate = -(log_ratio / life as f64).exp_m1();
+    round_to_precision(raw_rate, 3, "nearest").unwrap_or(raw_rate)
+}
+
+fn db_depreciation(
+    cost: f64,
+    salvage: f64,
+    life: f64,
+    period: f64,
+    month: f64,
+) -> Result<Value, FormulaError> {
+    if cost <= 0.0 || salvage < 0.0 || salvage > cost {
+        return Err(FormulaError::Num);
+    }
+    let life = depreciation_period(life)?;
+    let period = depreciation_period(period)?;
+    let month = depreciation_period(month)?;
+    if life < 1 || period < 1 || period > life + 1 || !(1..=12).contains(&month) {
+        return Err(FormulaError::Num);
+    }
+
+    let rate = db_rate(cost, salvage, life);
+    let first = cost * rate * (month as f64 / 12.0);
+    let remaining_after_first = cost - first;
+    let result = if period == 1 {
+        first
+    } else if period == life + 1 {
+        let remaining = remaining_after_first * (1.0 - rate).powf((life - 1) as f64);
+        remaining * rate * ((12 - month) as f64 / 12.0)
+    } else {
+        let remaining = remaining_after_first * (1.0 - rate).powf((period - 2) as f64);
+        remaining * rate
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+fn ddb_depreciation(
+    cost: f64,
+    salvage: f64,
+    life: f64,
+    period: f64,
+    factor: f64,
+) -> Result<Value, FormulaError> {
+    if cost < 0.0 || salvage < 0.0 || salvage > cost || factor <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+    let life = depreciation_period(life)?;
+    let period = depreciation_period(period)?;
+    if life < 1 || period < 1 || period > life {
+        return Err(FormulaError::Num);
+    }
+
+    let rate = factor / life as f64;
+    let basis = cost - salvage;
+    if period == 1 && rate >= 1.0 {
+        return Ok(Value::Number(basis));
+    }
+    if rate == 0.0 {
+        if cost == 0.0 {
+            return Ok(Value::Number(0.0));
+        }
+        // A positive factor divided by a large life can underflow to zero
+        // even when cost*factor/life is representable. Compute that amount
+        // in log space; the omitted geometric decay is below binary64
+        // precision throughout the accepted period range for this branch.
+        let amount = (cost.ln() + factor.ln() - (life as f64).ln()).exp();
+        let result = amount.min(basis);
+        if !result.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        return Ok(Value::Number(result));
+    }
+    if rate >= 1.0 {
+        return Ok(Value::Number(0.0));
+    }
+    let book = cost * (1.0 - rate).powf((period - 1) as f64);
+    let available = (book - salvage).max(0.0);
+    let result = (book * rate).min(available);
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+fn vdb_switches_at(
+    cost: f64,
+    salvage: f64,
+    life: f64,
+    factor: f64,
+    rate: f64,
+    log_q: f64,
+    period: i64,
+) -> bool {
+    let remaining_life = life - period as f64;
+    if remaining_life <= 0.0 || cost <= salvage {
+        return false;
+    }
+    if rate >= 1.0 {
+        return period == 0 && life < 1.0;
+    }
+
+    let log_book = cost.ln() + period as f64 * log_q;
+    if salvage > 0.0 && log_book <= salvage.ln() {
+        return false;
+    }
+    if remaining_life < 1.0 {
+        // The DDB amount is capped at remaining basis, while SLN spreads
+        // that basis across a sub-period. The reference behavior switches.
+        return true;
+    }
+
+    let log_available = if salvage == 0.0 {
+        log_book
+    } else {
+        let delta = salvage.ln() - log_book;
+        log_book + (-delta.exp_m1()).ln()
+    };
+    let log_ddb = log_book + factor.ln() - life.ln();
+    let log_sln = log_available - remaining_life.ln();
+    log_ddb < log_sln
+}
+
+fn vdb_switch_period(
+    cost: f64,
+    salvage: f64,
+    life: f64,
+    factor: f64,
+    rate: f64,
+    log_q: f64,
+) -> Option<i64> {
+    if cost <= salvage {
+        return None;
+    }
+    let period_count = life.ceil() as i64;
+    let last = period_count - 1;
+    if !vdb_switches_at(cost, salvage, life, factor, rate, log_q, last) {
+        return None;
+    }
+    let mut low = 0_i64;
+    let mut high = last;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if vdb_switches_at(cost, salvage, life, factor, rate, log_q, middle) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    Some(low)
+}
+
+fn vdb_cap_period(cost: f64, salvage: f64, life: f64, rate: f64, log_q: f64) -> Option<i64> {
+    if salvage <= 0.0 || cost <= salvage || rate == 0.0 {
+        return None;
+    }
+    if rate >= 1.0 {
+        return Some(0);
+    }
+
+    let period_count = life.ceil() as i64;
+    let last = period_count - 1;
+    let log_cost = cost.ln();
+    let log_salvage = salvage.ln();
+    let capped_after = |period: i64| log_cost + (period + 1) as f64 * log_q <= log_salvage;
+    if !capped_after(last) {
+        return None;
+    }
+    let mut low = 0_i64;
+    let mut high = last;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if capped_after(middle) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    Some(low)
+}
+
+#[derive(Clone, Copy)]
+struct VdbKernel {
+    cost: f64,
+    salvage: f64,
+    basis: f64,
+    factor: f64,
+    life: f64,
+    rate: f64,
+    log_q: f64,
+    cap_period: Option<i64>,
+}
+
+fn vdb_period_amount(kernel: &VdbKernel, period: i64) -> f64 {
+    if kernel.basis <= 0.0 {
+        return 0.0;
+    }
+    if kernel.rate >= 1.0 {
+        return if period == 0 { kernel.basis } else { 0.0 };
+    }
+    if kernel.rate == 0.0 {
+        let amount = (kernel.cost.ln() + kernel.factor.ln() - kernel.life.ln()).exp();
+        let prior = amount * period as f64;
+        let remaining = (kernel.basis - prior.min(kernel.basis)).max(0.0);
+        return amount.min(remaining);
+    }
+
+    let log_book = kernel.cost.ln() + period as f64 * kernel.log_q;
+    let book = log_book.exp();
+    let available = (book - kernel.salvage).max(0.0);
+    (book * kernel.rate).min(available)
+}
+
+fn vdb_geometric_sum(kernel: &VdbKernel, start: i64, count: i64) -> f64 {
+    if count <= 0 {
+        return 0.0;
+    }
+    let log_first_book = kernel.cost.ln() + start as f64 * kernel.log_q;
+    let first_book = log_first_book.exp();
+    let fraction_depreciated = -((count as f64 * kernel.log_q).exp_m1());
+    (first_book * fraction_depreciated).max(0.0)
+}
+
+fn vdb_declining_sum(kernel: &VdbKernel, start: i64, count: i64) -> f64 {
+    if count <= 0 || kernel.basis <= 0.0 {
+        return 0.0;
+    }
+    if kernel.rate >= 1.0 {
+        return if start == 0 { kernel.basis } else { 0.0 };
+    }
+    if kernel.rate == 0.0 {
+        let amount = (kernel.cost.ln() + kernel.factor.ln() - kernel.life.ln()).exp();
+        let prior = amount * start as f64;
+        let already_depreciated = prior.min(kernel.basis);
+        let available = (kernel.basis - already_depreciated).max(0.0);
+        return (amount * count as f64).min(available);
+    }
+
+    let uncapped_count = kernel
+        .cap_period
+        .map_or(count, |cap| count.min((cap - start).max(0)));
+    let mut total = vdb_geometric_sum(kernel, start, uncapped_count);
+    if let Some(cap) = kernel.cap_period
+        && start <= cap
+        && cap < start + count
+    {
+        let log_cap_book = kernel.cost.ln() + cap as f64 * kernel.log_q;
+        total += (log_cap_book.exp() - kernel.salvage).max(0.0);
+    }
+    total.clamp(0.0, kernel.basis)
+}
+
+fn vdb_declining_interval(kernel: &VdbKernel, start: f64, end: f64) -> f64 {
+    let first_period = start.floor() as i64;
+    let last_period = end.floor() as i64;
+    if first_period == last_period {
+        let amount = vdb_period_amount(kernel, first_period);
+        return amount * (end - start);
+    }
+
+    let first_amount = vdb_period_amount(kernel, first_period);
+    let mut total = first_amount * (first_period as f64 + 1.0 - start);
+    let interior_start = first_period + 1;
+    let interior_count = (last_period - interior_start).max(0);
+    total += vdb_declining_sum(kernel, interior_start, interior_count);
+    if end > last_period as f64 {
+        let last_amount = vdb_period_amount(kernel, last_period);
+        total += last_amount * (end - last_period as f64);
+    }
+    total.clamp(0.0, kernel.basis)
+}
+
+fn vdb_depreciation(
+    cost: f64,
+    salvage: f64,
+    life: f64,
+    start: f64,
+    end: f64,
+    factor: f64,
+    no_switch: bool,
+) -> Result<Value, FormulaError> {
+    if [cost, salvage, life, start, end, factor]
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return Err(FormulaError::Num);
+    }
+    if cost <= 0.0 || salvage < 0.0 || salvage > cost || life <= 0.0 || factor <= 0.0 {
+        return Err(FormulaError::Num);
+    }
+    if life > MAX_EXACT_DEPRECIATION_PERIOD {
+        return Err(FormulaError::Num);
+    }
+    if start < 0.0 || end < start || end > life {
+        return Err(FormulaError::Num);
+    }
+
+    let basis = cost - salvage;
+    if basis == 0.0 || start == end {
+        return Ok(Value::Number(0.0));
+    }
+
+    let rate = if factor >= life { 1.0 } else { factor / life };
+    let log_q = if rate < 1.0 { (-rate).ln_1p() } else { 0.0 };
+    let cap_period = vdb_cap_period(cost, salvage, life, rate, log_q);
+    let kernel = VdbKernel {
+        cost,
+        salvage,
+        basis,
+        factor,
+        life,
+        rate,
+        log_q,
+        cap_period,
+    };
+    let switch_period = if no_switch {
+        None
+    } else {
+        vdb_switch_period(cost, salvage, life, factor, rate, log_q)
+    };
+    let result = if switch_period.is_none_or(|period| end <= period as f64) {
+        vdb_declining_interval(&kernel, start, end)
+    } else {
+        let switch = switch_period.expect("checked above");
+        let mut total = 0.0;
+        if start < switch as f64 {
+            total += vdb_declining_interval(&kernel, start, switch as f64);
+        }
+        let straight_start = start.max(switch as f64);
+        let log_book = if rate < 1.0 {
+            cost.ln() + switch as f64 * log_q
+        } else {
+            cost.ln()
+        };
+        let remaining_basis = (log_book.exp() - salvage).max(0.0);
+        let remaining_life = life - switch as f64;
+        total += remaining_basis * ((end - straight_start) / remaining_life);
+        total.min(basis)
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+pub(super) fn vdb_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    arity("VDB", args, 5, 7)?;
+    let raw_values = scalar_arguments_with_omitted(args, env, |index| index >= 5)?;
+
+    let mut values = Vec::with_capacity(5);
+    for value in raw_values.iter().take(5) {
+        let number = to_number(value)?;
+        if !number.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        values.push(number);
+    }
+    let factor = if args.len() < 6 || matches!(args[5], Expr::Missing) {
+        2.0
+    } else {
+        let number = to_number(&raw_values[5])?;
+        if !number.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        number
+    };
+    let no_switch = if args.len() < 7 || matches!(args[6], Expr::Missing) {
+        false
+    } else {
+        if matches!(raw_values[6], Value::Number(number) if !number.is_finite()) {
+            return Err(FormulaError::Num);
+        }
+        truthy(&raw_values[6])?
+    };
+    vdb_depreciation(
+        values[0], values[1], values[2], values[3], values[4], factor, no_switch,
+    )
+}
+
+const STANDARD_WEEKEND_MASK: [bool; 7] = [false, false, false, false, false, true, true];
+
+fn workday_date_serial(value: &Value, international: bool) -> Result<i64, FormulaError> {
+    let serial = to_number(value)?;
+    if !serial.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let day = serial.floor();
+    if day < 0.0 || day > MAX_EXCEL_DATE_SERIAL as f64 {
+        return Err(if international {
+            FormulaError::Num
+        } else {
+            FormulaError::Value
+        });
+    }
+    Ok(day as i64)
+}
+fn is_nonworking_day(serial_day: i64, weekend: &[bool; 7]) -> bool {
+    let monday_first_weekday = (excel_weekday_sunday_zero(serial_day) + 6).rem_euclid(7) as usize;
+    weekend[monday_first_weekday]
+}
+fn weekend_mask(value: &Value) -> Result<[bool; 7], FormulaError> {
+    if let Value::Text(text) = value {
+        let characters = text.chars().collect::<Vec<_>>();
+        if characters.len() != 7
+            || characters
+                .iter()
+                .any(|character| !matches!(character, '0' | '1'))
+        {
+            return Err(FormulaError::Value);
+        }
+        let mut mask = [false; 7];
+        for (index, character) in characters.iter().enumerate() {
+            mask[index] = *character == '1';
+        }
+        return Ok(mask);
+    }
+    let code = to_number(value)?;
+    if !code.is_finite() || code.fract() != 0.0 || !(1.0..=17.0).contains(&code) {
+        return Err(FormulaError::Num);
+    }
+    let code = code as i64;
+    let mut mask = [false; 7];
+    if (1..=7).contains(&code) {
+        let first_day = (code - 3).rem_euclid(7) as usize;
+        mask[first_day] = true;
+        mask[(first_day + 1) % 7] = true;
+        return Ok(mask);
+    }
+    if (11..=17).contains(&code) {
+        mask[(code - 12).rem_euclid(7) as usize] = true;
+        return Ok(mask);
+    }
+    Err(FormulaError::Num)
+}
+fn workday_holidays_from_value(
+    evaluated: CalcValue,
+    international: bool,
+) -> Result<HashSet<i64>, FormulaError> {
+    let (values, is_range) = match evaluated {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => (vec![value], false),
+        CalcValue::Range(rows) => (rows.into_iter().flatten().collect(), true),
+        // An array constant is a list of values, not a cell range, so text in
+        // it is not the ignored text cell of a holiday range.
+        CalcValue::Array(array) => (array.rows.into_iter().flatten().collect(), false),
+    };
+    let mut holidays = HashSet::new();
+    for value in values {
+        if matches!(value, Value::Blank) || matches!(&value, Value::Text(text) if text.is_empty()) {
+            continue;
+        }
+        // Text cells in a referenced holidays range are treated as non-date cells.
+        if is_range && matches!(value, Value::Text(_)) {
+            continue;
+        }
+        holidays.insert(workday_date_serial(&value, international)?);
+    }
+    Ok(holidays)
+}
+fn business_days_in_range(
+    first_day: i64,
+    last_day: i64,
+    holidays: &[i64],
+    weekend: &[bool; 7],
+) -> i64 {
+    if first_day > last_day {
+        return 0;
+    }
+    let length = last_day - first_day + 1;
+    let full_weeks = length / 7;
+    let remainder = length % 7;
+    let workdays_per_week = 7 - weekend.iter().filter(|is_weekend| **is_weekend).count() as i64;
+    let mut count = full_weeks * workdays_per_week;
+    let first_remainder_day = first_day + full_weeks * 7;
+    for offset in 0..remainder {
+        if !is_nonworking_day(first_remainder_day + offset, weekend) {
+            count += 1;
+        }
+    }
+    let first_holiday = holidays.partition_point(|holiday| *holiday < first_day);
+    let after_last_holiday = holidays.partition_point(|holiday| *holiday <= last_day);
+    count - (after_last_holiday - first_holiday) as i64
+}
+fn weekday_holidays(holidays: &HashSet<i64>, weekend: &[bool; 7]) -> Vec<i64> {
+    let mut days = holidays
+        .iter()
+        .copied()
+        .filter(|holiday| !is_nonworking_day(*holiday, weekend))
+        .collect::<Vec<_>>();
+    days.sort_unstable();
+    days
+}
+fn networkdays_count(
+    start_day: i64,
+    end_day: i64,
+    holidays: &HashSet<i64>,
+    weekend: &[bool; 7],
+) -> i64 {
+    let (first_day, last_day, direction) = if start_day <= end_day {
+        (start_day, end_day, 1)
+    } else {
+        (end_day, start_day, -1)
+    };
+    direction
+        * business_days_in_range(
+            first_day,
+            last_day,
+            &weekday_holidays(holidays, weekend),
+            weekend,
+        )
+}
+fn workday_result(
+    start_day: i64,
+    offset: i64,
+    holidays: &HashSet<i64>,
+    weekend: &[bool; 7],
+) -> Result<i64, FormulaError> {
+    if offset == 0 {
+        return Ok(start_day);
+    }
+    let direction = if offset > 0 { 1 } else { -1 };
+    let maximum_distance = if direction > 0 {
+        MAX_EXCEL_DATE_SERIAL - start_day
+    } else {
+        start_day
+    };
+    if maximum_distance == 0 {
+        return Err(FormulaError::Num);
+    }
+    let holiday_days = weekday_holidays(holidays, weekend);
+    let count_at_distance = |distance: i64| {
+        if direction > 0 {
+            business_days_in_range(start_day + 1, start_day + distance, &holiday_days, weekend)
+        } else {
+            business_days_in_range(start_day - distance, start_day - 1, &holiday_days, weekend)
+        }
+    };
+    let target = offset.unsigned_abs() as i64;
+    if count_at_distance(maximum_distance) < target {
+        return Err(FormulaError::Num);
+    }
+    let mut low = 1;
+    let mut high = maximum_distance;
+    while low < high {
+        let middle = (low + high) / 2;
+        if count_at_distance(middle) >= target {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    Ok(start_day + direction * low)
+}
+pub(super) fn working_day_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    let international = name.ends_with(".INTL");
+    let is_workday = name.starts_with("WORKDAY");
+    arity(name, args, 2, if international { 4 } else { 3 })?;
+    let holiday_index = if international { 3 } else { 2 };
+
+    // Shared precedence: evaluate scalar slots (and a scalar holiday) while
+    // holding Excel errors as values, then first error before domain checks.
+    let start = argument(&args[0], env)?;
+    let second = argument(&args[1], env)?;
+    let weekend_arg = if international {
+        match args.get(2) {
+            None | Some(Expr::Missing) => None,
+            Some(expression) => Some(argument(expression, env)?),
+        }
+    } else {
+        None
+    };
+    let holiday_arg = match args.get(holiday_index) {
+        None | Some(Expr::Missing) => None,
+        Some(expression) => Some(argument(expression, env)?),
+    };
+
+    let mut has_range = false;
+    let mut scalar_errors: Vec<&Value> = Vec::new();
+    for value in [&start, &second] {
+        match value {
+            CalcValue::Scalar(v) | CalcValue::Referenced(v) => scalar_errors.push(v),
+            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+        }
+    }
+    if let Some(weekend) = &weekend_arg {
+        match weekend {
+            CalcValue::Scalar(v) | CalcValue::Referenced(v) => scalar_errors.push(v),
+            CalcValue::Range(_) | CalcValue::Array(_) => has_range = true,
+        }
+    }
+    if let Some(CalcValue::Scalar(v) | CalcValue::Referenced(v)) = &holiday_arg {
+        scalar_errors.push(v);
+    }
+    if has_range {
+        return Err(FormulaError::Value);
+    }
+    for value in scalar_errors {
+        propagate_value_error(value)?;
+    }
+
+    let start = match start {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        _ => return Err(FormulaError::Value),
+    };
+    let second = match second {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => value,
+        _ => return Err(FormulaError::Value),
+    };
+    let start_day = workday_date_serial(&start, international)?;
+
+    let offset = if is_workday {
+        let days = to_number(&second)?;
+        if !days.is_finite() || days.abs() > (MAX_EXCEL_DATE_SERIAL + 1) as f64 {
+            return Err(FormulaError::Num);
+        }
+        days.trunc() as i64
+    } else {
+        0
+    };
+    let end_day = if !is_workday {
+        Some(workday_date_serial(&second, international)?)
+    } else {
+        None
+    };
+
+    let weekend = match weekend_arg {
+        None => STANDARD_WEEKEND_MASK,
+        Some(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => weekend_mask(&value)?,
+        Some(_) => return Err(FormulaError::Value),
+    };
+    if name == "WORKDAY.INTL" && weekend.iter().all(|is_weekend| *is_weekend) {
+        return Err(FormulaError::Value);
+    }
+
+    let holidays = match holiday_arg {
+        None => HashSet::new(),
+        Some(evaluated) => workday_holidays_from_value(evaluated, international)?,
+    };
+    if let Some(end_day) = end_day {
+        return Ok(Value::Number(
+            networkdays_count(start_day, end_day, &holidays, &weekend) as f64,
+        ));
+    }
+    Ok(Value::Number(
+        workday_result(start_day, offset, &holidays, &weekend)? as f64,
+    ))
 }

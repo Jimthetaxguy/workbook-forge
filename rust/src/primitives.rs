@@ -736,6 +736,10 @@ fn evaluate_ast(expression: &Expr) -> Result<FormulaResult> {
         cell_key: "",
         random_sites: HashMap::new(),
         lookup_caches: None,
+        let_bindings: std::cell::RefCell::new(HashMap::new()),
+        cell_formulas: None,
+        sheet_names: None,
+        formula_source: "",
     };
     match crate::eval(expression, &environment) {
         Ok(CalcValue::Scalar(value) | CalcValue::Referenced(value)) => {

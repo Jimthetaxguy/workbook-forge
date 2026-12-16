@@ -698,6 +698,10 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
         "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
+    # Out-of-grid A1 tokens (past XFD) are refused when a workbook graph is
+    # built, before ISREF can return FALSE. Standalone evaluate still covers
+    # Microsoft's ISREF(XYZ1)=FALSE example.
+    analysis_refusals = {"isref-microsoft-xyz1-out-of-grid"}
     seen_refusals = set()
     cases = [json.loads(line) for line in (ROOT / "fixtures/formula-cases.jsonl").read_text().splitlines()]
     context_ids = [case["id"] for case in cases if "context" in case]
@@ -737,17 +741,32 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
                 _restore_calc_env(previous)
             ran_context.append(case["id"])
             continue
-        sheets = {"Data": {}}
+        formula_sheet = case.get("sheet_name", "Data")
+        ordered_names = case.get("sheet_names")
+        sheets = {name: {} for name in ordered_names} if ordered_names else {"Data": {}}
         for reference, value in case["cells"].items():
-            sheet, address = reference.rsplit("!", 1) if "!" in reference else ("Data", reference)
+            sheet, address = (
+                reference.rsplit("!", 1) if "!" in reference else (formula_sheet, reference)
+            )
             sheets.setdefault(sheet, {})[address] = {"value": value}
-        # Keep unqualified references in Data and avoid the fixture inputs.
-        assert "XFD1048576" not in sheets["Data"], case["id"]
-        sheets["Data"]["XFD1048576"] = {"formula": case["formula"]}
+        for reference, text in case.get("formulas", {}).items():
+            sheet, address = (
+                reference.rsplit("!", 1) if "!" in reference else (formula_sheet, reference)
+            )
+            sheets.setdefault(sheet, {})[address] = {"formula": text}
+        sheets.setdefault(formula_sheet, {})
+        # Keep unqualified references on the formula sheet and avoid the fixture inputs.
+        assert "XFD1048576" not in sheets[formula_sheet], case["id"]
+        sheets[formula_sheet]["XFD1048576"] = {"formula": case["formula"]}
+        sheet_rows = (
+            [{"id": str(index), "name": name, "cells": sheets[name]} for index, name in enumerate(ordered_names)]
+            if ordered_names
+            else [{"id": str(index), "name": name, "cells": cells} for index, (name, cells) in enumerate(sheets.items())]
+        )
         document = {
             "schema_version": 1,
-            "sheets": [{"id": str(index), "name": name, "cells": cells} for index, (name, cells) in enumerate(sheets.items())],
-            "outputs": {"result": {"sheet": "Data", "address": "XFD1048576"}},
+            "sheets": sheet_rows,
+            "outputs": {"result": {"sheet": formula_sheet, "address": "XFD1048576"}},
         }
         if case["id"] in model_refusals:
             with pytest.raises(ValueError, match="resource_limit"):
@@ -760,10 +779,15 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
             assert report["outputs"] == {}, case["id"]
             seen_refusals.add(case["id"])
             continue
+        if case["id"] in analysis_refusals:
+            assert {item["code"] for item in report["diagnostics"]} == {"invalid_reference"}, case["id"]
+            assert report["outputs"] == {}, case["id"]
+            seen_refusals.add(case["id"])
+            continue
         _assert_workbook_formula_result(case, report)
     assert ran_context == context_ids
     assert {name: os.environ.get(name) for name in _CALC_ENV} == suite_pin
-    assert seen_refusals == model_refusals | graph_refusals
+    assert seen_refusals == model_refusals | graph_refusals | analysis_refusals
 
 
 def test_independent_engines_agree_after_seeded_mixed_edits():
