@@ -11,8 +11,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 use workbook_forge::agent::{AgentWorkbook, MAX_REQUEST_BYTES};
-use workbook_forge::toolkit::CellReference;
+use workbook_forge::model::{hydrate, Scalar};
+use workbook_forge::toolkit::{CellReference, CellValue};
 use workbook_forge::{operating_scenario, xlsx};
+
+const TEXT_UNIT_LIMIT: usize = 32_767;
+const LIMIT_BOUNDARIES: &str = include_str!("../../fixtures/limit-boundaries.v1.json");
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -170,4 +174,152 @@ fn a_column_range_ending_past_the_last_column_is_refused() {
         error.to_string().contains("invalid column range"),
         "{error}"
     );
+}
+
+fn cell_text_utf16_fixture() -> Value {
+    let root: Value = serde_json::from_str(LIMIT_BOUNDARIES).unwrap();
+    assert_eq!(root["cell_text_utf16"]["limit"], json!(TEXT_UNIT_LIMIT));
+    root["cell_text_utf16"].clone()
+}
+
+fn at_limit_text() -> String {
+    let recipe = &cell_text_utf16_fixture()["at_limit"];
+    let pad = recipe["ascii_pad_units"].as_u64().unwrap() as usize;
+    let astral = recipe["astral"].as_str().unwrap();
+    let body = format!("{}{astral}", "x".repeat(pad));
+    assert_eq!(
+        body.encode_utf16().count(),
+        recipe["total_utf16_units"].as_u64().unwrap() as usize
+    );
+    body
+}
+
+fn over_limit_text() -> String {
+    let recipe = &cell_text_utf16_fixture()["over_limit"];
+    let pad = recipe["ascii_pad_units"].as_u64().unwrap() as usize;
+    let body = "x".repeat(pad);
+    assert_eq!(
+        body.encode_utf16().count(),
+        recipe["total_utf16_units"].as_u64().unwrap() as usize
+    );
+    body
+}
+
+#[test]
+fn text_cell_at_limit_loads() {
+    let body = at_limit_text();
+    let document = format!(
+        r#"{{"schema_version":1,"model_version":1,"metadata":{{}},"sheets":[{{"name":"S","cells":{{"A1":{{"address":"A1","value":{body:?},"data_type":"text"}}}}}}]}}"#
+    );
+    let workbook = hydrate(document.as_bytes()).unwrap();
+    assert_eq!(
+        workbook.sheets[0].cells.get("A1").unwrap().value,
+        Scalar::Text(body)
+    );
+}
+
+#[test]
+fn text_cell_over_limit_is_resource_limit() {
+    let body = over_limit_text();
+    let document = format!(
+        r#"{{"schema_version":1,"model_version":1,"metadata":{{}},"sheets":[{{"name":"S","cells":{{"A1":{{"address":"A1","value":{body:?},"data_type":"text"}}}}}}]}}"#
+    );
+    let error = hydrate(document.as_bytes()).unwrap_err();
+    assert_eq!(error.code, "resource_limit");
+    let fixture = cell_text_utf16_fixture();
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            error.message.contains(fragment.as_str().unwrap()),
+            "{} missing {}",
+            error.message,
+            fragment
+        );
+    }
+    assert!(error.message.contains("S!A1"), "{}", error.message);
+    assert!(
+        error
+            .message
+            .contains(&format!("observed {}", TEXT_UNIT_LIMIT + 1)),
+        "{}",
+        error.message
+    );
+}
+
+fn workbook_with_shared_string(scratch: &Scratch, text: &str) -> PathBuf {
+    let path = scratch.path("shared-string.xlsx");
+    let mut writer = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let escaped = text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let parts = [
+        (
+            "[Content_Types].xml",
+            r#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>"#.to_string(),
+        ),
+        (
+            "_rels/.rels",
+            r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#.to_string(),
+        ),
+        (
+            "xl/workbook.xml",
+            r#"<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"#.to_string(),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#.to_string(),
+        ),
+        (
+            "xl/worksheets/sheet1.xml",
+            r#"<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>"#.to_string(),
+        ),
+        (
+            "xl/sharedStrings.xml",
+            format!(
+                r#"<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>{escaped}</t></si></sst>"#
+            ),
+        ),
+    ];
+    for (name, data) in parts {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(data.as_bytes()).unwrap();
+    }
+    writer.finish().unwrap();
+    path
+}
+
+#[test]
+fn intake_shared_string_over_limit_is_resource_limit() {
+    let scratch = Scratch::new();
+    let path = workbook_with_shared_string(&scratch, &over_limit_text());
+    let error = import(&path).err().expect("oversize SST must refuse");
+    assert_eq!(error.code(), "resource_limit");
+    let message = error.to_string();
+    let fixture = cell_text_utf16_fixture();
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            message.contains(fragment.as_str().unwrap()),
+            "{message} missing {fragment}"
+        );
+    }
+    assert!(
+        message.contains(&format!("observed {}", TEXT_UNIT_LIMIT + 1)),
+        "{message}"
+    );
+}
+
+#[test]
+fn intake_shared_string_at_limit_loads() {
+    let scratch = Scratch::new();
+    let body = at_limit_text();
+    let path = workbook_with_shared_string(&scratch, &body);
+    let imported = import(&path).expect("at-limit SST must load");
+    let snapshot = imported.snapshot();
+    let cell = snapshot.sheets[0].cells.get("A1").expect("A1");
+    match &cell.value {
+        CellValue::Text(text) => assert_eq!(text, &body),
+        other => panic!("expected text cell, got {other:?}"),
+    }
 }

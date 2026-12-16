@@ -18,7 +18,9 @@ const MAX_ROW: u64 = 1_048_576;
 const MAX_COLUMN: u64 = 16_384;
 const MAX_RANGE_CELLS: u64 = 100_000;
 /// Excel's documented cell text limit, counted in UTF-16 code units.
+/// Spec 03 limit name: `cell_text_utf16` (message token; not a schema field).
 const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
+const CELL_TEXT_UTF16: usize = MAX_TEXT_LENGTH_UNITS;
 const ERROR_CODES: &[&str] = &[
     "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!",
 ];
@@ -888,7 +890,11 @@ fn parse_sheet(data: &JsonValue, index: usize) -> Result<Sheet, ModelError> {
                 format!("{path}.cells key '{address}' is not a canonical A1 reference"),
             ));
         }
-        let cell = parse_cell(&cells_raw[&address], &format!("{path}.cells.{address}"))?;
+        let cell = parse_cell(
+            &cells_raw[&address],
+            &format!("{path}.cells.{address}"),
+            Some(name.as_str()),
+        )?;
         if cell.address != address {
             return Err(ModelError::new(
                 "invalid_model",
@@ -904,7 +910,7 @@ fn parse_sheet(data: &JsonValue, index: usize) -> Result<Sheet, ModelError> {
     })
 }
 
-fn parse_cell(data: &JsonValue, path: &str) -> Result<Cell, ModelError> {
+fn parse_cell(data: &JsonValue, path: &str, sheet: Option<&str>) -> Result<Cell, ModelError> {
     let object = object(data, path)?;
     check_fields(
         object,
@@ -926,7 +932,12 @@ fn parse_cell(data: &JsonValue, path: &str) -> Result<Cell, ModelError> {
             format!("{path}.address is not a canonical A1 reference"),
         ));
     }
-    let value = parse_value(&object["value"], &format!("{path}.value"))?;
+    let location = sheet.map(|name| format!("{name}!{address}"));
+    let value = parse_value(
+        &object["value"],
+        &format!("{path}.value"),
+        location.as_deref(),
+    )?;
     let data_type = object["data_type"].as_str().unwrap_or("");
     if !matches!(data_type, "blank" | "number" | "text" | "boolean" | "error") {
         return Err(ModelError::new(
@@ -948,7 +959,15 @@ fn parse_cell(data: &JsonValue, path: &str) -> Result<Cell, ModelError> {
         optional_string,
     )?
     .flatten();
-    let formula = maybe(object, "formula", &format!("{path}.formula"), parse_formula)?;
+    let formula = if object.contains_key("formula") {
+        Some(parse_formula(
+            &object["formula"],
+            &format!("{path}.formula"),
+            location.as_deref(),
+        )?)
+    } else {
+        None
+    };
     let provenance = maybe(
         object,
         "provenance",
@@ -965,7 +984,11 @@ fn parse_cell(data: &JsonValue, path: &str) -> Result<Cell, ModelError> {
     })
 }
 
-fn parse_formula(data: &JsonValue, path: &str) -> Result<Formula, ModelError> {
+fn parse_formula(
+    data: &JsonValue,
+    path: &str,
+    location: Option<&str>,
+) -> Result<Formula, ModelError> {
     let object = object(data, path)?;
     check_fields(
         object,
@@ -996,7 +1019,7 @@ fn parse_formula(data: &JsonValue, path: &str) -> Result<Formula, ModelError> {
         }
         dependencies.push(text.to_string());
     }
-    let result = parse_value(&object["result"], &format!("{path}.result"))?;
+    let result = parse_value(&object["result"], &format!("{path}.result"), location)?;
     Ok(Formula {
         expression,
         dependencies,
@@ -1008,7 +1031,19 @@ fn utf16_text_units(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-fn parse_value(data: &JsonValue, path: &str) -> Result<Scalar, ModelError> {
+fn cell_text_utf16_message(observed: usize, location: Option<&str>) -> String {
+    let body = format!("cell_text_utf16 exceeded: observed {observed} (limit {CELL_TEXT_UTF16})");
+    match location {
+        Some(place) => format!("{place}: {body}"),
+        None => body,
+    }
+}
+
+fn parse_value(
+    data: &JsonValue,
+    path: &str,
+    location: Option<&str>,
+) -> Result<Scalar, ModelError> {
     match data {
         JsonValue::Null => Ok(Scalar::Blank),
         JsonValue::Bool(value) => Ok(Scalar::Boolean(*value)),
@@ -1022,10 +1057,11 @@ fn parse_value(data: &JsonValue, path: &str) -> Result<Scalar, ModelError> {
             Ok(Scalar::Number(number.clone()))
         }
         JsonValue::String(value) => {
-            if utf16_text_units(value) > MAX_TEXT_LENGTH_UNITS {
+            let observed = utf16_text_units(value);
+            if observed > CELL_TEXT_UTF16 {
                 return Err(ModelError::new(
                     "resource_limit",
-                    format!("{path} exceeds {MAX_TEXT_LENGTH_UNITS} UTF-16 code units"),
+                    cell_text_utf16_message(observed, Some(location.unwrap_or(path))),
                 ));
             }
             Ok(Scalar::Text(value.clone()))
@@ -2328,7 +2364,19 @@ mod tests {
         );
         let error = hydrate(document.as_bytes()).unwrap_err();
         assert_eq!(error.code, "resource_limit");
-        assert!(error.message.contains("UTF-16"));
+        assert!(
+            error.message.contains("cell_text_utf16 exceeded: observed"),
+            "{}",
+            error.message
+        );
+        assert!(error.message.contains("S!A1"), "{}", error.message);
+        assert!(
+            error
+                .message
+                .contains(&format!("(limit {CELL_TEXT_UTF16})")),
+            "{}",
+            error.message
+        );
     }
 
     #[test]

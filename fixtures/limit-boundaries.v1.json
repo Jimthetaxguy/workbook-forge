@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "description": "Shared Spec 03 text UTF-16 boundary recipes for Python and Rust suites. Limit name cell_text_utf16; values are UTF-16 code units, not Unicode scalars.",
+  "cell_text_utf16": {
+    "limit_name": "cell_text_utf16",
+    "limit": 32767,
+    "at_limit": {
+      "ascii_pad_units": 32765,
+      "astral": "🚀",
+      "astral_utf16_units": 2,
+      "total_utf16_units": 32767
+    },
+    "over_limit": {
+      "ascii_pad_units": 32768,
+      "total_utf16_units": 32768
+    },
+    "message_contains": [
+      "cell_text_utf16 exceeded: observed",
+      "(limit 32767)"
+    ]
+  }
+}
