@@ -886,6 +886,43 @@ def test_place_matches_flattened_ranges_by_occurrence():
     assert formula.count("SUM($A$1:$A$2)") == 1, formula
 
 
+def test_place_fold_advances_occurrence_cursors_for_trailing_ref():
+    # Folding SUM($A$1:$A$2) must consume those occurrence anchors so a later
+    # +A1 stays relative, not inheriting $A$1 from the flattened range.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {
+                        "value": None,
+                        "formula": "=SUM($A$1:$A$2)+A1",
+                    },
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!B1", {"x": "S!A1", "y": "S!A2"}, "set"
+    )
+    assert "composition" in result, result
+    envelope = result["composition"]["members"]["b1"]
+    edits = C.place(envelope, {}, "S!B1", extraction=result["extraction"])
+    formula = edits[0]["formula"].upper()
+    # Parentheses around the binary are a render detail; the bug was emitting
+    # +$A$1 after fold instead of the relative trailing +A1.
+    assert "SUM($A$1:$A$2)" in formula, formula
+    assert formula.endswith("+A1)"), formula
+    assert formula.count("$A$1") == 1, formula
+
+
 def test_extract_refuses_boolean_comparison_in_direct_sum_arg():
     document = {
         "schema_version": 1,
@@ -999,3 +1036,28 @@ def test_extract_refuses_doubling_chain_before_occurrence_explosion():
     assert any(
         b.get("code") == "resource_limit" for b in result["blockers"]
     ), result["blockers"]
+
+
+def test_extract_allows_linear_chain_within_node_budget():
+    # A1 input through A33=A32+1 is ~65 nodes. First-lower must not
+    # re-charge already-budgeted descendants (false nodes=1088).
+    cells = {"A1": {"value": 1}}
+    for i in range(2, 34):
+        prev = f"A{i - 1}"
+        cells[f"A{i}"] = {"value": None, "formula": f"={prev}+1"}
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": cells,
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!A33", {"x": "S!A1"}, "inline")
+    assert "composition" in result, result
+    assert "blockers" not in result, result
