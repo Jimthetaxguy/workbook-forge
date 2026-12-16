@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4009**
+- Shared fixture cases: **4021**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (232)
+## Implemented functions with fewer than 5 fixture mentions (231)
 
 | Mentions | Function |
 | ---: | --- |
@@ -150,8 +150,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `BETAINV` |
 | 1 | `BINOM.INV` |
 | 1 | `BINOMDIST` |
-| 1 | `BITOR` |
-| 1 | `BITXOR` |
 | 1 | `CHIDIST` |
 | 1 | `CHISQ.INV` |
 | 1 | `CHITEST` |
@@ -236,13 +234,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `WEIBULL` |
 | 1 | `ZTEST` |
 | 2 | `BESSELY` |
-| 2 | `BITLSHIFT` |
-| 2 | `BITRSHIFT` |
 | 2 | `CHISQ.DIST.RT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `CORREL` |
 | 2 | `DCOUNT` |
-| 2 | `DEC2OCT` |
 | 2 | `DSTDEV` |
 | 2 | `ERF.PRECISE` |
 | 2 | `EXPON.DIST` |
@@ -266,8 +261,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `NORM.S.DIST` |
 | 2 | `NORM.S.INV` |
 | 2 | `NOT` |
-| 2 | `OCT2DEC` |
-| 2 | `OCT2HEX` |
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
 | 2 | `OR` |
@@ -297,11 +290,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `BESSELK` |
 | 3 | `BIN2OCT` |
 | 3 | `BINOM.DIST` |
+| 3 | `BITOR` |
+| 3 | `BITXOR` |
 | 3 | `CHIINV` |
 | 3 | `CHISQ.INV.RT` |
 | 3 | `CHOOSECOLS` |
 | 3 | `COUNTBLANK` |
 | 3 | `DAVERAGE` |
+| 3 | `DEC2OCT` |
 | 3 | `DELTA` |
 | 3 | `ERF` |
 | 3 | `ERFC` |
@@ -323,6 +319,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `MAX` |
 | 3 | `NORM.DIST` |
 | 3 | `OCT2BIN` |
+| 3 | `OCT2DEC` |
+| 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |
 | 3 | `QUARTILE.EXC` |
 | 3 | `SHEETS` |
@@ -340,7 +338,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BIN2DEC` |
 | 4 | `BIN2HEX` |
 | 4 | `BINOM.DIST.RANGE` |
-| 4 | `BITAND` |
+| 4 | `BITLSHIFT` |
+| 4 | `BITRSHIFT` |
 | 4 | `CEILING.PRECISE` |
 | 4 | `CHISQ.DIST` |
 | 4 | `CHISQ.TEST` |
