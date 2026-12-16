@@ -1,0 +1,38 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/ln-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's LN domain (positive reals; LN(1)=0) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations. Float-displayed Microsoft rows such as LN(86) are omitted.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 1,
+    "A2": null,
+    "A3": true,
+    "A4": "1",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=LN(1)",
+    "B2": "=LN(0)",
+    "B3": "=LN(-1)",
+    "B4": "=LN(A1)",
+    "B5": "=LN(A2)",
+    "B6": "=LN(A3)",
+    "B7": "=LN(A4)",
+    "B8": "=LN(A5)",
+    "B9": "=LN(A6)"
+  },
+  "expected": {
+    "B1": 0,
+    "B2": {"error": "#NUM!"},
+    "B3": {"error": "#NUM!"},
+    "B4": 0,
+    "B5": {"error": "#NUM!"},
+    "B6": 0,
+    "B7": 0,
+    "B8": {"error": "#VALUE!"},
+    "B9": {"error": "#N/A"}
+  }
+}

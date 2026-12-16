@@ -2,16 +2,16 @@
 
 Profile 10 extends the versioned generated-source dialect with `LOG10` while
 leaving profiles 2–9 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v11` after profile 11; pass `--profile graph-v10` for this
+defaults to `graph-v12` after profile 12; pass `--profile graph-v10` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=10` is supplied. Current tip: [source profile 11](source-graph-v11.md).
+graph-v2 unless `version=10` is supplied. Current tip: [source profile 12](source-graph-v12.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–11 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–12 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -26,6 +26,7 @@ assembled by `source_graph.template`.
 | 9 | `source_runtime_v9.py.udiff` | `source_runtime_v9.rs.udiff` | [source-graph-v9.md](source-graph-v9.md) | Scalar SQRT |
 | 10 | `source_runtime_v10.py.udiff` | `source_runtime_v10.rs.udiff` | this page | Scalar LOG10 |
 | 11 | `source_runtime_v11.py.udiff` | `source_runtime_v11.rs.udiff` | [source-graph-v11.md](source-graph-v11.md) | Scalar INT |
+| 12 | `source_runtime_v12.py.udiff` | `source_runtime_v12.rs.udiff` | [source-graph-v12.md](source-graph-v12.md) | Scalar LN |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v10
@@ -62,8 +63,8 @@ Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
 `LOG10` still has `translated_source: not_implemented` in
 `catalog/compiler-coverage.v1.json` (both language rows) for this profile.
-Profile 11 adds `INT`. Profile 6 XLOOKUP remains exact-linear only in generated
-source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/`LN`/
+Profile 11 adds `INT` and profile 12 adds `LN`. Profile 6 XLOOKUP remains exact-linear only in generated
+source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
 `EXP`/`TRUNC` and other dual-engine functions are still deferred to later
 profiles.
 
