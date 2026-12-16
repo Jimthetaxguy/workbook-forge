@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "4456138d37819b1456285df74a1df3b7c508d7b3a326938d248f8d7020552ca0",
+  "formula_fixture_sha256": "d02a08edd3c8cb7091714227b2dadfff75c5f3da6576e3181c6151bb5cffa281",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3150,9 +3150,20 @@
       "shared_case_ids": [
         "convert-0c-to-kelvin",
         "convert-binary-kibibyte",
+        "convert-binary-prefix-noninfo-na",
         "convert-case-sensitive-KM-is-na",
         "convert-independent-6gal-l",
         "convert-independent-6km-mi",
+        "convert-independent-atm-pa",
+        "convert-independent-dyn-n",
+        "convert-independent-ga-t",
+        "convert-independent-ha-m2",
+        "convert-independent-hr-sec",
+        "convert-independent-mph-ms",
+        "convert-independent-nmi-m",
+        "convert-independent-ozm-g",
+        "convert-independent-wh-j",
+        "convert-independent-yd-m",
         "convert-kbyte-to-bit",
         "convert-microsoft-68f-c",
         "convert-microsoft-6c-f",
@@ -3163,7 +3174,8 @@
         "convert-microsoft-ft-sec-na",
         "convert-microsoft-lbm-kg",
         "convert-microsoft-nested-sqft",
-        "convert-prefix-km-m"
+        "convert-prefix-km-m",
+        "convert-unknown-unit-na"
       ],
       "languages": {
         "python": {

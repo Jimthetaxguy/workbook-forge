@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — CONVERT unit thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine `CONVERT` unit groups
+  still uncovered after the initial complex/CONVERT catalog batch. Fixtures
+  4,057→4,069 (+12). Stacked on ISERR/ISERROR/ISNA densify (#363 on #360/#355/#350);
+  does not touch IM*/database, PERCENTRANK-info, BIT*/octal, regression,
+  securities, HEX2OCT*, or DELTA/GESTEP name sets.
+- **Names:** `CONVERT` only. Case ids avoid the sixteen existing main
+  `convert-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft CONVERT unit-table / remarks and independent
+  SI arithmetic (atm, dyne, gauss, hectare, mph, yard, Nmi, ozm, Wh) — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — ISERR/ISERROR/ISNA info-error thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine info-error predicates
