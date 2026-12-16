@@ -568,7 +568,16 @@ binds names at runtime (not LAMBDA closures); name values that are Excel
 errors are stored as values so `IFERROR`/`IFNA` in a later pair or the
 calculation can catch them, and an unused error binding does not poison the
 result. `VALUETOTEXT` General digits use uppercase `E` exponents (shared with
-`COMPLEX` / `xlsx_features.general_text`). `ARRAYTOTEXT`, `FORECAST.ETS*`,
+`COMPLEX` / `xlsx_features.general_text`). Beyond `COMPLEX`/`IMABS`, the
+remaining `IM*` arithmetic/parts/trig/log surfaces (`IMSUM`/`IMPRODUCT`/
+`IMSUB`/`IMDIV`, `IMREAL`/`IMAGINARY`/`IMCONJUGATE`/`IMARGUMENT`,
+`IMSQRT`/`IMEXP`/`IMLN`/`IMLOG10`/`IMLOG2`/`IMPOWER`, `IMSIN`/`IMCOS`/
+`IMTAN`) share that inumber parse/format path (unit-imag spelling;
+`IMARGUMENT` of zero → `#DIV/0!`; `IMSUM`/`IMPRODUCT` flatten ranges/
+arrays). Compatibility aliases (`BETADIST`, `GAMMAINV`, `CRITBINOM`,
+`BINOM.INV`, `HYPGEOMDIST`, `NEGBINOMDIST`, `CHITEST`, `FTEST`, `TTEST`,
+`ZTEST`, `CONFIDENCE`, `COVAR`, `MODE`, …) dispatch to the same kernels
+already profiled above. `ARRAYTOTEXT`, `FORECAST.ETS*`,
 cube, web, and LAMBDA runtime remain catalog-only. None of this has been
 spot-checked in Excel.
 
