@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (ninth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMPRODUCT`, `IMABS`, `IMSUB`, `DCOUNTA`, `IMSIN`,
+  `IMCOS`, `IMSUM`, `IMREAL`, `IMAGINARY`, `IMCONJUGATE`. Fixtures 4,188→4,200.
+  Excel-blocked float `IM*` densify stays deferred.
+- **Expected values:** Independent IMPRODUCT non-complex text `#NUM!` (same
+  parse rule as IMABS / prior densify); independent IMABS `|4|=4`; independent
+  IMSUB `z-0`→`"3+4i"`; independent DCOUNTA of five nonblank Apple-or-Pear
+  Yields; independent IMSIN(0)→`"0"` / IMCOS(0)→`"1"`; independent IMSUM /
+  IMPRODUCT of unit imag →`"i"`; independent IMSUB `i-i`→`"0"`; independent
+  IMREAL(`"i"`)→0 / IMAGINARY(`"i"`)→1; independent IMCONJUGATE(`"-i"`)→`"i"`
+  — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
 ## 2026-12-16 — IM*/database densify (eighth slice)
 
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now
