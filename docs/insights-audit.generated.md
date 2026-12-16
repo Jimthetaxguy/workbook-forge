@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4236**
+- Shared fixture cases: **4248**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -236,7 +236,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `CRITBINOM` |
 | 3 | `DCOUNTA` |
 | 3 | `DELTA` |
-| 3 | `DPRODUCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
 | 3 | `ERFC.PRECISE` |
@@ -254,14 +253,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `GAUSS` |
 | 3 | `HEX2OCT` |
 | 3 | `HYPGEOMDIST` |
-| 3 | `IMCOSH` |
 | 3 | `IMCOT` |
 | 3 | `IMCSC` |
 | 3 | `IMCSCH` |
-| 3 | `IMSEC` |
-| 3 | `IMSECH` |
-| 3 | `IMSINH` |
-| 3 | `IMTAN` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
@@ -319,6 +313,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `DMAX` |
 | 4 | `DMIN` |
 | 4 | `DOLLARFR` |
+| 4 | `DPRODUCT` |
 | 4 | `ERFC` |
 | 4 | `EXPONDIST` |
 | 4 | `F.DIST` |
@@ -335,9 +330,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
 | 4 | `IMCOS` |
+| 4 | `IMCOSH` |
 | 4 | `IMEXP` |
 | 4 | `IMLN` |
+| 4 | `IMSEC` |
+| 4 | `IMSECH` |
 | 4 | `IMSIN` |
+| 4 | `IMSINH` |
+| 4 | `IMTAN` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |

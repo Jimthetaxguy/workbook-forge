@@ -20,6 +20,26 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (thirteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMABS`, `IMSUM`, `IMSUB`, `IMPRODUCT`, `IMDIV`,
+  `DPRODUCT`, `IMPOWER`, `IMCOSH`, `IMSINH`, `IMSECH`, `IMSEC`, `IMTAN`.
+  Fixtures 4,236→4,248. Excel-blocked float `IM*` densify stays deferred.
+  Plan cases `imconjugate-of-minus-one` and `imaginary-of-minus-one` were
+  already on the densify batch-12 tip; `imreal-of-minus-one`, `imexp-of-zero`,
+  and `imsqrt-of-one` were also already present (and plan optionals
+  `imcos-of-zero` / `imsin-of-zero` were taken earlier), so optionals
+  `imcosh-of-zero`, `imsinh-of-zero`, `imsech-of-zero`, `imsec-of-zero`, and
+  `imtan-of-zero` replaced them.
+- **Expected values:** Independent IMABS(−1)→1; independent IMSUM(0,0)→`"0"` /
+  IMSUB(0,0)→`"0"` / IMPRODUCT(0,1)→`"0"` / IMDIV(0,1)→`"0"`; independent
+  DPRODUCT of Apple-or-Pear Profits `{105,96,75,77,45}` is 2619540000;
+  independent IMPOWER(1,0)→`"1"`; independent IMCOSH(0)→`"1"` / IMSINH(0)→`"0"`
+  / IMSECH(0)→`"1"` / IMSEC(0)→`"1"` / IMTAN(0)→`"0"` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
 ## 2026-12-16 — IM*/database densify (twelfth slice)
 
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now

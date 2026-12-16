@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "267d3dcc27315c665a471bd6d0f15d7de906da98005af8c5865969a926af848c",
+  "formula_fixture_sha256": "09aa563d351a1214ec14cb7352060794cef04ebba4b9d332b68fc06f1df77bca",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5857,6 +5857,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dproduct-apple-pear-profit",
         "dproduct-apple-pear-yield",
         "dproduct-apple-yield",
         "dproduct-ms-or-yield"
@@ -9005,6 +9006,7 @@
         "imabs-microsoft-5-12i",
         "imabs-of-i",
         "imabs-of-minus-i",
+        "imabs-of-minus-one",
         "imabs-of-one",
         "imabs-of-plain-four",
         "imabs-of-zero",
@@ -9229,7 +9231,8 @@
       "shared_case_ids": [
         "imcosh-bool-is-value",
         "imcosh-independent-1-i",
-        "imcosh-noncomplex-is-num"
+        "imcosh-noncomplex-is-num",
+        "imcosh-of-zero"
       ],
       "languages": {
         "python": {
@@ -9372,7 +9375,8 @@
         "imdiv-one-over-one",
         "imdiv-ten-over-two",
         "imdiv-unchanged-by-one",
-        "imdiv-zero-divisor-is-num"
+        "imdiv-zero-divisor-is-num",
+        "imdiv-zero-over-one"
       ],
       "languages": {
         "python": {
@@ -9552,6 +9556,7 @@
         "impower-microsoft-2-3i-cubed",
         "impower-nonnumeric-is-value",
         "impower-one-to-five",
+        "impower-one-to-zero",
         "impower-two-cubed"
       ],
       "languages": {
@@ -9597,7 +9602,8 @@
         "improduct-of-one",
         "improduct-of-zero",
         "improduct-one-times-one",
-        "improduct-range-cells"
+        "improduct-range-cells",
+        "improduct-zero-times-one"
       ],
       "languages": {
         "python": {
@@ -9672,7 +9678,8 @@
       "shared_case_ids": [
         "imsec-bool-is-value",
         "imsec-independent-1-i",
-        "imsec-noncomplex-is-num"
+        "imsec-noncomplex-is-num",
+        "imsec-of-zero"
       ],
       "languages": {
         "python": {
@@ -9706,7 +9713,8 @@
       "shared_case_ids": [
         "imsech-bool-is-value",
         "imsech-independent-1-i",
-        "imsech-noncomplex-is-num"
+        "imsech-noncomplex-is-num",
+        "imsech-of-zero"
       ],
       "languages": {
         "python": {
@@ -9775,7 +9783,8 @@
       "shared_case_ids": [
         "imsinh-bool-is-value",
         "imsinh-independent-1-i",
-        "imsinh-noncomplex-is-num"
+        "imsinh-noncomplex-is-num",
+        "imsinh-of-zero"
       ],
       "languages": {
         "python": {
@@ -9852,7 +9861,8 @@
         "imsub-microsoft-13-4i-5-3i",
         "imsub-noncomplex-is-num",
         "imsub-of-zero",
-        "imsub-one-minus-one"
+        "imsub-one-minus-one",
+        "imsub-zero-minus-zero"
       ],
       "languages": {
         "python": {
@@ -9896,7 +9906,8 @@
         "imsum-of-one",
         "imsum-of-zero",
         "imsum-one-plus-minus-one",
-        "imsum-range-cells"
+        "imsum-range-cells",
+        "imsum-zero-plus-zero"
       ],
       "languages": {
         "python": {
@@ -9930,7 +9941,8 @@
       "shared_case_ids": [
         "imtan-bool-is-value",
         "imtan-independent-3-4i",
-        "imtan-noncomplex-is-num"
+        "imtan-noncomplex-is-num",
+        "imtan-of-zero"
       ],
       "languages": {
         "python": {
