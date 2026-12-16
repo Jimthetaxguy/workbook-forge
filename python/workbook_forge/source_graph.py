@@ -6,7 +6,7 @@ executable expressions, never in an opaque workbook/manifest restoration field.
 Profile templates are stored as ``source_runtime_v2`` plus successive unified
 diffs (``source_runtime_v{N}.{py,rs}.udiff``). :func:`template` applies those
 diffs so each profile still embeds one self-contained stdlib program; the
-assembled text is byte-identical to the former full ``v3``–``v9`` files.
+assembled text is byte-identical to the former full ``v3``–``v10`` files.
 """
 from __future__ import annotations
 
@@ -43,8 +43,9 @@ FUNCTIONS_BY_VERSION = {
     7: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS"),
     8: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN"),
     9: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT"),
+    10: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10"),
 }
-SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[9]
+SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[10]
 SOURCE_PROFILE_VERSIONS = frozenset(FUNCTIONS_BY_VERSION)
 MAX_SOURCE_BYTES = MAX_ARTIFACT_BYTES
 MAX_EDGES = 100000
@@ -226,7 +227,7 @@ def validate(program):
                 fail("resource_limit", "source expression exceeds 256 nodes or 32 levels")
             arity = {"num": 0, "text_hex": 0, "boolean": 0, "blank": 0, "error": 0,
                      "reference": 0, "range_ref": 0, "add": 2, "sub": 2, "mul": 2, "div": 2,
-                     "neg": 1, "positive": 1, "abs_value": 1, "sign_value": 1, "sqrt_value": 1, "if_value": 3, "if_error": 2,
+                     "neg": 1, "positive": 1, "abs_value": 1, "sign_value": 1, "sqrt_value": 1, "log10_value": 1, "if_value": 3, "if_error": 2,
                      "xlookup": 6, "missing": 0, **{name:2 for name in COMPARISONS.values()}}
             if node.kind not in {"sum_values","average_values"} and (node.kind not in arity or len(node.args) != arity[node.kind]):
                 fail("invalid_source", "invalid expression constructor/arity")
@@ -240,6 +241,8 @@ def validate(program):
                 fail("unsupported_formula", "SIGN requires source profile v8")
             if program.version < 9 and node.kind == "sqrt_value":
                 fail("unsupported_formula", "SQRT requires source profile v9")
+            if program.version < 10 and node.kind == "log10_value":
+                fail("unsupported_formula", "LOG10 requires source profile v10")
             if node.kind == "missing" and (parent != "xlookup" or parent_index not in {0,3,4,5}):
                 fail("unsupported_formula", "omitted arguments are supported only in XLOOKUP optional positions")
             if node.kind == "xlookup":
@@ -356,6 +359,8 @@ def from_excel(node, sheet, depth=1, version=2):
         fail("unsupported_formula", "SIGN requires source profile v8")
     if node.kind == "call" and node.value.upper() == "SQRT" and version < 9:
         fail("unsupported_formula", "SQRT requires source profile v9")
+    if node.kind == "call" and node.value.upper() == "LOG10" and version < 10:
+        fail("unsupported_formula", "LOG10 requires source profile v10")
     if node.kind == "call" and node.value.upper() in FUNCTIONS_BY_VERSION.get(version, ()):
         name = node.value.upper()
         if name == "SUM":
@@ -377,6 +382,11 @@ def from_excel(node, sheet, depth=1, version=2):
             if len(args) != 1:
                 fail("unsupported_formula", "SQRT requires exactly one argument")
             return Node("sqrt_value", args=args)
+        if name == "LOG10":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "LOG10 requires exactly one argument")
+            return Node("log10_value", args=args)
         if name == "XLOOKUP":
             args = children()
             if not 3 <= len(args) <= 6:
@@ -583,6 +593,8 @@ def source_node(tree, depth=1):
         return Node(name, args=(source_node(args[0], depth+1),))
     if name == "sqrt_value" and len(args) == 1:
         return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "log10_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
     if name == "xlookup" and len(args) == 7:
         if not isinstance(args[3], ast.Name) or args[3].id != "e":
             fail("unsupported_source", "XLOOKUP runtime context required")
@@ -612,7 +624,7 @@ def parse_constructor(text):
 def import_source(source, language):
     if len(source.encode()) > MAX_SOURCE_BYTES:
         fail("resource_limit", "source exceeds 1 MiB")
-    version = next((version for version in (9,8,7,6,5,4,3,2) if source.startswith(template(language,version))),2)
+    version = next((version for version in (10,9,8,7,6,5,4,3,2) if source.startswith(template(language,version))),2)
     prefix = template(language,version)
     if not source.startswith(prefix):
         fail("unsupported_source", "runtime scaffold was changed or has an unknown version")
@@ -748,8 +760,8 @@ def formula_text(node):
         return node.value
     if node.kind in {"reference", "range_ref"}:
         return node.value
-    if node.kind in {"sum_values", "average_values", "abs_value", "sign_value", "sqrt_value", "if_value", "if_error", "xlookup"}:
-        return {"sum_values":"SUM", "average_values":"AVERAGE", "abs_value":"ABS", "sign_value":"SIGN", "sqrt_value":"SQRT", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
+    if node.kind in {"sum_values", "average_values", "abs_value", "sign_value", "sqrt_value", "log10_value", "if_value", "if_error", "xlookup"}:
+        return {"sum_values":"SUM", "average_values":"AVERAGE", "abs_value":"ABS", "sign_value":"SIGN", "sqrt_value":"SQRT", "log10_value":"LOG10", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
     if node.kind in {"positive", "neg"}:
         return "(" + ("+" if node.kind == "positive" else "-") + formula_text(node.args[0]) + ")"
     operator = {v:k for k,v in (OPS | COMPARISONS).items()}[node.kind]

@@ -1,0 +1,42 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/log10-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's LOG10 examples and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations. Microsoft's nested power example LOG10(10^5)=5 is covered by the literal LOG10(100000)=5 because the source dialect does not lower ^.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 1000,
+    "A2": null,
+    "A3": true,
+    "A4": "100",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=LOG10(10)",
+    "B2": "=LOG10(100000)",
+    "B3": "=LOG10(100)",
+    "B4": "=LOG10(0)",
+    "B5": "=LOG10(-10)",
+    "B6": "=LOG10(A1)",
+    "B7": "=LOG10(A2)",
+    "B8": "=LOG10(A3)",
+    "B9": "=LOG10(A4)",
+    "B10": "=LOG10(A5)",
+    "B11": "=LOG10(A6)"
+  },
+  "expected": {
+    "B1": 1,
+    "B2": 5,
+    "B3": 2,
+    "B4": {"error": "#NUM!"},
+    "B5": {"error": "#NUM!"},
+    "B6": 3,
+    "B7": {"error": "#NUM!"},
+    "B8": 0,
+    "B9": 2,
+    "B10": {"error": "#VALUE!"},
+    "B11": {"error": "#N/A"}
+  }
+}
