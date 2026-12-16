@@ -1055,10 +1055,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   underflows to zero for tiny magnitudes and hung the ×10 loop). Both
   engines form the mantissa as `10^(log10 − floor(log10))`, snap the
   exponent group, and refuse a non-finite/zero mantissa with `#NUM!`.
-- **P2 fix:** Prefer `magnitude / 10**raw_exp` when that scale is finite and
-  nonzero so rounding boundaries stay exact (`TEXT(10050,"0.00E+00")` →
-  `1.01E+04`); keep the fractional-log10 fallback for subnormals. Fixtures
-  4,019→4,021.
+- **P2 fix:** Prefer `magnitude / 10**raw_exp` when that scale is a finite
+  *normal* so rounding boundaries stay exact (`TEXT(10050,"0.00E+00")` →
+  `1.01E+04`); use fractional-log10 when the scale is zero/non-finite/
+  subnormal so precision-depleted powers of ten cannot distort the mantissa
+  (`1E-322` → `9.88E-323`). Fixtures 4,019→4,023.
 - **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
   remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
 

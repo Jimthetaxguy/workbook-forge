@@ -16,6 +16,7 @@ import decimal
 from bisect import bisect_left, bisect_right
 import math
 import re
+import sys
 from collections.abc import Callable, Mapping
 
 from . import (
@@ -512,17 +513,17 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         exponent = 0
         mantissa_value = 0.0
     else:
-        # Prefer magnitude / 10**raw_exp so decimal rounding boundaries stay
-        # exact (e.g. 10050 → 1.005, not a log10/exp reconstruction of
-        # 1.004999…). When 10**raw_exp underflows to 0 (subnormals), fall
-        # back to 10^(log10 - floor(log10)) so the path never divides by a
-        # zero scale or hangs in a normalize loop.
+        # Prefer magnitude / 10**raw_exp when that scale is a finite normal
+        # so decimal rounding boundaries stay exact (e.g. 10050 → 1.005).
+        # When the scale is zero, non-finite, or subnormal (precision-
+        # depleted), use 10^(log10 - floor(log10)) instead — dividing by a
+        # subnormal power of ten can distort the mantissa (e.g. 1E-322).
         log10 = math.log10(magnitude)
         if not math.isfinite(log10):
             return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
         raw_exp = math.floor(log10 + 1e-12)
         scale = 10.0**raw_exp
-        if scale != 0.0 and math.isfinite(scale):
+        if math.isfinite(scale) and scale >= sys.float_info.min:
             mantissa_value = magnitude / scale
         else:
             mantissa_value = 10.0 ** (log10 - raw_exp)

@@ -6568,18 +6568,18 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
     let (mut exponent, mantissa_value) = if magnitude == 0.0 {
         (0i32, 0.0)
     } else {
-        // Prefer magnitude / 10^raw_exp so decimal rounding boundaries stay
-        // exact (e.g. 10050 → 1.005, not a log10/exp reconstruction of
-        // 1.004999…). When 10^raw_exp underflows to 0 (subnormals), fall
-        // back to 10^(log10 - floor(log10)) so the path never divides by a
-        // zero scale or hangs in a normalize loop.
+        // Prefer magnitude / 10^raw_exp when that scale is a finite normal
+        // so decimal rounding boundaries stay exact (e.g. 10050 → 1.005).
+        // When the scale is zero, non-finite, or subnormal (precision-
+        // depleted), use 10^(log10 - floor(log10)) instead — dividing by a
+        // subnormal power of ten can distort the mantissa (e.g. 1E-322).
         let log10 = magnitude.log10();
         if !log10.is_finite() {
             return Some(Err(FormulaError::Num));
         }
         let mut raw_exp = (log10 + 1e-12).floor() as i32;
         let scale = 10f64.powi(raw_exp);
-        let mut mantissa_value = if scale != 0.0 && scale.is_finite() {
+        let mut mantissa_value = if scale.is_finite() && scale >= f64::MIN_POSITIVE {
             magnitude / scale
         } else {
             10f64.powf(log10 - f64::from(raw_exp))
