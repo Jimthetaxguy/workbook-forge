@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "cb29603079dda2a03e1c2f3aea04d578bd1cf4eec9efa74423982b6c4318ab5e",
+  "formula_fixture_sha256": "0e864fe215d86fb7abb4e967e6a5315e825b50a99a0913fbd8595c08f7140531",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5181,6 +5181,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dcount-apple-age",
+        "dcount-ms-height-band",
         "dcount-text-field-independent"
       ],
       "languages": {
@@ -5918,6 +5919,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dstdev-apple-pear-yield-round8",
         "dstdev-apple-profit",
         "dstdev-one-match-div0-independent"
       ],
@@ -9089,6 +9091,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imargument-independent-3-4i",
+        "imargument-of-one",
         "imargument-zero-is-div0"
       ],
       "languages": {
@@ -9122,6 +9125,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imconjugate-independent-3-4i",
+        "imconjugate-of-real-five",
         "imconjugate-pure-i"
       ],
       "languages": {
@@ -9155,7 +9159,8 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imcos-bool-is-value",
-        "imcos-microsoft-1-i"
+        "imcos-microsoft-1-i",
+        "imcos-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9315,6 +9320,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imdiv-identical-is-one",
         "imdiv-microsoft-neg238",
         "imdiv-zero-divisor-is-num"
       ],
@@ -9383,6 +9389,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imln-microsoft-3-4i",
+        "imln-noncomplex-is-num",
         "imln-of-one"
       ],
       "languages": {
@@ -9549,6 +9556,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imreal-microsoft-6-9i",
+        "imreal-of-plain-seven",
         "imreal-scientific-complex"
       ],
       "languages": {
@@ -9581,7 +9589,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imsec-independent-1-i"
+        "imsec-independent-1-i",
+        "imsec-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9711,6 +9720,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imsqrt-microsoft-1-i",
+        "imsqrt-noncomplex-is-num",
         "imsqrt-of-four"
       ],
       "languages": {
@@ -9743,6 +9753,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imsub-identical-is-zero",
         "imsub-independent-5-3i",
         "imsub-microsoft-13-4i-5-3i"
       ],
@@ -9810,6 +9821,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "imtan-bool-is-value",
         "imtan-independent-3-4i"
       ],
       "languages": {
@@ -15945,6 +15957,7 @@
         "disc-actual360-independent",
         "disc-microsoft-printed-result-2038",
         "disc-omitted-basis-default-zero",
+        "dstdev-apple-pear-yield-round8",
         "dstdevp-apple-pear-yield-round8",
         "dstdevp-apple-profit",
         "effect-identity-from-closed-form",
