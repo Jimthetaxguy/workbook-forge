@@ -2,10 +2,10 @@
 
 Profile 16 extends the versioned generated-source dialect with `TRUNC` while
 leaving profiles 2–15 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v19` after profile 19; pass `--profile graph-v16` for this
+defaults to `graph-v20` after profile 20; pass `--profile graph-v16` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=16` is supplied. Current tip: [source profile 19](source-graph-v19.md).
+still selects graph-v2 unless `version=16` is supplied. Current tip: [source profile 20](source-graph-v20.md).
 
 ## Source runtime version matrix
 

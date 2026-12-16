@@ -2,7 +2,7 @@
 
 Profile 15 extends the versioned generated-source dialect with `RADIANS` while
 leaving profiles 2–14 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v19` after profile 19; pass `--profile graph-v15` for this profile. The compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v20` after profile 20; pass `--profile graph-v15` for this profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
 still selects graph-v2 unless `version=15` is supplied.
 
@@ -33,6 +33,7 @@ assembled by `source_graph.template`.
 | 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | [source-graph-v17.md](source-graph-v17.md) | Nullary PI |
 | 18 | `source_runtime_v18.py.udiff` | `source_runtime_v18.rs.udiff` | [source-graph-v18.md](source-graph-v18.md) | Scalar COS |
 | 19 | `source_runtime_v19.py.udiff` | `source_runtime_v19.rs.udiff` | [source-graph-v19.md](source-graph-v19.md) | Scalar SIN |
+| 20 | `source_runtime_v20.py.udiff` | `source_runtime_v20.rs.udiff` | [source-graph-v20.md](source-graph-v20.md) | Scalar ISNUMBER |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v15
@@ -74,7 +75,7 @@ Every inventory name outside
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
 `SIN`/`TAN` and other dual-engine functions are still deferred to later
-profiles. Profile 19 adds `SIN`. Profile 18 adds `COS`. Profile 16 adds `TRUNC`. Profile 17 adds `PI`.
+profiles. Profile 20 adds `ISNUMBER`. Profile 19 adds `SIN`. Profile 18 adds `COS`. Profile 16 adds `TRUNC`. Profile 17 adds `PI`.
 
 ## Evidence
 
