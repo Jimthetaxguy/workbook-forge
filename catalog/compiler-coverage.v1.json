@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "2e40b60336c892072fda0e61d0bd38a845b4839bb80aa1c48bc085e4385ba1af",
+  "formula_fixture_sha256": "cb29603079dda2a03e1c2f3aea04d578bd1cf4eec9efa74423982b6c4318ab5e",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5951,6 +5951,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dstdevp-apple-pear-yield-round8",
         "dstdevp-apple-profit"
       ],
       "languages": {
@@ -6096,6 +6097,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dvarp-apple-pear-yield",
         "dvarp-apple-profit"
       ],
       "languages": {
@@ -9347,6 +9349,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imexp-microsoft-1-i",
+        "imexp-noncomplex-is-num",
         "imexp-of-zero"
       ],
       "languages": {
@@ -9412,7 +9415,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imlog10-independent-3-4i"
+        "imlog10-independent-3-4i",
+        "imlog10-of-hundred"
       ],
       "languages": {
         "python": {
@@ -9444,7 +9448,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imlog2-independent-3-4i"
+        "imlog2-independent-3-4i",
+        "imlog2-of-eight"
       ],
       "languages": {
         "python": {
@@ -9640,7 +9645,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imsin-microsoft-4-3i"
+        "imsin-microsoft-4-3i",
+        "imsin-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -15939,6 +15945,7 @@
         "disc-actual360-independent",
         "disc-microsoft-printed-result-2038",
         "disc-omitted-basis-default-zero",
+        "dstdevp-apple-pear-yield-round8",
         "dstdevp-apple-profit",
         "effect-identity-from-closed-form",
         "effect-microsoft-example",

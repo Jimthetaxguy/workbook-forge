@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4110**
+- Shared fixture cases: **4116**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -149,8 +149,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `AVEDEV` |
 | 1 | `COVARIANCE.S` |
 | 1 | `DEVSQ` |
-| 1 | `DSTDEVP` |
-| 1 | `DVARP` |
 | 1 | `FORECAST` |
 | 1 | `FORECAST.LINEAR` |
 | 1 | `GEOMEAN` |
@@ -159,11 +157,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `IMCOT` |
 | 1 | `IMCSC` |
 | 1 | `IMCSCH` |
-| 1 | `IMLOG10` |
-| 1 | `IMLOG2` |
 | 1 | `IMSEC` |
 | 1 | `IMSECH` |
-| 1 | `IMSIN` |
 | 1 | `IMSINH` |
 | 1 | `IMTAN` |
 | 1 | `INTERCEPT` |
@@ -192,7 +187,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `DMIN` |
 | 2 | `DPRODUCT` |
 | 2 | `DSTDEV` |
+| 2 | `DSTDEVP` |
 | 2 | `DVAR` |
+| 2 | `DVARP` |
 | 2 | `ERF.PRECISE` |
 | 2 | `FDIST` |
 | 2 | `GAMMA` |
@@ -201,10 +198,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `IMCONJUGATE` |
 | 2 | `IMCOS` |
 | 2 | `IMDIV` |
-| 2 | `IMEXP` |
 | 2 | `IMLN` |
+| 2 | `IMLOG10` |
+| 2 | `IMLOG2` |
 | 2 | `IMPOWER` |
 | 2 | `IMREAL` |
+| 2 | `IMSIN` |
 | 2 | `IMSQRT` |
 | 2 | `IMSUB` |
 | 2 | `ISBLANK` |
@@ -279,6 +278,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `GAUSS` |
 | 3 | `HEX2OCT` |
 | 3 | `HYPGEOMDIST` |
+| 3 | `IMEXP` |
 | 3 | `IMPRODUCT` |
 | 3 | `IMSUM` |
 | 3 | `INTRATE` |
