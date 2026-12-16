@@ -275,7 +275,12 @@ class DefinedName:
         return self.name.lower().startswith(_BUILTIN_NAME_PREFIX)
 
     def to_json(self) -> dict:
-        return {"name": self.name, "sheet": self.sheet, "formula": self.formula, "hidden": self.hidden}
+        return {
+            "name": self.name,
+            "sheet": self.sheet,
+            "formula": self.formula,
+            "hidden": self.hidden,
+        }
 
 
 class DefinedNames:
@@ -289,7 +294,7 @@ class DefinedNames:
             folded = entry.name.lower()
             self._index.setdefault((scope, folded), entry)
             if folded.startswith(_BUILTIN_NAME_PREFIX):
-                self._index.setdefault((scope, folded[len(_BUILTIN_NAME_PREFIX):]), entry)
+                self._index.setdefault((scope, folded[len(_BUILTIN_NAME_PREFIX) :]), entry)
 
     @classmethod
     def from_json(cls, data: object) -> DefinedNames:
@@ -301,7 +306,11 @@ class DefinedNames:
                 raise ValueError("a defined name has name, sheet, formula and hidden")
             name, sheet, formula = item.get("name"), item.get("sheet"), item.get("formula")
             hidden = item.get("hidden", False)
-            if not isinstance(name, str) or not isinstance(formula, str) or type(hidden) is not bool:
+            if (
+                not isinstance(name, str)
+                or not isinstance(formula, str)
+                or type(hidden) is not bool
+            ):
                 raise ValueError("a defined name has name, sheet, formula and hidden")
             if sheet is not None and not isinstance(sheet, str):
                 raise ValueError("a defined name's sheet is a string or null")
@@ -400,8 +409,10 @@ def _collapse_sheet_ref_errors(text: str) -> str:
                 end = _skip_quoted(text, index, "'")
             else:
                 end = index + 1
-                while end < len(text) and text[end].isascii() and (
-                    text[end].isalnum() or text[end] in "_."
+                while (
+                    end < len(text)
+                    and text[end].isascii()
+                    and (text[end].isalnum() or text[end] in "_.")
                 ):
                     end += 1
             if text[end : end + 6].upper() == "!#REF!":
@@ -534,7 +545,7 @@ def _skip_quoted(source: str, index: int, quote: str) -> int:
 
 
 _ARRAY_CONSTANT_ITEM = re.compile(
-    r'[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
+    r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
     r'|"(?:[^"]|"")*"'
     r"|(?i:TRUE|FALSE)"
     r"|#[A-Za-z0-9/_]+[!?]?"
@@ -554,9 +565,7 @@ def _is_array_constant(content: str) -> bool:
             start = index + 1
         index += 1
     items.append(content[start:])
-    return all(
-        not item.strip() or _ARRAY_CONSTANT_ITEM.fullmatch(item.strip()) for item in items
-    )
+    return all(not item.strip() or _ARRAY_CONSTANT_ITEM.fullmatch(item.strip()) for item in items)
 
 
 def _in_cell_array_syntax(source: str) -> str | None:
@@ -594,8 +603,10 @@ def _in_cell_array_syntax(source: str) -> str | None:
             continue
         if character.isascii() and (character.isalpha() or character == "_"):
             end = index
-            while end < len(source) and source[end].isascii() and (
-                source[end].isalnum() or source[end] in "_."
+            while (
+                end < len(source)
+                and source[end].isascii()
+                and (source[end].isalnum() or source[end] in "_.")
             ):
                 end += 1
             name = source[index:end].upper()
@@ -629,9 +640,7 @@ def _tokenize(source: str) -> list[_Token]:
     in_array = False
     while position < len(source):
         match = _LEX_RE.match(source, position)
-        if match is None or (
-            not in_array and match.group() in ("}", ";")
-        ):
+        if match is None or (not in_array and match.group() in ("}", ";")):
             if source[position] == "#":
                 raise _FormulaSyntaxError(_stray_hash_message(source, position))
             raise _FormulaSyntaxError(f"unsupported character at offset {position}")
@@ -730,9 +739,9 @@ class _Parser:
         try:
             while True:
                 token = self.current
-                is_bare_ident = (
-                    token.kind == "IDENT"
-                    and self.tokens[self.index + 1].value not in ("(", "!")
+                is_bare_ident = token.kind == "IDENT" and self.tokens[self.index + 1].value not in (
+                    "(",
+                    "!",
                 )
                 if is_bare_ident:
                     name_upper = token.value.upper()
@@ -991,7 +1000,9 @@ class _Parser:
         raise _FormulaSyntaxError(f"expected a value at offset {token.position}")
 
 
-def analyze_formula(formula: str, *, names: DefinedNames | None = None, sheet_name: str = "Sheet1") -> FormulaAnalysis:
+def analyze_formula(
+    formula: str, *, names: DefinedNames | None = None, sheet_name: str = "Sheet1"
+) -> FormulaAnalysis:
     """Parse a formula and expose its cell/range references and function names.
 
     Unsupported syntax raises ``ValueError`` instead of becoming an evaluator
@@ -1160,6 +1171,7 @@ def _is_worksheet_refusal(value: object) -> ErrorValue | None:
     message = value.message
     if (
         message.startswith("unsupported function ")
+        or "binary search_mode is unsupported" in message
         or "supports exact match_mode=0 only" in message
         or "search_mode must be 1 or -1" in message
     ):
@@ -3061,7 +3073,9 @@ def _eval(
         ]
         columns = int(node.value)  # type: ignore[call-overload]
         return ArrayValue(
-            tuple(tuple(items[offset : offset + columns]) for offset in range(0, len(items), columns))
+            tuple(
+                tuple(items[offset : offset + columns]) for offset in range(0, len(items), columns)
+            )
         )
     if node.kind == "cell":
         address, sheet = node.value  # type: ignore[misc]
@@ -3168,9 +3182,7 @@ def _eval(
         if name in _HYPOTHESIS_FUNCTIONS:
             return _hypothesis_call(name, node.children, cells, sheet_name, budget)
         if name in _FISHER_TRIM_MODE_NAMES:
-            return _fisher_trimmean_mode_mult_call(
-                name, node.children, cells, sheet_name, budget
-            )
+            return _fisher_trimmean_mode_mult_call(name, node.children, cells, sheet_name, budget)
         if name == "AVERAGEA":
             return _averagea_call(node.children, cells, sheet_name, budget)
         if name in _A_AGGREGATE_FUNCTIONS:
@@ -3353,9 +3365,9 @@ def _eval(
             # A typed value as return_array stays typed when it is found, so
             # SUM(XLOOKUP(1,1,TRUE)) is 1 like SUM(TRUE); a cell or a range
             # hands back a reference.
-            return_is_reference = isinstance(
-                selected, (_Range, _Referenced)
-            ) or _returns_reference(node.children[2])
+            return_is_reference = isinstance(selected, (_Range, _Referenced)) or _returns_reference(
+                node.children[2]
+            )
             return_array = _dereference(selected)
             match_mode = (
                 0
@@ -3387,8 +3399,11 @@ def _eval(
             if found:
                 if isinstance(result, ErrorValue):
                     return result
-                # From a cell range or one cell the selected cell is a
-                # reference; from a typed value it is that value.
+                # A multi-cell return is a bounded ArrayValue (no spill). A
+                # single cell from a range stays a reference; a typed scalar
+                # return stays typed.
+                if isinstance(result, ArrayValue):
+                    return result
                 return _Referenced(result) if return_is_reference else result
             if len(node.children) >= 4 and node.children[3].kind != "missing":
                 fallback = node.children[3]
@@ -3545,7 +3560,9 @@ def _random_call(
         if bottom > top:
             return ErrorValue("#NUM!", "RANDBETWEEN bottom exceeds top")
         span = float(top - bottom) + 1.0
-        return min(float(bottom) + math.floor(calc.uniform(budget.cell_key, site, 0) * span), float(top))
+        return min(
+            float(bottom) + math.floor(calc.uniform(budget.cell_key, site, 0) * span), float(top)
+        )
     if len(children) > 5:
         return _arity(name, "0 through 5", len(children))
     numbers: list[float | None] = [None, None, None, None]
@@ -3574,7 +3591,9 @@ def _random_call(
     if rows_number * columns_number > 100_000:
         return ErrorValue("#NUM!", "RANDARRAY result exceeds the array cell limit")
     if low > high or (whole and (not float(low).is_integer() or not float(high).is_integer())):
-        return ErrorValue("#VALUE!", "RANDARRAY min must not exceed max, and whole bounds must be integers")
+        return ErrorValue(
+            "#VALUE!", "RANDARRAY min must not exceed max, and whole bounds must be integers"
+        )
     rows = []
     for row in range(rows_number):
         values = []
@@ -3632,7 +3651,9 @@ def _text_time(token: str, meridiem: str | None) -> int | None:
         if not _ascii_digits(digits, 1, 3):
             return None
         fraction = int((digits + "00")[:3])
-    if not _ascii_digits(parts[0], 1, 2) or not all(_ascii_digits(part, 2, 2) for part in parts[1:]):
+    if not _ascii_digits(parts[0], 1, 2) or not all(
+        _ascii_digits(part, 2, 2) for part in parts[1:]
+    ):
         return None
     hour = int(parts[0])
     minute = int(parts[1]) if len(parts) > 1 else 0
@@ -3691,7 +3712,12 @@ def _text_date_serial(text: str) -> int | None:
             first, second, third = parts
             if len(first) == 4 and _ascii_digits(second, 1, 2) and _ascii_digits(third, 1, 2):
                 year, month, day = int(first), int(second), int(third)
-            elif separator == "/" and len(third) == 4 and _ascii_digits(first, 1, 2) and _ascii_digits(second, 1, 2):
+            elif (
+                separator == "/"
+                and len(third) == 4
+                and _ascii_digits(first, 1, 2)
+                and _ascii_digits(second, 1, 2)
+            ):
                 # en-US month/day/year, accepted only when no day/month
                 # reading exists: the day is above 12 or equals the month.
                 month, day, year = int(first), int(second), int(third)
@@ -3704,7 +3730,11 @@ def _text_date_serial(text: str) -> int | None:
         words = lowered.split("-") if lowered.count("-") == 2 else lowered.split(" ")
         if len(words) != 3:
             return None
-        if _ascii_digits(words[0], 1, 2) and words[1] in _MONTH_NAMES and _ascii_digits(words[2], 4, 4):
+        if (
+            _ascii_digits(words[0], 1, 2)
+            and words[1] in _MONTH_NAMES
+            and _ascii_digits(words[2], 4, 4)
+        ):
             day, month, year = int(words[0]), _MONTH_NAMES[words[1]], int(words[2])
         elif (
             "-" not in lowered
@@ -3712,10 +3742,18 @@ def _text_date_serial(text: str) -> int | None:
             and _ascii_digits(words[1].removesuffix(","), 1, 2)
             and _ascii_digits(words[2], 4, 4)
         ):
-            month, day, year = _MONTH_NAMES[words[0]], int(words[1].removesuffix(",")), int(words[2])
+            month, day, year = (
+                _MONTH_NAMES[words[0]],
+                int(words[1].removesuffix(",")),
+                int(words[2]),
+            )
         else:
             return None
-    if not 1900 <= year <= 9999 or not 1 <= month <= 12 or not 1 <= day <= _days_in_month(year, month):
+    if (
+        not 1900 <= year <= 9999
+        or not 1 <= month <= 12
+        or not 1 <= day <= _days_in_month(year, month)
+    ):
         return None
     return _excel_ymd_to_serial(year, month, day)
 
@@ -3823,8 +3861,7 @@ def _returns_reference(node: _Node) -> bool:
     Nothing there was observed in Excel.
     """
     return node.kind == "cell" or (
-        node.kind == "call"
-        and _canonical_function_name(str(node.value)) in {"INDEX", "OFFSET"}
+        node.kind == "call" and _canonical_function_name(str(node.value)) in {"INDEX", "OFFSET"}
     )
 
 
@@ -4289,6 +4326,34 @@ def _approximate_lookup_cmp(candidate: object, lookup_value: object) -> int | No
         return None
 
 
+def _xlookup_approx_cmp(candidate: object, lookup_value: object) -> int | None:
+    """Same-type order for XLOOKUP/XMATCH approximate modes.
+
+    Text uses case-insensitive order (parity with Rust ``compare``). Mixed
+    types are skipped. Not an Excel collation claim.
+    """
+    candidate = _dereference(candidate)
+    lookup_value = _dereference(lookup_value)
+    if isinstance(candidate, bool) != isinstance(lookup_value, bool):
+        return None
+    if isinstance(candidate, str) and isinstance(lookup_value, str):
+        left = candidate.casefold()
+        right = lookup_value.casefold()
+        if left < right:
+            return -1
+        if left > right:
+            return 1
+        return 0
+    try:
+        if candidate < lookup_value:
+            return -1
+        if candidate > lookup_value:
+            return 1
+        return 0
+    except TypeError:
+        return None
+
+
 def _wildcard_search(
     pattern: _WildcardPattern,
     text: str,
@@ -4369,6 +4434,29 @@ def _as_lookup_range(value: object, function_name: str, role: str) -> object:
     return _Range((value,), 1, 1)
 
 
+def _x_match_modes(
+    match_mode: object,
+    search_mode: object,
+    function_name: str,
+) -> tuple[int, int] | ErrorValue:
+    """Parse match_mode/search_mode; refuse binary search as unsupported."""
+    match = _number(match_mode)
+    direction = _number(search_mode)
+    if isinstance(match, ErrorValue):
+        return match
+    if isinstance(direction, ErrorValue):
+        return direction
+    if match not in (-1, 0, 1, 2):
+        return ErrorValue("#VALUE!", f"{function_name} match_mode must be -1, 0, 1, or 2")
+    if direction in (2, -2):
+        raise _FormulaRefusal(
+            ErrorValue("#VALUE!", f"{function_name} binary search_mode is unsupported")
+        )
+    if direction not in (1, -1):
+        return ErrorValue("#VALUE!", f"{function_name} search_mode must be 1, -1, 2, or -2")
+    return int(match), int(direction)
+
+
 def _exact_match(
     lookup_value: object,
     lookup_array: object,
@@ -4377,7 +4465,7 @@ def _exact_match(
     function_name: str,
     budget: _WildcardBudget | None = None,
 ) -> int | ErrorValue:
-    """Return a one-based position for supported exact vector lookups."""
+    """Return a one-based position for XLOOKUP/XMATCH over a 1-D lookup array."""
     if isinstance(lookup_value, ErrorValue):
         return lookup_value
     if isinstance(lookup_value, (_Range, ArrayValue)):
@@ -4390,41 +4478,103 @@ def _exact_match(
     assert isinstance(lookup_array, _Range)
     if lookup_array.rows != 1 and lookup_array.columns != 1:
         return ErrorValue("#VALUE!", f"{function_name} lookup_array must be one-dimensional")
-    match = _number(match_mode)
-    direction = _number(search_mode)
-    if isinstance(match, ErrorValue):
-        return match
-    if isinstance(direction, ErrorValue):
-        return direction
-    if match != 0:
-        raise _FormulaRefusal(
-            ErrorValue("#VALUE!", f"{function_name} supports exact match_mode=0 only")
+    modes = _x_match_modes(match_mode, search_mode, function_name)
+    if isinstance(modes, ErrorValue):
+        return modes
+    match, direction = modes
+    values = lookup_array.values
+    if match == 0:
+        indexed = _indexed_exact_position(
+            lookup_value, lookup_array, direction, budget, function_name
         )
-    if direction not in (1, -1):
-        raise _FormulaRefusal(
-            ErrorValue("#VALUE!", f"{function_name} search_mode must be 1 or -1")
-        )
-    indexed = _indexed_exact_position(
-        lookup_value, lookup_array, direction, budget, function_name
-    )
-    if indexed is not None:
-        return indexed
-    indices = range(len(lookup_array.values))
-    if direction == -1:
-        indices = range(len(lookup_array.values) - 1, -1, -1)
-    for index in indices:
-        candidate = lookup_array.values[index]
+        if indexed is not None:
+            return indexed
+        indices = range(len(values))
+        if direction == -1:
+            indices = range(len(values) - 1, -1, -1)
+        for index in indices:
+            candidate = values[index]
+            if isinstance(candidate, ErrorValue):
+                return candidate
+            if _is_lookup_match(candidate, lookup_value):
+                return index + 1
+        return ErrorValue("#N/A", f"{function_name} value not found")
+    if match == 2:
+        if budget is None:
+            return ErrorValue(
+                "#VALUE!", f"{function_name} wildcard match requires a worksheet budget"
+            )
+        pattern_cache: list[object] = [_UNSET_WILDCARD]
+        indices = range(len(values))
+        if direction == -1:
+            indices = range(len(values) - 1, -1, -1)
+        for index in indices:
+            candidate = values[index]
+            if isinstance(candidate, ErrorValue):
+                return candidate
+            matched = _wildcard_lookup_match(candidate, lookup_value, budget, pattern_cache)
+            if isinstance(matched, ErrorValue):
+                return matched
+            if matched:
+                return index + 1
+        return ErrorValue("#N/A", f"{function_name} value not found")
+    return _x_approximate_position(lookup_value, values, match, direction, function_name)
+
+
+def _x_approximate_position(
+    lookup_value: object,
+    values: tuple[object, ...],
+    match_mode: int,
+    search_mode: int,
+    function_name: str,
+) -> int | ErrorValue:
+    """Next-smaller (-1) or next-larger (1) item; ties follow search_mode.
+
+    Microsoft's XMATCH page: match_mode 1 is exact or next largest
+    (``XMATCH(4.5,{5,4,3,2,1},1)`` → 1). Mixed types and error cells are
+    skipped (Workbook Forge profile; Excel unchecked).
+    """
+    best_index: int | None = None
+    best_value: object | None = None
+    for index, candidate in enumerate(values):
         if isinstance(candidate, ErrorValue):
-            return candidate
-        if _is_lookup_match(candidate, lookup_value):
-            return index + 1
-    return ErrorValue("#N/A", f"{function_name} value not found")
+            continue
+        order = _xlookup_approx_cmp(candidate, lookup_value)
+        if order is None:
+            continue
+        if match_mode == 1:
+            if order < 0:
+                continue
+            if best_value is None:
+                best_index, best_value = index, candidate
+                continue
+            versus = _xlookup_approx_cmp(candidate, best_value)
+            if versus is None:
+                continue
+            if versus < 0:
+                best_index, best_value = index, candidate
+            elif versus == 0:
+                best_index = index if search_mode == -1 else min(best_index, index)
+        else:
+            if order > 0:
+                continue
+            if best_value is None:
+                best_index, best_value = index, candidate
+                continue
+            versus = _xlookup_approx_cmp(candidate, best_value)
+            if versus is None:
+                continue
+            if versus > 0:
+                best_index, best_value = index, candidate
+            elif versus == 0:
+                best_index = index if search_mode == -1 else min(best_index, index)
+    if best_index is None:
+        return ErrorValue("#N/A", f"{function_name} value not found")
+    return best_index + 1
 
 
 def _lookup_value_has_wildcard(lookup_value: object) -> bool:
-    return isinstance(lookup_value, str) and any(
-        character in lookup_value for character in "*?~"
-    )
+    return isinstance(lookup_value, str) and any(character in lookup_value for character in "*?~")
 
 
 def _indexed_exact_position(
@@ -4441,8 +4591,8 @@ def _indexed_exact_position(
     if index is None:
         return None
     key = _lookup_index_key(lookup_value)
-    match_at = None if key is None else (
-        index.last.get(key) if direction == -1 else index.first.get(key)
+    match_at = (
+        None if key is None else (index.last.get(key) if direction == -1 else index.first.get(key))
     )
     if direction == -1:
         error = index.first_error_after(match_at)
@@ -4456,6 +4606,55 @@ def _indexed_exact_position(
     return match_at + 1
 
 
+def _as_return_grid(value: object, function_name: str) -> _Range | ErrorValue:
+    """Return array as a rectangular grid (1-D or 2-D), or a typed scalar."""
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, _Range):
+        return value
+    if isinstance(value, ArrayValue):
+        flat = tuple(item for row in value.rows for item in row)
+        return _Range(flat, len(value.rows), len(value.rows[0]))
+    return _Range((value,), 1, 1)
+
+
+def _xlookup_take_return(
+    return_array: _Range,
+    lookup_array: _Range,
+    position: int,
+    function_name: str,
+) -> object:
+    """Scalar or ArrayValue for the matched lookup position (1-based)."""
+    index = position - 1
+    lookup_len = len(lookup_array.values)
+    # One-dimensional return: equal flat length, scalar result.
+    if return_array.rows == 1 or return_array.columns == 1:
+        if len(return_array.values) != lookup_len:
+            return ErrorValue(
+                "#VALUE!", f"{function_name} lookup and return arrays must have equal size"
+            )
+        return return_array.values[index]
+    # Two-dimensional return aligned on the lookup axis (no spill).
+    if lookup_array.columns == 1 and return_array.rows == lookup_array.rows:
+        start = index * return_array.columns
+        row = return_array.values[start : start + return_array.columns]
+        if return_array.columns == 1:
+            return row[0]
+        return ArrayValue((tuple(row),))
+    if lookup_array.rows == 1 and return_array.columns == lookup_array.columns:
+        column = tuple(
+            return_array.values[row * return_array.columns + index]
+            for row in range(return_array.rows)
+        )
+        if return_array.rows == 1:
+            return column[0]
+        return ArrayValue(tuple((item,) for item in column))
+    return ErrorValue(
+        "#VALUE!",
+        f"{function_name} return_array shape must align with the one-dimensional lookup_array",
+    )
+
+
 def _exact_lookup(
     lookup_value: object,
     lookup_array: object,
@@ -4467,22 +4666,20 @@ def _exact_lookup(
 ) -> tuple[bool, object]:
     if isinstance(return_array, ErrorValue):
         return False, return_array
-    return_array = _as_lookup_range(return_array, function_name, "return_array")
+    return_array = _as_return_grid(return_array, function_name)
     if isinstance(return_array, ErrorValue):
         return False, return_array
     assert isinstance(return_array, _Range)
-    if return_array.rows != 1 and return_array.columns != 1:
-        return False, ErrorValue("#VALUE!", f"{function_name} return_array must be one-dimensional")
     lookup_array = _as_lookup_range(lookup_array, function_name, "lookup_array")
     if isinstance(lookup_array, ErrorValue):
         return False, lookup_array
     assert isinstance(lookup_array, _Range)
     if lookup_array.rows != 1 and lookup_array.columns != 1:
         return False, ErrorValue("#VALUE!", f"{function_name} lookup_array must be one-dimensional")
-    if len(lookup_array.values) != len(return_array.values):
-        return False, ErrorValue(
-            "#VALUE!", f"{function_name} lookup and return arrays must have equal size"
-        )
+    # Refuse mismatched shapes before searching so a miss is not reported as #N/A.
+    shape_error = _xlookup_shape_error(return_array, lookup_array, function_name)
+    if shape_error is not None:
+        return False, shape_error
     position = _exact_match(
         lookup_value, lookup_array, match_mode, search_mode, function_name, budget
     )
@@ -4490,8 +4687,30 @@ def _exact_lookup(
         if position.code == "#N/A":
             return False, None
         return False, position
-    result = return_array.values[position - 1]
+    result = _xlookup_take_return(return_array, lookup_array, position, function_name)
+    if isinstance(result, ErrorValue):
+        return False, result
     return True, result
+
+
+def _xlookup_shape_error(
+    return_array: _Range, lookup_array: _Range, function_name: str
+) -> ErrorValue | None:
+    lookup_len = len(lookup_array.values)
+    if return_array.rows == 1 or return_array.columns == 1:
+        if len(return_array.values) != lookup_len:
+            return ErrorValue(
+                "#VALUE!", f"{function_name} lookup and return arrays must have equal size"
+            )
+        return None
+    if lookup_array.columns == 1 and return_array.rows == lookup_array.rows:
+        return None
+    if lookup_array.rows == 1 and return_array.columns == lookup_array.columns:
+        return None
+    return ErrorValue(
+        "#VALUE!",
+        f"{function_name} return_array shape must align with the one-dimensional lookup_array",
+    )
 
 
 _INTEGER_FORMULA_FUNCTIONS = frozenset(
@@ -4550,7 +4769,9 @@ def _exact_integer_expression(node: _Node) -> int | float | ErrorValue | None:
             exact = _exact_power(a, b)
         if exact is not None:
             if exact.bit_length() > _MAX_EXACT_EXPRESSION_BITS:
-                return ErrorValue("#NUM!", "integer expression exceeds the supported precision bound")
+                return ErrorValue(
+                    "#NUM!", "integer expression exceeds the supported precision bound"
+                )
             return exact
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         if op not in {"+", "-", "*", "/", "^"}:
@@ -5040,6 +5261,7 @@ from .worksheet_functions import (  # noqa: E402
     _scalar_math_call,
     _xor_call,
 )
+
 # Minimum and maximum argument counts for functions that share the
 # positional scalar path in `_function`. Families dispatched earlier
 # (SUM, XLOOKUP, CONCAT, criteria pairs, …) keep their own arity checks.
@@ -5151,6 +5373,7 @@ _FUNCTION_FIXED_ARITY = {
     "ERROR.TYPE": (1, 1),
 }
 
+
 def _function(
     name: str,
     args: tuple[object, ...],
@@ -5184,7 +5407,10 @@ def _function(
         *_FUNCTION_FIXED_ARITY,
     }:
         raise _FormulaRefusal(ErrorValue("#NAME?", f"unsupported function {name}"))
-    if name in _FUNCTION_FIXED_ARITY and not _FUNCTION_FIXED_ARITY[name][0] <= len(args) <= _FUNCTION_FIXED_ARITY[name][1]:
+    if (
+        name in _FUNCTION_FIXED_ARITY
+        and not _FUNCTION_FIXED_ARITY[name][0] <= len(args) <= _FUNCTION_FIXED_ARITY[name][1]
+    ):
         low, high = _FUNCTION_FIXED_ARITY[name]
         expected = str(low) if low == high else f"{low} through {high}"
         return _arity(name, expected, len(args))
@@ -5820,9 +6046,7 @@ def _function(
         # A computed array is accepted only as lookup_array. One in another
         # argument stays #VALUE!, which is what every computed array returned
         # before lookup_array was accepted.
-        if isinstance(lookup, ArrayValue) or (
-            len(args) > 2 and isinstance(args[2], ArrayValue)
-        ):
+        if isinstance(lookup, ArrayValue) or (len(args) > 2 and isinstance(args[2], ArrayValue)):
             return ErrorValue(
                 "#VALUE!", "MATCH does not accept a computed array argument in this evaluator"
             )
@@ -5918,15 +6142,11 @@ def _function(
             if isinstance(exact_value, ErrorValue):
                 return exact_value
             exact = not exact_value
-        first_column = tuple(
-            table.values[row * table.columns] for row in range(table.rows)
-        )
+        first_column = tuple(table.values[row * table.columns] for row in range(table.rows))
         if exact and not _lookup_value_has_wildcard(lookup):
             # Index the first table column; origin marks the whole table so
             # later exact VLOOKUPs over the same corners reuse the map.
-            column_range = _Range(
-                first_column, table.rows, 1, origin=table.origin
-            )
+            column_range = _Range(first_column, table.rows, 1, origin=table.origin)
             indexed = _indexed_exact_position(lookup, column_range, 1, budget, "VLOOKUP")
             if indexed is not None:
                 if isinstance(indexed, ErrorValue):

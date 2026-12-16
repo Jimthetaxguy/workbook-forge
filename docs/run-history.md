@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-15 — XLOOKUP/XMATCH mode expansion
+
+- **Change:** Dual-engine XLOOKUP/XMATCH expand beyond exact linear search:
+  approximate `match_mode` `-1`/`1` (next smaller/larger), wildcard
+  `match_mode` `2`, and multi-column/row return arrays as bounded
+  `ArrayValue` results (no spill). Binary `search_mode` `±2` stays a typed
+  `unsupported_formula` refusal. Fixtures 3,997→4,009.
+- **Expected values:** Microsoft XLOOKUP/XMATCH pages (including
+  `XMATCH(4.5,{5,4,3,2,1},1)=1`) and independent hand arithmetic — never
+  either engine.
+- **Profiles:** approximate skips mixed types and error cells; text order is
+  case-insensitive; ties follow search direction. Not MATCH's ordered-scan
+  approximate profile.
+- **Boundary:** No `schema_version` / `model_version` bump. Source-compiler
+  profile 6 remains exact-linear only.
+
 ## 2026-12-15 — TEXTSPLIT (array result, no spill)
 
 - **Change:** Dual-engine `TEXTSPLIT` returns a bounded `ArrayValue` (no

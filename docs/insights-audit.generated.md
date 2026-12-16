@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **3997**
+- Shared fixture cases: **4009**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -42,7 +42,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 7173 | `rust/src/lib.rs` | 10125 | 0.708 |
+| `python/workbook_forge/__init__.py` | 7393 | `rust/src/lib.rs` | 10333 | 0.715 |
 | `python/workbook_forge/worksheet_functions.py` | 8753 | `rust/src/worksheet_functions.rs` | 10532 | 0.831 |
 | `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2823 | 0.691 |
@@ -61,7 +61,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 8753 | `python/workbook_forge/worksheet_functions.py` |
-| 7173 | `python/workbook_forge/__init__.py` |
+| 7393 | `python/workbook_forge/__init__.py` |
 | 2401 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1335 | `python/workbook_forge/python_engine.py` |
@@ -81,7 +81,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 10532 | `rust/src/worksheet_functions.rs` |
-| 10125 | `rust/src/lib.rs` |
+| 10333 | `rust/src/lib.rs` |
 | 5098 | `rust/src/toolkit.rs` |
 | 2823 | `rust/src/xlsx/mod.rs` |
 | 2342 | `rust/src/model.rs` |
@@ -124,7 +124,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
 | 684 | `tools/corpus/handbuilt.py` |
-| 643 | `tools/source_equivalence_probe.py` |
+| 649 | `tools/source_equivalence_probe.py` |
 | 627 | `tools/corpus/generate_corpus.py` |
 | 591 | `tools/sanitize_receipt.py` |
 | 501 | `tools/excel_desktop/observe.py` |

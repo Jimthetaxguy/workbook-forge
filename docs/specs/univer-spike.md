@@ -192,23 +192,23 @@ evaluators preserve XLOOKUP's six positional arguments:
 ```
 
 This demo supports an omitted/blank lookup value, one-dimensional row or
-column ranges, exact matching (`match_mode` omitted or `0`), forward or reverse
-linear search (`search_mode` omitted, `1`, or `-1`), and an optional scalar
-`if_not_found` result. Missing middle arguments keep their positions, so a
-reverse search can be written `=XLOOKUP("pear",C1:C3,D1:D3,,,-1)`.
+column lookup ranges, exact / approximate / wildcard matching (`match_mode`
+omitted, `0`, `-1`, `1`, or `2`), forward or reverse linear search
+(`search_mode` omitted, `1`, or `-1`), and an optional scalar `if_not_found`
+result. Missing middle arguments keep their positions, so a reverse search can
+be written `=XLOOKUP("pear",C1:C3,D1:D3,,,-1)`.
 
-The evaluator currently rejects approximate and wildcard match modes (`-1`,
-`1`, `2`) and binary search modes (`2`, `-2`). Those refusals are listed under
-Formula issues. It does not project dynamic array results into neighboring
-worksheet cells. A two-dimensional XLOOKUP return is `#VALUE!` in the cell.
-Any other formula whose result is a multi-cell array is left blank in the
-grid, with a notice. A 1×1 array result is shown as its single value. This
-split matches the Developer panel after `68fe35e`. The blank cell is not the
-whole answer: the notice names the cell and its shape, the status bar shows an
-**Array result** chip while such a cell is selected, and the side panel lists
-the values Forge calculated. This is a preview only. Nothing is written to
-neighboring cells, and no spill placement, blocker or spill-reference
-behavior is implemented or claimed.
+Binary search modes (`2`, `-2`) remain typed refusals under Formula issues. The
+demo does not project dynamic array results into neighboring worksheet cells.
+A multi-column XLOOKUP return is a bounded array result: the cell stays blank
+in the grid with a notice, while the side panel previews the values. A 1×1
+array result is shown as its single value. This split matches the Developer
+panel after `68fe35e`. The blank cell is not the whole answer: the notice
+names the cell and its shape, the status bar shows an **Array result** chip
+while such a cell is selected, and the side panel lists the values Forge
+calculated. This is a preview only. Nothing is written to neighboring cells,
+and no spill placement, blocker or spill-reference behavior is implemented or
+claimed.
 
 Microsoft documents those broader XLOOKUP behaviors, including a return array
 that can produce multiple columns; this prototype must not imply that full
@@ -1444,9 +1444,10 @@ tools. Vite 7.3.7 (esbuild/rollup) is used instead.
   Style edits, merged non-anchor cells, and structural edits (insert/delete
   rows or columns) remain refused. A cell inserted next to a table does not
   resize the table.
-- XLOOKUP has a bounded subset: exact mode, one-dimensional ranges, scalar
-  results, forward/reverse linear search, and optional `if_not_found`. Other
-  match/search modes and array spills remain unsupported.
+- XLOOKUP has a bounded subset: exact/approximate/wildcard match modes,
+  one-dimensional lookup ranges, multi-cell return arrays without spill,
+  forward/reverse linear search, and optional `if_not_found`. Binary search
+  and worksheet spill placement remain unsupported.
 - Paste and fill write values and formulas, never formats. Cut, pasting from
   a menu, Paste Special and clearing formats are refused with a notice. The
   fill handle continues numbers, text ending in a number and day and month

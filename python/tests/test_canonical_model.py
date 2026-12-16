@@ -171,9 +171,9 @@ def test_an_unsupported_xlookup_mode_is_an_unsupported_formula():
             {
                 "name": "S",
                 "cells": {
-                    "A1": formula("A1", "=XLOOKUP(1,B1:B1,C1:C1,,1)"),
+                    "A1": formula("A1", "=XLOOKUP(1,B1:B1,C1:C1,,0,2)"),
                     "A2": formula("A2", "=XLOOKUP(1,B1:B1,C1:C1)"),
-                    "A3": formula("A3", "=XLOOKUP(1,B1:B1,C1:C1,,,2)"),
+                    "A3": formula("A3", "=XLOOKUP(1,B1:B1,C1:C1,,,-2)"),
                     "B1": number("B1", 1),
                     "C1": number("C1", 2),
                 },
@@ -194,14 +194,14 @@ def test_an_unsupported_xlookup_mode_is_an_unsupported_formula():
             "A1",
             "unsupported_formula",
             "unsupported",
-            "XLOOKUP supports exact match_mode=0 only",
+            "XLOOKUP binary search_mode is unsupported",
             None,
         ),
         (
             "A3",
             "unsupported_formula",
             "unsupported",
-            "XLOOKUP search_mode must be 1 or -1",
+            "XLOOKUP binary search_mode is unsupported",
             None,
         ),
     ]
