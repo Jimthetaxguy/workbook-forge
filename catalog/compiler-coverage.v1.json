@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "55cec506f7eb3f567f8e07fbdac32565faf5009ffc5f8daa3e3d5857ac39a793",
+  "formula_fixture_sha256": "86a10734b069110f57361ec98bc4d6278eda5d60552b40a1524447eb9208f90b",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5999,6 +5999,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dsum-and-same-row-independent",
+        "dsum-apple-pear-height",
         "dsum-apple-pear-profit",
         "dsum-apple-pear-yield",
         "dsum-blank-criteria-cell-independent",
@@ -9369,6 +9370,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imdiv-bool-is-value",
+        "imdiv-four-over-four",
         "imdiv-i-over-i",
         "imdiv-identical-is-one",
         "imdiv-microsoft-neg238",
@@ -9486,6 +9488,7 @@
         "imlog10-independent-3-4i",
         "imlog10-noncomplex-is-num",
         "imlog10-of-hundred",
+        "imlog10-of-hundred-thousand",
         "imlog10-of-one",
         "imlog10-of-ten",
         "imlog10-of-ten-thousand",
@@ -9527,10 +9530,12 @@
         "imlog2-of-eight",
         "imlog2-of-four",
         "imlog2-of-one",
+        "imlog2-of-one-twenty-eight",
         "imlog2-of-sixteen",
         "imlog2-of-sixty-four",
         "imlog2-of-thirty-two",
-        "imlog2-of-two"
+        "imlog2-of-two",
+        "imlog2-of-two-fifty-six"
       ],
       "languages": {
         "python": {
@@ -9563,9 +9568,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "impower-bool-is-value",
+        "impower-five-to-zero",
         "impower-four-to-zero",
         "impower-i-to-zero",
         "impower-microsoft-2-3i-cubed",
+        "impower-minus-one-to-zero",
         "impower-nonnumeric-is-value",
         "impower-one-to-five",
         "impower-one-to-zero",
@@ -9604,6 +9611,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "improduct-bool-is-value",
+        "improduct-four-times-four",
         "improduct-i-times-i",
         "improduct-i-times-minus-i",
         "improduct-independent-3-4i-5-3i",
@@ -9835,6 +9843,8 @@
         "imsqrt-bool-is-value",
         "imsqrt-microsoft-1-i",
         "imsqrt-noncomplex-is-num",
+        "imsqrt-of-eighty-one",
+        "imsqrt-of-forty-nine",
         "imsqrt-of-four",
         "imsqrt-of-nine",
         "imsqrt-of-one",
@@ -9874,6 +9884,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imsub-bool-is-value",
+        "imsub-four-minus-four",
         "imsub-i-minus-i",
         "imsub-i-minus-zero",
         "imsub-identical-is-zero",
@@ -9918,6 +9929,7 @@
       "shared_case_ids": [
         "imsum-bool-is-value",
         "imsum-conjugates-cancel",
+        "imsum-four-plus-four",
         "imsum-i-plus-minus-i",
         "imsum-microsoft-3-6i-5-2i",
         "imsum-mixed-suffix-is-value",
