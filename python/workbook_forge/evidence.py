@@ -32,7 +32,9 @@ components, complex parse, depreciation/securities/coupons,
 percentile/regression, hypothesis tests, confidence/standardize,
 accrual/French depreciation, A-variants/array modes, distribution
 remainders/inverses, matrix/LOOKUP/PERCENTOF, combinatorics/forecast/
-odd-coupon, and related names as ``semantic``; zero-arg
+odd-coupon, inverse/odd-coupon remainders, normal/gamma-ln/Bessel/
+engineering reserves, single-IV regression, percent-rank, array
+generators, and related names as ``semantic``; zero-arg
 ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
 ``unclassified``. The strict export gate treats ``unclassified`` like
 ``semantic``, because an unreviewed rule may change a value.

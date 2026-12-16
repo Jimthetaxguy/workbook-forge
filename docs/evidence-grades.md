@@ -44,7 +44,7 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Three hundred twenty-four functions are `semantic`, including the prior
+Three hundred fifty-four functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
@@ -52,20 +52,22 @@ day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
 `AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, array shaping,
 TVM/payment components, complex parse, depreciation/securities/coupons,
 percentile/regression, distribution kernels, hypothesis/confidence
-remainders, `INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names)
-and an eleventh batch where [behavior profiles](behavior-profiles.md)
-show a Forge rule can change a value: A-variants/array modes (`PROB`,
-`FREQUENCY`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`),
-distribution remainders/inverses (`LOGNORM.DIST`, `EXPON.DIST`,
-`WEIBULL.DIST`, `GAMMA.DIST`, `BETA.DIST`, `LOGNORM.INV`, `LOGINV`,
-`CHISQ.INV.RT`), matrix/LOOKUP/PERCENTOF (`MMULT`, `MINVERSE`, `MDETERM`,
-`MUNIT`, `LOOKUP`, `PERCENTOF`), combinatorics/forecast/odd-coupon
-(`COMBIN`, `COMBINA`, `PERMUT`, `PERMUTATIONA`, `FORECAST`, `ODDFPRICE`),
-plus reserve backfill (`CHISQ.INV`, `ODDFYIELD`). Two original plan names
-were already classified on the batch-9 tip (`MODE.MULT`, `KURT`);
-twenty-eight plan remainders plus two reserve names fill this slice. Four
-zero-arg constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge
-profile can change their calculated value. Everything else remains
+remainders, A-variants/matrix/combinatorics, `INDEX`,
+`LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a twelfth batch
+where [behavior profiles](behavior-profiles.md) show a Forge rule can
+change a value: inverse/distribution remainders (`F.INV`, `F.INV.RT`,
+`T.INV`, `T.INV.2T`, `GAMMA.INV`, `BETAINV`), odd-coupon siblings
+(`ODDLPRICE`, `ODDLYIELD`), normal/gamma-ln/Bessel/engineering reserves
+(`PHI`, `GAUSS`, `BESSELI`, `BESSELK`, `BESSELY`, `CONVERT`, `DELTA`,
+`GESTEP`, `GAMMALN`, `GAMMALN.PRECISE`), single-IV regression (`LINEST`,
+`LOGEST`, `TREND`, `GROWTH`), percent-rank (`RANK.AVG`,
+`PERCENTRANK.INC`, `PERCENTRANK.EXC`, `PERCENTRANK`), and array
+generators (`FILTER`, `SORT`, `UNIQUE`, `SEQUENCE`). Most original plan
+names were already classified on the batch-10 tip (normals, cash-flow
+helpers, array shaping, text split/join, `TYPE`, `ODDFYIELD`); plan
+remainders plus reserve/backfill names fill this slice. Four zero-arg
+constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
+can change their calculated value. Everything else remains
 `unclassified`. Promoting a function to `expected_value` or
 `excel_observed`, or classifying further functions `cosmetic` or
 `semantic`, is a reviewed change, not something a tool infers.
