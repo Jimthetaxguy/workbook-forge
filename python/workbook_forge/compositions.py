@@ -48,6 +48,11 @@ _FLATTEN_ROOTS = _ARITHMETIC | frozenset({"ROUND", "ABS", "SUM", "AVERAGE", "MIN
 _ERRORS = frozenset({"#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!"})
 _REFUSE_ERRORS = frozenset({"#NULL!", "#SPILL!"})
 _CELL_KEY = re.compile(r"^([^!]+)!([A-Za-z]{1,3}[1-9][0-9]*)$")
+# Spec D3: placement bindings must be ordinary A1 cells or rectangles — not
+# whole-column / whole-row / 3D / external / array-literal forms.
+_CELL_ADDRESS = re.compile(r"^\$?[A-Za-z]{1,3}\$?[1-9][0-9]*$")
+_WHOLE_COLUMN = re.compile(r"^\$?[A-Za-z]{1,3}$")
+_WHOLE_ROW = re.compile(r"^\$?[1-9][0-9]*$")
 
 
 def _blocker(code: str, cell: str | None, detail: str | None = None) -> dict[str, Any]:
@@ -71,19 +76,151 @@ def _split_key(key: str) -> tuple[str, str]:
     return match[1], match[2]
 
 
-def _parse_a1(text: str) -> tuple[str | None, CellReference]:
-    """Parse ``Sheet!A1``, ``'Sheet'!$A$1`` or unqualified ``$B$2``."""
+def _binding_has_external(text: str) -> bool:
+    """True when ``[`` appears outside a string — another workbook or structured ref."""
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character == '"':
+            index += 1
+            while index < len(text):
+                if text[index] == '"':
+                    index += 1
+                    if index < len(text) and text[index] == '"':
+                        index += 1
+                        continue
+                    break
+                index += 1
+            continue
+        if character == "[":
+            return True
+        index += 1
+    return False
+
+
+def _split_sheet_address(source: str) -> tuple[str | None, str]:
+    """Split ``Sheet!A1`` / ``'Sheet'!A1``; refuse 3D sheet spans (``S:T!A1``)."""
+    if "!" not in source:
+        return None, source
+    sheet_part, address = source.rsplit("!", 1)
+    if sheet_part.startswith("'") and sheet_part.endswith("'"):
+        sheet = sheet_part[1:-1].replace("''", "'")
+    else:
+        sheet = sheet_part
+    if ":" in sheet:
+        raise ToolkitError("invalid_input", "3D references are not allowed")
+    return sheet, address
+
+
+def _refuse_illegal_binding_form(text: str) -> None:
+    """Spec D3: refuse 3D, whole-column/row, external, and array-literal bindings."""
     if not isinstance(text, str) or not text.strip():
         raise ToolkitError("invalid_input", "binding address must be text")
     source = text.strip()
-    sheet = None
-    address = source
-    if "!" in source:
-        sheet_part, address = source.rsplit("!", 1)
-        if sheet_part.startswith("'") and sheet_part.endswith("'"):
-            sheet = sheet_part[1:-1].replace("''", "'")
-        else:
-            sheet = sheet_part
+    if source.startswith("{"):
+        raise ToolkitError("invalid_input", "array literals are not allowed")
+    if _binding_has_external(source):
+        raise ToolkitError("invalid_input", "external references are not allowed")
+    _sheet, address = _split_sheet_address(source)
+    if ":" not in address:
+        return
+    start, end = address.split(":", 1)
+    if "!" in start or "!" in end:
+        raise ToolkitError("invalid_input", "3D references are not allowed")
+    if (
+        _WHOLE_COLUMN.fullmatch(start)
+        or _WHOLE_COLUMN.fullmatch(end)
+        or _WHOLE_ROW.fullmatch(start)
+        or _WHOLE_ROW.fullmatch(end)
+        or not _CELL_ADDRESS.fullmatch(start)
+        or not _CELL_ADDRESS.fullmatch(end)
+    ):
+        raise ToolkitError(
+            "invalid_input",
+            "whole-column and whole-row ranges are not allowed",
+        )
+
+
+def _binding_is_range_address(text: str) -> bool:
+    """True when the address part of a binding is a rectangle (``A1:B2``)."""
+    _sheet, address = _split_sheet_address(text.strip())
+    return ":" in address
+
+
+def _input_shapes(extraction: Mapping[str, Any] | None) -> dict[str, str]:
+    """Map input name → ``cell`` or ``range`` from an extraction record."""
+    if extraction is None:
+        return {}
+    shapes: dict[str, str] = {}
+    for name, meta in (extraction.get("inputs") or {}).items():
+        if not isinstance(meta, Mapping):
+            continue
+        if "range" in meta:
+            shapes[name] = "range"
+        elif "cell" in meta:
+            shapes[name] = "cell"
+    return shapes
+
+
+def _binding_texts(binding: Any) -> list[str]:
+    """Collect A1 strings from a place binding value (scalar, list, or dict)."""
+    if isinstance(binding, str):
+        return [binding]
+    if isinstance(binding, list):
+        texts: list[str] = []
+        for item in binding:
+            texts.extend(_binding_texts(item))
+        return texts
+    if isinstance(binding, Mapping):
+        if "binding" in binding and isinstance(binding["binding"], str):
+            return [binding["binding"]]
+        if "cell" in binding and isinstance(binding["cell"], str):
+            return [binding["cell"]]
+        if "range" in binding and isinstance(binding["range"], str):
+            return [binding["range"]]
+        if "occurrences" in binding:
+            return _binding_texts(binding["occurrences"])
+    return []
+
+
+def _check_binding_shapes(
+    bindings: Mapping[str, Any],
+    extraction: Mapping[str, Any] | None,
+) -> None:
+    """Refuse Spec D3 form and shape mismatches before any formula text."""
+    shapes = _input_shapes(extraction)
+    for name, binding in bindings.items():
+        texts = _binding_texts(binding)
+        if not texts and binding is not None:
+            # Non-text bindings (numbers, arrays) are refused as invalid form.
+            raise ToolkitError("invalid_input", f"invalid binding for {name}")
+        for text in texts:
+            _refuse_illegal_binding_form(text)
+            shape = shapes.get(name)
+            if shape is None and extraction is None:
+                # Without an extraction record, treat place inputs as scalar.
+                # Range-shaped inputs need the record (or an explicit range key).
+                shape = "cell"
+            if shape is None:
+                continue
+            is_range = _binding_is_range_address(text)
+            if shape == "cell" and is_range:
+                raise ToolkitError(
+                    "invalid_input",
+                    f"shape mismatch for {name}: scalar input bound to a range",
+                )
+            if shape == "range" and not is_range:
+                raise ToolkitError(
+                    "invalid_input",
+                    f"shape mismatch for {name}: range input bound to a cell",
+                )
+
+
+def _parse_a1(text: str) -> tuple[str | None, CellReference]:
+    """Parse ``Sheet!A1``, ``'Sheet'!$A$1`` or unqualified ``$B$2``."""
+    _refuse_illegal_binding_form(text)
+    source = text.strip()
+    sheet, address = _split_sheet_address(source)
     if ":" in address:
         raise ToolkitError("invalid_input", "expected one cell, not a range")
     try:
@@ -816,10 +953,14 @@ def _binding_to_node(
         return _binding_to_node(name, text, at_sheet, occurrence_index)
     if not isinstance(binding, str):
         raise ToolkitError("invalid_input", f"invalid binding for {name}")
+    _refuse_illegal_binding_form(binding)
     if ":" in binding.split("!", 1)[-1]:
         sheet, start, end = _parse_range_binding(binding)
-        start_ref = CellReference.parse(start, sheet)
-        end_ref = CellReference.parse(end, None)
+        try:
+            start_ref = CellReference.parse(start, sheet)
+            end_ref = CellReference.parse(end, None)
+        except ValueError as error:
+            raise ToolkitError("invalid_input", str(error)) from error
         start_addr = start_ref.render(qualified=False)
         end_addr = end_ref.render(qualified=False)
         sheet_name = sheet
@@ -844,22 +985,18 @@ def _binding_to_node(
 
 
 def _parse_range_binding(text: str) -> tuple[str | None, str, str]:
-    if "!" in text:
-        sheet_part, rest = text.rsplit("!", 1)
-        if sheet_part.startswith("'") and sheet_part.endswith("'"):
-            sheet = sheet_part[1:-1].replace("''", "'")
-        else:
-            sheet = sheet_part
-    else:
-        sheet = None
-        rest = text
+    _refuse_illegal_binding_form(text)
+    sheet, rest = _split_sheet_address(text.strip())
     if ":" not in rest:
         raise ToolkitError("invalid_input", "expected a range binding")
     start, end = rest.split(":", 1)
     if "!" in start or "!" in end:
         raise ToolkitError("invalid_input", "3D references are not allowed")
-    CellReference.parse(start, sheet)
-    CellReference.parse(end, sheet)
+    try:
+        CellReference.parse(start, sheet)
+        CellReference.parse(end, sheet)
+    except ValueError as error:
+        raise ToolkitError("invalid_input", str(error)) from error
     return sheet, start, end
 
 
@@ -941,13 +1078,20 @@ def _expanded_binding_node(
 
 def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node:
     """Apply recorded anchors / qualification onto a binding address."""
+    if not isinstance(text, str):
+        raise ToolkitError("invalid_input", "binding address must be text")
+    # Spec D3: validate the caller's binding before occurrence may drop the sheet.
+    _refuse_illegal_binding_form(text)
     if ":" in text.split("!", 1)[-1]:
         sheet, start, end = _parse_range_binding(text)
         anchors = occ.get("anchors", {})
         start_abs = anchors.get("start", {})
         end_abs = anchors.get("end", {})
-        start_ref = CellReference.parse(start.replace("$", ""), sheet)
-        end_ref = CellReference.parse(end.replace("$", ""), None)
+        try:
+            start_ref = CellReference.parse(start.replace("$", ""), sheet)
+            end_ref = CellReference.parse(end.replace("$", ""), None)
+        except ValueError as error:
+            raise ToolkitError("invalid_input", str(error)) from error
         start_ref = CellReference(
             start_ref.row,
             start_ref.column,
@@ -968,20 +1112,12 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
             "range",
             (start_ref.render(qualified=False), end_ref.render(qualified=False), sheet_for_node),
         )
-    sheet, ref = _parse_a1(text.replace("$", "") if "$" not in text.split("!")[-1] else text)
-    # Prefer anchors from the occurrence over the binding string.
+    sheet, address = _split_sheet_address(text.strip())
     anchors = occ.get("anchors", {})
-    # Re-parse without relying on $ in text when occurrence carries anchors.
-    if "!" in text:
-        sheet_part, address = text.rsplit("!", 1)
-        if sheet_part.startswith("'") and sheet_part.endswith("'"):
-            sheet = sheet_part[1:-1].replace("''", "'")
-        else:
-            sheet = sheet_part
-    else:
-        sheet = None
-        address = text
-    bare = CellReference.parse(address.replace("$", ""), sheet)
+    try:
+        bare = CellReference.parse(address.replace("$", ""), sheet)
+    except ValueError as error:
+        raise ToolkitError("invalid_input", str(error)) from error
     ref = CellReference(
         bare.row,
         bare.column,
@@ -991,6 +1127,7 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
     )
     qualified = bool(occ.get("qualified"))
     sheet_for_node = sheet if qualified else None
+    _ = at_sheet
     return _Node("cell", (ref.render(qualified=False), sheet_for_node))
 
 
@@ -1044,7 +1181,10 @@ def render(
     member_cells: Mapping[str, str] | None = None,
 ) -> str:
     """Render one composition into a worksheet formula string for ``sheet``."""
+    # Spec D3: form and shape refusals before any formula text.
+    _check_binding_shapes(bindings, extraction)
     merged = _merge_bindings(bindings, extraction)
+    _check_binding_shapes(merged, extraction)
     root = _composition_root(composition)
     # Rebuild via Expression node walk using expanded bindings.
     occurrence_index: dict[str, int] = {}
@@ -1160,19 +1300,23 @@ def place(
 def _parse_result(result: str) -> tuple[str, str, str]:
     if not isinstance(result, str) or "!" not in result:
         raise ToolkitError("invalid_input", "result must be Sheet!A1 or Sheet!A1:B9")
-    sheet_part, rest = result.rsplit("!", 1)
-    if sheet_part.startswith("'") and sheet_part.endswith("'"):
-        sheet = sheet_part[1:-1].replace("''", "'")
-    else:
-        sheet = sheet_part
+    try:
+        sheet, rest = _split_sheet_address(result.strip())
+    except ToolkitError:
+        raise ToolkitError("invalid_input", "3D result references are not allowed") from None
+    if sheet is None:
+        raise ToolkitError("invalid_input", "result must be Sheet!A1 or Sheet!A1:B9")
     if ":" in rest:
         start, end = rest.split(":", 1)
     else:
         start = end = rest
     if "!" in start or "!" in end:
         raise ToolkitError("invalid_input", "3D result references are not allowed")
-    CellReference.parse(start.replace("$", ""), sheet)
-    CellReference.parse(end.replace("$", ""), sheet)
+    try:
+        CellReference.parse(start.replace("$", ""), sheet)
+        CellReference.parse(end.replace("$", ""), sheet)
+    except ValueError as error:
+        raise ToolkitError("invalid_input", str(error)) from error
     return sheet, _canonical(start.replace("$", "")), _canonical(end.replace("$", ""))
 
 

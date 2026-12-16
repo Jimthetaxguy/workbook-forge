@@ -349,3 +349,92 @@ def test_extraction_schema_file_exists_and_mentions_record_fields():
     assert schema["properties"]["schema_version"]["const"] == 1
     for key in ("source", "output", "inputs", "rewrites", "range_flattened"):
         assert key in schema["properties"]
+
+
+def test_place_refuses_unbound_input_shape_mismatch_3d_and_array_literals():
+    """Spec D3: illegal bindings are invalid_input before any formula text."""
+    from workbook_forge.python_engine import ToolkitError
+
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 2.0},
+                    "A2": {"value": 3.0},
+                    "B1": {"value": None, "formula": "=A1*2"},
+                    "C1": {"value": None, "formula": "=SUM(A1:A2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    scalar = C.extract(document, "S!B1", {"x": "S!A1"}, "inline")
+    assert "composition" in scalar, scalar
+    ranged = C.extract(document, "S!C1", {"vals": "S!A1:A2"}, "inline")
+    assert "composition" in ranged, ranged
+    assert "vals" in ranged["extraction"]["inputs"]
+    assert "range" in ranged["extraction"]["inputs"]["vals"]
+
+    def refuse(comp, bindings, result="S!Z1", extraction=None):
+        with pytest.raises(ToolkitError) as raised:
+            C.place(comp, bindings, result, extraction=extraction)
+        assert raised.value.code == "invalid_input"
+        return str(raised.value)
+
+    # Unbound input (no extraction to auto-fill from the record).
+    message = refuse(scalar["composition"], {})
+    assert "unbound" in message
+
+    # Whole-column / whole-row: ToolkitError, never bare ValueError.
+    for binding in ("A:A", "1:1", "$A:$A", "$1:$1"):
+        message = refuse(scalar["composition"], {"x": binding})
+        assert "whole-" in message or "not allowed" in message
+
+    # 3D and external — with and without extraction (no silent local coerce).
+    for binding in ("S:T!A1", "[Book.xlsx]S!A1"):
+        refuse(scalar["composition"], {"x": binding})
+        refuse(
+            scalar["composition"],
+            {"x": binding},
+            extraction=scalar["extraction"],
+        )
+
+    # Array literal.
+    refuse(scalar["composition"], {"x": "{1,2}"})
+
+    # Shape mismatch: scalar↔range (with and without extraction).
+    message = refuse(scalar["composition"], {"x": "S!A1:A2"})
+    assert "shape mismatch" in message
+    message = refuse(
+        scalar["composition"],
+        {"x": "S!A1:A2"},
+        extraction=scalar["extraction"],
+    )
+    assert "shape mismatch" in message
+    message = refuse(
+        ranged["composition"],
+        {"vals": "S!A1"},
+        extraction=ranged["extraction"],
+    )
+    assert "shape mismatch" in message
+
+    # Legal bindings still place.
+    edits = C.place(
+        scalar["composition"],
+        {"x": "S!A1"},
+        "S!Z1",
+        extraction=scalar["extraction"],
+    )
+    assert edits[0]["formula"].startswith("=")
+    edits = C.place(
+        ranged["composition"],
+        {"vals": "S!A1:A2"},
+        "S!Z1",
+        extraction=ranged["extraction"],
+    )
+    assert "A1:A2" in edits[0]["formula"].upper().replace("$", "")
