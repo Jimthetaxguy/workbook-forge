@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4176**
+- Shared fixture cases: **4188**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (221)
+## Implemented functions with fewer than 5 fixture mentions (219)
 
 | Mentions | Function |
 | ---: | --- |
@@ -174,7 +174,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `COVARIANCE.P` |
 | 2 | `DCOUNTA` |
 | 2 | `DEC2OCT` |
-| 2 | `DMIN` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
 | 2 | `DVARP` |
@@ -239,6 +238,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `DCOUNT` |
 | 3 | `DELTA` |
 | 3 | `DMAX` |
+| 3 | `DMIN` |
 | 3 | `DPRODUCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -262,12 +262,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMCOT` |
 | 3 | `IMCSC` |
 | 3 | `IMCSCH` |
-| 3 | `IMPOWER` |
 | 3 | `IMSEC` |
 | 3 | `IMSECH` |
 | 3 | `IMSIN` |
 | 3 | `IMSINH` |
-| 3 | `IMSUB` |
 | 3 | `IMTAN` |
 | 3 | `INTRATE` |
 | 3 | `ISERROR` |
@@ -339,11 +337,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
-| 4 | `IMDIV` |
 | 4 | `IMEXP` |
 | 4 | `IMLN` |
 | 4 | `IMLOG10` |
 | 4 | `IMLOG2` |
+| 4 | `IMPOWER` |
 | 4 | `IMSQRT` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
