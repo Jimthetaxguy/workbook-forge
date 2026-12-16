@@ -27,9 +27,9 @@ pub mod xml_patterns;
 pub use names::{DefinedName, DefinedNames, defined_name_error_code};
 pub use toolkit::{
     CalculationReport, CellAddress, CellValue, Edit, InputBinding, MAX_WORKBOOK_CELLS, Session,
-    Sheet, Style, ToolkitError, WorkbookModel, analyze_formula, calculate,
-    check_workbook_populated_cells, copy_formula, inspect, operating_scenario, validate_inputs,
-    workbook_populated_cells_message,
+    Sheet, Style, ToolkitError, WorkbookModel, admit_array_wire, analyze_formula, calculate,
+    check_array_value_json_bytes, check_workbook_populated_cells, compact_json_utf8_bytes,
+    copy_formula, inspect, operating_scenario, validate_inputs, workbook_populated_cells_message,
 };
 pub use volatile::CalcContext;
 
@@ -45,6 +45,9 @@ const MAX_EXACT_INTEGER_U64: u64 = 9_007_199_254_740_992;
 /// Spec 03 / primitives `MAX_ELEMENTS`: ArrayValue element cap (`rows × cols`).
 pub const ARRAY_VALUE_ELEMENTS: usize = 100_000;
 const MAX_ARRAY_CELLS: usize = ARRAY_VALUE_ELEMENTS;
+/// Spec 03 / primitives `MAX_INTERCHANGE_BYTES`: compact UTF-8 JSON for
+/// array-shaped wire values (`{"rows": ...}`) on serialize/admit.
+pub const ARRAY_VALUE_JSON_BYTES: usize = 1_048_576;
 const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
 const MAX_FORMULA_LENGTH_UNITS: usize = 8_192;
 const MAX_FUNCTION_NESTING: usize = 64;
@@ -115,6 +118,11 @@ impl fmt::Display for FormulaError {
 
 fn array_elements_message(observed: usize) -> String {
     format!("array_value_elements exceeded: observed {observed} (limit {MAX_ARRAY_CELLS})")
+}
+
+/// Spec 03 pinned phrase for the array compact-JSON byte budget.
+pub fn array_value_json_bytes_message(observed: usize) -> String {
+    format!("array_value_json_bytes exceeded: observed {observed} (limit {ARRAY_VALUE_JSON_BYTES})")
 }
 
 fn array_elements_limit_error(observed: usize) -> FormulaError {

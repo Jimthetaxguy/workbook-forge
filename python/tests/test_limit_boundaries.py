@@ -16,12 +16,14 @@ import pytest
 
 from workbook_forge import (
     ARRAY_VALUE_ELEMENTS,
+    ARRAY_VALUE_JSON_BYTES,
     ArrayValue,
     ErrorValue,
     evaluate_result,
     python_engine,
     workbook,
 )
+from workbook_forge.primitives import MAX_JSON_BYTES
 from workbook_forge import model
 from workbook_forge.intake import intake_workbook_model
 from workbook_forge.model import ModelError, calculate, hydrate
@@ -44,10 +46,13 @@ PACKAGE_BYTE_LIMIT = 128 * 1024 * 1024
 TEXT_UNIT_LIMIT = 32_767
 ARRAY_ELEMENT_LIMIT = 100_000
 WORKBOOK_CELL_LIMIT = 1_000_000
+ARRAY_JSON_BYTE_LIMIT = 1_048_576
 assert LIMIT_BOUNDARIES["cell_text_utf16"]["limit"] == TEXT_UNIT_LIMIT
 assert LIMIT_BOUNDARIES["array_value_elements"]["limit"] == ARRAY_ELEMENT_LIMIT
 assert LIMIT_BOUNDARIES["workbook_populated_cells"]["limit"] == WORKBOOK_CELL_LIMIT
+assert LIMIT_BOUNDARIES["array_value_json_bytes"]["limit"] == ARRAY_JSON_BYTE_LIMIT
 assert ARRAY_VALUE_ELEMENTS == ARRAY_ELEMENT_LIMIT
+assert ARRAY_VALUE_JSON_BYTES == ARRAY_JSON_BYTE_LIMIT == MAX_JSON_BYTES
 assert MAX_WORKBOOK_CELLS == WORKBOOK_CELL_LIMIT
 
 INSIDE = ["A1", "XFD1", "A1048576", "XFD1048576"]
@@ -441,6 +446,86 @@ def test_intake_workbook_populated_cells_over_limit_is_resource_limit(tmp_path, 
         assert fragment in message
     assert f"observed {over}" in message
     assert seen  # intake counted at least one cell before refusing
+
+
+def _array_json_wire(pad_units: int, pad_char: str = "a") -> dict:
+    """Build ``{"rows":[[pad]]}``; expected size from independent compact-JSON arithmetic."""
+    return {"rows": [[pad_char * pad_units]]}
+
+
+def _independent_array_json_bytes(wire: dict) -> int:
+    encoding = LIMIT_BOUNDARIES["array_value_json_bytes"]["encoding"]
+    separators = tuple(encoding["separators"])
+    return len(
+        json.dumps(
+            wire,
+            ensure_ascii=encoding["ensure_ascii"],
+            allow_nan=encoding["allow_nan"],
+            separators=separators,
+        ).encode("utf-8")
+    )
+
+
+def test_array_value_json_bytes_at_1048576_admits():
+    recipe = LIMIT_BOUNDARIES["array_value_json_bytes"]["at_limit"]
+    # Independent arithmetic: empty-text wrapper overhead + pad → exactly 1 MiB.
+    overhead = _independent_array_json_bytes(_array_json_wire(0, recipe["pad_char"]))
+    assert overhead == recipe["wrapper_overhead_bytes"]
+    pad = ARRAY_JSON_BYTE_LIMIT - overhead
+    assert pad == recipe["pad_units"]
+    wire = _array_json_wire(pad, recipe["pad_char"])
+    observed = _independent_array_json_bytes(wire)
+    assert observed == recipe["observed"] == ARRAY_JSON_BYTE_LIMIT
+    assert python_engine.admit_array_wire(wire) is wire
+
+
+def test_array_value_json_bytes_over_1048576_refused_resource_limit(monkeypatch):
+    recipe = LIMIT_BOUNDARIES["array_value_json_bytes"]["over_limit"]
+    overhead = _independent_array_json_bytes(_array_json_wire(0, recipe["pad_char"]))
+    pad = ARRAY_JSON_BYTE_LIMIT - overhead + 1
+    assert pad == recipe["pad_units"]
+    wire = _array_json_wire(pad, recipe["pad_char"])
+    observed = _independent_array_json_bytes(wire)
+    assert observed == recipe["observed"] == ARRAY_JSON_BYTE_LIMIT + 1
+    with pytest.raises(ToolkitError) as caught:
+        python_engine.admit_array_wire(wire)
+    assert caught.value.code == "resource_limit"
+    message = caught.value.message
+    for fragment in LIMIT_BOUNDARIES["array_value_json_bytes"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {observed}" in message
+
+    # Cell-tied calculate path: sheet + address on the diagnostic.
+    oversize = ArrayValue(((recipe["pad_char"] * pad,),))
+
+    def fake_evaluate(*_args, **_kwargs):
+        return oversize
+
+    monkeypatch.setattr(python_engine, "evaluate_result", fake_evaluate)
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "Data",
+                "name": "Data",
+                "cells": {"A1": {"formula": "=SEQUENCE(1,1)"}},
+            }
+        ],
+        "inputs": {},
+        "outputs": {"out": {"sheet": "Data", "address": "A1"}},
+    }
+    report = json.loads(python_engine.calculate(json.dumps(document)))
+    matches = [
+        item
+        for item in report["diagnostics"]
+        if item.get("code") == "resource_limit"
+        and item.get("address") == "A1"
+        and item.get("sheet") == "Data"
+    ]
+    assert matches, report["diagnostics"]
+    for fragment in LIMIT_BOUNDARIES["array_value_json_bytes"]["message_contains"]:
+        assert fragment in matches[0]["message"]
+    assert f"observed {observed}" in matches[0]["message"]
 
 
 # Workbook package reader

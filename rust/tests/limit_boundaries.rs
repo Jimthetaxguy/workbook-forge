@@ -12,17 +12,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde_json::{Value, json};
 use workbook_forge::agent::{AgentWorkbook, MAX_REQUEST_BYTES};
 use workbook_forge::model::{Scalar, hydrate};
+use workbook_forge::primitives::MAX_INTERCHANGE_BYTES;
 use workbook_forge::toolkit::{
-    Cell, CellAddress, CellReference, CellValue, Sheet, WorkbookModel, calculate,
+    CalculatedValue, Cell, CellAddress, CellReference, CellValue, Sheet, WorkbookModel, calculate,
 };
 use workbook_forge::{
-    ARRAY_VALUE_ELEMENTS, FormulaError, FormulaResult, MAX_WORKBOOK_CELLS,
-    check_workbook_populated_cells, evaluate_result, operating_scenario, xlsx,
+    ARRAY_VALUE_ELEMENTS, ARRAY_VALUE_JSON_BYTES, FormulaError, FormulaResult, MAX_WORKBOOK_CELLS,
+    admit_array_wire, check_array_value_json_bytes, check_workbook_populated_cells,
+    compact_json_utf8_bytes, evaluate_result, operating_scenario, xlsx,
 };
 
 const TEXT_UNIT_LIMIT: usize = 32_767;
 const ARRAY_ELEMENT_LIMIT: usize = 100_000;
 const WORKBOOK_CELL_LIMIT: usize = 1_000_000;
+const ARRAY_JSON_BYTE_LIMIT: usize = 1_048_576;
 const LIMIT_BOUNDARIES: &str = include_str!("../../fixtures/limit-boundaries.v1.json");
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -442,4 +445,87 @@ fn workbook_populated_cells_over_limit_is_resource_limit() {
         message.starts_with("workbook_populated_cells exceeded:"),
         "{message}"
     );
+}
+
+fn array_value_json_bytes_fixture() -> Value {
+    let root: Value = serde_json::from_str(LIMIT_BOUNDARIES).unwrap();
+    assert_eq!(
+        root["array_value_json_bytes"]["limit"],
+        json!(ARRAY_JSON_BYTE_LIMIT)
+    );
+    assert_eq!(ARRAY_VALUE_JSON_BYTES, ARRAY_JSON_BYTE_LIMIT);
+    assert_eq!(MAX_INTERCHANGE_BYTES, ARRAY_JSON_BYTE_LIMIT);
+    root["array_value_json_bytes"].clone()
+}
+
+fn array_json_wire(pad_units: usize, pad_char: &str) -> CalculatedValue {
+    let pad = pad_char.repeat(pad_units);
+    CalculatedValue::Array {
+        rows: vec![vec![CellValue::Text(pad)]],
+    }
+}
+
+/// Independent compact-JSON UTF-8 length (serde; same wire shape as admit).
+fn independent_array_json_bytes(wire: &CalculatedValue) -> usize {
+    compact_json_utf8_bytes(wire).expect("wire must serialize")
+}
+
+#[test]
+fn array_value_json_bytes_at_limit_admits() {
+    let fixture = array_value_json_bytes_fixture();
+    let pad_char = fixture["at_limit"]["pad_char"].as_str().unwrap();
+    let overhead = independent_array_json_bytes(&array_json_wire(0, pad_char));
+    assert_eq!(
+        overhead,
+        fixture["at_limit"]["wrapper_overhead_bytes"]
+            .as_u64()
+            .unwrap() as usize
+    );
+    let pad = ARRAY_JSON_BYTE_LIMIT - overhead;
+    assert_eq!(
+        pad,
+        fixture["at_limit"]["pad_units"].as_u64().unwrap() as usize
+    );
+    let wire = array_json_wire(pad, pad_char);
+    let observed = independent_array_json_bytes(&wire);
+    assert_eq!(
+        observed,
+        fixture["at_limit"]["observed"].as_u64().unwrap() as usize
+    );
+    assert_eq!(observed, ARRAY_JSON_BYTE_LIMIT);
+    admit_array_wire(&wire).expect("at-limit array JSON must admit");
+    check_array_value_json_bytes(observed).expect("at-limit observed must admit");
+}
+
+#[test]
+fn array_value_json_bytes_over_limit_is_resource_limit() {
+    let fixture = array_value_json_bytes_fixture();
+    let pad_char = fixture["over_limit"]["pad_char"].as_str().unwrap();
+    let overhead = independent_array_json_bytes(&array_json_wire(0, pad_char));
+    let pad = ARRAY_JSON_BYTE_LIMIT - overhead + 1;
+    assert_eq!(
+        pad,
+        fixture["over_limit"]["pad_units"].as_u64().unwrap() as usize
+    );
+    let wire = array_json_wire(pad, pad_char);
+    let observed = independent_array_json_bytes(&wire);
+    assert_eq!(
+        observed,
+        fixture["over_limit"]["observed"].as_u64().unwrap() as usize
+    );
+    assert_eq!(observed, ARRAY_JSON_BYTE_LIMIT + 1);
+    let error = admit_array_wire(&wire).expect_err("over-limit must refuse");
+    assert_eq!(error.code, "resource_limit");
+    let message = error.message;
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            message.contains(fragment.as_str().unwrap()),
+            "{message} missing {fragment}"
+        );
+    }
+    assert!(
+        message.contains(&format!("observed {observed}")),
+        "{message}"
+    );
+    assert!(message.starts_with("array_value_json_bytes exceeded:"));
 }

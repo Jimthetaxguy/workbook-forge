@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Shared Spec 03 boundary recipes for Python and Rust suites. Text limits are UTF-16 code units; array limits are rows × cols element counts.",
+  "description": "Shared Spec 03 boundary recipes for Python and Rust suites. Text limits are UTF-16 code units; array limits are rows × cols element counts; array JSON limits are compact UTF-8 bytes of the {\"rows\":...} wire value.",
   "cell_text_utf16": {
     "limit_name": "cell_text_utf16",
     "limit": 32767,
@@ -64,6 +64,37 @@
     "message_contains": [
       "workbook_populated_cells exceeded: observed",
       "(limit 1000000)"
+    ]
+  },
+  "array_value_json_bytes": {
+    "limit_name": "array_value_json_bytes",
+    "limit": 1048576,
+    "encoding": {
+      "ensure_ascii": false,
+      "allow_nan": false,
+      "separators": [",", ":"],
+      "wire_shape": "rows"
+    },
+    "at_limit": {
+      "description": "Compact UTF-8 JSON of the array wire value is exactly 1048576 bytes (independent arithmetic).",
+      "rows": 1,
+      "columns": 1,
+      "pad_char": "a",
+      "wrapper_overhead_bytes": 15,
+      "pad_units": 1048561,
+      "observed": 1048576
+    },
+    "over_limit": {
+      "description": "Same shape; one extra pad byte → observed 1048577.",
+      "rows": 1,
+      "columns": 1,
+      "pad_char": "a",
+      "pad_units": 1048562,
+      "observed": 1048577
+    },
+    "message_contains": [
+      "array_value_json_bytes exceeded: observed",
+      "(limit 1048576)"
     ]
   }
 }

@@ -119,14 +119,20 @@ Python and Rust cap formula-produced text at 32,767 UTF-16 code units. The canon
 | --- | ---: | --- | --- |
 | `cell_text_utf16` | 32,767 UTF-16 code units | Intake SST / inlineStr / `str`; canonical hydrate; evaluator / toolkit text results | Excel-documented count; Forge counts UTF-16 units |
 | `array_value_elements` | 100,000 (`rows × cols`) | `ArrayValue` construction; SEQUENCE / RANDARRAY / TEXTSPLIT and array-shaping builders before materialising when shape is known; calc diagnostics when cell-tied | Workbook Forge safety (same budget as primitives `max_value_elements` / `MAX_VALUES` / `MAX_ELEMENTS`) |
+| `array_value_json_bytes` | 1,048,576 compact UTF-8 JSON | serialize/admit array-shaped results (`{"rows":…}` wire); primitives interchange (`MAX_JSON_BYTES` / `MAX_INTERCHANGE_BYTES`) | Workbook Forge safety |
 | `workbook_populated_cells` | 1,000,000 (`MAX_WORKBOOK_CELLS`) | XLSX intake sheetData walk (Python package reader + Rust import); toolkit / Python engine validate | Workbook Forge scale profile ([performance.md](performance.md); Wave 6) |
 
 Oversized array results refuse with `resource_limit` and the pinned message
 `array_value_elements exceeded: observed N (limit 100000)`, with `sheet` /
-`address` when the failure is tied to a calculated cell. The compact JSON
-interchange byte cap (`array_value_json_bytes` / 1 MiB) is not applied on this
-path: dense numeric arrays hit the element cap first, so the byte check stays
-with the primitives interchange layer for now.
+`address` when the failure is tied to a calculated cell. The element cap still
+wins on oversize **shape**. The compact JSON byte cap applies when compact
+UTF-8 JSON for an **admitted** array-shaped value would exceed 1 MiB
+(including under-element-cap cases such as text-heavy arrays). Refusal message:
+`array_value_json_bytes exceeded: observed N (limit 1048576)`, with `sheet` /
+`address` when cell-tied. Dense numeric arrays under the element cap usually
+stay under 1 MiB JSON, so fixtures that only oversize shape never reach the
+byte check; that ordering does not skip the check. Package/XML byte caps remain
+separate (`package_limit`).
 
 A workbook whose populated cell count exceeds `workbook_populated_cells`
 refuses with `resource_limit` and the pinned message

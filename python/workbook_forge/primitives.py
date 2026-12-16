@@ -197,16 +197,41 @@ def _function_name(name: object) -> str:
 
 
 def _check_json_size(value: object) -> None:
+    """Refuse compact UTF-8 JSON over ``MAX_JSON_BYTES`` (= Spec 03 array JSON).
+
+    Streaming count avoids retaining a full oversize string. When the payload is
+    (or embeds) an array-shaped encoded value, the Spec 03 phrase is used so
+    primitives interchange and ArrayValue wire admit share one limit name.
+    """
+    from . import array_value_json_bytes_message
+
     count = 0
     try:
-        for piece in json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":")).iterencode(value):
+        for piece in json.JSONEncoder(
+            ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).iterencode(value):
             count += len(piece.encode("utf-8"))
-            if count > MAX_JSON_BYTES:
-                raise PrimitiveError("resource_limit", "interchange exceeds the JSON byte limit")
     except (ValueError, UnicodeError, RecursionError) as error:
-        if isinstance(error, PrimitiveError):
-            raise
-        raise PrimitiveError("invalid_expression", "expression is not valid bounded JSON") from error
+        raise PrimitiveError(
+            "invalid_expression", "expression is not valid bounded JSON"
+        ) from error
+    if count > MAX_JSON_BYTES:
+        if _payload_has_array_shape(value):
+            raise PrimitiveError(
+                "resource_limit", array_value_json_bytes_message(count)
+            )
+        raise PrimitiveError("resource_limit", "interchange exceeds the JSON byte limit")
+
+
+def _payload_has_array_shape(value: object) -> bool:
+    """True when compact JSON embeds a primitives-encoded ``{"array": ...}``."""
+    if type(value) is dict:
+        if "array" in value and isinstance(value.get("array"), (list, tuple)):
+            return True
+        return any(_payload_has_array_shape(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_payload_has_array_shape(item) for item in value)
+    return False
 
 
 def _node_dict(node: _Node) -> dict[str, Any]:

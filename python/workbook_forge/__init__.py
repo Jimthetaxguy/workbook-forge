@@ -43,6 +43,9 @@ Scalar: TypeAlias = int | float | str | bool | None | ErrorValue
 
 # Spec 03 / primitives max_value_elements / MAX_VALUES: ArrayValue element cap.
 ARRAY_VALUE_ELEMENTS = 100_000
+# Spec 03 / primitives MAX_JSON_BYTES / catalog max_interchange_bytes: compact
+# UTF-8 JSON for array-shaped wire values (serialize/admit path).
+ARRAY_VALUE_JSON_BYTES = 1_048_576
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +74,14 @@ def _array_elements_message(observed: int) -> str:
     return (
         f"array_value_elements exceeded: observed {observed} "
         f"(limit {ARRAY_VALUE_ELEMENTS})"
+    )
+
+
+def array_value_json_bytes_message(observed: int) -> str:
+    """Spec 03 pinned phrase for the array compact-JSON byte budget."""
+    return (
+        f"array_value_json_bytes exceeded: observed {observed} "
+        f"(limit {ARRAY_VALUE_JSON_BYTES})"
     )
 
 
@@ -6703,6 +6714,7 @@ def evaluate(
 
 __all__ = [
     "ARRAY_VALUE_ELEMENTS",
+    "ARRAY_VALUE_JSON_BYTES",
     "ArrayValue",
     "ErrorValue",
     "FormulaAnalysis",
@@ -6710,6 +6722,7 @@ __all__ = [
     "FormulaResult",
     "Scalar",
     "analyze_formula",
+    "array_value_json_bytes_message",
     "CalcContext",
     "DefinedName",
     "DefinedNames",

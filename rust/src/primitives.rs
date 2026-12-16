@@ -888,6 +888,9 @@ fn serialized_limit<T: serde::Serialize>(value: &T) -> Result<()> {
     };
     if let Err(error) = serde_json::to_writer(&mut count, value) {
         if count.exceeded {
+            // Same 1 MiB budget as Spec 03 ``array_value_json_bytes`` /
+            // ``ARRAY_VALUE_JSON_BYTES``; ArrayValue wire admit uses the Spec 03
+            // phrase. Combined expression/input interchange keeps this message.
             return Err(resource("primitive interchange exceeds 1 MiB"));
         }
         return Err(invalid(error.to_string()));

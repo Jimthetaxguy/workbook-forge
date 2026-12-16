@@ -5,8 +5,8 @@
 use crate::lookup_index::LookupCaches;
 use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::{
-    DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
-    evaluate_result_with_workbook_meta,
+    ARRAY_VALUE_JSON_BYTES, DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value,
+    array_value_json_bytes_message, defined_name_error_code, evaluate_result_with_workbook_meta,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value as JsonValue, json};
@@ -41,6 +41,52 @@ pub fn check_workbook_populated_cells(observed: usize) -> Result<(), ToolkitErro
         ));
     }
     Ok(())
+}
+
+/// UTF-8 length of compact JSON (serde default; no pretty-print whitespace).
+pub fn compact_json_utf8_bytes<T: Serialize>(value: &T) -> Result<usize, ToolkitError> {
+    struct Counter {
+        bytes: usize,
+    }
+    impl std::io::Write for Counter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.bytes = self.bytes.saturating_add(buf.len());
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = Counter { bytes: 0 };
+    serde_json::to_writer(&mut counter, value).map_err(|error| {
+        ToolkitError::new(
+            "invalid_value",
+            format!("array wire is not valid JSON: {error}"),
+        )
+    })?;
+    Ok(counter.bytes)
+}
+
+/// Refuse when compact UTF-8 JSON for an array wire value exceeds Spec 03.
+pub fn check_array_value_json_bytes(observed: usize) -> Result<(), ToolkitError> {
+    if observed > ARRAY_VALUE_JSON_BYTES {
+        return Err(ToolkitError::new(
+            "resource_limit",
+            array_value_json_bytes_message(observed),
+        ));
+    }
+    Ok(())
+}
+
+/// Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes.
+pub fn admit_array_wire(wire: &CalculatedValue) -> Result<(), ToolkitError> {
+    match wire {
+        CalculatedValue::Array { .. } => {
+            let observed = compact_json_utf8_bytes(wire)?;
+            check_array_value_json_bytes(observed)
+        }
+        CalculatedValue::Scalar(_) => Ok(()),
+    }
 }
 /// Catalog parity is checked by the regression suite.
 pub const SUPPORTED_FUNCTIONS: &[&str] = &[
@@ -601,8 +647,8 @@ pub enum CalculatedValue {
     Array { rows: Vec<Vec<CellValue>> },
 }
 impl CalculatedValue {
-    fn from_result(value: FormulaResult) -> Self {
-        match value {
+    fn from_result(value: FormulaResult) -> Result<Self, ToolkitError> {
+        let calculated = match value {
             FormulaResult::Scalar(value) => Self::Scalar(CellValue::from_engine(&value)),
             FormulaResult::Array(array) => Self::Array {
                 rows: array
@@ -611,7 +657,9 @@ impl CalculatedValue {
                     .map(|row| row.iter().map(CellValue::from_engine).collect())
                     .collect(),
             },
-        }
+        };
+        admit_array_wire(&calculated)?;
+        Ok(calculated)
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2300,7 +2348,7 @@ fn evaluate_node<'a>(
         Ok(FormulaResult::Scalar(Value::Blank)) => {
             Ok(CalculatedValue::Scalar(CellValue::Number(0.0)))
         }
-        Ok(value) => Ok(CalculatedValue::from_result(value)),
+        Ok(value) => CalculatedValue::from_result(value),
         Err(error) => match error.excel_code() {
             Some(code) => Ok(CalculatedValue::Scalar(CellValue::Error {
                 error: code.into(),

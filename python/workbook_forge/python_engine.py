@@ -23,14 +23,17 @@ from typing import Any
 import unicodedata
 
 from . import (
+    ARRAY_VALUE_JSON_BYTES,
     ArrayValue,
     DefinedNames,
     ErrorValue,
     _is_unsupported_formula_message,
     _is_worksheet_refusal,
+    array_value_json_bytes_message,
     defined_name_error_code,
     evaluate_result,
 )
+from .primitives import MAX_JSON_BYTES
 from .lookup_index import LookupCaches
 from .catalog import _catalog_file, unknown_function_hint
 from .expressions import a1_hint, analyze_formula as _analyze_formula, copy_formula
@@ -66,6 +69,27 @@ def workbook_populated_cells_message(observed: int) -> str:
         f"workbook_populated_cells exceeded: observed {observed} "
         f"(limit {MAX_WORKBOOK_CELLS})"
     )
+
+
+assert ARRAY_VALUE_JSON_BYTES == MAX_JSON_BYTES == 1_048_576
+
+
+def compact_json_utf8_bytes(value: object) -> int:
+    """UTF-8 length of compact JSON (no pretty-print; no ASCII-escape inflation)."""
+    count = 0
+    for piece in json.JSONEncoder(
+        ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).iterencode(value):
+        count += len(piece.encode("utf-8"))
+    return count
+
+
+def admit_array_wire(wire: dict) -> dict:
+    """Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes."""
+    observed = compact_json_utf8_bytes(wire)
+    if observed > ARRAY_VALUE_JSON_BYTES:
+        _fail("resource_limit", array_value_json_bytes_message(observed))
+    return wire
 
 
 def _fail(code: str, message: str):
@@ -715,7 +739,8 @@ def _evaluate_node(
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:
         _fail("unsupported_formula", result.message)
     if isinstance(result, ArrayValue):
-        return {"rows": [[_wire_scalar(value) for value in row] for row in result.rows]}
+        wire = {"rows": [[_wire_scalar(value) for value in row] for row in result.rows]}
+        return admit_array_wire(wire)
     # Worksheet formula results store a reference to a blank as numeric zero;
     # standalone evaluate_result and authored cell blanks retain their identity.
     return 0.0 if result is None else _wire_scalar(result)
