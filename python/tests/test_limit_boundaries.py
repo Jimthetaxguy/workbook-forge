@@ -344,6 +344,20 @@ def test_binary_with_oversize_array_preserves_resource_limit_past_iferror():
     assert "(limit 100000)" in result.message
 
 
+def test_isref_oversize_array_preserves_resource_limit():
+    result = evaluate_result("=ISREF(SEQUENCE(100001))")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    assert "observed 100001" in result.message
+
+
+def test_sheets_oversize_array_preserves_resource_limit_past_iferror():
+    result = evaluate_result("=IFERROR(SHEETS(SEQUENCE(100001)),42)")
+    assert isinstance(result, ErrorValue)
+    assert result.code == "resource_limit"
+    assert "observed 100001" in result.message
+
+
 # Workbook package reader
 
 
