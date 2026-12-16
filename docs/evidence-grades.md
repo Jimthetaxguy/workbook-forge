@@ -44,27 +44,30 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Two hundred thirty-four functions are `semantic`, including the prior
+Two hundred sixty-four functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
 day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
-`AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, `INDEX`, `LARGE`/`SMALL`,
-and related names) and an eighth batch where
+`AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, array shaping,
+TVM/payment components, complex parse, `INDEX`, `LARGE`/`SMALL`/`RANK`/
+`RANK.EQ`, and related names) and a ninth batch where
 [behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: array shaping (`TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`,
-`TAKE`, `DROP`, `EXPAND`, `WRAPCOLS`, `WRAPROWS`), remaining ERF/normal
-kernels (`ERF.PRECISE`, `ERFC.PRECISE`, `NORM.S.DIST`, `NORM.INV`,
-`NORM.S.INV`), complex parse (`COMPLEX`, `IMABS`), TVM/payment components
-(`FV`, `PV`, `PMT`, `NPER`, `IPMT`, `PPMT`), and reserve backfill
-(`TRIMRANGE`, `SORTBY`, `CHOOSECOLS`, `CHOOSEROWS`, `CUMIPMT`, `CUMPRINC`,
-`VALUETOTEXT`). Seven original plan names were already classified on the
-batch-6 tip (`ERF`, `ERFC`, `NORM.DIST`, `AGGREGATE`, `SUBTOTAL`, `LARGE`,
-`SMALL`). Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`, `NA`,
-`PI`): no Forge profile can change their calculated value. Everything else
-remains `unclassified`. Promoting a function to `expected_value` or
-`excel_observed`, or classifying further functions `cosmetic` or
-`semantic`, is a reviewed change, not something a tool infers.
+value: depreciation (`SLN`, `SYD`, `DB`, `DDB`, `VDB`), T-bill/bond
+kernels (`TBILLEQ`, `PRICE`, `YIELD`, `TBILLPRICE`, `TBILLYIELD`, `DISC`,
+`PRICEDISC`, `YIELDDISC`), coupon day counts (`COUPDAYBS`, `COUPDAYS`,
+`COUPDAYSNC`), percentile/quartile (`PERCENTILE.INC`, `PERCENTILE.EXC`,
+`QUARTILE.INC`, `QUARTILE.EXC`), regression pairing (`CORREL`, `SLOPE`,
+`INTERCEPT`, plus reserve `PEARSON`, `COVARIANCE.P`), and distribution
+kernels (`BINOM.DIST`, `POISSON.DIST`, `CHISQ.DIST`, `T.DIST`, `F.DIST`).
+Two original plan names were already classified on the batch-7 tip
+(`RANK`, `RANK.EQ`); twenty-eight plan remainders plus two reserve names
+fill this slice. Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`,
+`NA`, `PI`): no Forge profile can change their calculated value.
+Everything else remains `unclassified`. Promoting a function to
+`expected_value` or `excel_observed`, or classifying further functions
+`cosmetic` or `semantic`, is a reviewed change, not something a tool
+infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases
