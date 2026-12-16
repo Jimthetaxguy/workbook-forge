@@ -724,7 +724,7 @@ mod tests {
                 .iter()
                 .any(|item| item.profile_class == ProfileClass::Unclassified)
         );
-        // Expand batch: zero-arg TRUE/FALSE/NA/PI are cosmetic; everything
+        // Expand batches: zero-arg TRUE/FALSE/NA/PI are cosmetic; everything
         // else reviewed so far stays semantic (including LEN/TRIM/EXACT).
         assert!(
             graded
@@ -739,13 +739,13 @@ mod tests {
             .iter()
             .filter(|item| item.profile_class == ProfileClass::Cosmetic)
             .count();
-        assert_eq!(semantic, 44);
+        assert_eq!(semantic, 80);
         assert_eq!(cosmetic, 4);
         let classified = graded
             .iter()
             .filter(|item| item.profile_class != ProfileClass::Unclassified)
             .count();
-        assert_eq!(classified, 48);
+        assert_eq!(classified, 84);
         assert!(
             graded
                 .iter()
