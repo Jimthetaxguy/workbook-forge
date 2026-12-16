@@ -25,6 +25,7 @@ from workbook_forge import (
 from workbook_forge import model
 from workbook_forge.intake import intake_workbook_model
 from workbook_forge.model import ModelError, calculate, hydrate
+from workbook_forge.python_engine import MAX_WORKBOOK_CELLS, ToolkitError
 from workbook_forge.workbook import UnsupportedWorkbook, Workbook, WorkbookError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,9 +43,12 @@ PACKAGE_BYTE_LIMIT = 128 * 1024 * 1024
 # Excel's documented cell text limit (UTF-16 code units).
 TEXT_UNIT_LIMIT = 32_767
 ARRAY_ELEMENT_LIMIT = 100_000
+WORKBOOK_CELL_LIMIT = 1_000_000
 assert LIMIT_BOUNDARIES["cell_text_utf16"]["limit"] == TEXT_UNIT_LIMIT
 assert LIMIT_BOUNDARIES["array_value_elements"]["limit"] == ARRAY_ELEMENT_LIMIT
+assert LIMIT_BOUNDARIES["workbook_populated_cells"]["limit"] == WORKBOOK_CELL_LIMIT
 assert ARRAY_VALUE_ELEMENTS == ARRAY_ELEMENT_LIMIT
+assert MAX_WORKBOOK_CELLS == WORKBOOK_CELL_LIMIT
 
 INSIDE = ["A1", "XFD1", "A1048576", "XFD1048576"]
 OUTSIDE = ["XFE1", "A1048577", "XFE1048577"]
@@ -356,6 +360,87 @@ def test_sheets_oversize_array_preserves_resource_limit_past_iferror():
     assert isinstance(result, ErrorValue)
     assert result.code == "resource_limit"
     assert "observed 100001" in result.message
+
+
+class _SizedCells(dict):
+    """Synthetic cell map: reports ``size`` for the populated-cell budget without allocating."""
+
+    def __init__(self, size: int, seed: dict | None = None):
+        super().__init__(seed or {"A1": {"value": 1}})
+        self._size = size
+
+    def __len__(self) -> int:
+        return self._size
+
+
+def test_workbook_populated_cells_at_limit_loads():
+    recipe = LIMIT_BOUNDARIES["workbook_populated_cells"]["at_limit"]
+    observed = recipe["observed"]
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "data",
+                "name": "Data",
+                "cells": _SizedCells(observed),
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    # Synthetic ``__len__`` reports the budget; seed holds one real cell so
+    # validate can finish without allocating a million entries.
+    model = python_engine._normalize_model(document)
+    assert model["sheets"][0]["cells"]["A1"]["value"] == 1
+
+
+def test_workbook_populated_cells_over_limit_is_resource_limit():
+    recipe = LIMIT_BOUNDARIES["workbook_populated_cells"]["over_limit"]
+    observed = recipe["observed"]
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "data",
+                "name": "Data",
+                "cells": _SizedCells(observed),
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    with pytest.raises(ToolkitError) as caught:
+        python_engine._normalize_model(document)
+    assert caught.value.code == "resource_limit"
+    message = caught.value.message
+    for fragment in LIMIT_BOUNDARIES["workbook_populated_cells"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {observed}" in message
+    assert "!" not in message.split("exceeded")[0]  # workbook-wide: no sheet!address
+
+
+def test_intake_workbook_populated_cells_over_limit_is_resource_limit(tmp_path, monkeypatch):
+    """Intake refuses past the cap via the Spec 03 helper (synthetic counter; no 1M-cell xlsx)."""
+    path = tmp_path / "tiny.xlsx"
+    _package(path)
+    over = LIMIT_BOUNDARIES["workbook_populated_cells"]["over_limit"]["observed"]
+    real = workbook._refuse_workbook_populated_cells
+    seen: list[int] = []
+
+    def fake_refuse(observed: int) -> None:
+        seen.append(observed)
+        # First real cell bump → documented over-limit observed count.
+        real(over if observed else observed)
+
+    monkeypatch.setattr(workbook, "_refuse_workbook_populated_cells", fake_refuse)
+    with pytest.raises(WorkbookError) as caught:
+        Workbook.open(path)
+    assert caught.value.code == "resource_limit"
+    message = str(caught.value)
+    for fragment in LIMIT_BOUNDARIES["workbook_populated_cells"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {over}" in message
+    assert seen  # intake counted at least one cell before refusing
 
 
 # Workbook package reader

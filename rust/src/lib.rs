@@ -26,9 +26,10 @@ pub mod xlsx;
 pub mod xml_patterns;
 pub use names::{DefinedName, DefinedNames, defined_name_error_code};
 pub use toolkit::{
-    CalculationReport, CellAddress, CellValue, Edit, InputBinding, Session, Sheet, Style,
-    ToolkitError, WorkbookModel, analyze_formula, calculate, copy_formula, inspect,
-    operating_scenario, validate_inputs,
+    CalculationReport, CellAddress, CellValue, Edit, InputBinding, MAX_WORKBOOK_CELLS, Session,
+    Sheet, Style, ToolkitError, WorkbookModel, analyze_formula, calculate,
+    check_workbook_populated_cells, copy_formula, inspect, operating_scenario, validate_inputs,
+    workbook_populated_cells_message,
 };
 pub use volatile::CalcContext;
 

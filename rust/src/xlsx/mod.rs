@@ -944,8 +944,8 @@ fn decode_mode(
                 cell_work += 1;
                 if cell_work > toolkit::MAX_WORKBOOK_CELLS {
                     return Err(err(format!(
-                        "import exceeds {} populated cells",
-                        toolkit::MAX_WORKBOOK_CELLS
+                        "resource_limit: {}",
+                        toolkit::workbook_populated_cells_message(cell_work)
                     )));
                 }
                 let reference = positioned(source)?;

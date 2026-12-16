@@ -16,11 +16,13 @@ use workbook_forge::toolkit::{
     Cell, CellAddress, CellReference, CellValue, Sheet, WorkbookModel, calculate,
 };
 use workbook_forge::{
-    ARRAY_VALUE_ELEMENTS, FormulaError, FormulaResult, evaluate_result, operating_scenario, xlsx,
+    ARRAY_VALUE_ELEMENTS, FormulaError, FormulaResult, MAX_WORKBOOK_CELLS,
+    check_workbook_populated_cells, evaluate_result, operating_scenario, xlsx,
 };
 
 const TEXT_UNIT_LIMIT: usize = 32_767;
 const ARRAY_ELEMENT_LIMIT: usize = 100_000;
+const WORKBOOK_CELL_LIMIT: usize = 1_000_000;
 const LIMIT_BOUNDARIES: &str = include_str!("../../fixtures/limit-boundaries.v1.json");
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -398,5 +400,46 @@ fn array_result_over_element_cap_is_resource_limit() {
         diagnostic.message.contains(&format!("observed {observed}")),
         "{}",
         diagnostic.message
+    );
+}
+
+fn workbook_populated_cells_fixture() -> Value {
+    let root: Value = serde_json::from_str(LIMIT_BOUNDARIES).unwrap();
+    assert_eq!(
+        root["workbook_populated_cells"]["limit"],
+        json!(WORKBOOK_CELL_LIMIT)
+    );
+    assert_eq!(MAX_WORKBOOK_CELLS, WORKBOOK_CELL_LIMIT);
+    root["workbook_populated_cells"].clone()
+}
+
+#[test]
+fn workbook_populated_cells_at_limit_loads() {
+    let fixture = workbook_populated_cells_fixture();
+    let observed = fixture["at_limit"]["observed"].as_u64().unwrap() as usize;
+    check_workbook_populated_cells(observed).expect("at-limit populated count must load");
+}
+
+#[test]
+fn workbook_populated_cells_over_limit_is_resource_limit() {
+    let fixture = workbook_populated_cells_fixture();
+    let observed = fixture["over_limit"]["observed"].as_u64().unwrap() as usize;
+    let error = check_workbook_populated_cells(observed).expect_err("over-limit must refuse");
+    assert_eq!(error.code, "resource_limit");
+    let message = error.message;
+    for fragment in fixture["message_contains"].as_array().unwrap() {
+        assert!(
+            message.contains(fragment.as_str().unwrap()),
+            "{message} missing {fragment}"
+        );
+    }
+    assert!(
+        message.contains(&format!("observed {observed}")),
+        "{message}"
+    );
+    // Workbook-wide: no sheet!address prefix before the limit name.
+    assert!(
+        message.starts_with("workbook_populated_cells exceeded:"),
+        "{message}"
     );
 }

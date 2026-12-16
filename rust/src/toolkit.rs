@@ -26,6 +26,22 @@ pub const MAX_RESULT_CELLS: usize = 100_000;
 /// Rectangular formula ranges stay compact in the graph; evaluation still
 /// materializes them. Cap matches ``MAX_WORKBOOK_CELLS``.
 pub const MAX_RANGE_EVAL_CELLS: usize = 1_000_000;
+
+/// Spec 03 pinned phrase for the workbook-wide populated-cell budget.
+pub fn workbook_populated_cells_message(observed: usize) -> String {
+    format!("workbook_populated_cells exceeded: observed {observed} (limit {MAX_WORKBOOK_CELLS})")
+}
+
+/// Refuse when ``observed`` is past ``MAX_WORKBOOK_CELLS`` (synthetic tests call this).
+pub fn check_workbook_populated_cells(observed: usize) -> Result<(), ToolkitError> {
+    if observed > MAX_WORKBOOK_CELLS {
+        return Err(ToolkitError::new(
+            "resource_limit",
+            workbook_populated_cells_message(observed),
+        ));
+    }
+    Ok(())
+}
 /// Catalog parity is checked by the regression suite.
 pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ABS",
@@ -1396,12 +1412,7 @@ impl WorkbookModel {
                 ));
             }
             count = count.saturating_add(sheet.cells.len());
-            if count > MAX_WORKBOOK_CELLS {
-                return Err(ToolkitError::new(
-                    "resource_limit",
-                    format!("workbook exceeds {MAX_WORKBOOK_CELLS} populated cells"),
-                ));
-            }
+            check_workbook_populated_cells(count)?;
             for (address, cell) in &sheet.cells {
                 if canonical_address(address)? != *address {
                     return Err(ToolkitError::new(

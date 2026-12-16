@@ -50,5 +50,20 @@
       "columns": 2,
       "observed": 200002
     }
+  },
+  "workbook_populated_cells": {
+    "limit_name": "workbook_populated_cells",
+    "limit": 1000000,
+    "source_constant": "MAX_WORKBOOK_CELLS",
+    "at_limit": {
+      "observed": 1000000
+    },
+    "over_limit": {
+      "observed": 1000001
+    },
+    "message_contains": [
+      "workbook_populated_cells exceeded: observed",
+      "(limit 1000000)"
+    ]
   }
 }

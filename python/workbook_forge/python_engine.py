@@ -60,6 +60,14 @@ class ToolkitError(ValueError):
         super().__init__(f"{code}: {message}")
 
 
+def workbook_populated_cells_message(observed: int) -> str:
+    """Spec 03 pinned phrase for the workbook-wide populated-cell budget."""
+    return (
+        f"workbook_populated_cells exceeded: observed {observed} "
+        f"(limit {MAX_WORKBOOK_CELLS})"
+    )
+
+
 def _fail(code: str, message: str):
     raise ToolkitError(code, message)
 
@@ -270,7 +278,7 @@ def _read_document(source: Any) -> tuple[dict, int]:
         cells, widths = _object(sheet.get("cells", {})), _object(sheet.get("column_widths", {}))
         populated += len(cells)
         if populated > MAX_WORKBOOK_CELLS:
-            _fail("resource_limit", f"workbook exceeds {MAX_WORKBOOK_CELLS} populated cells")
+            _fail("resource_limit", workbook_populated_cells_message(populated))
         normalized = {"id": identifier, "name": name, "cells": {}, "column_widths": {}}
         # Address order is not semantic; digest/export sort when they need stability.
         for address, cell in cells.items():

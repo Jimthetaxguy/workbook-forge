@@ -653,6 +653,22 @@ def _refuse_oversized_cell_text(
     )
 
 
+def _refuse_workbook_populated_cells(observed: int) -> None:
+    """Spec 03: workbook_populated_cells — refuse before retaining an oversize model.
+
+    Reuses ``python_engine.MAX_WORKBOOK_CELLS`` (lazy import avoids import cycles).
+    Workbook-wide: no sheet/address on the message.
+    """
+    from .python_engine import MAX_WORKBOOK_CELLS, workbook_populated_cells_message
+
+    if observed <= MAX_WORKBOOK_CELLS:
+        return
+    raise WorkbookError(
+        workbook_populated_cells_message(observed),
+        code="resource_limit",
+    )
+
+
 def _string_part_text(value: str, label: str, max_utf16_units: int) -> str:
     """The form of a cell string as a string part stores it.
 
@@ -1585,6 +1601,7 @@ class Workbook:
         if sheets is None:
             raise WorkbookError("workbook has no sheet collection")
         folded_names: set[str] = set()
+        cell_work = [0]
         for sheet in sheets.findall(_q("sheet")):
             name = sheet.attrib.get("name")
             rid = sheet.attrib.get(f"{{{REL_DOC}}}id")
@@ -1638,7 +1655,7 @@ class Workbook:
                 )
             self._sheet_parts[name] = part
             self._sheet_roots[name] = worksheet_root
-            self._cells[name] = self._index_cells(worksheet_root)
+            self._cells[name] = self._index_cells(worksheet_root, cell_work=cell_work)
             self._table_formula_ranges[name.casefold()] = self._load_table_formula_ranges(
                 name, worksheet_root, part
             )
@@ -1880,11 +1897,17 @@ class Workbook:
         return self._content_type_defaults.get(extension)
 
     @staticmethod
-    def _index_cells(root: ET.Element) -> dict[str, ET.Element]:
+    def _index_cells(
+        root: ET.Element, *, cell_work: list[int] | None = None
+    ) -> dict[str, ET.Element]:
         """Index worksheet cells in one sheetData walk.
 
         Validates row/cell coordinates and scalar payload shape while building
         the address map so import does not traverse sheetData twice.
+
+        When ``cell_work`` is provided (initial package load), each cell bumps
+        the workbook-wide populated count and Spec 03 refuses past
+        ``MAX_WORKBOOK_CELLS`` before the oversize model is retained.
         """
         result: dict[str, ET.Element] = {}
         for row in select_path(root, MAIN, ("worksheet", "sheetData", "row")):
@@ -1926,6 +1949,9 @@ class Workbook:
                 normalized = _normal_address(address)
                 if normalized in result:
                     raise UnsupportedWorkbook(f"duplicate cell address: {normalized}")
+                if cell_work is not None:
+                    cell_work[0] += 1
+                    _refuse_workbook_populated_cells(cell_work[0])
                 result[normalized] = cell
         return result
 
