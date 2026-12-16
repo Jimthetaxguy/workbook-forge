@@ -319,6 +319,18 @@ def test_generator_refuses_duplicate_input_and_output_name():
     assert raised.value.code == "duplicate_slot"
 
 
+@pytest.mark.parametrize("bad", [None, [], 1])
+@pytest.mark.parametrize("side", ["inputs", "outputs"])
+def test_generator_refuses_non_object_binding_maps(bad, side):
+    document = {"bindings": {"inputs": {}, "outputs": {}}}
+    document["bindings"][side] = bad
+    with pytest.raises(ViewModuleError) as raised:
+        generate_bound_form(document)
+    assert raised.value.code == "invalid_manifest"
+    assert raised.value.path == "bindings"
+    assert raised.value.message == "inputs and outputs must be objects"
+
+
 def test_generator_refuses_non_identifier_binding_name():
     document = {
         "bindings": {
