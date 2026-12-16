@@ -8538,10 +8538,22 @@ mod tests {
         );
         // Omitted positions return the one-cell area with its reference mark.
         let t = cells(&[("A1", Value::Bool(true))]);
-        assert_eq!(evaluate("=COUNT(INDEX(A1,))", &t, "Sheet1"), Ok(Value::Number(0.0)));
-        assert_eq!(evaluate("=SUM(INDEX(A1,))", &t, "Sheet1"), Ok(Value::Number(0.0)));
-        assert_eq!(evaluate("=COUNTIF(INDEX(A1,),TRUE)", &t, "Sheet1"), Ok(Value::Number(1.0)));
-        assert_eq!(evaluate("=COUNT(INDEX(TRUE,))", &HashMap::new(), "Sheet1"), Ok(Value::Number(1.0)));
+        assert_eq!(
+            evaluate("=COUNT(INDEX(A1,))", &t, "Sheet1"),
+            Ok(Value::Number(0.0))
+        );
+        assert_eq!(
+            evaluate("=SUM(INDEX(A1,))", &t, "Sheet1"),
+            Ok(Value::Number(0.0))
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(INDEX(A1,),TRUE)", &t, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=COUNT(INDEX(TRUE,))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
     }
 
     #[test]
