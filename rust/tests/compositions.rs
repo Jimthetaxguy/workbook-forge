@@ -76,15 +76,17 @@ fn composition_fixture_cases() {
             &model,
             case["output"].as_str().unwrap(),
             &inputs(&case),
-            case.get("form").and_then(|v| v.as_str()).unwrap_or("inline"),
+            case.get("form")
+                .and_then(|v| v.as_str())
+                .unwrap_or("inline"),
             None,
             Some(&fingerprint),
         );
         let expect = &case["expect"];
         if let Some(blockers) = expect.get("blockers").and_then(|v| v.as_array()) {
-            let got = result["blockers"].as_array().unwrap_or_else(|| {
-                panic!("{name}: expected blockers, got {result}")
-            });
+            let got = result["blockers"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{name}: expected blockers, got {result}"));
             for want in blockers {
                 assert!(
                     blocker_match(got, want),
@@ -93,10 +95,7 @@ fn composition_fixture_cases() {
             }
             continue;
         }
-        assert!(
-            result.get("composition").is_some(),
-            "{name}: {result}"
-        );
+        assert!(result.get("composition").is_some(), "{name}: {result}");
         if case.get("form").and_then(|v| v.as_str()) == Some("set") {
             if expect.get("round_trip").and_then(|v| v.as_bool()) == Some(true) {
                 let members = result["composition"]["members"].as_object().unwrap();
@@ -301,9 +300,11 @@ fn extract_refuses_direct_bool_or_text_literal_under_aggregates() {
     .unwrap();
     let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
     let blockers = result["blockers"].as_array().unwrap();
-    assert!(blockers.iter().any(|b| {
-        b.get("detail").and_then(|v| v.as_str()) == Some("profile_difference")
-    }));
+    assert!(
+        blockers
+            .iter()
+            .any(|b| { b.get("detail").and_then(|v| v.as_str()) == Some("profile_difference") })
+    );
 }
 
 #[test]

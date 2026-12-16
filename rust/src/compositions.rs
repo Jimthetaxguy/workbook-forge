@@ -36,8 +36,14 @@ fn unique_blockers(blockers: Vec<Json>) -> Vec<Json> {
     let mut out = Vec::new();
     for item in blockers {
         let key = (
-            item.get("code").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            item.get("cell").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            item.get("code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            item.get("cell")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             item.get("detail")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
@@ -158,8 +164,12 @@ fn resolve_sheet<'a>(model: &'a WorkbookModel, sheet: &str) -> Result<&'a str, T
 fn resolve_key(model: &WorkbookModel, sheet: &str, address: &str) -> Result<String, ToolkitError> {
     let actual = resolve_sheet(model, sheet)?;
     let bare = address.replace('$', "");
-    let (c, r) = decode_ref(&bare)
-        .map_err(|_| ToolkitError::new("invalid_reference", format!("invalid A1 reference: {address}")))?;
+    let (c, r) = decode_ref(&bare).map_err(|_| {
+        ToolkitError::new(
+            "invalid_reference",
+            format!("invalid A1 reference: {address}"),
+        )
+    })?;
     Ok(key(actual, &encode_ref(c, r)))
 }
 
@@ -193,7 +203,11 @@ fn parse_target(text: &str) -> Result<(String, String, Option<String>), ToolkitE
     if let Some((start, end)) = rest.split_once(':') {
         CellReference::parse(Some(sheet.clone()), &start.replace('$', ""))?;
         CellReference::parse(Some(sheet.clone()), &end.replace('$', ""))?;
-        Ok((sheet, start.replace('$', "").to_uppercase(), Some(end.replace('$', "").to_uppercase())))
+        Ok((
+            sheet,
+            start.replace('$', "").to_uppercase(),
+            Some(end.replace('$', "").to_uppercase()),
+        ))
     } else {
         CellReference::parse(Some(sheet.clone()), &rest.replace('$', ""))?;
         Ok((sheet, rest.replace('$', "").to_uppercase(), None))
@@ -201,8 +215,7 @@ fn parse_target(text: &str) -> Result<(String, String, Option<String>), ToolkitE
 }
 
 fn rect_cells(sheet: &str, start: &str, end: &str) -> Result<Vec<String>, ToolkitError> {
-    let (c1, r1) = decode_ref(start)
-        .map_err(|_| ToolkitError::new("invalid_reference", start))?;
+    let (c1, r1) = decode_ref(start).map_err(|_| ToolkitError::new("invalid_reference", start))?;
     let (c2, r2) = decode_ref(end).map_err(|_| ToolkitError::new("invalid_reference", end))?;
     let (r_lo, r_hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
     let (c_lo, c_hi) = if c1 <= c2 { (c1, c2) } else { (c2, c1) };
@@ -338,11 +351,7 @@ fn input_bounded_closure(
         }
         selected.insert(current.clone());
         if let Some(error) = graph.errors.get(&current) {
-            blockers.push(blocker(
-                &error.code,
-                Some(&current),
-                Some(&error.message),
-            ));
+            blockers.push(blocker(&error.code, Some(&current), Some(&error.message)));
             continue;
         }
         let has_formula = model
@@ -367,7 +376,10 @@ fn input_bounded_closure(
 }
 
 fn intermediate_name(cell_key: &str, used: &BTreeSet<String>) -> String {
-    let address = cell_key.rsplit_once('!').map(|(_, a)| a).unwrap_or(cell_key);
+    let address = cell_key
+        .rsplit_once('!')
+        .map(|(_, a)| a)
+        .unwrap_or(cell_key);
     let base = address.to_ascii_lowercase();
     if input_name_ok(&base) && !used.contains(&base) {
         return base;
@@ -408,7 +420,10 @@ fn binding_copy(model: &WorkbookModel, cell: &str) -> Option<Json> {
                 map.insert("max".into(), json!(max));
             }
             if let Some(choices) = &binding.choices {
-                map.insert("choices".into(), serde_json::to_value(choices).unwrap_or(json!([])));
+                map.insert(
+                    "choices".into(),
+                    serde_json::to_value(choices).unwrap_or(json!([])),
+                );
             }
             return Some(Json::Object(map));
         }
@@ -443,11 +458,9 @@ impl CompNode {
                     .collect::<Result<Vec<_>, _>>()?;
                 PrimitiveExpression::call(name, args)
             }
-            CompNode::Binary(op, left, right) => PrimitiveExpression::binary(
-                op,
-                left.to_primitive()?,
-                right.to_primitive()?,
-            ),
+            CompNode::Binary(op, left, right) => {
+                PrimitiveExpression::binary(op, left.to_primitive()?, right.to_primitive()?)
+            }
         }
     }
 
@@ -464,7 +477,12 @@ fn is_numeric_provable(node: &CompNode, kinds: &HashMap<String, Option<String>>)
     match node {
         CompNode::Literal(PrimitiveValue::Scalar(Value::Number(_))) => true,
         CompNode::Binary(op, _, _) if ARITHMETIC.contains(&op.as_str()) => true,
-        CompNode::Call(name, _) if matches!(name.as_str(), "ROUND" | "ABS" | "SUM" | "AVERAGE" | "MIN" | "MAX") => {
+        CompNode::Call(name, _)
+            if matches!(
+                name.as_str(),
+                "ROUND" | "ABS" | "SUM" | "AVERAGE" | "MIN" | "MAX"
+            ) =>
+        {
             true
         }
         CompNode::Input(name) => kinds.get(name).and_then(|k| k.as_deref()) == Some("number"),
@@ -566,13 +584,21 @@ impl<'a> Lowering<'a> {
             }
             Expr::Bool(v) => {
                 if under_aggregate.is_some_and(|h| PROFILE_LITERAL_HOSTS.contains(&h)) {
-                    return self.add("unsupported_operation", Some(at), Some("profile_difference"));
+                    return self.add(
+                        "unsupported_operation",
+                        Some(at),
+                        Some("profile_difference"),
+                    );
                 }
                 CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(*v)))
             }
             Expr::Text(v) => {
                 if under_aggregate.is_some_and(|h| PROFILE_LITERAL_HOSTS.contains(&h)) {
-                    return self.add("unsupported_operation", Some(at), Some("profile_difference"));
+                    return self.add(
+                        "unsupported_operation",
+                        Some(at),
+                        Some("profile_difference"),
+                    );
                 }
                 CompNode::Literal(PrimitiveValue::Scalar(Value::Text(v.clone())))
             }
@@ -601,17 +627,25 @@ impl<'a> Lowering<'a> {
                     ) else {
                         return self.add("invalid_reference", Some(at), Some(address));
                     };
-                    self.occurrences.entry(name.clone()).or_default().push(json!({
-                        "at": at,
-                        "anchors": {
-                            "row_absolute": reference.absolute_row,
-                            "column_absolute": reference.absolute_column,
-                        },
-                        "qualified": !sheet.is_empty(),
-                    }));
+                    self.occurrences
+                        .entry(name.clone())
+                        .or_default()
+                        .push(json!({
+                            "at": at,
+                            "anchors": {
+                                "row_absolute": reference.absolute_row,
+                                "column_absolute": reference.absolute_column,
+                            },
+                            "qualified": !sheet.is_empty(),
+                        }));
                     return CompNode::Input(name.clone());
                 }
-                if self.model.get_cell(&cell_key).and_then(|c| c.formula.as_ref()).is_some() {
+                if self
+                    .model
+                    .get_cell(&cell_key)
+                    .and_then(|c| c.formula.as_ref())
+                    .is_some()
+                {
                     if self.form == "set" {
                         if let Some(name) = self.intermediate_names.get(&cell_key) {
                             return CompNode::Input(name.clone());
@@ -651,20 +685,23 @@ impl<'a> Lowering<'a> {
                                 let Ok(end_ref) = CellReference::parse(None, end) else {
                                     break;
                                 };
-                                self.occurrences.entry(name.clone()).or_default().push(json!({
-                                    "at": at,
-                                    "anchors": {
-                                        "start": {
-                                            "row_absolute": start_ref.absolute_row,
-                                            "column_absolute": start_ref.absolute_column,
+                                self.occurrences
+                                    .entry(name.clone())
+                                    .or_default()
+                                    .push(json!({
+                                        "at": at,
+                                        "anchors": {
+                                            "start": {
+                                                "row_absolute": start_ref.absolute_row,
+                                                "column_absolute": start_ref.absolute_column,
+                                            },
+                                            "end": {
+                                                "row_absolute": end_ref.absolute_row,
+                                                "column_absolute": end_ref.absolute_column,
+                                            },
                                         },
-                                        "end": {
-                                            "row_absolute": end_ref.absolute_row,
-                                            "column_absolute": end_ref.absolute_column,
-                                        },
-                                    },
-                                    "qualified": !sheet.is_empty(),
-                                }));
+                                        "qualified": !sheet.is_empty(),
+                                    }));
                                 return CompNode::Input(name.clone());
                             }
                         }
@@ -681,14 +718,19 @@ impl<'a> Lowering<'a> {
                 }));
                 CompNode::Binary(
                     "-".into(),
-                    Box::new(CompNode::Literal(PrimitiveValue::Scalar(Value::Number(0.0)))),
+                    Box::new(CompNode::Literal(PrimitiveValue::Scalar(Value::Number(
+                        0.0,
+                    )))),
                     Box::new(child),
                 )
             }
-            Expr::Unary(op, _) => self.add("unsupported_operation", Some(at), Some(&op.to_string())),
+            Expr::Unary(op, _) => {
+                self.add("unsupported_operation", Some(at), Some(&op.to_string()))
+            }
             Expr::Binary(op, left, right) => {
-                if op == "^" || op == "&" || !(ARITHMETIC.contains(&op.as_str())
-                    || COMPARISONS.contains(&op.as_str()))
+                if op == "^"
+                    || op == "&"
+                    || !(ARITHMETIC.contains(&op.as_str()) || COMPARISONS.contains(&op.as_str()))
                 {
                     return self.add("unsupported_operation", Some(at), Some(op));
                 }
@@ -752,13 +794,8 @@ impl<'a> Lowering<'a> {
                             }) {
                                 self.blockers.pop();
                             }
-                            out_args.extend(self.flatten_range_args(
-                                at,
-                                resolved,
-                                start,
-                                end,
-                                &upper,
-                            ));
+                            out_args
+                                .extend(self.flatten_range_args(at, resolved, start, end, &upper));
                             continue;
                         }
                     }
@@ -766,7 +803,9 @@ impl<'a> Lowering<'a> {
                 }
                 CompNode::Call(upper, out_args)
             }
-            Expr::Array(_, _) => self.add("unsupported_operation", Some(at), Some("array_constant")),
+            Expr::Array(_, _) => {
+                self.add("unsupported_operation", Some(at), Some("array_constant"))
+            }
             Expr::Ident(_) => self.add("unsupported_operation", Some(at), Some("defined_name")),
             Expr::Native(_) => self.add("unsupported_operation", Some(at), Some("native")),
         }
@@ -804,7 +843,12 @@ impl<'a> Lowering<'a> {
                 args.push(CompNode::Input(name.clone()));
                 continue;
             }
-            if self.model.get_cell(cell).and_then(|c| c.formula.as_ref()).is_none() {
+            if self
+                .model
+                .get_cell(cell)
+                .and_then(|c| c.formula.as_ref())
+                .is_none()
+            {
                 self.add("invalid_input", Some(cell), Some("range_requires_input"));
                 return Vec::new();
             }
@@ -877,12 +921,7 @@ pub fn extract(
         input_bounded_closure(&graph, model, &output_key, &maps.cell_to_name);
     let formula_cells: Vec<String> = closure
         .iter()
-        .filter(|k| {
-            model
-                .get_cell(k)
-                .and_then(|c| c.formula.as_ref())
-                .is_some()
-        })
+        .filter(|k| model.get_cell(k).and_then(|c| c.formula.as_ref()).is_some())
         .cloned()
         .collect();
     let mut used: BTreeSet<String> = maps.cell_to_name.values().cloned().collect();
@@ -895,15 +934,12 @@ pub fn extract(
         used.insert(name.clone());
         intermediate_names.insert(key.clone(), name);
     }
-    let out_name = model
-        .outputs
-        .iter()
-        .find_map(|(name, binding)| {
-            resolve_key(model, &binding.sheet, &binding.address)
-                .ok()
-                .filter(|k| k == &output_key)
-                .map(|_| name.clone())
-        });
+    let out_name = model.outputs.iter().find_map(|(name, binding)| {
+        resolve_key(model, &binding.sheet, &binding.address)
+            .ok()
+            .filter(|k| k == &output_key)
+            .map(|_| name.clone())
+    });
     if formula_cells.iter().any(|k| k == &output_key) {
         let name = out_name
             .clone()
@@ -1060,7 +1096,11 @@ fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
             }
         }
     }
-    fn fold(node: &CompNode, flattened: &[Json], member_cells: &HashMap<String, String>) -> CompNode {
+    fn fold(
+        node: &CompNode,
+        flattened: &[Json],
+        member_cells: &HashMap<String, String>,
+    ) -> CompNode {
         match node {
             CompNode::Call(name, args) if name == "SUM" => {
                 let folded_args: Vec<_> = args
@@ -1078,21 +1118,21 @@ fn fold_flattened(root: &CompNode, extraction: &Json) -> CompNode {
                             }
                         })
                         .collect();
-                    let cells: Vec<_> = names
-                        .iter()
-                        .map(|n| member_cells.get(n).cloned())
-                        .collect();
+                    let cells: Vec<_> =
+                        names.iter().map(|n| member_cells.get(n).cloned()).collect();
                     if cells.iter().all(|c| c.is_some()) {
                         let cells: Vec<_> = cells.into_iter().flatten().collect();
                         for entry in flattened {
-                            if entry.get("cells").and_then(|v| {
-                                serde_json::from_value::<Vec<String>>(v.clone()).ok()
-                            }) == Some(cells.clone())
+                            if entry
+                                .get("cells")
+                                .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+                                == Some(cells.clone())
                             {
                                 // Represent folded range as a special call arg via Binary marker:
                                 // use Call("SUM", [Input("__range__:Sheet!A1:A3")]) — instead,
                                 // keep as Call and let render see a synthetic input.
-                                let start = entry.get("start").and_then(|v| v.as_str()).unwrap_or("");
+                                let start =
+                                    entry.get("start").and_then(|v| v.as_str()).unwrap_or("");
                                 let end = entry.get("end").and_then(|v| v.as_str()).unwrap_or("");
                                 return CompNode::Call(
                                     "SUM".into(),
@@ -1245,9 +1285,9 @@ fn binding_to_expr(
     occurrence: Option<&Json>,
 ) -> Result<Expr, ToolkitError> {
     if let Some(arr) = binding.as_array() {
-        let item = arr.first().ok_or_else(|| {
-            ToolkitError::new("invalid_input", "empty occurrence binding")
-        })?;
+        let item = arr
+            .first()
+            .ok_or_else(|| ToolkitError::new("invalid_input", "empty occurrence binding"))?;
         if let (Some(text), Some(occ)) = (item.get("binding"), item.get("occurrence")) {
             return binding_to_expr(text, at_sheet, Some(occ));
         }
@@ -1281,7 +1321,11 @@ fn binding_to_expr(
         } else {
             String::new()
         };
-        return Ok(Expr::Range(sheet_for, start.replace('$', ""), end.replace('$', "")));
+        return Ok(Expr::Range(
+            sheet_for,
+            start.replace('$', ""),
+            end.replace('$', ""),
+        ));
     }
     let bare = CellReference::parse(sheet.clone(), &address.replace('$', ""))?;
     let (row_abs, col_abs) = if let Some(occ) = occurrence {
@@ -1383,10 +1427,7 @@ fn substitute(
         CompNode::Binary(op, left, right) => {
             let l = substitute(left, bindings, at_sheet, rewrites, occurrence_index)?;
             let r = substitute(right, bindings, at_sheet, rewrites, occurrence_index)?;
-            if rewrites
-                && op == "-"
-                && matches!(&l, Expr::Number(n, _) if *n == 0.0)
-            {
+            if rewrites && op == "-" && matches!(&l, Expr::Number(n, _) if *n == 0.0) {
                 return Ok(Expr::Unary('-', Box::new(r)));
             }
             Ok(Expr::Binary(op.clone(), Box::new(l), Box::new(r)))
@@ -1431,8 +1472,8 @@ pub fn place(
         ));
     }
     let (sheet, start, end) = parse_result(result)?;
-    let (c1, r1) = decode_ref(&start)
-        .map_err(|_| ToolkitError::new("invalid_reference", &start))?;
+    let (c1, r1) =
+        decode_ref(&start).map_err(|_| ToolkitError::new("invalid_reference", &start))?;
     let (c2, r2) = decode_ref(&end).map_err(|_| ToolkitError::new("invalid_reference", &end))?;
     let (r_lo, r_hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
     let (c_lo, c_hi) = if c1 <= c2 { (c1, c2) } else { (c2, c1) };
