@@ -1,0 +1,40 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/sin-function",
+    "https://support.microsoft.com/en-us/excel/functions/radians-function",
+    "https://support.microsoft.com/en-us/excel/functions/pi-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's SIN domain (angle in radians; SIN(0)=0; printed nests SIN(RADIANS(30))=0.5 and SIN(30*PI()/180)=0.5) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. Independent platform binary64 sine of RADIANS(30) / 30*PI()/180 is 0.49999999999999994 (Microsoft prints 0.5; engine formula-cases wrap the same nest in ROUND(...,1) for the printed surface). A result that is not finite returns #NUM!, and a zero result is unsigned. These are implementation fixtures, not Excel observations. Approximate Microsoft SIN(PI())≈0 and float-displayed primaries without ROUND / Excel pin are omitted.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 0,
+    "A2": null,
+    "A3": false,
+    "A4": "0",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=SIN(0)",
+    "B2": "=SIN(RADIANS(30))",
+    "B3": "=SIN(30*PI()/180)",
+    "B4": "=SIN(A1)",
+    "B5": "=SIN(A2)",
+    "B6": "=SIN(A3)",
+    "B7": "=SIN(A4)",
+    "B8": "=SIN(A5)",
+    "B9": "=SIN(A6)"
+  },
+  "expected": {
+    "B1": 0,
+    "B2": 0.49999999999999994,
+    "B3": 0.49999999999999994,
+    "B4": 0,
+    "B5": 0,
+    "B6": 0,
+    "B7": 0,
+    "B8": {"error": "#VALUE!"},
+    "B9": {"error": "#N/A"}
+  }
+}

@@ -7,21 +7,21 @@ implementation. Base commit: `6cc7b7625d89cbcb1fd0d1dfdf8eb4d8a66991a3`.
 Note (2026-10-26): profile 6 (XLOOKUP) came later; profile 7 adds ABS; profile 8
 adds SIGN; profile 9 adds SQRT; profile 10 adds LOG10; profile 11 adds INT;
 profile 12 adds LN; profile 13 adds EXP; profile 14 adds DEGREES; profile 15
-adds RADIANS; profile 16 adds TRUNC; profile 17 adds PI; profile 18 adds COS
-and the packaged CLI default is graph-v18. See
-[source profile 18](source-graph-v18.md).
+adds RADIANS; profile 16 adds TRUNC; profile 17 adds PI; profile 18 adds COS;
+profile 19 adds SIN and the packaged CLI default is graph-v19. See
+[source profile 19](source-graph-v19.md).
 
 ## Interfaces and ownership
 
 | Boundary | Exact path / entry | Review invariant |
 | --- | --- | --- |
-| Packaged compiler CLI | `python/workbook_forge/source_cli.py:main`; `pyproject.toml` | `workbook-forge-compile` and `python -m workbook_forge.source_cli` default to graph-v18; no repository scripts/UI/agent dependency |
+| Packaged compiler CLI | `python/workbook_forge/source_cli.py:main`; `pyproject.toml` | `workbook-forge-compile` and `python -m workbook_forge.source_cli` default to graph-v19; no repository scripts/UI/agent dependency |
 | Compatibility launcher | `tools/source_compiler.py` | Legacy numeric-v1 default retained; implementation delegates to packaged module |
 | Workbook/source compiler | `python/workbook_forge/source_graph.py:compile_workbook`, `translate`, `lower`, `execute`, `emit` | API default stays graph-v2; latest profile selected explicitly; source version is separate from workbook schema/model versions |
 | Typed source AST | `python/workbook_forge/source_graph.py:Node`, `Program`, `validate`, `import_source` | Bounded constructors and exact scaffold; expressions/defaults authoritative; unknown edits/cycles rejected |
 | OOXML generation intake | `python/workbook_forge/source_package.py:check_fidelity`; `source_graph.py:bounded_package`, `source_model` | Pinned bounded package, declared expansion/duplicate/metadata/relationship guards; not full XSD validation |
 | Execution | `python/workbook_forge/source_process.py:run_validated_source` | Caller validates full scaffold first; source and Rust executable private/pinned; retained artifact exclusively created |
-| Independent generated evaluators | `source_runtime_v2` plus `source_runtime_v{3..18}.*.udiff` (assembled by `source_graph.template`) | Frozen versioned stdlib templates through profile 18; Rust never delegates evaluation to Python. Version matrix: [source-graph-v18.md](source-graph-v18.md#source-runtime-version-matrix) |
+| Independent generated evaluators | `source_runtime_v2` plus `source_runtime_v{3..19}.*.udiff` (assembled by `source_graph.template`) | Frozen versioned stdlib templates through profile 19; Rust never delegates evaluation to Python. Version matrix: [source-graph-v19.md](source-graph-v19.md#source-runtime-version-matrix) |
 | Worksheet semantics | `python/workbook_forge/__init__.py`; `rust/src/lib.rs` | Independent typed/coercion implementations; native primitive legacy profile remains explicit |
 | Existing workbook models | `python/workbook_forge/toolkit.py`, `python_engine.py`; `rust/src/toolkit.rs` | Source lowering uses existing toolkit interchange, not a third workbook format |
 | Separate canonical path | `python/workbook_forge/model.py`, `canonical_xlsx.py`, `canonical_roundtrip.py`; `rust/src/model.rs` | Canonical export calculates/writes in Python; Rust is optional comparison. Receipt directory must be new, with no recursive cleanup |
