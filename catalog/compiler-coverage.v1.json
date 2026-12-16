@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "ae0e083d546e31302d2b7ce9531a82130579ae42bcbad0f84f23b5b749437569",
+  "formula_fixture_sha256": "3f5ed1a9e690bd0f55366fde21c7c5ad227bca63d2dff73c98c0b95fc23a5e9f",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5182,6 +5182,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dcount-apple-age",
+        "dcount-apple-pear-yield",
         "dcount-ms-height-band",
         "dcount-text-field-independent"
       ],
@@ -5709,6 +5710,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dmin-apple-pear-profit",
         "dmin-apple-pear-yield",
         "dmin-ms-apple-height",
         "dmin-ms-or-profit"
@@ -8996,6 +8998,7 @@
         "imabs-bad-text-is-num",
         "imabs-bool-is-value",
         "imabs-empty-text-is-zero",
+        "imabs-independent-3-4i",
         "imabs-microsoft-5-12i",
         "imabs-of-plain-four",
         "imabs-plain-i",
@@ -9070,6 +9073,7 @@
         "imaginary-of-i",
         "imaginary-of-minus-i",
         "imaginary-of-plain-four",
+        "imaginary-of-zero",
         "imaginary-scientific-complex"
       ],
       "languages": {
@@ -9348,8 +9352,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "imdiv-bool-is-value",
+        "imdiv-i-over-i",
         "imdiv-identical-is-one",
         "imdiv-microsoft-neg238",
+        "imdiv-minus-i-over-i",
         "imdiv-noncomplex-is-num",
         "imdiv-ten-over-two",
         "imdiv-unchanged-by-one",
@@ -9525,6 +9531,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "impower-bool-is-value",
         "impower-microsoft-2-3i-cubed",
         "impower-nonnumeric-is-value",
         "impower-one-to-five",
@@ -9567,6 +9574,7 @@
         "improduct-microsoft-complex-times-real",
         "improduct-noncomplex-is-num",
         "improduct-of-i",
+        "improduct-of-minus-i",
         "improduct-of-minus-one",
         "improduct-of-one",
         "improduct-of-zero",
@@ -9607,6 +9615,7 @@
         "imreal-noncomplex-is-num",
         "imreal-of-i",
         "imreal-of-minus-i",
+        "imreal-of-minus-one",
         "imreal-of-plain-seven",
         "imreal-scientific-complex"
       ],
@@ -9780,7 +9789,9 @@
         "imsqrt-bool-is-value",
         "imsqrt-microsoft-1-i",
         "imsqrt-noncomplex-is-num",
-        "imsqrt-of-four"
+        "imsqrt-of-four",
+        "imsqrt-of-one",
+        "imsqrt-of-zero"
       ],
       "languages": {
         "python": {
@@ -9857,6 +9868,7 @@
         "imsum-mixed-suffix-is-value",
         "imsum-noncomplex-is-num",
         "imsum-of-i",
+        "imsum-of-minus-i",
         "imsum-of-minus-one",
         "imsum-of-one",
         "imsum-of-zero",
