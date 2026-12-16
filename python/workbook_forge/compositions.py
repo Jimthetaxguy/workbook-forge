@@ -446,6 +446,22 @@ def _tree_has_range_input(node: _Node, range_input_names: set[str]) -> bool:
     return False
 
 
+def _tree_produces_array(node: _Node, range_input_names: set[str]) -> bool:
+    """True when the tree's value is array-shaped (not a scalar aggregate).
+
+    ``SUM(vals)`` is scalar even though ``vals`` is a range input; ``vals*2``
+    is array-shaped and must not be inlined through a scalar cell reference.
+    """
+    if node.kind == "input":
+        return str(node.value) in range_input_names
+    if node.kind == "call" and str(node.value).upper() in _AGGREGATES:
+        # Aggregates reduce range/array args to a scalar.
+        return False
+    if node.kind in {"binary", "unary", "call"}:
+        return any(_tree_produces_array(child, range_input_names) for child in node.children)
+    return False
+
+
 def _tree_has_bool_or_text_literal(node: _Node) -> bool:
     """True when a tree carries bool/text leaves that change SUM/AVERAGE/COUNT coercion."""
     pending = [node]
@@ -760,10 +776,10 @@ class _Lowering:
                     tree
                 ):
                     return self._add("unsupported_operation", at, "profile_difference")
-                # Same guard as range flattening: a scalar A1 to an intermediate
-                # whose tree holds a range input (e.g. A1:A2*2) would place as
-                # SUM(A1:A2*2); the worksheet refuses spill projection.
-                if _tree_has_range_input(tree, self.range_input_names):
+                # Refuse array-shaped intermediates (e.g. A1:A2*2) inlined via a
+                # scalar A1 — worksheet spill projection is unsupported. Scalar
+                # aggregates such as SUM(range) are allowed.
+                if _tree_produces_array(tree, self.range_input_names):
                     return self._add(
                         "invalid_input", key, "array_producing_intermediate"
                     )
@@ -1576,49 +1592,63 @@ def _fold_flattened(
     # with different anchors/qualification each restore their own context.
     remaining = list(flattened)
 
+    def _restored_range_arg(entry: Mapping[str, Any], names: list[str]) -> _Node:
+        start = _fold_range_endpoint(
+            entry["start"], (entry.get("anchors") or {}).get("start")
+        )
+        end = _fold_range_endpoint(
+            entry["end"], (entry.get("anchors") or {}).get("end")
+        )
+        range_sheet = entry.get("sheet")
+        qualified = bool(entry.get("qualified"))
+        if isinstance(range_sheet, str) and (
+            qualified or (at_sheet is not None and range_sheet != at_sheet)
+        ):
+            sheet_for = range_sheet
+        else:
+            sheet_for = None
+        # Defer occurrence advances to substitution (tree order).
+        return _Node(
+            "fold_consume",
+            tuple(names),
+            (_Node("range", (start, end, sheet_for)),),
+        )
+
     def fold(node: _Node) -> _Node:
         children = tuple(fold(child) for child in node.children)
         node = _Node(node.kind, node.value, children) if children != node.children else node
         if node.kind != "call" or node.value != "SUM":
             return node
-        if not all(child.kind == "input" for child in node.children):
-            return node
-        names = [str(child.value) for child in node.children]
-        # Explicit caller bindings for these intermediates must not be ignored.
-        if any(name in caller_keys for name in names):
-            return node
-        cells = [name_to_cell.get(name) for name in names]
-        if any(cell is None for cell in cells):
-            return node
-        for index, entry in enumerate(remaining):
-            if entry.get("cells") == cells:
-                entry = remaining.pop(index)
-                start = _fold_range_endpoint(
-                    entry["start"], (entry.get("anchors") or {}).get("start")
-                )
-                end = _fold_range_endpoint(
-                    entry["end"], (entry.get("anchors") or {}).get("end")
-                )
-                range_sheet = entry.get("sheet")
-                qualified = bool(entry.get("qualified"))
-                if isinstance(range_sheet, str) and (
-                    qualified or (at_sheet is not None and range_sheet != at_sheet)
-                ):
-                    sheet_for = range_sheet
-                else:
-                    sheet_for = None
-                # Defer occurrence advances to substitution (tree order).
-                return _Node(
-                    "call",
-                    "SUM",
-                    (
-                        _Node(
-                            "fold_consume",
-                            tuple(names),
-                            (_Node("range", (start, end, sheet_for)),),
-                        ),
-                    ),
-                )
+        # Restore each recorded flattened range as a contiguous input window,
+        # even when SUM also has other arguments (literals, extra refs).
+        args = list(node.children)
+        changed = True
+        while changed and remaining:
+            changed = False
+            for entry_index, entry in enumerate(remaining):
+                want = entry.get("cells")
+                if not isinstance(want, list) or not want:
+                    continue
+                width = len(want)
+                for start_i in range(0, len(args) - width + 1):
+                    window = args[start_i : start_i + width]
+                    if any(child.kind != "input" for child in window):
+                        continue
+                    names = [str(child.value) for child in window]
+                    if any(name in caller_keys for name in names):
+                        continue
+                    cells = [name_to_cell.get(name) for name in names]
+                    if cells != want:
+                        continue
+                    entry = remaining.pop(entry_index)
+                    restored = _restored_range_arg(entry, names)
+                    args = args[:start_i] + [restored] + args[start_i + width :]
+                    changed = True
+                    break
+                if changed:
+                    break
+        if args != list(node.children):
+            return _Node("call", "SUM", tuple(args))
         return node
 
     return fold(root)

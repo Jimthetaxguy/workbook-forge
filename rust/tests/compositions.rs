@@ -1376,6 +1376,81 @@ fn extract_refuses_array_producing_intermediate_on_scalar_inline() {
 }
 
 #[test]
+fn extract_allows_scalar_sum_of_range_then_arithmetic() {
+    // Independent arithmetic: SUM(1,2)+1 = 4. SUM(range) is scalar.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM(A1:A2)"},
+                "C1": {"value": null, "formula": "=B1+1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!C1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let mut eval_inputs = BTreeMap::new();
+    eval_inputs.insert(
+        "vals".into(),
+        PrimitiveValue::Range(vec![vec![Value::Number(1.0)], vec![Value::Number(2.0)]]),
+    );
+    let value = Expression::from_dict(result.get("composition").unwrap())
+        .unwrap()
+        .evaluate(&eval_inputs)
+        .unwrap();
+    assert_eq!(value, FormulaResult::Scalar(Value::Number(4.0)));
+}
+
+#[test]
+fn place_restores_flattened_range_inside_multi_arg_sum() {
+    // Independent: A1=1, A2=3 → B1=SUM(A1:A$2,1)=5; copy to B2 → SUM(A2:A$2,1)=4.
+    // Loose cells SUM(A2,A$2,1) would wrongly yield 7.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 3},
+                "B1": {"value": null, "formula": "=SUM(A1:A$2,1)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let member = result["composition"]["members"]["b1"].clone();
+    let edits = place(&member, &json!({}), "S!B1:B2", Some(&result["extraction"])).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"].as_str().unwrap().to_ascii_uppercase();
+    let second = edits[1]["formula"].as_str().unwrap().to_ascii_uppercase();
+    assert!(first.replace(' ', "").contains("A1:A$2"), "{first}");
+    assert!(second.replace(' ', "").contains("A2:A$2"), "{second}");
+    assert_eq!(
+        second.matches(',').count(),
+        1,
+        "expected one range + literal, got {second}"
+    );
+}
+
+#[test]
 fn extract_flattens_range_on_sheet_name_containing_bang() {
     // Independent arithmetic: SUM(3,4)=7. Sheet name contains '!'.
     let model: WorkbookModel = serde_json::from_value(json!({

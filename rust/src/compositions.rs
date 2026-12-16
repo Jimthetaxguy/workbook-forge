@@ -534,6 +534,25 @@ fn tree_has_range_input(node: &CompNode, range_names: &BTreeSet<String>) -> bool
     }
 }
 
+/// True when the tree's value is array-shaped (not a scalar aggregate).
+///
+/// `SUM(vals)` is scalar even though `vals` is a range input; `vals*2` is
+/// array-shaped and must not be inlined through a scalar cell reference.
+fn tree_produces_array(node: &CompNode, range_names: &BTreeSet<String>) -> bool {
+    match node {
+        CompNode::Input(name) => range_names.contains(name),
+        CompNode::Call(name, _) if AGGREGATES.contains(&name.as_str()) => {
+            // Aggregates reduce range/array args to a scalar.
+            false
+        }
+        CompNode::Call(_, args) => args.iter().any(|a| tree_produces_array(a, range_names)),
+        CompNode::Binary(_, a, b) => {
+            tree_produces_array(a, range_names) || tree_produces_array(b, range_names)
+        }
+        _ => false,
+    }
+}
+
 fn tree_has_bool_or_text_literal(node: &CompNode) -> bool {
     match node {
         CompNode::Literal(PrimitiveValue::Scalar(Value::Bool(_))) => true,
@@ -941,10 +960,10 @@ impl<'a> Lowering<'a> {
                             Some("profile_difference"),
                         );
                     }
-                    // Same guard as range flattening: a scalar A1 to an intermediate
-                    // whose tree holds a range input (e.g. A1:A2*2) would place as
-                    // SUM(A1:A2*2); the worksheet refuses spill projection.
-                    if tree_has_range_input(&tree, &self.maps.range_input_names) {
+                    // Refuse array-shaped intermediates (e.g. A1:A2*2) inlined via a
+                    // scalar A1 — worksheet spill projection is unsupported. Scalar
+                    // aggregates such as SUM(range) are allowed.
+                    if tree_produces_array(&tree, &self.maps.range_input_names) {
                         return self.add(
                             "invalid_input",
                             Some(&cell_key),
@@ -1581,63 +1600,91 @@ fn fold_flattened(
     ) -> CompNode {
         match node {
             CompNode::Call(name, args) if name == "SUM" => {
-                let folded_args: Vec<_> = args
+                let mut folded_args: Vec<_> = args
                     .iter()
                     .map(|a| fold(a, remaining, member_cells, caller_keys, at_sheet))
                     .collect();
-                if folded_args.iter().all(|a| matches!(a, CompNode::Input(_))) {
-                    let names: Vec<_> = folded_args
-                        .iter()
-                        .map(|a| {
-                            if let CompNode::Input(n) = a {
-                                n.clone()
-                            } else {
-                                String::new()
+                // Restore each recorded flattened range as a contiguous input
+                // window, even when SUM also has other arguments.
+                let mut changed = true;
+                while changed && !remaining.is_empty() {
+                    changed = false;
+                    let mut matched: Option<(usize, usize, usize)> = None;
+                    'entries: for (entry_index, entry) in remaining.iter().enumerate() {
+                        let Some(want) = entry
+                            .get("cells")
+                            .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+                        else {
+                            continue;
+                        };
+                        if want.is_empty() {
+                            continue;
+                        }
+                        let width = want.len();
+                        if folded_args.len() < width {
+                            continue;
+                        }
+                        for start_i in 0..=folded_args.len() - width {
+                            let window = &folded_args[start_i..start_i + width];
+                            if !window.iter().all(|a| matches!(a, CompNode::Input(_))) {
+                                continue;
                             }
-                        })
-                        .collect();
-                    // Explicit caller bindings for these intermediates must not be ignored.
-                    if names.iter().any(|n| caller_keys.contains(n)) {
-                        return CompNode::Call(name.clone(), folded_args);
+                            let names: Vec<String> = window
+                                .iter()
+                                .map(|a| match a {
+                                    CompNode::Input(n) => n.clone(),
+                                    _ => String::new(),
+                                })
+                                .collect();
+                            if names.iter().any(|n| caller_keys.contains(n)) {
+                                continue;
+                            }
+                            let cells: Vec<Option<&String>> =
+                                names.iter().map(|n| member_cells.get(n)).collect();
+                            if cells.iter().any(|c| c.is_none()) {
+                                continue;
+                            }
+                            let cells: Vec<String> =
+                                cells.into_iter().map(|c| c.unwrap().clone()).collect();
+                            if cells != want {
+                                continue;
+                            }
+                            matched = Some((entry_index, start_i, width));
+                            break 'entries;
+                        }
                     }
-                    let cells: Vec<_> =
-                        names.iter().map(|n| member_cells.get(n).cloned()).collect();
-                    if cells.iter().all(|c| c.is_some()) {
-                        let cells: Vec<_> = cells.into_iter().flatten().collect();
-                        if let Some(index) = remaining.iter().position(|entry| {
-                            entry
-                                .get("cells")
-                                .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
-                                == Some(cells.clone())
-                        }) {
-                            let entry = remaining.remove(index);
-                            let start = fold_endpoint_with_anchors(
-                                entry.get("start").and_then(|v| v.as_str()).unwrap_or(""),
-                                entry.get("anchors").and_then(|a| a.get("start")),
-                            );
-                            let end = fold_endpoint_with_anchors(
-                                entry.get("end").and_then(|v| v.as_str()).unwrap_or(""),
-                                entry.get("anchors").and_then(|a| a.get("end")),
-                            );
-                            let range_sheet =
-                                entry.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
-                            let qualified = entry
-                                .get("qualified")
-                                .and_then(|v| v.as_bool())
-                                .unwrap_or(false);
-                            let range_marker = if !range_sheet.is_empty()
-                                && (qualified || range_sheet != at_sheet)
-                            {
+                    if let Some((entry_index, start_i, width)) = matched {
+                        let entry = remaining.remove(entry_index);
+                        let names: Vec<String> = folded_args[start_i..start_i + width]
+                            .iter()
+                            .map(|a| match a {
+                                CompNode::Input(n) => n.clone(),
+                                _ => String::new(),
+                            })
+                            .collect();
+                        let start = fold_endpoint_with_anchors(
+                            entry.get("start").and_then(|v| v.as_str()).unwrap_or(""),
+                            entry.get("anchors").and_then(|a| a.get("start")),
+                        );
+                        let end = fold_endpoint_with_anchors(
+                            entry.get("end").and_then(|v| v.as_str()).unwrap_or(""),
+                            entry.get("anchors").and_then(|a| a.get("end")),
+                        );
+                        let range_sheet = entry.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
+                        let qualified = entry
+                            .get("qualified")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                        let range_marker =
+                            if !range_sheet.is_empty() && (qualified || range_sheet != at_sheet) {
                                 format!("__range__:{range_sheet}!{start}:{end}")
                             } else {
                                 format!("__range__:{start}:{end}")
                             };
-                            // Defer occurrence advances to substitution (tree
-                            // order) via __fold_consume__:names|__range__:...
-                            let marker =
-                                format!("__fold_consume__:{}|{range_marker}", names.join(","));
-                            return CompNode::Call("SUM".into(), vec![CompNode::Input(marker)]);
-                        }
+                        let marker = format!("__fold_consume__:{}|{range_marker}", names.join(","));
+                        let restored = CompNode::Input(marker);
+                        folded_args.splice(start_i..start_i + width, std::iter::once(restored));
+                        changed = true;
                     }
                 }
                 CompNode::Call(name.clone(), folded_args)
