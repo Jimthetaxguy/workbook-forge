@@ -13,7 +13,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Semantic specs: **466**
 - Shared fixture cases: **4009**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
-- Profile classes: `{'semantic': 354, 'unclassified': 108, 'cosmetic': 4}`
+- Profile classes: `{'semantic': 384, 'unclassified': 78, 'cosmetic': 4}`
 
 ### Catalog-only by category
 
@@ -50,7 +50,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1411 | 0.363 |
-| `python/workbook_forge/evidence.py` | 408 | `rust/src/evidence.rs` | 977 | 0.418 |
+| `python/workbook_forge/evidence.py` | 411 | `rust/src/evidence.rs` | 977 | 0.421 |
 | `python/workbook_forge/python_engine.py` | 1335 | `rust/src/toolkit.rs` | 5098 | 0.262 |
 | `python/workbook_forge/canonical_xlsx.py` | 626 | `rust/src/xlsx/mod.rs` | 2823 | 0.222 |
 

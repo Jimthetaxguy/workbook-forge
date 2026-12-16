@@ -34,10 +34,13 @@ accrual/French depreciation, A-variants/array modes, distribution
 remainders/inverses, matrix/LOOKUP/PERCENTOF, combinatorics/forecast/
 odd-coupon, inverse/odd-coupon remainders, normal/gamma-ln/Bessel/
 engineering reserves, single-IV regression, percent-rank, array
-generators, and related names as ``semantic``; zero-arg
-``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
-``unclassified``. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+generators, compatibility distribution aliases, Student-t/F/chi-square
+RT remainders, database ``D*`` criteria family, exact-integer
+``GCD``/``LCM``/``FACTDOUBLE``, ``LET``, and related names as
+``semantic``; zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as
+``cosmetic``). The rest remain ``unclassified``. The strict export gate
+treats ``unclassified`` like ``semantic``, because an unreviewed rule
+may change a value.
 """
 
 from __future__ import annotations
