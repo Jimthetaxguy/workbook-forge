@@ -42,6 +42,13 @@
       "rows": 317,
       "columns": 317,
       "observed": 100489
+    },
+    "product_over_limit": {
+      "description": "One dimension over the cap and the other >1: observed must be the full product, not max(dim).",
+      "formula": "=SEQUENCE(100001,2)",
+      "rows": 100001,
+      "columns": 2,
+      "observed": 200002
     }
   }
 }
