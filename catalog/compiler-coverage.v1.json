@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "0f532ff5ed634948e4c2d1bd8c3e0f67dce1d158a99928e9c2e63f42969ace1b",
+  "formula_fixture_sha256": "79d9e65df7554a5795832842413872630d40e0deb5997050e71cd1f5ced27ee5",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1727,6 +1727,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "bitand-independent-7-3",
         "bitand-microsoft-1-5",
         "bitand-microsoft-13-25",
         "bitand-rejects-fraction",
@@ -1762,8 +1763,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "bitlshift-independent-3-3",
         "bitlshift-microsoft-4-2",
-        "bitlshift-negative-shift-equals-right"
+        "bitlshift-negative-shift-equals-right",
+        "bitlshift-rejects-large-shift"
       ],
       "languages": {
         "python": {
@@ -1796,7 +1799,9 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "bitor-independent-1-2",
+        "bitor-independent-12-10",
         "bitor-microsoft-23-10",
+        "bitor-rejects-fraction",
         "bitor-rejects-negative"
       ],
       "languages": {
@@ -1830,6 +1835,8 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "bitrshift-independent-13-2",
+        "bitrshift-independent-16-2",
+        "bitrshift-negative-shift-equals-left",
         "bitrshift-rejects-large-shift"
       ],
       "languages": {
@@ -1863,7 +1870,9 @@
       "introduced_version_marker": "2013",
       "shared_case_ids": [
         "bitxor-independent-12-10",
+        "bitxor-independent-13-25",
         "bitxor-independent-5-3",
+        "bitxor-rejects-fraction",
         "bitxor-rejects-negative"
       ],
       "languages": {
@@ -5401,6 +5410,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dec2oct-independent-8",
         "dec2oct-microsoft-58-3",
         "dec2oct-microsoft-neg-100"
       ],
@@ -13775,6 +13785,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "oct2dec-independent-100",
         "oct2dec-microsoft-54",
         "oct2dec-microsoft-7777777533"
       ],
@@ -13808,6 +13819,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "oct2hex-independent-20",
         "oct2hex-microsoft-100-4",
         "oct2hex-microsoft-7777777533"
       ],

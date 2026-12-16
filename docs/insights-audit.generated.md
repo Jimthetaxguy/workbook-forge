@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4418**
+- Shared fixture cases: **4430**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'semantic': 462, 'cosmetic': 4}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (209)
+## Implemented functions with fewer than 5 fixture mentions (206)
 
 | Mentions | Function |
 | ---: | --- |
@@ -167,12 +167,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1 | `VARA` |
 | 2 | `BESSELY` |
 | 2 | `BINOM.INV` |
-| 2 | `BITLSHIFT` |
-| 2 | `BITRSHIFT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `CORREL` |
 | 2 | `COVARIANCE.P` |
-| 2 | `DEC2OCT` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
 | 2 | `DVARP` |
@@ -189,8 +186,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `MODE.MULT` |
 | 2 | `MULTINOMIAL` |
 | 2 | `NOT` |
-| 2 | `OCT2DEC` |
-| 2 | `OCT2HEX` |
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
 | 2 | `OR` |
@@ -221,8 +216,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `BESSELK` |
 | 3 | `BETAINV` |
 | 3 | `BIN2OCT` |
-| 3 | `BITOR` |
-| 3 | `BITXOR` |
 | 3 | `CHIDIST` |
 | 3 | `CHIINV` |
 | 3 | `CHISQ.DIST.RT` |
@@ -234,6 +227,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `COUNTBLANK` |
 | 3 | `COVAR` |
 | 3 | `CRITBINOM` |
+| 3 | `DEC2OCT` |
 | 3 | `DELTA` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -269,6 +263,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `NORM.S.INV` |
 | 3 | `NORMSDIST` |
 | 3 | `OCT2BIN` |
+| 3 | `OCT2DEC` |
+| 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |
 | 3 | `PERCENTILE` |
 | 3 | `PERCENTRANK` |
@@ -301,7 +297,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BINOM.DIST` |
 | 4 | `BINOM.DIST.RANGE` |
 | 4 | `BINOMDIST` |
-| 4 | `BITAND` |
+| 4 | `BITLSHIFT` |
+| 4 | `BITRSHIFT` |
 | 4 | `CEILING.PRECISE` |
 | 4 | `CONFIDENCE` |
 | 4 | `CONFIDENCE.NORM` |

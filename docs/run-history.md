@@ -20,6 +20,18 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — BIT*/engineering thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine BIT* remainders and
+  cheap engineering base-conversion names. Fixtures 4,418→4,430 (+12) after
+  restack onto current main.
+- **Names:** `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `BITAND`, `OCT2DEC`,
+  `DEC2OCT`, `OCT2HEX`.
+- **Expected values:** Microsoft domain remarks and independent binary /
+  octal/hex arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 
 - **Change:** Dual-engine INDEX attaches reference provenance only when its
