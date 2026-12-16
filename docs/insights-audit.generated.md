@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4098**
+- Shared fixture cases: **4110**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -148,35 +148,23 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 1 | `AVEDEV` |
 | 1 | `COVARIANCE.S` |
-| 1 | `DCOUNTA` |
 | 1 | `DEVSQ` |
-| 1 | `DMAX` |
-| 1 | `DMIN` |
-| 1 | `DPRODUCT` |
 | 1 | `DSTDEVP` |
-| 1 | `DVAR` |
 | 1 | `DVARP` |
 | 1 | `FORECAST` |
 | 1 | `FORECAST.LINEAR` |
 | 1 | `GEOMEAN` |
 | 1 | `HARMEAN` |
-| 1 | `IMCONJUGATE` |
-| 1 | `IMCOS` |
 | 1 | `IMCOSH` |
 | 1 | `IMCOT` |
 | 1 | `IMCSC` |
 | 1 | `IMCSCH` |
-| 1 | `IMEXP` |
-| 1 | `IMLN` |
 | 1 | `IMLOG10` |
 | 1 | `IMLOG2` |
-| 1 | `IMPOWER` |
 | 1 | `IMSEC` |
 | 1 | `IMSECH` |
 | 1 | `IMSIN` |
 | 1 | `IMSINH` |
-| 1 | `IMSQRT` |
-| 1 | `IMSUB` |
 | 1 | `IMTAN` |
 | 1 | `INTERCEPT` |
 | 1 | `ISLOGICAL` |
@@ -198,15 +186,27 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `CORREL` |
 | 2 | `COVARIANCE.P` |
 | 2 | `DCOUNT` |
+| 2 | `DCOUNTA` |
 | 2 | `DEC2OCT` |
+| 2 | `DMAX` |
+| 2 | `DMIN` |
+| 2 | `DPRODUCT` |
 | 2 | `DSTDEV` |
+| 2 | `DVAR` |
 | 2 | `ERF.PRECISE` |
 | 2 | `FDIST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
 | 2 | `IMARGUMENT` |
+| 2 | `IMCONJUGATE` |
+| 2 | `IMCOS` |
 | 2 | `IMDIV` |
+| 2 | `IMEXP` |
+| 2 | `IMLN` |
+| 2 | `IMPOWER` |
 | 2 | `IMREAL` |
+| 2 | `IMSQRT` |
+| 2 | `IMSUB` |
 | 2 | `ISBLANK` |
 | 2 | `ISERR` |
 | 2 | `LOGEST` |

@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (first slice)
+
+- **Change:** Added 12 shared fixture cases densifying 1-mention `IM*` /
+  database names: `IMCONJUGATE`, `IMSUB`, `IMCOS`, `IMPOWER`, `IMSQRT`,
+  `IMEXP`, `IMLN`, `DMAX`, `DMIN`, `DPRODUCT`, `DVAR`, `DCOUNTA` (IMPOWER via
+  nonnumeric `#VALUE!`; polar `i^2` deferred). Fixtures 4,098→4,110.
+  Excel-blocked float `IM*` densify and ready-now `DVARP`/`DSTDEVP` Yield
+  backlog stay for a later pass.
+- **Expected values:** Microsoft IMCOS logical `#VALUE!` remark; Microsoft
+  IMPOWER nonnumeric power `#VALUE!` (substituted for polar `i^2`→`"-1"`, which
+  needs an Excel pin / near-zero imag peel); independent exact complex text
+  (`"-i"`, `"3+2i"`, `"2"`, `"1"`, `"0"`); Microsoft tree-table
+  DMAX/DMIN/DPRODUCT/DVAR/DCOUNTA examples (96 / 75 / 800 / 8.8 / 1) — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
 ## 2026-12-16 — Thin-fixture densification (1-mention aliases)
 
 - **Change:** Added 89 shared fixture cases lifting 1-mention compatibility
