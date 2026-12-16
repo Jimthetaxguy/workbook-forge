@@ -11209,6 +11209,7 @@ fn collect_regression_matrix(
     Ok(rows)
 }
 
+#[allow(clippy::type_complexity)]
 fn regression_observation_design(
     ys_matrix: &[Vec<f64>],
     xs_matrix: Option<&[Vec<f64>]>,
