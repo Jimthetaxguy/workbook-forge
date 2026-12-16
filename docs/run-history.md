@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (twenty-fourth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DMIN`. Fixtures 4,368→4,380.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-23 tip (no optional swaps); batch-23
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(12,12)→`"0"` / IMDIV(12,12)→`"1"` /
+  IMSQRT(576)→`"24"` / IMPOWER(20,0)→`"1"` / IMLOG2(8388608)→`"23"` /
+  IMPRODUCT(12,12)→`"144"` / IMSUM(12,12)→`"24"` / IMLOG2(16777216)→`"24"` /
+  IMLOG10(10000000000000)→`"13"` / IMSQRT(625)→`"25"` / IMPOWER(21,0)→`"1"`;
+  independent DMIN of Apple-or-Pear Ages `{20,12,15,8,9}` = 8 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
 ## 2026-12-16 — IM*/database densify (twenty-third slice)
 
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now
