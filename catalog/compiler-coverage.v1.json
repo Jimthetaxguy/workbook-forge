@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "af5e42a0b080c75b3152b6dd6e009979cc70f4ec727362cc3137490ea8748c33",
+  "formula_fixture_sha256": "6e4b4dfd7ff35defdb0673bb271f389107f01f68fc174631479c66f41c492961",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -4524,6 +4524,7 @@
         "intrate-blank-optional-basis",
         "intrate-error-in-optional-basis",
         "intrate-microsoft-example",
+        "intrate-nonpositive-investment-num",
         "isoweeknum-2018-december-enters-next-iso-year",
         "isoweeknum-2021-december-boundary",
         "isoweeknum-2021-first-monday-week-1",
@@ -4625,13 +4626,18 @@
         "pricedisc-blank-cell-as-zero-basis",
         "pricedisc-independent-unrounded",
         "pricedisc-microsoft-example",
+        "pricedisc-nonpositive-discount-num",
         "pricemat-microsoft-example",
         "pricemat-negative-rate-num",
         "pricemat-omitted-basis-default-zero",
         "received-discount-factor-at-least-one-num",
         "received-microsoft-example",
+        "received-nonpositive-investment-num",
+        "received-settlement-not-before-maturity-num",
+        "received-short-period-actual360-independent",
         "second-date-time-high-boundary",
         "tbilleq-long-bill-bond-equivalent-profile",
+        "tbilleq-maturity-after-one-year-num",
         "tbilleq-microsoft-example",
         "tbilleq-nonpositive-discount-num",
         "tbillprice-independent-closed-form",
@@ -4639,6 +4645,8 @@
         "tbillprice-maturity-after-one-year-num",
         "tbillprice-microsoft-example",
         "tbillprice-nonpositive-discount-num",
+        "tbillyield-from-independent-tbillprice-5pct",
+        "tbillyield-maturity-after-one-year-num",
         "tbillyield-microsoft-example",
         "tbillyield-nonpositive-price-num",
         "text-date-d-mmm-yy",
@@ -4744,8 +4752,12 @@
         "yield-nonpositive-price-num",
         "yielddisc-error-before-nonnumeric-redemption",
         "yielddisc-microsoft-example",
+        "yielddisc-nonpositive-price-num",
+        "yielddisc-settlement-not-before-maturity-num",
         "yieldmat-microsoft-example",
-        "yieldmat-nonpositive-price-num"
+        "yieldmat-negative-rate-num",
+        "yieldmat-nonpositive-price-num",
+        "yieldmat-settlement-not-before-maturity-num"
       ],
       "languages": {
         "python": {
@@ -10018,7 +10030,8 @@
       "shared_case_ids": [
         "intrate-blank-optional-basis",
         "intrate-error-in-optional-basis",
-        "intrate-microsoft-example"
+        "intrate-microsoft-example",
+        "intrate-nonpositive-investment-num"
       ],
       "languages": {
         "python": {
@@ -14557,7 +14570,8 @@
       "shared_case_ids": [
         "pricedisc-blank-cell-as-zero-basis",
         "pricedisc-independent-unrounded",
-        "pricedisc-microsoft-example"
+        "pricedisc-microsoft-example",
+        "pricedisc-nonpositive-discount-num"
       ],
       "languages": {
         "python": {
@@ -15309,7 +15323,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "received-discount-factor-at-least-one-num",
-        "received-microsoft-example"
+        "received-microsoft-example",
+        "received-nonpositive-investment-num",
+        "received-settlement-not-before-maturity-num",
+        "received-short-period-actual360-independent"
       ],
       "languages": {
         "python": {
@@ -16078,6 +16095,7 @@
         "rate-zero-guess",
         "rate-zero-interest-loan",
         "received-microsoft-example",
+        "received-short-period-actual360-independent",
         "round",
         "round-does-not-take-a-far-value-as-the-half",
         "round-keeps-a-number-at-more-decimals-than-it-has",
@@ -16156,6 +16174,7 @@
         "tanh-microsoft-half",
         "tanh-microsoft-neg-two",
         "tbilleq-microsoft-example",
+        "tbillyield-from-independent-tbillprice-5pct",
         "tbillyield-microsoft-example",
         "tdist-alias-two-tail",
         "tinv-ms",
@@ -18678,6 +18697,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "tbilleq-long-bill-bond-equivalent-profile",
+        "tbilleq-maturity-after-one-year-num",
         "tbilleq-microsoft-example",
         "tbilleq-nonpositive-discount-num"
       ],
@@ -18748,6 +18768,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "tbillyield-from-independent-tbillprice-5pct",
+        "tbillyield-maturity-after-one-year-num",
         "tbillyield-microsoft-example",
         "tbillyield-nonpositive-price-num"
       ],
@@ -21082,7 +21104,9 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "yielddisc-error-before-nonnumeric-redemption",
-        "yielddisc-microsoft-example"
+        "yielddisc-microsoft-example",
+        "yielddisc-nonpositive-price-num",
+        "yielddisc-settlement-not-before-maturity-num"
       ],
       "languages": {
         "python": {
@@ -21115,7 +21139,9 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "yieldmat-microsoft-example",
-        "yieldmat-nonpositive-price-num"
+        "yieldmat-negative-rate-num",
+        "yieldmat-nonpositive-price-num",
+        "yieldmat-settlement-not-before-maturity-num"
       ],
       "languages": {
         "python": {

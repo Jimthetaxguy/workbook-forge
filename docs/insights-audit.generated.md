@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4033**
+- Shared fixture cases: **4045**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (231)
+## Implemented functions with fewer than 5 fixture mentions (229)
 
 | Mentions | Function |
 | ---: | --- |
@@ -262,13 +262,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `PERCENTRANK.EXC` |
 | 2 | `POISSON.DIST` |
 | 2 | `RANK.AVG` |
-| 2 | `RECEIVED` |
 | 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
 | 2 | `SUMX2MY2` |
 | 2 | `T.INV` |
-| 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
 | 2 | `TRIM` |
@@ -278,8 +276,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `VSTACK` |
 | 2 | `WEIBULL.DIST` |
 | 2 | `WRAPROWS` |
-| 2 | `YIELDDISC` |
-| 2 | `YIELDMAT` |
 | 3 | `ABS` |
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
@@ -305,7 +301,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMPRODUCT` |
 | 3 | `IMSUM` |
 | 3 | `INTERCEPT` |
-| 3 | `INTRATE` |
 | 3 | `ISERROR` |
 | 3 | `ISNA` |
 | 3 | `ISO.CEILING` |
@@ -326,7 +321,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `STEYX` |
 | 3 | `SUBSTITUTE` |
 | 3 | `T.DIST.RT` |
-| 3 | `TBILLEQ` |
 | 3 | `TRIMRANGE` |
 | 3 | `WRAPCOLS` |
 | 4 | `ACCRINTM` |
@@ -361,13 +355,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
 | 4 | `IMAGINARY` |
+| 4 | `INTRATE` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |
 | 4 | `MINVERSE` |
 | 4 | `MUNIT` |
 | 4 | `NOMINAL` |
-| 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
 | 4 | `SHEET` |
@@ -375,8 +369,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `T.DIST` |
 | 4 | `T.INV.2T` |
 | 4 | `T.TEST` |
+| 4 | `TBILLEQ` |
+| 4 | `TBILLYIELD` |
 | 4 | `TINV` |
 | 4 | `YIELD` |
+| 4 | `YIELDDISC` |
+| 4 | `YIELDMAT` |
 
 ## Documentation mention gaps
 

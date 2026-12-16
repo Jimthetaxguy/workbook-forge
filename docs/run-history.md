@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Securities / discount–maturity thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine discount / maturity /
+  treasury helpers (`RECEIVED`, `YIELDDISC`, `YIELDMAT`, `TBILLYIELD`,
+  `INTRATE`, `TBILLEQ`, `PRICEDISC`). Fixtures 4,033→4,045 (+12). Stacked on
+  regression-family densify (#355 on BIT #350); does not touch IM*/database,
+  PERCENTRANK, or BIT*/engineering name sets.
+- **Names:** `RECEIVED`, `YIELDDISC`, `YIELDMAT`, `TBILLYIELD`, `INTRATE`,
+  `TBILLEQ`, `PRICEDISC`. Case ids avoid collisions with #350/#355 tip rows and
+  existing main securities fixtures.
+- **Expected values:** Microsoft Support domain remarks and independent
+  day-count / discount arithmetic (short-period RECEIVED Actual/360;
+  TBILLYIELD from independent TBILLPRICE at 5%) — never either engine. Floats
+  wrapped in `ROUND` where needed.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — Regression-family thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine regression /
