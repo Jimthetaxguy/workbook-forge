@@ -78,7 +78,7 @@ from a source checkout. The package name in either language is `workbook_forge`.
 | Let an agent make approved edits | [AgentWorkbook](#agent-sdk-quick-start) | Read a bounded view, preview changes and submit the revision you reviewed. |
 | Inspect XML records and formula sources | [Extraction patterns](docs/extraction-patterns.md) | Match worksheet locations and namespace paths. |
 | Build a calculation without cells | [Native primitives](docs/primitives.md) | Bind inputs by name. |
-| Translate formulas into executable source | [Source compiler profile 19](docs/source-graph-v19.md) | Check the [compiler coverage map](catalog/compiler-coverage.v1.json) for your functions. |
+| Translate formulas into executable source | [Source compiler profile 20](docs/source-graph-v20.md) | Check the [compiler coverage map](catalog/compiler-coverage.v1.json) for your functions. |
 | Compare XLSX/XML/calc performance (dev-only) | [Performance](docs/performance.md), [Benchmarking](docs/benchmarking.md) | Methodology and current numbers in the performance guide; `tools/bench` fixtures are generated on demand. |
 | Observe synthetic workbooks in Excel Desktop (local) | [Excel Desktop harness](docs/excel-desktop-harness.md) | Generate → Jim runs Excel locally → compare sanitized receipts to independent expected values. |
 | Explore a workbook in the browser | [Formula Lab](web/README.md) | The browser runs Rust/WASM in a worker. The in-memory command log lasts for the session. |
@@ -422,7 +422,7 @@ outside Excel's grid. See [XLSX capabilities](docs/capabilities-xlsx.md),
 
 ## Source compiler profiles
 
-The [source compiler](docs/source-graph-v19.md) generates executable Python
+The [source compiler](docs/source-graph-v20.md) generates executable Python
 or Rust for a smaller set of formulas than the evaluators support. Check
 the [coverage map](catalog/compiler-coverage.v1.json) before choosing this path.
 
@@ -446,8 +446,9 @@ the [coverage map](catalog/compiler-coverage.v1.json) before choosing this path.
 | [17](docs/source-graph-v17.md) | Nullary `PI` (platform binary64 π; nested `DEGREES(PI())=180`) |
 | [18](docs/source-graph-v18.md) | Scalar `COS` (shared coercer + platform cosine; `COS(0)=1`; MS half-angle nests) |
 | [19](docs/source-graph-v19.md) | Scalar `SIN` (shared coercer + platform sine; `SIN(0)=0`; MS half-angle nests) |
+| [20](docs/source-graph-v20.md) | Scalar `ISNUMBER` (type-test; TRUE for numbers / date serials; text/logicals/blanks/errors → FALSE) |
 
-The packaged `workbook-forge-compile` defaults to profile 19. Profile 6 excludes
+The packaged `workbook-forge-compile` defaults to profile 20. Profile 6 excludes
 approximate, wildcard and binary lookup modes and multi-cell spill results.
 Profile versions are independent of workbook model versions.
 

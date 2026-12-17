@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 19.
+"""Engine versus generated-runtime equivalence matrix for source profile 20.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 19
+SOURCE_PROFILE = 20
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -573,6 +573,23 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("SIN", "error_propagates", "=SIN(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through SIN"),
+    # ISNUMBER (profile 20) — type-test; errors return FALSE (do not propagate)
+    Case("ISNUMBER", "number_literal_true", "=ISNUMBER(4)", {}, True,
+         "Microsoft IS functions: ISNUMBER is TRUE when value is a number"),
+    Case("ISNUMBER", "zero_is_number", "=ISNUMBER(0)", {}, True,
+         "independent: numeric zero is a number"),
+    Case("ISNUMBER", "date_serial_literal_true", "=ISNUMBER(44927)", {}, True,
+         "catalog type_profile: date/time serials count as numeric"),
+    Case("ISNUMBER", "numeric_text_false", '=ISNUMBER("2")', {}, False,
+         "catalog type_profile / shared fixture isnumber-text: numeric text is not a number"),
+    Case("ISNUMBER", "logical_true_false", "=ISNUMBER(TRUE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISNUMBER", "logical_false_false", "=ISNUMBER(FALSE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISNUMBER", "blank_is_false", "=ISNUMBER(A3)", MIXED, False,
+         "catalog type_profile: blanks return FALSE"),
+    Case("ISNUMBER", "error_is_false", "=ISNUMBER(A7)", {"A7": error("#N/A")}, False,
+         "catalog type_profile: errors return FALSE rather than propagating"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
