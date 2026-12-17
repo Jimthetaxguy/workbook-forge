@@ -1,0 +1,72 @@
+# Source graph profile 9: scalar SQRT generation
+
+Profile 9 extends the versioned generated-source dialect with `SQRT` while
+leaving profiles 2–8 unchanged. The packaged `workbook-forge-compile` command
+defaults to `graph-v9`; the compatibility launcher `tools/source_compiler.py`
+keeps its numeric-v1 default. The Python library's `compile_workbook()` API
+still selects graph-v2 unless `version=9` is supplied.
+
+## Source runtime version matrix
+
+Each profile embeds an independent stdlib runtime template. Profiles are
+additive and frozen once shipped; prefer a new profile over editing an older
+template. Profiles 3–9 are stored as unified diffs layered on profile 2 and
+assembled by `source_graph.template`.
+
+| Profile | Python template | Rust template | Doc | Notable dialect |
+| --- | --- | --- | --- | --- |
+| 2 | `source_runtime_v2.py` | `source_runtime_v2.rs` | [source-graph-v2.md](source-graph-v2.md) | SUM, scalar arithmetic, references |
+| 3 | `source_runtime_v3.py.udiff` | `source_runtime_v3.rs.udiff` | [source-graph-v3.md](source-graph-v3.md) | Multi-sheet, lazy IF/IFERROR |
+| 4 | `source_runtime_v4.py.udiff` | `source_runtime_v4.rs.udiff` | [source-graph-v4.md](source-graph-v4.md) | Comparisons |
+| 5 | `source_runtime_v5.py.udiff` | `source_runtime_v5.rs.udiff` | [source-graph-v5.md](source-graph-v5.md) | AVERAGE |
+| 6 | `source_runtime_v6.py.udiff` | `source_runtime_v6.rs.udiff` | [source-graph-v6.md](source-graph-v6.md) | Bounded XLOOKUP |
+| 7 | `source_runtime_v7.py.udiff` | `source_runtime_v7.rs.udiff` | [source-graph-v7.md](source-graph-v7.md) | Scalar ABS |
+| 8 | `source_runtime_v8.py.udiff` | `source_runtime_v8.rs.udiff` | [source-graph-v8.md](source-graph-v8.md) | Scalar SIGN |
+| 9 | `source_runtime_v9.py.udiff` | `source_runtime_v9.rs.udiff` | this page | Scalar SQRT |
+
+```sh
+workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v9
+workbook-forge-compile translate bundle/program.rs second.py --origin rust --destination python
+workbook-forge-compile emit second.py bundle/manifest.json output.xlsx --language python --inputs "{}"
+```
+
+Source profile versions are distinct from workbook schema/model versions. This
+slice does not bump `schema_version` or `model_version`.
+
+## Exact SQRT profile
+
+Independent Rust/Python implementations accept exactly one scalar argument and
+return its non-negative square root. A negative number returns `#NUM!`.
+Coercion follows the shared Forge scalar numeric coercer already used by unary
+minus, arithmetic, ABS, and SIGN in the generated runtimes: blank → 0, Boolean →
+1/0, empty text → 0, ASCII decimal/exponent numeric text → number, nonnumeric
+text → `#VALUE!`, typed errors propagate, and a calculated zero carries no
+sign. A non-finite square-root result returns `#NUM!` through the shared `num()`
+constructor. Range and array arguments are refused at compile time
+(`unsupported_shape`); wrong arity fails with `unsupported_formula`.
+
+Microsoft documents `SQRT(number)` and the examples `SQRT(16)=4`,
+`SQRT(-16)=#NUM!`, and `SQRT(ABS(-16))=4`
+([SQRT function](https://support.microsoft.com/en-us/excel/functions/sqrt-function)).
+Mixed-error precedence and subtype coercions beyond that page remain the local
+Forge profile recorded in `catalog/formulas.json`; they are not Excel-observed
+here.
+
+## Still not translated
+
+Every inventory name outside
+`SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` still
+has `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
+(both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
+source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/`INT`
+and other dual-engine functions are still deferred to later profiles.
+
+## Evidence
+
+`fixtures/sqrt-source-cases.v1.json` supplies independently derived expected
+values for Microsoft's printed examples, blank/Boolean/numeric-text coercion,
+nonnumeric text, error propagation, nested ABS, and unsigned zero.
+`python/tests/test_source_graph_v9.py` executes and translates generated source
+through all four same-language/cross-language routes and exercises XLSX
+export/reopen. Expected values establish the local implementation profile, not
+an Excel observation.

@@ -1,0 +1,40 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/sqrt-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's SQRT examples and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 9,
+    "A2": null,
+    "A3": true,
+    "A4": "25",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=SQRT(16)",
+    "B2": "=SQRT(-16)",
+    "B3": "=SQRT(ABS(-16))",
+    "B4": "=SQRT(A1)",
+    "B5": "=SQRT(A2)",
+    "B6": "=SQRT(A3)",
+    "B7": "=SQRT(A4)",
+    "B8": "=SQRT(A5)",
+    "B9": "=SQRT(A6)",
+    "B10": "=SQRT(0)"
+  },
+  "expected": {
+    "B1": 4,
+    "B2": {"error": "#NUM!"},
+    "B3": 4,
+    "B4": 3,
+    "B5": 0,
+    "B6": 1,
+    "B7": 5,
+    "B8": {"error": "#VALUE!"},
+    "B9": {"error": "#N/A"},
+    "B10": 0
+  }
+}

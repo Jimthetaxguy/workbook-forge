@@ -821,6 +821,20 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `semantic` pilot names; insights appendix regenerated.
 - **Left unclassified:** all other implemented functions; still zero
   `excel_observed`.
+## 2026-12-16 — Source compiler profile 9 SQRT
+
+- **Change:** Added scalar `SQRT` to generated-source profile 9 for independent
+  Rust and Python runtimes. Profiles 2–8 stay frozen; packaged CLI default
+  moves to `graph-v9`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); negative → `#NUM!`; ranges refused at
+  compile time.
+- **Expected values:** Microsoft SQRT examples (`SQRT(16)`, `SQRT(-16)`,
+  `SQRT(ABS(-16))`) plus independent coercion arithmetic — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
+
 ## 2026-12-16 — Source compiler profile 8 SIGN
 
 - **Change:** Added scalar `SIGN` to generated-source profile 8 for independent
