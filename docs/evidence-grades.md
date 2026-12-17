@@ -44,23 +44,25 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Two hundred four functions are `semantic`, including the prior
+Two hundred thirty-four functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
-day-count/trig/`FACT`/`TEXT`/`EFFECT`, `INDEX`, `LARGE`/`SMALL`, and
-related names) and a seventh batch where
+day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
+`AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, `INDEX`, `LARGE`/`SMALL`,
+and related names) and an eighth batch where
 [behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: rate/dollar finance (`NOMINAL`, `RRI`, `PDURATION`, `DOLLARDE`,
-`DOLLARFR`, `ISPMT`, `FVSCHEDULE`), engineering base conversion
-(`BIN2DEC`, `DEC2BIN`, `HEX2DEC`, `DEC2HEX`, `OCT2DEC`, `DEC2OCT`,
-`BIN2HEX`, `HEX2BIN`), cash-flow finance (`NPV`, `IRR`, `MIRR`, `XNPV`,
-`XIRR`, `RATE`), remaining base cross-paths (`BIN2OCT`, `HEX2OCT`,
-`OCT2BIN`, `OCT2HEX`), aggregate maps (`AGGREGATE`, `SUBTOTAL`), and
-distribution kernels (`ERF`, `ERFC`, `NORM.DIST`). Four zero-arg
-constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
-can change their calculated value. Everything else remains
-`unclassified`. Promoting a function to `expected_value` or
+value: array shaping (`TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`,
+`TAKE`, `DROP`, `EXPAND`, `WRAPCOLS`, `WRAPROWS`), remaining ERF/normal
+kernels (`ERF.PRECISE`, `ERFC.PRECISE`, `NORM.S.DIST`, `NORM.INV`,
+`NORM.S.INV`), complex parse (`COMPLEX`, `IMABS`), TVM/payment components
+(`FV`, `PV`, `PMT`, `NPER`, `IPMT`, `PPMT`), and reserve backfill
+(`TRIMRANGE`, `SORTBY`, `CHOOSECOLS`, `CHOOSEROWS`, `CUMIPMT`, `CUMPRINC`,
+`VALUETOTEXT`). Seven original plan names were already classified on the
+batch-6 tip (`ERF`, `ERFC`, `NORM.DIST`, `AGGREGATE`, `SUBTOTAL`, `LARGE`,
+`SMALL`). Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`, `NA`,
+`PI`): no Forge profile can change their calculated value. Everything else
+remains `unclassified`. Promoting a function to `expected_value` or
 `excel_observed`, or classifying further functions `cosmetic` or
 `semantic`, is a reviewed change, not something a tool infers.
 

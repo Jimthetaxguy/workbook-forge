@@ -27,8 +27,9 @@ classified (prior expand batches covering selection, rounding, dates,
 lookups, criteria, calendars, range stats, scalar math, dimensions,
 bitwise/base, locale formatters, trigonometry families, text formats,
 rate/dollar and cash-flow finance, engineering base conversion,
-aggregate maps, distribution kernels, and related names as ``semantic``;
-zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
+aggregate maps, distribution kernels, array shaping, TVM/payment
+components, complex parse, and related names as ``semantic``; zero-arg
+``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
 ``unclassified``. The strict export gate treats ``unclassified`` like
 ``semantic``, because an unreviewed rule may change a value.
 """
