@@ -2,10 +2,10 @@
 
 Profile 14 extends the versioned generated-source dialect with `DEGREES` while
 leaving profiles 2–13 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v18` after profile 18; pass `--profile graph-v14` for this
+defaults to `graph-v19` after profile 19; pass `--profile graph-v14` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=14` is supplied. Current tip: [source profile 18](source-graph-v18.md).
+graph-v2 unless `version=14` is supplied. Current tip: [source profile 19](source-graph-v19.md).
 
 ## Source runtime version matrix
 
@@ -71,7 +71,7 @@ Every inventory name outside
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
 `SIN`/`TAN` and other dual-engine functions are still deferred to later
-profiles. Profile 18 adds `COS`. Profile 15 adds `RADIANS`. Profile 16 adds `TRUNC`. Profile 17 adds `PI`.
+profiles. Profile 19 adds `SIN`. Profile 18 adds `COS`. Profile 15 adds `RADIANS`. Profile 16 adds `TRUNC`. Profile 17 adds `PI`.
 
 ## Evidence
 

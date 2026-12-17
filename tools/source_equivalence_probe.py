@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 18.
+"""Engine versus generated-runtime equivalence matrix for source profile 19.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 18
+SOURCE_PROFILE = 19
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -553,6 +553,26 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("COS", "error_propagates", "=COS(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through COS"),
+    # SIN (profile 19)
+    Case("SIN", "zero_is_zero", "=SIN(0)", {}, 0.0,
+         "independent: sin(0)=0; Microsoft SIN(0) surface; unsigned zero"),
+    Case("SIN", "radians_30_platform_half", "=SIN(RADIANS(30))", {}, 0.49999999999999994,
+         "Microsoft prints SIN(RADIANS(30))=0.5; independent platform binary64 sine "
+         "of RADIANS(30) is 0.49999999999999994 (formula-cases use ROUND(...,1) for the "
+         "printed surface) — never engine-derived"),
+    Case("SIN", "thirty_pi_over_180_platform_half", "=SIN(30*PI()/180)", {}, 0.49999999999999994,
+         "Microsoft prints SIN(30*PI()/180)=0.5; same independent platform binary64 "
+         "surface as SIN(RADIANS(30))"),
+    Case("SIN", "blank_is_zero", "=SIN(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; sin(0)=0"),
+    Case("SIN", "logical_false_is_zero", "=SIN(FALSE)", {}, 0.0,
+         "shared Forge scalar numeric coercer: FALSE becomes 0; sin(0)=0"),
+    Case("SIN", "numeric_text_zero_is_zero", '=SIN("0")', {}, 0.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; sin(0)=0"),
+    Case("SIN", "non_numeric_text_is_value_error", '=SIN("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("SIN", "error_propagates", "=SIN(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through SIN"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

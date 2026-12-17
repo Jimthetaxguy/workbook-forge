@@ -821,6 +821,25 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `semantic` pilot names; insights appendix regenerated.
 - **Left unclassified:** all other implemented functions; still zero
   `excel_observed`.
+## 2026-12-16 — Source compiler profile 19 SIN
+
+- **Change:** Added scalar `SIN` to generated-source profile 19 for independent
+  Rust and Python runtimes. Profiles 2–18 stay frozen; packaged CLI default
+  moves to `graph-v19`. Runtime uses the shared Forge scalar numeric coercer
+  then platform `math.sin` / `f64::sin`; non-finite → `#NUM!`; unsigned zero.
+  Ranges refused at compile time (`unsupported_shape`); wrong arity →
+  `unsupported_formula`. Completes the forward circular pair after COS once
+  PI+RADIANS are on the dialect.
+- **Expected values:** Independent `SIN(0)=0` (unsigned); Microsoft-printed
+  `SIN(RADIANS(30))=0.5` / `SIN(30*PI()/180)=0.5` pinned as independent
+  platform binary64 `0.49999999999999994` (formula-cases use `ROUND(...,1)` for
+  the printed surface) — never either engine. Approximate `SIN(PI())≈0`
+  omitted.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Source compiler profile 18 COS
 
 - **Change:** Added scalar `COS` to generated-source profile 18 for independent
