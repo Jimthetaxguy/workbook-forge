@@ -3868,6 +3868,39 @@ def _linest_sum_finite_terms(values: list[float]) -> float:
         return _linest_ldexp(folded, exp)
 
 
+def _linest_round_expansion_exp(
+    expansion: list[tuple[float, int]],
+) -> float:
+    """Round a ``(mantissa, exp)`` expansion to one binary64 (or ±inf).
+
+    A single component can overflow ``ldexp`` even when a negative residual
+    makes the complete sum finite (near ``MAX_FLOAT`` intercepts). Shift
+    exponents so the largest normalized component lands at ``exp ≤ 1023``
+    (always finite), compensated-sum the shifted terms, then ``ldexp`` the
+    shift back — only then does overflow mean the exact sum is out of range.
+    """
+    if not expansion:
+        return 0.0
+    max_exp = max(exponent for _, exponent in expansion)
+    # Normalized mantissas are in [0.5, 1); exp ≤ 1023 ⇒ value ≤ 2^1023 finite.
+    shift = max(0, max_exp - 1023)
+    finite_terms: list[float] = []
+    for mantissa, exponent in expansion:
+        value = _linest_ldexp(mantissa, exponent - shift)
+        if math.isfinite(value):
+            if value != 0.0:
+                finite_terms.append(value)
+            continue
+        if mantissa != 0.0:
+            return math.copysign(math.inf, mantissa)
+    if not finite_terms:
+        return 0.0
+    folded = _linest_sum_finite_terms(finite_terms)
+    if shift == 0:
+        return folded
+    return _linest_ldexp(folded, shift)
+
+
 def _linest_fold_exponent_terms(
     mantissas: list[float], exponents: list[int]
 ) -> float:
@@ -3879,9 +3912,10 @@ def _linest_fold_exponent_terms(
     rounding residuals survive until they meet other magnitudes (exact cross
     product 3 from ``2^54-(2^53-1)-(2^53-2)``). Far-apart exponents stay as
     separate expansion components so small contributions are not underflowed
-    before large ones cancel (e.g. ±1e200 before ±1e-200). Surviving finite
-    pieces are compensated-summed; a component that still overflows float range
-    after cancellation means the exact sum is out of range.
+    before large ones cancel (e.g. ±1e200 before ±1e-200). The complete
+    expansion is rounded as a whole before any range check so a leading
+    overflow-scale component with a canceling residual does not spuriously
+    reject a representable sum.
     """
     if not mantissas:
         return 0.0
@@ -3893,20 +3927,7 @@ def _linest_fold_exponent_terms(
         expansion = _linest_grow_expansion_exp(
             expansion, normalized, exponent + exp_adj
         )
-    if not expansion:
-        return 0.0
-    finite_terms: list[float] = []
-    for mantissa, exponent in expansion:
-        value = _linest_ldexp(mantissa, exponent)
-        if math.isfinite(value):
-            if value != 0.0:
-                finite_terms.append(value)
-            continue
-        if mantissa != 0.0:
-            return math.copysign(math.inf, mantissa)
-    if not finite_terms:
-        return 0.0
-    return _linest_sum_finite_terms(finite_terms)
+    return _linest_round_expansion_exp(expansion)
 
 
 def _linest_sum_of_products_scaled(

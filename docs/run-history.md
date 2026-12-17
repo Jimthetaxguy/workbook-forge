@@ -92,7 +92,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   predictors cannot drop or overflow representable coeffs. Coverage/catalog
   counts unchanged (`LINEST` already conformance-tested); fixtures continued
   through densify packs on main, then +1 wide-xp-cancel → 4,672, then +1
-  exp-bucket-residual → 4,673.
+  exp-bucket-residual → 4,673, then +1 expansion-overflow-round → 4,674.
   Displayed multi-IV SS restore uses range-safe `value·scale·scale` (no
   materialized `y_scale²`) so scales near `1e154` keep representable ssreg /
   ssresid. Multi-IV `X'y` uses compensated product sums so canceling huge y
@@ -109,7 +109,10 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `(mantissa, exp)` expansion (not same-exponent bucket collapse) so canceling
   ±1e200 cross-products cannot underflow ±1e-200 terms (`{5e199,5e-201,0}`
   wide-xp-cancel) and same-exponent rounding residuals survive across bucket
-  boundaries (`{4503599627370496,0.75,0}` exp-bucket-residual).
+  boundaries (`{4503599627370496,0.75,0}` exp-bucket-residual). Completing an
+  expansion rounds as a whole before range-checking so a leading overflow-scale
+  component with a canceling residual cannot spuriously `#NUM!` near
+  `MAX_FLOAT` (`{2^970,-2^970,MAX_FLOAT}` expansion-overflow-round).
 - **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
   collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from

@@ -6791,32 +6791,26 @@ fn linest_sum_finite_terms(values: &[f64]) -> f64 {
     linest_ldexp(folded, exp)
 }
 
-fn linest_fold_exponent_terms(mantissas: &[f64], exponents: &[i32]) -> f64 {
-    // Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
-    // Every term enters a two-sum (mantissa, exp) expansion so canceling
-    // overflow-scale products can resolve before any ldexp. Same-exponent
-    // rounding residuals survive until they meet other magnitudes. Far-apart
-    // exponents stay as separate expansion components so small contributions
-    // are not underflowed before large ones cancel. Surviving finite pieces
-    // are compensated-summed; a component that still overflows after
-    // cancellation means the exact sum is out of range.
-    if mantissas.is_empty() {
-        return 0.0;
-    }
-    let mut expansion: Vec<(f64, i32)> = Vec::new();
-    for (&mantissa, &exponent) in mantissas.iter().zip(exponents.iter()) {
-        if mantissa == 0.0 {
-            continue;
-        }
-        let (normalized, exp_adj) = linest_frexp(mantissa);
-        expansion = linest_grow_expansion_exp(&expansion, normalized, exponent + exp_adj);
-    }
+fn linest_round_expansion_exp(expansion: &[(f64, i32)]) -> f64 {
+    // Round a (mantissa, exp) expansion to one binary64 (or ±inf).
+    // A single component can overflow ldexp even when a negative residual
+    // makes the complete sum finite (near MAX_FLOAT intercepts). Shift
+    // exponents so the largest normalized component lands at exp ≤ 1023
+    // (always finite), compensated-sum the shifted terms, then ldexp the
+    // shift back — only then does overflow mean the exact sum is out of range.
     if expansion.is_empty() {
         return 0.0;
     }
+    let max_exp = expansion
+        .iter()
+        .map(|&(_, exponent)| exponent)
+        .max()
+        .unwrap_or(0);
+    // Normalized mantissas are in [0.5, 1); exp ≤ 1023 ⇒ value ≤ 2^1023 finite.
+    let shift = i32::max(0, max_exp - 1023);
     let mut finite_terms = Vec::new();
-    for &(mantissa, exponent) in &expansion {
-        let value = linest_ldexp(mantissa, exponent);
+    for &(mantissa, exponent) in expansion {
+        let value = linest_ldexp(mantissa, exponent - shift);
         if value.is_finite() {
             if value != 0.0 {
                 finite_terms.push(value);
@@ -6830,7 +6824,35 @@ fn linest_fold_exponent_terms(mantissas: &[f64], exponents: &[i32]) -> f64 {
     if finite_terms.is_empty() {
         return 0.0;
     }
-    linest_sum_finite_terms(&finite_terms)
+    let folded = linest_sum_finite_terms(&finite_terms);
+    if shift == 0 {
+        return folded;
+    }
+    linest_ldexp(folded, shift)
+}
+
+fn linest_fold_exponent_terms(mantissas: &[f64], exponents: &[i32]) -> f64 {
+    // Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
+    // Every term enters a two-sum (mantissa, exp) expansion so canceling
+    // overflow-scale products can resolve before any ldexp. Same-exponent
+    // rounding residuals survive until they meet other magnitudes. Far-apart
+    // exponents stay as separate expansion components so small contributions
+    // are not underflowed before large ones cancel. The complete expansion is
+    // rounded as a whole before any range check so a leading overflow-scale
+    // component with a canceling residual does not spuriously reject a
+    // representable sum.
+    if mantissas.is_empty() {
+        return 0.0;
+    }
+    let mut expansion: Vec<(f64, i32)> = Vec::new();
+    for (&mantissa, &exponent) in mantissas.iter().zip(exponents.iter()) {
+        if mantissa == 0.0 {
+            continue;
+        }
+        let (normalized, exp_adj) = linest_frexp(mantissa);
+        expansion = linest_grow_expansion_exp(&expansion, normalized, exponent + exp_adj);
+    }
+    linest_round_expansion_exp(&expansion)
 }
 
 fn linest_scaled_dot(

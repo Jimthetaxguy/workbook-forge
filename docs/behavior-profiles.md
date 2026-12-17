@@ -628,6 +628,9 @@ never a materialized `y/y_scale`, which underflows small responses);
 frexp mantissa terms fold via a two-sum `(mantissa, exp)` expansion so
 canceling large products do not underflow smaller contributions before the
 sum and same-exponent rounding residuals survive across magnitude buckets;
+the complete expansion is rounded before any range check so a leading
+overflow-scale component with a canceling residual cannot reject a
+representable near-`MAX_FLOAT` sum;
 compensated sums keep canceling huge y contributions from rounding away a
 representable cross-product so huge finite y and canceling scale ratios
 still yield representable coefficients. When the response was
