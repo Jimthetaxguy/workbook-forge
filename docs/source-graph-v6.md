@@ -2,10 +2,10 @@
 
 Profile 6 extends the versioned generated-source dialect with XLOOKUP while
 leaving profiles 2–5 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v21` after profile 21; pass `--profile graph-v6` for this
+defaults to `graph-v22` after profile 22; pass `--profile graph-v6` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=6` is supplied. Current tip: [source profile 21](source-graph-v21.md).
+graph-v2 unless `version=6` is supplied. Current tip: [source profile 22](source-graph-v22.md).
 
 ## Source runtime version matrix
 

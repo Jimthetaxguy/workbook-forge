@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 21.
+"""Engine versus generated-runtime equivalence matrix for source profile 22.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 21
+SOURCE_PROFILE = 22
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -613,6 +613,25 @@ CASES = [
          "catalog type_profile: blanks return FALSE (distinct from empty text)"),
     Case("ISTEXT", "error_is_false", "=ISTEXT(A7)", {"A7": error("#N/A")}, False,
          "catalog type_profile: errors return FALSE rather than propagating"),
+    # ISBLANK (profile 22) — blank-test; errors return FALSE (do not propagate)
+    Case("ISBLANK", "blank_cell_true", "=ISBLANK(A3)", MIXED, True,
+         "Microsoft IS functions: ISBLANK is TRUE when value refers to an empty cell"),
+    Case("ISBLANK", "empty_text_false", '=ISBLANK("")', {}, False,
+         "catalog blank_profile: empty text is not blank"),
+    Case("ISBLANK", "stored_empty_text_false", "=ISBLANK(A2)", {"A2": ""}, False,
+         "catalog blank_profile: stored empty text is not blank"),
+    Case("ISBLANK", "number_literal_false", "=ISBLANK(0)", {}, False,
+         "Microsoft / independent: numbers are not empty cells"),
+    Case("ISBLANK", "nonzero_number_false", "=ISBLANK(4)", {}, False,
+         "Microsoft / independent: numbers are not empty cells"),
+    Case("ISBLANK", "logical_true_false", "=ISBLANK(TRUE)", {}, False,
+         "Microsoft / independent: logicals are not empty cells"),
+    Case("ISBLANK", "logical_false_false", "=ISBLANK(FALSE)", {}, False,
+         "Microsoft / independent: logicals are not empty cells"),
+    Case("ISBLANK", "text_literal_false", '=ISBLANK("abc")', {}, False,
+         "Microsoft / independent: text is not blank"),
+    Case("ISBLANK", "error_is_false", "=ISBLANK(A7)", {"A7": error("#N/A")}, False,
+         "IS-family pattern: errors return FALSE rather than propagating"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

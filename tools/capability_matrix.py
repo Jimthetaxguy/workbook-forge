@@ -57,7 +57,7 @@ Rules, in the order the code applies them:
    ``supported`` evaluate rows and is ``none`` on ``untested``,
    ``not-applicable`` and emit-source rows.
    ``emit-source`` on the source routes is ``supported`` for
-   ``FUNCTIONS_BY_VERSION[21]`` and otherwise the refusal source_graph.py raises
+   ``FUNCTIONS_BY_VERSION[22]`` and otherwise the refusal source_graph.py raises
   for any other call; ``evaluate`` there is ``untested`` for those twenty and
   ``not-applicable`` for the rest. Package operations are claims about corpus
   categories, so they are ``not-applicable`` for a function.

@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 22 ISBLANK
+
+- **Change:** Added scalar `ISBLANK` to generated-source profile 22 for
+  independent Rust and Python runtimes. Profiles 2–21 stay frozen; packaged CLI
+  default moves to `graph-v22`. Runtime blank-tests the evaluated value (no
+  shared `number()` coercer): TRUE for blank tags (`z` / `V::Z`); empty text
+  `""`, numbers, logicals, non-blank text, and errors → FALSE (errors do not
+  propagate). Ranges refused at compile time (`unsupported_shape`); wrong
+  arity → `unsupported_formula`. Continues the info batch after ISTEXT.
+- **Expected values:** Microsoft IS functions + catalog blank_profile exact
+  booleans only (`ISBLANK` blank cell = TRUE, `ISBLANK("")=FALSE`,
+  numbers/logicals/text/`#N/A` → FALSE) — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT/ISBLANK
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source. `ISLOGICAL` / `ISERR*` deferred.
+
 ## 2026-12-16 — Source compiler profile 21 ISTEXT
 
 - **Change:** Added scalar `ISTEXT` to generated-source profile 21 for
