@@ -1077,6 +1077,36 @@ def test_place_scopes_set_form_occurrences_to_source_member_on_relocate():
     assert C.place(envelope, {}, "S!D1:D2", extraction=ext) == edits
 
 
+def test_set_member_with_source_cell_loads_as_expression():
+    # Codex P2: source_cell must not break Expression.from_dict on set members.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                    "C1": {"value": None, "formula": "=B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    member = result["composition"]["members"]["b1"]
+    assert member.get("source_cell") == "S!B1", member
+    expression = Expression.from_dict(member)
+    assert expression.evaluate({"a": 1}) == 2.0
+    # Unknown extras still refuse.
+    with pytest.raises(Exception):
+        Expression.from_dict({**member, "extra": True})
+
+
 def test_place_disambiguates_same_shape_set_members_by_source_cell():
     # B1=$A$1+1 and B2=A1+2 share input-ref counts; place b2 must keep relative A1.
     document = {

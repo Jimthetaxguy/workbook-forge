@@ -2095,6 +2095,53 @@ fn place_scopes_set_form_occurrences_to_source_member_on_relocate() {
 }
 
 #[test]
+fn set_member_with_source_cell_loads_as_expression() {
+    // Codex P2: source_cell must not break Expression::from_dict on set members.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=A1+1"},
+                "C1": {"value": null, "formula": "=B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let member = &result["composition"]["members"]["b1"];
+    assert_eq!(
+        member.get("source_cell").and_then(|v| v.as_str()),
+        Some("S!B1"),
+        "{member}"
+    );
+    let expression = Expression::from_dict(member).unwrap();
+    let mut eval = BTreeMap::new();
+    eval.insert("a".into(), PrimitiveValue::Scalar(Value::Number(1.0)));
+    assert_eq!(
+        expression.evaluate(&eval).unwrap(),
+        FormulaResult::Scalar(Value::Number(2.0))
+    );
+    let mut with_extra = member.clone();
+    with_extra
+        .as_object_mut()
+        .unwrap()
+        .insert("extra".into(), json!(true));
+    assert_eq!(
+        Expression::from_dict(&with_extra).unwrap_err().code,
+        "invalid_expression"
+    );
+}
+
+#[test]
 fn place_disambiguates_same_shape_set_members_by_source_cell() {
     // B1=$A$1+1 and B2=A1+2: place b2 must keep relative A1, not borrow $A$1.
     let model: WorkbookModel = serde_json::from_value(json!({

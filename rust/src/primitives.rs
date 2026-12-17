@@ -419,16 +419,19 @@ impl Expression {
         Ok(document)
     }
     pub fn from_dict(document: &Json) -> Result<Self> {
-        let envelope = document
+        let mut envelope = document
             .as_object()
-            .ok_or_else(|| invalid("expression envelope must be an object"))?;
-        exact(envelope, &["schema_version", "expression"])?;
+            .ok_or_else(|| invalid("expression envelope must be an object"))?
+            .clone();
+        // Optional set-form place metadata; ignored for evaluation.
+        envelope.remove("source_cell");
+        exact(&envelope, &["schema_version", "expression"])?;
         if envelope["schema_version"].as_u64() != Some(1) {
             return Err(invalid("schema_version must be integer 1"));
         }
         preflight_json_tree(&envelope["expression"])?;
         let node = decode_node(&envelope["expression"])?;
-        byte_limit(document)?;
+        byte_limit(&Json::Object(envelope.clone()))?;
         Self::checked(node, false)
     }
     fn check_envelope_size(&self) -> Result<()> {
