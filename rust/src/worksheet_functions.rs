@@ -6708,62 +6708,129 @@ fn linest_sum_of_products_scaled(factors: &[(f64, f64)], scale_left: f64, scale_
     linest_scaled_dot(factors, scale_left, scale_right, 1.0)
 }
 
+fn linest_two_sum(left: f64, right: f64) -> (f64, f64) {
+    // Knuth two-sum: exact left+right as (sum, residual) in binary64.
+    let total = left + right;
+    let residual_right = total - left;
+    let residual = (left - (total - residual_right)) + (right - residual_right);
+    (total, residual)
+}
+
+fn linest_grow_expansion_exp(
+    expansion: &[(f64, i32)],
+    mantissa: f64,
+    exponent: i32,
+) -> Vec<(f64, i32)> {
+    // Add one frexp term into a non-overlapping (mantissa, exp) expansion.
+    if mantissa == 0.0 {
+        return expansion.to_vec();
+    }
+    let mut q_m = mantissa;
+    let mut q_e = exponent;
+    let mut out = Vec::new();
+    for &(mut a_m, mut a_e) in expansion {
+        if q_m == 0.0 {
+            out.push((a_m, a_e));
+            continue;
+        }
+        if a_e < q_e {
+            std::mem::swap(&mut a_m, &mut q_m);
+            std::mem::swap(&mut a_e, &mut q_e);
+        }
+        let gap = a_e - q_e;
+        if gap >= 1024 {
+            out.push((a_m, a_e));
+            continue;
+        }
+        let aligned = if gap == 0 {
+            q_m
+        } else {
+            linest_ldexp(q_m, -gap)
+        };
+        if aligned == 0.0 && q_m != 0.0 {
+            out.push((a_m, a_e));
+            continue;
+        }
+        let (total, residual) = linest_two_sum(a_m, aligned);
+        if total != 0.0 {
+            let (total_m, total_adj) = linest_frexp(total);
+            out.push((total_m, a_e + total_adj));
+        }
+        if residual != 0.0 {
+            let (residual_m, residual_adj) = linest_frexp(residual);
+            q_m = residual_m;
+            q_e = a_e + residual_adj;
+        } else {
+            q_m = 0.0;
+        }
+    }
+    if q_m != 0.0 {
+        out.push((q_m, q_e));
+    }
+    out
+}
+
+fn linest_sum_finite_terms(values: &[f64]) -> f64 {
+    // Compensated sum of finite floats. When canceling near-overflow terms
+    // make a direct Neumaier sum overflow intermediates, scale by a power of
+    // two, sum in unit range, then ldexp back.
+    let direct = linest_compensated_sum(values);
+    if direct.is_finite() {
+        return direct;
+    }
+    let max_abs = values.iter().fold(0.0_f64, |acc, &v| acc.max(v.abs()));
+    if max_abs == 0.0 {
+        return 0.0;
+    }
+    let (_, exp) = linest_frexp(max_abs);
+    let scaled: Vec<f64> = values
+        .iter()
+        .map(|&value| linest_ldexp(value, -exp))
+        .collect();
+    let folded = linest_compensated_sum(&scaled);
+    linest_ldexp(folded, exp)
+}
+
 fn linest_fold_exponent_terms(mantissas: &[f64], exponents: &[i32]) -> f64 {
     // Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
-    // Same-exponent mantissas are compensated-summed so canceling large products
-    // collapse before lower-exponent contributions are shifted. Buckets then fold
-    // high→low with renormalization so a canceled high bucket does not underflow
-    // smaller terms (e.g. ±1e200 canceling before ±1e-200 in an X'y cross-product).
+    // Every term enters a two-sum (mantissa, exp) expansion so canceling
+    // overflow-scale products can resolve before any ldexp. Same-exponent
+    // rounding residuals survive until they meet other magnitudes. Far-apart
+    // exponents stay as separate expansion components so small contributions
+    // are not underflowed before large ones cancel. Surviving finite pieces
+    // are compensated-summed; a component that still overflows after
+    // cancellation means the exact sum is out of range.
     if mantissas.is_empty() {
         return 0.0;
     }
-    let mut buckets: std::collections::BTreeMap<i32, Vec<f64>> = std::collections::BTreeMap::new();
+    let mut expansion: Vec<(f64, i32)> = Vec::new();
     for (&mantissa, &exponent) in mantissas.iter().zip(exponents.iter()) {
-        buckets.entry(exponent).or_default().push(mantissa);
+        if mantissa == 0.0 {
+            continue;
+        }
+        let (normalized, exp_adj) = linest_frexp(mantissa);
+        expansion = linest_grow_expansion_exp(&expansion, normalized, exponent + exp_adj);
     }
-    let mut sum_m = 0.0;
-    let mut sum_e = 0;
-    let mut have = false;
-    for (&exponent, values) in buckets.iter().rev() {
-        let bucket = linest_compensated_sum(values);
-        if bucket == 0.0 {
-            continue;
-        }
-        if !have {
-            let (mantissa, exp_adj) = linest_frexp(bucket);
-            sum_m = mantissa;
-            sum_e = exponent + exp_adj;
-            have = true;
-            continue;
-        }
-        let (mantissa, exp_adj) = linest_frexp(sum_m);
-        sum_m = mantissa;
-        sum_e += exp_adj;
-        if sum_m == 0.0 {
-            let (mantissa, exp_adj) = linest_frexp(bucket);
-            sum_m = mantissa;
-            sum_e = exponent + exp_adj;
-            continue;
-        }
-        let gap = sum_e - exponent;
-        if gap >= 1024 {
-            continue;
-        }
-        if gap <= -1024 {
-            let (mantissa, exp_adj) = linest_frexp(bucket);
-            sum_m = mantissa;
-            sum_e = exponent + exp_adj;
-            continue;
-        }
-        sum_m += linest_ldexp(bucket, -gap);
-        let (mantissa, exp_adj) = linest_frexp(sum_m);
-        sum_m = mantissa;
-        sum_e += exp_adj;
-    }
-    if !have {
+    if expansion.is_empty() {
         return 0.0;
     }
-    linest_ldexp(sum_m, sum_e)
+    let mut finite_terms = Vec::new();
+    for &(mantissa, exponent) in &expansion {
+        let value = linest_ldexp(mantissa, exponent);
+        if value.is_finite() {
+            if value != 0.0 {
+                finite_terms.push(value);
+            }
+            continue;
+        }
+        if mantissa != 0.0 {
+            return f64::copysign(f64::INFINITY, mantissa);
+        }
+    }
+    if finite_terms.is_empty() {
+        return 0.0;
+    }
+    linest_sum_finite_terms(&finite_terms)
 }
 
 fn linest_scaled_dot(
@@ -6776,8 +6843,9 @@ fn linest_scaled_dot(
     // Folding both scales into the shared exponent avoids materializing
     // scale_left*scale_right (can overflow) and avoids materializing
     // a/scale (can underflow a tiny predictor before multiplying by b).
-    // Exponent groups fold high→low so canceling large products do not
-    // underflow smaller contributions before the sum.
+    // Exponent terms fold via a two-sum (mantissa, exp) expansion so
+    // canceling large products do not underflow smaller contributions and
+    // same-exponent residuals survive.
     if scale_left == 0.0 || scale_right == 0.0 {
         return f64::NAN;
     }

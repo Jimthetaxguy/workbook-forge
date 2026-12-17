@@ -625,9 +625,10 @@ floor (kept for SE). `X'X` / `X'y` accumulate via frexp
 `design·design/(scale·scale)` and `design·y/scale` (never a materialized
 `x/x_scale`, which underflows tiny predictors under a wide-range column;
 never a materialized `y/y_scale`, which underflows small responses);
-frexp mantissa terms fold by exponent group high→low so canceling large
-products do not underflow smaller contributions before the sum; compensated
-sums keep canceling huge y contributions from rounding away a
+frexp mantissa terms fold via a two-sum `(mantissa, exp)` expansion so
+canceling large products do not underflow smaller contributions before the
+sum and same-exponent rounding residuals survive across magnitude buckets;
+compensated sums keep canceling huge y contributions from rounding away a
 representable cross-product so huge finite y and canceling scale ratios
 still yield representable coefficients. When the response was
 scale-centered, slope restore frexp-folds `working·response_scale/x_scale`

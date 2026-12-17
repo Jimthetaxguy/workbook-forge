@@ -3799,53 +3799,114 @@ def _linest_sum_of_products_divided(
     return _linest_sum_of_products_scaled(factors, divisor, 1.0)
 
 
+def _linest_two_sum(left: float, right: float) -> tuple[float, float]:
+    """Knuth two-sum: exact ``left+right`` as ``(sum, residual)`` in binary64."""
+    total = left + right
+    residual_right = total - left
+    residual = (left - (total - residual_right)) + (right - residual_right)
+    return total, residual
+
+
+def _linest_grow_expansion_exp(
+    expansion: list[tuple[float, int]], mantissa: float, exponent: int
+) -> list[tuple[float, int]]:
+    """Add one frexp term into a non-overlapping ``(mantissa, exp)`` expansion."""
+    if mantissa == 0.0:
+        return expansion
+    q_m, q_e = mantissa, exponent
+    out: list[tuple[float, int]] = []
+    for a_m, a_e in expansion:
+        if q_m == 0.0:
+            out.append((a_m, a_e))
+            continue
+        if a_e < q_e:
+            a_m, a_e, q_m, q_e = q_m, q_e, a_m, a_e
+        gap = a_e - q_e
+        if gap >= 1024:
+            # ``q`` cannot affect ``a`` at binary64 precision yet; keep both.
+            out.append((a_m, a_e))
+            continue
+        aligned = q_m if gap == 0 else _linest_ldexp(q_m, -gap)
+        if aligned == 0.0 and q_m != 0.0:
+            out.append((a_m, a_e))
+            continue
+        total, residual = _linest_two_sum(a_m, aligned)
+        if total != 0.0:
+            total_m, total_adj = math.frexp(total)
+            out.append((total_m, a_e + total_adj))
+        if residual != 0.0:
+            residual_m, residual_adj = math.frexp(residual)
+            q_m, q_e = residual_m, a_e + residual_adj
+        else:
+            q_m = 0.0
+    if q_m != 0.0:
+        out.append((q_m, q_e))
+    return out
+
+
+def _linest_sum_finite_terms(values: list[float]) -> float:
+    """Compensated sum of finite floats; fall back when fsum overflows intermediates.
+
+    Prefer ``math.fsum`` so same-exponent rounding residuals survive (exact
+    cross-product 3 from ``2^54-(2^53-1)-(2^53-2)``). When canceling near-overflow
+    terms make fsum refuse an intermediate, scale by a power of two, ``fsum`` in
+    unit range, then ``ldexp`` back — two-sum expansions are unsafe here because
+    ``a+b`` itself can overflow to ±inf and poison the residual with NaN.
+    """
+    try:
+        return math.fsum(values)
+    except OverflowError:
+        max_abs = max((abs(value) for value in values), default=0.0)
+        if max_abs == 0.0:
+            return 0.0
+        _, exp = math.frexp(max_abs)
+        scaled = [_linest_ldexp(value, -exp) for value in values]
+        try:
+            folded = math.fsum(scaled)
+        except OverflowError:
+            folded = _linest_compensated_sum(scaled)
+        return _linest_ldexp(folded, exp)
+
+
 def _linest_fold_exponent_terms(
     mantissas: list[float], exponents: list[int]
 ) -> float:
     """Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
 
-    Same-exponent mantissas are ``fsum``'d so canceling large products collapse
-    before lower-exponent contributions are shifted. Buckets then fold high→low
-    with renormalization: after high terms cancel, the running total's exponent
-    drops so small terms are not underflowed away (e.g. ±1e200 canceling before
-    ±1e-200 in an ``X'y`` cross-product).
+    Every term enters a two-sum ``(mantissa, exp)`` expansion so canceling
+    overflow-scale products can resolve before any ``ldexp`` (early finite
+    reconstruction would drop partners that still need to cancel). Same-exponent
+    rounding residuals survive until they meet other magnitudes (exact cross
+    product 3 from ``2^54-(2^53-1)-(2^53-2)``). Far-apart exponents stay as
+    separate expansion components so small contributions are not underflowed
+    before large ones cancel (e.g. ±1e200 before ±1e-200). Surviving finite
+    pieces are compensated-summed; a component that still overflows float range
+    after cancellation means the exact sum is out of range.
     """
     if not mantissas:
         return 0.0
-    buckets: dict[int, list[float]] = {}
+    expansion: list[tuple[float, int]] = []
     for mantissa, exponent in zip(mantissas, exponents, strict=True):
-        buckets.setdefault(exponent, []).append(mantissa)
-    sum_m = 0.0
-    sum_e = 0
-    have = False
-    for exponent in sorted(buckets.keys(), reverse=True):
-        bucket = math.fsum(buckets[exponent])
-        if bucket == 0.0:
+        if mantissa == 0.0:
             continue
-        if not have:
-            mantissa, exp_adj = math.frexp(bucket)
-            sum_m, sum_e = mantissa, exponent + exp_adj
-            have = True
-            continue
-        mantissa, exp_adj = math.frexp(sum_m)
-        sum_m, sum_e = mantissa, sum_e + exp_adj
-        if sum_m == 0.0:
-            mantissa, exp_adj = math.frexp(bucket)
-            sum_m, sum_e = mantissa, exponent + exp_adj
-            continue
-        gap = sum_e - exponent
-        if gap >= 1024:
-            continue
-        if gap <= -1024:
-            mantissa, exp_adj = math.frexp(bucket)
-            sum_m, sum_e = mantissa, exponent + exp_adj
-            continue
-        sum_m = sum_m + _linest_ldexp(bucket, -gap)
-        mantissa, exp_adj = math.frexp(sum_m)
-        sum_m, sum_e = mantissa, sum_e + exp_adj
-    if not have:
+        normalized, exp_adj = math.frexp(mantissa)
+        expansion = _linest_grow_expansion_exp(
+            expansion, normalized, exponent + exp_adj
+        )
+    if not expansion:
         return 0.0
-    return _linest_ldexp(sum_m, sum_e)
+    finite_terms: list[float] = []
+    for mantissa, exponent in expansion:
+        value = _linest_ldexp(mantissa, exponent)
+        if math.isfinite(value):
+            if value != 0.0:
+                finite_terms.append(value)
+            continue
+        if mantissa != 0.0:
+            return math.copysign(math.inf, mantissa)
+    if not finite_terms:
+        return 0.0
+    return _linest_sum_finite_terms(finite_terms)
 
 
 def _linest_sum_of_products_scaled(
@@ -3857,9 +3918,9 @@ def _linest_sum_of_products_scaled(
     Folding both scales into the shared exponent avoids materializing
     ``scale_left*scale_right`` (can overflow) and avoids materializing
     ``a/scale`` (can underflow a tiny predictor before multiplying by ``b``).
-    Exponent groups fold high→low so canceling large products do not
-    underflow smaller contributions before the sum (see
-    ``_linest_fold_exponent_terms``).
+    Exponent terms fold via a two-sum ``(mantissa, exp)`` expansion so
+    canceling large products do not underflow smaller contributions and
+    same-exponent residuals survive (see ``_linest_fold_exponent_terms``).
     """
     if scale_left == 0.0 or scale_right == 0.0:
         return math.nan
