@@ -7892,7 +7892,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "NPER",
@@ -8596,7 +8596,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "RANDARRAY",
@@ -8628,7 +8628,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "RANK",
@@ -9911,7 +9911,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "TOROW",

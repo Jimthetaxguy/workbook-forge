@@ -52,12 +52,14 @@ shaped ``RANDARRAY``, database ``D*`` variance remainders
 (``DSTDEV``/``DSTDEVP``/``DVAR``/``DVARP``), compatibility stats /
 percentile aliases (``STDEV``/``STDEVP``/``VAR``/``VARP``/
 ``PERCENTILE``/``QUARTILE``), workbook-metadata info pack
-(``FORMULATEXT``/``ISFORMULA``/``ISREF``/``SHEET``/``SHEETS``), and
-related names as ``semantic``; zero-arg ``TRUE``/``FALSE``/``NA``/
-``PI`` as ``cosmetic``). The rest remain ``unclassified`` (zero-arg
-volatiles ``NOW``/``TODAY``/``RAND``/``RANDBETWEEN``). The strict
-export gate treats ``unclassified`` like ``semantic``, because an
-unreviewed rule may change a value.
+(``FORMULATEXT``/``ISFORMULA``/``ISREF``/``SHEET``/``SHEETS``),
+zero-arg / scalar volatiles (``NOW``/``TODAY``/``RAND``/
+``RANDBETWEEN``; pass-context clock and seed rules in
+``docs/volatile-functions.md``), and related names as ``semantic``;
+zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). Nothing
+remains ``unclassified``. The strict export gate treats
+``unclassified`` like ``semantic``, because an unreviewed rule may
+change a value.
 """
 
 from __future__ import annotations

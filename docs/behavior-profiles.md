@@ -601,6 +601,10 @@ Workbook-metadata helpers `FORMULATEXT`/`ISFORMULA`/`ISREF`/`SHEET`/
 [run-history.md](run-history.md) (evaluate `formulas=` / `sheet_names=`;
 authored `cell.formula` casing/spacing; out-of-grid `ISREF` false under
 standalone evaluate; single-sheet `SHEETS`; 3-D `SHEETS` spans unparsed).
+Zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/`RANDBETWEEN` (and shaped
+`RANDARRAY`) follow the pass-context clock and seed rules in
+[volatile-functions.md](volatile-functions.md); those rules can change
+calculated values, so their `profile_class` is `semantic`.
 `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain
 catalog-only. None of this has been spot-checked in Excel.
 

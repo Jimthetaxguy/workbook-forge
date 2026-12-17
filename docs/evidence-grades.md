@@ -44,7 +44,7 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Four hundred fifty-eight functions are `semantic`, including the prior
+Four hundred sixty-two functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
@@ -59,21 +59,22 @@ exact-integer/`LET`, complex `IM*` arithmetic/parts/trig/log remainders
 beyond `COMPLEX`/`IMABS`, compatibility / PMF aliases, hyperbolic /
 reciprocal `IM*`, chi aliases, `DATEDIF`, descriptive/moment remainders,
 engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, shaped `RANDARRAY`,
+database `D*` variance remainders, compatibility `STDEV`/`VAR`/
+`PERCENTILE`/`QUARTILE` aliases, workbook-metadata info helpers,
 `INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a
-sixteenth batch where [behavior profiles](behavior-profiles.md) (and the
-workbook-metadata pack notes in [run-history.md](run-history.md)) show a
-Forge rule can change a value: database `D*` variance remainders
-(`DSTDEV`, `DSTDEVP`, `DVAR`, `DVARP`), compatibility stats / percentile
-aliases (`STDEV`, `STDEVP`, `VAR`, `VARP`, `PERCENTILE`, `QUARTILE`), and
-workbook-metadata info helpers (`FORMULATEXT`, `ISFORMULA`, `ISREF`,
-`SHEET`, `SHEETS`). All fifteen plan primary names still free on the
-batch-14 tip were classified; zero-arg volatiles
-`NOW`/`TODAY`/`RAND`/`RANDBETWEEN` stay `unclassified`. Four zero-arg
-constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
-can change their calculated value. Everything else remains
-`unclassified`. Promoting a function to `expected_value` or
-`excel_observed`, or classifying further functions `cosmetic` or
-`semantic`, is a reviewed change, not something a tool infers.
+volatile-drain review where [volatile functions](volatile-functions.md)
+documents Forge pass-context rules that can change a calculated value:
+`NOW`, `TODAY`, `RAND`, and `RANDBETWEEN` (clock serial from `now_ms` +
+`utc_offset_minutes`; deterministic seed/site draws; `#NUM!` /
+`#VALUE!` refuse paths). Those four were the only remaining
+`unclassified` names on the batch-15 tip and are now `semantic`; they
+are not `cosmetic` because cosmetics are fixed constants whose Forge
+rules cannot change a value. Four zero-arg constants are `cosmetic`
+(`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile can change their
+calculated value. Nothing remains `unclassified`. Promoting a function
+to `expected_value` or `excel_observed`, or classifying further
+functions `cosmetic` or `semantic`, is a reviewed change, not something
+a tool infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases
