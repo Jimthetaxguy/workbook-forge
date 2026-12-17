@@ -1028,16 +1028,23 @@ def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue | 
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     if serial < 0:
         return unsupported
-    # Half-away on the product: floor(serial*86400) drops whole seconds for
-    # ~6% of ordinary TIME(...) serials when the binary64 product is ULP-low.
-    scaled = serial * 86400.0
-    if not math.isfinite(scaled):
+    # Day→second in serial units (same half-second tie rule as
+    # `_clock_parts_from_serial`). Product half-away on serial*86400 loses
+    # exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    day = math.floor(serial)
+    # Refuse before int conversion when day*86400 cannot fit signed 64-bit
+    # (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if abs(day) >= 2.0**63 / 86400.0:
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
-    rounded = _round_half_away_from_zero(scaled)
-    # Keep dual-engine agreement with Rust i64 conversion (refuse overflow).
-    if abs(rounded) >= 2.0**63:
-        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
-    total_seconds = int(rounded)
+    fraction = serial - day
+    whole = int(fraction * 86400.0)
+    half = (whole + 0.5) / 86400.0
+    round_up = (
+        serial >= day + half
+        if 0 <= day <= _MAX_EXCEL_DATE_SERIAL
+        else fraction >= half
+    )
+    total_seconds = int(day) * 86400 + whole + int(round_up)
     if unit == "h":
         hours = total_seconds // 3600
         rem = total_seconds % 3600

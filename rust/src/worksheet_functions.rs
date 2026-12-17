@@ -7769,18 +7769,24 @@ fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String, 
     if serial < 0.0 {
         return Some(Err(FormulaError::Value));
     }
-    // Half-away on the product: floor(serial*86400) drops whole seconds when
-    // the binary64 product is ULP-low (ordinary TIME serials). f64::round is
-    // half-away-from-zero, matching Python `_round_half_away_from_zero`.
-    let scaled = serial * 86400.0;
-    if !scaled.is_finite() {
+    // Day→second in serial units (same half-second tie rule as
+    // `clock_parts_from_serial`). Product half-away on serial*86400 loses
+    // exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    let day = serial.floor();
+    // Refuse before i64 conversion when day*86400 cannot fit signed 64-bit
+    // (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if day.abs() >= (i64::MAX as f64) / 86400.0 {
         return Some(Err(FormulaError::Num));
     }
-    let rounded = scaled.round();
-    if !(i64::MIN as f64..=i64::MAX as f64).contains(&rounded) {
-        return Some(Err(FormulaError::Num));
-    }
-    let total_seconds = rounded as i64;
+    let fraction = serial - day;
+    let whole = (fraction * 86400.0) as i64;
+    let half = (whole as f64 + 0.5) / 86400.0;
+    let round_up = if (0.0..=MAX_EXCEL_DATE_SERIAL as f64).contains(&day) {
+        serial >= day + half
+    } else {
+        fraction >= half
+    };
+    let total_seconds = (day as i64) * 86400 + whole + i64::from(round_up);
     let (hours, minutes, seconds) = match unit {
         "h" => {
             let hours = total_seconds / 3600;

@@ -26,15 +26,15 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   Microsoft elapsed clocks: exactly one of `[h]` / `[mm]` / `[ss]`
   (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/
   `s`). Full-serial day→second arithmetic (no 24-hour wrap); day→second uses
-  half-away-from-zero on `serial*86400` so ordinary `TIME(...)` serials do
-  not drop a second when the product is ULP-low; scaled totals that are
-  non-finite or outside signed-64-bit range return `#NUM!` (IFERROR-catchable)
-  in both engines. Elapsed unit unpadded; residual minutes/seconds
+  serial-unit half-second ties (same rule as TEXT AM/PM clocks) so ULP-low
+  products and exact halves such as `59.5/86400` do not lose a second;
+  day magnitudes that cannot fit signed-64-bit second totals return `#NUM!`
+  (IFERROR-catchable) in both engines. Elapsed unit unpadded; residual minutes/seconds
   zero-padded. Colour/condition/locale brackets, fractional-second elapsed,
   section `;`, `@`, and mixing with AM/PM stay refused. Fixtures use exact
   binary64 day counts / `TIME(...)` / `n/86400` (avoid non-dyadic `n/1440`),
   plus near-miss `TIME(0,0,11)` / `TIME(1,0,1)` pins and an overflow
-  `#NUM!` / `IFERROR` pair. Fixtures 4,723→4,739 (+16 on `origin/main` @
+  `#NUM!` / `IFERROR` pair. Fixtures 4,723→4,740 (+17 on `origin/main` @
   `b8d74dc`). No `schema_version` / `model_version` bump.
 - **Expected values:** Microsoft TEXT / number-format elapsed shape tables +
   independent full-serial / `TIME(...)` arithmetic — never either engine.
