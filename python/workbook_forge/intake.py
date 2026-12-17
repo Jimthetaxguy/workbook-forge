@@ -95,6 +95,9 @@ def _refuse_what_the_reader_would_refuse(workbook: Workbook) -> None:
     try:
         hydrate(workbook.to_json())
     except ModelError as error:
+        # Spec 03: keep resource_limit typed through intake (limit name + size in message).
+        if error.code == "resource_limit":
+            raise WorkbookError(error.message, code="resource_limit") from None
         raise WorkbookError(f"this workbook cannot be carried into model version 1: {error}") from None
 
 

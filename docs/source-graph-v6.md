@@ -2,10 +2,10 @@
 
 Profile 6 extends the versioned generated-source dialect with XLOOKUP while
 leaving profiles 2–5 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v20` after profile 20; pass `--profile graph-v6` for this
+defaults to `graph-v21` after profile 21; pass `--profile graph-v6` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=6` is supplied. Current tip: [source profile 20](source-graph-v20.md).
+graph-v2 unless `version=6` is supplied. Current tip: [source profile 21](source-graph-v21.md).
 
 ## Source runtime version matrix
 
@@ -82,10 +82,11 @@ Microsoft also documents approximate match modes `-1` and `1`, wildcard mode
 `2`, and binary search modes `2` and `-2`. This source dialect still compiles
 only exact linear search; a request for the other modes fails with
 `unsupported_formula` rather than being silently treated as exact search. The
-dual engines implement approximate and wildcard match with linear search and
-bounded multi-cell return arrays (no spill); binary search remains a typed
-refusal there too. Array constants and computed array expressions remain
-outside this source dialect. Worksheet spill placement is unsupported.
+dual engines implement approximate and wildcard match with linear search,
+exact-match binary search_mode ±2 on sorted inputs, and bounded multi-cell
+return arrays (no spill) — engines ahead of this compiler profile. Array
+constants and computed array expressions remain outside this source dialect.
+Worksheet spill placement is unsupported.
 
 ## Evidence and limits
 

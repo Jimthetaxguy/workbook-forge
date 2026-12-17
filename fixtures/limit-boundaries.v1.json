@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "description": "Shared Spec 03 boundary recipes for Python and Rust suites. Text limits are UTF-16 code units; array limits are rows × cols element counts; array JSON limits are compact UTF-8 bytes of the {\"rows\":...} wire value.",
+  "cell_text_utf16": {
+    "limit_name": "cell_text_utf16",
+    "limit": 32767,
+    "at_limit": {
+      "ascii_pad_units": 32765,
+      "astral": "🚀",
+      "astral_utf16_units": 2,
+      "total_utf16_units": 32767
+    },
+    "over_limit": {
+      "ascii_pad_units": 32768,
+      "total_utf16_units": 32768
+    },
+    "message_contains": [
+      "cell_text_utf16 exceeded: observed",
+      "(limit 32767)"
+    ]
+  },
+  "array_value_elements": {
+    "limit_name": "array_value_elements",
+    "limit": 100000,
+    "at_limit": {
+      "rows": 100000,
+      "columns": 1,
+      "observed": 100000
+    },
+    "over_limit": {
+      "rows": 100001,
+      "columns": 1,
+      "observed": 100001
+    },
+    "message_contains": [
+      "array_value_elements exceeded: observed",
+      "(limit 100000)"
+    ],
+    "mmult_over_limit": {
+      "description": "Inputs under the element cap; MMULT result shape 317×317 exceeds it. Dual-engine pin so Rust/Python stay on resource_limit.",
+      "formula": "=MMULT(SEQUENCE(317,1),SEQUENCE(1,317))",
+      "rows": 317,
+      "columns": 317,
+      "observed": 100489
+    },
+    "product_over_limit": {
+      "description": "One dimension over the cap and the other >1: observed must be the full product, not max(dim).",
+      "formula": "=SEQUENCE(100001,2)",
+      "rows": 100001,
+      "columns": 2,
+      "observed": 200002
+    }
+  },
+  "workbook_populated_cells": {
+    "limit_name": "workbook_populated_cells",
+    "limit": 1000000,
+    "source_constant": "MAX_WORKBOOK_CELLS",
+    "at_limit": {
+      "observed": 1000000
+    },
+    "over_limit": {
+      "observed": 1000001
+    },
+    "message_contains": [
+      "workbook_populated_cells exceeded: observed",
+      "(limit 1000000)"
+    ]
+  },
+  "array_value_json_bytes": {
+    "limit_name": "array_value_json_bytes",
+    "limit": 1048576,
+    "encoding": {
+      "ensure_ascii": false,
+      "allow_nan": false,
+      "separators": [",", ":"],
+      "wire_shape": "rows"
+    },
+    "at_limit": {
+      "description": "Compact UTF-8 JSON of the array wire value is exactly 1048576 bytes (independent arithmetic).",
+      "rows": 1,
+      "columns": 1,
+      "pad_char": "a",
+      "wrapper_overhead_bytes": 15,
+      "pad_units": 1048561,
+      "observed": 1048576
+    },
+    "over_limit": {
+      "description": "Same shape; one extra pad byte → observed 1048577.",
+      "rows": 1,
+      "columns": 1,
+      "pad_char": "a",
+      "pad_units": 1048562,
+      "observed": 1048577
+    },
+    "message_contains": [
+      "array_value_json_bytes exceeded: observed",
+      "(limit 1048576)"
+    ]
+  }
+}

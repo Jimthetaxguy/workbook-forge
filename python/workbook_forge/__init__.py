@@ -42,6 +42,12 @@ class ErrorValue:
 
 Scalar: TypeAlias = int | float | str | bool | None | ErrorValue
 
+# Spec 03 / primitives max_value_elements / MAX_VALUES: ArrayValue element cap.
+ARRAY_VALUE_ELEMENTS = 100_000
+# Spec 03 / primitives MAX_JSON_BYTES / catalog max_interchange_bytes: compact
+# UTF-8 JSON for array-shaped wire values (serialize/admit path).
+ARRAY_VALUE_JSON_BYTES = 1_048_576
+
 
 @dataclass(frozen=True, slots=True)
 class ArrayValue:
@@ -56,12 +62,46 @@ class ArrayValue:
         width = len(self.rows[0])
         if any(len(row) != width for row in self.rows):
             raise ValueError("array result rows must have equal length")
-        if len(self.rows) * width > 100_000:
-            raise ValueError("array result exceeds the 100000-cell evaluation limit")
+        observed = len(self.rows) * width
+        if observed > ARRAY_VALUE_ELEMENTS:
+            raise ValueError(_array_elements_message(observed))
 
     @property
     def shape(self) -> tuple[int, int]:
         return (len(self.rows), len(self.rows[0]))
+
+
+def _array_elements_message(observed: int) -> str:
+    return (
+        f"array_value_elements exceeded: observed {observed} "
+        f"(limit {ARRAY_VALUE_ELEMENTS})"
+    )
+
+
+def array_value_json_bytes_message(observed: int) -> str:
+    """Spec 03 pinned phrase for the array compact-JSON byte budget."""
+    return (
+        f"array_value_json_bytes exceeded: observed {observed} "
+        f"(limit {ARRAY_VALUE_JSON_BYTES})"
+    )
+
+
+def _array_elements_error(observed: int) -> ErrorValue:
+    """Spec 03 typed refusal for an oversize array shape."""
+    return ErrorValue("resource_limit", _array_elements_message(observed))
+
+
+def _check_array_shape(rows: int, columns: int) -> ErrorValue | None:
+    """Refuse an oversize array shape before materialising elements."""
+    if rows <= 0 or columns <= 0:
+        return None
+    try:
+        observed = rows * columns
+    except OverflowError:
+        observed = ARRAY_VALUE_ELEMENTS + 1
+    if observed > ARRAY_VALUE_ELEMENTS:
+        return _array_elements_error(observed)
+    return None
 
 
 FormulaResult: TypeAlias = Scalar | ArrayValue
@@ -1176,6 +1216,8 @@ def _is_worksheet_refusal(value: object) -> ErrorValue | None:
     if (
         message.startswith("unsupported function ")
         or "binary search_mode is unsupported" in message
+        or "binary search_mode supports exact match_mode only" in message
+        or "binary search_mode requires same-type sorted lookup_array" in message
         or "supports exact match_mode=0 only" in message
         or "search_mode must be 1 or -1" in message
     ):
@@ -1486,12 +1528,9 @@ def _sequence_call(
     columns_truncated = math.trunc(columns_number)
     if rows_truncated <= 0 or columns_truncated <= 0:
         return ErrorValue("#NUM!", "SEQUENCE dimensions must be positive in this evaluator profile")
-    if (
-        rows_truncated > 100_000
-        or columns_truncated > 100_000
-        or rows_truncated * columns_truncated > 100_000
-    ):
-        return ErrorValue("#NUM!", "SEQUENCE exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(rows_truncated, columns_truncated)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
 
     result_rows: list[tuple[Scalar, ...]] = []
     for row_index in range(rows_truncated):
@@ -1523,6 +1562,11 @@ def _sort_text_key(value: str) -> str:
 
 
 def _formula_array_result(rows: tuple[tuple[Scalar, ...], ...]) -> ArrayValue | ErrorValue:
+    if rows:
+        width = len(rows[0]) if rows[0] is not None else 0
+        shape_error = _check_array_shape(len(rows), width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
     normalized: list[tuple[Scalar, ...]] = []
     for row in rows:
         output: list[Scalar] = []
@@ -1541,7 +1585,10 @@ def _formula_array_result(rows: tuple[tuple[Scalar, ...], ...]) -> ArrayValue | 
     try:
         return ArrayValue(tuple(normalized))
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _sort_call(
@@ -1786,10 +1833,16 @@ def _filter_call(
         result = tuple(source_rows[index] for index in selected_indices)
     else:
         result = tuple(tuple(row[index] for index in selected_indices) for row in source_rows)
+    shape_error = _check_array_shape(len(result), len(result[0]) if result else 0)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     try:
         return ArrayValue(result)
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _switch_equal(left: object, right: object) -> bool | ErrorValue:
@@ -2927,6 +2980,8 @@ def _eval(
             return _text_extract(name, node.children, cells, sheet_name, budget)
         if name == "TEXTSPLIT":
             return _textsplit_call(node.children, cells, sheet_name, budget)
+        if name in _REGEX_FUNCTION_ARITY:
+            return _regex_call(name, node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
         if name in _SCALAR_MATH_ARITY:
@@ -3368,8 +3423,9 @@ def _random_call(
     high = numbers[3] if numbers[3] is not None else 1.0
     if rows_number <= 0 or columns_number <= 0:
         return ErrorValue("#NUM!", "RANDARRAY rows and columns must be positive")
-    if rows_number * columns_number > 100_000:
-        return ErrorValue("#NUM!", "RANDARRAY result exceeds the array cell limit")
+    shape_error = _check_array_shape(rows_number, columns_number)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     if low > high or (whole and (not float(low).is_integer() or not float(high).is_integer())):
         return ErrorValue(
             "#VALUE!", "RANDARRAY min must not exceed max, and whole bounds must be integers"
@@ -3959,8 +4015,9 @@ def _textsplit_call(
     width = max(len(row) for row in rows)
     if width == 0:
         return ErrorValue("#CALC!", "TEXTSPLIT produced no cells in this evaluator profile")
-    if len(rows) * width > 100_000:
-        return ErrorValue("#NUM!", "TEXTSPLIT exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(len(rows), width)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
 
     padded: list[tuple[Scalar, ...]] = []
     for row in rows:
@@ -3971,7 +4028,10 @@ def _textsplit_call(
     try:
         return ArrayValue(tuple(padded))
     except ValueError as error:
-        return ErrorValue("#NUM!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            raise _FormulaRefusal(ErrorValue("resource_limit", message)) from None
+        return ErrorValue("#NUM!", message)
 
 
 def _textsplit_delimiter_list(value: object, present: bool) -> list[str] | ErrorValue:
@@ -4191,7 +4251,7 @@ def _x_match_modes(
     search_mode: object,
     function_name: str,
 ) -> tuple[int, int] | ErrorValue:
-    """Parse match_mode/search_mode; refuse binary search as unsupported."""
+    """Parse match_mode/search_mode; binary ±2 only with exact match_mode 0."""
     match = _number(match_mode)
     direction = _number(search_mode)
     if isinstance(match, ErrorValue):
@@ -4201,12 +4261,62 @@ def _x_match_modes(
     if match not in (-1, 0, 1, 2):
         return ErrorValue("#VALUE!", f"{function_name} match_mode must be -1, 0, 1, or 2")
     if direction in (2, -2):
-        raise _FormulaRefusal(
-            ErrorValue("#VALUE!", f"{function_name} binary search_mode is unsupported")
-        )
+        if match != 0:
+            raise _FormulaRefusal(
+                ErrorValue(
+                    "#VALUE!",
+                    f"{function_name} binary search_mode supports exact match_mode only",
+                )
+            )
+        return int(match), int(direction)
     if direction not in (1, -1):
         return ErrorValue("#VALUE!", f"{function_name} search_mode must be 1, -1, 2, or -2")
     return int(match), int(direction)
+
+
+def _binary_exact_position(
+    lookup_value: object,
+    values: tuple[object, ...],
+    search_mode: int,
+    function_name: str,
+) -> int | ErrorValue:
+    """Exact binary search; ``2`` ascending, ``-2`` descending.
+
+    Microsoft documents that ``search_mode`` 2 requires an ascending
+    ``lookup_array`` and ``-2`` a descending one; unsorted inputs yield
+    invalid results (no Excel claim here). Expected fixture hits use
+    authored same-type sorted vectors and independent positions. An
+    incomparable midpoint (mixed types) is a typed refusal — not ``#N/A`` —
+    because binary search has no defined cross-type order here.
+    """
+    lo = 0
+    hi = len(values) - 1
+    ascending = search_mode == 2
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        candidate = values[mid]
+        if isinstance(candidate, ErrorValue):
+            return candidate
+        if _is_lookup_match(candidate, lookup_value):
+            return mid + 1
+        order = _xlookup_approx_cmp(candidate, lookup_value)
+        if order is None:
+            raise _FormulaRefusal(
+                ErrorValue(
+                    "#VALUE!",
+                    f"{function_name} binary search_mode requires same-type sorted lookup_array",
+                )
+            )
+        if ascending:
+            if order < 0:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        elif order > 0:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return ErrorValue("#N/A", f"{function_name} value not found")
 
 
 def _exact_match(
@@ -4236,6 +4346,8 @@ def _exact_match(
     match, direction = modes
     values = lookup_array.values
     if match == 0:
+        if direction in (2, -2):
+            return _binary_exact_position(lookup_value, values, direction, function_name)
         indexed = _indexed_exact_position(
             lookup_value, lookup_array, direction, budget, function_name
         )
@@ -4962,6 +5074,7 @@ from .worksheet_functions import (  # noqa: E402
     _STAT_DIST_ARITY,
     _TEXT_FORMAT_ARITY,
     _TEXT_FUNCTION_ARITY,
+    _REGEX_FUNCTION_ARITY,
     _address_call,
     _a_aggregate_call,
     _aggregate_call,
@@ -5007,6 +5120,7 @@ from .worksheet_functions import (  # noqa: E402
     _sumproduct_call,
     _text_call,
     _text_format_call,
+    _regex_call,
     _type_info_call,
     _SCALAR_MATH_ARITY,
     _bit_base_call,
@@ -6170,7 +6284,10 @@ def evaluate_result(
     except RecursionError:
         return ErrorValue("#VALUE!", "formula exceeds the evaluator's safe nesting limit")
     except (ArithmeticError, ValueError, TypeError) as error:
-        return ErrorValue("#VALUE!", str(error))
+        message = str(error)
+        if message.startswith("array_value_elements exceeded:"):
+            return ErrorValue("resource_limit", message)
+        return ErrorValue("#VALUE!", message)
 
 
 def evaluate(
@@ -6205,6 +6322,8 @@ def evaluate(
 
 
 __all__ = [
+    "ARRAY_VALUE_ELEMENTS",
+    "ARRAY_VALUE_JSON_BYTES",
     "ArrayValue",
     "ErrorValue",
     "FormulaAnalysis",
@@ -6212,6 +6331,7 @@ __all__ = [
     "FormulaResult",
     "Scalar",
     "analyze_formula",
+    "array_value_json_bytes_message",
     "CalcContext",
     "DefinedName",
     "DefinedNames",

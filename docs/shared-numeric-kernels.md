@@ -9,7 +9,7 @@ published tables, or hand arithmetic — never from either engine.
 
 | Family | Python | Rust | Used by |
 | --- | --- | --- | --- |
-| Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM* / AMOR*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
+| Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
 | A-coercion flatten | `_collect_a_numbers` (`text_in_ref="skip"`\|`"zero"`) | `collect_a_numbers` (`TextInRef::Skip`\|`Zero`) | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` (`skip`); `AVERAGEA` (`zero`) |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |
@@ -20,10 +20,11 @@ published tables, or hand arithmetic — never from either engine.
 | Bessel I / K / Y | `_bessel_*` next to ERF | `bessel_*` next to ERF | `BESSELI`, `BESSELK`, `BESSELY` |
 | Inverse monotone | `_inv_monotone` | `inv_monotone` | `*INV` distributions |
 | Complex parse/format | `_parse_complex` … `_complex_div`, `_excel_general_number` | `parse_complex` … `complex_div`, `excel_general_number` | `IM*` (reciprocal trig shares one sin/cos pair), `VALUETOTEXT` General digits |
+| Excel-regex profile | `_regex_call` / `_compile_excel_regex` in `worksheet_functions.py` | `regex_call` / `compile_excel_regex` in `worksheet_functions.rs` (`regex` crate) | `REGEXTEST` / `REGEXEXTRACT` / `REGEXREPLACE` (shared subset, not full PCRE) |
 | Twos-complement base | `_parse_twos_complement` … | `parse_twos_complement` … | `BIN2*` / `DEC2*` / `HEX2*` / `OCT2*` |
 | CONVERT units | `_init_convert_units` | `convert_units` | `CONVERT` |
 | Matrix | `_numeric_matrix` … `_matrix_inverse` | `numeric_matrix` … `matrix_inverse` | `MMULT` / `MINVERSE` / `MDETERM` / `MUNIT` |
-| Regression | `_regression_parts`, `_fit_line` | `regression_parts`, `fit_line` | `SLOPE`… / `LINEST` / `TREND` / `GROWTH` |
+| Regression | `_regression_parts`, `_fit_line`, `_fit_multiple` | `regression_parts`, `fit_line`, `fit_multiple` | `SLOPE`… / `LINEST` (multi-x) / `TREND` / `GROWTH` |
 
 Language-construct evaluation (lazy `IF` family, `LET` name bindings) lives in
 `python/workbook_forge/__init__.py` and `rust/src/lib.rs`, not in the worksheet

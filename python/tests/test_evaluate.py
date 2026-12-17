@@ -372,7 +372,8 @@ def test_xlookup_and_xmatch_validate_vectors_and_exact_modes():
     cases = [
         ("=XLOOKUP(1,A1:B2,C1:C4)", "#VALUE!"),
         ("=XLOOKUP(1,A1:A2,B1:B3)", "#VALUE!"),
-        ('=XLOOKUP(1,A1:A2,B1:B2,"missing",0,2)', "#VALUE!"),
+        # Approximate + binary search_mode remains a typed refusal.
+        ('=XLOOKUP(1,A1:A2,B1:B2,"missing",1,2)', "#VALUE!"),
         ("=XLOOKUP(A1:A2,A1:A2,B1:B2)", "#VALUE!"),
         ("=XLOOKUP(99,A1:A2,B1:B2,C1:C2)", "#VALUE!"),
         ("=XLOOKUP(1,A1:A2,B1:B2)", "#N/A"),
@@ -388,6 +389,13 @@ def test_xlookup_and_xmatch_validate_vectors_and_exact_modes():
     # Approximate modes are supported (not refusals).
     assert evaluate('=XLOOKUP(1,A1:A2,B1:B2,"missing",1)', cells) == 4
     assert evaluate("=XMATCH(1,A1:A2,1)", cells) == 1
+    # Exact + binary on an authored ascending vector: hit at position 2.
+    assert evaluate("=XLOOKUP(3,A1:A2,B1:B2,,0,2)", cells) == 5
+    assert evaluate("=XMATCH(3,A1:A2,0,2)", cells) == 2
+    # Mixed-type midpoint: refuse rather than a false #N/A for a present key.
+    mixed = evaluate_result('=XMATCH(1,{1,2,"a","b","c"},0,2)')
+    assert isinstance(mixed, ErrorValue)
+    assert "same-type sorted lookup_array" in mixed.message
 
 
 def test_xmatch_reverse_returns_one_based_index():

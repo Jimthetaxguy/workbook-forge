@@ -78,6 +78,26 @@ def _semantic(report):
     }
 
 
+def test_linest_rescales_the_response_and_predictors_together(engine):
+    # Each observation satisfies y = h*x1 + 2**-52*x2 exactly in binary64.
+    h, scale, delta = 3 * 2.0**1022, 2.0**1023, 2.0**971
+    rows = [(h, 1, 0), (-h, -1, 0), (-h + delta, -1, scale), (-h - delta, -1, -scale)]
+    cells = {
+        f"{column}{i}": {"value": value}
+        for i, row in enumerate(rows, 1)
+        for column, value in zip("ABC", row, strict=True)
+    }
+    cells["D1"] = {"formula": "=INDEX(LINEST(A1:A4,B1:C4),1,1)*2^52"}
+    result = _calculate(_session(engine, _model(cells, {"scaled": "D1"})))
+    assert result["outputs"]["scaled"] == pytest.approx(1.0, rel=1e-12)
+
+
+def test_regex_escaped_unicode_literals_and_ascii_shorthands(engine):
+    cells = {"A1": {"formula": r'=REGEXTEST("é😃A","\é[\😃]\w")'}}
+    result = _calculate(_session(engine, _model(cells, {"match": "A1"})))
+    assert result["outputs"]["match"] is True
+
+
 def test_typed_blank_error_date_and_array_results(engine):
     formulas = {
         "B1": "=A1", "C1": '=IF(TRUE,"",1)', "D1": "=ISBLANK(A1)",
@@ -699,6 +719,13 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
         "unique-range-over-1000000-cell-profile",
         "depth-flat-97-term-chain-evaluates",
     }
+    # Spec 03 array_value_elements: oversize array constructors refuse with
+    # resource_limit on the workbook calculate path (diagnostic), while
+    # standalone evaluate_result returns ErrorValue(code="resource_limit").
+    array_element_refusals = {
+        "sequence-over-100000-cell-limit-profile",
+        "randarray-over-cell-cap-is-num",
+    }
     # Out-of-grid A1 tokens (past XFD) are refused when a workbook graph is
     # built, before ISREF can return FALSE. Standalone evaluate still covers
     # Microsoft's ISREF(XYZ1)=FALSE example.
@@ -737,7 +764,14 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
                     "outputs": {"result": {"sheet": sheet, "address": address}},
                 }
                 report = json.loads(engine.calculate(json.dumps(document)))
-                _assert_workbook_formula_result(case, report)
+                if case["id"] in array_element_refusals:
+                    assert {item["code"] for item in report["diagnostics"]} == {
+                        "resource_limit"
+                    }, case["id"]
+                    assert report["outputs"] == {}, case["id"]
+                    seen_refusals.add(case["id"])
+                else:
+                    _assert_workbook_formula_result(case, report)
             finally:
                 _restore_calc_env(previous)
             ran_context.append(case["id"])
@@ -775,7 +809,7 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
             seen_refusals.add(case["id"])
             continue
         report = json.loads(engine.calculate(json.dumps(document)))
-        if case["id"] in graph_refusals:
+        if case["id"] in graph_refusals or case["id"] in array_element_refusals:
             assert {item["code"] for item in report["diagnostics"]} == {"resource_limit"}, case["id"]
             assert report["outputs"] == {}, case["id"]
             seen_refusals.add(case["id"])
@@ -788,7 +822,10 @@ def test_formula_corpus_survives_workbook_model_boundaries(engine):
         _assert_workbook_formula_result(case, report)
     assert ran_context == context_ids
     assert {name: os.environ.get(name) for name in _CALC_ENV} == suite_pin
-    assert seen_refusals == model_refusals | graph_refusals | analysis_refusals
+    assert (
+        seen_refusals
+        == model_refusals | graph_refusals | analysis_refusals | array_element_refusals
+    )
 
 
 def test_independent_engines_agree_after_seeded_mixed_edits():
@@ -935,3 +972,27 @@ def test_python_workflow_never_imports_native_in_a_fresh_process(tmp_path):
     result = subprocess.run([sys.executable, "-c", program, str(tmp_path)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"profit": 3290, "native_import_attempts": []}
+
+
+@pytest.mark.parametrize(("formula", "expected"), [
+    (r'=REGEXTEST("K","\w",1)', False),
+    (r'=REGEXTEST("É","\é",1)', False),
+    (r'=REGEXTEST("aK","[A-Z]k",1)', True),
+    (r'=REGEXTEST("K","[^a-z]",1)', True),
+    (r'=REGEXTEST("x","(?",0)', {"error": "#VALUE!"}),
+    (r'=REGEXTEST("ab","((a+))+")', {"error": "#VALUE!"}),
+    (r'=REGEXEXTRACT("a","a*?",1)', {"error": "#VALUE!"}),
+    (r'=REGEXREPLACE("a","a{1,2}?","x")', {"error": "#VALUE!"}),
+])
+def test_regex_ascii_case_and_repetition_profile(engine, formula, expected):
+    document = _model({"A1": {"formula": formula}}, {"result": "A1"})
+    assert _calculate(_session(engine, document))["outputs"]["result"] == expected
+
+
+def test_text_scientific_large_exponent_midpoints(engine):
+    cells = {
+        "A1": {"formula": '=TEXT(1.675E57,"0.00E+00")'},
+        "A2": {"formula": '=TEXT(1.715E57,"0.00E+00")'},
+    }
+    report = _calculate(_session(engine, _model(cells, {"a": "A1", "b": "A2"})))
+    assert report["outputs"] == {"a": "1.68E+57", "b": "1.72E+57"}

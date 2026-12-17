@@ -120,10 +120,13 @@ def test_defined_name_keeps_spill_and_unknown_literal_messages():
 
 
 def test_array_plus_unsupported_xlookup_mode_is_refused():
-    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
+    result = json.loads(engine.calculate(model({"A1": {"formula": "=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1,2)"}, "B1": {"value": 1}, "C1": {"value": 2}}, {"out": "A1"})))
     assert result["outputs"] == {}
     codes = {(item["code"], item["message"]) for item in result["diagnostics"]}
-    assert ("unsupported_formula", "XLOOKUP binary search_mode is unsupported") in codes, codes
+    assert (
+        "unsupported_formula",
+        "XLOOKUP binary search_mode supports exact match_mode only",
+    ) in codes, codes
 
 
 def test_na_bang_is_not_a_formula_literal():
@@ -134,11 +137,18 @@ def test_na_bang_is_not_a_formula_literal():
     assert result["outputs"]["out"] == {"error": "#N/A"}
 
 
-def test_oversize_array_result_is_a_num_error():
-    from workbook_forge import _formula_array_result
+def test_oversize_array_result_is_resource_limit():
+    from workbook_forge import ErrorValue, _FormulaRefusal, _formula_array_result
 
-    result = _formula_array_result(tuple((1.0,) for _ in range(100_001)))
-    assert isinstance(result, ErrorValue) and result.code == "#NUM!"
+    try:
+        _formula_array_result(tuple((1.0,) for _ in range(100_001)))
+    except _FormulaRefusal as refusal:
+        assert isinstance(refusal.error, ErrorValue)
+        assert refusal.error.code == "resource_limit"
+        assert "array_value_elements exceeded: observed 100001" in refusal.error.message
+        assert "(limit 100000)" in refusal.error.message
+    else:
+        raise AssertionError("oversize array must raise _FormulaRefusal")
 
 
 def test_incremental_dependency_replacement_and_unrelated_work():

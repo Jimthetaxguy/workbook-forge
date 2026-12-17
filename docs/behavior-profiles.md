@@ -113,7 +113,31 @@ and other text is not ignored the way text in a holiday cell range is.
 
 ## Text limits and number-to-text conversion
 
-Python and Rust cap formula-produced text at 32,767 UTF-16 code units. The canonical hydrator refuses a cell or formula-result string over that limit with `resource_limit` (same count; wire shape unchanged). `&`, `CONCAT`, `TEXTJOIN`, and `SUBSTITUTE` preflight result size before building joined or replaced strings; the evaluator boundary also checks literal, case-converted, and array text results. This follows [Excel's documented 32,767-character cell limit](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits) while counting supplementary Unicode characters as two UTF-16 units.
+Python and Rust cap formula-produced text at 32,767 UTF-16 code units. The canonical hydrator refuses a cell or formula-result string over that limit with `resource_limit` (same count; wire shape unchanged). XLSX intake refuses an oversized shared-string item or `inlineStr` / `str` cell text with the same code before retaining it. Refusal messages use the Spec 03 limit name and observed size (`cell_text_utf16 exceeded: observed N (limit 32767)`), with `sheet!address` when known; Diagnostic wire fields are unchanged. `&`, `CONCAT`, `TEXTJOIN`, and `SUBSTITUTE` preflight result size before building joined or replaced strings; the evaluator boundary also checks literal, case-converted, and array text results. This follows [Excel's documented 32,767-character cell limit](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits) while counting supplementary Unicode characters as two UTF-16 units.
+
+| Limit name | Value | Where enforced | Profile |
+| --- | ---: | --- | --- |
+| `cell_text_utf16` | 32,767 UTF-16 code units | Intake SST / inlineStr / `str`; canonical hydrate; evaluator / toolkit text results | Excel-documented count; Forge counts UTF-16 units |
+| `array_value_elements` | 100,000 (`rows × cols`) | `ArrayValue` construction; SEQUENCE / RANDARRAY / TEXTSPLIT and array-shaping builders before materialising when shape is known; calc diagnostics when cell-tied | Workbook Forge safety (same budget as primitives `max_value_elements` / `MAX_VALUES` / `MAX_ELEMENTS`) |
+| `array_value_json_bytes` | 1,048,576 compact UTF-8 JSON | serialize/admit array-shaped results (`{"rows":…}` wire); primitives interchange (`MAX_JSON_BYTES` / `MAX_INTERCHANGE_BYTES`) | Workbook Forge safety |
+| `workbook_populated_cells` | 1,000,000 (`MAX_WORKBOOK_CELLS`) | XLSX intake sheetData walk (Python package reader + Rust import); toolkit / Python engine validate | Workbook Forge scale profile ([performance.md](performance.md); Wave 6) |
+
+Oversized array results refuse with `resource_limit` and the pinned message
+`array_value_elements exceeded: observed N (limit 100000)`, with `sheet` /
+`address` when the failure is tied to a calculated cell. The element cap still
+wins on oversize **shape**. The compact JSON byte cap applies when compact
+UTF-8 JSON for an **admitted** array-shaped value would exceed 1 MiB
+(including under-element-cap cases such as text-heavy arrays). Refusal message:
+`array_value_json_bytes exceeded: observed N (limit 1048576)`, with `sheet` /
+`address` when cell-tied. Dense numeric arrays under the element cap usually
+stay under 1 MiB JSON, so fixtures that only oversize shape never reach the
+byte check; that ordering does not skip the check. Package/XML byte caps remain
+separate (`package_limit`).
+
+A workbook whose populated cell count exceeds `workbook_populated_cells`
+refuses with `resource_limit` and the pinned message
+`workbook_populated_cells exceeded: observed N (limit 1000000)`. The failure is
+workbook-wide, so intake and validate messages omit `sheet` / `address`.
 
 An error value passed to a text function or to `&` propagates unchanged: `LEN(NA())` is `#N/A`, and `MID(A1,1,2)` on an error cell returns that error, never the first characters of the error's name. This matches Microsoft's general rule that an error in an argument is the result.
 
@@ -150,7 +174,7 @@ Boundaries that this rule does not change, and limits of the rule itself:
 - `INDEX` accepts one cell or a typed value as its first argument in both engines. One cell is a reference of one row and one column, as on Microsoft's INDEX page, so `=INDEX(A1,1)` is the value of `A1`, `=INDEX(A1,2)` is `#REF!`, and directly inside `SUM` or `AVERAGE` the result is a reference: `=SUM(INDEX(A1,1),2)` with `A1` holding TRUE is 2. A typed value is an array of one element and stays typed: `=SUM(INDEX(TRUE,1))` is 1, `=SUM(INDEX("5",1))` is 5 and `=AVERAGE(INDEX(TRUE,1),10)` is 5.5, the same as the typed values without `INDEX`. The typed-value half was not observed in Excel. Until 2026-12-08 the Python engine returned `#VALUE!` for both forms, and Rust read `INDEX` over one cell inside `SUM` and `AVERAGE` as a typed value.
 - `INDEX` carries a second mark so typed and reference results stay distinct behind selecting functions and for `COUNT`/`AND`/`OR`. Over a range, cell, or always-reference expression such as one-cell `OFFSET` (which returns a bare scalar and relies on AST `returns_reference`), `INDEX` returns reference provenance (`_Referenced` / `CalcValue::Referenced`); over a typed value or computed array it stays typed. Selecting functions (`IF`, `IFERROR`, `IFNA`, `IFS`, `SWITCH`, `CHOOSE`, `XLOOKUP`) pass that mark through instead of treating every `INDEX` as a reference. So `=SUM(IF(TRUE,INDEX(TRUE,1)))` is 1, `=COUNT(INDEX(OFFSET(A1,0,0),1))` with `A1` holding TRUE is 0 like `=COUNT(OFFSET(A1,0,0))`, and `=SUM(IF(TRUE,INDEX(A1,1)),2)` with `A1` holding the text `bad` is 2. With `A1` empty, `INDEX(A1,1)` behind a selecting function is still an empty reference: `=COUNTIF(IF(TRUE,INDEX(A1,1)),"")` is 1, and the `SUMIF`/`SUMIFS`/`AVERAGEIF`/`RANK`/`RANK.EQ`/`HLOOKUP` empty-reference cases stay as listed for selected empty cells. Until the second mark, selecting functions marked every `INDEX` result as a reference, so `=SUM(IF(TRUE,INDEX(TRUE,1)))` was 0. The typed half was not observed in Excel.
 - `XLOOKUP` accepts one cell or a typed value as `lookup_array` and `return_array` in both engines: Microsoft's XLOOKUP page calls each "the array or range", and one cell is a range of one cell. `=XLOOKUP(1,A1,B1)` is the value of `B1` when `A1` holds 1 and `#N/A` otherwise. A cell found in a one-cell return range is a reference, so with `C1` holding 1 and `A1` holding the text `bad`, `=SUM(XLOOKUP(1,C1,A1))` is 0 and `=AVERAGE(XLOOKUP(1,C1,A1),10)` is 10. A typed value as `return_array` stays typed: `=SUM(XLOOKUP(1,1,TRUE))` is 1. The typed-value half was not observed in Excel. Until 2026-12-09 the Python engine returned `#VALUE!` for all of these. A one-dimensional computed array is the same array: `=XLOOKUP(2,{1,2,3},{10,20,30})` is 20, a miss is `#N/A` unless `if_not_found` is supplied, and `search_mode` -1 starts at the last item. `XMATCH` uses that lookup array too, so `=XMATCH(2,{1,2,3})` is 2. The found array item is a value, not a cell, so `=SUM(XLOOKUP(1,{1},{TRUE}))` is 1. A two-dimensional lookup array stays `#VALUE!`. A multi-column (or multi-row) return aligned on a one-dimensional lookup returns a bounded `ArrayValue` row or column without worksheet spill: `=XLOOKUP(2,{1;2;3},{10,100;20,200;30,300})` is the 1×2 array `{20,200}`.
-- `XLOOKUP`/`XMATCH` match modes: exact (`0`, default), approximate next-smaller (`-1`) and next-larger (`1`), and wildcard (`2`) with linear `search_mode` `1`/`-1`. Approximate picks the extreme qualifying same-type value (Microsoft's `XMATCH(4.5,{5,4,3,2,1},1)` → 1); ties follow search direction; error cells and mixed types are skipped; text order is case-insensitive. This is not MATCH's ordered-scan approximate profile. Binary `search_mode` `±2` is a typed `unsupported_formula` refusal. None of these modes was observed in Excel.
+- `XLOOKUP`/`XMATCH` match modes: exact (`0`, default), approximate next-smaller (`-1`) and next-larger (`1`), and wildcard (`2`) with linear `search_mode` `1`/`-1`. Approximate picks the extreme qualifying same-type value (Microsoft's `XMATCH(4.5,{5,4,3,2,1},1)` → 1); ties follow search direction; error cells and mixed types are skipped; text order is case-insensitive. This is not MATCH's ordered-scan approximate profile. Exact match also accepts binary `search_mode` `2` (ascending) and `-2` (descending): Microsoft's [XLOOKUP](https://support.microsoft.com/en-us/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929) page requires a sorted `lookup_array` for those modes and warns that unsorted inputs yield invalid results — Workbook Forge fixtures claim only authored same-type sorted vectors with independent hit positions; unsorted behavior is undefined and unclaimed. An incomparable (mixed-type) midpoint during binary search is a typed `unsupported_formula` refusal rather than `#N/A`, because this profile defines no cross-type binary order. Approximate or wildcard combined with binary `search_mode` remains a typed `unsupported_formula` refusal. None of these modes was observed in Excel.
 - `MATCH`, `XMATCH` and `VLOOKUP` accept the same typed-scalar one-element array profile in both engines: `=MATCH(1,1,0)` and `=XMATCH(1,1)` are 1, and `=VLOOKUP(1,1,1,FALSE)` is 1. Rust already flattened scalars; Python previously returned `#VALUE!` for those forms while XLOOKUP already wrapped them. A miss stays `#N/A` (`=MATCH(1,TRUE,0)`), and a column past a one-cell VLOOKUP table stays `#REF!`. `HLOOKUP` still refuses a typed scalar table (`=HLOOKUP(1,1,1)` is `#VALUE!` in both). The typed-scalar half was not observed in Excel.
 - Approximate `MATCH` type 1 and `VLOOKUP` TRUE scan left to right for the last value ≤ the lookup among same-type cells, and stop at the first same-type value that is greater (Microsoft requires an ascending array/column). Exact hits do not end the scan early, so duplicate keys and unsorted tails that stay ≤ the lookup keep the last qualifying row (same rule in both engines). Type -1 scans for the last value ≥ the lookup and stops at the first smaller value (descending required). Microsoft's MATCH example `=MATCH(40,B2:B5,-1)` on ascending 25/38/40/41 is `#N/A` in both engines. Rust previously took the last qualifying value without that stop (wrong-order ranges could disagree with Python); Python VLOOKUP previously broke on the first exact hit. Logical values among numbers are skipped (same-type profile; Python must not treat `TRUE` as `1`). `HLOOKUP` approximate still takes the rightmost qualifying value regardless of row order; Microsoft warns unsorted rows may be wrong, so those results stay unasserted as Excel fact.
 - `INDEX` over an array constant selects from it in both engines. Microsoft's array form says the array is a range of cells or an array constant, and the example `=INDEX({1,2;3,4},0,2)` returns 2 and 4. `=INDEX({1,2},1,2)` is 2, the value in row 1 and column 2. The result is a value, not a reference, so `=SUM(INDEX({TRUE},1,1))` is 1. An error in `row_num`, `column_num` or `area_num` is still returned first: `=INDEX({1,2},1/0)` is `#DIV/0!`. A position outside the array is `#REF!`. With one row and no `column_num`, the single position is the column, as in Excel: `=INDEX({1,2},2)` is 2 and `=INDEX(A1:C1,2)` is `B1`. Microsoft's `WorksheetFunction.Index` page gives `INDEX(reference,column_num)` for a single row reference; the array-constant case was reported from Excel and has no committed receipt. A position past the last column is `#REF!`, so `=INDEX({1,2},3)` is `#REF!`. Leaving the row blank selects the same column: `=INDEX(A1:C1,,2)` and `=INDEX({1,2},,2)` are column 2. The same page makes `column_num` optional for a one-column reference, and returns the whole area when both positions are omitted.
@@ -322,7 +346,7 @@ Arguments are read left to right and the first problem met is returned. A value 
 - `REPT` truncates the count, as documented; a negative count returns `#VALUE!`. `REPLACE` truncates fractional positions and returns `#VALUE!` for a start below 1 or a negative count.
 - `VALUE` reads one fixed number grammar: optional surrounding spaces, a sign, a `$`, comma thousands groups, a decimal point, an exponent and a trailing `%`. Text that is not such a number is tried as the unambiguous date and time forms `DATEVALUE` and `TIMEVALUE` accept. Anything else, including a date whose day and month order depends on regional settings, is refused with `#VALUE!` rather than guessed. A logical value returns `#VALUE!` and an empty cell returns 0.
 - `FIXED` and `DOLLAR` round with the shared ROUND nearest / half-away rule, default to 2 decimals, and emit US comma grouping. `DOLLAR` always uses ASCII `$` and wraps negatives in parentheses (`($1,234.57)`); Microsoft notes locale currency symbols, which are not modelled. `NUMBERVALUE` follows Microsoft's separator and percent remarks; omitted separators use a US/en profile (`.` decimal, `,` group).
-- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic. Scientific notation, AM/PM times, section separators and colour codes return `#VALUE!` as a Workbook Forge profile.
+- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); scientific codes such as `0.00E+00` / `##0.0E+0` (mantissa `0`/`#` placeholders, required `E`/`e` with `+` or `-` and exponent-width zeros; `E+` always shows the sign, `E-` only for negative exponents; exponent snaps to a multiple of the integer-placeholder count; mantissa prefers `magnitude / 10**raw_exp` when that scale is a finite normal, else `10^(log10 − floor(log10))` when the scale is zero/non-finite/subnormal; integer-placeholder groups above 308 return `#NUM!` because `10**group` is not finite in binary64); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic. AM/PM times, section separators and colour codes return `#VALUE!` as a Workbook Forge profile.
 - `CHAR` returns characters 1 through 127 only and `CODE` reads an ASCII first character only. For 128 through 255 and for other characters Excel returns a value from the computer's character set (Microsoft names ANSI for Windows and the Macintosh character set); the evaluator has no character set to consult, so it refuses those with `#VALUE!`.
 - `CLEAN` drops Unicode scalars 0 through 31, as Microsoft documents for the first 32 ASCII nonprinting characters. Characters 127, 129, 141, 143, 144 and 157 stay in the text; Microsoft says CLEAN does not remove those by itself.
 - `UNICHAR` truncates the number toward zero and returns the Unicode scalar for 1 through 1,114,111, except UTF-16 surrogates which return `#N/A` as Microsoft's partial-surrogate sentence. 0 and a number outside that range return `#VALUE!`. `UNICODE` returns the first scalar's code point, including values above 127; empty text is `#VALUE!` as a Workbook Forge profile.
@@ -421,8 +445,9 @@ applies. Dependency discovery includes references in lazy branches, so static
 cycles or unsupported content in the closure can prevent calculation even when
 a branch would not be selected at runtime.
 
-Both toolkit sessions cap populated workbook cells and dependency edges at
-100,000. Atomic engine edit batches contain at most 10,000 edits; the
+Both toolkit sessions cap populated workbook cells at 1,000,000
+(`workbook_populated_cells` / `MAX_WORKBOOK_CELLS`) and single-cell dependency
+edges at 100,000. Atomic engine edit batches contain at most 10,000 edits; the
 [agent contract](agent-protocol.md) imposes a smaller limit of 100. Imported
 agent edits permit value/formula changes to existing cells and to absent cells
 inside Excel's grid (inserted on export); style edits, grouped/table results,
@@ -482,6 +507,32 @@ strings are refused with `#VALUE!` (Workbook Forge profile; Microsoft does not
 define that case). Default `pad_with` is `#N/A`; an evaluated error pad fills
 padded cells as with EXPAND. Expected values come from Microsoft TEXTSPLIT
 examples or independent split arithmetic.
+`REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE` are dual-engine under an
+explicit **Excel-regex profile**, not a full PCRE2 claim (Microsoft documents
+PCRE2 flavor). The shared subset covers Microsoft's printed examples: literals,
+character classes, quantifiers, anchors, numbered capturing groups, and `$n` /
+`$$` replacement (not `${n}` / named replacement tails). `$` is absolute
+end-of-text in both engines. Shorthand classes `\w` / `\W` / `\d` / `\D` /
+`\s` / `\S` and word boundaries `\b` / `\B` are ASCII-only in both engines
+(Python `re.ASCII`; Rust rewrites those shorthands/boundaries to ASCII-explicit
+forms while keeping Unicode mode on so `.`, negated classes, and complements
+still compile) so Unicode word/digit/space sets cannot diverge. Case-insensitive
+matching folds ASCII letters only, including letters in character classes.
+Lookaround, PCRE `(?<name>…)` named
+capturing groups, pattern backreferences, possessive and lazy quantifiers, nested
+quantified groups (a group that contains a quantifier and is itself quantified
+— refused so Python `re` cannot catastrophically backtrack), recursion/verbs,
+Unicode property escapes, and empty patterns are refused with `#VALUE!`.
+Refuse-list scans are escape- and character-class-aware so patterns such as
+`\++` and `[?+]` stay usable. Match iteration includes an empty match
+immediately after a nonempty match (Python `re.finditer` / PCRE-like), so both
+engines agree on `REGEXREPLACE("a","a*","x")` → `xx` and on `REGEXEXTRACT`
+return_mode `1` widths. `REGEXREPLACE` tracks UTF-16 length while building and
+refuses with `#VALUE!` before the result would exceed 32,767 units.
+`REGEXEXTRACT` return_mode `1`/`2` return a bounded `1×n` `ArrayValue` (no
+spill); no match is `#N/A`; mode `2` with no capturing groups is `#N/A`
+(Workbook Forge profile). Expected values come from Microsoft REGEX* pages or
+independent match arithmetic.
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples
@@ -548,9 +599,58 @@ compatibility alias of `LOGNORM.INV`. Database `D*` functions (`DSUM`…`DPRODUC
 remainders `DSTDEV`/`DSTDEVP`/`DVAR`/`DVARP`) match criteria
 rows with OR across rows and AND within a row; bare text criteria are
 begins-with matches; blank criteria cells are unconstrained; computed criteria
-formulas are not evaluated. `LINEST`/`LOGEST`/`TREND`/`GROWTH` cover the
-single-independent-variable case (LINEST may return the stats block); multiple
-regression is unsupported. Odd first/last coupon (`ODDF*`/`ODDL*`), matrix
+formulas are not evaluated. `LINEST` covers single-x and multi-x least squares (stats block included;
+coefficients ordered `{mn,...,m1,b}`); singular multi-x designs return `#NUM!`
+rather than Microsoft's collinear-column drop. Multi-x with `const` TRUE centers
+predictors before normal equations so large-offset known_x stay well-conditioned
+(predictor and response means formed after an observation-sized anchor when
+every difference stays finite and `anchor+(value-anchor)` restores each
+observation exactly — otherwise a zero-anchor fallback — so wide-range
+responses cannot round away smaller contributions; divide-before-sum
+averaging so huge finite shifts cannot overflow a representable mean; the
+intercept is reconstructed from those anchors and mean-shifts with a
+frexp-aligned compensated sum of Dekker-exact signed products so
+mixed-magnitude anchors cannot round away a representable intercept and
+canceling huge `slope·anchor` products cannot overflow before the sum);
+    exact constant predictors stay zero after centering so scale normalization
+cannot invent a unit column collinear with the intercept. Predictor columns are then max-abs scaled before mean subtraction
+(so huge finite predictors cannot overflow `value−mean` into Inf). Response
+means are formed in scaled units; centering stays in original units when
+finite and only falls back to scaled-centered working y (restoring slopes)
+when subtraction overflows — so asymmetric opposite-sign y near ±1.7e308
+stays finite without underflowing wide-range responses. Working slopes come
+from a direct solve of the scaled normal equations (not `inv·X'y`, which can
+turn exact zeros into ~1e-16 noise). Then the scale-aware `(X'X)^-1` pivot
+floor (kept for SE). `X'X` / `X'y` accumulate via frexp
+`design·design/(scale·scale)` and `design·y/scale` (never a materialized
+`x/x_scale`, which underflows tiny predictors under a wide-range column;
+never a materialized `y/y_scale`, which underflows small responses);
+compensated sums keep canceling huge y contributions from rounding away a
+representable cross-product so huge finite y and canceling scale ratios
+still yield representable coefficients. When the response was
+scale-centered, slope restore frexp-folds `working·response_scale/x_scale`
+together (never `/x_scale` then `×response_scale`, which can underflow a
+nonzero working slope to zero before units are restored); a zero working
+slope stays zero. Residual fits use the
+same working coordinates when the ordinary path succeeds, otherwise frexp
+products against working_x; residual/total sums of squares are accumulated
+in response-scaled coordinates (scale restored into `sey` and displayed SS
+via range-safe `value·scale·scale`, never a materialized `y_scale²` that
+overflows near `1e154`) so tiny finite responses cannot underflow both
+sums into a false perfect fit and huge finite SS stay representable; residual squares and the scaled inverse are built only when stats are
+requested; standard errors use `(sey·√diag_scaled)/scale` so an
+unrepresentable original-space covariance cannot wipe a representable SE.
+Mixed-unit full-rank designs succeed while centered collinear / constant
+predictors still refuse with `#NUM!`.
+Equal-length single-predictor vectors keep the one-variable path even when
+orientations differ. Multi-x predictor count is capped at the same
+64-dimension bound as matrix functions, and underdetermined designs
+(`n < k+1` with const, or `n < k` without) return `#NUM!` before allocating
+normal equations. Multi-x stats treat a residual below `1e-14` of `sstotal`
+as a perfect fit (`sey`/`se*=0`, `F`=`#NUM!`) so exact models are not
+poisoned by binary64 noise.
+`LOGEST`/`TREND`/`GROWTH` stay single-independent-variable. Odd first/last coupon
+(`ODDF*`/`ODDL*`), matrix
 (`MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`), `LOOKUP`, and `PERCENTOF` are
 dual-engine with Microsoft or independent fixtures; results are preview
 arrays where applicable (no worksheet spill). `PERCENTOF` follows SUM's

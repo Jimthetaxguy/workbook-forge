@@ -2,9 +2,9 @@
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
-//! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, simple closed-form
-//! financial leftovers, discount/maturity securities, coupon-bond
-//! pricing/duration/accrued interest, and SUBTOTAL/AGGREGATE.
+//! WORKINGDAY*/NETWORKDAYS*, simple closed-form financial leftovers,
+//! discount/maturity securities, coupon-bond pricing/duration/accrued
+//! interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -13,6 +13,7 @@
 
 use super::*;
 
+use regex_syntax::ast::{self, Ast, ClassSetItem};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -1370,6 +1371,559 @@ pub(super) fn text_call(
     }
 }
 
+/// Patterns outside the shared Workbook Forge Excel-regex profile (not full PCRE).
+/// Escape- and character-class-aware; also refuses nested quantified groups so
+/// Python's backtracking engine cannot stall on workbook-supplied patterns.
+fn regex_profile_refused(pattern: &str) -> bool {
+    regex_scan_profile(pattern).is_some()
+}
+
+fn regex_scan_profile(pattern: &str) -> Option<&'static str> {
+    if pattern.is_empty() {
+        return Some("empty");
+    }
+    let bytes = pattern.as_bytes();
+    let length = bytes.len();
+    let mut index = 0;
+    let mut in_class = false;
+    let mut group_has_quantifier: Vec<bool> = Vec::new();
+
+    while index < length {
+        let ch = bytes[index];
+        if in_class {
+            if ch == b'\\' && index + 1 < length {
+                index += 2;
+                continue;
+            }
+            if ch == b']' {
+                in_class = false;
+            }
+            index += 1;
+            continue;
+        }
+
+        if ch == b'\\' && index + 1 < length {
+            let nxt = bytes[index + 1];
+            if (b'1'..=b'9').contains(&nxt) {
+                return Some("unsupported");
+            }
+            if nxt == b'g'
+                && index + 2 < length
+                && (bytes[index + 2] == b'<' || bytes[index + 2] == b'\'')
+            {
+                return Some("unsupported");
+            }
+            if (nxt == b'p' || nxt == b'P') && index + 2 < length && bytes[index + 2] == b'{' {
+                return Some("unsupported");
+            }
+            if nxt == b'K' {
+                return Some("unsupported");
+            }
+            index += 2;
+            continue;
+        }
+
+        if ch == b'[' {
+            // Leading ] after [ or [^ is a class member, not the closer.
+            index += 1;
+            if bytes.get(index) == Some(&b'^') {
+                index += 1;
+            }
+            if bytes.get(index) == Some(&b']') {
+                index += 1;
+            }
+            in_class = true;
+            continue;
+        }
+
+        if ch == b'(' {
+            if index + 1 < length && bytes[index + 1] == b'*' {
+                return Some("unsupported");
+            }
+            if index + 1 < length && bytes[index + 1] == b'?' {
+                let third = bytes.get(index + 2).copied();
+                match third {
+                    Some(b'=') | Some(b'!') | Some(b'<') | Some(b'>') | Some(b'(') | Some(b'R')
+                    | Some(b'0') => return Some("unsupported"),
+                    Some(b':') => {
+                        // Non-capturing (?:…) — consume the prefix so '?' is not a quantifier.
+                        group_has_quantifier.push(false);
+                        index += 3;
+                        continue;
+                    }
+                    Some(b'P') if bytes.get(index + 3) == Some(&b'<') => {
+                        // (?P<name>…) — consume through the closing '>'.
+                        let Some(rel) = bytes[index + 4..].iter().position(|b| *b == b'>') else {
+                            return Some("unsupported");
+                        };
+                        group_has_quantifier.push(false);
+                        index = index + 4 + rel + 1;
+                        continue;
+                    }
+                    _ => return Some("unsupported"),
+                }
+            }
+            group_has_quantifier.push(false);
+            index += 1;
+            continue;
+        }
+
+        if ch == b')' {
+            let has_inner = group_has_quantifier.pop().unwrap_or(false);
+            index += 1;
+            if has_inner {
+                if let Some(parent) = group_has_quantifier.last_mut() {
+                    *parent = true;
+                }
+                if let Some(next) = bytes.get(index)
+                    && matches!(*next, b'+' | b'*' | b'?' | b'{')
+                {
+                    return Some("nested");
+                }
+            }
+            continue;
+        }
+
+        if matches!(ch, b'+' | b'*' | b'?') {
+            if let Some(last) = group_has_quantifier.last_mut() {
+                *last = true;
+            }
+            if matches!(bytes.get(index + 1), Some(b'+' | b'?')) {
+                return Some("unsupported");
+            }
+            index += 1;
+            continue;
+        }
+
+        if ch == b'{'
+            && let Some(rel) = bytes[index + 1..].iter().position(|b| *b == b'}')
+        {
+            let close = index + 1 + rel;
+            let body = &bytes[index + 1..close];
+            if body.iter().any(|b| b.is_ascii_digit()) {
+                if let Some(last) = group_has_quantifier.last_mut() {
+                    *last = true;
+                }
+                if matches!(bytes.get(close + 1), Some(b'+' | b'?')) {
+                    return Some("unsupported");
+                }
+                index = close + 1;
+                continue;
+            }
+        }
+
+        index += 1;
+    }
+    None
+}
+
+fn expand_excel_regex_replacement(template: &str, caps: &regex::Captures<'_>) -> String {
+    // Excel-style `$n` / `$$` only (not `${n}` / named refs from `Captures::expand`).
+    let mut out = String::new();
+    let mut chars = template.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '$' {
+            match chars.peek().copied() {
+                Some('$') => {
+                    chars.next();
+                    out.push('$');
+                    continue;
+                }
+                Some(digit) if digit.is_ascii_digit() => {
+                    let mut number = String::new();
+                    while let Some(digit) = chars.peek().copied() {
+                        if digit.is_ascii_digit() {
+                            number.push(chars.next().expect("digit"));
+                        } else {
+                            break;
+                        }
+                    }
+                    let group_index: usize = number.parse().unwrap_or(usize::MAX);
+                    if let Some(matched) = caps.get(group_index) {
+                        out.push_str(matched.as_str());
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Rewrite `\w`/`\d`/`\s`/`\b` (and complements) to ASCII-explicit forms.
+///
+/// Keeps Unicode mode on for the compiled pattern so `.`, `[^…]`, and other
+/// UTF-8-safe constructs still compile. Global `unicode(false)` rejects those
+/// because they can match invalid UTF-8 in byte mode. Python uses `re.ASCII`
+/// for the same shorthand/boundary semantics without disabling Unicode `.`.
+fn rewrite_excel_regex_ascii_shorthands(pattern: &str) -> String {
+    let bytes = pattern.as_bytes();
+    let length = bytes.len();
+    let mut index = 0;
+    let mut in_class = false;
+    let mut out = String::with_capacity(pattern.len());
+    while index < length {
+        let ch = bytes[index];
+        if ch == b'\\' && index + 1 < length {
+            // A backslash quotes a non-ASCII literal both inside and outside
+            // classes. Always advance to the next UTF-8 character boundary.
+            let nxt = bytes[index + 1];
+            if !nxt.is_ascii() {
+                let literal = pattern[index + 1..]
+                    .chars()
+                    .next()
+                    .expect("nonempty escape");
+                out.push(literal);
+                index += 1 + literal.len_utf8();
+                continue;
+            }
+            match nxt {
+                b'w' => out.push_str("[A-Za-z0-9_]"),
+                b'W' => out.push_str("[^A-Za-z0-9_]"),
+                b'd' => out.push_str("[0-9]"),
+                b'D' => out.push_str("[^0-9]"),
+                b's' => out.push_str("[ \t\n\r\x0c\x0b]"),
+                b'S' => out.push_str("[^ \t\n\r\x0c\x0b]"),
+                // ASCII word boundaries without disabling Unicode for the rest.
+                b'b' if !in_class => out.push_str("(?-u:\\b)"),
+                b'B' if !in_class => out.push_str("(?-u:\\B)"),
+                _ => {
+                    out.push('\\');
+                    out.push(char::from(nxt));
+                }
+            }
+            index += 2;
+            continue;
+        }
+        if in_class && ch == b']' {
+            in_class = false;
+        } else if !in_class && ch == b'[' {
+            out.push('[');
+            index += 1;
+            if bytes.get(index) == Some(&b'^') {
+                out.push('^');
+                index += 1;
+            }
+            if bytes.get(index) == Some(&b']') {
+                out.push(']');
+                index += 1;
+            }
+            in_class = true;
+            continue;
+        }
+        let scalar = pattern[index..]
+            .chars()
+            .next()
+            .expect("pattern is valid UTF-8");
+        out.push(scalar);
+        index += scalar.len_utf8();
+    }
+    out
+}
+
+/// Expand ASCII letters only. Unicode case folding would make a Kelvin sign
+/// match K and even the supposedly ASCII-only word class. Work on the parsed
+/// literals so escapes, group names, class negation and ranges keep their roles.
+fn ascii_case_pattern(pattern: &str) -> Result<String, FormulaError> {
+    struct Fold<'a> {
+        pattern: &'a str,
+        out: String,
+        pos: usize,
+    }
+    impl Fold<'_> {
+        fn through(&mut self, end: usize) {
+            self.out.push_str(&self.pattern[self.pos..end]);
+            self.pos = end;
+        }
+        fn add_class_letters(&mut self, start: char, end: char, offset: usize) {
+            for (lo, hi) in [('A', 'Z'), ('a', 'z')] {
+                let a = start.max(lo);
+                let b = end.min(hi);
+                if a <= b {
+                    self.through(offset);
+                    let swap = |c: char| char::from((c as u8) ^ 0x20);
+                    self.out.push(swap(a));
+                    if a != b {
+                        self.out.push('-');
+                        self.out.push(swap(b));
+                    }
+                }
+            }
+        }
+    }
+    impl ast::Visitor for Fold<'_> {
+        type Output = String;
+        type Err = FormulaError;
+        fn finish(mut self) -> Result<String, FormulaError> {
+            self.through(self.pattern.len());
+            Ok(self.out)
+        }
+        fn visit_pre(&mut self, node: &Ast) -> Result<(), FormulaError> {
+            if let Ast::Literal(lit) = node
+                && lit.c.is_ascii_alphabetic()
+            {
+                self.through(lit.span.start.offset);
+                self.out.push('[');
+                self.out.push(lit.c.to_ascii_lowercase());
+                self.out.push(lit.c.to_ascii_uppercase());
+                self.out.push(']');
+                self.pos = lit.span.end.offset;
+            }
+            Ok(())
+        }
+        fn visit_class_set_item_pre(&mut self, item: &ClassSetItem) -> Result<(), FormulaError> {
+            match item {
+                ClassSetItem::Literal(lit) => {
+                    self.add_class_letters(lit.c, lit.c, lit.span.end.offset)
+                }
+                ClassSetItem::Range(r) => {
+                    self.add_class_letters(r.start.c, r.end.c, r.span.end.offset)
+                }
+                _ => {}
+            }
+            Ok(())
+        }
+    }
+    let tree = ast::parse::Parser::new()
+        .parse(pattern)
+        .map_err(|_| FormulaError::Value)?;
+    ast::visit(
+        &tree,
+        Fold {
+            pattern,
+            out: String::new(),
+            pos: 0,
+        },
+    )
+}
+
+fn compile_excel_regex(
+    pattern: &str,
+    case_insensitive: bool,
+) -> Result<regex::Regex, FormulaError> {
+    if regex_profile_refused(pattern) {
+        return Err(FormulaError::Value);
+    }
+    // ASCII-only \w/\d/\s/\b via rewrite (not global unicode(false)) so `.` /
+    // negated classes / `\W` stay UTF-8-safe while matching Python re.ASCII.
+    let rewritten = rewrite_excel_regex_ascii_shorthands(pattern);
+    let pattern = if case_insensitive {
+        ascii_case_pattern(&rewritten)?
+    } else {
+        rewritten
+    };
+    regex::Regex::new(&pattern).map_err(|_| FormulaError::Value)
+}
+
+/// Advance one Unicode scalar after an empty match (Python `finditer` style).
+fn excel_regex_advance_past_empty(text: &str, end: usize) -> Option<usize> {
+    if end >= text.len() {
+        return None;
+    }
+    text[end..].chars().next().map(|ch| end + ch.len_utf8())
+}
+
+/// Match iteration that includes an empty match immediately after a nonempty
+/// match (Python `re.finditer` / PCRE-like). Rust's default iterators suppress
+/// that adjacent empty, which diverged REGEXREPLACE / REGEXEXTRACT widths.
+fn excel_regex_captures<'t>(compiled: &regex::Regex, text: &'t str) -> Vec<regex::Captures<'t>> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos <= text.len() {
+        let Some(caps) = compiled.captures_at(text, pos) else {
+            break;
+        };
+        let matched = caps.get(0).expect("whole match");
+        let start = matched.start();
+        let end = matched.end();
+        out.push(caps);
+        if start == end {
+            match excel_regex_advance_past_empty(text, end) {
+                Some(next) => pos = next,
+                None => break,
+            }
+        } else {
+            pos = end;
+        }
+    }
+    out
+}
+
+fn excel_regex_find_texts(compiled: &regex::Regex, text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos <= text.len() {
+        let Some(matched) = compiled.find_at(text, pos) else {
+            break;
+        };
+        let start = matched.start();
+        let end = matched.end();
+        out.push(matched.as_str().to_string());
+        if start == end {
+            match excel_regex_advance_past_empty(text, end) {
+                Some(next) => pos = next,
+                None => break,
+            }
+        } else {
+            pos = end;
+        }
+    }
+    out
+}
+
+fn regex_optional_flag(
+    args: &[Expr],
+    index: usize,
+    env: &Environment<'_>,
+    allowed: &[i32],
+) -> Result<i32, FormulaError> {
+    if index >= args.len() || matches!(args[index], Expr::Missing) {
+        return Ok(0);
+    }
+    let truncated = number_argument(&args[index], env)?.trunc() as i32;
+    if !allowed.contains(&truncated) {
+        return Err(FormulaError::Value);
+    }
+    Ok(truncated)
+}
+
+/// REGEXTEST / REGEXEXTRACT / REGEXREPLACE under the Excel-regex profile.
+#[inline(never)]
+pub(super) fn regex_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    match name {
+        "REGEXTEST" => {
+            arity(name, args, 2, 3)?;
+            let values = scalar_arguments(&args[..2], env)?;
+            let case_sensitivity = regex_optional_flag(args, 2, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            Ok(scalar(Value::Bool(compiled.is_match(&text))))
+        }
+        "REGEXEXTRACT" => {
+            arity(name, args, 2, 4)?;
+            let values = scalar_arguments(&args[..2], env)?;
+            let return_mode = regex_optional_flag(args, 2, env, &[0, 1, 2])?;
+            let case_sensitivity = regex_optional_flag(args, 3, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            match return_mode {
+                0 => {
+                    let Some(matched) = compiled.find(&text) else {
+                        return Err(FormulaError::NA);
+                    };
+                    Ok(scalar(bounded_text(matched.as_str().to_string())?))
+                }
+                1 => {
+                    let matches = excel_regex_find_texts(&compiled, &text);
+                    if matches.is_empty() {
+                        return Err(FormulaError::NA);
+                    }
+                    if matches.len() > MAX_ARRAY_CELLS {
+                        return Err(FormulaError::Num);
+                    }
+                    let mut row = Vec::with_capacity(matches.len());
+                    for item in matches {
+                        match bounded_text(item)? {
+                            Value::Text(text_item) => row.push(Value::Text(text_item)),
+                            other => row.push(other),
+                        }
+                    }
+                    ArrayValue::new(vec![row]).map(CalcValue::Array)
+                }
+                _ => {
+                    let Some(captures) = compiled.captures(&text) else {
+                        return Err(FormulaError::NA);
+                    };
+                    if compiled.captures_len() <= 1 {
+                        return Err(FormulaError::NA);
+                    }
+                    let mut row = Vec::with_capacity(compiled.captures_len() - 1);
+                    for index in 1..compiled.captures_len() {
+                        let text_item = captures
+                            .get(index)
+                            .map(|item| item.as_str().to_string())
+                            .unwrap_or_default();
+                        match bounded_text(text_item)? {
+                            Value::Text(text_item) => row.push(Value::Text(text_item)),
+                            other => row.push(other),
+                        }
+                    }
+                    if row.len() > MAX_ARRAY_CELLS {
+                        return Err(FormulaError::Num);
+                    }
+                    ArrayValue::new(vec![row]).map(CalcValue::Array)
+                }
+            }
+        }
+        "REGEXREPLACE" => {
+            arity(name, args, 3, 5)?;
+            let values = scalar_arguments(&args[..3], env)?;
+            let occurrence = if args.len() >= 4 && !matches!(args[3], Expr::Missing) {
+                number_argument(&args[3], env)?.trunc() as i32
+            } else {
+                0
+            };
+            let case_sensitivity = regex_optional_flag(args, 4, env, &[0, 1])?;
+            let text = to_text(&values[0])?;
+            let pattern = to_text(&values[1])?;
+            let replacement = to_text(&values[2])?;
+            let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
+            let captures = excel_regex_captures(&compiled, &text);
+            if captures.is_empty() {
+                return Ok(scalar(bounded_text(text)?));
+            }
+            let selected: Vec<usize> = if occurrence == 0 {
+                (0..captures.len()).collect()
+            } else if occurrence > 0 {
+                let index = occurrence as usize;
+                if index > captures.len() {
+                    return Ok(scalar(bounded_text(text)?));
+                }
+                vec![index - 1]
+            } else {
+                let index = captures.len() as i32 + occurrence;
+                if index < 0 {
+                    return Ok(scalar(bounded_text(text)?));
+                }
+                vec![index as usize]
+            };
+            let selected_set: HashSet<usize> = selected.into_iter().collect();
+            let mut parts = String::new();
+            let mut cursor = 0usize;
+            let mut units = 0usize;
+            for (index, caps) in captures.iter().enumerate() {
+                if !selected_set.contains(&index) {
+                    continue;
+                }
+                let matched = caps.get(0).expect("whole match");
+                let prefix = &text[cursor..matched.start()];
+                units = units.saturating_add(utf16_text_units(prefix));
+                check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+                parts.push_str(prefix);
+                let expanded = expand_excel_regex_replacement(&replacement, caps);
+                units = units.saturating_add(utf16_text_units(&expanded));
+                check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+                parts.push_str(&expanded);
+                cursor = matched.end();
+            }
+            let suffix = &text[cursor..];
+            units = units.saturating_add(utf16_text_units(suffix));
+            check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+            parts.push_str(suffix);
+            Ok(scalar(Value::Text(parts)))
+        }
+        _ => Err(FormulaError::Name),
+    }
+}
+
 /// CHOOSE: evaluate only the selected value and keep it a reference when it
 /// is one, so `SUM(CHOOSE(2,A1:A3,B1:B3))` sums the second range.
 #[inline(never)]
@@ -1642,29 +2196,28 @@ fn authored_formula(address: &str, sheet: &str, env: &Environment<'_>) -> Option
     let qualified = format!("{}!{local}", origin.to_ascii_lowercase());
     if let Some(formulas) = env.cell_formulas {
         for key in [&qualified, &local] {
-            if let Some(text) = formulas.get(key) {
-                if !text.trim().is_empty() {
-                    return Some(formula_bar_text(text));
-                }
+            if let Some(text) = formulas.get(key)
+                && !text.trim().is_empty()
+            {
+                return Some(formula_bar_text(text));
             }
         }
         // Toolkit keys keep the sheet's authored casing; try an exact Sheet!A1.
         let exact = format!("{origin}!{local}");
-        if let Some(text) = formulas.get(&exact) {
-            if !text.trim().is_empty() {
-                return Some(formula_bar_text(text));
-            }
+        if let Some(text) = formulas.get(&exact)
+            && !text.trim().is_empty()
+        {
+            return Some(formula_bar_text(text));
         }
         // Case-insensitive scan for Sheet!A1 when casing differs.
         let folded_sheet = origin.to_ascii_lowercase();
         for (key, text) in formulas {
-            if let Some((key_sheet, key_address)) = key.rsplit_once('!') {
-                if key_sheet.eq_ignore_ascii_case(&folded_sheet)
-                    && key_address.eq_ignore_ascii_case(&local)
-                    && !text.trim().is_empty()
-                {
-                    return Some(formula_bar_text(text));
-                }
+            if let Some((key_sheet, key_address)) = key.rsplit_once('!')
+                && key_sheet.eq_ignore_ascii_case(&folded_sheet)
+                && key_address.eq_ignore_ascii_case(&local)
+                && !text.trim().is_empty()
+            {
+                return Some(formula_bar_text(text));
             }
         }
     }
@@ -1687,10 +2240,10 @@ fn authored_formula(address: &str, sheet: &str, env: &Environment<'_>) -> Option
 }
 
 fn workbook_sheet_names<'a>(env: &'a Environment<'_>) -> Vec<&'a str> {
-    if let Some(names) = env.sheet_names {
-        if !names.is_empty() {
-            return names.iter().map(String::as_str).collect();
-        }
+    if let Some(names) = env.sheet_names
+        && !names.is_empty()
+    {
+        return names.iter().map(String::as_str).collect();
     }
     vec![env.sheet_name]
 }
@@ -1719,6 +2272,8 @@ pub(super) fn isref_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 Ok(CalcValue::Scalar(Value::Error(_))) => Ok(Value::Bool(false)),
                 Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Bool(true)),
                 Ok(CalcValue::Scalar(_)) => Ok(Value::Bool(false)),
+                // Worksheet errors map to FALSE; Spec 03 refusals must propagate.
+                Err(error) if error.excel_code().is_none() => Err(error),
                 Err(_) => Ok(Value::Bool(false)),
             },
         },
@@ -1803,6 +2358,9 @@ pub(super) fn sheets_call(args: &[Expr], env: &Environment<'_>) -> Result<Value,
                 Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Ok(Value::Number(1.0)),
                 Ok(CalcValue::Scalar(Value::Error(_))) => Err(FormulaError::Ref),
                 Ok(_) => Err(FormulaError::Ref),
+                // Worksheet errors become #REF!; Spec 03 refusals must propagate
+                // so IFERROR cannot swallow resource_limit.
+                Err(error) if error.excel_code().is_none() => Err(error),
                 Err(_) => Err(FormulaError::Ref),
             },
         },
@@ -2937,19 +3495,19 @@ pub(super) fn complex_call(
     if name == "COMPLEX" {
         let numbers = number_arguments(&args[..2], env)?;
         let mut suffix = 'i';
-        if let Some(expression) = args.get(2) {
-            if !matches!(expression, Expr::Missing) {
-                match scalar_value(expression, env)? {
-                    Value::Error(error) => return Err(error),
-                    Value::Blank => suffix = 'i',
-                    Value::Text(text) => {
-                        if text != "i" && text != "j" {
-                            return Err(FormulaError::Value);
-                        }
-                        suffix = text.chars().next().unwrap();
+        if let Some(expression) = args.get(2)
+            && !matches!(expression, Expr::Missing)
+        {
+            match scalar_value(expression, env)? {
+                Value::Error(error) => return Err(error),
+                Value::Blank => suffix = 'i',
+                Value::Text(text) => {
+                    if text != "i" && text != "j" {
+                        return Err(FormulaError::Value);
                     }
-                    _ => return Err(FormulaError::Value),
+                    suffix = text.chars().next().unwrap();
                 }
+                _ => return Err(FormulaError::Value),
             }
         }
         return complex_out(numbers[0], numbers[1], &suffix.to_string());
@@ -3092,6 +3650,18 @@ pub(super) fn complex_call(
             items[0].0.sinh() * items[0].1.sin(),
             &suffix_text,
         ),
+        "IMTAN" if items[0].1.abs() >= 1.0 && (2.0 * items[0].0).is_finite() => {
+            // Scale the double-angle identity to avoid cancellation of the
+            // small real part and overflow of the hyperbolic terms.
+            let (x, y, _) = items[0];
+            let q = (-2.0 * y.abs()).exp();
+            let den = 1.0 + q * q + 2.0 * q * (2.0 * x).cos();
+            complex_out(
+                2.0 * q * (2.0 * x).sin() / den,
+                ((1.0 - q * q) / den).copysign(y),
+                &suffix_text,
+            )
+        }
         "IMTAN" | "IMCOT" | "IMSEC" | "IMCSC" => {
             let sin_r = items[0].0.sin() * items[0].1.cosh();
             let sin_i = items[0].0.cos() * items[0].1.sinh();
@@ -4395,10 +4965,10 @@ fn convert_prefix_multiplier(unit: &str) -> Option<(&str, f64, bool)> {
         ("y", 1e-24),
     ];
     for (prefix, mult) in DECIMAL {
-        if let Some(base) = unit.strip_prefix(prefix) {
-            if !base.is_empty() {
-                return Some((base, *mult, false));
-            }
+        if let Some(base) = unit.strip_prefix(prefix)
+            && !base.is_empty()
+        {
+            return Some((base, *mult, false));
         }
     }
     None
@@ -4469,15 +5039,15 @@ pub(super) fn convert_call(
     let from_unit = convert_unit_text(&scalar_value(&args[1], env)?)?;
     let to_unit = convert_unit_text(&scalar_value(&args[2], env)?)?;
     let units = convert_units();
-    if let Some(from_entry) = units.get(from_unit.as_str()) {
-        if from_entry.quantity == "temperature" {
-            let to_entry = units.get(to_unit.as_str()).ok_or(FormulaError::NA)?;
-            if to_entry.quantity != "temperature" {
-                return Err(FormulaError::NA);
-            }
-            let kelvin = to_kelvin(number, &from_unit)?;
-            return finite_number(from_kelvin(kelvin, &to_unit)?);
+    if let Some(from_entry) = units.get(from_unit.as_str())
+        && from_entry.quantity == "temperature"
+    {
+        let to_entry = units.get(to_unit.as_str()).ok_or(FormulaError::NA)?;
+        if to_entry.quantity != "temperature" {
+            return Err(FormulaError::NA);
         }
+        let kelvin = to_kelvin(number, &from_unit)?;
+        return finite_number(from_kelvin(kelvin, &to_unit)?);
     }
     let (from_q, from_r, from_m) = convert_lookup(&from_unit)?;
     let (to_q, to_r, to_m) = convert_lookup(&to_unit)?;
@@ -5232,10 +5802,8 @@ fn coupon_bond_parts(
         numbers.push(number);
     }
     let mut basis = 0;
-    if optional_basis {
-        if let Some(value) = &values[date_count + number_count] {
-            basis = parse_basis(value)?;
-        }
+    if optional_basis && let Some(value) = &values[date_count + number_count] {
+        basis = parse_basis(value)?;
     }
     let trailing_start = date_count + number_count + usize::from(optional_basis);
     Ok((dates, numbers, basis, values[trailing_start..].to_vec()))
@@ -5401,7 +5969,13 @@ pub(super) fn coupon_bond_call(
     }
 }
 
+// Production Excel-profile matrix bound. Under `cfg(test)` raise it so Spec 03
+// can pin MMULT result-shape `resource_limit` with inputs that stay under the
+// array element cap (317×317 result) without inventing a parallel limit.
+#[cfg(not(test))]
 const MATRIX_MAX_DIM: usize = 64;
+#[cfg(test)]
+const MATRIX_MAX_DIM: usize = 1_024;
 
 fn coupon_date_by_periods(anchor: i64, periods: i64, frequency: i64) -> Result<i64, FormulaError> {
     let (year, month, day) = excel_serial_ymd(anchor as f64)?;
@@ -5878,6 +6452,14 @@ fn matrix_determinant(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
 
 #[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
 fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    matrix_inverse_with_pivot_floor(matrix, 0.0)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn matrix_inverse_with_pivot_floor(
+    matrix: &[Vec<f64>],
+    pivot_floor: f64,
+) -> Result<Vec<Vec<f64>>, FormulaError> {
     let n = matrix.len();
     let mut work = Vec::with_capacity(n);
     for (i, row) in matrix.iter().enumerate() {
@@ -5895,7 +6477,7 @@ fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
                 pivot = row;
             }
         }
-        if best == 0.0 {
+        if best <= pivot_floor {
             return Err(FormulaError::Num);
         }
         if pivot != column {
@@ -5928,6 +6510,316 @@ fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
         inverse.push(slice);
     }
     Ok(inverse)
+}
+
+fn linest_pivot_floor(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
+    // Scale-aware pivot floor for LINEST normal equations; singular → #NUM!.
+    let scale = matrix
+        .iter()
+        .flat_map(|row| row.iter())
+        .map(|value| value.abs())
+        .fold(0.0_f64, f64::max);
+    if scale == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    Ok(scale * (matrix.len().max(1) as f64) * 1e-12)
+}
+
+fn linest_matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    // Scale-aware rank floor so centered collinear predictors → #NUM!.
+    // Callers column-normalize predictors first so mixed units stay full-rank.
+    let pivot_floor = linest_pivot_floor(matrix)?;
+    matrix_inverse_with_pivot_floor(matrix, pivot_floor)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn linest_solve(matrix: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>, FormulaError> {
+    // Solve matrix · x = rhs with the same LINEST pivot floor as the inverse.
+    // Direct elimination keeps exact zeros that inverse · rhs can turn into
+    // ~1e-16 noise (later amplified by a huge response scale).
+    let pivot_floor = linest_pivot_floor(matrix)?;
+    let n = matrix.len();
+    if n == 0 || rhs.len() != n || matrix.iter().any(|row| row.len() != n) {
+        return Err(FormulaError::Num);
+    }
+    let mut work = Vec::with_capacity(n);
+    for (index, row) in matrix.iter().enumerate() {
+        let mut extended = row.clone();
+        extended.push(rhs[index]);
+        work.push(extended);
+    }
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best <= pivot_floor {
+            return Err(FormulaError::Num);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+        }
+        let pivot_value = work[column][column];
+        let scale = 1.0 / pivot_value;
+        for col in column..=n {
+            work[column][col] *= scale;
+        }
+        for row in 0..n {
+            if row == column {
+                continue;
+            }
+            let factor = work[row][column];
+            if factor == 0.0 {
+                continue;
+            }
+            for col in column..=n {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    let mut solution = Vec::with_capacity(n);
+    for row in work {
+        let value = row[n];
+        if !value.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        solution.push(value);
+    }
+    Ok(solution)
+}
+
+fn linest_compensated_sum(values: &[f64]) -> f64 {
+    // Neumaier compensated sum so large opposite terms do not erase small ones
+    // when reconstructing the multi-IV intercept from anchors/mean-shifts.
+    let mut sum = 0.0;
+    let mut correction = 0.0;
+    for &value in values {
+        let temporary = sum + value;
+        if sum.abs() >= value.abs() {
+            correction += (sum - temporary) + value;
+        } else {
+            correction += (value - temporary) + sum;
+        }
+        sum = temporary;
+    }
+    sum + correction
+}
+
+fn linest_frexp(value: f64) -> (f64, i32) {
+    // Match libm/Python frexp: value = mantissa * 2^exp with |mantissa| in [0.5, 1).
+    if value == 0.0 || !value.is_finite() {
+        return (value, 0);
+    }
+    let bits = value.to_bits();
+    let sign = bits & (1u64 << 63);
+    let mut exp_bits = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    if exp_bits == 0 {
+        // Subnormal: scale into the normal range, then adjust the exponent.
+        let (mantissa, exponent) = linest_frexp(value * f64::from_bits(0x4350_0000_0000_0000));
+        return (mantissa, exponent - 54);
+    }
+    // Encoded exponent 1022 ⇒ unbiased -1, so mantissa ∈ [0.5, 1).
+    exp_bits -= 1022;
+    let mantissa = f64::from_bits(sign | (0x3feu64 << 52) | frac);
+    (mantissa, exp_bits)
+}
+
+fn linest_ldexp(mantissa: f64, exponent: i32) -> f64 {
+    // Match libm/Python ldexp: mantissa * 2^exponent.
+    if mantissa == 0.0 || !mantissa.is_finite() {
+        return mantissa;
+    }
+    let bits = mantissa.to_bits();
+    let sign = bits & (1u64 << 63);
+    let exp_bits = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    if exp_bits == 0 {
+        return mantissa * 2f64.powi(exponent);
+    }
+    let new_exp = i64::from(exp_bits) + i64::from(exponent);
+    if new_exp >= 0x7ff {
+        return f64::copysign(f64::INFINITY, mantissa);
+    }
+    if new_exp <= 0 {
+        return mantissa * 2f64.powi(exponent);
+    }
+    f64::from_bits(sign | ((new_exp as u64) << 52) | frac)
+}
+
+// Veltkamp split factor for binary64 Dekker two-product (2^27 + 1).
+const LINEST_VELTKAMP_SPLIT: f64 = 134_217_729.0;
+
+fn linest_two_product(left: f64, right: f64) -> (f64, f64) {
+    // Error-free transformation: left*right = hi + lo in float arithmetic.
+    let hi = left * right;
+    let left_scaled = LINEST_VELTKAMP_SPLIT * left;
+    let left_hi = left_scaled - (left_scaled - left);
+    let left_lo = left - left_hi;
+    let right_scaled = LINEST_VELTKAMP_SPLIT * right;
+    let right_hi = right_scaled - (right_scaled - right);
+    let right_lo = right - right_hi;
+    let lo =
+        ((left_hi * right_hi - hi) + left_hi * right_lo + left_lo * right_hi) + left_lo * right_lo;
+    (hi, lo)
+}
+
+fn linest_mul_by_square(value: f64, scale: f64) -> f64 {
+    // Return value * scale * scale without requiring scale*scale to fit.
+    // Materializing scale² first overflows for scales near 1e154 even when
+    // value * scale² is a representable finite sum of squares.
+    if value == 0.0 || scale == 0.0 {
+        return 0.0;
+    }
+    let mid = value * scale;
+    if mid.is_finite() {
+        let product = mid * scale;
+        if product.is_finite() {
+            return product;
+        }
+    }
+    let (mantissa_value, exp_value) = linest_frexp(value);
+    let (mantissa_scale, exp_scale) = linest_frexp(scale);
+    linest_ldexp(
+        mantissa_value * mantissa_scale * mantissa_scale,
+        exp_value + 2 * exp_scale,
+    )
+}
+
+fn linest_sum_of_products(factors: &[(f64, f64)]) -> f64 {
+    // sum(a_i * b_i) via frexp alignment + Dekker product errors.
+    linest_sum_of_products_divided(factors, 1.0)
+}
+
+fn linest_sum_of_products_divided(factors: &[(f64, f64)], divisor: f64) -> f64 {
+    // sum(a_i * b_i / divisor) via frexp alignment + Dekker product errors.
+    // Folding divisor into the shared exponent keeps results representable
+    // when sum(a*b) overflows but sum(a*b)/divisor fits (and when a global
+    // y/y_scale would underflow small responses before the sum).
+    linest_sum_of_products_scaled(factors, divisor, 1.0)
+}
+
+fn linest_sum_of_products_scaled(factors: &[(f64, f64)], scale_left: f64, scale_right: f64) -> f64 {
+    linest_scaled_dot(factors, scale_left, scale_right, 1.0)
+}
+
+fn linest_scaled_dot(
+    factors: &[(f64, f64)],
+    scale_left: f64,
+    scale_right: f64,
+    multiplier: f64,
+) -> f64 {
+    // sum(a_i * b_i) * multiplier / (scale_left * scale_right) via frexp + Dekker.
+    // Folding both scales into the shared exponent avoids materializing
+    // scale_left*scale_right (can overflow) and avoids materializing
+    // a/scale (can underflow a tiny predictor before multiplying by b).
+    if scale_left == 0.0 || scale_right == 0.0 {
+        return f64::NAN;
+    }
+    let (mantissa_left_scale, exp_left_scale) = linest_frexp(scale_left);
+    let (mantissa_right_scale, exp_right_scale) = linest_frexp(scale_right);
+    let mantissa_divisor = mantissa_left_scale * mantissa_right_scale;
+    let exp_divisor = exp_left_scale + exp_right_scale;
+    let mut mantissas = Vec::new();
+    let mut exponents = Vec::new();
+    for &(left, right) in factors {
+        if left == 0.0 || right == 0.0 {
+            continue;
+        }
+        let (mantissa_left, exp_left) = linest_frexp(left);
+        let (mantissa_right, exp_right) = linest_frexp(right);
+        let (product_hi, product_lo) = linest_two_product(mantissa_left, mantissa_right);
+        let exp = exp_left + exp_right - exp_divisor;
+        mantissas.push(product_hi / mantissa_divisor);
+        exponents.push(exp);
+        if product_lo != 0.0 {
+            mantissas.push(product_lo / mantissa_divisor);
+            exponents.push(exp);
+        }
+    }
+    if mantissas.is_empty() {
+        return 0.0;
+    }
+    let exp_max = *exponents.iter().max().unwrap_or(&0);
+    let aligned: Vec<f64> = mantissas
+        .iter()
+        .zip(exponents.iter())
+        .map(|(mantissa, exponent)| linest_ldexp(*mantissa, *exponent - exp_max))
+        .collect();
+    let (mantissa, exponent) = linest_frexp(multiplier);
+    linest_ldexp(
+        linest_compensated_sum(&aligned) * mantissa,
+        exp_max + exponent,
+    )
+}
+
+fn linest_anchor_shift(values: &[f64]) -> (f64, Vec<f64>) {
+    // Subtract an observation anchor when every difference stays exact.
+    // Opposite-sign magnitudes near the float limit (e.g. 1e308 - (-1e308))
+    // overflow; fall back to a zero anchor and the original values so later
+    // column scaling can still center a full-rank design. Also fall back when
+    // anchor + (value - anchor) != value — that rounding drops a smaller
+    // observation (e.g. 1e-200 - 1e200) and would permanently lose its
+    // contribution to the fit.
+    if values.is_empty() {
+        return (0.0, Vec::new());
+    }
+    let anchor = values[0];
+    let shifted: Vec<f64> = values.iter().map(|value| value - anchor).collect();
+    if !shifted.iter().all(|value| value.is_finite()) {
+        return (0.0, values.to_vec());
+    }
+    for (value, diff) in values.iter().zip(shifted.iter()) {
+        if anchor + *diff != *value {
+            return (0.0, values.to_vec());
+        }
+    }
+    (anchor, shifted)
+}
+
+fn linest_mean_of(values: &[f64]) -> f64 {
+    // Average without summing values that can overflow when the mean fits.
+    // Dividing each term by n before adding keeps e.g. two -1e308 shifts
+    // (mean -5e307) representable; summing first overflows f64.
+    if values.is_empty() {
+        return 0.0;
+    }
+    let count = values.len() as f64;
+    let terms: Vec<f64> = values.iter().map(|value| value / count).collect();
+    linest_compensated_sum(&terms)
+}
+
+#[allow(dead_code)]
+fn linest_column_scales(rows: &[Vec<f64>], k: usize) -> Result<Vec<f64>, FormulaError> {
+    let mut scales = Vec::with_capacity(k);
+    for column in 0..k {
+        let scale = rows
+            .iter()
+            .map(|row| row[column].abs())
+            .fold(0.0_f64, f64::max);
+        if scale == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        scales.push(scale);
+    }
+    Ok(scales)
+}
+
+#[allow(dead_code)]
+fn linest_scale_rows(rows: &[Vec<f64>], scales: &[f64]) -> Vec<Vec<f64>> {
+    rows.iter()
+        .map(|row| {
+            row.iter()
+                .zip(scales.iter())
+                .map(|(value, scale)| value / scale)
+                .collect()
+        })
+        .collect()
 }
 
 pub(super) fn matrix_call(
@@ -5973,13 +6865,12 @@ pub(super) fn matrix_call(
             }
             let width = right[0].len();
             let height = left.len();
-            if height * width > 100_000 {
-                return Err(FormulaError::Num);
-            }
+            // Spec 03: refuse oversize MMULT result shape before allocating rows.
+            check_array_elements(height, width)?;
             let mut result_rows = Vec::with_capacity(height);
             for row in &left {
                 let mut out_row = Vec::with_capacity(width);
-                for col in 0..width {
+                for (col, _) in right[0].iter().enumerate() {
                     let mut total = 0.0;
                     for (k, left_value) in row.iter().enumerate() {
                         total += left_value * right[k][col];
@@ -6495,8 +7386,9 @@ fn numbervalue_parse(
 }
 
 fn text_format_forbidden(format_text: &str) -> bool {
-    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, fraction /
-    // scientific placeholders, condition/color brackets, and AM/PM clocks.
+    // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, bare
+    // scientific `E` (handled by `text_scientific_format` first), condition/
+    // color brackets, and AM/PM clocks.
     let upper = format_text.to_ascii_uppercase();
     upper.contains('E')
         || format_text.contains('?')
@@ -6506,6 +7398,171 @@ fn text_format_forbidden(format_text: &str) -> bool {
         || format_text.contains('@')
         || upper.contains("AM/PM")
         || upper.contains("A/P")
+}
+
+/// Parse a bounded scientific TEXT format (`0.00E+00`, `##0.0E+0`, …).
+///
+/// Returns `None` when the string is not scientific so other paths can refuse.
+fn parse_scientific_format(format_text: &str) -> Option<(&str, char, char, usize)> {
+    // mantissa [Ee] [+-] 0+
+    let e_pos = format_text.find(['E', 'e'])?;
+    let mantissa_pat = &format_text[..e_pos];
+    let e_letter = format_text[e_pos..].chars().next()?;
+    let after_e = &format_text[e_pos + e_letter.len_utf8()..];
+    let sign_char = after_e.chars().next()?;
+    if sign_char != '+' && sign_char != '-' {
+        return None;
+    }
+    let exp_zeros = &after_e[sign_char.len_utf8()..];
+    if exp_zeros.is_empty() || !exp_zeros.chars().all(|c| c == '0') {
+        return None;
+    }
+    if mantissa_pat.is_empty() {
+        return None;
+    }
+    let integer_pat = match mantissa_pat.split_once('.') {
+        Some((integer, fraction)) => {
+            if integer.is_empty()
+                || integer.chars().any(|c| !matches!(c, '0' | '#'))
+                || fraction.chars().any(|c| !matches!(c, '0' | '#'))
+            {
+                return None;
+            }
+            integer
+        }
+        None => {
+            if mantissa_pat.chars().any(|c| !matches!(c, '0' | '#')) {
+                return None;
+            }
+            mantissa_pat
+        }
+    };
+    if integer_pat.is_empty() {
+        return None;
+    }
+    Some((mantissa_pat, e_letter, sign_char, exp_zeros.len()))
+}
+
+fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    let (mantissa_pat, e_letter, sign_char, exp_width) = parse_scientific_format(format_text)?;
+    let (integer_pat, fraction_pat) = match mantissa_pat.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (mantissa_pat, None),
+    };
+    let group_size = integer_pat.chars().count();
+    let decimals = fraction_pat
+        .map(|pattern| pattern.len() as i32)
+        .unwrap_or(0);
+    let always_sign = sign_char == '+';
+    // 10^group_size must stay finite in binary64 for the post-round carry
+    // check (10^308 is finite; 10^309 overflows to infinity). Refuse
+    // oversized groups with #NUM! so IFERROR can catch them.
+    if group_size > 308 {
+        return Some(Err(FormulaError::Num));
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    let magnitude = number.abs();
+    // Direct decimal conversion rounds once. Repeated multiplication can
+    // shift a midpoint past the rounding tolerance for large exponents.
+    let decimal_scale = |exp: i32| format!("1e{exp}").parse::<f64>().unwrap_or(f64::INFINITY);
+    let (mut exponent, mantissa_value) = if magnitude == 0.0 {
+        (0i32, 0.0)
+    } else {
+        // Prefer magnitude / 10^raw_exp when that scale is a finite normal
+        // so decimal rounding boundaries stay exact (e.g. 10050 → 1.005).
+        // When the scale is zero, non-finite, or subnormal (precision-
+        // depleted), use 10^(log10 - floor(log10)) instead — dividing by a
+        // subnormal power of ten can distort the mantissa (e.g. 1E-322).
+        let log10 = magnitude.log10();
+        if !log10.is_finite() {
+            return Some(Err(FormulaError::Num));
+        }
+        let mut raw_exp = (log10 + 1e-12).floor() as i32;
+        let scale = decimal_scale(raw_exp);
+        let mut mantissa_value = if scale.is_finite() && scale >= f64::MIN_POSITIVE {
+            magnitude / scale
+        } else {
+            10f64.powf(log10 - f64::from(raw_exp))
+        };
+        if mantissa_value >= 10.0 {
+            mantissa_value /= 10.0;
+            raw_exp += 1;
+        } else if mantissa_value < 1.0 {
+            mantissa_value *= 10.0;
+            raw_exp -= 1;
+        }
+        let group = group_size as i32;
+        let shift = raw_exp.rem_euclid(group);
+        let exponent = raw_exp - shift;
+        if shift != 0 {
+            let factor = decimal_scale(shift);
+            if !factor.is_finite() {
+                return Some(Err(FormulaError::Num));
+            }
+            mantissa_value *= factor;
+        }
+        if !mantissa_value.is_finite() || mantissa_value == 0.0 {
+            return Some(Err(FormulaError::Num));
+        }
+        (exponent, mantissa_value)
+    };
+    let rounded = match round_to_precision(mantissa_value, decimals, "nearest") {
+        Ok(value) => value.abs(),
+        Err(error) => return Some(Err(error)),
+    };
+    let mut mantissa_value = rounded;
+    let limit = decimal_scale(group_size as i32);
+    if !limit.is_finite() {
+        return Some(Err(FormulaError::Num));
+    }
+    if mantissa_value >= limit {
+        mantissa_value /= limit;
+        exponent += group_size as i32;
+    }
+    let (mut integer, fraction) = if decimals > 0 {
+        let body = format!("{:.*}", decimals as usize, mantissa_value);
+        let (integer, fraction) = body.split_once('.').unwrap();
+        (integer.to_string(), Some(fraction.to_string()))
+    } else {
+        (
+            if mantissa_value == 0.0 {
+                "0".to_string()
+            } else {
+                unsigned_integer_digits(mantissa_value)
+            },
+            None,
+        )
+    };
+    let min_digits = integer_pat.chars().filter(|c| *c == '0').count();
+    if integer.len() < min_digits {
+        integer = format!("{integer:0>min_digits$}");
+    }
+    if integer_pat.chars().all(|c| c == '#') && integer == "0" {
+        integer.clear();
+    }
+    let formatted = if let Some(fraction) = fraction {
+        if let Some(pattern) = fraction_pat {
+            let trimmed = trim_fraction_digits(&fraction, pattern);
+            if trimmed.is_empty() {
+                integer
+            } else {
+                format!("{integer}.{trimmed}")
+            }
+        } else {
+            integer
+        }
+    } else {
+        integer
+    };
+    let exp_digits = format!("{:0>width$}", exponent.unsigned_abs(), width = exp_width);
+    let exp_text = if exponent < 0 {
+        format!("-{exp_digits}")
+    } else if always_sign {
+        format!("+{exp_digits}")
+    } else {
+        exp_digits
+    };
+    Some(Ok(format!("{sign}{formatted}{e_letter}{exp_text}")))
 }
 
 fn text_fraction_format_forbidden(format_text: &str) -> bool {
@@ -6918,6 +7975,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
         return text_date_format(number, format_text);
     }
+    if let Some(scientific) = text_scientific_format(number, format_text) {
+        return scientific;
+    }
     if let Some(fraction) = text_fraction_format(number, format_text) {
         return fraction;
     }
@@ -7145,9 +8205,7 @@ fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcVa
             .iter()
             .map(|matrix| matrix.first().map_or(0, Vec::len))
             .sum::<usize>();
-        if height.saturating_mul(width) > MAX_ARRAY_CELLS {
-            return Err(FormulaError::Num);
-        }
+        check_array_elements(height, width)?;
         let mut rows = vec![vec![na.clone(); width]; height];
         let mut col_offset = 0usize;
         for matrix in matrices {
@@ -7169,9 +8227,7 @@ fn stack_arrays(matrices: &[Vec<Vec<Value>>], horizontal: bool) -> Result<CalcVa
         .max()
         .unwrap_or(0);
     let height = matrices.iter().map(Vec::len).sum::<usize>();
-    if height.saturating_mul(width) > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(height, width)?;
     let mut rows = Vec::with_capacity(height);
     for matrix in matrices {
         let block_w = matrix.first().map_or(0, Vec::len);
@@ -7221,9 +8277,10 @@ fn flatten_scan(
     if values.is_empty() {
         return Err(FormulaError::Calc);
     }
-    if values.len() > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(
+        if as_row { 1 } else { values.len() },
+        if as_row { values.len() } else { 1 },
+    )?;
     if as_row {
         finish_array(vec![values])
     } else {
@@ -7425,9 +8482,7 @@ pub(super) fn array_shaping_call(
             }
             let rows = rows as usize;
             let columns = columns as usize;
-            if rows.saturating_mul(columns) > MAX_ARRAY_CELLS {
-                return Err(FormulaError::Num);
-            }
+            check_array_elements(rows, columns)?;
             let pad = match pad_value {
                 None => Value::Error(FormulaError::NA),
                 Some(value) => value,
@@ -7497,9 +8552,7 @@ pub(super) fn array_shaping_call(
             } else {
                 (groups, wrap_count)
             };
-            if rows.saturating_mul(cols) > MAX_ARRAY_CELLS {
-                return Err(FormulaError::Num);
-            }
+            check_array_elements(rows, cols)?;
             let mut result = vec![vec![pad.clone(); cols]; rows];
             for (index, value) in values.into_iter().enumerate() {
                 if by_columns {
@@ -8492,10 +9545,10 @@ fn truncate_df(value: f64, max_df: Option<f64>) -> Result<f64, FormulaError> {
     if df < 1.0 {
         return Err(FormulaError::Num);
     }
-    if let Some(limit) = max_df {
-        if df > limit {
-            return Err(FormulaError::Num);
-        }
+    if let Some(limit) = max_df
+        && df > limit
+    {
+        return Err(FormulaError::Num);
     }
     Ok(df)
 }
@@ -10006,19 +11059,104 @@ fn collect_regression_vector(
         let length = default_length.ok_or(FormulaError::Value)?;
         return Ok((1..=length).map(|index| index as f64).collect());
     }
-    let matrix = calc_value_matrix(argument(expression, env)?);
-    let mut numbers = Vec::new();
-    for value in matrix.into_iter().flatten() {
-        match value {
-            Value::Error(error) => return Err(error),
-            Value::Number(number) => numbers.push(number),
-            _ => return Err(FormulaError::Value),
-        }
+    let matrix = collect_regression_matrix(Some(expression), env)?;
+    Ok(matrix.into_iter().flatten().collect())
+}
+
+fn collect_regression_matrix(
+    expression: Option<&Expr>,
+    env: &Environment<'_>,
+) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let Some(expression) = expression else {
+        return Err(FormulaError::Value);
+    };
+    if matches!(expression, Expr::Missing) {
+        return Err(FormulaError::Value);
     }
-    if numbers.is_empty() {
+    let matrix = calc_value_matrix(argument(expression, env)?);
+    if matrix.is_empty() || matrix[0].is_empty() {
         return Err(FormulaError::NA);
     }
-    Ok(numbers)
+    let width = matrix[0].len();
+    let mut rows = Vec::with_capacity(matrix.len());
+    for row in matrix {
+        if row.len() != width {
+            return Err(FormulaError::Value);
+        }
+        let mut numbers = Vec::with_capacity(width);
+        for value in row {
+            match value {
+                Value::Error(error) => return Err(error),
+                Value::Number(number) => numbers.push(number),
+                _ => return Err(FormulaError::Value),
+            }
+        }
+        rows.push(numbers);
+    }
+    Ok(rows)
+}
+
+fn regression_observation_design(
+    ys_matrix: &[Vec<f64>],
+    xs_matrix: Option<&[Vec<f64>]>,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>), FormulaError> {
+    let y_rows = ys_matrix.len();
+    let y_cols = ys_matrix.first().map_or(0, Vec::len);
+    if y_rows == 0 || y_cols == 0 {
+        return Err(FormulaError::NA);
+    }
+
+    if y_cols == 1 {
+        let ys: Vec<f64> = ys_matrix.iter().map(|row| row[0]).collect();
+        let xs_rows = match xs_matrix {
+            None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+            Some(xs) => {
+                // Column known_y with a single-predictor row known_x.
+                if xs.len() == 1 && xs[0].len() == ys.len() {
+                    return Ok((ys, xs[0].iter().map(|value| vec![*value]).collect()));
+                }
+                if xs.len() != ys.len() {
+                    return Err(FormulaError::Ref);
+                }
+                xs.to_vec()
+            }
+        };
+        return Ok((ys, xs_rows));
+    }
+
+    if y_rows == 1 {
+        let ys = ys_matrix[0].clone();
+        let xs_rows = match xs_matrix {
+            None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+            Some(xs) => {
+                // Row known_y with a single-predictor column known_x.
+                if xs.len() == ys.len() && xs.iter().all(|row| row.len() == 1) {
+                    return Ok((ys, xs.iter().map(|row| vec![row[0]]).collect()));
+                }
+                if xs.is_empty() || xs[0].len() != ys.len() {
+                    return Err(FormulaError::Ref);
+                }
+                let k = xs.len();
+                (0..ys.len())
+                    .map(|index| (0..k).map(|variable| xs[variable][index]).collect())
+                    .collect()
+            }
+        };
+        return Ok((ys, xs_rows));
+    }
+
+    let ys: Vec<f64> = ys_matrix.iter().flatten().copied().collect();
+    let xs_rows = match xs_matrix {
+        None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+        Some(xs) => {
+            let flat: Vec<f64> = xs.iter().flatten().copied().collect();
+            if flat.len() != ys.len() {
+                return Err(FormulaError::Ref);
+            }
+            flat.into_iter().map(|value| vec![value]).collect()
+        }
+    };
+    Ok((ys, xs_rows))
 }
 
 #[allow(clippy::type_complexity)]
@@ -10064,6 +11202,397 @@ fn fit_line(
         let sstotal = ys.iter().map(|y| y * y).sum::<f64>();
         Ok((slope, intercept, ssresid, sstotal, ss_xx, 0.0, count))
     }
+}
+
+#[allow(clippy::type_complexity)]
+fn fit_multiple(
+    ys: &[f64],
+    xs_rows: &[Vec<f64>],
+    const_term: bool,
+    want_stats: bool,
+) -> Result<
+    (
+        Vec<f64>,
+        f64,
+        f64,
+        f64,
+        f64,
+        Vec<Vec<f64>>,
+        Vec<f64>,
+        Vec<f64>,
+        f64,
+    ),
+    FormulaError,
+> {
+    // With const TRUE, center predictors/y before normal equations so large
+    // predictor offsets stay well-conditioned (observation anchors only when
+    // subtraction preserves every value exactly). Column-scale predictors
+    // before the rank floor so mixed units stay full-rank; transform coeffs
+    // back. Residual/total SS use response-scaled coordinates plus y_scale so
+    // tiny finite responses cannot underflow into a false perfect fit. Return
+    // the scaled (X'X)^-1 (plus scales and means) only when want_stats so SE
+    // can avoid materializing an unscaled covariance that may under/overflow.
+    // Bound predictor count before O(k^2) allocation; rank-deficient → #NUM!.
+    if ys.is_empty() || ys.len() != xs_rows.len() {
+        return Err(FormulaError::NA);
+    }
+    let k = xs_rows.first().map_or(0, Vec::len);
+    if k < 1 || xs_rows.iter().any(|row| row.len() != k) {
+        return Err(FormulaError::Value);
+    }
+    let count = ys.len();
+    if k > MATRIX_MAX_DIM {
+        return Err(FormulaError::Num);
+    }
+    let params = if const_term { k + 1 } else { k };
+    if count < params {
+        return Err(FormulaError::Num);
+    }
+    let mut mean_x = vec![0.0; k];
+    let constant_columns: Vec<bool> = if const_term {
+        // Exact constant predictors are collinear with the intercept. Force a
+        // zero centered column so scale normalization cannot magnify mean
+        // roundoff (e.g. repeated 0.1) into a fake unit column.
+        (0..k)
+            .map(|column| {
+                let first = xs_rows[0][column];
+                xs_rows.iter().all(|row| row[column] == first)
+            })
+            .collect()
+    } else {
+        vec![false; k]
+    };
+    let anchors: Vec<f64>;
+    let design_columns: Vec<Vec<f64>>;
+    let anchor_y;
+    let mean_shift_y;
+    let working_y: Vec<f64>;
+    let response_scale: f64;
+    if const_term {
+        // Subtract observation-sized anchors before averaging so means near
+        // 1e16 (predictors or response) are not rounded away from the sample.
+        // Per-column/y fallback when opposite-sign subtraction overflows.
+        let mut shifted_columns: Vec<Vec<f64>> = Vec::with_capacity(k);
+        let mut anchor_values = Vec::with_capacity(k);
+        for column in 0..k {
+            let column_values: Vec<f64> = xs_rows.iter().map(|row| row[column]).collect();
+            let (anchor, shifted) = linest_anchor_shift(&column_values);
+            anchor_values.push(anchor);
+            shifted_columns.push(shifted);
+        }
+        anchors = anchor_values;
+        design_columns = shifted_columns;
+        let (anchor_y_value, shifted_y) = linest_anchor_shift(ys);
+        anchor_y = anchor_y_value;
+        // Form the mean in scaled units so opposite-sign totals near ±1.7e308
+        // stay representable, then subtract in original units when finite.
+        // Only when value−mean overflows (asymmetric opposite-sign y) keep the
+        // scaled-centered working response and restore slopes afterward —
+        // always scaling would underflow wide-range y (e.g. ±1e200 with ±1e-200).
+        let scale_y = shifted_y
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        let scale_y = if scale_y == 0.0 { 1.0 } else { scale_y };
+        let scaled_for_mean: Vec<f64> = shifted_y.iter().map(|value| value / scale_y).collect();
+        let mean_scaled_y = linest_mean_of(&scaled_for_mean);
+        mean_shift_y = mean_scaled_y * scale_y;
+        let centered: Vec<f64> = shifted_y.iter().map(|value| value - mean_shift_y).collect();
+        if centered.iter().any(|value| !value.is_finite()) {
+            // Preserve exact ±1 for equal magnitudes and low bits for mixed magnitudes.
+            response_scale = if shifted_y.iter().all(|v| *v == 0.0 || v.abs() == scale_y) {
+                scale_y
+            } else {
+                linest_ldexp(1.0, linest_frexp(scale_y).1 - 1)
+            };
+            let mean_scaled_y = mean_shift_y / response_scale;
+            working_y = shifted_y
+                .iter()
+                .map(|value| value / response_scale - mean_scaled_y)
+                .collect();
+        } else {
+            response_scale = 1.0;
+            working_y = centered;
+        }
+    } else {
+        anchors = vec![0.0; k];
+        design_columns = (0..k)
+            .map(|column| xs_rows.iter().map(|row| row[column]).collect())
+            .collect();
+        anchor_y = 0.0;
+        mean_shift_y = 0.0;
+        working_y = ys.to_vec();
+        response_scale = 1.0;
+    }
+    // Scale design columns before mean subtraction so huge finite predictors
+    // (e.g. ±1.7e308 with a zero anchor) cannot overflow value−mean into Inf
+    // before column scaling. X'X / X'y use frexp on unscaled design·y so tiny
+    // predictors under a huge column scale are not lost to underflow.
+    let mut scales = Vec::with_capacity(k);
+    let mut mean_scaled = vec![0.0; k];
+    let mut mean_shift = vec![0.0; k];
+    for column in 0..k {
+        if constant_columns[column] {
+            scales.push(1.0);
+            mean_x[column] = anchors[column];
+            continue;
+        }
+        let scale = design_columns[column]
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        if scale == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        scales.push(scale);
+        if const_term {
+            let scaled_column: Vec<f64> = design_columns[column]
+                .iter()
+                .map(|value| value / scale)
+                .collect();
+            mean_scaled[column] = linest_mean_of(&scaled_column);
+            mean_shift[column] = mean_scaled[column] * scale;
+            mean_x[column] = anchors[column] + mean_shift[column];
+        }
+    }
+    let design_x: Vec<Vec<f64>> = (0..count)
+        .map(|row| (0..k).map(|column| design_columns[column][row]).collect())
+        .collect();
+    let scaled_x: Vec<Vec<f64>> = (0..count)
+        .map(|row| {
+            (0..k)
+                .map(|column| {
+                    if constant_columns[column] {
+                        0.0
+                    } else {
+                        design_x[row][column] / scales[column] - mean_scaled[column]
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let working_x = design_x.clone();
+    let sum_y = linest_compensated_sum(&working_y);
+    let mut xtx = vec![vec![0.0; k]; k];
+    let mut xty = vec![0.0; k];
+    for a in 0..k {
+        if constant_columns[a] {
+            continue;
+        }
+        let factors_y: Vec<(f64, f64)> = design_x
+            .iter()
+            .zip(working_y.iter())
+            .map(|(row, y)| (row[a], *y))
+            .collect();
+        let xty_raw = linest_sum_of_products_divided(&factors_y, scales[a]);
+        xty[a] = xty_raw - mean_scaled[a] * sum_y;
+        for b in 0..k {
+            if constant_columns[b] {
+                continue;
+            }
+            let factors_ab: Vec<(f64, f64)> = design_x.iter().map(|row| (row[a], row[b])).collect();
+            let xtx_raw = linest_sum_of_products_scaled(&factors_ab, scales[a], scales[b]);
+            let factors_a: Vec<(f64, f64)> = design_x.iter().map(|row| (row[a], 1.0)).collect();
+            let factors_b: Vec<(f64, f64)> = design_x.iter().map(|row| (row[b], 1.0)).collect();
+            let sum_da = linest_sum_of_products_divided(&factors_a, scales[a]);
+            let sum_db = linest_sum_of_products_divided(&factors_b, scales[b]);
+            xtx[a][b] = xtx_raw - mean_scaled[a] * sum_db - mean_scaled[b] * sum_da
+                + (count as f64) * mean_scaled[a] * mean_scaled[b];
+        }
+    }
+    // Microsoft drops collinear columns; this evaluator refuses singular multi-IV fits.
+    let scaled_inverse = linest_matrix_inverse(&xtx)?;
+    // Direct solve (not inv·xty): inv·xty can turn exact zeros into ~1e-16
+    // noise that a huge response_scale then amplifies into bogus slopes.
+    // When X'y intermediates overflow, skip the solve and frexp-fold slopes
+    // from (inv·scaled_x)·y/x_scale (empty slopes_working → frexp residual path).
+    let mut use_frexp_slopes = xty.iter().any(|value| !value.is_finite());
+    let mut slopes_working: Vec<f64> = Vec::new();
+    let mut slopes: Vec<f64> = Vec::new();
+    if !use_frexp_slopes {
+        match linest_solve(&xtx, &xty) {
+            // Inverse already proved full rank; a solve Num here is overflow in
+            // the elimination RHS (e.g. 1e308·2), so fall through to frexp slopes.
+            Err(FormulaError::Num) => {
+                use_frexp_slopes = true;
+            }
+            Err(error) => return Err(error),
+            Ok(solved) => {
+                slopes_working = solved;
+                slopes = slopes_working
+                    .iter()
+                    .zip(scales.iter())
+                    .map(|(slope_working, scale)| {
+                        if response_scale != 1.0 && slope_working.is_finite() {
+                            linest_sum_of_products_divided(
+                                &[(*slope_working, response_scale)],
+                                *scale,
+                            )
+                        } else {
+                            slope_working / scale
+                        }
+                    })
+                    .collect();
+                use_frexp_slopes = slopes.iter().any(|slope| !slope.is_finite());
+            }
+        }
+    }
+    if use_frexp_slopes {
+        slopes = (0..k)
+            .map(|index| {
+                let factors: Vec<(f64, f64)> = scaled_x
+                    .iter()
+                    .zip(working_y.iter())
+                    .map(|(row, y)| {
+                        let weight = scaled_inverse[index]
+                            .iter()
+                            .zip(row.iter())
+                            .map(|(inv, x)| inv * x)
+                            .sum::<f64>();
+                        (weight, *y)
+                    })
+                    .collect();
+                linest_scaled_dot(&factors, scales[index], 1.0, response_scale)
+            })
+            .collect();
+        slopes_working = Vec::new();
+    }
+    if slopes.iter().any(|slope| !slope.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    let intercept = if const_term {
+        // Frexp-aligned sum of (anchor_y, mean_shift_y, -slope*anchor,
+        // -slope*mean_shift) so canceling huge slope*anchor products cannot
+        // overflow before compensation, while low-order mix-magnitude terms
+        // (e.g. 1e16+1) still survive the shared mantissa sum.
+        let mut intercept_factors: Vec<(f64, f64)> = vec![(anchor_y, 1.0), (mean_shift_y, 1.0)];
+        for (slope, anchor) in slopes.iter().zip(anchors.iter()) {
+            intercept_factors.push((-slope, *anchor));
+        }
+        for (slope, shift) in slopes.iter().zip(mean_shift.iter()) {
+            intercept_factors.push((-slope, *shift));
+        }
+        linest_sum_of_products(&intercept_factors)
+    } else {
+        0.0
+    };
+    if !intercept.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    if !want_stats {
+        // Coefficient-only: skip residual squares (can overflow for huge slopes)
+        // and skip scaled-covariance packaging used only for SE.
+        return Ok((
+            slopes,
+            intercept,
+            0.0,
+            0.0,
+            1.0,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            count as f64,
+        ));
+    }
+    // Sum-of-squares in working_y units so tiny finite y cannot underflow both
+    // ssresid and sstotal to 0 (false perfect fit). When the response was
+    // scale-centered, working_y is already O(1) and y_scale is response_scale
+    // (never inner·response_scale, which overflows near ±1.7e308); otherwise
+    // divide by max|working_y| as before. Stats restore sey / displayed SS via
+    // y_scale; R² and F use the scale-free ratio.
+    let (ssresid, sstotal, y_scale) = if response_scale != 1.0 {
+        let ssresid = if !slopes_working.is_empty() {
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let yhat = slopes_working
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| slope * x)
+                        .sum::<f64>();
+                    let residual = y - yhat;
+                    residual * residual
+                })
+                .sum::<f64>()
+        } else {
+            // Frexp residuals in scaled-centered coordinates (slopes were restored).
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let factors: Vec<(f64, f64)> = slopes
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| (slope / response_scale, *x))
+                        .collect();
+                    let yhat = linest_sum_of_products(&factors);
+                    let residual = y - yhat;
+                    residual * residual
+                })
+                .sum::<f64>()
+        };
+        let sstotal = working_y.iter().map(|y| y * y).sum::<f64>();
+        (ssresid, sstotal, response_scale)
+    } else {
+        let y_scale = working_y
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        let y_scale = if y_scale == 0.0 { 1.0 } else { y_scale };
+        let ssresid = if !slopes_working.is_empty() {
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let yhat = slopes_working
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| slope * x)
+                        .sum::<f64>();
+                    let residual = (y - yhat) / y_scale;
+                    residual * residual
+                })
+                .sum::<f64>()
+        } else {
+            // Frexp residuals vs working_x so canceling huge slope*x cannot overflow.
+            working_y
+                .iter()
+                .zip(working_x.iter())
+                .map(|(y, working_row)| {
+                    let factors: Vec<(f64, f64)> = slopes
+                        .iter()
+                        .zip(working_row.iter())
+                        .map(|(slope, x)| (*slope, *x))
+                        .collect();
+                    let yhat = linest_sum_of_products(&factors);
+                    let residual = (y - yhat) / y_scale;
+                    residual * residual
+                })
+                .sum::<f64>()
+        };
+        let sstotal = working_y
+            .iter()
+            .map(|y| {
+                let scaled = y / y_scale;
+                scaled * scaled
+            })
+            .sum::<f64>();
+        (ssresid, sstotal, y_scale)
+    };
+    // Keep the inverse in scaled units; SE divides by scales after sqrt so an
+    // unrepresentable original-space covariance never blocks a representable SE.
+    Ok((
+        slopes,
+        intercept,
+        ssresid,
+        sstotal,
+        y_scale,
+        scaled_inverse,
+        scales,
+        mean_x,
+        count as f64,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -10125,7 +11654,146 @@ fn linest_stats_array(
     ]
 }
 
-/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x).
+#[allow(clippy::too_many_arguments)]
+fn linest_stats_array_multi(
+    slopes: &[f64],
+    intercept: f64,
+    ssresid: f64,
+    sstotal: f64,
+    y_scale: f64,
+    scaled_inverse: &[Vec<f64>],
+    scales: &[f64],
+    mean_x: &[f64],
+    count: f64,
+    const_term: bool,
+) -> Vec<Vec<Value>> {
+    // ssresid / sstotal are sums of squares of working_y / y_scale; y_scale
+    // restores sey and displayed SS.
+    let k = slopes.len();
+    let width = k + 1;
+    let df = count - if const_term { (k + 1) as f64 } else { k as f64 };
+    // Multi-x normal equations leave tiny binary64 residuals on exact fits;
+    // treat a residual negligible vs sstotal as a perfect fit (Workbook Forge profile).
+    let ssresid = if ssresid > 0.0
+        && ((sstotal > 0.0 && ssresid / sstotal < 1e-14) || (sstotal == 0.0 && ssresid < 1e-18))
+    {
+        0.0
+    } else {
+        ssresid
+    };
+    let ssreg = sstotal - ssresid;
+    let na = Value::Error(FormulaError::NA);
+    let (sey, mut se_values, f_stat) = if df <= 0.0 || ssresid < 0.0 {
+        let num = Value::Error(FormulaError::Num);
+        (num.clone(), vec![num.clone(); width], num)
+    } else if ssresid == 0.0 {
+        let mut se_values = vec![Value::Number(0.0); k];
+        se_values.push(if const_term {
+            Value::Number(0.0)
+        } else {
+            Value::Error(FormulaError::NA)
+        });
+        (
+            Value::Number(0.0),
+            se_values,
+            Value::Error(FormulaError::Num),
+        )
+    } else {
+        let sey = y_scale * (ssresid / df).sqrt();
+        let mut se_values = Vec::with_capacity(width);
+        for index in 0..k {
+            let diag_scaled = scaled_inverse[index][index];
+            let scale = scales[index];
+            if scale == 0.0 || diag_scaled <= 0.0 {
+                se_values.push(Value::Error(FormulaError::Num));
+                continue;
+            }
+            // (sey * sqrt(diag_scaled)) / scale — never form diag_scaled/scale^2.
+            let value = (sey * diag_scaled.sqrt()) / scale;
+            se_values.push(if value.is_finite() {
+                Value::Number(value)
+            } else {
+                Value::Error(FormulaError::Num)
+            });
+        }
+        if const_term {
+            let mut mean_scaled = Vec::with_capacity(k);
+            let mut mean_ok = true;
+            for column in 0..k {
+                if scales[column] == 0.0 {
+                    mean_ok = false;
+                    break;
+                }
+                let shifted = mean_x[column] / scales[column];
+                if !shifted.is_finite() {
+                    mean_ok = false;
+                    break;
+                }
+                mean_scaled.push(shifted);
+            }
+            if !mean_ok {
+                se_values.push(Value::Error(FormulaError::Num));
+            } else {
+                let mean_quad = mean_scaled
+                    .iter()
+                    .enumerate()
+                    .map(|(a, mean_a)| {
+                        mean_a
+                            * scaled_inverse[a]
+                                .iter()
+                                .zip(mean_scaled.iter())
+                                .map(|(weight, mean_b)| weight * mean_b)
+                                .sum::<f64>()
+                    })
+                    .sum::<f64>();
+                let diag_b = 1.0 / count + mean_quad;
+                se_values.push(if diag_b > 0.0 && diag_b.is_finite() {
+                    let value = sey * diag_b.sqrt();
+                    if value.is_finite() {
+                        Value::Number(value)
+                    } else {
+                        Value::Error(FormulaError::Num)
+                    }
+                } else {
+                    Value::Error(FormulaError::Num)
+                });
+            }
+        } else {
+            se_values.push(Value::Error(FormulaError::NA));
+        }
+        let f_stat = if k > 0 {
+            Value::Number((ssreg / k as f64) / (ssresid / df))
+        } else {
+            Value::Error(FormulaError::Num)
+        };
+        (Value::Number(sey), se_values, f_stat)
+    };
+    let r2 = if sstotal == 0.0 { 1.0 } else { ssreg / sstotal };
+    // Restore original-space SS without materializing y_scale² (overflows near
+    // 1e154 even when value*scale² fits). May still underflow below binary64;
+    // R²/sey/F already used scaled units.
+    let ssreg_out = linest_mul_by_square(ssreg, y_scale);
+    let ssresid_out = linest_mul_by_square(ssresid, y_scale);
+    let mut coeff_row: Vec<Value> = slopes
+        .iter()
+        .rev()
+        .map(|slope| Value::Number(*slope))
+        .collect();
+    coeff_row.push(Value::Number(intercept));
+    let seb = se_values.pop().unwrap_or(Value::Error(FormulaError::NA));
+    se_values.reverse();
+    se_values.push(seb);
+    let pad = vec![na; width.saturating_sub(2)];
+    let mut row3 = vec![Value::Number(r2), sey];
+    row3.extend(pad.iter().cloned());
+    let mut row4 = vec![f_stat, Value::Number(df)];
+    row4.extend(pad.iter().cloned());
+    let mut row5 = vec![Value::Number(ssreg_out), Value::Number(ssresid_out)];
+    row5.extend(pad);
+    vec![coeff_row, se_values, row3, row4, row5]
+}
+
+/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions.
 #[inline(never)]
 pub(super) fn regression_array_call(
     name: &str,
@@ -10133,6 +11801,59 @@ pub(super) fn regression_array_call(
     env: &Environment<'_>,
 ) -> Result<CalcValue, FormulaError> {
     arity(name, args, 1, 4)?;
+
+    if name == "LINEST" {
+        let ys_matrix = collect_regression_matrix(Some(&args[0]), env)?;
+        let xs_matrix = if args
+            .get(1)
+            .is_some_and(|expression| !matches!(expression, Expr::Missing))
+        {
+            Some(collect_regression_matrix(args.get(1), env)?)
+        } else {
+            None
+        };
+        let (ys, xs_rows) = regression_observation_design(&ys_matrix, xs_matrix.as_deref())?;
+        let const_term = optional_logical_argument(args.get(2), true, env)?;
+        let stats = optional_logical_argument(args.get(3), false, env)?;
+        if xs_rows.first().map_or(0, Vec::len) == 1 {
+            let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
+            let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) =
+                fit_line(&ys, &xs, const_term)?;
+            if !stats {
+                return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+                    .map(CalcValue::Array);
+            }
+            let rows = linest_stats_array(
+                slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
+            );
+            return ArrayValue::new(rows).map(CalcValue::Array);
+        }
+        let (slopes, intercept, ssresid, sstotal, y_scale, scaled_inverse, scales, mean_x, count) =
+            fit_multiple(&ys, &xs_rows, const_term, stats)?;
+        if !stats {
+            let mut row: Vec<Value> = slopes
+                .iter()
+                .rev()
+                .map(|slope| Value::Number(*slope))
+                .collect();
+            row.push(Value::Number(intercept));
+            return ArrayValue::new(vec![row]).map(CalcValue::Array);
+        }
+        let rows = linest_stats_array_multi(
+            &slopes,
+            intercept,
+            ssresid,
+            sstotal,
+            y_scale,
+            &scaled_inverse,
+            &scales,
+            &mean_x,
+            count,
+            const_term,
+        );
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
     let ys = collect_regression_vector(Some(&args[0]), env, None)?;
     let xs = collect_regression_vector(args.get(1), env, Some(ys.len()))?;
     if xs.len() != ys.len() {
@@ -10197,15 +11918,7 @@ pub(super) fn regression_array_call(
         return ArrayValue::new(rows).map(CalcValue::Array);
     }
 
-    let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) = fit_line(&ys, &xs, const_term)?;
-    if !stats {
-        return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
-            .map(CalcValue::Array);
-    }
-    let rows = linest_stats_array(
-        slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
-    );
-    ArrayValue::new(rows).map(CalcValue::Array)
+    Err(FormulaError::Name)
 }
 
 // TVM payment family (peeled from lib.rs eval_call helpers).
@@ -11321,136 +13034,26 @@ pub(super) fn working_day_call(
     ))
 }
 
-// AMORLINC / AMORDEGRC (peeled from lib.rs).
+fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
+    if limit <= 0.0 || factors.contains(&0.0) {
+        return 0.0;
+    }
 
-pub(super) fn amortization_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    arity(name, args, 6, 7)?;
-
-    // Evaluate every slot first (holding Excel errors as values) so a later
-    // formula error wins over an earlier omitted required argument.
-    let mut raw_values = Vec::with_capacity(args.len());
-    let mut missing_required = false;
-    let mut has_range = false;
-    for (index, expression) in args.iter().enumerate() {
-        match expression {
-            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
-            Expr::Missing => {
-                raw_values.push(None);
-                missing_required = true;
+    let mut product = 1.0;
+    for factor in factors {
+        product *= factor;
+        if product.is_infinite() {
+            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
+            if log_product >= limit.ln() {
+                return limit;
             }
-            _ => match argument(expression, env)? {
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
-                    raw_values.push(Some(value));
-                }
-                CalcValue::Range(_) | CalcValue::Array(_) => {
-                    has_range = true;
-                    raw_values.push(None);
-                }
-            },
+            return log_product.exp().min(limit);
+        }
+        if product == 0.0 {
+            return 0.0;
         }
     }
-    if has_range {
-        return Err(FormulaError::Value);
-    }
-    if let Some(error) =
-        raw_values
-            .iter()
-            .filter_map(Option::as_ref)
-            .find_map(|value| match value {
-                Value::Error(error) => Some(error.clone()),
-                _ => None,
-            })
-    {
-        return Err(error);
-    }
-    if missing_required {
-        return Err(FormulaError::Value);
-    }
-    let value_at = |index: usize| {
-        raw_values[index]
-            .as_ref()
-            .expect("required amortization argument was checked above")
-    };
-
-    let cost = to_number(value_at(0))?;
-    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
-    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
-    let salvage = to_number(value_at(3))?;
-    let period_value = to_number(value_at(4))?;
-    let rate = to_number(value_at(5))?;
-    let basis_value = if args.len() == 7 {
-        to_number(value_at(6))?
-    } else {
-        0.0
-    };
-    if [cost, salvage, rate, period_value, basis_value]
-        .iter()
-        .any(|value| !value.is_finite())
-    {
-        return Err(FormulaError::Num);
-    }
-
-    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
-        return Err(FormulaError::Num);
-    }
-    let period = period_value.trunc();
-    if !(0.0..=100_000.0).contains(&period) {
-        return Err(FormulaError::Num);
-    }
-    let period = period as i64;
-
-    let basis_value = basis_value.trunc();
-    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
-        return Err(FormulaError::Num);
-    }
-    let basis = basis_value as i32;
-
-    let depreciable_basis = cost - salvage;
-    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
-    let result = match name {
-        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
-        "AMORDEGRC" => amordegrc_amount(
-            cost,
-            salvage,
-            depreciable_basis,
-            rate,
-            period,
-            stub_fraction,
-        )?,
-        _ => return Err(FormulaError::Name),
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn amortization_stub_fraction(
-    purchase: i64,
-    first_period: i64,
-    basis: i32,
-) -> Result<f64, FormulaError> {
-    let fraction = match basis {
-        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
-        1 => {
-            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
-                366.0
-            } else {
-                365.0
-            };
-            (first_period - purchase) as f64 / year_days
-        }
-        3 => (first_period - purchase) as f64 / 365.0,
-        _ => return Err(FormulaError::Num),
-    };
-    if !fraction.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(fraction)
+    product.min(limit)
 }
 
 fn amortization_interval_contains_february_29(
@@ -11476,26 +13079,28 @@ fn amortization_interval_contains_february_29(
     Ok(false)
 }
 
-fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
-    if limit <= 0.0 || factors.contains(&0.0) {
-        return 0.0;
-    }
-
-    let mut product = 1.0;
-    for factor in factors {
-        product *= factor;
-        if product.is_infinite() {
-            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
-            if log_product >= limit.ln() {
-                return limit;
-            }
-            return log_product.exp().min(limit);
+fn amortization_stub_fraction(
+    purchase: i64,
+    first_period: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let fraction = match basis {
+        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
+        1 => {
+            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
+                366.0
+            } else {
+                365.0
+            };
+            (first_period - purchase) as f64 / year_days
         }
-        if product == 0.0 {
-            return 0.0;
-        }
+        3 => (first_period - purchase) as f64 / 365.0,
+        _ => return Err(FormulaError::Num),
+    };
+    if !fraction.is_finite() {
+        return Err(FormulaError::Num);
     }
-    product.min(limit)
+    Ok(fraction)
 }
 
 fn amorlinc_amount(
@@ -11619,4 +13224,189 @@ fn amordegrc_amount(
         requested_amount = amount;
     }
     Ok(requested_amount)
+}
+
+// AMORLINC / AMORDEGRC (peeled from lib.rs).
+
+pub(super) fn amortization_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 6, 7)?;
+
+    // Evaluate every slot first (holding Excel errors as values) so a later
+    // formula error wins over an earlier omitted required argument.
+    let mut raw_values = Vec::with_capacity(args.len());
+    let mut missing_required = false;
+    let mut has_range = false;
+    for (index, expression) in args.iter().enumerate() {
+        match expression {
+            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
+            Expr::Missing => {
+                raw_values.push(None);
+                missing_required = true;
+            }
+            _ => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    raw_values.push(Some(value));
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => {
+                    has_range = true;
+                    raw_values.push(None);
+                }
+            },
+        }
+    }
+    if has_range {
+        return Err(FormulaError::Value);
+    }
+    if let Some(error) =
+        raw_values
+            .iter()
+            .filter_map(Option::as_ref)
+            .find_map(|value| match value {
+                Value::Error(error) => Some(error.clone()),
+                _ => None,
+            })
+    {
+        return Err(error);
+    }
+    if missing_required {
+        return Err(FormulaError::Value);
+    }
+    let value_at = |index: usize| {
+        raw_values[index]
+            .as_ref()
+            .expect("required amortization argument was checked above")
+    };
+
+    let cost = to_number(value_at(0))?;
+    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
+    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
+    let salvage = to_number(value_at(3))?;
+    let period_value = to_number(value_at(4))?;
+    let rate = to_number(value_at(5))?;
+    let basis_value = if args.len() == 7 {
+        to_number(value_at(6))?
+    } else {
+        0.0
+    };
+    if [cost, salvage, rate, period_value, basis_value]
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return Err(FormulaError::Num);
+    }
+
+    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
+        return Err(FormulaError::Num);
+    }
+    let period = period_value.trunc();
+    if !(0.0..=100_000.0).contains(&period) {
+        return Err(FormulaError::Num);
+    }
+    let period = period as i64;
+
+    let basis_value = basis_value.trunc();
+    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
+        return Err(FormulaError::Num);
+    }
+    let basis = basis_value as i32;
+
+    let depreciable_basis = cost - salvage;
+    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
+    let result = match name {
+        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
+        "AMORDEGRC" => amordegrc_amount(
+            cost,
+            salvage,
+            depreciable_basis,
+            rate,
+            period,
+            stub_fraction,
+        )?,
+        _ => return Err(FormulaError::Name),
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+#[cfg(test)]
+mod excel_regex_profile_tests {
+    use super::{expand_excel_regex_replacement, regex_profile_refused};
+    use regex::Regex;
+
+    #[test]
+    fn escaped_unicode_literals_preserve_utf8_boundaries() {
+        for pattern in [r"\é[\😃]\w", r"[\é]\😃\w"] {
+            let compiled = super::compile_excel_regex(pattern, false).unwrap();
+            assert!(compiled.is_match("é😃a"));
+            assert!(!compiled.is_match("é😃!"));
+        }
+    }
+
+    #[test]
+    fn refuses_pcre_named_groups_and_nested_quantified_groups() {
+        assert!(regex_profile_refused(r"(?<y>[0-9]{4})"));
+        assert!(regex_profile_refused(r"(?<=a)x"));
+        assert!(regex_profile_refused(r"(?<!a)x"));
+        assert!(regex_profile_refused(r"(a+)+$"));
+        assert!(regex_profile_refused(r"(?:a+)+"));
+        assert!(regex_profile_refused(r"a++"));
+        assert!(!regex_profile_refused(r"(?:ab)+"));
+        assert!(!regex_profile_refused(r"(?P<y>[0-9]{4})"));
+        assert!(!regex_profile_refused(r"([0-9]{4})"));
+        assert!(!regex_profile_refused(r"\++"));
+        assert!(!regex_profile_refused(r"[?+]"));
+        assert!(!regex_profile_refused(r"[]$]"));
+        assert!(!regex_profile_refused(r"[^]$]"));
+    }
+
+    #[test]
+    fn expands_dollar_n_like_python_not_named_capture_tails() {
+        let compiled = Regex::new("(a)").unwrap();
+        let caps = compiled.captures("a").unwrap();
+        assert_eq!(expand_excel_regex_replacement("$1x", &caps), "ax");
+        assert_eq!(expand_excel_regex_replacement("$$", &caps), "$");
+        assert_eq!(expand_excel_regex_replacement("${1}", &caps), "${1}");
+    }
+
+    #[test]
+    fn includes_adjacent_empty_matches_like_python_finditer() {
+        let compiled = Regex::new("a*").unwrap();
+        let texts = super::excel_regex_find_texts(&compiled, "a");
+        assert_eq!(texts, vec!["a".to_string(), String::new()]);
+        let caps = super::excel_regex_captures(&compiled, "a");
+        assert_eq!(caps.len(), 2);
+        assert_eq!(caps[0].get(0).unwrap().as_str(), "a");
+        assert_eq!(caps[1].get(0).unwrap().as_str(), "");
+    }
+
+    #[test]
+    fn ascii_word_class_excludes_unicode_numerics() {
+        let compiled = super::compile_excel_regex(r"\w", false).unwrap();
+        assert!(compiled.is_match("a"));
+        assert!(compiled.is_match("1"));
+        assert!(compiled.is_match("_"));
+        assert!(!compiled.is_match("²"));
+        assert!(!compiled.is_match("é"));
+    }
+
+    #[test]
+    fn unicode_safe_dot_and_complements_still_compile() {
+        // Global unicode(false) rejects these (invalid UTF-8 in byte mode).
+        let dot = super::compile_excel_regex(r".", false).unwrap();
+        assert!(dot.is_match("a"));
+        assert!(dot.is_match("²"));
+        let negated = super::compile_excel_regex(r"[^a]", false).unwrap();
+        assert!(negated.is_match("b"));
+        assert!(!negated.is_match("a"));
+        let nonword = super::compile_excel_regex(r"\W", false).unwrap();
+        assert!(nonword.is_match("!"));
+        assert!(!nonword.is_match("a"));
+        assert!(nonword.is_match("²"));
+    }
 }

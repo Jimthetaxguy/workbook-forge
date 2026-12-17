@@ -39,6 +39,9 @@ def test_catalog_presence_is_not_evaluator_support():
     assert function_status("ARRAYTOTEXT", "rust") == "catalogued"
     assert function_status("TEXTSPLIT", "python") == "conformance-tested"
     assert function_status("TEXTSPLIT", "rust") == "conformance-tested"
+    assert function_status("REGEXTEST", "python") == "conformance-tested"
+    assert function_status("REGEXEXTRACT", "rust") == "conformance-tested"
+    assert function_status("REGEXREPLACE", "python") == "conformance-tested"
 
 
 def test_filter_glossary_records_bounded_implementation_and_sources():

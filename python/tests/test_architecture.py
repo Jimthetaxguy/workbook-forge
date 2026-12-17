@@ -44,6 +44,8 @@ PYTHON_ORDER = [
     "expressions",
     "primitives",
     "python_engine",
+    # Spec 12 extract/place: uses expressions, primitives, python_engine, volatile.
+    "compositions",
     # Opt-in bench phase timers; leaf module, default-off (see docs/benchmarking.md).
     "profiling",
     "workbook",
@@ -109,6 +111,8 @@ RUST_ORDER = [
     "names",
     "primitives",
     "toolkit",
+    # Spec 12 extract/place: uses toolkit, primitives, volatile, and crate-root Expr.
+    "compositions",
     "model",
     "xml_patterns",
     "xlsx_features",

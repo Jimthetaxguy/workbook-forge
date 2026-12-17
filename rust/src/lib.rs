@@ -6,6 +6,7 @@
 
 pub mod agent;
 pub mod browser_contract;
+pub mod compositions;
 pub mod convert;
 pub mod delimited;
 pub mod envelope;
@@ -26,9 +27,10 @@ pub mod xlsx;
 pub mod xml_patterns;
 pub use names::{DefinedName, DefinedNames, defined_name_error_code};
 pub use toolkit::{
-    CalculationReport, CellAddress, CellValue, Edit, InputBinding, Session, Sheet, Style,
-    ToolkitError, WorkbookModel, analyze_formula, calculate, copy_formula, inspect,
-    operating_scenario, validate_inputs,
+    CalculationReport, CellAddress, CellValue, Edit, InputBinding, MAX_WORKBOOK_CELLS, Session,
+    Sheet, Style, ToolkitError, WorkbookModel, admit_array_wire, analyze_formula, calculate,
+    check_array_value_json_bytes, check_workbook_populated_cells, compact_json_utf8_bytes,
+    copy_formula, inspect, operating_scenario, validate_inputs, workbook_populated_cells_message,
 };
 pub use volatile::CalcContext;
 
@@ -41,7 +43,12 @@ use lookup_index::LookupCaches;
 const MAX_EXCEL_DATE_SERIAL: i64 = 2_958_465;
 const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
 const MAX_EXACT_INTEGER_U64: u64 = 9_007_199_254_740_992;
-const MAX_ARRAY_CELLS: usize = 100_000;
+/// Spec 03 / primitives `MAX_ELEMENTS`: ArrayValue element cap (`rows × cols`).
+pub const ARRAY_VALUE_ELEMENTS: usize = 100_000;
+const MAX_ARRAY_CELLS: usize = ARRAY_VALUE_ELEMENTS;
+/// Spec 03 / primitives `MAX_INTERCHANGE_BYTES`: compact UTF-8 JSON for
+/// array-shaped wire values (`{"rows": ...}`) on serialize/admit.
+pub const ARRAY_VALUE_JSON_BYTES: usize = 1_048_576;
 const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
 const MAX_FORMULA_LENGTH_UNITS: usize = 8_192;
 const MAX_FUNCTION_NESTING: usize = 64;
@@ -68,6 +75,8 @@ pub enum FormulaError {
     Calc,
     Null,
     Spill,
+    /// Spec 03 budget refusal (limit name + observed size in the message).
+    ResourceLimit(String),
     Unsupported(String),
     Parse(String),
 }
@@ -84,7 +93,7 @@ impl FormulaError {
             Self::Calc => Some("#CALC!"),
             Self::Null => Some("#NULL!"),
             Self::Spill => Some("#SPILL!"),
-            Self::Unsupported(_) | Self::Parse(_) => None,
+            Self::ResourceLimit(_) | Self::Unsupported(_) | Self::Parse(_) => None,
         }
     }
 }
@@ -101,10 +110,43 @@ impl fmt::Display for FormulaError {
             Self::Calc => write!(f, "#CALC!"),
             Self::Null => write!(f, "#NULL!"),
             Self::Spill => write!(f, "#SPILL!"),
+            Self::ResourceLimit(message) => write!(f, "{message}"),
             Self::Unsupported(reason) => write!(f, "unsupported formula: {reason}"),
             Self::Parse(reason) => write!(f, "formula parse error: {reason}"),
         }
     }
+}
+
+fn array_elements_message(observed: usize) -> String {
+    format!("array_value_elements exceeded: observed {observed} (limit {MAX_ARRAY_CELLS})")
+}
+
+/// Spec 03 pinned phrase for the array compact-JSON byte budget.
+pub fn array_value_json_bytes_message(observed: usize) -> String {
+    format!("array_value_json_bytes exceeded: observed {observed} (limit {ARRAY_VALUE_JSON_BYTES})")
+}
+
+fn array_elements_limit_error(observed: usize) -> FormulaError {
+    FormulaError::ResourceLimit(array_elements_message(observed))
+}
+
+/// Refuse an oversize array shape before materialising elements.
+fn check_array_elements(rows: usize, columns: usize) -> Result<(), FormulaError> {
+    match rows.checked_mul(columns) {
+        Some(observed) if observed > MAX_ARRAY_CELLS => Err(array_elements_limit_error(observed)),
+        None => Err(array_elements_limit_error(usize::MAX)),
+        Some(_) => Ok(()),
+    }
+}
+
+/// Truncated SEQUENCE/RANDARRAY dims as usize, reporting the full product when
+/// the shape is over the element cap (including overflow → `usize::MAX`).
+fn array_dims_from_f64(rows: f64, columns: f64) -> Result<(usize, usize), FormulaError> {
+    let max_exact = usize::MAX as f64;
+    if !rows.is_finite() || !columns.is_finite() || rows > max_exact || columns > max_exact {
+        return Err(array_elements_limit_error(usize::MAX));
+    }
+    Ok((rows as usize, columns as usize))
 }
 
 impl std::error::Error for FormulaError {}
@@ -125,9 +167,7 @@ impl ArrayValue {
         if columns == 0 || rows.iter().any(|row| row.len() != columns) {
             return Err(FormulaError::Value);
         }
-        if rows.len().saturating_mul(columns) > MAX_ARRAY_CELLS {
-            return Err(FormulaError::Num);
-        }
+        check_array_elements(rows.len(), columns)?;
         Ok(Self { rows, columns })
     }
 
@@ -321,7 +361,7 @@ pub fn evaluate(
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Expr {
+pub(crate) enum Expr {
     Number(f64, String), // parsed binary64 value and original numeric token
     Text(String),
     Bool(bool),
@@ -1406,6 +1446,9 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "SORT" => sort_call(args, env),
                 "UNIQUE" => unique_call(args, env),
                 "TEXTSPLIT" => textsplit_call(args, env),
+                "REGEXTEST" | "REGEXEXTRACT" | "REGEXREPLACE" => {
+                    worksheet_functions::regex_call(name, args, env)
+                }
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
                 | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
                 | "SORTBY" | "TRIMRANGE" => {
@@ -1439,6 +1482,19 @@ fn apply_binary_results(
     right_value: Result<CalcValue, FormulaError>,
     worksheet: bool,
 ) -> Result<CalcValue, FormulaError> {
+    // Non-worksheet formula refusals (resource_limit, unsupported, parse) must
+    // beat worksheet-error precedence. Otherwise `#N/A+SEQUENCE(100001)` would
+    // return catchable `#N/A` and IFERROR could swallow the Spec 03 refusal.
+    if let Err(error) = &left_value
+        && error.excel_code().is_none()
+    {
+        return Err(error.clone());
+    }
+    if let Err(error) = &right_value
+        && error.excel_code().is_none()
+    {
+        return Err(error.clone());
+    }
     match (left_value, right_value) {
         (Ok(CalcValue::Scalar(Value::Error(error))), Ok(right))
             if calc_value_shape(&right).is_none() =>
@@ -1778,7 +1834,11 @@ fn apply_binary_values(
             // (unsupported operator, parse) is raised, as it is for a scalar.
             output_row.push(match eval_binary(op, left_value, right_value, worksheet) {
                 Ok(value) => value,
-                Err(refusal @ (FormulaError::Unsupported(_) | FormulaError::Parse(_))) => {
+                Err(
+                    refusal @ (FormulaError::Unsupported(_)
+                    | FormulaError::Parse(_)
+                    | FormulaError::ResourceLimit(_)),
+                ) => {
                     return Err(refusal);
                 }
                 Err(error) => Value::Error(error),
@@ -1907,15 +1967,8 @@ fn sequence_call(args: &[Expr], env: &Environment<'_>) -> Result<ArrayValue, For
     if rows_truncated <= 0.0 || columns_truncated <= 0.0 {
         return Err(FormulaError::Num);
     }
-    if rows_truncated > MAX_ARRAY_CELLS as f64 || columns_truncated > MAX_ARRAY_CELLS as f64 {
-        return Err(FormulaError::Num);
-    }
-    let rows = rows_truncated as usize;
-    let columns = columns_truncated as usize;
-    let count = rows.checked_mul(columns).ok_or(FormulaError::Num)?;
-    if count > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    let (rows, columns) = array_dims_from_f64(rows_truncated, columns_truncated)?;
+    check_array_elements(rows, columns)?;
 
     let mut result = Vec::with_capacity(rows);
     for row_index in 0..rows {
@@ -2003,17 +2056,8 @@ fn randarray_call(
     if rows_number <= 0.0 || columns_number <= 0.0 {
         return Err(FormulaError::Num);
     }
-    if rows_number > MAX_ARRAY_CELLS as f64 || columns_number > MAX_ARRAY_CELLS as f64 {
-        return Err(FormulaError::Num);
-    }
-    let rows = rows_number as usize;
-    let columns = columns_number as usize;
-    if rows
-        .checked_mul(columns)
-        .is_none_or(|count| count > MAX_ARRAY_CELLS)
-    {
-        return Err(FormulaError::Num);
-    }
+    let (rows, columns) = array_dims_from_f64(rows_number, columns_number)?;
+    check_array_elements(rows, columns)?;
     if min > max || (whole && (min.fract() != 0.0 || max.fract() != 0.0)) {
         return Err(FormulaError::Value);
     }
@@ -2410,7 +2454,7 @@ fn read_range(
     Ok(materialised)
 }
 
-fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
+pub(crate) fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
     let clean = address.replace('$', "");
     let split = clean
         .find(|c: char| c.is_ascii_digit())
@@ -2429,7 +2473,7 @@ fn decode_ref(address: &str) -> Result<(usize, usize), FormulaError> {
     }
     Ok((col_num, row_num))
 }
-fn encode_ref(mut col: usize, row: usize) -> String {
+pub(crate) fn encode_ref(mut col: usize, row: usize) -> String {
     let mut letters = String::new();
     while col > 0 {
         let rem = (col - 1) % 26;
@@ -4996,7 +5040,7 @@ fn is_gregorian_leap_year(year: i32) -> bool {
 
 #[inline(never)]
 fn let_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
-    if args.len() < 3 || args.len() % 2 == 0 {
+    if args.len() < 3 || args.len().is_multiple_of(2) {
         return Err(FormulaError::Value);
     }
     let saved = env.let_bindings.borrow().clone();
@@ -5214,9 +5258,7 @@ fn textsplit_call(args: &[Expr], env: &Environment<'_>) -> Result<CalcValue, For
     if width == 0 {
         return Err(FormulaError::Calc);
     }
-    if rows.len().saturating_mul(width) > MAX_ARRAY_CELLS {
-        return Err(FormulaError::Num);
-    }
+    check_array_elements(rows.len(), width)?;
     for row in &mut rows {
         while row.len() < width {
             row.push(pad.clone());
@@ -5548,15 +5590,17 @@ fn xlookup_family(
         Some(expression) => mode_argument(name, "search_mode", expression, env)?,
     };
     if matches!(search_mode, 2 | -2) {
-        return Err(FormulaError::Unsupported(format!(
-            "{name} binary search_mode is unsupported"
-        )));
-    }
-    if !matches!(search_mode, 1 | -1) {
+        if match_mode != 0 {
+            return Err(FormulaError::Unsupported(format!(
+                "{name} binary search_mode supports exact match_mode only"
+            )));
+        }
+    } else if !matches!(search_mode, 1 | -1) {
         return Err(FormulaError::Value);
     }
 
     let found = xlookup_match_index(
+        name,
         &lookup,
         &lookup_values,
         match_mode,
@@ -5595,7 +5639,61 @@ fn xlookup_family(
     Err(FormulaError::NA)
 }
 
+fn xlookup_binary_exact_index(
+    lookup: &Value,
+    lookup_values: &[Value],
+    ascending: bool,
+    function: &str,
+) -> Result<Option<usize>, FormulaError> {
+    // Microsoft: search_mode 2 needs ascending lookup_array; -2 descending.
+    // Unsorted inputs are undefined (no Excel claim). Fixtures author
+    // same-type sorted vectors; expected hits are independent positions.
+    // Mixed-type midpoints have no binary order here — typed refusal, not
+    // a false #N/A for a key that may still exist elsewhere in the array.
+    let mut lo = 0usize;
+    let mut hi = lookup_values.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let candidate = &lookup_values[mid];
+        if let Value::Error(error) = candidate {
+            return Err(error.clone());
+        }
+        let matches = match (lookup, candidate) {
+            (Value::Blank, Value::Blank) => true,
+            (Value::Number(_), Value::Number(_))
+            | (Value::Text(_), Value::Text(_))
+            | (Value::Bool(_), Value::Bool(_)) => compare(candidate, lookup)? == 0,
+            _ => false,
+        };
+        if matches {
+            return Ok(Some(mid));
+        }
+        let order = match compare(candidate, lookup) {
+            Ok(order) => order,
+            Err(FormulaError::Value) => {
+                return Err(FormulaError::Unsupported(format!(
+                    "{function} binary search_mode requires same-type sorted lookup_array"
+                )));
+            }
+            Err(error) => return Err(error),
+        };
+        if ascending {
+            if order < 0 {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        } else if order > 0 {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(None)
+}
+
 fn xlookup_match_index(
+    name: &str,
     lookup: &Value,
     lookup_values: &[Value],
     match_mode: i32,
@@ -5604,6 +5702,9 @@ fn xlookup_match_index(
     lookup_expr: &Expr,
 ) -> Result<Option<usize>, FormulaError> {
     if match_mode == 0 {
+        if matches!(search_mode, 2 | -2) {
+            return xlookup_binary_exact_index(lookup, lookup_values, search_mode == 2, name);
+        }
         let mut indexed_resolved = false;
         let mut found = None;
         if let (Some(caches), Some((sheet, start, end))) =
@@ -5983,7 +6084,7 @@ struct Criteria {
 
 /// The error codes both engines can hold in a cell. Criterion text spelling
 /// one of them selects cells holding that error.
-fn error_from_excel_code(code: &str) -> Option<FormulaError> {
+pub(crate) fn error_from_excel_code(code: &str) -> Option<FormulaError> {
     Some(match code.to_ascii_uppercase().as_str() {
         "#VALUE!" => FormulaError::Value,
         "#DIV/0!" => FormulaError::Div0,
@@ -7113,13 +7214,39 @@ mod tests {
 
     #[test]
     fn parity_lifting_refuses_an_unsupported_xlookup_mode_across_an_array() {
-        // An unsupported XLOOKUP mode is a formula-level refusal. Adding it to
-        // an array must not store that refusal as array elements.
+        // Approximate + binary search_mode remains a formula-level refusal.
+        // Adding it to an array must not store that refusal as array elements.
         let cells = cells(&[("B1", Value::Number(1.0)), ("C1", Value::Number(2.0))]);
         assert_eq!(
-            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,0,2)", &cells, "Sheet1"),
+            evaluate_result("=SEQUENCE(2)+XLOOKUP(1,B1:B1,C1:C1,,1,2)", &cells, "Sheet1"),
             Err(FormulaError::Unsupported(
-                "XLOOKUP binary search_mode is unsupported".into(),
+                "XLOOKUP binary search_mode supports exact match_mode only".into(),
+            ))
+        );
+    }
+
+    #[test]
+    fn xlookup_binary_ascending_exact_on_sorted_array() {
+        assert_eq!(number("=XLOOKUP(20,{10,20,30},{100,200,300},,0,2)"), 200.0);
+    }
+
+    #[test]
+    fn xlookup_binary_descending_exact_on_sorted_array() {
+        assert_eq!(number("=XLOOKUP(20,{30,20,10},{300,200,100},,0,-2)"), 200.0);
+    }
+
+    #[test]
+    fn xlookup_binary_mixed_type_midpoint_is_refused() {
+        // Mixed-type arrays are outside the same-type sorted contract; refuse
+        // rather than returning #N/A for a key that still exists in the vector.
+        assert_eq!(
+            evaluate_result(
+                r#"=XMATCH(1,{1,2,"a","b","c"},0,2)"#,
+                &HashMap::new(),
+                "Sheet1"
+            ),
+            Err(FormulaError::Unsupported(
+                "XMATCH binary search_mode requires same-type sorted lookup_array".into(),
             ))
         );
     }
@@ -7149,9 +7276,123 @@ mod tests {
         }
     }
     #[test]
-    fn parity_oversize_array_is_a_num_error() {
+    fn parity_oversize_array_is_resource_limit() {
         let rows = vec![vec![Value::Number(1.0)]; MAX_ARRAY_CELLS + 1];
-        assert!(matches!(ArrayValue::new(rows), Err(FormulaError::Num)));
+        let error = ArrayValue::new(rows).expect_err("oversize array");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)));
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("observed {}", MAX_ARRAY_CELLS + 1)),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn mmult_over_element_cap_is_resource_limit() {
+        // Shared fixture recipe (fixtures/limit-boundaries.v1.json
+        // array_value_elements.mmult_over_limit): inputs under the element
+        // cap; MMULT result shape 317×317 exceeds it. Relies on cfg(test)
+        // MATRIX_MAX_DIM >= 317 so the Spec 03 gate is reachable (production
+        // stays 64). Python twin monkeypatches _MATRIX_MAX_DIM the same way.
+        let formula = "=MMULT(SEQUENCE(317,1),SEQUENCE(1,317))";
+        let observed = 100_489usize;
+        assert_eq!(317usize.saturating_mul(317), observed);
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize MMULT must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed"),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn sequence_product_observed_is_rows_times_columns() {
+        // Codex P2: do not report max(dim) when the other dimension is >1.
+        let formula = "=SEQUENCE(100001,2)";
+        let observed = 200_002usize;
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize SEQUENCE must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn randarray_product_observed_is_rows_times_columns() {
+        let formula = "=RANDARRAY(100001,2)";
+        let observed = 200_002usize;
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("oversize RANDARRAY must refuse");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains(&format!("observed {observed}")),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn binary_with_oversize_array_preserves_resource_limit_past_iferror() {
+        // Codex P2: worksheet-error precedence must not discard ResourceLimit.
+        let formula = "=IFERROR(#N/A+SEQUENCE(100001),42)";
+        let error = evaluate_result(formula, &HashMap::new(), "Data")
+            .expect_err("resource_limit must not become catchable #N/A");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.contains("array_value_elements exceeded: observed 100001"),
+            "{message}"
+        );
+        assert!(message.contains("(limit 100000)"), "{message}");
+    }
+
+    #[test]
+    fn isref_oversize_array_preserves_resource_limit() {
+        // Codex P2: ISREF must not map ResourceLimit to FALSE.
+        let error = evaluate_result("=ISREF(SEQUENCE(100001))", &HashMap::new(), "Data")
+            .expect_err("resource_limit must propagate through ISREF");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        assert!(
+            error
+                .to_string()
+                .contains("array_value_elements exceeded: observed 100001"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn sheets_oversize_array_preserves_resource_limit_past_iferror() {
+        // Codex P2: SHEETS must not map ResourceLimit to catchable #REF!.
+        let error = evaluate_result(
+            "=IFERROR(SHEETS(SEQUENCE(100001)),42)",
+            &HashMap::new(),
+            "Data",
+        )
+        .expect_err("resource_limit must propagate through SHEETS");
+        assert!(matches!(error, FormulaError::ResourceLimit(_)), "{error:?}");
+        assert!(
+            error
+                .to_string()
+                .contains("array_value_elements exceeded: observed 100001"),
+            "{error}"
+        );
     }
 
     #[derive(Debug, PartialEq)]
@@ -7659,6 +7900,9 @@ mod tests {
             return actual == Ok(FormulaResult::Scalar(Value::Blank));
         }
         if let Some(code) = object.get("error").and_then(JsonValue::as_str) {
+            if code == "resource_limit" {
+                return matches!(actual, Err(FormulaError::ResourceLimit(_)));
+            }
             return matches!(actual, Err(ref error) if error.excel_code() == Some(code));
         }
         false
@@ -8725,10 +8969,15 @@ mod tests {
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",1)", &c, "S"),
             Ok(Value::Text("one".into()))
         );
-        assert!(matches!(
+        // Exact + ascending binary on authored ascending {1,2}.
+        assert_eq!(
             evaluate("=XMATCH(1,A1:A2,0,2)", &c, "S"),
-            Err(FormulaError::Unsupported(_))
-        ));
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",0,2)", &c, "S"),
+            Ok(Value::Text("one".into()))
+        );
         assert_eq!(
             evaluate("=XLOOKUP(1,A1:A2,B1:B2,,-1)", &c, "S"),
             Ok(Value::Text("one".into()))
@@ -8737,15 +8986,19 @@ mod tests {
             evaluate("=XLOOKUP(\"o*\",B1:B2,A1:A2,,2)", &c, "S"),
             Ok(Value::Number(1.0))
         );
-        for mode in [2, -2] {
-            assert!(matches!(
-                evaluate(
-                    &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",0,{mode})"),
-                    &c,
-                    "S"
+        // Approximate or wildcard + binary remains a typed refusal.
+        for (match_mode, search_mode) in [(1, 2), (-1, -2), (2, 2)] {
+            assert!(
+                matches!(
+                    evaluate(
+                        &format!("=XLOOKUP(1,A1:A2,B1:B2,\"missing\",{match_mode},{search_mode})"),
+                        &c,
+                        "S"
+                    ),
+                    Err(FormulaError::Unsupported(_))
                 ),
-                Err(FormulaError::Unsupported(_))
-            ));
+                "match_mode {match_mode} search_mode {search_mode}"
+            );
         }
         assert_eq!(
             evaluate("=XLOOKUP(E1,A1:A2,B1:B2)", &c, "S"),

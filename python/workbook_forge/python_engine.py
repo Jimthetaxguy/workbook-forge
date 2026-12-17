@@ -23,14 +23,17 @@ from typing import Any
 import unicodedata
 
 from . import (
+    ARRAY_VALUE_JSON_BYTES,
     ArrayValue,
     DefinedNames,
     ErrorValue,
     _is_unsupported_formula_message,
     _is_worksheet_refusal,
+    array_value_json_bytes_message,
     defined_name_error_code,
     evaluate_result,
 )
+from .primitives import MAX_JSON_BYTES
 from .lookup_index import LookupCaches
 from .catalog import _catalog_file, unknown_function_hint
 from .expressions import a1_hint, analyze_formula as _analyze_formula, copy_formula
@@ -58,6 +61,52 @@ class ToolkitError(ValueError):
     def __init__(self, code: str, message: str):
         self.code, self.message = code, message
         super().__init__(f"{code}: {message}")
+
+
+def workbook_populated_cells_message(observed: int) -> str:
+    """Spec 03 pinned phrase for the workbook-wide populated-cell budget."""
+    return (
+        f"workbook_populated_cells exceeded: observed {observed} "
+        f"(limit {MAX_WORKBOOK_CELLS})"
+    )
+
+
+assert ARRAY_VALUE_JSON_BYTES == MAX_JSON_BYTES == 1_048_576
+
+
+def compact_json_utf8_bytes(value: object) -> int:
+    """UTF-8 length of compact JSON (no pretty-print; no ASCII-escape inflation).
+
+    Full count for independent arithmetic on bounded fixtures (~1 MiB). Admit
+    paths use :func:`admit_array_wire`, which early-exits past the budget.
+    """
+    count = 0
+    for piece in json.JSONEncoder(
+        ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).iterencode(value):
+        count += len(piece.encode("utf-8"))
+    return count
+
+
+def admit_array_wire(wire: dict) -> dict:
+    """Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes.
+
+    Early-exit streaming: refuse as soon as compact UTF-8 crosses 1 MiB so a
+    text-heavy under-element-cap array is not fully re-encoded when rejected.
+    """
+    count = 0
+    try:
+        for piece in json.JSONEncoder(
+            ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).iterencode(wire):
+            count += len(piece.encode("utf-8"))
+            if count > ARRAY_VALUE_JSON_BYTES:
+                _fail("resource_limit", array_value_json_bytes_message(count))
+    except ToolkitError:
+        raise
+    except (ValueError, UnicodeError, RecursionError) as error:
+        _fail("invalid_value", f"array wire is not valid JSON: {error}")
+    return wire
 
 
 def _fail(code: str, message: str):
@@ -270,7 +319,7 @@ def _read_document(source: Any) -> tuple[dict, int]:
         cells, widths = _object(sheet.get("cells", {})), _object(sheet.get("column_widths", {}))
         populated += len(cells)
         if populated > MAX_WORKBOOK_CELLS:
-            _fail("resource_limit", f"workbook exceeds {MAX_WORKBOOK_CELLS} populated cells")
+            _fail("resource_limit", workbook_populated_cells_message(populated))
         normalized = {"id": identifier, "name": name, "cells": {}, "column_widths": {}}
         # Address order is not semantic; digest/export sort when they need stability.
         for address, cell in cells.items():
@@ -702,10 +751,13 @@ def _evaluate_node(
         formulas=graph.authored_formulas,
         sheet_names=graph.sheet_names,
     )
+    if isinstance(result, ErrorValue) and result.code == "resource_limit":
+        _fail("resource_limit", result.message)
     if isinstance(result, ErrorValue) and _is_worksheet_refusal(result) is not None:
         _fail("unsupported_formula", result.message)
     if isinstance(result, ArrayValue):
-        return {"rows": [[_wire_scalar(value) for value in row] for row in result.rows]}
+        wire = {"rows": [[_wire_scalar(value) for value in row] for row in result.rows]}
+        return admit_array_wire(wire)
     # Worksheet formula results store a reference to a blank as numeric zero;
     # standalone evaluate_result and authored cell blanks retain their identity.
     return 0.0 if result is None else _wire_scalar(result)

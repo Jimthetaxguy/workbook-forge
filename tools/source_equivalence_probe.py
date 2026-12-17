@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 20.
+"""Engine versus generated-runtime equivalence matrix for source profile 21.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 20
+SOURCE_PROFILE = 21
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -306,11 +306,15 @@ CASES = [
     Case("XLOOKUP", "wildcard", '=XLOOKUP("ap*",{"apple","apricot","banana"},{1,2,3},,2)', {},
          1.0, "Microsoft XLOOKUP: match_mode 2 is wildcard; ap* matches apple first under "
          "forward search, returning 1"),
-    Case("XLOOKUP", "binary_ascending_refused", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,2)', FRUIT,
-         REFUSED, "Microsoft documents search_mode 2; not implemented, refused",
-         formula_api=error("#VALUE!")),
-    Case("XLOOKUP", "binary_descending_refused", '=XLOOKUP("Pear",A1:A4,B1:B4,,0,-2)', FRUIT,
-         REFUSED, "Microsoft documents search_mode -2; not implemented, refused",
+    Case("XLOOKUP", "binary_ascending_exact", "=XLOOKUP(20,{10,20,30},{100,200,300},,0,2)", {},
+         200.0, "Microsoft XLOOKUP: search_mode 2 binary on ascending {10,20,30}; exact hit "
+         "at position 2 returns 200"),
+    Case("XLOOKUP", "binary_descending_exact", "=XLOOKUP(20,{30,20,10},{300,200,100},,0,-2)", {},
+         200.0, "Microsoft XLOOKUP: search_mode -2 binary on descending {30,20,10}; exact hit "
+         "at position 2 returns 200"),
+    Case("XLOOKUP", "binary_approx_refused", "=XLOOKUP(25,{10,20,30},{100,200,300},,1,2)", {},
+         REFUSED, "Microsoft documents approximate match_mode with binary search_mode; "
+         "Workbook Forge refuses the combination",
          formula_api=error("#VALUE!")),
     Case("XLOOKUP", "match_mode_fractional_is_invalid", '=XLOOKUP("Pear",A1:A4,B1:B4,,0.5)',
          FRUIT, error("#VALUE!"), XLOOKUP_MODES),
@@ -590,6 +594,25 @@ CASES = [
          "catalog type_profile: blanks return FALSE"),
     Case("ISNUMBER", "error_is_false", "=ISNUMBER(A7)", {"A7": error("#N/A")}, False,
          "catalog type_profile: errors return FALSE rather than propagating"),
+    # ISTEXT (profile 21) — type-test; errors return FALSE (do not propagate)
+    Case("ISTEXT", "text_literal_true", '=ISTEXT("abc")', {}, True,
+         "Microsoft IS functions: ISTEXT is TRUE when value is text"),
+    Case("ISTEXT", "empty_text_true", '=ISTEXT("")', {}, True,
+         "catalog type_profile: empty text is text"),
+    Case("ISTEXT", "numeric_text_true", '=ISTEXT("2")', {}, True,
+         "catalog type_profile / independent: numeric text is still text (no coerce)"),
+    Case("ISTEXT", "number_literal_false", "=ISTEXT(4)", {}, False,
+         "catalog type_profile: numbers return FALSE"),
+    Case("ISTEXT", "zero_is_false", "=ISTEXT(0)", {}, False,
+         "catalog type_profile: numbers return FALSE"),
+    Case("ISTEXT", "logical_true_false", "=ISTEXT(TRUE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISTEXT", "logical_false_false", "=ISTEXT(FALSE)", {}, False,
+         "catalog type_profile: logicals return FALSE"),
+    Case("ISTEXT", "blank_is_false", "=ISTEXT(A3)", MIXED, False,
+         "catalog type_profile: blanks return FALSE (distinct from empty text)"),
+    Case("ISTEXT", "error_is_false", "=ISTEXT(A7)", {"A7": error("#N/A")}, False,
+         "catalog type_profile: errors return FALSE rather than propagating"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
@@ -670,6 +693,24 @@ DIVERGENCES = {
          "generated_rust": "refused:unsupported_formula"},
         "Both engines implement wildcard match_mode 2. Source profile 6 still compiles only "
         "exact match_mode=0, so the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "binary_ascending_exact"): Divergence(
+        "semantic difference",
+        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement exact match_mode 0 with ascending binary search_mode 2 on "
+        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "the generated runtimes refuse the cell.",
+    ),
+    ("XLOOKUP", "binary_descending_exact"): Divergence(
+        "semantic difference",
+        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
+         "generated_python": "refused:unsupported_formula",
+         "generated_rust": "refused:unsupported_formula"},
+        "Both engines implement exact match_mode 0 with descending binary search_mode -2 on "
+        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "the generated runtimes refuse the cell.",
     ),
     ("XLOOKUP", "search_mode_zero_is_invalid"): Divergence(
         "semantic difference",

@@ -172,12 +172,27 @@ An agent can reliably identify declared primitive calls and inspect expression
 trees. Recognizing equivalent behavior in unrelated scripts requires separate
 analysis and evidence.
 
-Native compositions and cell-based workbook expressions currently use separate
-authoring interfaces. Matching scenario outputs do not mean a native expression
-can already be exported as workbook formulas. The proposed
+Native compositions and cell-based workbook expressions use separate authoring
+interfaces. Spec 12 adds explicit `extract` / `place` / `render` transformations
+in `workbook_forge.compositions` (Python) and `workbook_forge::compositions`
+(Rust) for the closed nine-function catalog (scalar arithmetic plus `SUM`,
+`AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF`, `IFERROR`, `ROUND`, `ABS`); see
+`docs/specs/proposed/12-composition-transformations.md` and
+`fixtures/composition-cases.jsonl`. Direct boolean or text literals under
+`SUM` / `AVERAGE` / `COUNT` remain `profile_difference` blockers. Matching
+scenario outputs still do not imply a composition is exportable outside that
+transformation.
+
+For a set, pass one member and its extraction record to `place`. The record
+stores each member's original expression so moving it preserves the source
+cell's absolute and relative references. When identical expressions have
+different source cells, place at the source cell to disambiguate them. A
+rectangle uses the first rendered formula as the basis for every copy.
+
+The proposed
 [next integration milestone](toolkit-delivery.md#next-integration-milestone-one-authored-calculation)
-adds explicit input/output bindings and independent transformations, with refusal
-when the declared behavior cannot be preserved in Excel.
+covers the remaining binding work, with refusal when the declared behavior
+cannot be preserved in Excel.
 
 Further function coverage should follow a concrete composition that the first
 nine functions cannot express, then add its typed contract, native implementations

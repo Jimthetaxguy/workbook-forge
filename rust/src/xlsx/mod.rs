@@ -196,6 +196,26 @@ fn err(message: impl Into<String>) -> XlsxError {
 }
 type Result<T> = std::result::Result<T, XlsxError>;
 
+/// Spec 03: `cell_text_utf16` — refuse before retaining oversized cell text.
+fn refuse_oversized_cell_text(
+    text: &str,
+    sheet: Option<&str>,
+    address: Option<&str>,
+) -> Result<()> {
+    let observed = text.encode_utf16().count();
+    if observed <= crate::MAX_TEXT_LENGTH_UNITS {
+        return Ok(());
+    }
+    let location = match (sheet, address) {
+        (Some(sheet), Some(address)) => format!("{sheet}!{address}: "),
+        _ => String::new(),
+    };
+    Err(err(format!(
+        "resource_limit: {location}cell_text_utf16 exceeded: observed {observed} (limit {})",
+        crate::MAX_TEXT_LENGTH_UNITS
+    )))
+}
+
 fn attr<'a>(node: &'a Node, name: &str) -> Result<&'a str> {
     node.attrs
         .get(name)
@@ -471,25 +491,46 @@ pub(crate) fn encode_ooxml_escapes(text: &str) -> String {
 }
 
 pub(crate) fn stored_value(xml: &Xml, node: &Node, strings: &[String]) -> Result<CellValue> {
+    stored_value_at(xml, node, strings, None, None)
+}
+
+pub(crate) fn stored_value_at(
+    xml: &Xml,
+    node: &Node,
+    strings: &[String],
+    sheet: Option<&str>,
+    address: Option<&str>,
+) -> Result<CellValue> {
     let value = xml.child(node, "v").map(|v| v.text.as_str());
     match node.attrs.get("t").map(String::as_str).unwrap_or("n") {
-        "inlineStr" => Ok(CellValue::Text(
-            xml.child(node, "is")
+        "inlineStr" => {
+            let text = xml
+                .child(node, "is")
                 .map(|n| rich_text(xml, n))
-                .unwrap_or_default(),
-        )),
+                .unwrap_or_default();
+            refuse_oversized_cell_text(&text, sheet, address)?;
+            Ok(CellValue::Text(text))
+        }
         "s" => match value.filter(|v| !v.is_empty()) {
-            Some(v) => Ok(CellValue::Text(
-                strings
+            Some(v) => {
+                let text = strings
                     .get(integer(v)?)
                     .ok_or_else(|| err("invalid shared string index"))?
-                    .clone(),
-            )),
+                    .clone();
+                refuse_oversized_cell_text(&text, sheet, address)?;
+                Ok(CellValue::Text(text))
+            }
             None => Ok(CellValue::Blank),
         },
-        "str" | "d" => Ok(value
-            .map(|v| CellValue::Text(decode_ooxml_escapes(v)))
-            .unwrap_or(CellValue::Blank)),
+        "str" | "d" => {
+            let text = value.map(decode_ooxml_escapes);
+            if let Some(ref body) = text
+                && node.attrs.get("t").map(String::as_str) == Some("str")
+            {
+                refuse_oversized_cell_text(body, sheet, address)?;
+            }
+            Ok(text.map(CellValue::Text).unwrap_or(CellValue::Blank))
+        }
         "b" => match value {
             Some("1") => Ok(CellValue::Boolean(true)),
             Some("0") => Ok(CellValue::Boolean(false)),
@@ -829,7 +870,10 @@ fn decode_mode(
         let xml = Xml::parse(package.get(part)?)?;
         let root = xml.root(MAIN, "sst")?;
         for item in xml.children(root, MAIN, "si") {
-            strings.push(rich_text(&xml, item));
+            let text = rich_text(&xml, item);
+            // Spec 03: refuse before retaining an oversized SST item.
+            refuse_oversized_cell_text(&text, None, None)?;
+            strings.push(text);
         }
     }
     let styles = parse_styles(package, &types)?;
@@ -902,8 +946,8 @@ fn decode_mode(
                 cell_work += 1;
                 if cell_work > toolkit::MAX_WORKBOOK_CELLS {
                     return Err(err(format!(
-                        "import exceeds {} populated cells",
-                        toolkit::MAX_WORKBOOK_CELLS
+                        "resource_limit: {}",
+                        toolkit::workbook_populated_cells_message(cell_work)
                     )));
                 }
                 let reference = positioned(source)?;
@@ -935,7 +979,7 @@ fn decode_mode(
                         "inline-string payload cannot coexist with a value or formula",
                     ));
                 }
-                let value = stored_value(&xml, source, &strings)?;
+                let value = stored_value_at(&xml, source, &strings, Some(name), Some(reference))?;
                 let mut cell = Cell::default();
                 if let Some(formula) = xml.child(source, "f") {
                     cell.formula = Some(formula_from_ooxml(&formula.text));
