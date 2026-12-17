@@ -422,13 +422,36 @@ impl Expression {
         let envelope = document
             .as_object()
             .ok_or_else(|| invalid("expression envelope must be an object"))?;
-        exact(envelope, &["schema_version", "expression"])?;
+        // Optional set-form place metadata; ignored for evaluation. Check keys
+        // on the borrowed map so a deep expression is not cloned before the
+        // iterative depth/node preflight can refuse it with resource_limit.
+        let keys_ok = envelope.contains_key("schema_version")
+            && envelope.contains_key("expression")
+            && envelope.keys().all(|key| {
+                matches!(
+                    key.as_str(),
+                    "schema_version" | "expression" | "source_cell"
+                )
+            })
+            && envelope.len() == 2 + usize::from(envelope.contains_key("source_cell"));
+        if !keys_ok {
+            return Err(invalid("expression object has missing or unknown fields"));
+        }
         if envelope["schema_version"].as_u64() != Some(1) {
             return Err(invalid("schema_version must be integer 1"));
         }
         preflight_json_tree(&envelope["expression"])?;
         let node = decode_node(&envelope["expression"])?;
-        byte_limit(document)?;
+        #[derive(serde::Serialize)]
+        struct Envelope<'a> {
+            schema_version: &'a Json,
+            expression: &'a Json,
+        }
+        // Size the schema-exact envelope only; do not count ignored source_cell.
+        serialized_limit(&Envelope {
+            schema_version: &envelope["schema_version"],
+            expression: &envelope["expression"],
+        })?;
         Self::checked(node, false)
     }
     fn check_envelope_size(&self) -> Result<()> {
@@ -1322,10 +1345,21 @@ mod tests {
             ),
             1.0
         );
+        let too_deep_node = call_node("ABS", vec![node]);
         assert_eq!(
-            Expression::from_dict(&expression(call_node("ABS", vec![node])))
+            Expression::from_dict(&expression(too_deep_node.clone()))
                 .unwrap_err()
                 .code,
+            "resource_limit"
+        );
+        // source_cell must not force a deep clone before preflight refuses depth.
+        let mut too_deep = expression(too_deep_node);
+        too_deep
+            .as_object_mut()
+            .unwrap()
+            .insert("source_cell".into(), json!("S!B1"));
+        assert_eq!(
+            Expression::from_dict(&too_deep).unwrap_err().code,
             "resource_limit"
         );
         let inputs = (0..257)

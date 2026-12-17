@@ -394,7 +394,12 @@ class Expression:
 
     @classmethod
     def from_dict(cls, data: object) -> Expression:
-        if (type(data) is not dict or set(data) != {"schema_version", "expression"}
+        if type(data) is not dict:
+            raise PrimitiveError("invalid_expression", "invalid expression envelope")
+        # Optional set-form place metadata; ignored for evaluation.
+        if "source_cell" in data:
+            data = {k: v for k, v in data.items() if k != "source_cell"}
+        if (set(data) != {"schema_version", "expression"}
                 or type(data["schema_version"]) is not int or data["schema_version"] != 1):
             raise PrimitiveError("invalid_expression", "invalid expression envelope")
         counter = [0, 0]
