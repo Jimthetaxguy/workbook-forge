@@ -102,6 +102,8 @@ fn compatibility_version(wb: &Xml, root: &Node) -> u32 {
 const MAX_PACKAGE: usize = 128 * 1024 * 1024;
 const MAX_COMPRESSED: usize = 130 * 1024 * 1024;
 const MAX_XML: usize = 256 * 1024 * 1024;
+// Python's MAX_CENTRAL_DIRECTORY_BYTES. Wave 6 raised only the XML part cap.
+const MAX_CENTRAL_DIRECTORY: usize = 32 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
 static TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
