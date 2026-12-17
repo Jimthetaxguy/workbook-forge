@@ -717,8 +717,35 @@ mod tests {
         assert!(
             graded
                 .iter()
-                .all(|item| item.profile_class == ProfileClass::Unclassified)
+                .any(|item| item.profile_class == ProfileClass::Semantic)
         );
+        assert!(
+            graded
+                .iter()
+                .all(|item| item.profile_class != ProfileClass::Unclassified)
+        );
+        // Expand batches + volatile drain: zero-arg TRUE/FALSE/NA/PI are
+        // cosmetic; every other catalogued function is semantic.
+        assert!(
+            graded
+                .iter()
+                .any(|item| item.profile_class == ProfileClass::Cosmetic)
+        );
+        let semantic = graded
+            .iter()
+            .filter(|item| item.profile_class == ProfileClass::Semantic)
+            .count();
+        let cosmetic = graded
+            .iter()
+            .filter(|item| item.profile_class == ProfileClass::Cosmetic)
+            .count();
+        assert_eq!(semantic, 462);
+        assert_eq!(cosmetic, 4);
+        let classified = graded
+            .iter()
+            .filter(|item| item.profile_class != ProfileClass::Unclassified)
+            .count();
+        assert_eq!(classified, 466);
         assert!(
             graded
                 .iter()
