@@ -18,8 +18,9 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
-prior batches plus day-count calendars, circular/hyperbolic/reciprocal trig,
-`FACT`/`TEXT`/`DATEVALUE`/`TIMEVALUE`, and `EFFECT`, `cosmetic` for
+prior batches plus rate/dollar finance, engineering base conversion,
+cash-flow finance, remaining base cross-paths, `AGGREGATE`/`SUBTOTAL`, and
+`ERF`/`ERFC`/`NORM.DIST`, `cosmetic` for
 zero-arg `TRUE`/`FALSE`/`NA`/`PI`) while the rest stay `unclassified`; zero
 `excel_observed`.
 
@@ -231,7 +232,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set: one hundred seventy-four `semantic` (prior expand plus day-count calendars, circular/hyperbolic/reciprocal trigonometry, `FACT`/`TEXT`/`DATEVALUE`/`TIMEVALUE`, and `EFFECT`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set: two hundred four `semantic` (prior expand plus rate/dollar finance, engineering base conversion, cash-flow finance, remaining base cross-paths, `AGGREGATE`/`SUBTOTAL`, and `ERF`/`ERFC`/`NORM.DIST`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
 | **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
 | **Effort** | `S` per follow-up family. |
