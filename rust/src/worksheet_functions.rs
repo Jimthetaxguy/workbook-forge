@@ -7449,9 +7449,7 @@ fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), Formula
     }
     let fraction = serial - serial.floor();
     let mut total_seconds = (fraction * 86400.0).round() as i64;
-    if total_seconds >= 86400 {
-        total_seconds = 0;
-    } else if total_seconds < 0 {
+    if !(0..86400).contains(&total_seconds) {
         total_seconds = 0;
     }
     let hour24 = (total_seconds / 3600) as u32;

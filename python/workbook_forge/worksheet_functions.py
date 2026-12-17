@@ -917,9 +917,7 @@ def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | Erro
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     fraction = serial - math.floor(serial)
     total_seconds = int(round(fraction * 86400.0))
-    if total_seconds >= 86400:
-        total_seconds = 0
-    elif total_seconds < 0:
+    if not 0 <= total_seconds < 86400:
         total_seconds = 0
     hour24 = total_seconds // 3600
     minute = (total_seconds % 3600) // 60
