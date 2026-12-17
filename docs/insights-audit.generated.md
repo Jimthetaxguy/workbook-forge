@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **469**
 - Catalog-only: **52**
 - Semantic specs: **469**
-- Shared fixture cases: **4735**
+- Shared fixture cases: **4747**
 - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
 - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (185)
+## Implemented functions with fewer than 5 fixture mentions (183)
 
 | Mentions | Function |
 | ---: | --- |
@@ -155,7 +155,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `BESSELY` |
 | 2 | `BINOM.INV` |
 | 2 | `CHOOSEROWS` |
-| 2 | `CORREL` |
 | 2 | `COVARIANCE.P` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
@@ -174,7 +173,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `QUARTILE.INC` |
 | 2 | `RANK.AVG` |
 | 2 | `SKEW` |
-| 2 | `SLOPE` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
 | 2 | `TRIM` |

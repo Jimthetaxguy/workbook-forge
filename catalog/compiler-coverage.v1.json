@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d7abbf8ba57496fca1976dc8598b6c847f9eb19497ae480d60e153f9ed5867ac",
+  "formula_fixture_sha256": "6617bb9a2ac5a831eb421e247c207af0d71790d74343783ae2fe9d84a1a2fbe8",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3241,7 +3241,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "correl-empty-div0",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-mismatch-na",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "correl-zero-variance"
       ],
       "languages": {
@@ -16489,7 +16495,11 @@
         "confidence-alias",
         "confidence-norm-ms",
         "confidence-t-ms",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "cos-microsoft-1-047",
         "cos-microsoft-60-degrees",
         "cos-microsoft-radians-60",
@@ -16837,6 +16847,7 @@
         "skew-independent",
         "skew-p-independent",
         "slope-microsoft-example",
+        "slope-on-intercept-pairs",
         "sqrt-two-rounded",
         "standardize-ms",
         "stdev-p-microsoft-example",
@@ -17933,7 +17944,13 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "slope-collinear-div0",
-        "slope-microsoft-example"
+        "slope-independent-perfect-2",
+        "slope-independent-perfect-neg-2",
+        "slope-independent-sales",
+        "slope-independent-two-point",
+        "slope-microsoft-example",
+        "slope-mismatch-na",
+        "slope-on-intercept-pairs"
       ],
       "languages": {
         "python": {

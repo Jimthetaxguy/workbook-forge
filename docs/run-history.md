@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — CORREL / SLOPE thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine regression leftovers
+  `CORREL` / `SLOPE` left at two cases each after #355. Fixtures 4,735→4,747
+  (+12; 6+6). Stacked on NOT/OR densify tip (`2c14963` /
+  `cursor/not-or-densify-001d`). Does not touch PEARSON/RSQ/INTERCEPT/STEYX/
+  FORECAST*, LINEST/LOGEST/TREND/GROWTH, COVAR*, or other densify lanes.
+- **Names:** `CORREL`, `SLOPE` only. Case ids avoid existing tip
+  `correl-*` / `slope-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft CORREL/SLOPE published remarks / example
+  digits and independent Pearson product-moment / OLS slope arithmetic —
+  never either engine. Floats wrapped in `ROUND` to published or stated
+  independent digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-17 — NOT / OR thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine logicals `NOT` /
