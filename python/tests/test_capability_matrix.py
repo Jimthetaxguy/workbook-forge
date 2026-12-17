@@ -100,14 +100,14 @@ def test_every_catalog_function_evaluates_on_both_engines(matrix):
     assert functions["SUM"][("browser-protocol", "inspect")] == "not-applicable"
 
 
-def test_exactly_twenty_one_functions_emit_source(matrix):
+def test_exactly_twenty_two_functions_emit_source(matrix):
     functions = by_feature(matrix, "function")
     for route in ("source-python", "source-rust"):
         emitted = {
             name for name, cells in functions.items() if cells[(route, "emit-source")] == "supported"
         }
-        assert len(emitted) == 21
-        assert emitted == set(FUNCTIONS_BY_VERSION[22])
+        assert len(emitted) == 22
+        assert emitted == set(FUNCTIONS_BY_VERSION[24])
         refused = {
             name for name, cells in functions.items()
             if cells[(route, "emit-source")] == "refused:unsupported_formula"

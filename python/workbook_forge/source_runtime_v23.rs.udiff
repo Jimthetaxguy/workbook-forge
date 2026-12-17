@@ -1,0 +1,16 @@
+--- source_runtime_v22.rs
++++ source_runtime_v23.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v22.
++// Embedded independent Rust runtime for generated source profile v23.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -160,6 +160,7 @@
+ fn isblank_value(value: V) -> V { match unref(value) { V::Z => boolean(true), _ => boolean(false) } }
++fn islogical_value(value: V) -> V { match unref(value) { V::B(_) => boolean(true), _ => boolean(false) } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {
+         value @ V::E(_) => return value,
+         V::N(value) => value != 0.0, V::B(value) => value, V::Z => false,

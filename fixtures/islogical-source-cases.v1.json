@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISLOGICAL type_profile"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISLOGICAL is TRUE if value is a logical value) and catalog type_profile: TRUE only for Boolean values. Numbers, text (including \"TRUE\"/\"FALSE\"), blanks, and errors return FALSE rather than propagating the error (IS-family pattern). Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary. MS Example 1 documents ISLOGICAL(\"TRUE\") → FALSE (text is not a logical; IS args are not coerced).",
+  "sheet": "Calc",
+  "values": {
+    "A1": null,
+    "A2": "",
+    "A3": "abc",
+    "A4": 4,
+    "A5": true,
+    "A6": false,
+    "A7": {"error": "#N/A"},
+    "A8": 0
+  },
+  "formulas": {
+    "B1": "=ISLOGICAL(TRUE)",
+    "B2": "=ISLOGICAL(FALSE)",
+    "B3": "=ISLOGICAL(\"TRUE\")",
+    "B4": "=ISLOGICAL(\"FALSE\")",
+    "B5": "=ISLOGICAL(4)",
+    "B6": "=ISLOGICAL(0)",
+    "B7": "=ISLOGICAL(\"abc\")",
+    "B8": "=ISLOGICAL(\"\")",
+    "B9": "=ISLOGICAL(A1)",
+    "B10": "=ISLOGICAL(A7)",
+    "B11": "=ISLOGICAL(A5)",
+    "B12": "=ISLOGICAL(A6)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": true,
+    "B3": false,
+    "B4": false,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": true,
+    "B12": true
+  }
+}

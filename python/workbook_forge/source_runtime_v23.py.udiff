@@ -1,0 +1,20 @@
+--- source_runtime_v22.py
++++ source_runtime_v23.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v22."""
++"""Embedded independent Python runtime for generated source profile v23."""
+ import math
+ import re
+ import sys
+@@ -330,6 +330,11 @@
+     return boolean(value[0] == "z")
+ 
+ 
++def islogical_value(value):
++    value = unref(value)
++    return boolean(value[0] == "b")
++
++
+ def if_value(condition, engine, yes, no):
+     condition = unref(condition)
+     if condition[0] == "e":
