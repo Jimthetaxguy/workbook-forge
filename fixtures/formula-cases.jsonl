@@ -4787,3 +4787,15 @@
 {"id":"trim-microsoft-sales-report","formula":"=TRIM(\" Sales report \")","cells":{},"expected":{"text":"Sales report"},"source_refs":["ms-trim"],"note":"Microsoft TRIM Example 1: TRIM of \" Sales report \" is Sales report."}
 {"id":"trim-independent-internal-spaces","formula":"=TRIM(\"a  b   c\")","cells":{},"expected":{"text":"a b c"},"note":"Independent / Microsoft: internal ASCII space runs collapse to a single space."}
 {"id":"trim-independent-all-spaces","formula":"=TRIM(\"   \")","cells":{},"expected":{"text":""},"note":"Independent: text of only ASCII spaces trims to empty text."}
+{"id":"hex2oct-independent-10","formula":"=HEX2OCT(\"10\")","cells":{},"expected":{"text":"20"},"note":"Independent hex→octal: hex 10 = 16 decimal = octal 20."}
+{"id":"hex2oct-independent-ff","formula":"=HEX2OCT(\"FF\")","cells":{},"expected":{"text":"377"},"note":"Independent hex→octal: hex FF = 255 decimal = octal 377."}
+{"id":"hex2oct-independent-1-places-3","formula":"=HEX2OCT(\"1\",3)","cells":{},"expected":{"text":"001"},"note":"Independent / Microsoft places padding: HEX2OCT(\"1\",3)=001."}
+{"id":"hex2oct-rejects-places-too-small","formula":"=HEX2OCT(\"10\",1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-hex2oct"],"note":"Microsoft: if HEX2OCT needs more characters than places, it returns #NUM! (hex 10 → octal 20)."}
+{"id":"bin2oct-independent-1010","formula":"=BIN2OCT(\"1010\")","cells":{},"expected":{"text":"12"},"note":"Independent binary→octal: binary 1010 = 10 decimal = octal 12."}
+{"id":"bin2oct-independent-1-places-3","formula":"=BIN2OCT(\"1\",3)","cells":{},"expected":{"text":"001"},"note":"Independent / Microsoft places padding: BIN2OCT(\"1\",3)=001."}
+{"id":"bin2oct-rejects-bad-digit","formula":"=BIN2OCT(\"102\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-bin2oct"],"note":"Microsoft: an invalid binary digit returns #NUM!."}
+{"id":"bin2oct-rejects-places-too-small","formula":"=BIN2OCT(11111011,1)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-bin2oct"],"note":"Microsoft: if BIN2OCT needs more characters than places, it returns #NUM! (binary 11111011 → octal 373)."}
+{"id":"oct2bin-independent-10","formula":"=OCT2BIN(10)","cells":{},"expected":{"text":"1000"},"note":"Independent octal→binary: octal 10 = 8 decimal = binary 1000."}
+{"id":"oct2bin-independent-7-places-4","formula":"=OCT2BIN(7,4)","cells":{},"expected":{"text":"0111"},"note":"Independent / Microsoft places padding: OCT2BIN(7,4)=0111."}
+{"id":"oct2bin-rejects-bad-digit","formula":"=OCT2BIN(\"8\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-oct2bin"],"note":"Microsoft: an invalid octal digit returns #NUM!."}
+{"id":"oct2bin-rejects-places-too-small","formula":"=OCT2BIN(10,2)","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-oct2bin"],"note":"Microsoft: if OCT2BIN needs more characters than places, it returns #NUM! (octal 10 → binary 1000)."}

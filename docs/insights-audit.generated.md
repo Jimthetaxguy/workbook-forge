@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **471**
 - Catalog-only: **50**
 - Semantic specs: **471**
-- Shared fixture cases: **4789**
+- Shared fixture cases: **4801**
 - Evidence grades: `{'dual_engine': 460, 'expected_value': 11}`
 - Profile classes: `{'semantic': 467, 'cosmetic': 4}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (184)
+## Implemented functions with fewer than 5 fixture mentions (181)
 
 | Mentions | Function |
 | ---: | --- |
@@ -185,7 +185,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
 | 3 | `BETAINV` |
-| 3 | `BIN2OCT` |
 | 3 | `CHIDIST` |
 | 3 | `CHIINV` |
 | 3 | `CHISQ.DIST.RT` |
@@ -212,7 +211,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `GAMMALN` |
 | 3 | `GAMMALN.PRECISE` |
 | 3 | `GAUSS` |
-| 3 | `HEX2OCT` |
 | 3 | `HYPGEOMDIST` |
 | 3 | `IMCOT` |
 | 3 | `IMCSC` |
@@ -231,7 +229,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `NORM.INV` |
 | 3 | `NORM.S.INV` |
 | 3 | `NORMSDIST` |
-| 3 | `OCT2BIN` |
 | 3 | `OCT2DEC` |
 | 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |

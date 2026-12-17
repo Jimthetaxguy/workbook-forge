@@ -125,6 +125,21 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Expected values:** Microsoft LOWER/UPPER/TRIM published examples / remarks
   (cell case transforms; ASCII-space trim; non-letters unchanged; internal space
   collapse) and independent exact string transforms — never either engine.
+## 2026-12-16 — HEX2OCT / BIN2OCT / OCT2BIN thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine cross-base converters
+  `HEX2OCT` / `BIN2OCT` / `OCT2BIN`. Fixtures 4,723→4,735 (+12). Based on
+  post-#396 `main` (`b8d74dc`; integrate #381–#387 + AM/PM #394); does not
+  stack on open LOWER/UPPER/TRIM #392; does not touch IM*/database,
+  PERCENTRANK-info, BIT*/OCT2DEC/DEC2OCT/OCT2HEX, regression, securities,
+  ISERR*, CONVERT, SUMX*, DELTA/GESTEP, MINA/COUNTBLANK,
+  MULTINOMIAL/SERIESSUM, LOWER/UPPER/TRIM, or TEXT format-code name sets.
+- **Names:** `HEX2OCT`, `BIN2OCT`, `OCT2BIN` only. Case ids avoid the nine
+  existing tip `hex2oct*` / `bin2oct*` / `oct2bin*` rows and sibling densify
+  lanes.
+- **Expected values:** Independent exact octal/binary/hex convert text plus
+  Microsoft-remark `#NUM!` rejects (bad digit / places too small) — never
+  either engine. Returns are text or `#NUM!` only (no float `General`).
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
 

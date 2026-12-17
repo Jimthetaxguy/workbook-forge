@@ -1558,9 +1558,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "bin2oct-independent-1-places-3",
+        "bin2oct-independent-1010",
         "bin2oct-microsoft-1001-3",
         "bin2oct-microsoft-1100100",
-        "bin2oct-microsoft-ten-ones"
+        "bin2oct-microsoft-ten-ones",
+        "bin2oct-rejects-bad-digit",
+        "bin2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -8613,9 +8617,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "hex2oct-independent-1-places-3",
+        "hex2oct-independent-10",
+        "hex2oct-independent-ff",
         "hex2oct-microsoft-3b4e",
         "hex2oct-microsoft-f-3",
-        "hex2oct-microsoft-ffffffff00"
+        "hex2oct-microsoft-ffffffff00",
+        "hex2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -13984,9 +13992,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "oct2bin-independent-10",
+        "oct2bin-independent-7-places-4",
         "oct2bin-microsoft-3-3",
         "oct2bin-microsoft-7777777000",
-        "oct2bin-rejects-above-777"
+        "oct2bin-rejects-above-777",
+        "oct2bin-rejects-bad-digit",
+        "oct2bin-rejects-places-too-small"
       ],
       "languages": {
         "python": {
