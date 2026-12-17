@@ -478,6 +478,21 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class pilot
+
+- **Change:** Classified nine dual-engine catalog functions' `profile_class`
+  as `semantic` (no engine, fixture, or version bump): `SUM`, `IF`, `DATE`,
+  `LEFT`, `MID`, `SUBSTITUTE`, `LEN`, `TRIM`, `EXACT`. An earlier cosmetic
+  cut for `LEN`/`TRIM`/`EXACT` was withdrawn: their shared Forge
+  `text_profile` / `argument_profile` can change values (e.g. `EXACT(1,"1")`),
+  so they stay `semantic` under the written definition. No `cosmetic` entries
+  yet.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  and `export_canonical` docstring no longer claim every function is
+  unclassified; evidence-grade tests and the Rust catalog check expect nine
+  `semantic` pilot names; insights appendix regenerated.
+- **Left unclassified:** all other implemented functions; still zero
+  `excel_observed`.
 
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 

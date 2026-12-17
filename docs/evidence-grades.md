@@ -38,14 +38,20 @@ The schema (`catalog/formula-support.schema.json`), the Python loader
 (`workbook_forge.catalog`, through `workbook_forge.evidence`) and the Rust
 module (`workbook_forge::evidence`) enforce the same rules independently.
 
-**Current values.** All 222 implemented functions are `conformance-tested` in
-both engines, so each is graded `dual_engine` and `unclassified`. None is
-`excel_observed`: no Excel receipt for a function family is committed (the
+**Current values.** Implemented functions are `conformance-tested` in both
+engines. Most are graded `dual_engine`; a small set is `expected_value`. None
+is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
-for every function. Promoting a function to `expected_value` or
-`excel_observed`, or classifying it `cosmetic` or `semantic`, is a reviewed
-change, not something a tool infers.
+for every function. A reviewed pilot set carries `profile_class` `semantic`:
+`SUM`, `IF`, `DATE`, `LEFT`, `MID`, `SUBSTITUTE`, `LEN`, `TRIM`, and `EXACT`.
+Those text helpers stay `semantic` even when their Microsoft primary path is
+clear, because shared Forge `text_profile` / `argument_profile` rules (for
+example `EXACT(1,"1")` after number→text conversion) can change a calculated
+value. No function is `cosmetic` yet. Everything else remains `unclassified`.
+Promoting a function to `expected_value` or `excel_observed`, or classifying
+further functions `cosmetic` or `semantic`, is a reviewed change, not something
+a tool infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases
@@ -135,13 +141,13 @@ functions pass. A formula Forge cannot parse calculates nothing and is
 exported as text without a cache, so no profile rule stands behind its value
 and it is not refused.
 
-**Why opt-in.** The cosmetic/semantic classification has not been done
-(`profile_class` is `unclassified` everywhere), and `unclassified` is treated
-like `semantic` because an unreviewed rule may change a value. Turned on by
-default, the gate would refuse every workbook that calls a function. The
-default (`strict_evidence=False`) keeps the existing export unchanged. Make it
-the default once functions are classified and the first function-family
-receipts are committed.
+**Why opt-in.** Only a pilot set of functions is classified (`semantic` so
+far; none `cosmetic` yet); the rest stay `unclassified`, and `unclassified` is
+treated like `semantic` because an unreviewed rule may change a value. Turned
+on by default, the gate would still refuse almost every workbook. The default
+(`strict_evidence=False`) keeps the existing export unchanged. Make it the
+default once classification is broad and the first function-family receipts
+are committed.
 
 ## Limits
 

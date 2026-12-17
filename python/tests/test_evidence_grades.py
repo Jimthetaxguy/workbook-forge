@@ -121,8 +121,17 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
     assert {item.evidence_grade for item in graded.values()} <= set(EVIDENCE_GRADES)
     # No Excel receipt is committed for any function yet, so nothing is excel_observed.
     assert all(item.evidence_grade != "excel_observed" for item in graded.values())
-    # The cosmetic/semantic review has not happened; every function says so.
-    assert {item.profile_class for item in graded.values()} == {"unclassified"}
+    # Pilot set reviewed; everything else stays unclassified until looked at.
+    # All nine pilot names are semantic: shared Forge text/argument profiles
+    # (e.g. EXACT(1,"1")) can change calculated values, so none is cosmetic yet.
+    classes = {item.profile_class for item in graded.values()}
+    assert classes == {"unclassified", "semantic"}
+    for name in (
+        "SUM", "IF", "DATE", "LEFT", "MID", "SUBSTITUTE", "LEN", "TRIM", "EXACT",
+    ):
+        assert catalog.function_evidence(name).profile_class == "semantic"
+    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 9
+    assert not any(item.profile_class == "cosmetic" for item in graded.values())
     assert not any(catalog.is_excel_compatible(name) for name in graded)
     assert catalog.function_evidence("SUM").evidence_grade == "dual_engine"
 
@@ -384,11 +393,16 @@ def test_strict_export_refuses_semantic_rule_without_excel_observation(tmp_path)
     assert isinstance(error, CanonicalPackageError)
     assert error.code == "evidence_insufficient"
     by_function = {item.function: item for item in error.refusals}
-    # SUM, IF, NA and the volatile NOW are catalogued as dual_engine/unclassified.
+    # SUM/IF are dual_engine/semantic; NA/NOW remain dual_engine/unclassified.
+    # Both classes refuse under strict export without excel_observed.
     names = ("SUM", "IF", "NA", "NOW")
     assert {by_function[name].reason for name in names} == {"no_excel_observation"}
     assert {by_function[name].evidence_grade for name in names} == {"dual_engine"}
-    assert {item.profile_class for item in error.refusals} == {"unclassified"}
+    assert by_function["SUM"].profile_class == "semantic"
+    assert by_function["IF"].profile_class == "semantic"
+    assert by_function["NA"].profile_class == "unclassified"
+    assert by_function["NOW"].profile_class == "unclassified"
+    assert {item.profile_class for item in error.refusals} <= {"semantic", "unclassified"}
     assert "Forecast!F2" in error.message
     assert not target.exists()
     assert not list(tmp_path.iterdir())

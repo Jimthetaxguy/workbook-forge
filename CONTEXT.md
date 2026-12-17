@@ -3,7 +3,7 @@ author: Codex
 created: 2026-09-24
 agent: claude-code/Claude Fable 5.2
 date: '2026-11-14'
-updated: '2026-12-15'
+updated: '2026-12-16'
 editor: Codex
 type: project-context
 task: Build an SDK for Excel in agent-ready formats using independent Python and Rust implementations
@@ -75,7 +75,7 @@ Build an **SDK for Excel in agent-ready formats**: expose supported workbook dat
 - **Python engine:** the hand-written Python expression, validation, graph-calculation and session implementation; default for Python APIs, with no native execution dependency.
 - **Native backend:** optional Python interoperability bridge selecting the separately implemented Rust engine through PyO3. It is not the Python implementation.
 - **Evidence grade:** per function (and optionally per fixture case), one of `profile` (declared by a Workbook Forge rule), `dual_engine` (Python and Rust agree; not evidence against Excel), `expected_value` (matches a Microsoft example or independent arithmetic) or `excel_observed` (Excel Desktop produced it; cites a receipt with the saved workbook sha256, Excel version and `event_time`). An observation whose workbook hash changed is stale and does not count. See `docs/evidence-grades.md`.
-- **Profile class:** `semantic` when a function's profile rule can change a calculated value, `cosmetic` when it cannot, `unclassified` (every function today) until reviewed. Opt-in strict export (`export_canonical(..., strict_evidence=True)`) refuses with `evidence_insufficient` any cell calling a semantic, unclassified or uncatalogued function without a current Excel observation.
+- **Profile class:** `semantic` when a function's profile rule can change a calculated value, `cosmetic` when it cannot, `unclassified` until reviewed. A pilot set is classified as `semantic` (`SUM`, `IF`, `DATE`, `LEFT`, `MID`, `SUBSTITUTE`, `LEN`, `TRIM`, `EXACT`); none is `cosmetic` yet because shared Forge text/argument profiles can still change values. The rest remain `unclassified`. Opt-in strict export (`export_canonical(..., strict_evidence=True)`) refuses with `evidence_insufficient` any cell calling a semantic, unclassified or uncatalogued function without a current Excel observation.
 - **Catalogued:** a formula feature or function has an entry with provenance and compatibility metadata.
 - **Parsed:** the engine recognizes the construct and produces a typed representation.
 - **Evaluated:** the engine calculates the construct for its documented input domain.

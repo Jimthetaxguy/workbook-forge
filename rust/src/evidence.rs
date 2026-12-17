@@ -714,11 +714,22 @@ mod tests {
                 .iter()
                 .all(|item| item.grade != EvidenceGrade::ExcelObserved)
         );
-        assert!(
-            graded
-                .iter()
-                .all(|item| item.profile_class == ProfileClass::Unclassified)
-        );
+        assert!(graded
+            .iter()
+            .any(|item| item.profile_class == ProfileClass::Semantic));
+        assert!(graded
+            .iter()
+            .any(|item| item.profile_class == ProfileClass::Unclassified));
+        // Pilot has no cosmetic entries yet: shared Forge text/argument
+        // profiles can change values, so LEN/TRIM/EXACT stay semantic.
+        assert!(graded
+            .iter()
+            .all(|item| item.profile_class != ProfileClass::Cosmetic));
+        let classified = graded
+            .iter()
+            .filter(|item| item.profile_class != ProfileClass::Unclassified)
+            .count();
+        assert_eq!(classified, 9);
         assert!(
             graded
                 .iter()
