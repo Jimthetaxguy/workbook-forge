@@ -1685,6 +1685,73 @@ fn place_prefers_caller_anchors_on_same_orient_range_input() {
 }
 
 #[test]
+fn place_preserves_set_form_intermediate_occurrence_anchors() {
+    // Set-form member refs another formula cell: $B$1 vs B1 must survive place.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=A1+1"},
+                "C1": {"value": null, "formula": "=$B$1+B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let ext = &result["extraction"];
+    let b1 = ext["intermediates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["cell"].as_str() == Some("S!B1"))
+        .unwrap();
+    assert_eq!(
+        b1["occurrences"].as_array().map(|a| a.len()).unwrap_or(0),
+        2,
+        "{b1}"
+    );
+    let mut envelope = None;
+    for (name, member) in result["composition"]["members"].as_object().unwrap() {
+        let mut cell = ext["output"]["cell"].as_str().unwrap().to_string();
+        if let Some(items) = ext["intermediates"].as_array() {
+            for item in items {
+                if item.get("name").and_then(|v| v.as_str()) == Some(name) {
+                    cell = item["cell"].as_str().unwrap().to_string();
+                }
+            }
+        }
+        if cell == "S!C1" {
+            envelope = Some(member);
+            break;
+        }
+    }
+    let envelope = envelope.expect("C1 member");
+    let edits = place(envelope, &json!({}), "S!C1:C2", Some(ext)).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert_eq!(first, "=($B$1+B1)", "{first}");
+    assert_eq!(second, "=($B$1+B2)", "{second}");
+}
+
+#[test]
 fn place_preserves_reversed_range_input_endpoints() {
     // Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy → SUM(A$2:A2)=3.
     let model: WorkbookModel = serde_json::from_value(json!({

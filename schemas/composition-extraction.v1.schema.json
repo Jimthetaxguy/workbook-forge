@@ -131,7 +131,12 @@
         "cell": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
         "formula": {"type": "string", "minLength": 1},
-        "inlined_count": {"type": "integer", "minimum": 0}
+        "inlined_count": {"type": "integer", "minimum": 0},
+        "occurrences": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/occurrence"},
+          "description": "Per-reference anchors/qualification when set-form members cite this intermediate."
+        }
       }
     },
     "flattened_range": {
