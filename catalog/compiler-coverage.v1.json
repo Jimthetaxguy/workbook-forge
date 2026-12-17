@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "e34a8566ed776a56c9916af79fdc05dfaa10c28d8e4c475faf6769a9615a4dc0",
+  "formula_fixture_sha256": "9913fed5158ba4251e03660aa23cc24105a4e646a4111d84a71cb122f9faa8e0",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1448,6 +1448,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "betainv-ms",
+        "betainv-probability-out-of-range",
         "betainv-uniform-half"
       ],
       "languages": {
@@ -1586,7 +1588,8 @@
       "shared_case_ids": [
         "binom-dist-cdf-half",
         "binom-dist-ms-pdf",
-        "binom-dist-truncates-number-s"
+        "binom-dist-truncates-number-s",
+        "binomdist-matches-binom-dist-pdf"
       ],
       "languages": {
         "python": {
@@ -1653,7 +1656,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "binom-inv-half"
+        "binom-inv-half",
+        "critbinom-matches-binom-inv"
       ],
       "languages": {
         "python": {
@@ -1685,7 +1689,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "binomdist-alias-pdf"
+        "binomdist-alias-pdf",
+        "binomdist-matches-binom-dist-pdf",
+        "binomdist-ms-cdf",
+        "binomdist-probability-out-of-range"
       ],
       "languages": {
         "python": {
@@ -1785,7 +1792,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "bitor-microsoft-23-10"
+        "bitor-independent-1-2",
+        "bitor-microsoft-23-10",
+        "bitor-rejects-negative"
       ],
       "languages": {
         "python": {
@@ -1850,7 +1859,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "bitxor-independent-5-3"
+        "bitxor-independent-12-10",
+        "bitxor-independent-5-3",
+        "bitxor-rejects-negative"
       ],
       "languages": {
         "python": {
@@ -2190,7 +2201,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "chidist-alias-rt"
+        "chidist-alias-rt",
+        "chidist-matches-chisq-dist-rt",
+        "chidist-negative-x"
       ],
       "languages": {
         "python": {
@@ -2259,7 +2272,8 @@
         "chisq-dist-df-above-1e10",
         "chisq-dist-ms-cdf",
         "chisq-dist-ms-pdf",
-        "chisq-dist-truncates-fractional-df"
+        "chisq-dist-truncates-fractional-df",
+        "chisq-inv-roundtrip"
       ],
       "languages": {
         "python": {
@@ -2291,6 +2305,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "chidist-matches-chisq-dist-rt",
         "chisq-dist-rt-ms",
         "chisq-inv-rt-roundtrip"
       ],
@@ -2324,7 +2339,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "chisq-inv-ms"
+        "chisq-inv-ms",
+        "chisq-inv-probability-out-of-range",
+        "chisq-inv-roundtrip"
       ],
       "languages": {
         "python": {
@@ -2393,7 +2410,8 @@
         "chisq-test-1x1",
         "chisq-test-microsoft-example",
         "chisq-test-shape-mismatch",
-        "chisq-test-zero-expected"
+        "chisq-test-zero-expected",
+        "chitest-matches-chisq-test"
       ],
       "languages": {
         "python": {
@@ -2425,7 +2443,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "chitest-alias-microsoft"
+        "chitest-alias-microsoft",
+        "chitest-matches-chisq-test",
+        "chitest-shape-mismatch"
       ],
       "languages": {
         "python": {
@@ -3043,7 +3063,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "confidence-alias"
+        "confidence-alias",
+        "confidence-alpha-out-of-range",
+        "confidence-matches-confidence-norm",
+        "confidence-norm-matches-confidence"
       ],
       "languages": {
         "python": {
@@ -3075,6 +3098,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "confidence-matches-confidence-norm",
+        "confidence-norm-alpha-out-of-range",
+        "confidence-norm-matches-confidence",
         "confidence-norm-ms"
       ],
       "languages": {
@@ -3107,7 +3133,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "confidence-t-ms"
+        "confidence-t-alpha-out-of-range",
+        "confidence-t-ms",
+        "confidence-t-size-below-one"
       ],
       "languages": {
         "python": {
@@ -3842,7 +3870,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "covar-alias-microsoft"
+        "covar-alias-microsoft",
+        "covar-constant-pair",
+        "covar-matches-covariance-p"
       ],
       "languages": {
         "python": {
@@ -3874,6 +3904,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "covar-matches-covariance-p",
         "covariance-p-microsoft-example"
       ],
       "languages": {
@@ -3938,7 +3969,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "critbinom-alias"
+        "critbinom-alias",
+        "critbinom-alpha-out-of-range",
+        "critbinom-matches-binom-inv"
       ],
       "languages": {
         "python": {
@@ -4888,6 +4921,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "daverage-apple-pear-yield",
         "daverage-ms-all-age",
         "daverage-ms-yield",
         "daverage-no-match-independent"
@@ -5148,6 +5182,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dcount-apple-age",
+        "dcount-apple-pear-age",
+        "dcount-apple-pear-height",
+        "dcount-apple-pear-profit",
+        "dcount-apple-pear-yield",
+        "dcount-ms-height-band",
         "dcount-text-field-independent"
       ],
       "languages": {
@@ -5180,7 +5219,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "dcounta-apple-tree"
+        "dcounta-apple-pear-age",
+        "dcounta-apple-pear-height",
+        "dcounta-apple-pear-profit",
+        "dcounta-apple-pear-yield",
+        "dcounta-apple-tree",
+        "dcounta-ms-height-band"
       ],
       "languages": {
         "python": {
@@ -5567,6 +5611,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dget-apple-pear-profit-multi",
         "dget-blank-matched-field-independent",
         "dget-ms-num",
         "dget-ms-single",
@@ -5638,7 +5683,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "dmax-ms-apple-height"
+        "dmax-apple-pear-age",
+        "dmax-apple-pear-height",
+        "dmax-apple-pear-profit",
+        "dmax-apple-pear-yield",
+        "dmax-ms-apple-height",
+        "dmax-ms-or-profit"
       ],
       "languages": {
         "python": {
@@ -5670,7 +5720,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "dmin-ms-apple-height"
+        "dmin-apple-pear-age",
+        "dmin-apple-pear-height",
+        "dmin-apple-pear-profit",
+        "dmin-apple-pear-yield",
+        "dmin-ms-apple-height",
+        "dmin-ms-or-profit"
       ],
       "languages": {
         "python": {
@@ -5812,7 +5867,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "dproduct-apple-yield"
+        "dproduct-apple-pear-height",
+        "dproduct-apple-pear-profit",
+        "dproduct-apple-pear-yield",
+        "dproduct-apple-yield",
+        "dproduct-ms-or-yield"
       ],
       "languages": {
         "python": {
@@ -5881,6 +5940,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dstdev-apple-pear-yield-round8",
         "dstdev-apple-profit",
         "dstdev-one-match-div0-independent"
       ],
@@ -5914,6 +5974,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dstdevp-apple-pear-yield-round8",
         "dstdevp-apple-profit"
       ],
       "languages": {
@@ -5947,6 +6008,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "dsum-and-same-row-independent",
+        "dsum-apple-pear-age",
+        "dsum-apple-pear-height",
+        "dsum-apple-pear-profit",
+        "dsum-apple-pear-yield",
         "dsum-blank-criteria-cell-independent",
         "dsum-blank-criteria-row-independent",
         "dsum-criteria-case-insensitive-independent",
@@ -6026,7 +6091,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "dvar-apple-profit"
+        "dvar-apple-profit",
+        "dvar-ms-apple-pear-yield"
       ],
       "languages": {
         "python": {
@@ -6058,6 +6124,7 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "dvarp-apple-pear-yield",
         "dvarp-apple-profit"
       ],
       "languages": {
@@ -6314,6 +6381,7 @@
       "shared_case_ids": [
         "erfc-large-positive-nonzero",
         "erfc-ms-1",
+        "erfc-precise-matches-erfc",
         "erfc-three"
       ],
       "languages": {
@@ -6346,7 +6414,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "erfc-precise-ms-1"
+        "erfc-precise-matches-erfc",
+        "erfc-precise-ms-1",
+        "erfc-precise-zero"
       ],
       "languages": {
         "python": {
@@ -6625,7 +6695,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "expon-dist-ms-cdf",
-        "expon-dist-ms-pdf"
+        "expon-dist-ms-pdf",
+        "expondist-matches-expon-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -6657,7 +6728,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "expondist-alias"
+        "expondist-alias",
+        "expondist-matches-expon-dist-cdf",
+        "expondist-ms-pdf",
+        "expondist-negative-x"
       ],
       "languages": {
         "python": {
@@ -6829,7 +6903,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "f-test-microsoft-example",
-        "f-test-zero-variance"
+        "f-test-zero-variance",
+        "ftest-matches-f-test"
       ],
       "languages": {
         "python": {
@@ -7254,7 +7329,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "fisherinv-roundtrip"
+        "fisherinv-ms-half",
+        "fisherinv-roundtrip",
+        "fisherinv-zero"
       ],
       "languages": {
         "python": {
@@ -7713,7 +7790,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ftest-alias-microsoft"
+        "ftest-alias-microsoft",
+        "ftest-matches-f-test",
+        "ftest-zero-variance"
       ],
       "languages": {
         "python": {
@@ -7999,6 +8078,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "gammaln-ms-4",
+        "gammaln-precise-matches-gammaln",
         "gammaln-zero-num"
       ],
       "languages": {
@@ -8031,7 +8111,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "gammaln-precise-ms-4"
+        "gammaln-precise-matches-gammaln",
+        "gammaln-precise-ms-4",
+        "gammaln-precise-nonpositive"
       ],
       "languages": {
         "python": {
@@ -8063,6 +8145,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "gauss-equals-norm-s-dist-minus-half",
+        "gauss-ms-2",
         "gauss-zero"
       ],
       "languages": {
@@ -8651,7 +8735,8 @@
         "hypgeom-dist-ms-pmf",
         "hypgeom-sample-out-of-support",
         "hypgeom-sample-zero-independent",
-        "hypgeom-truncates-independent"
+        "hypgeom-truncates-independent",
+        "hypgeomdist-matches-hypgeom-dist-pmf"
       ],
       "languages": {
         "python": {
@@ -8683,7 +8768,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "hypgeomdist-ms"
+        "hypgeomdist-matches-hypgeom-dist-pmf",
+        "hypgeomdist-ms",
+        "hypgeomdist-sample-out-of-support"
       ],
       "languages": {
         "python": {
@@ -8928,7 +9015,14 @@
         "imabs-bad-text-is-num",
         "imabs-bool-is-value",
         "imabs-empty-text-is-zero",
+        "imabs-independent-3-4i",
         "imabs-microsoft-5-12i",
+        "imabs-of-i",
+        "imabs-of-minus-i",
+        "imabs-of-minus-one",
+        "imabs-of-one",
+        "imabs-of-plain-four",
+        "imabs-of-zero",
         "imabs-plain-i",
         "imabs-plain-minus-i"
       ],
@@ -8993,9 +9087,17 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imaginary-bool-is-value",
         "imaginary-microsoft-0-j",
         "imaginary-microsoft-3-4i",
         "imaginary-microsoft-plain-4",
+        "imaginary-noncomplex-is-num",
+        "imaginary-of-i",
+        "imaginary-of-minus-i",
+        "imaginary-of-minus-one",
+        "imaginary-of-one",
+        "imaginary-of-plain-four",
+        "imaginary-of-zero",
         "imaginary-scientific-complex"
       ],
       "languages": {
@@ -9028,7 +9130,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imargument-bool-is-value",
         "imargument-independent-3-4i",
+        "imargument-noncomplex-is-num",
+        "imargument-of-one",
         "imargument-zero-is-div0"
       ],
       "languages": {
@@ -9061,7 +9166,16 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imconjugate-independent-3-4i"
+        "imconjugate-bool-is-value",
+        "imconjugate-independent-3-4i",
+        "imconjugate-noncomplex-is-num",
+        "imconjugate-of-i",
+        "imconjugate-of-minus-i",
+        "imconjugate-of-minus-one",
+        "imconjugate-of-one",
+        "imconjugate-of-real-five",
+        "imconjugate-of-zero",
+        "imconjugate-pure-i"
       ],
       "languages": {
         "python": {
@@ -9093,7 +9207,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imcos-microsoft-1-i"
+        "imcos-bool-is-value",
+        "imcos-microsoft-1-i",
+        "imcos-noncomplex-is-num",
+        "imcos-of-zero"
       ],
       "languages": {
         "python": {
@@ -9125,7 +9242,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imcosh-independent-1-i"
+        "imcosh-bool-is-value",
+        "imcosh-independent-1-i",
+        "imcosh-noncomplex-is-num",
+        "imcosh-of-zero"
       ],
       "languages": {
         "python": {
@@ -9157,7 +9277,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imcot-independent-1-i"
+        "imcot-bool-is-value",
+        "imcot-independent-1-i",
+        "imcot-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9189,7 +9311,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imcsc-independent-1-i"
+        "imcsc-bool-is-value",
+        "imcsc-independent-1-i",
+        "imcsc-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9221,7 +9345,9 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imcsch-independent-1-i"
+        "imcsch-bool-is-value",
+        "imcsch-independent-1-i",
+        "imcsch-noncomplex-is-num"
       ],
       "languages": {
         "python": {
@@ -9253,8 +9379,30 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imdiv-bool-is-value",
+        "imdiv-eight-over-eight",
+        "imdiv-eleven-over-eleven",
+        "imdiv-five-over-five",
+        "imdiv-four-over-four",
+        "imdiv-fourteen-over-fourteen",
+        "imdiv-i-over-i",
+        "imdiv-identical-is-one",
         "imdiv-microsoft-neg238",
-        "imdiv-zero-divisor-is-num"
+        "imdiv-minus-i-over-i",
+        "imdiv-nine-over-nine",
+        "imdiv-noncomplex-is-num",
+        "imdiv-one-over-one",
+        "imdiv-seven-over-seven",
+        "imdiv-six-over-six",
+        "imdiv-ten-over-ten",
+        "imdiv-ten-over-two",
+        "imdiv-thirteen-over-thirteen",
+        "imdiv-three-over-three",
+        "imdiv-twelve-over-twelve",
+        "imdiv-two-over-two",
+        "imdiv-unchanged-by-one",
+        "imdiv-zero-divisor-is-num",
+        "imdiv-zero-over-one"
       ],
       "languages": {
         "python": {
@@ -9286,7 +9434,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imexp-microsoft-1-i"
+        "imexp-bool-is-value",
+        "imexp-microsoft-1-i",
+        "imexp-noncomplex-is-num",
+        "imexp-of-zero"
       ],
       "languages": {
         "python": {
@@ -9318,7 +9469,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imln-microsoft-3-4i"
+        "imln-bool-is-value",
+        "imln-microsoft-3-4i",
+        "imln-noncomplex-is-num",
+        "imln-of-one"
       ],
       "languages": {
         "python": {
@@ -9350,7 +9504,25 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imlog10-independent-3-4i"
+        "imlog10-bool-is-value",
+        "imlog10-independent-3-4i",
+        "imlog10-noncomplex-is-num",
+        "imlog10-of-billion",
+        "imlog10-of-hundred",
+        "imlog10-of-hundred-billion",
+        "imlog10-of-hundred-million",
+        "imlog10-of-hundred-thousand",
+        "imlog10-of-hundred-trillion",
+        "imlog10-of-million",
+        "imlog10-of-one",
+        "imlog10-of-one-quadrillion",
+        "imlog10-of-ten",
+        "imlog10-of-ten-billion",
+        "imlog10-of-ten-million",
+        "imlog10-of-ten-thousand",
+        "imlog10-of-ten-trillion",
+        "imlog10-of-thousand",
+        "imlog10-of-trillion"
       ],
       "languages": {
         "python": {
@@ -9382,7 +9554,38 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imlog2-independent-3-4i"
+        "imlog2-bool-is-value",
+        "imlog2-independent-3-4i",
+        "imlog2-noncomplex-is-num",
+        "imlog2-of-eight",
+        "imlog2-of-eight-million-three-eighty-eight-thousand-six-oh-eight",
+        "imlog2-of-eight-thousand-one-ninety-two",
+        "imlog2-of-five-twelve",
+        "imlog2-of-five-twenty-four-thousand-two-eighty-eight",
+        "imlog2-of-four",
+        "imlog2-of-four-million-one-ninety-four-thousand-three-oh-four",
+        "imlog2-of-four-thousand-ninety-six",
+        "imlog2-of-one",
+        "imlog2-of-one-million-forty-eight-thousand-five-seventy-six",
+        "imlog2-of-one-thirty-four-million-two-seventeen-thousand-seven-twenty-eight",
+        "imlog2-of-one-thirty-one-thousand-seventy-two",
+        "imlog2-of-one-thousand-twenty-four",
+        "imlog2-of-one-twenty-eight",
+        "imlog2-of-sixteen",
+        "imlog2-of-sixteen-million-seven-seventy-seven-thousand-two-sixteen",
+        "imlog2-of-sixteen-thousand-three-eighty-four",
+        "imlog2-of-sixty-five-thousand-five-thirty-six",
+        "imlog2-of-sixty-four",
+        "imlog2-of-sixty-seven-million-one-oh-eight-thousand-eight-sixty-four",
+        "imlog2-of-thirty-three-million-five-fifty-four-thousand-four-thirty-two",
+        "imlog2-of-thirty-two",
+        "imlog2-of-thirty-two-thousand-seven-sixty-eight",
+        "imlog2-of-two",
+        "imlog2-of-two-fifty-six",
+        "imlog2-of-two-million-ninety-seven-thousand-one-fifty-two",
+        "imlog2-of-two-sixty-eight-million-four-thirty-five-thousand-four-fifty-six",
+        "imlog2-of-two-sixty-two-thousand-one-forty-four",
+        "imlog2-of-two-thousand-forty-eight"
       ],
       "languages": {
         "python": {
@@ -9414,7 +9617,38 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "impower-microsoft-2-3i-cubed"
+        "impower-bool-is-value",
+        "impower-eight-to-zero",
+        "impower-eighteen-to-zero",
+        "impower-eleven-to-zero",
+        "impower-fifteen-to-zero",
+        "impower-five-to-zero",
+        "impower-four-to-zero",
+        "impower-fourteen-to-zero",
+        "impower-i-to-zero",
+        "impower-microsoft-2-3i-cubed",
+        "impower-minus-one-to-zero",
+        "impower-nine-to-zero",
+        "impower-nineteen-to-zero",
+        "impower-nonnumeric-is-value",
+        "impower-one-to-five",
+        "impower-one-to-zero",
+        "impower-seven-to-zero",
+        "impower-seventeen-to-zero",
+        "impower-six-to-zero",
+        "impower-sixteen-to-zero",
+        "impower-ten-to-zero",
+        "impower-thirteen-to-zero",
+        "impower-three-to-zero",
+        "impower-twelve-to-zero",
+        "impower-twenty-five-to-zero",
+        "impower-twenty-four-to-zero",
+        "impower-twenty-one-to-zero",
+        "impower-twenty-three-to-zero",
+        "impower-twenty-to-zero",
+        "impower-twenty-two-to-zero",
+        "impower-two-cubed",
+        "impower-two-to-zero"
       ],
       "languages": {
         "python": {
@@ -9446,9 +9680,34 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "improduct-bool-is-value",
+        "improduct-eight-times-eight",
+        "improduct-eleven-times-eleven",
+        "improduct-five-times-five",
+        "improduct-four-times-four",
+        "improduct-fourteen-times-fourteen",
+        "improduct-i-times-i",
+        "improduct-i-times-minus-i",
         "improduct-independent-3-4i-5-3i",
         "improduct-microsoft-complex-times-real",
-        "improduct-range-cells"
+        "improduct-nine-times-nine",
+        "improduct-noncomplex-is-num",
+        "improduct-of-i",
+        "improduct-of-minus-i",
+        "improduct-of-minus-one",
+        "improduct-of-minus-one-twice",
+        "improduct-of-one",
+        "improduct-of-zero",
+        "improduct-one-times-one",
+        "improduct-range-cells",
+        "improduct-seven-times-seven",
+        "improduct-six-times-six",
+        "improduct-ten-times-ten",
+        "improduct-thirteen-times-thirteen",
+        "improduct-three-times-three",
+        "improduct-twelve-times-twelve",
+        "improduct-two-times-two",
+        "improduct-zero-times-one"
       ],
       "languages": {
         "python": {
@@ -9480,7 +9739,15 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imreal-bool-is-value",
         "imreal-microsoft-6-9i",
+        "imreal-noncomplex-is-num",
+        "imreal-of-i",
+        "imreal-of-minus-i",
+        "imreal-of-minus-one",
+        "imreal-of-one",
+        "imreal-of-plain-seven",
+        "imreal-of-zero",
         "imreal-scientific-complex"
       ],
       "languages": {
@@ -9513,7 +9780,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imsec-independent-1-i"
+        "imsec-bool-is-value",
+        "imsec-independent-1-i",
+        "imsec-noncomplex-is-num",
+        "imsec-of-zero"
       ],
       "languages": {
         "python": {
@@ -9545,7 +9815,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imsech-independent-1-i"
+        "imsech-bool-is-value",
+        "imsech-independent-1-i",
+        "imsech-noncomplex-is-num",
+        "imsech-of-zero"
       ],
       "languages": {
         "python": {
@@ -9577,7 +9850,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imsin-microsoft-4-3i"
+        "imsin-bool-is-value",
+        "imsin-microsoft-4-3i",
+        "imsin-noncomplex-is-num",
+        "imsin-of-zero"
       ],
       "languages": {
         "python": {
@@ -9609,7 +9885,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imsinh-independent-1-i"
+        "imsinh-bool-is-value",
+        "imsinh-independent-1-i",
+        "imsinh-noncomplex-is-num",
+        "imsinh-of-zero"
       ],
       "languages": {
         "python": {
@@ -9641,7 +9920,38 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imsqrt-microsoft-1-i"
+        "imsqrt-bool-is-value",
+        "imsqrt-microsoft-1-i",
+        "imsqrt-noncomplex-is-num",
+        "imsqrt-of-eight-forty-one",
+        "imsqrt-of-eighty-one",
+        "imsqrt-of-five-seventy-six",
+        "imsqrt-of-five-twenty-nine",
+        "imsqrt-of-forty-nine",
+        "imsqrt-of-four",
+        "imsqrt-of-four-eighty-four",
+        "imsqrt-of-four-forty-one",
+        "imsqrt-of-four-hundred",
+        "imsqrt-of-nine",
+        "imsqrt-of-one",
+        "imsqrt-of-one-forty-four",
+        "imsqrt-of-one-hundred",
+        "imsqrt-of-one-ninety-six",
+        "imsqrt-of-one-sixty-nine",
+        "imsqrt-of-one-twenty-one",
+        "imsqrt-of-seven-eighty-four",
+        "imsqrt-of-seven-twenty-nine",
+        "imsqrt-of-six-seventy-six",
+        "imsqrt-of-six-twenty-five",
+        "imsqrt-of-sixteen",
+        "imsqrt-of-thirty-six",
+        "imsqrt-of-three-sixty-one",
+        "imsqrt-of-three-twenty-four",
+        "imsqrt-of-twenty-five",
+        "imsqrt-of-two-eighty-nine",
+        "imsqrt-of-two-fifty-six",
+        "imsqrt-of-two-twenty-five",
+        "imsqrt-of-zero"
       ],
       "languages": {
         "python": {
@@ -9673,7 +9983,29 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "imsub-microsoft-13-4i-5-3i"
+        "imsub-bool-is-value",
+        "imsub-eight-minus-eight",
+        "imsub-eleven-minus-eleven",
+        "imsub-five-minus-five",
+        "imsub-four-minus-four",
+        "imsub-fourteen-minus-fourteen",
+        "imsub-i-minus-i",
+        "imsub-i-minus-zero",
+        "imsub-identical-is-zero",
+        "imsub-independent-5-3i",
+        "imsub-microsoft-13-4i-5-3i",
+        "imsub-nine-minus-nine",
+        "imsub-noncomplex-is-num",
+        "imsub-of-zero",
+        "imsub-one-minus-one",
+        "imsub-seven-minus-seven",
+        "imsub-six-minus-six",
+        "imsub-ten-minus-ten",
+        "imsub-thirteen-minus-thirteen",
+        "imsub-three-minus-three",
+        "imsub-twelve-minus-twelve",
+        "imsub-two-minus-two",
+        "imsub-zero-minus-zero"
       ],
       "languages": {
         "python": {
@@ -9705,9 +10037,33 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "imsum-bool-is-value",
+        "imsum-conjugates-cancel",
+        "imsum-eight-plus-eight",
+        "imsum-eleven-plus-eleven",
+        "imsum-five-plus-five",
+        "imsum-four-plus-four",
+        "imsum-fourteen-plus-fourteen",
+        "imsum-i-plus-minus-i",
         "imsum-microsoft-3-6i-5-2i",
         "imsum-mixed-suffix-is-value",
-        "imsum-range-cells"
+        "imsum-nine-plus-nine",
+        "imsum-noncomplex-is-num",
+        "imsum-of-i",
+        "imsum-of-minus-i",
+        "imsum-of-minus-one",
+        "imsum-of-one",
+        "imsum-of-zero",
+        "imsum-one-plus-minus-one",
+        "imsum-range-cells",
+        "imsum-seven-plus-seven",
+        "imsum-six-plus-six",
+        "imsum-ten-plus-ten",
+        "imsum-thirteen-plus-thirteen",
+        "imsum-three-plus-three",
+        "imsum-twelve-plus-twelve",
+        "imsum-two-plus-two",
+        "imsum-zero-plus-zero"
       ],
       "languages": {
         "python": {
@@ -9739,7 +10095,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "imtan-independent-3-4i"
+        "imtan-bool-is-value",
+        "imtan-independent-3-4i",
+        "imtan-noncomplex-is-num",
+        "imtan-of-zero"
       ],
       "languages": {
         "python": {
@@ -12245,7 +12604,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "mode-alias-of-mode-sngl"
+        "mode-alias-of-mode-sngl",
+        "mode-matches-mode-sngl",
+        "mode-no-duplicates"
       ],
       "languages": {
         "python": {
@@ -12310,6 +12671,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "mode-matches-mode-sngl",
         "mode-sngl-254-arguments-microsoft",
         "mode-sngl-255-arguments-profile",
         "mode-sngl-decimal",
@@ -12608,7 +12970,8 @@
         "negbinom-dist-ms-pmf",
         "negbinom-negative-failures",
         "negbinom-probability-one",
-        "negbinom-truncates-independent"
+        "negbinom-truncates-independent",
+        "negbinomdist-matches-negbinom-dist-pmf"
       ],
       "languages": {
         "python": {
@@ -12640,7 +13003,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "negbinomdist-independent"
+        "negbinomdist-independent",
+        "negbinomdist-matches-negbinom-dist-pmf",
+        "negbinomdist-negative-failures"
       ],
       "languages": {
         "python": {
@@ -12837,7 +13202,8 @@
       "shared_case_ids": [
         "norm-dist-ms-cdf",
         "norm-dist-ms-pdf",
-        "norm-dist-nonpos-sd"
+        "norm-dist-nonpos-sd",
+        "normdist-matches-norm-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -12870,7 +13236,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "norm-inv-bad-p",
-        "norm-inv-ms"
+        "norm-inv-ms",
+        "norminv-matches-norm-inv"
       ],
       "languages": {
         "python": {
@@ -12902,8 +13269,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "gauss-equals-norm-s-dist-minus-half",
         "norm-s-dist-ms-cdf",
-        "norm-s-dist-ms-pdf"
+        "norm-s-dist-ms-pdf",
+        "normsdist-matches-norm-s-dist-cdf",
+        "phi-matches-norm-s-dist-pdf"
       ],
       "languages": {
         "python": {
@@ -12936,7 +13306,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "norm-s-inv-half",
-        "norm-s-inv-ms"
+        "norm-s-inv-ms",
+        "normsinv-matches-norm-s-inv"
       ],
       "languages": {
         "python": {
@@ -12968,7 +13339,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "normdist-alias-cdf"
+        "normdist-alias-cdf",
+        "normdist-matches-norm-dist-cdf",
+        "normdist-ms-pdf",
+        "normdist-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -13000,7 +13374,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "norminv-alias"
+        "norminv-alias",
+        "norminv-half",
+        "norminv-matches-norm-inv",
+        "norminv-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -13032,6 +13409,8 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "normsdist-matches-norm-s-dist-cdf",
+        "normsdist-ms",
         "normsdist-zero"
       ],
       "languages": {
@@ -13064,7 +13443,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "normsinv-alias"
+        "normsinv-alias",
+        "normsinv-half",
+        "normsinv-matches-norm-s-inv",
+        "normsinv-probability-out-of-range"
       ],
       "languages": {
         "python": {
@@ -13772,7 +14154,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "percentile-alias-microsoft"
+        "percentile-alias-microsoft",
+        "percentile-k-out-of-range",
+        "percentile-matches-percentile-inc"
       ],
       "languages": {
         "python": {
@@ -13840,7 +14224,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentile-inc-microsoft-example"
+        "percentile-inc-microsoft-example",
+        "percentile-matches-percentile-inc"
       ],
       "languages": {
         "python": {
@@ -13912,7 +14297,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "percentrank-alias-independent"
+        "percentrank-alias-independent",
+        "percentrank-matches-percentrank-inc",
+        "percentrank-min"
       ],
       "languages": {
         "python": {
@@ -13977,7 +14364,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "percentrank-inc-independent"
+        "percentrank-inc-independent",
+        "percentrank-matches-percentrank-inc"
       ],
       "languages": {
         "python": {
@@ -14130,6 +14518,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "phi-matches-norm-s-dist-pdf",
+        "phi-ms-075",
         "phi-zero"
       ],
       "languages": {
@@ -14318,7 +14708,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "poisson-alias-cdf"
+        "poisson-alias-cdf",
+        "poisson-matches-poisson-dist-cdf",
+        "poisson-ms-pdf",
+        "poisson-negative-x"
       ],
       "languages": {
         "python": {
@@ -14351,7 +14744,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "poisson-dist-ms-cdf",
-        "poisson-dist-ms-pdf"
+        "poisson-dist-ms-pdf",
+        "poisson-matches-poisson-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -14775,7 +15169,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "quartile-alias-microsoft"
+        "quartile-alias-microsoft",
+        "quartile-matches-quartile-inc",
+        "quartile-quart-out-of-range"
       ],
       "languages": {
         "python": {
@@ -14841,7 +15237,8 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "quartile-inc-microsoft-example"
+        "quartile-inc-microsoft-example",
+        "quartile-matches-quartile-inc"
       ],
       "languages": {
         "python": {
@@ -15754,6 +16151,7 @@
         "beta-dist-ms-bounded",
         "beta-dist-ms-bounded-pdf",
         "betadist-ms",
+        "betainv-ms",
         "binom-dist-ms-pdf",
         "binom-dist-range-microsoft-single",
         "binom-dist-range-microsoft-span",
@@ -15766,6 +16164,7 @@
         "chisq-dist-rt-ms",
         "chisq-dist-truncates-fractional-df",
         "chisq-inv-ms",
+        "chisq-inv-roundtrip",
         "chisq-inv-rt-ms",
         "chisq-inv-rt-roundtrip",
         "chisq-test-microsoft-example",
@@ -15834,6 +16233,8 @@
         "disc-actual360-independent",
         "disc-microsoft-printed-result-2038",
         "disc-omitted-basis-default-zero",
+        "dstdev-apple-pear-yield-round8",
+        "dstdevp-apple-pear-yield-round8",
         "dstdevp-apple-profit",
         "effect-identity-from-closed-form",
         "effect-microsoft-example",
@@ -15853,6 +16254,7 @@
         "expon-dist-ms-cdf",
         "expon-dist-ms-pdf",
         "expondist-alias",
+        "expondist-ms-pdf",
         "f-dist-ms-cdf",
         "f-dist-ms-pdf",
         "f-dist-rt-ms",
@@ -15864,6 +16266,7 @@
         "fdist-alias-rt",
         "finv-ms",
         "fisher-independent",
+        "fisherinv-ms-half",
         "fisherinv-roundtrip",
         "forecast-alias-microsoft",
         "forecast-linear-microsoft-example",
@@ -15884,6 +16287,8 @@
         "gammainv-ms",
         "gammaln-ms-4",
         "gammaln-precise-ms-4",
+        "gauss-equals-norm-s-dist-minus-half",
+        "gauss-ms-2",
         "geomean-independent",
         "growth-ms-month17",
         "growth-ms-month18",
@@ -15966,7 +16371,10 @@
         "norm-s-dist-ms-pdf",
         "norm-s-inv-ms",
         "normdist-alias-cdf",
+        "normdist-ms-pdf",
         "norminv-alias",
+        "normsdist-matches-norm-s-dist-cdf",
+        "normsdist-ms",
         "normsinv-alias",
         "nper-blank-type-coercion-profile",
         "nper-boolean-type-coercion-profile",
@@ -15997,6 +16405,7 @@
         "pduration-microsoft-months-example",
         "pduration-microsoft-years-example",
         "pearson-alias-of-correl",
+        "phi-ms-075",
         "pi-microsoft-example",
         "pi-microsoft-example-area",
         "pi-microsoft-example-half",
@@ -16006,6 +16415,7 @@
         "poisson-alias-cdf",
         "poisson-dist-ms-cdf",
         "poisson-dist-ms-pdf",
+        "poisson-ms-pdf",
         "power-microsoft-example-4-5-4",
         "power-microsoft-example-98-6",
         "ppmt-defaults",
@@ -16116,6 +16526,7 @@
         "syd-microsoft-final-period-example",
         "syd-microsoft-first-period-example",
         "syd-tiny-life-scaled-before-weight-profile",
+        "t-dist-2t-ms-from-tdist",
         "t-dist-ms-cdf",
         "t-dist-ms-pdf",
         "t-dist-rt-half-two-tail",
@@ -16135,6 +16546,8 @@
         "tbilleq-microsoft-example",
         "tbillyield-microsoft-example",
         "tdist-alias-two-tail",
+        "tdist-ms-one-tail",
+        "tdist-ms-two-tail",
         "tinv-ms",
         "ttest-alias-microsoft",
         "ttest-truncates-tails-and-type",
@@ -16178,6 +16591,7 @@
         "weibull-alias-cdf",
         "weibull-dist-ms-cdf",
         "weibull-dist-ms-pdf",
+        "weibull-ms-pdf",
         "xirr-dates-are-truncated",
         "xirr-doubling-closed-form",
         "xirr-fifth-of-a-year-closed-form",
@@ -16197,7 +16611,8 @@
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
         "z-test-sigma-arg",
-        "ztest-alias-microsoft"
+        "ztest-alias-microsoft",
+        "ztest-ms-mean-6"
       ],
       "languages": {
         "python": {
@@ -17429,7 +17844,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "standardize-ms"
+        "standardize-independent-zero",
+        "standardize-ms",
+        "standardize-nonpos-sd"
       ],
       "languages": {
         "python": {
@@ -17461,7 +17878,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdev-alias-of-stdev-s"
+        "stdev-alias-of-stdev-s",
+        "stdev-matches-stdev-s",
+        "stdev-one-value"
       ],
       "languages": {
         "python": {
@@ -17505,7 +17924,8 @@
         "stdev-p-no-numbers-profile",
         "stdev-p-one-value",
         "stdev-p-reference-ignores-nonnumbers-microsoft",
-        "stdev-p-whole-result"
+        "stdev-p-whole-result",
+        "stdevp-matches-stdev-p"
       ],
       "languages": {
         "python": {
@@ -17537,6 +17957,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "stdev-matches-stdev-s",
         "stdev-s-255-arguments-profile",
         "stdev-s-constant-data",
         "stdev-s-direct-logical-and-text-microsoft",
@@ -17617,7 +18038,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdevp-alias-of-stdev-p"
+        "stdevp-alias-of-stdev-p",
+        "stdevp-matches-stdev-p",
+        "stdevp-whole-result"
       ],
       "languages": {
         "python": {
@@ -18358,7 +18781,10 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "t-dist-2t-negative-x"
+        "t-dist-2t-matches-tdist",
+        "t-dist-2t-ms-from-tdist",
+        "t-dist-2t-negative-x",
+        "tdist-matches-t-dist-2t"
       ],
       "languages": {
         "python": {
@@ -18495,6 +18921,7 @@
         "t-test-invalid-tails",
         "t-test-microsoft-paired-two-tail",
         "t-test-welch",
+        "ttest-matches-t-test",
         "ttest-truncates-tails-and-type"
       ],
       "languages": {
@@ -18754,7 +19181,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "tdist-alias-two-tail"
+        "t-dist-2t-matches-tdist",
+        "tdist-alias-two-tail",
+        "tdist-matches-t-dist-2t",
+        "tdist-ms-one-tail",
+        "tdist-ms-two-tail",
+        "tdist-negative-x"
       ],
       "languages": {
         "python": {
@@ -19551,7 +19983,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ttest-alias-microsoft"
+        "ttest-alias-microsoft",
+        "ttest-invalid-tails",
+        "ttest-matches-t-test"
       ],
       "languages": {
         "python": {
@@ -19894,7 +20328,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "var-alias-of-var-s"
+        "var-alias-of-var-s",
+        "var-matches-var-s",
+        "var-one-value"
       ],
       "languages": {
         "python": {
@@ -19939,7 +20375,8 @@
         "var-p-one-value",
         "var-p-quarters",
         "var-p-reference-ignores-nonnumbers-microsoft",
-        "var-p-whole-result"
+        "var-p-whole-result",
+        "varp-matches-var-p"
       ],
       "languages": {
         "python": {
@@ -19971,6 +20408,7 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
+        "var-matches-var-s",
         "var-s-255-arguments-profile",
         "var-s-constant-data",
         "var-s-direct-logical-and-text-microsoft",
@@ -20049,7 +20487,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "varp-alias-of-var-p"
+        "varp-alias-of-var-p",
+        "varp-matches-var-p",
+        "varp-whole-result"
       ],
       "languages": {
         "python": {
@@ -20414,7 +20854,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "weibull-alias-cdf"
+        "weibull-alias-cdf",
+        "weibull-matches-weibull-dist-cdf",
+        "weibull-ms-pdf",
+        "weibull-negative-x"
       ],
       "languages": {
         "python": {
@@ -20447,7 +20890,8 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "weibull-dist-ms-cdf",
-        "weibull-dist-ms-pdf"
+        "weibull-dist-ms-pdf",
+        "weibull-matches-weibull-dist-cdf"
       ],
       "languages": {
         "python": {
@@ -21123,7 +21567,8 @@
         "z-test-microsoft-mean-4",
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
-        "z-test-sigma-arg"
+        "z-test-sigma-arg",
+        "ztest-matches-z-test"
       ],
       "languages": {
         "python": {
@@ -21155,7 +21600,9 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "ztest-alias-microsoft"
+        "ztest-alias-microsoft",
+        "ztest-matches-z-test",
+        "ztest-ms-mean-6"
       ],
       "languages": {
         "python": {
