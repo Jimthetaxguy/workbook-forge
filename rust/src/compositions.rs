@@ -972,6 +972,29 @@ impl<'a> Lowering<'a> {
                 {
                     if self.form == "set" {
                         if let Some(name) = self.intermediate_names.get(&cell_key) {
+                            // Record anchors/qualification so place can restore
+                            // $B$1 vs B1 for set-form intermediate refs.
+                            let Ok(reference) = CellReference::parse(
+                                if sheet.is_empty() {
+                                    None
+                                } else {
+                                    Some(sheet.clone())
+                                },
+                                address,
+                            ) else {
+                                return self.add("invalid_reference", Some(at), Some(address));
+                            };
+                            self.record_occurrence(
+                                name,
+                                json!({
+                                    "at": at,
+                                    "anchors": {
+                                        "row_absolute": reference.absolute_row,
+                                        "column_absolute": reference.absolute_column,
+                                    },
+                                    "qualified": !sheet.is_empty(),
+                                }),
+                            );
                             return CompNode::Input(name.clone());
                         }
                     }
@@ -1526,12 +1549,23 @@ pub fn extract(
             .get_cell(cell)
             .and_then(|c| c.formula.clone())
             .unwrap_or_default();
-        intermediates.push(json!({
+        let mut entry = json!({
             "cell": cell,
             "name": name,
             "formula": formula,
             "inlined_count": lowering.inline_counts.get(cell).copied().unwrap_or(if form == "set" { 0 } else { 1 }),
-        }));
+        });
+        // Set-form members that reference this intermediate need per-occurrence
+        // anchors (e.g. $B$1 vs B1) on place.
+        if let Some(occs) = lowering.occurrences.get(name) {
+            if !occs.is_empty() {
+                entry
+                    .as_object_mut()
+                    .unwrap()
+                    .insert("occurrences".into(), json!(occs));
+            }
+        }
+        intermediates.push(entry);
     }
     let mut output_obj = Map::new();
     output_obj.insert("cell".into(), json!(output_key));
@@ -2120,6 +2154,7 @@ fn merge_bindings(
         }
     }
     // Keep Sheet!A1 when the place sheet differs; same-sheet stays bare A1.
+    // Expand recorded occurrences so $B$1 vs B1 survive round-trip place.
     let at_sheet = at_cell.and_then(|cell| cell.rsplit_once('!').map(|(s, _)| s));
     if let Some(items) = extraction.get("intermediates").and_then(|v| v.as_array()) {
         for item in items {
@@ -2127,19 +2162,34 @@ fn merge_bindings(
                 item.get("name").and_then(|v| v.as_str()),
                 item.get("cell").and_then(|v| v.as_str()),
             ) {
-                if !merged.contains_key(name) {
-                    // Last `!` — sheet names may contain `!` (same as flatten /
-                    // resolve_output / host-sheet lookup).
-                    let value = if let Some((sheet_part, address)) = cell.rsplit_once('!') {
-                        if at_sheet == Some(sheet_part) {
-                            json!(address)
-                        } else {
-                            json!(cell)
-                        }
+                if merged.contains_key(name) {
+                    continue;
+                }
+                // Last `!` — sheet names may contain `!` (same as flatten /
+                // resolve_output / host-sheet lookup).
+                let binding_text = if let Some((sheet_part, address)) = cell.rsplit_once('!') {
+                    if at_sheet == Some(sheet_part) {
+                        address.to_string()
                     } else {
-                        json!(cell)
-                    };
-                    merged.insert(name.to_string(), value);
+                        cell.to_string()
+                    }
+                } else {
+                    cell.to_string()
+                };
+                let occurrences = item
+                    .get("occurrences")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                let scoped = occurrences_for_member(&occurrences, at_cell, set_form);
+                if !scoped.is_empty() {
+                    let expanded: Vec<Json> = scoped
+                        .into_iter()
+                        .map(|occ| json!({"binding": binding_text, "occurrence": occ}))
+                        .collect();
+                    merged.insert(name.to_string(), Json::Array(expanded));
+                } else {
+                    merged.insert(name.to_string(), json!(binding_text));
                 }
             }
         }

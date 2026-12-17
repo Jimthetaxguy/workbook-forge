@@ -788,6 +788,8 @@ class _Lowering:
             if key in self.graph.formulas or "formula" in self.graph.cells.get(key, {}):
                 if self.form == "set":
                     name = self.intermediate_names[key]
+                    # Record anchors/qualification so place can restore $B$1 vs B1.
+                    self._record_occurrence(name, _occurrence(at, ref, ref.sheet))
                     return _Node("input", name)
                 tree = self.lower_cell(key)
                 # Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion
@@ -1244,14 +1246,18 @@ def extract(
             continue
         if key not in formula_cells:
             continue
-        intermediates.append(
-            {
-                "cell": key,
-                "name": name,
-                "formula": graph.cells[key].get("formula") or graph.formulas.get(key),
-                "inlined_count": lowering._inline_counts.get(key, 0 if form == "set" else 1),
-            }
-        )
+        entry: dict[str, Any] = {
+            "cell": key,
+            "name": name,
+            "formula": graph.cells[key].get("formula") or graph.formulas.get(key),
+            "inlined_count": lowering._inline_counts.get(key, 0 if form == "set" else 1),
+        }
+        # Set-form members that reference this intermediate need per-occurrence
+        # anchors (e.g. $B$1 vs B1) on place.
+        occs = lowering.occurrences.get(name) or []
+        if occs:
+            entry["occurrences"] = occs
+        intermediates.append(entry)
 
     extraction = {
         "schema_version": 1,
@@ -1431,21 +1437,32 @@ def _merge_bindings(
                 merged[name] = cell
     # Set-form intermediates: keep Sheet!A1 when the place sheet differs so a
     # cross-sheet reference does not silently retarget; same-sheet stays bare.
+    # Expand recorded occurrences so $B$1 vs B1 survive round-trip place.
     at_sheet = None
     if isinstance(at_cell, str) and "!" in at_cell:
         at_sheet = at_cell.rsplit("!", 1)[0]
     for item in extraction.get("intermediates", []):
         name = item.get("name")
         cell = item.get("cell")
-        if name and cell and name not in merged:
-            if "!" in cell:
-                sheet_part, address = cell.rsplit("!", 1)
-                if at_sheet is not None and sheet_part == at_sheet:
-                    merged[name] = address
-                else:
-                    merged[name] = cell
+        if not (name and cell) or name in merged:
+            continue
+        if "!" in cell:
+            sheet_part, address = cell.rsplit("!", 1)
+            if at_sheet is not None and sheet_part == at_sheet:
+                binding_text = address
             else:
-                merged[name] = cell
+                binding_text = cell
+        else:
+            binding_text = cell
+        occurrences = _occurrences_for_member(
+            item.get("occurrences") or [], at_cell, set_form=set_form
+        )
+        if occurrences:
+            merged[name] = [
+                {"binding": binding_text, "occurrence": occ} for occ in occurrences
+            ]
+        else:
+            merged[name] = binding_text
     return merged
 
 

@@ -943,6 +943,49 @@ def test_place_prefers_caller_anchors_on_same_orient_range_input():
     assert "A$1:A$2" in formula, formula
 
 
+def test_place_preserves_set_form_intermediate_occurrence_anchors():
+    # Set-form member refs another formula cell: $B$1 vs B1 must survive place.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                    "C1": {"value": None, "formula": "=$B$1+B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    b1 = next(i for i in ext["intermediates"] if i["cell"] == "S!B1")
+    assert len(b1.get("occurrences") or []) == 2, b1
+    envelope = None
+    for name, member in result["composition"]["members"].items():
+        cell = ext["output"]["cell"]
+        for item in ext["intermediates"]:
+            if item.get("name") == name:
+                cell = item["cell"]
+                break
+        if cell == "S!C1":
+            envelope = member
+            break
+    assert envelope is not None
+    edits = C.place(envelope, {}, "S!C1:C2", extraction=ext)
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert first == "=($B$1+B1)", first
+    assert second == "=($B$1+B2)", second
+
+
 def test_place_preserves_reversed_range_input_endpoints():
     # Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy to B2 →
     # SUM(A$2:A2)=3. Wrong orientation SUM(A$1:A3)=12.
