@@ -2,15 +2,16 @@
 
 Profile 9 extends the versioned generated-source dialect with `SQRT` while
 leaving profiles 2–8 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v9`; the compatibility launcher `tools/source_compiler.py`
-keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=9` is supplied.
+defaults to `graph-v10` after profile 10; pass `--profile graph-v9` for this
+profile. The compatibility launcher `tools/source_compiler.py` keeps its
+numeric-v1 default. The Python library's `compile_workbook()` API still selects
+graph-v2 unless `version=9` is supplied. Current tip: [source profile 10](source-graph-v10.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–9 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–10 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -23,6 +24,7 @@ assembled by `source_graph.template`.
 | 7 | `source_runtime_v7.py.udiff` | `source_runtime_v7.rs.udiff` | [source-graph-v7.md](source-graph-v7.md) | Scalar ABS |
 | 8 | `source_runtime_v8.py.udiff` | `source_runtime_v8.rs.udiff` | [source-graph-v8.md](source-graph-v8.md) | Scalar SIGN |
 | 9 | `source_runtime_v9.py.udiff` | `source_runtime_v9.rs.udiff` | this page | Scalar SQRT |
+| 10 | `source_runtime_v10.py.udiff` | `source_runtime_v10.rs.udiff` | [source-graph-v10.md](source-graph-v10.md) | Scalar LOG10 |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v9

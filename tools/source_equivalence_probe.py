@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 9.
+"""Engine versus generated-runtime equivalence matrix for source profile 10.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 9
+SOURCE_PROFILE = 10
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -379,6 +379,31 @@ CASES = [
          "typed formula errors propagate through SQRT"),
     Case("SQRT", "zero_result_is_unsigned", "=SQRT(0)", {}, 0.0,
          "independent arithmetic: √0 = 0; " + SIGNED_ZERO),
+    # LOG10 (profile 10)
+    Case("LOG10", "microsoft_ten", "=LOG10(10)", {}, 1.0,
+         "Microsoft LOG10 example: LOG10(10)=1"),
+    Case("LOG10", "microsoft_hundred_thousand", "=LOG10(100000)", {}, 5.0,
+         "Microsoft LOG10 example: LOG10(100000)=5 (covers printed LOG10(10^5)=5)"),
+    Case("LOG10", "independent_hundred", "=LOG10(100)", {}, 2.0,
+         "independent arithmetic: log₁₀(100) = 2"),
+    Case("LOG10", "zero_is_num_error", "=LOG10(0)", {}, error("#NUM!"),
+         "catalog domain_profile: LOG10 of zero is #NUM!"),
+    Case("LOG10", "negative_is_num_error", "=LOG10(-10)", {}, error("#NUM!"),
+         "catalog domain_profile: LOG10 of a negative is #NUM!"),
+    Case("LOG10", "cell_reference_thousand", "=LOG10(A1)", {"A1": 1000}, 3.0,
+         "independent arithmetic: log₁₀(1000) = 3"),
+    Case("LOG10", "blank_coerces_to_zero_then_num", "=LOG10(A3)", MIXED, error("#NUM!"),
+         "shared Forge scalar numeric coercer: blank becomes 0; LOG10(0)=#NUM!"),
+    Case("LOG10", "logical_true_is_one", "=LOG10(TRUE)", {}, 0.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; log₁₀(1) = 0"),
+    Case("LOG10", "numeric_text_coerces", '=LOG10("100")', {}, 2.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; log₁₀(100) = 2"),
+    Case("LOG10", "non_numeric_text_is_value_error", '=LOG10("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("LOG10", "error_propagates", "=LOG10(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through LOG10"),
+    Case("LOG10", "zero_result_is_unsigned", "=LOG10(1)", {}, 0.0,
+         "independent arithmetic: log₁₀(1) = 0; " + SIGNED_ZERO),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
