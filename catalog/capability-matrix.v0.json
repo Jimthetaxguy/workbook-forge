@@ -8,7 +8,7 @@
     },
     {
       "path": "catalog/formulas.json",
-      "sha256": "a9dab80315d6885241408ba0a63823a54a484e20212c00ace393fbf2d7f6c626"
+      "sha256": "c30dbc22acd920f9f4a2ce0c9c75d8d4ee0914c91ad0be11db1fbab2f1c20f4e"
     },
     {
       "path": "catalog/workbook-capabilities.json",
@@ -103,16 +103,16 @@
   "summary": {
     "features": {
       "category": 162,
-      "function": 470,
+      "function": 471,
       "primitive": 11
     },
-    "rows": 36008,
+    "rows": 36064,
     "statuses": {
-      "not-applicable": 26653,
+      "not-applicable": 26700,
       "preserved": 312,
       "refused": 1293,
-      "supported": 3957,
-      "untested": 3793
+      "supported": 3962,
+      "untested": 3797
     }
   },
   "rows": [

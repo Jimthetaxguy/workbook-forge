@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "8fa1070623ce94804e76039a96578ca7449815e6d58fe2bf272c9ec5ea0ba4fc",
+  "formula_fixture_sha256": "bb8c58874d38d8908466b62be3795e32f6294259ae14345c42f89a8fc62fc006",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5668,7 +5668,8 @@
         "devsq-independent-four",
         "devsq-independent-three",
         "devsq-microsoft-array-example",
-        "devsq-microsoft-example"
+        "devsq-microsoft-example",
+        "devsq-overflow-num"
       ],
       "languages": {
         "python": {
@@ -19776,7 +19777,8 @@
         "text-unsupported-date-closing-bracket-profile",
         "text-unsupported-date-fraction-placeholder-profile",
         "text-unsupported-date-section-separator-profile",
-        "text-unsupported-elapsed-bracket-profile",
+        "text-unsupported-elapsed-color-profile",
+        "text-unsupported-elapsed-fractional-ss-profile",
         "text-weekday-abbrev-ddd",
         "text-weekday-full-dddd"
       ],
