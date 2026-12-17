@@ -8,7 +8,7 @@
     },
     {
       "path": "catalog/formulas.json",
-      "sha256": "c1712bb419d4b4d020fa2de5f9a78e9e7e6af49818b1d8c65f57ce82a35d7d8e"
+      "sha256": "5dcacb7d429c399816f970477aca6e6659c211e503174ae8f625c494513d700e"
     },
     {
       "path": "catalog/workbook-capabilities.json",
@@ -20,7 +20,7 @@
     },
     {
       "path": "python/workbook_forge/source_graph.py",
-      "sha256": "7f09d628f4c8f1267236d98adba8e111bdc4c7fa7ea2d1bb7183f7e9e58f555b"
+      "sha256": "977d7744247354b0e639f6662130d0e68aa02b881ea4c12311e3a565e811ca17"
     },
     {
       "path": "tools/corpus/capabilities.py",
@@ -108,11 +108,11 @@
     },
     "rows": 35952,
     "statuses": {
-      "not-applicable": 26606,
+      "not-applicable": 26604,
       "preserved": 312,
-      "refused": 1293,
-      "supported": 3952,
-      "untested": 3789
+      "refused": 1291,
+      "supported": 3954,
+      "untested": 3791
     }
   },
   "rows": [
@@ -21706,16 +21706,16 @@
     {"kind":"function","feature":"ISBLANK","route":"wasm-browser","operation":"export","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"inspect","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"preserve","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
-    {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"evaluate","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
+    {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"evaluate","status":"untested","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"edit","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
-    {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"emit-source","status":"refused:unsupported_formula","evidence_grade":"none","source":"python/workbook_forge/source_graph.py"},
+    {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"emit-source","status":"supported","evidence_grade":"none","source":"python/workbook_forge/source_graph.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"reimport","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-python","operation":"export","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"inspect","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"preserve","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
-    {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"evaluate","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
+    {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"evaluate","status":"untested","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"edit","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
-    {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"emit-source","status":"refused:unsupported_formula","evidence_grade":"none","source":"python/workbook_forge/source_graph.py"},
+    {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"emit-source","status":"supported","evidence_grade":"none","source":"python/workbook_forge/source_graph.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"reimport","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"source-rust","operation":"export","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},
     {"kind":"function","feature":"ISBLANK","route":"agent-protocol","operation":"inspect","status":"not-applicable","evidence_grade":"none","source":"tools/capability_matrix.py"},

@@ -346,7 +346,7 @@ Arguments are read left to right and the first problem met is returned. A value 
 - `REPT` truncates the count, as documented; a negative count returns `#VALUE!`. `REPLACE` truncates fractional positions and returns `#VALUE!` for a start below 1 or a negative count.
 - `VALUE` reads one fixed number grammar: optional surrounding spaces, a sign, a `$`, comma thousands groups, a decimal point, an exponent and a trailing `%`. Text that is not such a number is tried as the unambiguous date and time forms `DATEVALUE` and `TIMEVALUE` accept. Anything else, including a date whose day and month order depends on regional settings, is refused with `#VALUE!` rather than guessed. A logical value returns `#VALUE!` and an empty cell returns 0.
 - `FIXED` and `DOLLAR` round with the shared ROUND nearest / half-away rule, default to 2 decimals, and emit US comma grouping. `DOLLAR` always uses ASCII `$` and wraps negatives in parentheses (`($1,234.57)`); Microsoft notes locale currency symbols, which are not modelled. `NUMBERVALUE` follows Microsoft's separator and percent remarks; omitted separators use a US/en profile (`.` decimal, `,` group).
-- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); scientific codes such as `0.00E+00` / `##0.0E+0` (mantissa `0`/`#` placeholders, required `E`/`e` with `+` or `-` and exponent-width zeros; `E+` always shows the sign, `E-` only for negative exponents; exponent snaps to a multiple of the integer-placeholder count; mantissa prefers `magnitude / decimal_pow10(raw_exp)` (correctly rounded decimal `10**exp`, not integer `powi`) when that scale is a finite normal, else `10^(log10 − floor(log10))` when the scale is zero/non-finite/subnormal; integer-placeholder groups above 308 return `#NUM!` because `10**group` is not finite in binary64); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic. AM/PM times, section separators and colour codes return `#VALUE!` as a Workbook Forge profile.
+- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); scientific codes such as `0.00E+00` / `##0.0E+0` (mantissa `0`/`#` placeholders, required `E`/`e` with `+` or `-` and exponent-width zeros; `E+` always shows the sign, `E-` only for negative exponents; exponent snaps to a multiple of the integer-placeholder count; mantissa prefers `magnitude / decimal_pow10(raw_exp)` (correctly rounded decimal `10**exp`, not integer `powi`) when that scale is a finite normal, else `10^(log10 − floor(log10))` when the scale is zero/non-finite/subnormal; integer-placeholder groups above 308 return `#NUM!` because `10**group` is not finite in binary64); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic; 12-hour clocks with `AM/PM` or `A/P` plus `H`/`HH` and optional `M`/`MM` minutes and `S`/`SS` (Microsoft times subset; `M` beside `H` means minutes; both engines compare the serial with the half-second boundary and round exact ties forward before choosing the meridiem; meridiem spelling is uppercase as a Workbook Forge profile matching the `1:29 PM` overview shape). 24-hour clocks without a meridiem, elapsed `[h]`/`[mm]`/`[ss]`, section separators and colour codes return `#VALUE!` as a Workbook Forge profile.
 - `CHAR` returns characters 1 through 127 only and `CODE` reads an ASCII first character only. For 128 through 255 and for other characters Excel returns a value from the computer's character set (Microsoft names ANSI for Windows and the Macintosh character set); the evaluator has no character set to consult, so it refuses those with `#VALUE!`.
 - `CLEAN` drops Unicode scalars 0 through 31, as Microsoft documents for the first 32 ASCII nonprinting characters. Characters 127, 129, 141, 143, 144 and 157 stay in the text; Microsoft says CLEAN does not remove those by itself.
 - `UNICHAR` truncates the number toward zero and returns the Unicode scalar for 1 through 1,114,111, except UTF-16 surrogates which return `#N/A` as Microsoft's partial-surrogate sentence. 0 and a number outside that range return `#VALUE!`. `UNICODE` returns the first scalar's code point, including values above 127; empty text is `#VALUE!` as a Workbook Forge profile.
@@ -532,7 +532,8 @@ refuses with `#VALUE!` before the result would exceed 32,767 units.
 `REGEXEXTRACT` return_mode `1`/`2` return a bounded `1×n` `ArrayValue` (no
 spill); no match is `#N/A`; mode `2` with no capturing groups is `#N/A`
 (Workbook Forge profile). Expected values come from Microsoft REGEX* pages or
-independent match arithmetic.
+independent match arithmetic. Catalog `profile_class` for these three names is
+`semantic` (value-changing Forge rules; see [evidence grades](evidence-grades.md)).
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples
@@ -625,6 +626,12 @@ floor (kept for SE). `X'X` / `X'y` accumulate via frexp
 `design·design/(scale·scale)` and `design·y/scale` (never a materialized
 `x/x_scale`, which underflows tiny predictors under a wide-range column;
 never a materialized `y/y_scale`, which underflows small responses);
+frexp mantissa terms fold via a two-sum `(mantissa, exp)` expansion so
+canceling large products do not underflow smaller contributions before the
+sum and same-exponent rounding residuals survive across magnitude buckets;
+the complete expansion is rounded before any range check so a leading
+overflow-scale component with a canceling residual cannot reject a
+representable near-`MAX_FLOAT` sum;
 compensated sums keep canceling huge y contributions from rounding away a
 representable cross-product so huge finite y and canceling scale ratios
 still yield representable coefficients. When the response was
@@ -648,8 +655,12 @@ orientations differ. Multi-x predictor count is capped at the same
 (`n < k+1` with const, or `n < k` without) return `#NUM!` before allocating
 normal equations. Multi-x stats treat a residual below `1e-14` of `sstotal`
 as a perfect fit (`sey`/`se*=0`, `F`=`#NUM!`) so exact models are not
-poisoned by binary64 noise.
-`LOGEST`/`TREND`/`GROWTH` stay single-independent-variable. Odd first/last coupon
+poisoned by binary64 noise. `LOGEST` covers the same single-x and multi-x
+shapes (coefficients are `exp` of the LINEST fit on `ln(y)`; const FALSE
+forces `b=1`). Multi-x `TREND`/`GROWTH` predict along that fit (new_x
+width/height must match known_x; mismatch `#REF!`); single-x `TREND`/
+`GROWTH` still return a column vector even when new_x is a row. Odd
+first/last coupon
 (`ODDF*`/`ODDL*`), matrix
 (`MMULT`/`MINVERSE`/`MDETERM`/`MUNIT`), `LOOKUP`, and `PERCENTOF` are
 dual-engine with Microsoft or independent fixtures; results are preview

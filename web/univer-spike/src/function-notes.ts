@@ -411,7 +411,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   REGEXTEST: { args: 'text, pattern, [case_sensitivity]', summary: 'TRUE when any part of the text matches the regex pattern (Workbook Forge Excel-regex subset, not full PCRE).' },
   REGEXEXTRACT: { args: 'text, pattern, [return_mode], [case_sensitivity]', summary: 'Extracts the first match, all matches, or capturing groups from a regex pattern.', limit: ARRAY_LIMIT },
   REGEXREPLACE: { args: 'text, pattern, replacement, [occurrence], [case_sensitivity]', summary: 'Replaces regex matches; occurrence 0 replaces all, negative counts from the end.' },
-  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, 0.00E+00/##0.0E+0 scientific, # ?/? fractions, and Y/M/D plus English mmm/dddd names; AM/PM clocks are refused.' },
+  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, 0.00E+00/##0.0E+0 scientific, # ?/? fractions, and Y/M/D plus English mmm/dddd names; 12-hour AM/PM and A/P clocks are supported; 24-hour clocks without meridiem and elapsed [h] remain refused.' },
   TRIM: { args: 'text', summary: 'Removes extra spaces.' },
   UPPER: { args: 'text', summary: 'Text in upper case.' },
 

@@ -2,16 +2,17 @@
 
 Profile 21 extends the versioned generated-source dialect with `ISTEXT` while
 leaving profiles 2–20 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v21`; the compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v22` after profile 22; pass `--profile graph-v21` for this
+profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=21` is supplied.
+still selects graph-v2 unless `version=21` is supplied. Current tip: [source profile 22](source-graph-v22.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–21 are stored as unified diffs layered on profile 2 and
-assembled by `source_graph.template`.
+template. Profiles 3–22 are stored as unified diffs layered on profile 2 and
+assembled by `source_graph.template` (this page documents profile 21).
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
 | --- | --- | --- | --- | --- |
@@ -35,6 +36,7 @@ assembled by `source_graph.template`.
 | 19 | `source_runtime_v19.py.udiff` | `source_runtime_v19.rs.udiff` | [source-graph-v19.md](source-graph-v19.md) | Scalar SIN |
 | 20 | `source_runtime_v20.py.udiff` | `source_runtime_v20.rs.udiff` | [source-graph-v20.md](source-graph-v20.md) | Scalar ISNUMBER |
 | 21 | `source_runtime_v21.py.udiff` | `source_runtime_v21.rs.udiff` | this page | Scalar ISTEXT |
+| 22 | `source_runtime_v22.py.udiff` | `source_runtime_v22.rs.udiff` | [source-graph-v22.md](source-graph-v22.md) | Scalar ISBLANK |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v21
@@ -67,11 +69,11 @@ Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
 `LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` / `PI` / `COS` /
 `SIN` / `ISNUMBER` / `ISTEXT` still has `translated_source: not_implemented` in
-`catalog/compiler-coverage.v1.json` (both language rows). Profile 6 XLOOKUP
-remains exact-linear only in generated source (engines may implement additional
-match modes). Other `IS*` siblings (`ISBLANK` / `ISLOGICAL` / `ISERR*`) and
-remaining math scalars (`TAN`, `EVEN`, `ODD`, `ROUNDDOWN` / `ROUNDUP`, `FACT`,
-…) stay deferred to later profiles.
+`catalog/compiler-coverage.v1.json` on this profile (profile 22 adds `ISBLANK`).
+Profile 6 XLOOKUP remains exact-linear only in generated source (engines may
+implement additional match modes). Other `IS*` siblings (`ISLOGICAL` /
+`ISERR*`) and remaining math scalars (`TAN`, `EVEN`, `ODD`, `ROUNDDOWN` /
+`ROUNDUP`, `FACT`, …) stay deferred to later profiles.
 
 ## Evidence
 
