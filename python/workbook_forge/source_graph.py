@@ -40,8 +40,10 @@ FUNCTIONS_BY_VERSION = {
     4: ("SUM", "IF", "IFERROR"),
     5: ("SUM", "IF", "IFERROR", "AVERAGE"),
     6: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP"),
+    7: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS"),
 }
-SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[6]
+SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[7]
+SOURCE_PROFILE_VERSIONS = frozenset(FUNCTIONS_BY_VERSION)
 MAX_SOURCE_BYTES = MAX_ARTIFACT_BYTES
 MAX_EDGES = 100000
 ERRORS = {"#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!", "#NULL!", "#SPILL!"}
@@ -172,7 +174,7 @@ def xlookup_vector_length(node, context, program):
 
 
 def validate(program):
-    if type(program.version) is not int or program.version not in {2,3,4,5,6}:
+    if type(program.version) is not int or program.version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source profile contract")
     identities=list(program.sheets) if isinstance(program.sheets,(list,tuple)) else []
     if any(isinstance(name,str) and any(char in name for char in ("\u0085","\u2028","\u2029")) for name in [program.sheet,*identities]):
@@ -222,14 +224,16 @@ def validate(program):
                 fail("resource_limit", "source expression exceeds 256 nodes or 32 levels")
             arity = {"num": 0, "text_hex": 0, "boolean": 0, "blank": 0, "error": 0,
                      "reference": 0, "range_ref": 0, "add": 2, "sub": 2, "mul": 2, "div": 2,
-                     "neg": 1, "positive": 1, "if_value": 3, "if_error": 2, "xlookup": 6,
-                     "missing": 0, **{name:2 for name in COMPARISONS.values()}}
+                     "neg": 1, "positive": 1, "abs_value": 1, "if_value": 3, "if_error": 2,
+                     "xlookup": 6, "missing": 0, **{name:2 for name in COMPARISONS.values()}}
             if node.kind not in {"sum_values","average_values"} and (node.kind not in arity or len(node.args) != arity[node.kind]):
                 fail("invalid_source", "invalid expression constructor/arity")
             if program.version < 5 and node.kind == "average_values":
                 fail("unsupported_formula", "AVERAGE requires source profile v5")
             if program.version < 6 and node.kind == "xlookup":
                 fail("unsupported_formula", "XLOOKUP requires source profile v6")
+            if program.version < 7 and node.kind == "abs_value":
+                fail("unsupported_formula", "ABS requires source profile v7")
             if node.kind == "missing" and (parent != "xlookup" or parent_index not in {0,3,4,5}):
                 fail("unsupported_formula", "omitted arguments are supported only in XLOOKUP optional positions")
             if node.kind == "xlookup":
@@ -340,12 +344,19 @@ def from_excel(node, sheet, depth=1, version=2):
         fail("unsupported_formula", "AVERAGE requires source profile v5")
     if node.kind == "call" and node.value.upper() == "XLOOKUP" and version < 6:
         fail("unsupported_formula", "XLOOKUP requires source profile v6")
+    if node.kind == "call" and node.value.upper() == "ABS" and version < 7:
+        fail("unsupported_formula", "ABS requires source profile v7")
     if node.kind == "call" and node.value.upper() in FUNCTIONS_BY_VERSION.get(version, ()):
         name = node.value.upper()
         if name == "SUM":
             return Node("sum_values", args=children())
         if name == "AVERAGE":
             return Node("average_values", args=children())
+        if name == "ABS":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "ABS requires exactly one argument")
+            return Node("abs_value", args=args)
         if name == "XLOOKUP":
             args = children()
             if not 3 <= len(args) <= 6:
@@ -467,7 +478,7 @@ def template(language, version=2):
     """
     if language not in {"python", "rust"}:
         fail("unsupported_language", "source profile requires Rust or Python")
-    if type(version) is not int or version not in {2, 3, 4, 5, 6}:
+    if type(version) is not int or version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source runtime profile")
     extension = "py" if language == "python" else "rs"
     here = Path(__file__).resolve().parent
@@ -546,6 +557,8 @@ def source_node(tree, depth=1):
         if len(args[0].elts) > 255:
             fail("resource_limit", "aggregate exceeds 255 arguments")
         return Node(name, args=tuple(source_node(child, depth+1) for child in args[0].elts))
+    if name == "abs_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
     if name == "xlookup" and len(args) == 7:
         if not isinstance(args[3], ast.Name) or args[3].id != "e":
             fail("unsupported_source", "XLOOKUP runtime context required")
@@ -575,7 +588,7 @@ def parse_constructor(text):
 def import_source(source, language):
     if len(source.encode()) > MAX_SOURCE_BYTES:
         fail("resource_limit", "source exceeds 1 MiB")
-    version = next((version for version in (6,5,4,3,2) if source.startswith(template(language,version))),2)
+    version = next((version for version in (7,6,5,4,3,2) if source.startswith(template(language,version))),2)
     prefix = template(language,version)
     if not source.startswith(prefix):
         fail("unsupported_source", "runtime scaffold was changed or has an unknown version")
@@ -650,7 +663,7 @@ def compile_workbook(path, language, version=2):
 
 
 def source_model(path, version=2):
-    if type(version) is not int or version not in {2,3,4,5,6}:
+    if type(version) is not int or version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source profile")
     model = import_xlsx(path).to_dict()
     if version == 2 and len(model["sheets"]) != 1:
@@ -711,8 +724,8 @@ def formula_text(node):
         return node.value
     if node.kind in {"reference", "range_ref"}:
         return node.value
-    if node.kind in {"sum_values", "average_values", "if_value", "if_error", "xlookup"}:
-        return {"sum_values":"SUM", "average_values":"AVERAGE", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
+    if node.kind in {"sum_values", "average_values", "abs_value", "if_value", "if_error", "xlookup"}:
+        return {"sum_values":"SUM", "average_values":"AVERAGE", "abs_value":"ABS", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
     if node.kind in {"positive", "neg"}:
         return "(" + ("+" if node.kind == "positive" else "-") + formula_text(node.args[0]) + ")"
     operator = {v:k for k,v in (OPS | COMPARISONS).items()}[node.kind]
@@ -732,7 +745,7 @@ def canonical_sheet_references(node, sheet, sheets):
 
 
 def lower(source, language, manifest, inputs):
-    if not isinstance(manifest, dict) or type(manifest.get("source_subset_version")) is not int or manifest["source_subset_version"] not in {2,3,4,5,6}:
+    if not isinstance(manifest, dict) or type(manifest.get("source_subset_version")) is not int or manifest["source_subset_version"] not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source graph manifest version")
     manifest_bytes(manifest)
     program = import_source(source, language)

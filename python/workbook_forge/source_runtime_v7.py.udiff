@@ -1,0 +1,22 @@
+--- source_runtime_v6.py
++++ source_runtime_v7.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v6."""
++"""Embedded independent Python runtime for generated source profile v7."""
+ import math
+ import re
+ import sys
+@@ -146,6 +146,13 @@
+ 
+ def positive(value):
+     return number(value)
++
++
++def abs_value(value):
++    value = number(value)
++    if value[0] == "e":
++        return value
++    return num(abs(value[1]))
+ 
+ 
+ def if_value(condition, engine, yes, no):

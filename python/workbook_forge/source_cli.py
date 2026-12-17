@@ -1,4 +1,4 @@
-"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v6.
+"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v7.
 
 Generated code has no Forge runtime dependency. Source import accepts only the
 declared versioned scaffold/dialect, never arbitrary programs. Graph-v2 adds
@@ -108,7 +108,7 @@ def import_source(source: str, language: str) -> ast.expr:
 
 
 def translate(source: str, origin: str, destination: str) -> str:
-    if any(source.startswith(source_graph.template(origin,version)) for version in (2,3,4,5,6)):
+    if any(source.startswith(source_graph.template(origin,version)) for version in sorted(source_graph.SOURCE_PROFILE_VERSIONS, reverse=True)):
         return source_graph.translate(source, origin, destination)
     return generate(import_source(source, origin), destination)
 
@@ -228,14 +228,14 @@ def _reported_failure(error: BaseException) -> tuple[str, str]:
     return code, str(error)
 
 
-def main(argv=None, *, default_profile="graph-v6"):
-    parser = argparse.ArgumentParser(description=__doc__,epilog="Graph-v5/v6 AVERAGE direct coercion is provisional: Microsoft sources conflict. Graph-v6 XLOOKUP is limited to exact matching and forward/reverse linear search over one-dimensional referenced arrays; Excel observation is unavailable. Rust emission needs an explicit writer adapter.")
+def main(argv=None, *, default_profile="graph-v7"):
+    parser = argparse.ArgumentParser(description=__doc__,epilog="Graph-v5/v6/v7 AVERAGE direct coercion is provisional: Microsoft sources conflict. Graph-v6+ XLOOKUP is limited to exact matching and forward/reverse linear search over one-dimensional referenced arrays; Excel observation is unavailable. Graph-v7 adds scalar ABS. Rust emission needs an explicit writer adapter.")
     commands = parser.add_subparsers(dest="command", required=True)
     compile_ = commands.add_parser("compile")
     compile_.add_argument("input", type=Path)
     compile_.add_argument("directory", type=Path)
     compile_.add_argument("--language", choices=SCAFFOLDS, required=True)
-    compile_.add_argument("--profile", choices=["numeric-v1", "graph-v2", "graph-v3", "graph-v4", "graph-v5", "graph-v6"], default=default_profile, help="versioned source dialect (default: %(default)s)")
+    compile_.add_argument("--profile", choices=["numeric-v1", "graph-v2", "graph-v3", "graph-v4", "graph-v5", "graph-v6", "graph-v7"], default=default_profile, help="versioned source dialect (default: %(default)s)")
     transfer = commands.add_parser("translate")
     transfer.add_argument("input", type=Path)
     transfer.add_argument("output", type=Path)
@@ -270,7 +270,7 @@ def main(argv=None, *, default_profile="graph-v6"):
             if len(manifest_payload) > MAX_ARTIFACT_BYTES:
                 raise SourceDiagnostic("resource_limit", "manifest exceeds 1 MiB")
             manifest = json.loads(manifest_payload)
-            if isinstance(manifest, dict) and manifest.get("source_subset_version") in {2,3,4,5,6}:
+            if isinstance(manifest, dict) and manifest.get("source_subset_version") in source_graph.SOURCE_PROFILE_VERSIONS:
                 if args.input is not None:
                     raise SourceDiagnostic("invalid_input", "graph profiles require --inputs; --input is numeric-v1 only")
                 source_graph.emit(args.source, args.language, manifest, json.loads(args.inputs or "{}"), args.output, args.rust_binary)

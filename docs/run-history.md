@@ -821,6 +821,18 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `semantic` pilot names; insights appendix regenerated.
 - **Left unclassified:** all other implemented functions; still zero
   `excel_observed`.
+## 2026-12-16 — Source compiler profile 7 ABS
+
+- **Change:** Added scalar `ABS` to generated-source profile 7 for independent
+  Rust and Python runtimes. Profiles 2–6 stay frozen; packaged CLI default
+  moves to `graph-v7`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); ranges refused at compile time.
+- **Expected values:** Microsoft ABS examples (`ABS(2)`, `ABS(-2)`, cell `-4`)
+  plus independent coercion arithmetic — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
 
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 
