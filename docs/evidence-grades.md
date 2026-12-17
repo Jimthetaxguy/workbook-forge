@@ -38,14 +38,43 @@ The schema (`catalog/formula-support.schema.json`), the Python loader
 (`workbook_forge.catalog`, through `workbook_forge.evidence`) and the Rust
 module (`workbook_forge::evidence`) enforce the same rules independently.
 
-**Current values.** All 222 implemented functions are `conformance-tested` in
-both engines, so each is graded `dual_engine` and `unclassified`. None is
-`excel_observed`: no Excel receipt for a function family is committed (the
+**Current values.** Implemented functions are `conformance-tested` in both
+engines. Most are graded `dual_engine`; a small set is `expected_value`. None
+is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
-for every function. Promoting a function to `expected_value` or
-`excel_observed`, or classifying it `cosmetic` or `semantic`, is a reviewed
-change, not something a tool infers.
+for every function. A reviewed set carries `profile_class` beyond the pilot.
+Four hundred sixty-two functions are `semantic`, including the prior
+batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
+parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
+precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
+day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
+`AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, array shaping,
+TVM/payment components, complex parse, depreciation/securities/coupons,
+percentile/regression, distribution kernels, hypothesis/confidence
+remainders, A-variants/matrix/combinatorics, inverse/odd-coupon/
+regression/percent-rank/array generators, compatibility distribution
+aliases, Student-t/F/chi-square RT remainders, database `D*` criteria,
+exact-integer/`LET`, complex `IM*` arithmetic/parts/trig/log remainders
+beyond `COMPLEX`/`IMABS`, compatibility / PMF aliases, hyperbolic /
+reciprocal `IM*`, chi aliases, `DATEDIF`, descriptive/moment remainders,
+engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, shaped `RANDARRAY`,
+database `D*` variance remainders, compatibility `STDEV`/`VAR`/
+`PERCENTILE`/`QUARTILE` aliases, workbook-metadata info helpers,
+`INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a
+volatile-drain review where [volatile functions](volatile-functions.md)
+documents Forge pass-context rules that can change a calculated value:
+`NOW`, `TODAY`, `RAND`, and `RANDBETWEEN` (clock serial from `now_ms` +
+`utc_offset_minutes`; deterministic seed/site draws; `#NUM!` /
+`#VALUE!` refuse paths). Those four were the only remaining
+`unclassified` names on the batch-15 tip and are now `semantic`; they
+are not `cosmetic` because cosmetics are fixed constants whose Forge
+rules cannot change a value. Four zero-arg constants are `cosmetic`
+(`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile can change their
+calculated value. Nothing remains `unclassified`. Promoting a function
+to `expected_value` or `excel_observed`, or classifying further
+functions `cosmetic` or `semantic`, is a reviewed change, not something
+a tool infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases
@@ -135,12 +164,13 @@ functions pass. A formula Forge cannot parse calculates nothing and is
 exported as text without a cache, so no profile rule stands behind its value
 and it is not refused.
 
-**Why opt-in.** The cosmetic/semantic classification has not been done
-(`profile_class` is `unclassified` everywhere), and `unclassified` is treated
-like `semantic` because an unreviewed rule may change a value. Turned on by
-default, the gate would refuse every workbook that calls a function. The
+**Why opt-in.** Only a reviewed subset of functions is classified; the rest
+stay `unclassified`, and `unclassified` is treated like `semantic` because an
+unreviewed rule may change a value. `cosmetic` calls pass without Excel
+receipts, but most workbooks still call semantic or unclassified names.
+Turned on by default, the gate would still refuse almost every workbook. The
 default (`strict_evidence=False`) keeps the existing export unchanged. Make it
-the default once functions are classified and the first function-family
+the default once classification is broad and the first function-family
 receipts are committed.
 
 ## Limits
