@@ -68,7 +68,7 @@
         <dt>Calculator</dt>
         <dd id="dev-calculator">Forge WASM in a Web Worker calculates the workbook in every mode. univer-default also calculates in Univer; the other modes use Univer as the view.</dd>
         <dt>Formula Lab</dt>
-        <dd id="formula-support">XLOOKUP subset: blank or scalar lookup values, one-dimensional row or column ranges, exact, approximate, and wildcard matching (match_mode omitted, 0, -1, 1, or 2), forward or reverse linear search (search_mode omitted, 1, or -1), and an optional if_not_found. Binary search (search_mode 2 or -2) is refused and listed under Formula issues. A multi-cell return stays blank in the grid, with a notice and a preview of the values. Any other formula whose result is a multi-cell array is left blank in the grid, with a notice and a preview panel.</dd>
+        <dd id="formula-support">XLOOKUP subset: blank or scalar lookup values, one-dimensional row or column ranges, exact, approximate, and wildcard matching (match_mode omitted, 0, -1, 1, or 2), forward or reverse linear search (search_mode omitted, 1, or -1), exact-match binary search on sorted inputs (search_mode 2 ascending or -2 descending), and an optional if_not_found. Approximate or wildcard matching combined with binary search is refused and listed under Formula issues. A multi-cell return stays blank in the grid, with a notice and a preview of the values. Any other formula whose result is a multi-cell array is left blank in the grid, with a notice and a preview panel.</dd>
         <dt>Last refused command</dt>
         <dd id="dev-blocked" data-testid="dev-blocked">none</dd>
       </dl>
