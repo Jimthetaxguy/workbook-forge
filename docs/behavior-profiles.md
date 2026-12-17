@@ -553,7 +553,17 @@ warns they may be wrong) and skips error cells in the lookup vector.
 `BESSELI`/`BESSELK`/`BESSELY` are dual-engine via independent series (Microsoft
 examples compared after `ROUND`). `BESSELJ` stays catalog-only: Microsoft's
 printed `BESSELJ(1.9,2)=0.329925829` disagrees with independent
-`J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it. `LET`
+`J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it.
+`PHI`/`GAUSS` share the normal special-function kernels beside
+`STANDARDIZE`/`NORM.S.*`. `GAMMALN`/`GAMMALN.PRECISE` use the Lanczos
+\(\ln|\Gamma|\) path already profiled with the gamma / ERF family.
+`RANK.AVG` averages tied ranks on the same collector as `RANK.EQ`;
+`PERCENTRANK.INC`/`EXC` (and compatibility `PERCENTRANK`) follow the
+inclusive/exclusive percent-rank formulas beside the percentile/quartile
+family. `CONVERT` uses the shared Microsoft unit table with metric/binary
+prefixes (unknown or mismatched units refuse); `DELTA`/`GESTEP` are the
+exact Kronecker / unit-step engineering predicates (optional second
+argument defaults to 0). `LET`
 binds names at runtime (not LAMBDA closures); name values that are Excel
 errors are stored as values so `IFERROR`/`IFNA` in a later pair or the
 calculation can catch them, and an unused error binding does not poison the

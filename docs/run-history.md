@@ -478,6 +478,26 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 11
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Classified thirty additional `semantic` names where
+  `docs/behavior-profiles.md` shows a Forge rule can change a value
+  (inverse/distribution remainders, odd-coupon siblings,
+  normal/gamma-ln/Bessel/engineering reserves, single-IV regression,
+  percent-rank, array generators). Most original plan names were already
+  classified on the batch-10 tip; plan remainders plus reserve/backfill
+  names (`BETAINV` for missing `BETA.INV`, `PHI`/`GAUSS`/`BESSEL*`/
+  `CONVERT`/`DELTA`/`GESTEP`, `GAMMALN*`, `LINEST` family, percent-rank,
+  `FILTER`/`SORT`/`UNIQUE`/`SEQUENCE`) fill this slice. No new
+  `cosmetic` entries. Appendix counts: unclassified 108 / semantic 354 /
+  cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights appendix
+  regenerated.
+- **Left unclassified:** remaining implemented functions; still zero
+  `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 10
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).
