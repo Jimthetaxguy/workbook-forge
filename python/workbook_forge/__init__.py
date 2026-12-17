@@ -112,12 +112,14 @@ class _Range:
 class _Referenced:
     """A scalar that still carries one-cell reference provenance.
 
-    Successful XLOOKUP over a referenced return array, and a branch that IF,
+    Successful XLOOKUP over a referenced return array, INDEX over a range,
+    cell, or always-reference expression such as OFFSET, and a branch that IF,
     IFERROR, IFNA, IFS, SWITCH or CHOOSE selects from a reference, keep this
-    marker. SUM, AVERAGE, COUNT, AND, OR, XOR and the range statistics honor
-    it. Value contexts unwrap it. A scalar ``if_not_found`` literal never
-    receives the marker. See docs/behavior-profiles.md ("Selected references
-    in SUM and AVERAGE"); nothing there was observed in Excel.
+    marker. INDEX over a typed value does not (second mark). SUM, AVERAGE,
+    COUNT, AND, OR, XOR and the range statistics honor it. Value contexts
+    unwrap it. A scalar ``if_not_found`` literal never receives the marker.
+    See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE");
+    nothing there was observed in Excel.
     """
 
     value: Scalar
@@ -3214,28 +3216,16 @@ def _eval(
             else _eval(child, cells, sheet_name, budget)
             for index, child in enumerate(node.children)
         )
-        if name in {"SUM", "AVERAGE"}:
-            # Microsoft: text and logical values typed directly are converted,
-            # while those held in a cell reference are ignored. A cell, INDEX,
-            # and a one-cell reference selected by IF, IFERROR, IFNA, IFS,
-            # SWITCH, CHOOSE or XLOOKUP are all references here, as they are
-            # for COUNT. The separate native primitive API retains its
-            # documented legacy aggregate profile. Its cells=None sentinel
-            # never enters formula APIs.
-            # INDEX over a typed value hands that value back as typed, so
-            # SUM(INDEX(TRUE,1)) is 1 like SUM(TRUE); over a cell or a range
-            # it returns a reference.
-            args = tuple(
-                value
-                if _index_over_typed_value(child, cells, sheet_name, budget)
-                else _as_reference_argument(child, value, primitive=cells is None)
-                for child, value in zip(node.children, args)
-            )
-        elif name == "COUNT":
-            # Microsoft: COUNT counts logical values and numeric text typed
-            # directly into the argument list, but only numbers held in a
-            # reference. The primitive API keeps its documented legacy
-            # profile, where every argument is coerced like a reference.
+        if name in {"SUM", "AVERAGE", "COUNT"}:
+            # Microsoft: text and logical values typed directly are converted
+            # (SUM/AVERAGE) or counted (COUNT), while those held in a cell
+            # reference are ignored for the numeric aggregate / counted only
+            # when numbers. A cell, INDEX over a range or cell, and a one-cell
+            # reference selected by IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or
+            # XLOOKUP are references here. INDEX over a typed value carries no
+            # reference mark, so SUM(INDEX(TRUE,1)) is 1 and COUNT(INDEX(TRUE,1))
+            # is 1 like the typed value without INDEX. The native primitive API
+            # keeps its documented legacy aggregate profile (cells=None).
             args = tuple(
                 _as_reference_argument(child, value, primitive=cells is None)
                 for child, value in zip(node.children, args)
@@ -3243,23 +3233,38 @@ def _eval(
         elif name in {"AND", "OR"}:
             # Microsoft: text and empty cells in an array or reference
             # argument are ignored; a single-cell reference is a reference.
+            # INDEX over a typed value stays typed (second mark).
             args = tuple(
                 _as_reference_argument(child, value, primitive=False)
                 for child, value in zip(node.children, args)
             )
-        elif name == "INDEX" and args and node.children[0].kind == "cell":
-            # Excel: one cell is a reference of one cell, so INDEX selects
-            # from it and an error it holds is a selected value, not an
-            # argument error.
-            if not isinstance(args[0], (_Range, ArrayValue)):
-                args = (_Range((args[0],), 1, 1), *args[1:])
+        index_source_is_reference = False
+        if name == "INDEX" and args:
+            first = args[0]
+            # One cell is a reference of one cell; a range, a selected
+            # reference (_Referenced), or an always-reference expression such
+            # as OFFSET (which returns a bare scalar for one cell) is too. A
+            # typed value or computed array stays typed — that is the INDEX
+            # second mark.
+            if (
+                node.children[0].kind in {"cell", "range"}
+                or isinstance(first, (_Range, _Referenced))
+                or _returns_reference(node.children[0])
+            ):
+                index_source_is_reference = True
+            if node.children[0].kind == "cell" and not isinstance(first, (_Range, ArrayValue)):
+                # Excel: one cell is a reference of one cell, so INDEX selects
+                # from it and an error it holds is a selected value, not an
+                # argument error.
+                args = (_Range((first,), 1, 1), *args[1:])
         elif name in _CRITERIA_FUNCTIONS:
             # Criteria/sum positions need a range before `_function` strips
             # `_Referenced`. A direct cell (including one holding an error) is
-            # a one-cell range matched against the criterion. INDEX/OFFSET and
-            # IF-family selected references wrap the same way. INDEX/OFFSET of
-            # an error cell stays a computed error and propagates. Typed
-            # literals stay bare so `_as_range` returns `#VALUE!` (Rust
+            # a one-cell range matched against the criterion. INDEX over a
+            # range/cell and OFFSET / IF-family selected references wrap the
+            # same way via `_Referenced` or `_returns_reference`. INDEX of an
+            # error cell stays a computed error and propagates. Typed literals
+            # and typed INDEX stay bare so `_as_range` returns `#VALUE!` (Rust
             # criteria_grid profile; Microsoft asks for a range of cells).
             converted: list[object] = []
             for index, (child, value) in enumerate(zip(node.children, args)):
@@ -3280,7 +3285,16 @@ def _eval(
                     continue
                 converted.append(value)
             args = tuple(converted)
-        return _function(name, args, budget)
+        result = _function(name, args, budget)
+        if (
+            name == "INDEX"
+            and index_source_is_reference
+            and not isinstance(result, (_Range, ArrayValue, ErrorValue, _Referenced))
+        ):
+            # Non-error scalar from a reference source keeps provenance so
+            # COUNT/AND/OR and selecting functions can tell it from typed INDEX.
+            return _Referenced(result)
+        return result
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")
 
 
@@ -3620,44 +3634,16 @@ def _datedif_call(args: tuple[object, ...], budget: _WildcardBudget) -> object:
 def _returns_reference(node: _Node) -> bool:
     """Whether this expression always carries reference provenance.
 
-    A cell reference and INDEX over a range do. XLOOKUP and the IF family do
-    not: a hit or a selected reference does, and a scalar fallback does not.
-    That distinction travels on the value as :class:`_Referenced`.
-    See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE").
-    Nothing there was observed in Excel.
+    A cell reference and OFFSET do. INDEX does not always: over a range or
+    cell it returns :class:`_Referenced`, and over a typed value it stays
+    typed (the INDEX second mark). XLOOKUP and the IF family also mark only
+    when the selected value is a reference. See docs/behavior-profiles.md
+    ("Selected references in SUM and AVERAGE"). Nothing there was observed in
+    Excel.
     """
     return node.kind == "cell" or (
-        node.kind == "call" and _canonical_function_name(str(node.value)) in {"INDEX", "OFFSET"}
+        node.kind == "call" and _canonical_function_name(str(node.value)) == "OFFSET"
     )
-
-
-def _index_over_typed_value(
-    node: _Node,
-    cells: Mapping[str, Scalar] | None,
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> bool:
-    """Whether ``node`` is INDEX selecting from a typed value, not a reference.
-
-    Only SUM and AVERAGE ask. COUNT, AND, OR and the range statistics read
-    every INDEX result as a reference (docs/behavior-profiles.md).
-    """
-    if (
-        cells is None
-        or node.kind != "call"
-        or _canonical_function_name(str(node.value)) != "INDEX"
-        or not node.children
-        or node.children[0].kind in {"cell", "range", "missing"}
-    ):
-        return False
-    try:
-        selected = _eval(node.children[0], cells, sheet_name, budget)
-    except _FormulaRefusal:
-        return False
-    # An array constant or other computed array is a value, like a value typed
-    # directly: SUM(INDEX({TRUE},1,1)) counts TRUE. A cell or a range stays a
-    # reference.
-    return not isinstance(selected, (_Range, _Referenced, ErrorValue))
 
 
 def _with_reference(node: _Node, value: object) -> object:
@@ -3684,8 +3670,8 @@ def _as_reference_argument(child: _Node, value: object, *, primitive: bool) -> o
 
     XOR and the range statistics read the same provenance through
     :func:`_keeps_reference` in their own argument readers. INDEX over a range
-    counts as a reference here. SUM and AVERAGE leave a typed value or a
-    computed array typed; see :func:`_index_over_typed_value`.
+    or cell returns :class:`_Referenced` and counts as a reference here;
+    INDEX over a typed value stays typed (second mark).
     """
     if isinstance(value, _Referenced):
         return _Range((value.value,), 1, 1)

@@ -619,9 +619,10 @@ pub(super) fn sum_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, Fo
     for argument in args {
         // Microsoft: text and logical values typed directly are
         // converted; in a cell reference they are ignored. A cell,
-        // INDEX over a range and a one-cell reference selected by IF,
-        // IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP are
-        // references here. INDEX over a typed value stays typed.
+        // INDEX over a range (second mark) and a one-cell reference
+        // selected by IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or
+        // XLOOKUP are references here. INDEX over a typed value stays
+        // typed.
         let (evaluated, selected) = eval_sum_argument(argument, env)?;
         let referenced = env.primitive_value_profile || selected;
         for value in flatten(evaluated) {
@@ -1740,11 +1741,8 @@ pub(super) fn formulatext_call(
             },
             None => match eval(expression, env) {
                 Ok(CalcValue::Scalar(Value::Error(error))) => Err(error),
-                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) | Ok(CalcValue::Scalar(_))
-                    if returns_reference(expression) =>
-                {
-                    Err(FormulaError::NA)
-                }
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Err(FormulaError::NA),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Err(FormulaError::NA),
                 Ok(_) => Err(FormulaError::Value),
                 Err(error) => Err(error),
             },
