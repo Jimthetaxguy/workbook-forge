@@ -9659,11 +9659,20 @@ def _regression_array_call(
                 if isinstance(fit_multi, ErrorValue):
                     return fit_multi
                 log_slopes, log_b, _ssresid, _sstotal, _y_scale, _inv, _scales, _mean_x, _count = fit_multi
-                slopes = [math.exp(value) for value in log_slopes]
-                intercept = 1.0 if not const else math.exp(log_b)
+                # Predict in log space: exp(log_b + Σ log_m_i·x_i). Exponentiating
+                # each slope first rounds tiny log_m (large x) to 1 and overflows
+                # large log_m before the product.
+                log_intercept = 0.0 if not const else log_b
                 predicted = [
-                    intercept
-                    * math.prod(slope**x for slope, x in zip(slopes, row, strict=True))
+                    math.exp(
+                        _linest_sum_of_products(
+                            [(log_intercept, 1.0)]
+                            + [
+                                (log_slope, x)
+                                for log_slope, x in zip(log_slopes, row, strict=True)
+                            ]
+                        )
+                    )
                     for row in new_rows
                 ]
             else:
@@ -9680,8 +9689,12 @@ def _regression_array_call(
             if isinstance(fit_multi, ErrorValue):
                 return fit_multi
             slopes, intercept, _ssresid, _sstotal, _y_scale, _inv, _scales, _mean_x, _count = fit_multi
+            # Range-safe Σ: canceling ±huge slope·x terms must not overflow to #NUM!.
             predicted = [
-                intercept + sum(slope * x for slope, x in zip(slopes, row, strict=True))
+                _linest_sum_of_products(
+                    [(intercept, 1.0)]
+                    + [(slope, x) for slope, x in zip(slopes, row, strict=True)]
+                )
                 for row in new_rows
             ]
         else:

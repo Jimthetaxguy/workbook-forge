@@ -11989,18 +11989,21 @@ pub(super) fn regression_array_call(
             }
             let log_ys: Vec<f64> = ys.iter().map(|y| y.ln()).collect();
             if multi {
-                let (log_slopes, log_b, _, _, _, _, _, _, _) = fit_multiple(&log_ys, &xs_rows, const_term, false)?;
-                let slopes: Vec<f64> = log_slopes.iter().map(|value| value.exp()).collect();
-                let intercept = if const_term { log_b.exp() } else { 1.0 };
+                let (log_slopes, log_b, _, _, _, _, _, _, _) =
+                    fit_multiple(&log_ys, &xs_rows, const_term, false)?;
+                // Predict in log space: exp(log_b + Σ log_m_i·x_i). Exponentiating
+                // each slope first rounds tiny log_m (large x) to 1 and overflows
+                // large log_m before the product.
+                let log_intercept = if const_term { log_b } else { 0.0 };
                 new_rows
                     .iter()
                     .map(|row| {
-                        intercept
-                            * slopes
-                                .iter()
-                                .zip(row.iter())
-                                .map(|(slope, x)| slope.powf(*x))
-                                .product::<f64>()
+                        let mut factors = Vec::with_capacity(1 + log_slopes.len());
+                        factors.push((log_intercept, 1.0));
+                        for (log_slope, x) in log_slopes.iter().zip(row.iter()) {
+                            factors.push((*log_slope, *x));
+                        }
+                        linest_sum_of_products(&factors).exp()
                     })
                     .collect::<Vec<_>>()
             } else {
@@ -12014,16 +12017,18 @@ pub(super) fn regression_array_call(
                     .collect::<Vec<_>>()
             }
         } else if multi {
-            let (slopes, intercept, _, _, _, _, _, _, _) = fit_multiple(&ys, &xs_rows, const_term, false)?;
+            let (slopes, intercept, _, _, _, _, _, _, _) =
+                fit_multiple(&ys, &xs_rows, const_term, false)?;
+            // Range-safe Σ: canceling ±huge slope·x terms must not overflow to #NUM!.
             new_rows
                 .iter()
                 .map(|row| {
-                    intercept
-                        + slopes
-                            .iter()
-                            .zip(row.iter())
-                            .map(|(slope, x)| slope * x)
-                            .sum::<f64>()
+                    let mut factors = Vec::with_capacity(1 + slopes.len());
+                    factors.push((intercept, 1.0));
+                    for (slope, x) in slopes.iter().zip(row.iter()) {
+                        factors.push((*slope, *x));
+                    }
+                    linest_sum_of_products(&factors)
                 })
                 .collect::<Vec<_>>()
         } else {

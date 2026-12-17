@@ -59,9 +59,10 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   multi-x `TREND`/`GROWTH` predictions in `worksheet_functions` (Python + Rust).
   Shared observation/new_x design with LINEST; coefficients `{mn,...,m1,b}`;
   singular designs `#NUM!`; new_x width/height mismatches `#REF!`. Fixtures
-  4,673→4,693 (exact 2-IV exponential coeffs, ROUND stats, TREND/GROWTH
-  predictions). Coverage/catalog counts unchanged (already conformance-tested).
-  Reuses centered/column-scaled/rank-aware multi-IV `fit_multiple` from the LINEST tip (exact-preserving observation anchors; frexp-aligned Dekker intercept products; scale-before-mean predictors and response; frexp-fold scale restore; frexp `X'X`/`X'y` without materializing `x/x_scale`; compensated `X'y` product sums with frexp overflow fallback; response-scaled residual SS with range-safe `y_scale` restore through stats; zero-safe scale restore; coeff-only skips residual squares; constant-predictor refuse; residuals in solve coords; crossed single-IV orientations; scaled SE via `(sey·√diag_scaled)/scale` without materializing unscaled covariance).
+  4,673→4,695 (exact 2-IV exponential coeffs, ROUND stats, TREND/GROWTH
+  predictions, wide-x log-space GROWTH + canceling TREND new_x). Coverage/catalog
+  counts unchanged (already conformance-tested).
+  Reuses centered/column-scaled/rank-aware multi-IV `fit_multiple` from the LINEST tip (exact-preserving observation anchors; frexp-aligned Dekker intercept products; scale-before-mean predictors and response; frexp-fold scale restore; frexp `X'X`/`X'y` without materializing `x/x_scale`; compensated `X'y` product sums with frexp overflow fallback; response-scaled residual SS with range-safe `y_scale` restore through stats; zero-safe scale restore; coeff-only skips residual squares; constant-predictor refuse; residuals in solve coords; crossed single-IV orientations; scaled SE via `(sey·√diag_scaled)/scale` without materializing unscaled covariance). Multi-x GROWTH predicts via `exp` of a range-safe log-space sum; multi-x TREND uses `_linest_sum_of_products` / `linest_sum_of_products` so canceling ±huge slope·x terms stay finite.
 - **Deferred / skipped:** Microsoft collinear-column dropping; `FORECAST.ETS*`;
   worksheet spill.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from
