@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "3929e3bb3a8499a247dccf5b198632ead1d4f905e18c88f4173e46f3fa1987d2",
+  "formula_fixture_sha256": "536fb2b7731a1f8c4f677705e67378e544f1d748b64ec2d896270c76432fbe91",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -5656,6 +5656,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "devsq-constant-zero",
+        "devsq-independent-four",
+        "devsq-independent-three",
+        "devsq-microsoft-array-example",
         "devsq-microsoft-example"
       ],
       "languages": {
@@ -16859,7 +16863,10 @@
         "sinh-identity-negation",
         "sinh-microsoft-probability",
         "skew-independent",
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
         "skew-p-independent",
+        "skew-p-microsoft-example",
         "slope-microsoft-example",
         "slope-on-intercept-pairs",
         "sqrt-two-rounded",
@@ -17850,7 +17857,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "skew-independent",
-        "skew-needs-three"
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
+        "skew-needs-three",
+        "skew-symmetric-zero",
+        "skew-zero-variance"
       ],
       "languages": {
         "python": {
@@ -17882,7 +17893,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "skew-p-independent"
+        "skew-p-independent",
+        "skew-p-microsoft-example",
+        "skew-p-needs-three",
+        "skew-p-symmetric-zero",
+        "skew-p-zero-variance"
       ],
       "languages": {
         "python": {

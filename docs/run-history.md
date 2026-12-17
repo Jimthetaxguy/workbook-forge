@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — SKEW / SKEW.P / DEVSQ thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine sample / population
+  skewness and sum-of-squared-deviations leftovers `SKEW` / `SKEW.P` /
+  `DEVSQ` left at two / one / one cases after #355 (and still thin after
+  COVARIANCE densify). Fixtures 4,759→4,771 (+12; 4+4+4). Stacked on
+  COVARIANCE.P/S densify tip (`e910498` /
+  `cursor/covariance-p-s-densify-447b`). Does not touch `AVEDEV`, `KURT`,
+  `COVAR`, COVARIANCE*, CORREL/SLOPE, PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*,
+  or DEVSQ evaluator multiply simplify.
+- **Names:** `SKEW`, `SKEW.P`, `DEVSQ` only. Case ids avoid existing tip
+  `skew-*` / `skew-p-*` / `devsq-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft SKEW / SKEW.P / DEVSQ published remarks /
+  example digits and independent skewness / Σ(x−x̄)² arithmetic — never
+  either engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-17 — COVARIANCE.P / COVARIANCE.S thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine population / sample
