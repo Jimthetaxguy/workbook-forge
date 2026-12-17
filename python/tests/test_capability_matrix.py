@@ -100,14 +100,14 @@ def test_every_catalog_function_evaluates_on_both_engines(matrix):
     assert functions["SUM"][("browser-protocol", "inspect")] == "not-applicable"
 
 
-def test_exactly_ten_functions_emit_source(matrix):
+def test_exactly_eleven_functions_emit_source(matrix):
     functions = by_feature(matrix, "function")
     for route in ("source-python", "source-rust"):
         emitted = {
             name for name, cells in functions.items() if cells[(route, "emit-source")] == "supported"
         }
-        assert len(emitted) == 10
-        assert emitted == set(FUNCTIONS_BY_VERSION[11])
+        assert len(emitted) == 11
+        assert emitted == set(FUNCTIONS_BY_VERSION[12])
         refused = {
             name for name, cells in functions.items()
             if cells[(route, "emit-source")] == "refused:unsupported_formula"
@@ -115,7 +115,7 @@ def test_exactly_ten_functions_emit_source(matrix):
         assert refused == set(functions) - emitted
     # Evaluation through emitted source is a WA2 probe, not a catalog entry yet.
     assert functions["SUM"][("source-python", "evaluate")] == "untested"
-    assert functions["INT"][("source-python", "evaluate")] == "untested"
+    assert functions["LN"][("source-python", "evaluate")] == "untested"
 
 
 def test_parsed_function_table_matches_the_module():

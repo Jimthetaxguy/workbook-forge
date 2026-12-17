@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 11.
+"""Engine versus generated-runtime equivalence matrix for source profile 12.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 11
+SOURCE_PROFILE = 12
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -429,6 +429,25 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("INT", "error_propagates", "=INT(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through INT"),
+    # LN (profile 12)
+    Case("LN", "microsoft_one", "=LN(1)", {}, 0.0,
+         "Microsoft / independent arithmetic: LN(1)=0"),
+    Case("LN", "zero_is_num_error", "=LN(0)", {}, error("#NUM!"),
+         "catalog domain_profile: LN of zero is #NUM!"),
+    Case("LN", "negative_is_num_error", "=LN(-1)", {}, error("#NUM!"),
+         "catalog domain_profile: LN of a negative is #NUM!"),
+    Case("LN", "cell_reference_one", "=LN(A1)", {"A1": 1}, 0.0,
+         "independent arithmetic: ln(1)=0"),
+    Case("LN", "blank_coerces_to_zero_then_num", "=LN(A3)", MIXED, error("#NUM!"),
+         "shared Forge scalar numeric coercer: blank becomes 0; LN(0)=#NUM!"),
+    Case("LN", "logical_true_is_one", "=LN(TRUE)", {}, 0.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; ln(1)=0; " + SIGNED_ZERO),
+    Case("LN", "numeric_text_coerces", '=LN("1")', {}, 0.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; ln(1)=0; " + SIGNED_ZERO),
+    Case("LN", "non_numeric_text_is_value_error", '=LN("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("LN", "error_propagates", "=LN(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through LN"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
