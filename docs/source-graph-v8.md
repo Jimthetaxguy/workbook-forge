@@ -2,10 +2,10 @@
 
 Profile 8 extends the versioned generated-source dialect with `SIGN` while
 leaving profiles 2–7 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v20` after profile 20; pass `--profile graph-v8` for this
+defaults to `graph-v21` after profile 21; pass `--profile graph-v8` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=8` is supplied. Current tip: [source profile 20](source-graph-v20.md).
+graph-v2 unless `version=8` is supplied. Current tip: [source profile 21](source-graph-v21.md).
 
 ## Source runtime version matrix
 

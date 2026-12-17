@@ -16,7 +16,7 @@ export interface FunctionNote {
 }
 
 const ARRAY_LIMIT = 'Returns several values. They are not placed into neighboring cells yet; select the cell to preview them.';
-const EXACT_ONLY = 'Exact, approximate (±1) and wildcard (2) match with linear search (±1). Binary search (±2) is refused. Multi-cell returns are arrays without spill.';
+const LOOKUP_MODES = 'Exact, approximate (±1) and wildcard (2) match with linear search (±1). Binary search (±2) requires an exact match on sorted inputs. Multi-cell returns are arrays without spill.';
 const SAME_SIZE = 'The two ranges must be the same size.';
 const NO_RANGES = 'Takes single values, not ranges.';
 const SAME_SIZE_ALL = 'All the ranges must be the same size.';
@@ -408,7 +408,10 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   TEXTBEFORE: { args: 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', summary: 'The text before a delimiter.' },
   TEXTJOIN: { args: 'delimiter, ignore_empty, text1, ...', summary: 'Joins text with a separator between each piece.' },
   TEXTSPLIT: { args: 'text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]', summary: 'Splits text into a block of cells by column and row separators.', limit: ARRAY_LIMIT },
-  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, # ?/? fractions, and Y/M/D plus English mmm/dddd names; scientific and AM/PM are refused.' },
+  REGEXTEST: { args: 'text, pattern, [case_sensitivity]', summary: 'TRUE when any part of the text matches the regex pattern (Workbook Forge Excel-regex subset, not full PCRE).' },
+  REGEXEXTRACT: { args: 'text, pattern, [return_mode], [case_sensitivity]', summary: 'Extracts the first match, all matches, or capturing groups from a regex pattern.', limit: ARRAY_LIMIT },
+  REGEXREPLACE: { args: 'text, pattern, replacement, [occurrence], [case_sensitivity]', summary: 'Replaces regex matches; occurrence 0 replaces all, negative counts from the end.' },
+  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, 0.00E+00/##0.0E+0 scientific, # ?/? fractions, and Y/M/D plus English mmm/dddd names; AM/PM clocks are refused.' },
   TRIM: { args: 'text', summary: 'Removes extra spaces.' },
   UPPER: { args: 'text', summary: 'Text in upper case.' },
 
@@ -461,8 +464,8 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   SORTBY: { args: 'array, by_array1, [sort_order1], ...', summary: 'A range sorted by one or more companion columns or rows.', limit: ARRAY_LIMIT },
   UNIQUE: { args: 'array, [by_col], [exactly_once]', summary: 'The distinct rows or columns of a range.', limit: ARRAY_LIMIT },
   VLOOKUP: { args: 'lookup_value, table_array, col_index_num, [range_lookup]', summary: 'Finds a value in the first column and returns one from the same row.' },
-  XLOOKUP: { args: 'lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]', summary: 'Finds a value in one range and returns the matching item from another.', limit: EXACT_ONLY },
-  XMATCH: { args: 'lookup_value, lookup_array, [match_mode], [search_mode]', summary: 'The position of a value in a row or column.', limit: EXACT_ONLY },
+  XLOOKUP: { args: 'lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]', summary: 'Finds a value in one range and returns the matching item from another.', limit: LOOKUP_MODES },
+  XMATCH: { args: 'lookup_value, lookup_array, [match_mode], [search_mode]', summary: 'The position of a value in a row or column.', limit: LOOKUP_MODES },
 
   AREAS: { args: 'reference', summary: 'How many blocks of cells a reference names.', limit: 'Union references are not parsed, so a comma-separated list of areas cannot be entered.' },
   FORMULATEXT: { args: 'reference', summary: 'The formula in a cell as formula-bar text.', limit: 'Needs authored formula text from the workbook or an evaluate formulas map.' },

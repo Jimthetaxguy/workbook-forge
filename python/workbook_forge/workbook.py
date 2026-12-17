@@ -631,6 +631,44 @@ def _validate_text_length(value: str, label: str, max_utf16_units: int | None) -
         raise ValueError(f"{label} exceeds Excel's {max_utf16_units}-character limit")
 
 
+# Spec 03: cell_text_utf16 — same unit count as model.MAX_TEXT_LENGTH_UNITS.
+_CELL_TEXT_UTF16 = 32_767
+
+
+def _utf16_text_units(text: str) -> int:
+    return sum(2 if ord(char) > 0xFFFF else 1 for char in text)
+
+
+def _refuse_oversized_cell_text(
+    text: str, *, sheet: str | None = None, address: str | None = None
+) -> None:
+    """Refuse before retaining an oversize cell string (intake SST / inlineStr)."""
+    observed = _utf16_text_units(text)
+    if observed <= _CELL_TEXT_UTF16:
+        return
+    location = f"{sheet}!{address}: " if sheet and address else ""
+    raise WorkbookError(
+        f"{location}cell_text_utf16 exceeded: observed {observed} (limit {_CELL_TEXT_UTF16})",
+        code="resource_limit",
+    )
+
+
+def _refuse_workbook_populated_cells(observed: int) -> None:
+    """Spec 03: workbook_populated_cells — refuse before retaining an oversize model.
+
+    Reuses ``python_engine.MAX_WORKBOOK_CELLS`` (lazy import avoids import cycles).
+    Workbook-wide: no sheet/address on the message.
+    """
+    from .python_engine import MAX_WORKBOOK_CELLS, workbook_populated_cells_message
+
+    if observed <= MAX_WORKBOOK_CELLS:
+        return
+    raise WorkbookError(
+        workbook_populated_cells_message(observed),
+        code="resource_limit",
+    )
+
+
 def _string_part_text(value: str, label: str, max_utf16_units: int) -> str:
     """The form of a cell string as a string part stores it.
 
@@ -1563,6 +1601,7 @@ class Workbook:
         if sheets is None:
             raise WorkbookError("workbook has no sheet collection")
         folded_names: set[str] = set()
+        cell_work = [0]
         for sheet in sheets.findall(_q("sheet")):
             name = sheet.attrib.get("name")
             rid = sheet.attrib.get(f"{{{REL_DOC}}}id")
@@ -1616,7 +1655,7 @@ class Workbook:
                 )
             self._sheet_parts[name] = part
             self._sheet_roots[name] = worksheet_root
-            self._cells[name] = self._index_cells(worksheet_root)
+            self._cells[name] = self._index_cells(worksheet_root, cell_work=cell_work)
             self._table_formula_ranges[name.casefold()] = self._load_table_formula_ranges(
                 name, worksheet_root, part
             )
@@ -1858,11 +1897,17 @@ class Workbook:
         return self._content_type_defaults.get(extension)
 
     @staticmethod
-    def _index_cells(root: ET.Element) -> dict[str, ET.Element]:
+    def _index_cells(
+        root: ET.Element, *, cell_work: list[int] | None = None
+    ) -> dict[str, ET.Element]:
         """Index worksheet cells in one sheetData walk.
 
         Validates row/cell coordinates and scalar payload shape while building
         the address map so import does not traverse sheetData twice.
+
+        When ``cell_work`` is provided (initial package load), each cell bumps
+        the workbook-wide populated count and Spec 03 refuses past
+        ``MAX_WORKBOOK_CELLS`` before the oversize model is retained.
         """
         result: dict[str, ET.Element] = {}
         for row in select_path(root, MAIN, ("worksheet", "sheetData", "row")):
@@ -1904,6 +1949,9 @@ class Workbook:
                 normalized = _normal_address(address)
                 if normalized in result:
                     raise UnsupportedWorkbook(f"duplicate cell address: {normalized}")
+                if cell_work is not None:
+                    cell_work[0] += 1
+                    _refuse_workbook_populated_cells(cell_work[0])
                 result[normalized] = cell
         return result
 
@@ -1949,7 +1997,10 @@ class Workbook:
                     continue
                 depth -= 1
                 if element.tag == _q("si"):
-                    strings.append(Workbook._inline_text(element))
+                    item = Workbook._inline_text(element)
+                    # Spec 03: refuse before retaining an oversized SST item.
+                    _refuse_oversized_cell_text(item)
+                    strings.append(item)
                     element.clear()
         except XMLLimitError as exc:
             raise UnsupportedWorkbook(f"{exc}: {part}") from exc
@@ -1990,13 +2041,19 @@ class Workbook:
                 value = self._shared_strings[int(value)]
             except (ValueError, IndexError) as exc:
                 raise WorkbookError("invalid shared-string index") from exc
+            if isinstance(value, str):
+                _refuse_oversized_cell_text(value, sheet=sheet, address=address)
         elif cell_type == "inlineStr":
             inline = element.find(_q("is"))
             value = "" if inline is None else self._inline_text(inline)
+            if isinstance(value, str):
+                _refuse_oversized_cell_text(value, sheet=sheet, address=address)
         elif cell_type in ("str", "d"):
             value = "" if value_node is not None and value is None else value
             if value is not None:
                 value = decode_ooxml_escapes(value)
+                if isinstance(value, str) and cell_type == "str":
+                    _refuse_oversized_cell_text(value, sheet=sheet, address=address)
         elif cell_type == "b" and value is not None:
             if value not in {"0", "1"}:
                 raise WorkbookError(f"invalid Boolean value at {address}")

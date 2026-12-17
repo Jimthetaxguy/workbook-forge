@@ -30,10 +30,10 @@ ENGINE_MODULES = {
     "rust": "workbook_forge._native",
 }
 
-# Binary search modes both engines parse and neither calculates.
-MATCH_MODE = "XLOOKUP(1,B1:B1,C1:C1,,0,2)"
-SEARCH_MODE = "XLOOKUP(1,B1:B1,C1:C1,,0,-2)"
-XMATCH_MODE = "XMATCH(1,B1:B1,0,2)"
+# Approximate/wildcard + binary search_mode stays a typed refusal.
+MATCH_MODE = "XLOOKUP(1,B1:B1,C1:C1,,1,2)"
+SEARCH_MODE = "XLOOKUP(1,B1:B1,C1:C1,,-1,-2)"
+XMATCH_MODE = "XMATCH(1,B1:B1,2,2)"
 
 # Every wrapper evaluates the unsupported call. ``{x}`` is replaced by it.
 MASKING_WRAPPERS = [
@@ -160,9 +160,13 @@ def test_standalone_evaluate_keeps_an_unknown_function_refusal(formula):
 def test_standalone_evaluate_keeps_an_unsupported_mode_refusal(wrapper):
     cells = {"B1": 1, "C1": 2}
     result = evaluate(wrapper.format(x=MATCH_MODE), cells)
-    assert result == ErrorValue("#VALUE!", "XLOOKUP binary search_mode is unsupported")
+    assert result == ErrorValue(
+        "#VALUE!", "XLOOKUP binary search_mode supports exact match_mode only"
+    )
     result = evaluate(wrapper.format(x=SEARCH_MODE), cells)
-    assert result == ErrorValue("#VALUE!", "XLOOKUP binary search_mode is unsupported")
+    assert result == ErrorValue(
+        "#VALUE!", "XLOOKUP binary search_mode supports exact match_mode only"
+    )
 
 
 def test_standalone_evaluate_still_skips_an_unevaluated_unknown_function():

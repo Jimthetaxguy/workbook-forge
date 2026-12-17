@@ -20,6 +20,125 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 21 ISTEXT
+
+- **Change:** Added scalar `ISTEXT` to generated-source profile 21 for
+  independent Rust and Python runtimes. Profiles 2–20 stay frozen; packaged CLI
+  default moves to `graph-v21`. Runtime type-tests the evaluated value (no
+  shared `number()` coercer): TRUE for text tags including empty text `""`;
+  numbers, logicals, blanks, and errors → FALSE (errors do not propagate).
+  Ranges refused at compile time (`unsupported_shape`); wrong arity →
+  `unsupported_formula`. Continues the info batch after ISNUMBER.
+- **Expected values:** Microsoft IS functions + catalog type_profile exact
+  booleans only (`ISTEXT("abc")=TRUE`, `ISTEXT("")=TRUE`, `ISTEXT("2")=TRUE`,
+  numbers/logicals/blanks/`#N/A` → FALSE) — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
+## 2026-12-16 — MULTINOMIAL / SERIESSUM thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine math leftovers
+  `MULTINOMIAL` / `SERIESSUM`. Fixtures 4,105→4,117 (+12). Stacked on
+  MINA/COUNTBLANK densify (#376 on #374→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, or MINA/COUNTBLANK name sets.
+- **Names:** `MULTINOMIAL`, `SERIESSUM` only. Case ids avoid the four existing
+  main `multinomial*` / `seriessum*` rows and sibling densify lanes.
+- **Expected values:** Independent exact multinomial coefficients
+  `N!/(n1!…nk!)` and finite integer power-series partial sums
+  `Σ a_i · x^(n+i·m)` — never either engine. No new float `General` SERIESSUM
+  rows (MS cosine example already on tip).
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — Multi-IV LINEST (2+ independent variables)
+
+- **Change:** Dual-engine `LINEST` multiple regression via normal equations in
+  `worksheet_functions` (Python + Rust). Column (or transposed row) known_y's
+  with multi-column/row known_x's return `{mn,...,m1,b}` and the optional stats
+  block (se from `(X'X)^-1`, df=`n-k-1`, F with k numerator df). With `const`
+  TRUE, predictors are centered before the solve so large-offset known_x stay
+  well-conditioned (independent `{3,2,-199999995}` offset fixture). Predictor
+  columns are max-abs scaled before a scale-aware pivot floor (coeffs and
+  covariance transformed back) so mixed-unit full-rank designs succeed while
+  centered collinear predictors still return `#NUM!`; predictor count is
+  capped at the matrix 64-dimension bound and underdetermined designs refuse
+  before allocating normal equations. Covariance unscale runs only when stats
+  are requested so tiny-scale underflow cannot spoil coefficient-only results.
+  Fixtures also pin exact 2-IV coefficients and ROUND/F/r² stats; singular
+  designs `#NUM!` (no collinear-column drop). Covariance unscale divides each
+  column scale separately so large-scale products do not overflow representable
+  SE. Constant predictors with const TRUE stay zero after centering (no
+  roundoff-normalized unit column); residuals use centered/scaled coordinates
+  so large-offset perfect fits keep R²=1. Predictor means use an
+  observation-sized anchor before averaging (predictors and response);
+  equal-length single-predictor vectors keep the one-variable path across
+  orientations. Intercept reconstruction keeps anchors and mean-shifts
+  separate so large-magnitude means cannot round away the shift; coefficient-
+  only fits return before residual squares so huge slopes cannot overflow
+  `ssresid`. Multi-IV standard errors use scaled `(X'X)^-1` diagonals divided
+  by column scales after the square root so an unrepresentable original-space
+  covariance cannot spoil a representable SE. Intercept reconstruction
+  frexp-aligns signed anchor/mean-shift products (with Dekker product errors)
+  before a compensated sum; observation anchoring falls back when opposite-sign
+  subtraction overflows or when `anchor+(value-anchor)` cannot restore a
+  smaller observation; `X'y` uses raw working responses (no materialized
+  `y/y_scale`) with a frexp/Dekker `(inv·scaled_x)·y/x_scale` fallback when
+  intermediates overflow; residual/total SS use response-scaled coordinates
+  so tiny finite y cannot underflow into a false perfect fit. Wide-range y
+  (const TRUE/FALSE), huge finite y, canceling anchors, and tiny unused
+  predictors cannot drop or overflow representable coeffs. Coverage/catalog
+  counts unchanged (`LINEST` already conformance-tested); fixtures 4,418→4,469 (restacked onto main through Formula Lab #293 and crate license-file checksums #301 / `54947f1`).
+  Displayed multi-IV SS restore uses range-safe `value·scale·scale` (no
+  materialized `y_scale²`) so scales near `1e154` keep representable ssreg /
+  ssresid. Multi-IV `X'y` uses compensated product sums so canceling huge y
+  (e.g. `±1e16` with ±1 leftovers) cannot drop a unit from a representable
+  cross-product. Predictor columns and the anchored response scale before mean
+  subtraction so `±1.7e308` zero-anchor designs and asymmetric opposite-sign y
+  stay finite; `X'X`/`X'y` frexp-fold
+  `design·y/scale` so tiny predictors under a huge column scale are not lost.
+  Working slopes use a direct normal-equation solve (exact zeros survive);
+  response-scale restore frexp-folds `working·response_scale/x_scale` so a
+  nonzero working slope cannot underflow through `/x_scale` before units are
+  restored. Full-array scale-before-y-mean fixture `{0,1.7e308,0}`; combine
+  response/x-scale underflow guard.
+- **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
+  collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  independent arithmetic (often via `ROUND`) only — never from either engine.
+  Array preview only (no spill). Did not edit `__init__.py` / `lib.rs` Call
+  early arms.
+
+## 2026-12-16 — REGEXEXTRACT / REGEXREPLACE / REGEXTEST
+
+- **Change:** Dual-engine `REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE`
+  behind an explicit Excel-regex semantic profile (not a full PCRE2 claim).
+  Shared subset covers Microsoft's documented examples; lookaround,
+  PCRE `(?<name>…)` named capturing groups, pattern backreferences,
+  possessive quantifiers, nested quantified groups, recursion/verbs, Unicode
+  property escapes, and empty patterns refuse with `#VALUE!`. Escape- and
+  class-aware refuse scans; `$` is absolute end; `$n`/`$$` replacement only.
+  `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
+- **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
+  crates in `catalog/dependency-licenses.json`.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,445
+  (+41), sources 496→499, semantic specs 466→469.
+- **Codex tip fix (`40674f4` follow-up):** ReDoS nested-group refuse; Rust
+  `$1x` expander parity; `$` trailing-newline absolute-end; `\++` / `[?+]`
+  false-refuse fixed with shared fixtures.
+- **Codex tip fix (`fd22394` follow-up):** Bound `REGEXREPLACE` UTF-16 length
+  while building; normalize adjacent empty matches (Python/PCRE-like) for
+  replace/extract; fixtures for `a*`/`xx`, extract mode-1 width, and
+  oversized replace `#VALUE!`.
+- **Codex tip fix (`9df7243` follow-up):** ASCII-only `\w`/`\d`/`\s`/`\b`
+  shorthands in both engines (Python `re.ASCII`; Rust ASCII rewrite with Unicode mode on so `.`/`[^…]`/`\W` stay UTF-8-safe).
+- **Restack:** onto `main` @ `bafe82e` (through PI #348 / COS #358 and intervening source-compiler profiles).
+- **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
+  BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
+- **Base:** Restacked onto `main` after #289 (`8a2c886`).
+
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 
 - **Change:** Dual-engine INDEX attaches reference provenance only when its
@@ -36,6 +155,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Follow-up:** one-cell OFFSET returns a bare scalar and relies on AST
   `returns_reference`; INDEX now treats that first argument as a reference
   source so `COUNT(INDEX(OFFSET(A1,0,0),1))` stays 0 with TRUE.
+
 ## 2026-12-16 — Evaluator peels (Python TVM catch-up + AMOR*)
 
 - **Change:** Zero-behavior moves: Python TVM payment family (`FV`/`PV`/`PMT`/
@@ -46,8 +166,21 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Left in entry modules:** coupon day-count helpers; Rust positional
   text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; delimiter
   helper still shared with TEXTSPLIT).
-- **Docs:** P1-B1 advanced; insights appendix regenerated.
+- **Docs:** P1-B1 advanced; insights audit regenerated.
 - **Restack note:** Rebased onto `main` through #287 (`33824d1`).
+
+## 2026-12-16 — Spec 12 nine-function composition catalog
+
+- **Change:** Composition extract / place allowlist expands from `SUM` / `IF`
+  to the closed nine-function primitive catalog: `AVERAGE`, `MIN`, `MAX`,
+  `COUNT`, `IFERROR`, `ROUND`, `ABS` (plus existing arithmetic / `SUM` /
+  `IF`). Aggregate range flattening and place fold-back cover all five
+  flatten hosts. Shared `fixtures/composition-cases.jsonl` gains happy-path
+  and `profile_difference` cases (bool/text under AVERAGE / COUNT; text under
+  AVERAGE). Expecteds from independent arithmetic / Microsoft profile notes;
+  never either engine. No `schema_version` / `model_version` bump.
+- **Out of slice:** array constants, spill, structured refs, defined-name
+  placement, agent `extract` operation, adding `NA` to the catalog.
 
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 
@@ -1041,6 +1174,203 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS remain
   `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
   in generated source.
+
+## 2026-12-16 — TEXT scientific notation (`0.00E+00` / `##0.0E+0`)
+
+- **Change:** Dual-engine `TEXT` format deepen for scientific codes
+  (`0.00E+00`, `##0.0E+0`, and the same mantissa/`E`/`e`/`+/-`/exponent-width
+  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,433 on restack onto main (+15 scientific TEXT, including underflow/subnormal/rounding/group-overflow guards). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT page
+  (`TEXT(12200000,"0.00E+00")=1.22E+07`) and independent mantissa/exponent
+  arithmetic (including Excel built-in `##0.0E+0` engineering-style exponent
+  grouping) — never either engine. Subnormal rows use independent IEEE
+  binary64 literal rounding plus log10 mantissa (e.g. `5E-324` → `4.94E-324`).
+- **P1 fix:** Scientific normalize no longer builds `10**raw_exp` (which
+  underflows to zero for tiny magnitudes and hung the ×10 loop). Both
+  engines form the mantissa as `10^(log10 − floor(log10))`, snap the
+  exponent group, and refuse a non-finite/zero mantissa with `#NUM!`.
+- **P2 fix:** Prefer `magnitude / 10**raw_exp` when that scale is a finite
+  *normal* so rounding boundaries stay exact (`TEXT(10050,"0.00E+00")` →
+  `1.01E+04`); use fractional-log10 when the scale is zero/non-finite/
+  subnormal so precision-depleted powers of ten cannot distort the mantissa
+  (`1E-322` → `9.88E-323`). Integer-placeholder groups above 308 (where
+  `10**group` is not finite in binary64) return `#NUM!` so IFERROR can
+  catch them.
+- **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
+  remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
+## 2026-12-16 — XLOOKUP/XMATCH binary search_mode ±2 (exact)
+
+- **Change:** Dual-engine exact `match_mode` `0` accepts binary
+  `search_mode` `2` (ascending) and `-2` (descending) on fixture-authored
+  sorted inputs. Approximate or wildcard combined with binary stays a typed
+  `unsupported_formula` refusal. Fixtures 4,009→4,017. No
+  `schema_version` / `model_version` bump. Source profile 6 remains
+  exact-linear only (engines ahead; equivalence-probe divergence).
+- **Expected values:** Independent positions on authored sorted vectors and
+  Microsoft's sorted-input contract — never either engine; no Jim Excel;
+  unsorted / approx+binary / wildcard+binary out of fixture claims.
+- **Profiles:** `docs/behavior-profiles.md` quotes the MS ascending/
+  descending contract and unsorted warning. Mixed-type midpoints during
+  binary search refuse (`unsupported_formula`) rather than a false `#N/A`.
+
+## 2026-12-16 — Spec 12 composition extract/place (bounded first slice)
+
+- **Change:** New `python/workbook_forge/compositions.py` and
+  `rust/src/compositions.rs` with `extract` / `place` / `render` for scalar
+  arithmetic (`+ - * /`, unary `-`), `SUM`, and `IF`. Companion schema
+  `schemas/composition-extraction.v1.schema.json` and shared fixture
+  `fixtures/composition-cases.jsonl` (hand-derived expecteds). Dual-engine
+  round-trip and value checks. No `schema_version` / `model_version` bump; no
+  agent wire-format change. Inherited refusal codes gain the PrimitiveError /
+  composition blocker tokens.
+- **Out of slice:** full nine-function catalog, array constants, spill,
+  structured refs, defined-name placement, agent `extract` operation.
+
+## 2026-12-16 — PERCENTRANK* / thin ISBLANK·ISTEXT·ISLOGICAL densify
+
+- **Change:** Added 12 shared fixture cases densifying thin `PERCENTRANK*`,
+  `ISTEXT`, `ISLOGICAL`, and `ISBLANK` coverage outside the IM*/database and
+  BIT/engineering densify lanes. Fixtures 4,021→4,033. Avoided #284 tip ids
+  `percentrank-matches-percentrank-inc` / `percentrank-min`.
+- **Expected values:** Microsoft PERCENTRANK / PERCENTRANK.INC / PERCENTRANK.EXC
+  printed example digits and significance `< 1 → #NUM!` remarks; Microsoft IS
+  functions examples (`ISTEXT("Region1")`, `ISLOGICAL("TRUE")`, `ISBLANK` on
+  `"Gold"`) plus type-table negatives for numbers — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; stacked on sparse-stats #329.
+
+## 2026-12-16 — Sparse stats/compat fixtures (AVEDEV family)
+
+- **Change:** Added 12 shared fixture cases densifying thin descriptive-stats
+  coverage outside the IM*/database densify ladder: `AVEDEV`, `GEOMEAN`,
+  `HARMEAN`, `TRIMMEAN`, and one integer `STANDARDIZE` case. Fixtures
+  4,418→4,430. Skipped duplicate tip ids already on main via #284 (`standardize-nonpos-sd`,
+  `standardize-independent-zero`).
+- **Expected values:** Microsoft AVEDEV / TRIMMEAN printed digits (via
+  `ROUND`); Microsoft GEOMEAN/HARMEAN/TRIMMEAN/STANDARDIZE domain `#NUM!`
+  remarks; independent exact integers / halves (`AVEDEV(1,3)=1`,
+  `GEOMEAN(1,4)=2`, `HARMEAN(2,6)=3`, `STANDARDIZE(5,3,1)=2`) — never either
+  engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; independent of #323 / batch 11+.
+
+## 2026-12-16 — MINA / COUNTBLANK thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine A-variant min and blank
+  counter helpers `MINA` / `COUNTBLANK`. Fixtures 4,093→4,105 (+12). Stacked on
+  DELTA/GESTEP densify (#374 on #370→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, or DELTA/GESTEP name sets. `MAXA` left alone (still 5 on tip).
+- **Names:** `MINA`, `COUNTBLANK` only. Case ids avoid the five existing main
+  `mina*` / `countblank*` rows and sibling densify lanes.
+- **Expected values:** Microsoft MINA/COUNTBLANK published examples / remarks
+  (empty→0, TRUE/FALSE coercion, text-in-ref ignored, direct numeric text,
+  COUNTBLANK layout / empty text / zeros) and independent exact integer min /
+  blank counts — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — DELTA / GESTEP thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine engineering equality /
+  threshold helpers `DELTA` / `GESTEP`. Fixtures 4,081→4,093 (+12). Stacked on
+  SUMX* densify (#370 on CONVERT→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT, or
+  SUMX* name sets.
+- **Names:** `DELTA`, `GESTEP` only. Case ids avoid the seven existing main
+  `delta*` / `gestep*` rows and sibling densify lanes.
+- **Expected values:** Microsoft DELTA/GESTEP published examples / remarks
+  (omitted defaults, filter-sum counting) and independent Kronecker / `≥`
+  exact integers `0`/`1`/`2` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — SUMX* pairwise thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine pairwise sum-of-squares
+  helpers `SUMX2MY2` / `SUMX2PY2` / `SUMXMY2`. Fixtures 4,069→4,081 (+12).
+  Stacked on CONVERT densify (#365 on #363/#360/#355/#350); does not touch
+  IM*/database, PERCENTRANK-info, BIT*/octal, regression, securities,
+  ISERR*, or CONVERT name sets.
+- **Names:** `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2` only. Case ids avoid the four
+  existing main `sumx*` rows and sibling densify lanes.
+- **Expected values:** Microsoft SUMX* published examples / remarks and
+  independent exact integer `Σ` arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — CONVERT unit thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine `CONVERT` unit groups
+  still uncovered after the initial complex/CONVERT catalog batch. Fixtures
+  4,057→4,069 (+12). Stacked on ISERR/ISERROR/ISNA densify (#363 on #360/#355/#350);
+  does not touch IM*/database, PERCENTRANK-info, BIT*/octal, regression,
+  securities, HEX2OCT*, or DELTA/GESTEP name sets.
+- **Names:** `CONVERT` only. Case ids avoid the sixteen existing main
+  `convert-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft CONVERT unit-table / remarks and independent
+  SI arithmetic (atm, dyne, gauss, hectare, mph, yard, Nmi, ozm, Wh) — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — ISERR/ISERROR/ISNA info-error thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine info-error predicates
+  (`ISERR`, `ISERROR`, `ISNA`). Fixtures 4,045→4,057 (+12). Stacked on
+  securities / discount–maturity densify (#360 on #355/#350); does not touch
+  IM*/database, PERCENTRANK-info (`ISBLANK`/`ISTEXT`/`ISLOGICAL`), BIT*,
+  regression, or securities name sets.
+- **Names:** `ISERR`, `ISERROR`, `ISNA` only. Case ids avoid collisions with
+  the eight existing main ISERR* rows and sibling densify lanes.
+- **Expected values:** Microsoft IS-functions Example 2 / taxonomy and
+  independent exact booleans — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — Securities / discount–maturity thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine discount / maturity /
+  treasury helpers (`RECEIVED`, `YIELDDISC`, `YIELDMAT`, `TBILLYIELD`,
+  `INTRATE`, `TBILLEQ`, `PRICEDISC`). Fixtures 4,033→4,045 (+12). Stacked on
+  regression-family densify (#355 on BIT #350); does not touch IM*/database,
+  PERCENTRANK, or BIT*/engineering name sets.
+- **Names:** `RECEIVED`, `YIELDDISC`, `YIELDMAT`, `TBILLYIELD`, `INTRATE`,
+  `TBILLEQ`, `PRICEDISC`. Case ids avoid collisions with #350/#355 tip rows and
+  existing main securities fixtures.
+- **Expected values:** Microsoft Support domain remarks and independent
+  day-count / discount arithmetic (short-period RECEIVED Actual/360;
+  TBILLYIELD from independent TBILLPRICE at 5%) — never either engine. Floats
+  wrapped in `ROUND` where needed.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — Regression-family thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine regression /
+  forecast helpers (`INTERCEPT`, `PEARSON`, `RSQ`, `STEYX`, `FORECAST`,
+  `FORECAST.LINEAR`). Fixtures 4,430→4,442 (+12). Stacked on BIT*/engineering
+  densify tip; does not touch IM*/database densify or PERCENTRANK lanes.
+- **Names:** `PEARSON`, `RSQ`, `STEYX`, `INTERCEPT`, `FORECAST.LINEAR`,
+  `FORECAST`. Case ids avoid collisions with BIT tip, IM densify stacks, and
+  existing main regression rows.
+- **Expected values:** Microsoft Support published examples / domain remarks
+  and independent OLS arithmetic (LINEST sales month-9 → 11000) — never
+  either engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-16 — BIT*/engineering thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine BIT* remainders and
+  cheap engineering base-conversion names. Fixtures 4,418→4,430 (+12) after
+  restack onto current main.
+- **Names:** `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `BITAND`, `OCT2DEC`,
+  `DEC2OCT`, `OCT2HEX`.
+- **Expected values:** Microsoft domain remarks and independent binary /
+  octal/hex arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
 
 ## 2026-12-15 — Evaluator peels (NPER / depreciation / WORKINGDAY*)
 

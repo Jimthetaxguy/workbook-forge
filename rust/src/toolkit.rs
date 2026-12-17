@@ -5,8 +5,8 @@
 use crate::lookup_index::LookupCaches;
 use crate::volatile::{CalcContext, VOLATILE_FUNCTIONS};
 use crate::{
-    DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value, defined_name_error_code,
-    evaluate_result_with_workbook_meta,
+    ARRAY_VALUE_JSON_BYTES, DefinedNames, Expr, FormulaError, FormulaResult, Parser, Value,
+    array_value_json_bytes_message, defined_name_error_code, evaluate_result_with_workbook_meta,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value as JsonValue, json};
@@ -26,6 +26,106 @@ pub const MAX_RESULT_CELLS: usize = 100_000;
 /// Rectangular formula ranges stay compact in the graph; evaluation still
 /// materializes them. Cap matches ``MAX_WORKBOOK_CELLS``.
 pub const MAX_RANGE_EVAL_CELLS: usize = 1_000_000;
+
+/// Spec 03 pinned phrase for the workbook-wide populated-cell budget.
+pub fn workbook_populated_cells_message(observed: usize) -> String {
+    format!("workbook_populated_cells exceeded: observed {observed} (limit {MAX_WORKBOOK_CELLS})")
+}
+
+/// Refuse when ``observed`` is past ``MAX_WORKBOOK_CELLS`` (synthetic tests call this).
+pub fn check_workbook_populated_cells(observed: usize) -> Result<(), ToolkitError> {
+    if observed > MAX_WORKBOOK_CELLS {
+        return Err(ToolkitError::new(
+            "resource_limit",
+            workbook_populated_cells_message(observed),
+        ));
+    }
+    Ok(())
+}
+
+/// UTF-8 length of compact JSON (serde default; no pretty-print whitespace).
+///
+/// Full count for independent arithmetic on bounded fixtures (~1 MiB). Admit
+/// paths use [`admit_array_wire`], which early-exits past the budget.
+pub fn compact_json_utf8_bytes<T: Serialize>(value: &T) -> Result<usize, ToolkitError> {
+    struct Counter {
+        bytes: usize,
+    }
+    impl std::io::Write for Counter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.bytes = self.bytes.saturating_add(buf.len());
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = Counter { bytes: 0 };
+    serde_json::to_writer(&mut counter, value).map_err(|error| {
+        ToolkitError::new(
+            "invalid_value",
+            format!("array wire is not valid JSON: {error}"),
+        )
+    })?;
+    Ok(counter.bytes)
+}
+
+/// Refuse when compact UTF-8 JSON for an array wire value exceeds Spec 03.
+pub fn check_array_value_json_bytes(observed: usize) -> Result<(), ToolkitError> {
+    if observed > ARRAY_VALUE_JSON_BYTES {
+        return Err(ToolkitError::new(
+            "resource_limit",
+            array_value_json_bytes_message(observed),
+        ));
+    }
+    Ok(())
+}
+
+/// Admit an ArrayValue wire object ``{"rows": ...}`` under Spec 03 JSON bytes.
+///
+/// Early-exit streaming: stop as soon as compact UTF-8 crosses 1 MiB so a
+/// text-heavy under-element-cap array is not fully re-encoded when rejected.
+pub fn admit_array_wire(wire: &CalculatedValue) -> Result<(), ToolkitError> {
+    match wire {
+        CalculatedValue::Array { .. } => {
+            struct Counter {
+                bytes: usize,
+                exceeded: bool,
+            }
+            impl std::io::Write for Counter {
+                fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                    self.bytes = self.bytes.saturating_add(buf.len());
+                    if self.bytes > ARRAY_VALUE_JSON_BYTES {
+                        self.exceeded = true;
+                        return Err(std::io::Error::other("array JSON byte limit"));
+                    }
+                    Ok(buf.len())
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            let mut counter = Counter {
+                bytes: 0,
+                exceeded: false,
+            };
+            if let Err(error) = serde_json::to_writer(&mut counter, wire) {
+                if counter.exceeded {
+                    return Err(ToolkitError::new(
+                        "resource_limit",
+                        array_value_json_bytes_message(counter.bytes),
+                    ));
+                }
+                return Err(ToolkitError::new(
+                    "invalid_value",
+                    format!("array wire is not valid JSON: {error}"),
+                ));
+            }
+            Ok(())
+        }
+        CalculatedValue::Scalar(_) => Ok(()),
+    }
+}
 /// Catalog parity is checked by the regression suite.
 pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "ABS",
@@ -374,6 +474,9 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "RANK.EQ",
     "RATE",
     "RECEIVED",
+    "REGEXEXTRACT",
+    "REGEXREPLACE",
+    "REGEXTEST",
     "REPLACE",
     "REPT",
     "RIGHT",
@@ -585,8 +688,8 @@ pub enum CalculatedValue {
     Array { rows: Vec<Vec<CellValue>> },
 }
 impl CalculatedValue {
-    fn from_result(value: FormulaResult) -> Self {
-        match value {
+    fn from_result(value: FormulaResult) -> Result<Self, ToolkitError> {
+        let calculated = match value {
             FormulaResult::Scalar(value) => Self::Scalar(CellValue::from_engine(&value)),
             FormulaResult::Array(array) => Self::Array {
                 rows: array
@@ -595,7 +698,9 @@ impl CalculatedValue {
                     .map(|row| row.iter().map(CellValue::from_engine).collect())
                     .collect(),
             },
-        }
+        };
+        admit_array_wire(&calculated)?;
+        Ok(calculated)
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -836,6 +941,7 @@ impl From<FormulaError> for ToolkitError {
     fn from(error: FormulaError) -> Self {
         let code = match &error {
             FormulaError::Parse(_) => "parse_error",
+            FormulaError::ResourceLimit(_) => "resource_limit",
             FormulaError::Unsupported(reason) => {
                 defined_name_error_code(reason).unwrap_or("unsupported_formula")
             }
@@ -845,6 +951,7 @@ impl From<FormulaError> for ToolkitError {
         // The diagnostic keeps that code and stores the reason itself.
         let message = match error {
             FormulaError::Unsupported(reason) => reason,
+            FormulaError::ResourceLimit(message) => message,
             other => other.to_string(),
         };
         Self::new(code, message)
@@ -913,7 +1020,7 @@ impl CellReference {
             None => self.address(),
         }
     }
-    fn shifted(&self, row_delta: i32, column_delta: i32) -> Result<Self, ToolkitError> {
+    pub(crate) fn shifted(&self, row_delta: i32, column_delta: i32) -> Result<Self, ToolkitError> {
         let mut result = self.clone();
         let row = i64::from(self.row)
             + if self.absolute_row {
@@ -988,7 +1095,7 @@ fn validate_expression_depth(expr: &Expr) -> Result<(), ToolkitError> {
 /// A typed expression uses the same parser as the independent evaluator.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Expression {
-    inner: Expr,
+    pub(crate) inner: Expr,
 }
 impl Expression {
     pub fn parse(formula: &str) -> Result<Self, ToolkitError> {
@@ -1121,7 +1228,7 @@ pub struct FormulaReference {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<CellReference>,
 }
-fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
+pub(crate) fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, ToolkitError> {
     Ok(match expr {
         Expr::Number(_, token) => token.clone(),
         Expr::Text(s) => format!("\"{}\"", s.replace('"', "\"\"")),
@@ -1349,7 +1456,7 @@ fn canonical_address(address: &str) -> Result<String, ToolkitError> {
         reference.row as usize,
     ))
 }
-fn key(sheet: &str, address: &str) -> String {
+pub(crate) fn key(sheet: &str, address: &str) -> String {
     format!("{sheet}!{address}")
 }
 impl WorkbookModel {
@@ -1394,12 +1501,7 @@ impl WorkbookModel {
                 ));
             }
             count = count.saturating_add(sheet.cells.len());
-            if count > MAX_WORKBOOK_CELLS {
-                return Err(ToolkitError::new(
-                    "resource_limit",
-                    format!("workbook exceeds {MAX_WORKBOOK_CELLS} populated cells"),
-                ));
-            }
+            check_workbook_populated_cells(count)?;
             for (address, cell) in &sheet.cells {
                 if canonical_address(address)? != *address {
                     return Err(ToolkitError::new(
@@ -1714,10 +1816,10 @@ pub struct CalculationReport {
 type RangePrecedent = (String, u32, u32, u32, u32);
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Graph {
+pub(crate) struct Graph {
     volatile: BTreeSet<String>,
     dependencies: BTreeMap<String, BTreeSet<String>>,
-    errors: BTreeMap<String, ToolkitError>,
+    pub(crate) errors: BTreeMap<String, ToolkitError>,
     dependents: BTreeMap<String, BTreeSet<String>>,
     /// Compact multi-cell ranges: formula → (sheet, row1, col1, row2, col2).
     range_precedents: BTreeMap<String, Vec<RangePrecedent>>,
@@ -1841,7 +1943,10 @@ fn cell_precedents(
     result
 }
 impl Graph {
-    fn build(model: &WorkbookModel, names: Option<&DefinedNames>) -> Result<Self, ToolkitError> {
+    pub(crate) fn build(
+        model: &WorkbookModel,
+        names: Option<&DefinedNames>,
+    ) -> Result<Self, ToolkitError> {
         let mut graph = Self::default();
         for sheet in &model.sheets {
             for (address, cell) in &sheet.cells {
@@ -2044,7 +2149,7 @@ impl Graph {
         }
         Ok(())
     }
-    fn expanded_deps(&self, current: &str) -> BTreeSet<String> {
+    pub(crate) fn expanded_deps(&self, current: &str) -> BTreeSet<String> {
         let mut deps = self.dependencies.get(current).cloned().unwrap_or_default();
         if let Some(ranges) = self.range_precedents.get(current) {
             for (sheet, row_lo, col_lo, row_hi, col_hi) in ranges {
@@ -2287,7 +2392,7 @@ fn evaluate_node<'a>(
         Ok(FormulaResult::Scalar(Value::Blank)) => {
             Ok(CalculatedValue::Scalar(CellValue::Number(0.0)))
         }
-        Ok(value) => Ok(CalculatedValue::from_result(value)),
+        Ok(value) => CalculatedValue::from_result(value),
         Err(error) => match error.excel_code() {
             Some(code) => Ok(CalculatedValue::Scalar(CellValue::Error {
                 error: code.into(),

@@ -1,8 +1,8 @@
-"""Text, lookup, aggregate/stat, cash-flow, simple-financial, discount/maturity,
-coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers, base conversion,
-array-shaping, scalar math (including trigonometry), bitwise/BASE helpers, XOR,
-NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*, TVM payment family
-(FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
+"""Text (including REGEX*), lookup, aggregate/stat, cash-flow, simple-financial,
+discount/maturity, coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers,
+base conversion, array-shaping, scalar math (including trigonometry),
+bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
+TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
 FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
@@ -16,6 +16,7 @@ import decimal
 from bisect import bisect_left, bisect_right
 import math
 import re
+import sys
 from collections.abc import Callable, Mapping
 
 from . import (
@@ -56,9 +57,11 @@ from . import (
     _excel_ymd_to_serial,
     _excel_sunday_zero_weekday,
     _OPTIONAL_OMITTED,
+    _check_array_shape,
     _filter_matrix,
     _finite_number,
     _flatten,
+    _FormulaRefusal,
     _formula_array_result,
     _is_excel_leap_year,
     _join_text_bounded,
@@ -91,6 +94,10 @@ _FORMATTED_NUMBER_TEXT = re.compile(
 
 def _round_half_away_from_zero(value: float) -> float:
     """Round a finite number to an integer, resolving exact halves away from zero.
+
+    Local twin of ``workbook_forge._round_half_away_from_zero`` — that helper
+    lives after this module is imported from ``__init__``, so it cannot be
+    imported here without a circular-import failure.
     """
     rounded = math.floor(abs(value) + 0.5)
     return math.copysign(float(rounded), value)
@@ -107,6 +114,178 @@ _TEXT_FUNCTION_ARITY = {
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+_REGEX_FUNCTION_ARITY = {
+    "REGEXTEST": (2, 3),
+    "REGEXEXTRACT": (2, 4),
+    "REGEXREPLACE": (3, 5),
+}
+# Workbook Forge Excel-regex profile: refuse constructs outside the shared
+# subset so both engines agree (not a full PCRE2 claim). Scanners are
+# escape- and character-class-aware so literals like \++ stay usable.
+_REGEX_REPL_TOKEN = re.compile(r"\$(\d+)|\$\$")
+_MAX_REGEX_ARRAY_CELLS = 100_000
+
+
+def _regex_scan_profile(pattern: str) -> str | None:
+    """Return a refuse reason, or None when the pattern stays in-profile.
+
+    Walks the pattern with escape and ``[...]`` awareness. Also refuses a
+    group that contains a quantifier and is itself quantified — Python's
+    backtracking ``re`` can otherwise stall on workbook-supplied patterns
+    while Rust's linear-time engine would still finish.
+    """
+    if pattern == "":
+        return "empty"
+    length = len(pattern)
+    index = 0
+    in_class = False
+    # Stack entries: whether the open group body has seen a quantifier yet.
+    group_has_quantifier: list[bool] = []
+
+    def peek(offset: int = 0) -> str | None:
+        at = index + offset
+        return pattern[at] if at < length else None
+
+    def mark_quantifier_on_group() -> None:
+        if group_has_quantifier:
+            group_has_quantifier[-1] = True
+
+    while index < length:
+        ch = pattern[index]
+        if in_class:
+            if ch == "\\" and index + 1 < length:
+                index += 2
+                continue
+            if ch == "]":
+                in_class = False
+            index += 1
+            continue
+
+        if ch == "\\" and index + 1 < length:
+            nxt = pattern[index + 1]
+            if nxt in "123456789":
+                return "unsupported"
+            if nxt == "g" and peek(2) is not None and peek(2) in "<'":
+                return "unsupported"
+            if nxt in "pP" and peek(2) == "{":
+                return "unsupported"
+            if nxt == "K":
+                return "unsupported"
+            index += 2
+            continue
+
+        if ch == "[":
+            # Leading ] after [ or [^ is a class member, not the closer.
+            index += 1
+            if peek() == "^":
+                index += 1
+            if peek() == "]":
+                index += 1
+            in_class = True
+            continue
+
+        if ch == "(":
+            if peek(1) == "*":
+                return "unsupported"
+            if peek(1) == "?":
+                third = peek(2)
+                if third is None or third in "=!<":
+                    return "unsupported"  # lookaround or PCRE named group
+                if third in ">(":
+                    return "unsupported"
+                if third in "R0":
+                    return "unsupported"
+                if third == ":":
+                    # Non-capturing (? : …) — consume the prefix so '?' is not a quantifier.
+                    group_has_quantifier.append(False)
+                    index += 3
+                    continue
+                if third == "P" and peek(3) == "<":
+                    # Python/Rust (?P<name>…) — consume through the closing '>'.
+                    close = pattern.find(">", index + 4)
+                    if close == -1:
+                        return "unsupported"
+                    group_has_quantifier.append(False)
+                    index = close + 1
+                    continue
+                return "unsupported"
+            group_has_quantifier.append(False)
+            index += 1
+            continue
+
+        if ch == ")":
+            has_inner = group_has_quantifier.pop() if group_has_quantifier else False
+            index += 1
+            # Quantified group that itself contains a quantifier → nested refuse.
+            nxt = peek()
+            if has_inner:
+                mark_quantifier_on_group()
+                if nxt is not None and nxt in "+*?{":
+                    return "nested"
+            continue
+
+        if ch in "+*?":
+            mark_quantifier_on_group()
+            if peek(1) in {"+", "?"}:
+                return "unsupported"  # possessive or lazy
+            index += 1
+            continue
+
+        if ch == "{":
+            close = pattern.find("}", index + 1)
+            if close != -1 and any(c.isdigit() for c in pattern[index + 1 : close]):
+                mark_quantifier_on_group()
+                if close + 1 < length and pattern[close + 1] in "+?":
+                    return "unsupported"  # }+
+                index = close + 1
+                continue
+
+        index += 1
+
+    return None
+
+
+def _rewrite_excel_regex_end_anchors(pattern: str) -> str:
+    """Map unescaped ``$`` outside classes to ``\\Z`` (Rust-absolute end)."""
+    length = len(pattern)
+    index = 0
+    in_class = False
+    out: list[str] = []
+    while index < length:
+        ch = pattern[index]
+        if in_class:
+            out.append(ch)
+            if ch == "\\" and index + 1 < length:
+                out.append(pattern[index + 1])
+                index += 2
+                continue
+            if ch == "]":
+                in_class = False
+            index += 1
+            continue
+        if ch == "\\" and index + 1 < length:
+            out.append(ch)
+            out.append(pattern[index + 1])
+            index += 2
+            continue
+        if ch == "[":
+            out.append(ch)
+            index += 1
+            if index < length and pattern[index] == "^":
+                out.append("^")
+                index += 1
+            if index < length and pattern[index] == "]":
+                out.append("]")
+                index += 1
+            in_class = True
+            continue
+        if ch == "$":
+            out.append("\\Z")
+            index += 1
+            continue
+        out.append(ch)
+        index += 1
+    return "".join(out)
 _TEXT_FORMAT_ARITY = {
     "FIXED": (1, 3),
     "DOLLAR": (1, 2),
@@ -138,8 +317,13 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
+# Number/date paths still refuse bare E; scientific formats are handled first.
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
+# Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
+# exponent width zeros — Excel built-ins 0.00E+00 / ##0.0E+0 and the MS TEXT
+# scientific example.
+_SCIENTIFIC_FORMAT = re.compile(r"^([0#]+(?:\.[0#]*)?)([Ee])([+-])(0+)$")
 _MONTH_ABBREV = (
     "Jan",
     "Feb",
@@ -476,6 +660,133 @@ def _text_fraction_format(number: float, format_text: str) -> str | ErrorValue |
     return sign + prefix + body + suffix
 
 
+def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue | None:
+    """Scientific TEXT formats such as ``0.00E+00`` / ``##0.0E+0``.
+
+    Returns ``None`` when the format is not scientific so other paths refuse.
+    Mantissa/exponent use independent decimal scaling (prefer
+    ``magnitude / 10**raw_exp``, fractional log10 only when that scale
+    underflows). Exponent width and mandatory ``+``/``-`` follow the format
+    code; ``E``/``e`` case is preserved from the format string.
+    """
+    match = _SCIENTIFIC_FORMAT.fullmatch(format_text)
+    if match is None:
+        return None
+    mantissa_pat, e_letter, sign_char, exp_zeros = match.groups()
+    if "." in mantissa_pat:
+        integer_pat, _, fraction_pat = mantissa_pat.partition(".")
+    else:
+        integer_pat, fraction_pat = mantissa_pat, None
+    if not integer_pat or any(character not in "0#" for character in integer_pat):
+        return None
+    if fraction_pat is not None and any(character not in "0#" for character in fraction_pat):
+        return None
+    group_size = len(integer_pat)
+    decimals = len(fraction_pat) if fraction_pat is not None else 0
+    always_sign = sign_char == "+"
+    exp_width = len(exp_zeros)
+    # 10**group_size must stay finite in binary64 for the post-round carry
+    # check (10**308 is finite; 10**309 overflows). Refuse oversized groups
+    # with #NUM! so IFERROR can catch them instead of an escaped OverflowError.
+    if group_size > 308:
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
+    sign = "-" if number < 0 else ""
+    magnitude = abs(float(number))
+    if magnitude == 0.0:
+        exponent = 0
+        mantissa_value = 0.0
+    else:
+        # Prefer magnitude / 10**raw_exp when that scale is a finite normal
+        # so decimal rounding boundaries stay exact (e.g. 10050 → 1.005).
+        # When the scale is zero, non-finite, or subnormal (precision-
+        # depleted), use 10^(log10 - floor(log10)) instead — dividing by a
+        # subnormal power of ten can distort the mantissa (e.g. 1E-322).
+        log10 = math.log10(magnitude)
+        if not math.isfinite(log10):
+            return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
+        raw_exp = math.floor(log10 + 1e-12)
+        # Parse powers of ten directly so the decimal scale rounds once.
+        scale = float(f"1e{raw_exp}")
+        if math.isfinite(scale) and scale >= sys.float_info.min:
+            mantissa_value = magnitude / scale
+        else:
+            mantissa_value = 10.0 ** (log10 - raw_exp)
+        if mantissa_value >= 10.0:
+            mantissa_value /= 10.0
+            raw_exp += 1
+        elif mantissa_value < 1.0:
+            mantissa_value *= 10.0
+            raw_exp -= 1
+        # Snap the exponent to a multiple of the integer-placeholder count
+        # (N=1 → standard scientific; N=3 → Excel ##0.0E+0 engineering style).
+        shift = raw_exp % group_size
+        exponent = raw_exp - shift
+        if shift:
+            try:
+                factor = float(f"1e{shift}")
+            except OverflowError:
+                return ErrorValue(
+                    "#NUM!",
+                    "TEXT scientific magnitude is outside the supported range",
+                )
+            if not math.isfinite(factor):
+                return ErrorValue(
+                    "#NUM!",
+                    "TEXT scientific magnitude is outside the supported range",
+                )
+            mantissa_value *= factor
+        if not math.isfinite(mantissa_value) or mantissa_value == 0.0:
+            return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
+    rounded = _round_to_precision(mantissa_value, decimals, "nearest")
+    if isinstance(rounded, ErrorValue):
+        return rounded
+    mantissa_value = abs(float(rounded))
+    try:
+        limit = float(f"1e{group_size}")
+    except OverflowError:
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
+    if not math.isfinite(limit):
+        return ErrorValue(
+            "#NUM!",
+            "TEXT scientific integer-placeholder group is outside the supported range",
+        )
+    if mantissa_value >= limit:
+        mantissa_value /= limit
+        exponent += group_size
+    if decimals > 0:
+        body = f"{mantissa_value:.{decimals}f}"
+        integer, _, fraction = body.partition(".")
+    else:
+        integer = str(int(mantissa_value)) if mantissa_value != 0 else "0"
+        fraction = ""
+    min_digits = integer_pat.count("0")
+    if len(integer) < min_digits:
+        integer = integer.zfill(min_digits)
+    if set(integer_pat) <= {"#"} and integer == "0":
+        integer = ""
+    if fraction_pat is not None:
+        while len(fraction) < decimals:
+            fraction += "0"
+        fraction = _trim_fraction_digits(fraction, fraction_pat)
+        formatted = f"{integer}.{fraction}" if fraction else integer
+    else:
+        formatted = integer
+    exp_digits = str(abs(exponent)).zfill(exp_width)
+    if exponent < 0:
+        exp_text = f"-{exp_digits}"
+    elif always_sign:
+        exp_text = f"+{exp_digits}"
+    else:
+        exp_text = exp_digits
+    return f"{sign}{formatted}{e_letter}{exp_text}"
+
+
 def _text_number_format(number: float, format_text: str) -> str | ErrorValue:
     """Bounded TEXT number formats used in ledgers: 0/#, commas, $, %."""
     if _NUMBER_FORMAT_FORBIDDEN.search(format_text) or ";" in format_text:
@@ -615,6 +926,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
     if stripped != format_text and all(not character.isalpha() for character in stripped):
         return _text_date_format(float(number), format_text)
+    scientific = _text_scientific_format(float(number), format_text)
+    if scientific is not None:
+        return scientific
     fraction = _text_fraction_format(float(number), format_text)
     if fraction is not None:
         return fraction
@@ -756,6 +1070,269 @@ def _valuetotext_call(
         if isinstance(rendered, ErrorValue):
             return rendered
     return _bounded_text(rendered, "VALUETOTEXT")
+
+
+def _regex_profile_refused(pattern: str) -> ErrorValue | None:
+    """Refuse pattern constructs outside the shared Excel-regex profile."""
+    reason = _regex_scan_profile(pattern)
+    if reason == "empty":
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX empty pattern is unsupported in this evaluator profile",
+        )
+    if reason == "nested":
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX nested quantified groups are unsupported in this evaluator profile",
+        )
+    if reason is not None:
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX pattern uses a construct outside the Workbook Forge Excel-regex profile",
+        )
+    return None
+
+
+def _compile_excel_regex(pattern: str, case_insensitive: bool) -> re.Pattern[str] | ErrorValue:
+    """Compile a pattern under the shared Excel-regex profile (not full PCRE).
+
+    Shorthand classes ``\\w`` / ``\\W`` / ``\\d`` / ``\\D`` / ``\\s`` / ``\\S`` and
+    word boundaries ``\\b`` / ``\\B`` are ASCII-only in both engines so Unicode
+    word/digit/space sets cannot diverge.
+    """
+    refused = _regex_profile_refused(pattern)
+    if refused is not None:
+        return refused
+    flags = re.ASCII
+    if case_insensitive:
+        flags |= re.IGNORECASE
+    rewritten = _rewrite_excel_regex_end_anchors(pattern)
+    try:
+        return re.compile(rewritten, flags)
+    except (re.error, OverflowError, RecursionError):
+        return ErrorValue("#VALUE!", "REGEX pattern is invalid in this evaluator profile")
+
+
+def _expand_excel_regex_replacement(template: str, match: re.Match[str]) -> str:
+    """Expand Excel-style ``$n`` / ``$$`` replacement tokens (Microsoft REGEXREPLACE)."""
+
+    def replace(token: re.Match[str]) -> str:
+        if token.group(0) == "$$":
+            return "$"
+        index = int(token.group(1))
+        try:
+            captured = match.group(index)
+        except IndexError:
+            return ""
+        return "" if captured is None else captured
+
+    return _REGEX_REPL_TOKEN.sub(replace, template)
+
+
+def _regex_optional_flag(
+    children: tuple[_Node, ...],
+    index: int,
+    *,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    allowed: set[int],
+    label: str,
+) -> int | ErrorValue:
+    """Read an optional truncated integer flag; omitted defaults to 0."""
+    if len(children) <= index or children[index].kind == "missing":
+        return 0
+    number = _number_argument(children[index], cells, sheet_name, budget)
+    if isinstance(number, ErrorValue):
+        return number
+    truncated = math.trunc(number)
+    if truncated not in allowed:
+        return ErrorValue("#VALUE!", f"{label} must be one of {sorted(allowed)}")
+    return truncated
+
+
+def _regex_call(
+    name: str,
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """REGEXTEST / REGEXEXTRACT / REGEXREPLACE under the Excel-regex profile."""
+    low, high = _REGEX_FUNCTION_ARITY[name]
+    arity_error = _arity_range(name, low, high, len(children))
+    if arity_error is not None:
+        return arity_error
+
+    if name == "REGEXTEST":
+        values = _scalar_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        case_sensitivity = _regex_optional_flag(
+            children,
+            2,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1},
+            label="REGEXTEST case_sensitivity",
+        )
+        if isinstance(case_sensitivity, ErrorValue):
+            return case_sensitivity
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        pattern_text = _text(values[1])
+        if isinstance(pattern_text, ErrorValue):
+            return pattern_text
+        compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+        if isinstance(compiled, ErrorValue):
+            return compiled
+        return compiled.search(text) is not None
+
+    if name == "REGEXEXTRACT":
+        values = _scalar_arguments(children[:2], cells, sheet_name, budget)
+        if isinstance(values, ErrorValue):
+            return values
+        return_mode = _regex_optional_flag(
+            children,
+            2,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1, 2},
+            label="REGEXEXTRACT return_mode",
+        )
+        if isinstance(return_mode, ErrorValue):
+            return return_mode
+        case_sensitivity = _regex_optional_flag(
+            children,
+            3,
+            cells=cells,
+            sheet_name=sheet_name,
+            budget=budget,
+            allowed={0, 1},
+            label="REGEXEXTRACT case_sensitivity",
+        )
+        if isinstance(case_sensitivity, ErrorValue):
+            return case_sensitivity
+        text = _text(values[0])
+        if isinstance(text, ErrorValue):
+            return text
+        pattern_text = _text(values[1])
+        if isinstance(pattern_text, ErrorValue):
+            return pattern_text
+        compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+        if isinstance(compiled, ErrorValue):
+            return compiled
+        if return_mode == 0:
+            match = compiled.search(text)
+            if match is None:
+                return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+            return _bounded_text(match.group(0), "REGEXEXTRACT")
+        if return_mode == 1:
+            matches = [item.group(0) for item in compiled.finditer(text)]
+            if not matches:
+                return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+            if len(matches) > _MAX_REGEX_ARRAY_CELLS:
+                return ErrorValue("#NUM!", "REGEXEXTRACT exceeds the 100000-cell evaluation limit")
+            bounded: list[str] = []
+            for item in matches:
+                text_item = _bounded_text(item, "REGEXEXTRACT")
+                if isinstance(text_item, ErrorValue):
+                    return text_item
+                bounded.append(text_item)
+            return ArrayValue((tuple(bounded),))
+        # return_mode 2: capturing groups from the first match
+        match = compiled.search(text)
+        if match is None:
+            return ErrorValue("#N/A", "REGEXEXTRACT found no match")
+        if compiled.groups == 0:
+            return ErrorValue(
+                "#N/A",
+                "REGEXEXTRACT return_mode 2 requires capturing groups in this evaluator profile",
+            )
+        groups: list[str] = []
+        for index in range(1, compiled.groups + 1):
+            captured = match.group(index)
+            text_item = _bounded_text("" if captured is None else captured, "REGEXEXTRACT")
+            if isinstance(text_item, ErrorValue):
+                return text_item
+            groups.append(text_item)
+        if len(groups) > _MAX_REGEX_ARRAY_CELLS:
+            return ErrorValue("#NUM!", "REGEXEXTRACT exceeds the 100000-cell evaluation limit")
+        return ArrayValue((tuple(groups),))
+
+    # REGEXREPLACE
+    values = _scalar_arguments(children[:3], cells, sheet_name, budget)
+    if isinstance(values, ErrorValue):
+        return values
+    occurrence = 0
+    if len(children) >= 4 and children[3].kind != "missing":
+        number = _number_argument(children[3], cells, sheet_name, budget)
+        if isinstance(number, ErrorValue):
+            return number
+        occurrence = math.trunc(number)
+    case_sensitivity = _regex_optional_flag(
+        children,
+        4,
+        cells=cells,
+        sheet_name=sheet_name,
+        budget=budget,
+        allowed={0, 1},
+        label="REGEXREPLACE case_sensitivity",
+    )
+    if isinstance(case_sensitivity, ErrorValue):
+        return case_sensitivity
+    text = _text(values[0])
+    if isinstance(text, ErrorValue):
+        return text
+    pattern_text = _text(values[1])
+    if isinstance(pattern_text, ErrorValue):
+        return pattern_text
+    replacement = _text(values[2])
+    if isinstance(replacement, ErrorValue):
+        return replacement
+    compiled = _compile_excel_regex(pattern_text, case_sensitivity == 1)
+    if isinstance(compiled, ErrorValue):
+        return compiled
+    matches = list(compiled.finditer(text))
+    if not matches:
+        return _bounded_text(text, "REGEXREPLACE")
+    if occurrence == 0:
+        selected_indexes = set(range(len(matches)))
+    elif occurrence > 0:
+        if occurrence > len(matches):
+            return _bounded_text(text, "REGEXREPLACE")
+        selected_indexes = {occurrence - 1}
+    else:
+        index = len(matches) + occurrence
+        if index < 0:
+            return _bounded_text(text, "REGEXREPLACE")
+        selected_indexes = {index}
+    parts: list[str] = []
+    cursor = 0
+    units = 0
+    for index, match in enumerate(matches):
+        if index not in selected_indexes:
+            continue
+        prefix = text[cursor : match.start()]
+        units += _excel_text_length_units(prefix)
+        if units > MAX_TEXT_LENGTH_UNITS:
+            return _text_length_error("REGEXREPLACE")
+        parts.append(prefix)
+        expanded = _expand_excel_regex_replacement(replacement, match)
+        units += _excel_text_length_units(expanded)
+        if units > MAX_TEXT_LENGTH_UNITS:
+            return _text_length_error("REGEXREPLACE")
+        parts.append(expanded)
+        cursor = match.end()
+    suffix = text[cursor:]
+    units += _excel_text_length_units(suffix)
+    if units > MAX_TEXT_LENGTH_UNITS:
+        return _text_length_error("REGEXREPLACE")
+    parts.append(suffix)
+    return "".join(parts)
 
 
 def _text_call(
@@ -2982,6 +3559,16 @@ def _matrix_determinant(matrix: list[list[float]]) -> float | ErrorValue:
 
 def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
     """Inverse via Gauss–Jordan with partial pivoting; singular → #NUM!."""
+    return _matrix_inverse_with_pivot_floor(matrix, pivot_floor=0.0, singular_label="MINVERSE")
+
+
+def _matrix_inverse_with_pivot_floor(
+    matrix: list[list[float]],
+    *,
+    pivot_floor: float,
+    singular_label: str,
+) -> list[list[float]] | ErrorValue:
+    """Gauss–Jordan inverse; pivots at or below pivot_floor count as singular."""
     n = len(matrix)
     work = [row[:] + [1.0 if i == j else 0.0 for j in range(n)] for i, row in enumerate(matrix)]
     for column in range(n):
@@ -2992,8 +3579,8 @@ def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue
             if candidate > best:
                 best = candidate
                 pivot = row
-        if best == 0.0:
-            return ErrorValue("#NUM!", "MINVERSE matrix is singular")
+        if best <= pivot_floor:
+            return ErrorValue("#NUM!", f"{singular_label} matrix is singular")
         if pivot != column:
             work[column], work[pivot] = work[pivot], work[column]
         pivot_value = work[column][column]
@@ -3012,8 +3599,266 @@ def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue
     for row in inverse:
         for value in row:
             if not math.isfinite(value):
-                return ErrorValue("#NUM!", "MINVERSE result is outside the supported numeric range")
+                return ErrorValue(
+                    "#NUM!",
+                    f"{singular_label} result is outside the supported numeric range",
+                )
     return inverse
+
+
+def _linest_pivot_floor(matrix: list[list[float]]) -> float | ErrorValue:
+    """Scale-aware pivot floor for LINEST normal equations; singular → #NUM!."""
+    scale = max((abs(value) for row in matrix for value in row), default=0.0)
+    if scale == 0.0:
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    # Reject pivots that are noise relative to ||X'X|| after centering/rounding.
+    return scale * max(len(matrix), 1) * 1e-12
+
+
+def _linest_matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
+    """LINEST (X'X)^-1 with a scale-aware rank floor so centered collinear designs → #NUM!.
+
+    Callers should column-normalize predictors first so mixed units do not make a
+    global pivot floor reject a full-rank design.
+    """
+    pivot_floor = _linest_pivot_floor(matrix)
+    if isinstance(pivot_floor, ErrorValue):
+        return pivot_floor
+    inverse = _matrix_inverse_with_pivot_floor(
+        matrix, pivot_floor=pivot_floor, singular_label="LINEST"
+    )
+    if isinstance(inverse, ErrorValue):
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    return inverse
+
+
+def _linest_solve(
+    matrix: list[list[float]], rhs: list[float]
+) -> list[float] | ErrorValue:
+    """Solve ``matrix · x = rhs`` with the same LINEST pivot floor as the inverse.
+
+    Direct elimination keeps exact zeros that ``inverse · rhs`` can turn into
+    ~1e-16 noise (later amplified by a huge response scale).
+    """
+    pivot_floor = _linest_pivot_floor(matrix)
+    if isinstance(pivot_floor, ErrorValue):
+        return pivot_floor
+    n = len(matrix)
+    if n == 0 or len(rhs) != n or any(len(row) != n for row in matrix):
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    work = [row[:] + [rhs[index]] for index, row in enumerate(matrix)]
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best <= pivot_floor:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+        pivot_value = work[column][column]
+        scale = 1.0 / pivot_value
+        for col in range(column, n + 1):
+            work[column][col] *= scale
+        for row in range(n):
+            if row == column:
+                continue
+            factor = work[row][column]
+            if factor == 0.0:
+                continue
+            for col in range(column, n + 1):
+                work[row][col] -= factor * work[column][col]
+    solution = [work[index][n] for index in range(n)]
+    if any(not math.isfinite(value) for value in solution):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    return solution
+
+
+def _linest_column_scales(rows: list[list[float]], k: int) -> list[float] | ErrorValue:
+    """Per-predictor max-abs scales; a zero column is rank-deficient → #NUM!."""
+    scales: list[float] = []
+    for column in range(k):
+        scale = max((abs(row[column]) for row in rows), default=0.0)
+        if scale == 0.0:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        scales.append(scale)
+    return scales
+
+
+def _linest_scale_rows(
+    rows: list[list[float]], scales: list[float]
+) -> list[list[float]]:
+    """Divide each predictor column by its scale."""
+    return [[value / scales[index] for index, value in enumerate(row)] for row in rows]
+
+
+def _linest_compensated_sum(values: list[float]) -> float:
+    """Neumaier compensated sum (Rust ``linest_compensated_sum`` twin).
+
+    Keeps canceling huge opposite terms from erasing smaller contributions
+    without ``math.fsum``'s intermediate-overflow refusal near the float limit.
+    """
+    total = 0.0
+    correction = 0.0
+    for value in values:
+        temporary = total + value
+        if abs(total) >= abs(value):
+            correction += (total - temporary) + value
+        else:
+            correction += (value - temporary) + total
+        total = temporary
+    return total + correction
+
+
+def _linest_mean_of(values: list[float]) -> float:
+    """Average without summing values that can overflow when the mean fits.
+
+    Dividing each term by n before adding keeps e.g. two -1e308 shifts (mean
+    -5e307) representable; summing first overflows float64.
+    """
+    if not values:
+        return 0.0
+    count = len(values)
+    return _linest_compensated_sum([value / count for value in values])
+
+
+# Veltkamp split factor for binary64 Dekker two-product (2^27 + 1).
+_LINEST_VELTKAMP_SPLIT = 134217729.0
+
+
+def _linest_two_product(left: float, right: float) -> tuple[float, float]:
+    """Error-free transformation: ``left*right = hi + lo`` in float arithmetic."""
+    hi = left * right
+    left_scaled = _LINEST_VELTKAMP_SPLIT * left
+    left_hi = left_scaled - (left_scaled - left)
+    left_lo = left - left_hi
+    right_scaled = _LINEST_VELTKAMP_SPLIT * right
+    right_hi = right_scaled - (right_scaled - right)
+    right_lo = right - right_hi
+    lo = (
+        (left_hi * right_hi - hi)
+        + left_hi * right_lo
+        + left_lo * right_hi
+    ) + left_lo * right_lo
+    return hi, lo
+
+
+def _linest_ldexp(mantissa: float, exponent: int) -> float:
+    """``mantissa * 2**exponent``, returning signed infinity on overflow."""
+    try:
+        return math.ldexp(mantissa, exponent)
+    except OverflowError:
+        return math.copysign(math.inf, mantissa)
+
+
+def _linest_mul_by_square(value: float, scale: float) -> float:
+    """Return ``value * scale * scale`` without requiring ``scale*scale`` to fit.
+
+    Materializing ``scale**2`` first overflows for scales near ``1e154`` even when
+    ``value * scale**2`` is a representable finite sum of squares.
+    """
+    if value == 0.0 or scale == 0.0:
+        return 0.0
+    mid = value * scale
+    if math.isfinite(mid):
+        product = mid * scale
+        if math.isfinite(product):
+            return product
+    mantissa_value, exp_value = math.frexp(value)
+    mantissa_scale, exp_scale = math.frexp(scale)
+    return _linest_ldexp(
+        mantissa_value * mantissa_scale * mantissa_scale,
+        exp_value + 2 * exp_scale,
+    )
+
+
+def _linest_sum_of_products(factors: list[tuple[float, float]]) -> float:
+    """``sum(a_i * b_i)`` via frexp alignment + Dekker product errors.
+
+    Individual ``a*b`` can overflow float64 even when the sum is representable
+    (e.g. ``3*8e307`` and ``-3*8e307``). Align frexp mantissas to a shared
+    exponent, keep each mantissa product's rounding error (Dekker), compensate
+    with ``math.fsum``, then scale once — plain terms use ``b=1``.
+    """
+    return _linest_sum_of_products_divided(factors, 1.0)
+
+
+def _linest_sum_of_products_divided(
+    factors: list[tuple[float, float]], divisor: float
+) -> float:
+    """``sum(a_i * b_i / divisor)`` via frexp alignment + Dekker product errors.
+
+    Folding ``divisor`` into the shared exponent keeps results representable when
+    ``sum(a*b)`` overflows but ``sum(a*b)/divisor`` fits (and when a global
+    ``y/y_scale`` would underflow small responses before the sum).
+    """
+    return _linest_sum_of_products_scaled(factors, divisor, 1.0)
+
+
+def _linest_sum_of_products_scaled(
+    factors: list[tuple[float, float]], scale_left: float, scale_right: float,
+    multiplier: float = 1.0,
+) -> float:
+    """Scale a dot product by multiplier / (scale_left * scale_right) via frexp + Dekker.
+
+    Folding both scales into the shared exponent avoids materializing
+    ``scale_left*scale_right`` (can overflow) and avoids materializing
+    ``a/scale`` (can underflow a tiny predictor before multiplying by ``b``).
+    """
+    if scale_left == 0.0 or scale_right == 0.0:
+        return math.nan
+    mantissa_left_scale, exp_left_scale = math.frexp(scale_left)
+    mantissa_right_scale, exp_right_scale = math.frexp(scale_right)
+    mantissa_divisor = mantissa_left_scale * mantissa_right_scale
+    exp_divisor = exp_left_scale + exp_right_scale
+    mantissas: list[float] = []
+    exponents: list[int] = []
+    for left, right in factors:
+        if left == 0.0 or right == 0.0:
+            continue
+        mantissa_left, exp_left = math.frexp(left)
+        mantissa_right, exp_right = math.frexp(right)
+        product_hi, product_lo = _linest_two_product(mantissa_left, mantissa_right)
+        exp = exp_left + exp_right - exp_divisor
+        mantissas.append(product_hi / mantissa_divisor)
+        exponents.append(exp)
+        if product_lo != 0.0:
+            mantissas.append(product_lo / mantissa_divisor)
+            exponents.append(exp)
+    if not mantissas:
+        return 0.0
+    exp_max = max(exponents)
+    aligned = [
+        _linest_ldexp(mantissa, exponent - exp_max)
+        for mantissa, exponent in zip(mantissas, exponents, strict=True)
+    ]
+    mantissa, exponent = math.frexp(multiplier)
+    return _linest_ldexp(math.fsum(aligned) * mantissa, exp_max + exponent)
+
+
+def _linest_anchor_shift(values: list[float]) -> tuple[float, list[float]]:
+    """Subtract an observation anchor when every difference stays exact.
+
+    Opposite-sign magnitudes near the float limit (e.g. ``1e308 - (-1e308)``)
+    overflow; fall back to a zero anchor and the original values so later
+    column scaling can still center a full-rank design. Also fall back when
+    ``anchor + (value - anchor) != value`` — that rounding drops a smaller
+    observation (e.g. ``1e-200 - 1e200``) and would permanently lose its
+    contribution to the fit.
+    """
+    if not values:
+        return 0.0, []
+    anchor = values[0]
+    shifted = [value - anchor for value in values]
+    if not all(math.isfinite(value) for value in shifted):
+        return 0.0, list(values)
+    for value, diff in zip(values, shifted, strict=True):
+        if anchor + diff != value:
+            return 0.0, list(values)
+    return anchor, shifted
 
 
 def _matrix_call(
@@ -3061,8 +3906,9 @@ def _matrix_call(
             return ErrorValue("#VALUE!", "MMULT inner dimensions must match")
         width = len(right[0])
         height = len(left)
-        if height * width > 100_000:
-            return ErrorValue("#NUM!", "MMULT exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(height, width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         result_rows: list[list[float]] = []
         for row in left:
             out_row: list[float] = []
@@ -4309,6 +5155,14 @@ def _complex_call(
         return _complex_out(math.sinh(real) * math.cos(imag), math.cosh(real) * math.sin(imag), suffix)
     if name == "IMCOSH":
         return _complex_out(math.cosh(real) * math.cos(imag), math.sinh(real) * math.sin(imag), suffix)
+    if name == "IMTAN" and abs(imag) >= 1.0 and math.isfinite(2 * real):
+        # Scale the double-angle identity by exp(-2|y|). Direct division
+        # cancels the small real part and overflows for large |y|.
+        q = math.exp(-2 * abs(imag))
+        den = 1 + q * q + 2 * q * math.cos(2 * real)
+        return _complex_out(
+            2 * q * math.sin(2 * real) / den, math.copysign((1 - q * q) / den, imag), suffix
+        )
     if name in {"IMTAN", "IMCOT", "IMSEC", "IMCSC"}:
         sin_r, sin_i = math.sin(real) * math.cosh(imag), math.cos(real) * math.sinh(imag)
         cos_r, cos_i = math.cos(real) * math.cosh(imag), -math.sin(real) * math.sinh(imag)
@@ -5474,8 +6328,9 @@ def _stack_arrays(
     if horizontal:
         height = max(len(matrix) for matrix in matrices)
         width = sum(len(matrix[0]) for matrix in matrices)
-        if height * width > 100_000:
-            return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(height, width)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         rows: list[list[Scalar]] = [[na] * width for _ in range(height)]
         col_offset = 0
         for matrix in matrices:
@@ -5489,8 +6344,9 @@ def _stack_arrays(
 
     width = max(len(matrix[0]) for matrix in matrices)
     height = sum(len(matrix) for matrix in matrices)
-    if height * width > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(height, width)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     rows = []
     for matrix in matrices:
         block_w = len(matrix[0])
@@ -5529,8 +6385,9 @@ def _flatten_scan(
         values.append(_blank_to_zero(value))
     if not values:
         return ErrorValue("#CALC!", f"{name} produced an empty array")
-    if len(values) > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(1, len(values)) if as_row else _check_array_shape(len(values), 1)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     if as_row:
         return _formula_array_result((tuple(values),))
     return _formula_array_result(tuple((value,) for value in values))
@@ -5588,8 +6445,9 @@ def _wrap_vector(
         rows, cols = wrap_count, groups
     else:
         rows, cols = groups, wrap_count
-    if rows * cols > 100_000:
-        return ErrorValue("#NUM!", f"{name} exceeds the 100000-cell evaluation limit")
+    shape_error = _check_array_shape(rows, cols)
+    if shape_error is not None:
+        raise _FormulaRefusal(shape_error)
     result: list[list[Scalar]] = [[pad] * cols for _ in range(rows)]
     for index, value in enumerate(values):
         if by_columns:
@@ -5857,8 +6715,9 @@ def _array_shaping_call(
             return ErrorValue("#VALUE!", "EXPAND cannot shrink an array")
         if rows <= 0 or columns <= 0:
             return ErrorValue("#VALUE!", "EXPAND dimensions must be positive")
-        if rows * columns > 100_000:
-            return ErrorValue("#NUM!", "EXPAND exceeds the 100000-cell evaluation limit")
+        shape_error = _check_array_shape(rows, columns)
+        if shape_error is not None:
+            raise _FormulaRefusal(shape_error)
         # pad_with error values (including #N/A) stay as the pad cell content.
         if pad_value is _OPTIONAL_OMITTED:
             pad: Scalar = ErrorValue("#N/A", "EXPAND default pad")
@@ -8022,21 +8881,97 @@ def _collect_regression_vector(
         if default_length is None or default_length < 1:
             return ErrorValue("#VALUE!", "regression array is missing")
         return [float(index) for index in range(1, default_length + 1)]
+    matrix = _collect_regression_matrix(child, cells, sheet_name, budget)
+    if isinstance(matrix, ErrorValue):
+        return matrix
+    return [value for row in matrix for value in row]
+
+
+def _collect_regression_matrix(
+    child: _Node | None,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[list[float]] | ErrorValue:
+    """Collect known_y / known_x as a rectangular numeric matrix."""
+    if child is None or child.kind == "missing":
+        return ErrorValue("#VALUE!", "regression array is missing")
     matrix = _value_matrix(_eval(child, cells, sheet_name, budget))
-    values = [value for row in matrix for value in row]
-    numbers: list[float] = []
-    for value in values:
-        if isinstance(value, ErrorValue):
-            return value
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            return ErrorValue("#VALUE!", "regression arrays require numbers")
-        number = _binary64(value)
-        if isinstance(number, ErrorValue):
-            return number
-        numbers.append(number)
-    if not numbers:
+    if not matrix or not matrix[0]:
         return ErrorValue("#N/A", "regression arrays are empty")
-    return numbers
+    width = len(matrix[0])
+    rows: list[list[float]] = []
+    for row in matrix:
+        if len(row) != width:
+            return ErrorValue("#VALUE!", "regression arrays must be rectangular")
+        numbers: list[float] = []
+        for value in row:
+            if isinstance(value, ErrorValue):
+                return value
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                return ErrorValue("#VALUE!", "regression arrays require numbers")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            numbers.append(number)
+        rows.append(numbers)
+    return rows
+
+
+def _regression_observation_design(
+    ys_matrix: list[list[float]],
+    xs_matrix: list[list[float]] | None,
+) -> tuple[list[float], list[list[float]]] | ErrorValue:
+    """Map known_y / known_x shapes to observation vectors and predictor rows.
+
+    Column known_y's with multi-column known_x's (or row known_y's with
+    multi-row known_x's) are multiple regression. Equal-length single-predictor
+    vectors keep the one-variable path even when orientations differ (column-y
+    with row-x, or row-y with column-x). Other equal-size shapes stay
+    single-variable after flattening, matching Microsoft's one-variable rule.
+    """
+    y_rows = len(ys_matrix)
+    y_cols = len(ys_matrix[0]) if y_rows else 0
+    if y_rows == 0 or y_cols == 0:
+        return ErrorValue("#N/A", "regression arrays are empty")
+
+    if y_cols == 1:
+        ys = [row[0] for row in ys_matrix]
+        if xs_matrix is None:
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        # Column known_y with a single-predictor row known_x (e.g. {2;4;6},{1,2,3}).
+        if (
+            len(xs_matrix) == 1
+            and len(xs_matrix[0]) == len(ys)
+        ):
+            return ys, [[value] for value in xs_matrix[0]]
+        if len(xs_matrix) != len(ys):
+            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+        return ys, [row[:] for row in xs_matrix]
+
+    if y_rows == 1:
+        ys = ys_matrix[0][:]
+        if xs_matrix is None:
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        # Row known_y with a single-predictor column known_x (e.g. {1,2,3},{2;4;6}).
+        if (
+            len(xs_matrix) == len(ys)
+            and all(len(row) == 1 for row in xs_matrix)
+        ):
+            return ys, [[row[0]] for row in xs_matrix]
+        if not xs_matrix or len(xs_matrix[0]) != len(ys):
+            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+        # Each known_x row is one independent variable; transpose to observations.
+        k = len(xs_matrix)
+        return ys, [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))]
+
+    ys = [value for row in ys_matrix for value in row]
+    if xs_matrix is None:
+        return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+    xs = [value for row in xs_matrix for value in row]
+    if len(xs) != len(ys):
+        return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+    return ys, [[value] for value in xs]
 
 
 def _fit_line(
@@ -8077,6 +9012,309 @@ def _fit_line(
     ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
     sstotal = sum(y * y for y in ys)
     return slope, intercept, ssresid, sstotal, ss_xx, 0.0, float(count)
+
+
+def _fit_multiple(
+    ys: list[float],
+    xs_rows: list[list[float]],
+    const: bool,
+    want_stats: bool,
+) -> (
+    tuple[
+        list[float],
+        float,
+        float,
+        float,
+        float,
+        list[list[float]],
+        list[float],
+        list[float],
+        float,
+    ]
+    | ErrorValue
+):
+    """Least-squares multi-IV slopes, intercept, residuals, and scaled (X'X)^-1.
+
+    With const TRUE, predictors and y are centered before forming normal
+    equations so large offsets stay well-conditioned. Means (predictors and
+    response) are formed after subtracting an observation-sized anchor when
+    that subtraction preserves every observation exactly — otherwise a zero
+    anchor — so large-magnitude averages stay representable without rounding
+    away smaller responses; exact constant predictors stay zero after
+    centering so scale normalization cannot invent a unit column. Predictor
+    columns and the anchored response are max-abs scaled before mean
+    subtraction so huge finite values cannot overflow value−mean; X'X/X'y
+    frexp-fold design·y/scale so tiny predictors under a huge column scale are
+    not lost. Residual/total sums of squares are accumulated in response-scaled
+    coordinates (plus the scale factor) so tiny finite responses cannot
+    underflow both sums into a false perfect fit. Coefficients are always
+    transformed back; the scaled inverse (plus column scales and means) is
+    returned only when want_stats so SE can be formed without materializing an
+    unscaled covariance that may under/overflow. Predictor count is bounded
+    like matrix functions; underdetermined or rank-deficient designs return
+    #NUM!.
+    """
+    if not ys or len(ys) != len(xs_rows):
+        return ErrorValue("#N/A", "regression arrays have different lengths")
+    k = len(xs_rows[0])
+    if k < 1 or any(len(row) != k for row in xs_rows):
+        return ErrorValue("#VALUE!", "LINEST known_x's must be rectangular")
+    count = len(ys)
+    # Bound k before O(k^2) normal-equation allocation (mirrors MATRIX_MAX_DIM).
+    if k > _MATRIX_MAX_DIM:
+        return ErrorValue(
+            "#NUM!",
+            f"LINEST exceeds the {_MATRIX_MAX_DIM}-predictor limit",
+        )
+    params = k + 1 if const else k
+    if count < params:
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    constant_columns = [False] * k
+    response_scale = 1.0
+    if const:
+        # Exact constant predictors are collinear with the intercept. Force a
+        # zero centered column so scale normalization cannot magnify mean
+        # roundoff (e.g. repeated 0.1) into a fake unit column.
+        constant_columns = [
+            all(row[column] == xs_rows[0][column] for row in xs_rows)
+            for column in range(k)
+        ]
+        # Subtract observation-sized anchors before averaging so means near
+        # 1e16 (predictors or response) are not rounded away from the sample.
+        # Per-column/y fallback when opposite-sign subtraction overflows.
+        anchors: list[float] = []
+        design_columns: list[list[float]] = []
+        for column in range(k):
+            column_values = [row[column] for row in xs_rows]
+            anchor, shifted = _linest_anchor_shift(column_values)
+            anchors.append(anchor)
+            design_columns.append(shifted)
+        anchor_y, shifted_y = _linest_anchor_shift(ys)
+        # Form the mean in scaled units so opposite-sign totals near ±1.7e308
+        # stay representable, then subtract in original units when finite.
+        # Only when value−mean overflows (asymmetric opposite-sign y) keep the
+        # scaled-centered working response and restore slopes afterward —
+        # always scaling would underflow wide-range y (e.g. ±1e200 with ±1e-200).
+        scale_y = max((abs(value) for value in shifted_y), default=0.0)
+        scale_y = 1.0 if scale_y == 0.0 else scale_y
+        mean_scaled_y = _linest_mean_of(
+            [value / scale_y for value in shifted_y]
+        )
+        mean_shift_y = mean_scaled_y * scale_y
+        working_y = [value - mean_shift_y for value in shifted_y]
+        if any(not math.isfinite(value) for value in working_y):
+            # Equal magnitudes normalize exactly to ±1. For mixed magnitudes a
+            # power of two preserves low bits of nearly equal responses.
+            response_scale = (
+                scale_y if all(v == 0.0 or abs(v) == scale_y for v in shifted_y)
+                else math.ldexp(1.0, math.frexp(scale_y)[1] - 1)
+            )
+            mean_scaled_y = mean_shift_y / response_scale
+            working_y = [
+                value / response_scale - mean_scaled_y for value in shifted_y
+            ]
+    else:
+        anchors = [0.0] * k
+        design_columns = [
+            [row[column] for row in xs_rows] for column in range(k)
+        ]
+        anchor_y = 0.0
+        mean_shift_y = 0.0
+        working_y = ys[:]
+    # Scale design columns before mean subtraction so huge finite predictors
+    # (e.g. ±1.7e308 with a zero anchor) cannot overflow value−mean into Inf
+    # before column scaling. X'X / X'y use frexp on unscaled design·y so tiny
+    # predictors under a huge column scale are not lost to underflow.
+    scales: list[float] = []
+    mean_scaled = [0.0] * k
+    mean_shift = [0.0] * k
+    mean_x = [0.0] * k
+    for column in range(k):
+        if constant_columns[column]:
+            scales.append(1.0)
+            mean_x[column] = anchors[column]
+            continue
+        scale = max((abs(value) for value in design_columns[column]), default=0.0)
+        if scale == 0.0:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        scales.append(scale)
+        if const:
+            scaled_column = [value / scale for value in design_columns[column]]
+            mean_scaled[column] = _linest_mean_of(scaled_column)
+            mean_shift[column] = mean_scaled[column] * scale
+            mean_x[column] = anchors[column] + mean_shift[column]
+    design_x = [
+        [design_columns[column][row] for column in range(k)]
+        for row in range(count)
+    ]
+    scaled_x = [
+        [
+            0.0
+            if constant_columns[column]
+            else design_x[row][column] / scales[column] - mean_scaled[column]
+            for column in range(k)
+        ]
+        for row in range(count)
+    ]
+    working_x = design_x
+    sum_y = _linest_compensated_sum(working_y)
+    xtx = [[0.0] * k for _ in range(k)]
+    xty = [0.0] * k
+    for a in range(k):
+        if constant_columns[a]:
+            continue
+        xty_raw = _linest_sum_of_products_divided(
+            [(design_x[row][a], working_y[row]) for row in range(count)],
+            scales[a],
+        )
+        xty[a] = xty_raw - mean_scaled[a] * sum_y
+        for b in range(k):
+            if constant_columns[b]:
+                continue
+            xtx_raw = _linest_sum_of_products_scaled(
+                [(design_x[row][a], design_x[row][b]) for row in range(count)],
+                scales[a],
+                scales[b],
+            )
+            sum_da = _linest_sum_of_products_divided(
+                [(design_x[row][a], 1.0) for row in range(count)],
+                scales[a],
+            )
+            sum_db = _linest_sum_of_products_divided(
+                [(design_x[row][b], 1.0) for row in range(count)],
+                scales[b],
+            )
+            xtx[a][b] = (
+                xtx_raw
+                - mean_scaled[a] * sum_db
+                - mean_scaled[b] * sum_da
+                + float(count) * mean_scaled[a] * mean_scaled[b]
+            )
+    # Microsoft drops collinear columns; this evaluator refuses singular multi-IV fits.
+    scaled_inverse = _linest_matrix_inverse(xtx)
+    if isinstance(scaled_inverse, ErrorValue):
+        return scaled_inverse
+    # Direct solve (not inv·xty): inv·xty can turn exact zeros into ~1e-16
+    # noise that a huge response_scale then amplifies into bogus slopes.
+    # When X'y intermediates overflow, skip the solve and frexp-fold slopes
+    # from (inv·scaled_x)·y/x_scale (empty slopes_working → frexp residual path).
+    use_frexp_slopes = any(not math.isfinite(value) for value in xty)
+    slopes_working: list[float] = []
+    slopes: list[float] = []
+    if not use_frexp_slopes:
+        solved = _linest_solve(xtx, xty)
+        # Inverse already proved full rank; a solve #NUM! here is overflow in
+        # the elimination RHS (e.g. 1e308·2), so fall through to frexp slopes.
+        if isinstance(solved, ErrorValue):
+            use_frexp_slopes = True
+        else:
+            slopes_working = solved
+            slopes = [
+                _linest_sum_of_products_divided([(slope_working, response_scale)], scales[index])
+                if response_scale != 1.0 and math.isfinite(slope_working)
+                else slope_working / scales[index]
+                for index, slope_working in enumerate(slopes_working)
+            ]
+            use_frexp_slopes = any(not math.isfinite(slope) for slope in slopes)
+    if use_frexp_slopes:
+        slopes = [
+            _linest_sum_of_products_scaled(
+                [
+                    (
+                        sum(
+                            scaled_inverse[index][column] * scaled_x[row][column]
+                            for column in range(k)
+                        ),
+                        working_y[row],
+                    )
+                    for row in range(count)
+                ],
+                scales[index], 1.0, multiplier=response_scale,
+            )
+            for index in range(k)
+        ]
+        slopes_working = []
+    if any(not math.isfinite(slope) for slope in slopes):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    if const:
+        # Frexp-aligned sum of (anchor_y, mean_shift_y, -slope*anchor,
+        # -slope*mean_shift) so canceling huge slope*anchor products cannot
+        # overflow before compensation, while low-order mix-magnitude terms
+        # (e.g. 1e16+1) still survive the shared mantissa sum.
+        intercept_factors: list[tuple[float, float]] = [
+            (anchor_y, 1.0),
+            (mean_shift_y, 1.0),
+        ]
+        for slope, anchor in zip(slopes, anchors, strict=True):
+            intercept_factors.append((-slope, anchor))
+        for slope, shift in zip(slopes, mean_shift, strict=True):
+            intercept_factors.append((-slope, shift))
+        intercept = _linest_sum_of_products(intercept_factors)
+    else:
+        intercept = 0.0
+    if not math.isfinite(intercept):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    if not want_stats:
+        # Coefficient-only: skip residual squares (can overflow for huge slopes)
+        # and skip scaled-covariance packaging used only for SE.
+        return slopes, intercept, 0.0, 0.0, 1.0, [], [], [], float(count)
+    if slopes_working:
+        fitted_working = [
+            sum(slope * x for slope, x in zip(slopes_working, scaled_row, strict=True))
+            for scaled_row in scaled_x
+        ]
+    elif response_scale != 1.0:
+        # Frexp residuals in scaled-centered coordinates (slopes were restored).
+        fitted_working = [
+            _linest_sum_of_products(
+                [
+                    (slope / response_scale, x)
+                    for slope, x in zip(slopes, scaled_row, strict=True)
+                ]
+            )
+            for scaled_row in scaled_x
+        ]
+    else:
+        # Frexp residuals vs working_x so canceling huge slope*x cannot overflow.
+        fitted_working = [
+            _linest_sum_of_products(
+                [(slope, x) for slope, x in zip(slopes, working_row, strict=True)]
+            )
+            for working_row in working_x
+        ]
+    # Sum-of-squares in working_y units so tiny finite y cannot underflow both
+    # ssresid and sstotal to 0 (false perfect fit). When the response was
+    # scale-centered, working_y is already O(1) and y_scale is response_scale
+    # (never inner·response_scale, which overflows near ±1.7e308); otherwise
+    # divide by max|working_y| as before. Stats restore sey / displayed SS via
+    # y_scale; R² and F use the scale-free ratio.
+    if response_scale != 1.0:
+        ssresid = sum(
+            (y - yhat) ** 2 for y, yhat in zip(working_y, fitted_working, strict=True)
+        )
+        sstotal = sum(y * y for y in working_y)
+        y_scale = response_scale
+    else:
+        y_scale = max((abs(value) for value in working_y), default=0.0)
+        y_scale = 1.0 if y_scale == 0.0 else y_scale
+        ssresid = sum(
+            ((y - yhat) / y_scale) ** 2
+            for y, yhat in zip(working_y, fitted_working, strict=True)
+        )
+        sstotal = sum((y / y_scale) ** 2 for y in working_y)
+    # Keep the inverse in scaled units; SE divides by scales after sqrt so an
+    # unrepresentable original-space covariance never blocks a representable SE.
+    return (
+        slopes,
+        intercept,
+        ssresid,
+        sstotal,
+        y_scale,
+        scaled_inverse,
+        scales,
+        mean_x,
+        float(count),
+    )
 
 
 def _linest_stats_array(
@@ -8120,6 +9358,121 @@ def _linest_stats_array(
     )
 
 
+def _linest_stats_array_multi(
+    slopes: list[float],
+    intercept: float,
+    ssresid: float,
+    sstotal: float,
+    y_scale: float,
+    scaled_inverse: list[list[float]],
+    scales: list[float],
+    mean_x: list[float],
+    count: float,
+    const: bool,
+) -> tuple[tuple[object, ...], ...]:
+    """Microsoft LINEST stats layout for multiple independent variables.
+
+    ``ssresid`` / ``sstotal`` are sums of squares of ``working_y / y_scale``;
+    ``y_scale`` restores ``sey`` and displayed SS. Standard errors use the
+    scaled (X'X)^-1 diagonals divided by column scales after the square root,
+    so an unrepresentable original-space covariance cannot spoil a
+    representable SE.
+    """
+    k = len(slopes)
+    width = k + 1
+    df = count - (float(k + 1) if const else float(k))
+    # Multi-x normal equations leave tiny binary64 residuals on exact fits;
+    # treat a residual negligible vs sstotal as a perfect fit (Workbook Forge profile).
+    if ssresid > 0 and (
+        (sstotal > 0 and ssresid / sstotal < 1e-14) or (sstotal == 0 and ssresid < 1e-18)
+    ):
+        ssresid = 0.0
+    ssreg = sstotal - ssresid
+    na = ErrorValue("#N/A", "LINEST statistic is not defined for this column")
+    if df <= 0 or ssresid < 0:
+        sey: object = ErrorValue("#NUM!", "LINEST degrees of freedom are invalid")
+        se_values: list[object] = [sey] * width
+        f_stat: object = sey
+    elif ssresid == 0:
+        sey = 0.0
+        se_values = [0.0] * k
+        se_values.append(
+            0.0 if const else ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        )
+        f_stat = ErrorValue("#NUM!", "LINEST F is undefined for a perfect fit")
+    else:
+        sey = y_scale * math.sqrt(ssresid / df)
+        se_values = []
+        for index in range(k):
+            diag_scaled = scaled_inverse[index][index]
+            scale = scales[index]
+            if scale == 0.0 or diag_scaled <= 0:
+                se_values.append(ErrorValue("#NUM!", "LINEST se_m undefined"))
+                continue
+            # (sey * sqrt(diag_scaled)) / scale — never form diag_scaled/scale^2.
+            value = (sey * math.sqrt(diag_scaled)) / scale
+            se_values.append(
+                value
+                if math.isfinite(value)
+                else ErrorValue("#NUM!", "LINEST se_m undefined")
+            )
+        if const:
+            mean_scaled: list[float] = []
+            mean_ok = True
+            for column in range(k):
+                if scales[column] == 0.0:
+                    mean_ok = False
+                    break
+                shifted = mean_x[column] / scales[column]
+                if not math.isfinite(shifted):
+                    mean_ok = False
+                    break
+                mean_scaled.append(shifted)
+            if not mean_ok:
+                se_values.append(ErrorValue("#NUM!", "LINEST seb undefined"))
+            else:
+                mean_quad = sum(
+                    mean_scaled[a]
+                    * sum(
+                        scaled_inverse[a][b] * mean_scaled[b] for b in range(k)
+                    )
+                    for a in range(k)
+                )
+                diag_b = 1.0 / count + mean_quad
+                if diag_b > 0 and math.isfinite(diag_b):
+                    value = sey * math.sqrt(diag_b)
+                    se_values.append(
+                        value
+                        if math.isfinite(value)
+                        else ErrorValue("#NUM!", "LINEST seb undefined")
+                    )
+                else:
+                    se_values.append(ErrorValue("#NUM!", "LINEST seb undefined"))
+        else:
+            se_values.append(ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE"))
+        f_stat = (ssreg / float(k)) / (ssresid / df) if ssresid > 0 and k > 0 else ErrorValue(
+            "#NUM!", "LINEST F undefined"
+        )
+    r2 = 1.0 if sstotal == 0 else ssreg / sstotal
+    # Restore original-space SS for the stats block without materializing
+    # y_scale**2 (that overflows near 1e154 even when value*scale**2 fits).
+    # May still underflow when the true squares are below binary64; R²/sey/F
+    # already used scaled units.
+    ssreg_out = _linest_mul_by_square(ssreg, y_scale)
+    ssresid_out = _linest_mul_by_square(ssresid, y_scale)
+    # Microsoft returns coefficients as {mn,...,m1,b}.
+    coeff_row = tuple(reversed(slopes)) + (intercept,)
+    se_row = tuple(reversed(se_values[:-1])) + (se_values[-1],)
+    pad = (na,) * (width - 2)
+    return (
+        coeff_row,
+        se_row,
+        (r2, sey) + pad,
+        (f_stat, df) + pad,
+        (ssreg_out, ssresid_out) + pad,
+    )
+
+
 def _regression_array_call(
     name: str,
     children: tuple[_Node, ...],
@@ -8127,10 +9480,88 @@ def _regression_array_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x)."""
+    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions."""
     arity_error = _arity_range(name, 1, 4, len(children))
     if arity_error is not None:
         return arity_error
+
+    if name == "LINEST":
+        ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
+        if isinstance(ys_matrix, ErrorValue):
+            return ys_matrix
+        if len(children) > 1 and children[1].kind != "missing":
+            xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+                children[1], cells, sheet_name, budget
+            )
+            if isinstance(xs_matrix, ErrorValue):
+                return xs_matrix
+        else:
+            xs_matrix = None
+        design = _regression_observation_design(ys_matrix, xs_matrix)
+        if isinstance(design, ErrorValue):
+            return design
+        ys, xs_rows = design
+        const = _optional_logical_argument(
+            children[2] if len(children) > 2 else None,
+            True,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(const, ErrorValue):
+            return const
+        stats = _optional_logical_argument(
+            children[3] if len(children) > 3 else None,
+            False,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(stats, ErrorValue):
+            return stats
+        if len(xs_rows[0]) == 1:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
+            if not stats:
+                return _formula_array_result(((slope, intercept),))
+            return _formula_array_result(
+                _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
+            )
+        fit_multi = _fit_multiple(ys, xs_rows, const, stats)
+        if isinstance(fit_multi, ErrorValue):
+            return fit_multi
+        (
+            slopes,
+            intercept,
+            ssresid,
+            sstotal,
+            y_scale,
+            scaled_inverse,
+            scales,
+            mean_x,
+            count,
+        ) = fit_multi
+        if not stats:
+            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
+        return _formula_array_result(
+            _linest_stats_array_multi(
+                slopes,
+                intercept,
+                ssresid,
+                sstotal,
+                y_scale,
+                scaled_inverse,
+                scales,
+                mean_x,
+                count,
+                const,
+            )
+        )
 
     ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
     if isinstance(ys, ErrorValue):
@@ -8218,15 +9649,7 @@ def _regression_array_call(
         rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
         return _formula_array_result(((slope, intercept),) + rows[1:])
 
-    fit = _fit_line(ys, xs, const)
-    if isinstance(fit, ErrorValue):
-        return fit
-    slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
-    if not stats:
-        return _formula_array_result(((slope, intercept),))
-    return _formula_array_result(
-        _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
-    )
+    return ErrorValue("#NAME?", f"unsupported regression array function {name}")
 
 
 # Scalar math, bitwise/BASE, and XOR (peeled from __init__).

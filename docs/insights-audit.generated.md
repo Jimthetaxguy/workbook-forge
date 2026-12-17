@@ -8,18 +8,18 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented (entries in `catalog/formulas.json`): **466**
-- Catalog-only: **55**
-- Semantic specs: **466**
-- Shared fixture cases: **4418**
-- Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
-- Profile classes: `{'semantic': 462, 'cosmetic': 4}`
+- Implemented (entries in `catalog/formulas.json`): **469**
+- Catalog-only: **52**
+- Semantic specs: **469**
+- Shared fixture cases: **4669**
+- Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
+- Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
 ### Catalog-only by category
 
 | Count | Category |
 | ---: | --- |
-| 18 | Text |
+| 15 | Text |
 | 7 | Logical |
 | 7 | Cube |
 | 7 | Lookup and reference |
@@ -42,17 +42,17 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 6220 | `rust/src/lib.rs` | 9272 | 0.671 |
-| `python/workbook_forge/worksheet_functions.py` | 9899 | `rust/src/worksheet_functions.rs` | 11622 | 0.852 |
-| `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
-| `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2825 | 0.69 |
+| `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9525 | 0.666 |
+| `python/workbook_forge/worksheet_functions.py` | 11322 | `rust/src/worksheet_functions.rs` | 13412 | 0.844 |
+| `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
+| `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
-| `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1411 | 0.363 |
+| `python/workbook_forge/primitives.py` | 542 | `rust/src/primitives.rs` | 1414 | 0.383 |
 | `python/workbook_forge/evidence.py` | 430 | `rust/src/evidence.rs` | 977 | 0.44 |
-| `python/workbook_forge/python_engine.py` | 1335 | `rust/src/toolkit.rs` | 5098 | 0.262 |
-| `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2825 | 0.236 |
+| `python/workbook_forge/python_engine.py` | 1387 | `rust/src/toolkit.rs` | 5203 | 0.267 |
+| `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2869 | 0.233 |
 
 ## Largest modules by area
 
@@ -60,41 +60,41 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 9899 | `python/workbook_forge/worksheet_functions.py` |
-| 6220 | `python/workbook_forge/__init__.py` |
-| 2401 | `python/workbook_forge/workbook.py` |
+| 11322 | `python/workbook_forge/worksheet_functions.py` |
+| 6340 | `python/workbook_forge/__init__.py` |
+| 2458 | `python/workbook_forge/workbook.py` |
+| 2146 | `python/workbook_forge/compositions.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
-| 1335 | `python/workbook_forge/python_engine.py` |
-| 1284 | `python/workbook_forge/model.py` |
-| 1080 | `python/workbook_forge/source_graph.py` |
+| 1387 | `python/workbook_forge/python_engine.py` |
+| 1309 | `python/workbook_forge/model.py` |
+| 1092 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 668 | `python/workbook_forge/canonical_xlsx.py` |
 | 623 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
-| 512 | `python/workbook_forge/primitives.py` |
+| 542 | `python/workbook_forge/primitives.py` |
 | 505 | `python/workbook_forge/views.py` |
 | 464 | `python/workbook_forge/cli.py` |
-| 438 | `python/workbook_forge/expressions.py` |
 
 ### rust
 
 | Lines | Path |
 | ---: | --- |
-| 11622 | `rust/src/worksheet_functions.rs` |
-| 9272 | `rust/src/lib.rs` |
-| 5098 | `rust/src/toolkit.rs` |
-| 2825 | `rust/src/xlsx/mod.rs` |
-| 2342 | `rust/src/model.rs` |
+| 13412 | `rust/src/worksheet_functions.rs` |
+| 9525 | `rust/src/lib.rs` |
+| 5203 | `rust/src/toolkit.rs` |
+| 2881 | `rust/src/compositions.rs` |
+| 2869 | `rust/src/xlsx/mod.rs` |
+| 2396 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
-| 1411 | `rust/src/primitives.rs` |
+| 1414 | `rust/src/primitives.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
 | 977 | `rust/src/evidence.rs` |
 | 783 | `rust/src/extraction.rs` |
 | 691 | `rust/src/session.rs` |
 | 568 | `rust/src/xlsx/preserve.rs` |
-| 566 | `rust/src/convert.rs` |
 
 ### web
 
@@ -107,7 +107,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
-| 553 | `web/univer-spike/src/function-notes.ts` |
+| 556 | `web/univer-spike/src/function-notes.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |
@@ -121,7 +121,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 1572 | `tools/excel_oracle.py` |
-| 921 | `tools/source_equivalence_probe.py` |
+| 962 | `tools/source_equivalence_probe.py` |
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
 | 684 | `tools/corpus/handbuilt.py` |
@@ -142,87 +142,55 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (209)
+## Implemented functions with fewer than 5 fixture mentions (190)
 
 | Mentions | Function |
 | ---: | --- |
-| 1 | `AVEDEV` |
 | 1 | `COVARIANCE.S` |
 | 1 | `DEVSQ` |
-| 1 | `FORECAST` |
-| 1 | `FORECAST.LINEAR` |
-| 1 | `GEOMEAN` |
-| 1 | `HARMEAN` |
-| 1 | `INTERCEPT` |
-| 1 | `ISLOGICAL` |
 | 1 | `ISNUMBER` |
-| 1 | `ISTEXT` |
-| 1 | `PEARSON` |
-| 1 | `RSQ` |
 | 1 | `SKEW.P` |
 | 1 | `STDEVPA` |
-| 1 | `STEYX` |
-| 1 | `SUMX2PY2` |
-| 1 | `SUMXMY2` |
 | 1 | `VARA` |
 | 2 | `BESSELY` |
 | 2 | `BINOM.INV` |
-| 2 | `BITLSHIFT` |
-| 2 | `BITRSHIFT` |
 | 2 | `CHOOSEROWS` |
 | 2 | `CORREL` |
 | 2 | `COVARIANCE.P` |
-| 2 | `DEC2OCT` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
 | 2 | `DVARP` |
 | 2 | `ERF.PRECISE` |
 | 2 | `FDIST` |
+| 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
-| 2 | `ISBLANK` |
-| 2 | `ISERR` |
 | 2 | `LOGEST` |
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
-| 2 | `MINA` |
 | 2 | `MODE.MULT` |
-| 2 | `MULTINOMIAL` |
 | 2 | `NOT` |
-| 2 | `OCT2DEC` |
-| 2 | `OCT2HEX` |
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
 | 2 | `OR` |
 | 2 | `PERCENTILE.INC` |
-| 2 | `PERCENTRANK.EXC` |
-| 2 | `PERCENTRANK.INC` |
 | 2 | `QUARTILE.INC` |
 | 2 | `RANK.AVG` |
-| 2 | `RECEIVED` |
-| 2 | `SERIESSUM` |
 | 2 | `SKEW` |
 | 2 | `SLOPE` |
-| 2 | `SUMX2MY2` |
 | 2 | `T.INV` |
-| 2 | `TBILLYIELD` |
 | 2 | `TOROW` |
 | 2 | `TREND` |
 | 2 | `TRIM` |
-| 2 | `TRIMMEAN` |
 | 2 | `UPPER` |
 | 2 | `VARPA` |
 | 2 | `VSTACK` |
 | 2 | `WRAPROWS` |
-| 2 | `YIELDDISC` |
-| 2 | `YIELDMAT` |
 | 3 | `ABS` |
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
 | 3 | `BETAINV` |
 | 3 | `BIN2OCT` |
-| 3 | `BITOR` |
-| 3 | `BITXOR` |
 | 3 | `CHIDIST` |
 | 3 | `CHIINV` |
 | 3 | `CHISQ.DIST.RT` |
@@ -231,10 +199,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `CHITEST` |
 | 3 | `CHOOSECOLS` |
 | 3 | `CONFIDENCE.T` |
-| 3 | `COUNTBLANK` |
 | 3 | `COVAR` |
 | 3 | `CRITBINOM` |
-| 3 | `DELTA` |
+| 3 | `DEC2OCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
 | 3 | `ERFC.PRECISE` |
@@ -255,10 +222,11 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `IMCOT` |
 | 3 | `IMCSC` |
 | 3 | `IMCSCH` |
-| 3 | `INTRATE` |
-| 3 | `ISERROR` |
-| 3 | `ISNA` |
+| 3 | `INTERCEPT` |
+| 3 | `ISBLANK` |
+| 3 | `ISLOGICAL` |
 | 3 | `ISO.CEILING` |
+| 3 | `ISTEXT` |
 | 3 | `LOGINV` |
 | 3 | `LOGNORM.INV` |
 | 3 | `LOGNORMDIST` |
@@ -269,21 +237,23 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `NORM.S.INV` |
 | 3 | `NORMSDIST` |
 | 3 | `OCT2BIN` |
+| 3 | `OCT2DEC` |
+| 3 | `OCT2HEX` |
 | 3 | `ODDLPRICE` |
+| 3 | `PEARSON` |
 | 3 | `PERCENTILE` |
-| 3 | `PERCENTRANK` |
 | 3 | `PHI` |
 | 3 | `POISSON.DIST` |
 | 3 | `QUARTILE` |
 | 3 | `QUARTILE.EXC` |
+| 3 | `RSQ` |
 | 3 | `SHEETS` |
 | 3 | `SQRTPI` |
-| 3 | `STANDARDIZE` |
 | 3 | `STDEV` |
 | 3 | `STDEVP` |
+| 3 | `STEYX` |
 | 3 | `SUBSTITUTE` |
 | 3 | `T.DIST.RT` |
-| 3 | `TBILLEQ` |
 | 3 | `TRIMRANGE` |
 | 3 | `TTEST` |
 | 3 | `VAR` |
@@ -292,6 +262,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `WRAPCOLS` |
 | 3 | `ZTEST` |
 | 4 | `ACCRINTM` |
+| 4 | `AVEDEV` |
 | 4 | `AVERAGEIFS` |
 | 4 | `BESSELI` |
 | 4 | `BETA.DIST` |
@@ -301,7 +272,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BINOM.DIST` |
 | 4 | `BINOM.DIST.RANGE` |
 | 4 | `BINOMDIST` |
-| 4 | `BITAND` |
+| 4 | `BITLSHIFT` |
+| 4 | `BITRSHIFT` |
 | 4 | `CEILING.PRECISE` |
 | 4 | `CONFIDENCE` |
 | 4 | `CONFIDENCE.NORM` |
@@ -317,10 +289,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FALSE` |
 | 4 | `FIND` |
 | 4 | `FISHER` |
+| 4 | `FORECAST.LINEAR` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
-| 4 | `GESTEP` |
+| 4 | `GEOMEAN` |
 | 4 | `GROWTH` |
+| 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
 | 4 | `HSTACK` |
@@ -333,6 +307,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `IMSIN` |
 | 4 | `IMSINH` |
 | 4 | `IMTAN` |
+| 4 | `INTRATE` |
 | 4 | `ISPMT` |
 | 4 | `LOGNORM.DIST` |
 | 4 | `MIN` |
@@ -343,18 +318,24 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `NORMDIST` |
 | 4 | `NORMINV` |
 | 4 | `NORMSINV` |
+| 4 | `PERCENTRANK.EXC` |
 | 4 | `POISSON` |
-| 4 | `PRICEDISC` |
 | 4 | `PRICEMAT` |
 | 4 | `SEARCH` |
 | 4 | `SHEET` |
+| 4 | `STANDARDIZE` |
 | 4 | `STDEVA` |
 | 4 | `T.DIST` |
 | 4 | `T.DIST.2T` |
 | 4 | `T.INV.2T` |
+| 4 | `TBILLEQ` |
+| 4 | `TBILLYIELD` |
 | 4 | `TINV` |
+| 4 | `TRIMMEAN` |
 | 4 | `WEIBULL` |
 | 4 | `YIELD` |
+| 4 | `YIELDDISC` |
+| 4 | `YIELDMAT` |
 
 ## Documentation mention gaps
 
@@ -364,4 +345,6 @@ Python modules with no mention under `README.md` / `docs/` (excluding `docs/hist
 
 `workbook_forge.__all__` exports not mentioned in that docs corpus:
 
-- (none)
+- `ARRAY_VALUE_ELEMENTS`
+- `ARRAY_VALUE_JSON_BYTES`
+- `array_value_json_bytes_message`

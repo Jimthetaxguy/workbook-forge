@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbook-forge.dev/schemas/composition-extraction.v1.schema.json",
+  "title": "Workbook Forge composition extraction record v1",
+  "description": "Companion record for extract/place between toolkit formulas and the primitive composition envelope. Not part of the workbook model; schema_version and model_version do not move for this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "output",
+    "inputs",
+    "intermediates",
+    "range_flattened",
+    "rewrites",
+    "form"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "fingerprint", "revision"],
+      "properties": {
+        "kind": {"type": "string", "minLength": 1},
+        "fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "revision": {"type": "integer", "minimum": 0}
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell"],
+      "properties": {
+        "cell": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1}
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/input_record"}
+    },
+    "intermediates": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/intermediate"}
+    },
+    "range_flattened": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/flattened_range"}
+    },
+    "rewrites": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/rewrite"}
+    },
+    "form": {"enum": ["inline", "set"]}
+  },
+  "$defs": {
+    "anchors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row_absolute", "column_absolute"],
+      "properties": {
+        "row_absolute": {"type": "boolean"},
+        "column_absolute": {"type": "boolean"}
+      }
+    },
+    "occurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "anchors", "qualified"],
+      "properties": {
+        "at": {"type": "string", "minLength": 1},
+        "flattened": {"type": "boolean"},
+        "start_address": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bare formula start endpoint when a matched range input may reverse the binding order."
+        },
+        "end_address": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bare formula end endpoint when a matched range input may reverse the binding order."
+        },
+        "anchors": {
+          "oneOf": [
+            {"$ref": "#/$defs/anchors"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start", "end"],
+              "properties": {
+                "start": {"$ref": "#/$defs/anchors"},
+                "end": {"$ref": "#/$defs/anchors"}
+              }
+            }
+          ]
+        },
+        "qualified": {"type": "boolean"}
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "required"],
+      "properties": {
+        "kind": {"enum": ["number", "text", "boolean"]},
+        "required": {"type": "boolean"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "choices": {"type": "array", "minItems": 1, "maxItems": 32}
+      }
+    },
+    "input_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["occurrences"],
+      "properties": {
+        "cell": {"type": "string", "minLength": 1},
+        "range": {"type": "string", "minLength": 1},
+        "occurrences": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/occurrence"}
+        },
+        "binding": {"$ref": "#/$defs/binding"}
+      }
+    },
+    "intermediate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell", "formula", "inlined_count"],
+      "properties": {
+        "cell": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "formula": {"type": "string", "minLength": 1},
+        "inlined_count": {"type": "integer", "minimum": 0},
+        "member_expression": {
+          "type": "object",
+          "description": "Original set member expression for finding source anchors when the destination changes."
+        },
+        "occurrences": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/occurrence"},
+          "description": "Per-reference anchors/qualification when set-form members cite this intermediate."
+        }
+      }
+    },
+    "flattened_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "sheet", "start", "end", "function", "cells"],
+      "properties": {
+        "at": {"type": "string"},
+        "sheet": {"type": "string"},
+        "start": {"type": "string"},
+        "end": {"type": "string"},
+        "function": {"type": "string"},
+        "qualified": {"type": "boolean"},
+        "anchors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end"],
+          "properties": {
+            "start": {"$ref": "#/$defs/anchors"},
+            "end": {"$ref": "#/$defs/anchors"}
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "rewrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "from", "to"],
+      "properties": {
+        "path": {"type": "string"},
+        "from": {"type": "string"},
+        "to": {"type": "string"}
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"type": "string"},
+        "cell": {"type": "string"},
+        "detail": {"type": "string"}
+      }
+    },
+    "binding_map": {
+      "type": "object",
+      "description": "Placement bindings: each input name maps to an A1 string with anchors, a range, or a list of occurrence-expanded forms.",
+      "additionalProperties": true
+    }
+  }
+}

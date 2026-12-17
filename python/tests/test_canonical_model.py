@@ -150,7 +150,7 @@ def test_a_blank_reference_calculates_to_zero_not_null():
 
 
 def test_an_unsupported_xlookup_mode_is_an_unsupported_formula():
-    """Canonical calculate reports an unsupported XLOOKUP mode as unsupported_formula."""
+    """Canonical calculate reports approx+binary XLOOKUP as unsupported_formula."""
 
     def formula(address, expression):
         return {
@@ -171,9 +171,9 @@ def test_an_unsupported_xlookup_mode_is_an_unsupported_formula():
             {
                 "name": "S",
                 "cells": {
-                    "A1": formula("A1", "=XLOOKUP(1,B1:B1,C1:C1,,0,2)"),
+                    "A1": formula("A1", "=XLOOKUP(1,B1:B1,C1:C1,,1,2)"),
                     "A2": formula("A2", "=XLOOKUP(1,B1:B1,C1:C1)"),
-                    "A3": formula("A3", "=XLOOKUP(1,B1:B1,C1:C1,,,-2)"),
+                    "A3": formula("A3", "=XLOOKUP(1,B1:B1,C1:C1,,-1,-2)"),
                     "B1": number("B1", 1),
                     "C1": number("C1", 2),
                 },
@@ -194,14 +194,14 @@ def test_an_unsupported_xlookup_mode_is_an_unsupported_formula():
             "A1",
             "unsupported_formula",
             "unsupported",
-            "XLOOKUP binary search_mode is unsupported",
+            "XLOOKUP binary search_mode supports exact match_mode only",
             None,
         ),
         (
             "A3",
             "unsupported_formula",
             "unsupported",
-            "XLOOKUP binary search_mode is unsupported",
+            "XLOOKUP binary search_mode supports exact match_mode only",
             None,
         ),
     ]

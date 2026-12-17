@@ -2,16 +2,16 @@
 
 Profile 19 extends the versioned generated-source dialect with `SIN` while
 leaving profiles 2–18 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v20` after profile 20; pass `--profile graph-v19` for this
+defaults to `graph-v21` after profile 21; pass `--profile graph-v19` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 20](source-graph-v20.md).
+still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 21](source-graph-v21.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–20 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–21 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -35,6 +35,7 @@ assembled by `source_graph.template`.
 | 18 | `source_runtime_v18.py.udiff` | `source_runtime_v18.rs.udiff` | [source-graph-v18.md](source-graph-v18.md) | Scalar COS |
 | 19 | `source_runtime_v19.py.udiff` | `source_runtime_v19.rs.udiff` | this page | Scalar SIN |
 | 20 | `source_runtime_v20.py.udiff` | `source_runtime_v20.rs.udiff` | [source-graph-v20.md](source-graph-v20.md) | Scalar ISNUMBER |
+| 21 | `source_runtime_v21.py.udiff` | `source_runtime_v21.rs.udiff` | [source-graph-v21.md](source-graph-v21.md) | Scalar ISTEXT |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v19
@@ -68,8 +69,7 @@ Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
 `LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` / `PI` / `COS` /
 `SIN` still has `translated_source: not_implemented` in
-`catalog/compiler-coverage.v1.json` (both language rows). Profile 20 adds
-`ISNUMBER`. Profile 6 XLOOKUP remains exact-linear only in generated source
+`catalog/compiler-coverage.v1.json` (both language rows). Profile 20 adds `ISNUMBER`. Profile 21 adds `ISTEXT`. Profile 6 XLOOKUP remains exact-linear only in generated source
 (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/`TAN` and
 other dual-engine functions are still deferred to later profiles.
 
