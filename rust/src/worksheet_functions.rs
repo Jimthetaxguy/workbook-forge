@@ -11227,11 +11227,7 @@ fn regression_observation_design(
             Some(xs) => {
                 // Column known_y with a single-predictor row known_x.
                 if xs.len() == 1 && xs[0].len() == ys.len() {
-                    return Ok((
-                        ys,
-                        xs[0].iter().map(|value| vec![*value]).collect(),
-                        true,
-                    ));
+                    return Ok((ys, xs[0].iter().map(|value| vec![*value]).collect(), true));
                 }
                 if xs.len() != ys.len() {
                     return Err(FormulaError::Ref);

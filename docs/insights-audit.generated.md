@@ -43,7 +43,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9525 | 0.666 |
-| `python/workbook_forge/worksheet_functions.py` | 11424 | `rust/src/worksheet_functions.rs` | 13572 | 0.842 |
+| `python/workbook_forge/worksheet_functions.py` | 11485 | `rust/src/worksheet_functions.rs` | 13640 | 0.842 |
 | `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -60,7 +60,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 11424 | `python/workbook_forge/worksheet_functions.py` |
+| 11485 | `python/workbook_forge/worksheet_functions.py` |
 | 6340 | `python/workbook_forge/__init__.py` |
 | 2458 | `python/workbook_forge/workbook.py` |
 | 2163 | `python/workbook_forge/compositions.py` |
@@ -80,7 +80,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 13572 | `rust/src/worksheet_functions.rs` |
+| 13640 | `rust/src/worksheet_functions.rs` |
 | 9525 | `rust/src/lib.rs` |
 | 5203 | `rust/src/toolkit.rs` |
 | 2926 | `rust/src/compositions.rs` |
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (190)
+## Implemented functions with fewer than 5 fixture mentions (187)
 
 | Mentions | Function |
 | ---: | --- |
@@ -165,7 +165,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
-| 2 | `LOGEST` |
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
 | 2 | `MODE.MULT` |
@@ -292,7 +291,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
 | 4 | `GEOMEAN` |
-| 4 | `GROWTH` |
 | 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |
