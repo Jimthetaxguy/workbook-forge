@@ -3884,15 +3884,16 @@ fn substitute_all_bounded(
 }
 /// Whether this expression always carries reference provenance.
 ///
-/// A cell reference and INDEX over a range do. XLOOKUP and the IF family do
-/// not: a hit or a selected reference does, and a scalar fallback does not.
-/// That distinction travels on the value as [`CalcValue::Referenced`].
-/// See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE").
-/// Nothing there was observed in Excel.
+/// A cell reference and OFFSET do. INDEX does not always: over a range or
+/// cell it returns [`CalcValue::Referenced`], and over a typed value it stays
+/// typed (the INDEX second mark). XLOOKUP and the IF family also mark only
+/// when the selected value is a reference. See docs/behavior-profiles.md
+/// ("Selected references in SUM and AVERAGE"). Nothing there was observed in
+/// Excel.
 fn returns_reference(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_, _) => true,
-        Expr::Call(name, _) => matches!(canonical_function_name(name), "INDEX" | "OFFSET"),
+        Expr::Call(name, _) => canonical_function_name(name) == "OFFSET",
         _ => false,
     }
 }
@@ -3978,34 +3979,15 @@ fn eval_index_arguments(
 /// reference.
 ///
 /// A cell, a range, an array and a reference selected by IF, IFERROR, IFNA,
-/// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX is a reference only
-/// when its first argument is a cell or evaluated to a range, or when INDEX
-/// itself returns a range for row or column 0. INDEX here also accepts a typed
-/// value as its first argument, and that result stays what it was before
-/// INDEX: SUM(INDEX(TRUE,1)) is 1, like SUM(TRUE). COUNT, AND, OR and the other
-/// marker readers use `keeps_reference` and treat every INDEX as a reference.
+/// IFS, SWITCH, CHOOSE or XLOOKUP are references. INDEX returns
+/// [`CalcValue::Referenced`] over a cell or range and a typed scalar over a
+/// typed value (second mark), so `keeps_reference` distinguishes them the same
+/// way COUNT, AND and OR do: SUM(INDEX(TRUE,1)) is 1 like SUM(TRUE).
 #[inline(never)]
 fn eval_sum_argument(
     argument: &Expr,
     env: &Environment<'_>,
 ) -> Result<(CalcValue, bool), FormulaError> {
-    if let Expr::Call(source_name, index_args) = argument
-        && canonical_function_name(source_name) == "INDEX"
-    {
-        let values = eval_index_arguments(index_args, env)?;
-        // A cell named or selected as the array is a reference of one cell.
-        let from_range = matches!(
-            values.first(),
-            Some(CalcValue::Range(_) | CalcValue::Referenced(_))
-        ) || matches!(index_args.first(), Some(Expr::Ref(_, _)));
-        let evaluated = index_fn(index_args, &values, source_name)?;
-        let referenced = from_range
-            || matches!(
-                evaluated,
-                CalcValue::Referenced(_) | CalcValue::Range(_) | CalcValue::Array(_)
-            );
-        return Ok((evaluated, referenced));
-    }
     let evaluated = eval(argument, env)?;
     let referenced = keeps_reference(argument, &evaluated);
     Ok((evaluated, referenced))
@@ -4051,7 +4033,7 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             return worksheet_functions::depreciation_call(name, args, env);
         }
         "VDB" => return worksheet_functions::vdb_call(args, env),
-        "AMORLINC" | "AMORDEGRC" => return amortization_call(name, args, env),
+        "AMORLINC" | "AMORDEGRC" => return worksheet_functions::amortization_call(name, args, env),
         "IPMT" | "PPMT" => return worksheet_functions::payment_component_call(name, args, env),
         "CUMIPMT" | "CUMPRINC" => {
             return worksheet_functions::cumulative_payment_call(name, args, env);
@@ -4837,304 +4819,6 @@ fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value
         _ => return Err(FormulaError::Name),
     };
     Ok(Value::Number(result))
-}
-
-fn amortization_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    arity(name, args, 6, 7)?;
-
-    // Evaluate every slot first (holding Excel errors as values) so a later
-    // formula error wins over an earlier omitted required argument.
-    let mut raw_values = Vec::with_capacity(args.len());
-    let mut missing_required = false;
-    let mut has_range = false;
-    for (index, expression) in args.iter().enumerate() {
-        match expression {
-            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
-            Expr::Missing => {
-                raw_values.push(None);
-                missing_required = true;
-            }
-            _ => match worksheet_functions::argument(expression, env)? {
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
-                    raw_values.push(Some(value));
-                }
-                CalcValue::Range(_) | CalcValue::Array(_) => {
-                    has_range = true;
-                    raw_values.push(None);
-                }
-            },
-        }
-    }
-    if has_range {
-        return Err(FormulaError::Value);
-    }
-    if let Some(error) =
-        raw_values
-            .iter()
-            .filter_map(Option::as_ref)
-            .find_map(|value| match value {
-                Value::Error(error) => Some(error.clone()),
-                _ => None,
-            })
-    {
-        return Err(error);
-    }
-    if missing_required {
-        return Err(FormulaError::Value);
-    }
-    let value_at = |index: usize| {
-        raw_values[index]
-            .as_ref()
-            .expect("required amortization argument was checked above")
-    };
-
-    let cost = to_number(value_at(0))?;
-    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
-    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
-    let salvage = to_number(value_at(3))?;
-    let period_value = to_number(value_at(4))?;
-    let rate = to_number(value_at(5))?;
-    let basis_value = if args.len() == 7 {
-        to_number(value_at(6))?
-    } else {
-        0.0
-    };
-    if [cost, salvage, rate, period_value, basis_value]
-        .iter()
-        .any(|value| !value.is_finite())
-    {
-        return Err(FormulaError::Num);
-    }
-
-    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
-        return Err(FormulaError::Num);
-    }
-    let period = period_value.trunc();
-    if !(0.0..=100_000.0).contains(&period) {
-        return Err(FormulaError::Num);
-    }
-    let period = period as i64;
-
-    let basis_value = basis_value.trunc();
-    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
-        return Err(FormulaError::Num);
-    }
-    let basis = basis_value as i32;
-
-    let depreciable_basis = cost - salvage;
-    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
-    let result = match name {
-        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
-        "AMORDEGRC" => amordegrc_amount(
-            cost,
-            salvage,
-            depreciable_basis,
-            rate,
-            period,
-            stub_fraction,
-        )?,
-        _ => return Err(FormulaError::Name),
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn amortization_stub_fraction(
-    purchase: i64,
-    first_period: i64,
-    basis: i32,
-) -> Result<f64, FormulaError> {
-    let fraction = match basis {
-        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
-        1 => {
-            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
-                366.0
-            } else {
-                365.0
-            };
-            (first_period - purchase) as f64 / year_days
-        }
-        3 => (first_period - purchase) as f64 / 365.0,
-        _ => return Err(FormulaError::Num),
-    };
-    if !fraction.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(fraction)
-}
-
-fn amortization_interval_contains_february_29(
-    purchase: i64,
-    first_period: i64,
-) -> Result<bool, FormulaError> {
-    let (purchase_year, _, _) = serial_to_date(purchase)?;
-    let (first_period_year, _, _) = serial_to_date(first_period)?;
-    for year in purchase_year..=first_period_year {
-        // The shared date profile explicitly preserves Excel's serial-60
-        // compatibility date as the fictional 1900-02-29.
-        let leap_day = if year == 1900 {
-            Some(60)
-        } else if is_gregorian_leap_year(year) {
-            Some(excel_ymd_to_serial(year, 2, 29)?)
-        } else {
-            None
-        };
-        if leap_day.is_some_and(|serial| (purchase..=first_period).contains(&serial)) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
-    if limit <= 0.0 || factors.contains(&0.0) {
-        return 0.0;
-    }
-
-    let mut product = 1.0;
-    for factor in factors {
-        product *= factor;
-        if product.is_infinite() {
-            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
-            if log_product >= limit.ln() {
-                return limit;
-            }
-            return log_product.exp().min(limit);
-        }
-        if product == 0.0 {
-            return 0.0;
-        }
-    }
-    product.min(limit)
-}
-
-fn amorlinc_amount(
-    cost: f64,
-    depreciable_basis: f64,
-    rate: f64,
-    period: i64,
-    stub_fraction: f64,
-) -> Result<f64, FormulaError> {
-    let raw_life = 1.0 / rate;
-    if !raw_life.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    let effective_life = raw_life.ceil();
-    if !effective_life.is_finite() || effective_life > MAX_EXACT_DEPRECIATION_PERIOD {
-        return Err(FormulaError::Num);
-    }
-    if period as f64 > effective_life {
-        return Ok(0.0);
-    }
-
-    let prorated_stub = capped_positive_product(depreciable_basis, [cost, rate, stub_fraction]);
-    let stub = if prorated_stub == 0.0 {
-        capped_positive_product(depreciable_basis, [cost, rate, 1.0])
-    } else {
-        prorated_stub
-    };
-    if period == 0 {
-        return Ok(stub);
-    }
-
-    let first_period_basis = (depreciable_basis - stub).max(0.0);
-    let amount_per_period = capped_positive_product(depreciable_basis, [cost, rate, 1.0]);
-    let prior_amount = capped_positive_product(
-        first_period_basis,
-        [amount_per_period, (period - 1) as f64, 1.0],
-    );
-    let remaining = (first_period_basis - prior_amount).max(0.0);
-    let result = amount_per_period.min(remaining);
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(result)
-}
-
-fn amordegrc_amount(
-    cost: f64,
-    salvage: f64,
-    depreciable_basis: f64,
-    rate: f64,
-    period: i64,
-    stub_fraction: f64,
-) -> Result<f64, FormulaError> {
-    let raw_life = 1.0 / rate;
-    if !raw_life.is_finite() || raw_life <= 3.0 || (4.0..=5.0).contains(&raw_life) {
-        return Err(FormulaError::Num);
-    }
-    let effective_life = raw_life.ceil();
-    if !effective_life.is_finite() || effective_life > MAX_EXACT_DEPRECIATION_PERIOD {
-        return Err(FormulaError::Num);
-    }
-    let coefficient = if (3.0..=4.0).contains(&effective_life) {
-        1.5
-    } else if (5.0..=6.0).contains(&effective_life) {
-        2.0
-    } else if effective_life > 6.0 {
-        2.5
-    } else {
-        1.0
-    };
-    let effective_rate = rate * coefficient;
-    if !effective_rate.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    if period as f64 > effective_life {
-        return Ok(0.0);
-    }
-
-    let prorated_stub =
-        capped_positive_product(depreciable_basis, [cost, effective_rate, stub_fraction]);
-    let stub_unrounded = if prorated_stub == 0.0 {
-        capped_positive_product(depreciable_basis, [cost, effective_rate, 1.0])
-    } else {
-        prorated_stub
-    };
-    let rounded_stub = if stub_unrounded >= depreciable_basis {
-        depreciable_basis
-    } else {
-        stub_unrounded.round().min(depreciable_basis)
-    };
-    if period == 0 {
-        return Ok(rounded_stub);
-    }
-
-    let mut remaining = cost - rounded_stub;
-    let mut depreciation_rate = effective_rate;
-    let mut requested_amount = 0.0;
-    let schedule_life = effective_life + f64::from(prorated_stub > 0.0);
-    for counted_period in 2..=(period + 1) {
-        let calc_t = schedule_life - counted_period as f64;
-        let mut amount = if calc_t == 2.0 {
-            depreciation_rate = 1.0;
-            remaining * 0.5
-        } else {
-            remaining * depreciation_rate
-        };
-        if !amount.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        if remaining < salvage {
-            amount = amount.min((remaining - salvage).max(0.0));
-        }
-        amount = amount.round();
-        if !amount.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        remaining -= amount;
-        if !remaining.is_finite() {
-            return Err(FormulaError::Num);
-        }
-        requested_amount = amount;
-    }
-    Ok(requested_amount)
 }
 
 const MAX_EXACT_DEPRECIATION_PERIOD: f64 = 9_007_199_254_740_991.0;
@@ -7041,10 +6725,21 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
             return Err(FormulaError::Ref);
         }
     }
-    let (rows, from_array) = match &values[0] {
-        CalcValue::Range(rows) => (rows.clone(), false),
-        CalcValue::Array(array) => (array.rows.clone(), true),
-        CalcValue::Scalar(v) | CalcValue::Referenced(v) => (vec![vec![v.clone()]], false),
+    // Second mark: INDEX over a range, cell (Expr::Ref), already-referenced
+    // scalar, or always-reference expression such as OFFSET (one-cell OFFSET
+    // returns a bare Scalar) keeps reference provenance on a one-cell result.
+    // A typed value or computed array stays typed. Selected errors stay
+    // unmarked Scalars so criteria ranges still propagate them (Python matches).
+    let (rows, from_array, from_reference) = match &values[0] {
+        CalcValue::Range(rows) => (rows.clone(), false, true),
+        CalcValue::Array(array) => (array.rows.clone(), true, false),
+        CalcValue::Referenced(v) => (vec![vec![v.clone()]], false, true),
+        CalcValue::Scalar(v) => (
+            vec![vec![v.clone()]],
+            false,
+            matches!(args.first(), Some(Expr::Ref(_, _) | Expr::Range(_, _, _)))
+                || args.first().is_some_and(returns_reference),
+        ),
     };
     let position = |value: &CalcValue| -> Result<usize, FormulaError> {
         let number = to_number(&flatten(value.clone())[0])?;
@@ -7065,8 +6760,13 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     let col_absent = values.len() < 3;
     let col_omitted = !col_absent && matches!(args.get(2), Some(Expr::Missing));
     if row_omitted && (col_absent || col_omitted) {
+        // The whole area of a one-cell reference keeps its reference mark,
+        // so COUNT(INDEX(A1,)) skips a logical in A1 like COUNT(A1).
         return Ok(match &values[0] {
             CalcValue::Range(_) => CalcValue::Range(rows),
+            CalcValue::Scalar(value) if from_reference && !matches!(value, Value::Error(_)) => {
+                CalcValue::Referenced(value.clone())
+            }
             other => other.clone(),
         });
     }
@@ -7117,7 +6817,11 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     rows.get(row - 1)
         .and_then(|r| r.get(col - 1))
         .cloned()
-        .map(CalcValue::Scalar)
+        .map(|value| match value {
+            Value::Error(_) => CalcValue::Scalar(value),
+            other if from_reference => CalcValue::Referenced(other),
+            other => CalcValue::Scalar(other),
+        })
         .ok_or(FormulaError::Ref)
 }
 
@@ -8519,10 +8223,38 @@ mod tests {
             evaluate("=COUNTIF(1,1)", &HashMap::new(), "Sheet1"),
             Err(FormulaError::Value)
         );
-        // HLOOKUP still refuses a one-cell INDEX as table_array (both engines).
+        // One-cell INDEX keeps reference provenance (second mark), so HLOOKUP
+        // accepts it as a one-by-one table the same way as a direct cell.
         assert_eq!(
             evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=HLOOKUP(1,A1,1)", &c, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        // Typed INDEX stays typed and is still not a table.
+        assert_eq!(
+            evaluate("=HLOOKUP(1,INDEX(TRUE,1),1)", &HashMap::new(), "Sheet1"),
             Err(FormulaError::Value)
+        );
+        // Omitted positions return the one-cell area with its reference mark.
+        let t = cells(&[("A1", Value::Bool(true))]);
+        assert_eq!(
+            evaluate("=COUNT(INDEX(A1,))", &t, "Sheet1"),
+            Ok(Value::Number(0.0))
+        );
+        assert_eq!(
+            evaluate("=SUM(INDEX(A1,))", &t, "Sheet1"),
+            Ok(Value::Number(0.0))
+        );
+        assert_eq!(
+            evaluate("=COUNTIF(INDEX(A1,),TRUE)", &t, "Sheet1"),
+            Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            evaluate("=COUNT(INDEX(TRUE,))", &HashMap::new(), "Sheet1"),
+            Ok(Value::Number(1.0))
         );
     }
 
