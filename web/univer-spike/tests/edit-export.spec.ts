@@ -962,7 +962,7 @@ test('undo and redo: the buttons are disabled with nothing to take back or forwa
 });
 
 // Formula issues lists Forge's calculation diagnostics, e.g. an XLOOKUP
-// binary search_mode or a function Forge does not implement. The
+// wildcard match with binary search_mode or a function Forge does not implement. The
 // app bar button shows only while there are some; its panel lists each one,
 // and clicking one selects the cell.
 // Excel saves with Ctrl+S and opens with Ctrl+O. In a browser those keys save
@@ -1054,7 +1054,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   await expect(page.locator('#formula-issues')).toBeHidden();
   await typeInto(page, 'C1', 'pear');
   await typeInto(page, 'D1', '3');
-  await typeInto(page, 'E1', '=XLOOKUP("pear",C1:C2,D1:D2,,,2)');
+  await typeInto(page, 'E1', '=XLOOKUP("p*",C1:C2,D1:D2,,2,2)');
   await expect(page.locator('#issues-toggle')).toBeVisible();
   await expect(page.locator('#formula-issue-count')).toHaveText('1');
   await page.locator('#issues-toggle').click();
@@ -1063,7 +1063,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   await expect(page.locator('#issues-toggle')).toHaveAttribute('aria-label', '1 formula could not be calculated');
   await expect(page.locator('#panel-close')).toHaveAttribute('aria-label', 'Close Formula issues');
   await expect(page.locator('#formula-issue-list')).toContainText('Sheet1!E1');
-  await expect(page.locator('#formula-issue-list')).toContainText('XLOOKUP binary search_mode is unsupported');
+  await expect(page.locator('#formula-issue-list')).toContainText('XLOOKUP binary search_mode supports exact match_mode only');
 
   // A function outside the catalog (BESSELJ is an Excel function Forge does
   // not implement) is refused the same way, and its cell stays blank.
@@ -1081,7 +1081,7 @@ test('formula issues: refused formulas are counted and listed, clicking one sele
   // Clicking an issue moves the selection to its cell.
   await clickCell(page, 'A1');
   await page.locator('#formula-issue-list .issue', { hasText: 'Sheet1!E1' }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.formulaBarText()))).toBe('=XLOOKUP("pear",C1:C2,D1:D2,,,2)');
+  await expect.poll(() => page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.formulaBarText()))).toBe('=XLOOKUP("p*",C1:C2,D1:D2,,2,2)');
 
   // The panel narrows the grid, so cells are found again from the canvas.
   await typeInto(page, 'E1', '=XLOOKUP("pear",C1:C2,D1:D2)');
