@@ -1,7 +1,7 @@
 //! Spec 12 composition extract / place — bounded first slice.
 //! Shares `fixtures/composition-cases.jsonl` with the Python tests.
 
-use serde_json::{json, Value as Json};
+use serde_json::{Value as Json, json};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -300,9 +300,11 @@ fn extract_refuses_direct_bool_or_text_literal_under_aggregates() {
     .unwrap();
     let result = extract(&model, "S!A1", &BTreeMap::new(), "inline", None, None);
     let blockers = result["blockers"].as_array().unwrap();
-    assert!(blockers
-        .iter()
-        .any(|b| { b.get("detail").and_then(|v| v.as_str()) == Some("profile_difference") }));
+    assert!(
+        blockers
+            .iter()
+            .any(|b| { b.get("detail").and_then(|v| v.as_str()) == Some("profile_difference") })
+    );
 }
 
 #[test]
@@ -509,9 +511,11 @@ fn place_refuses_unbound_input_shape_mismatch_3d_and_array_literals() {
     range_inputs.insert("vals".into(), "S!A1:A2".into());
     let ranged = extract(&model, "S!C1", &range_inputs, "inline", None, None);
     assert!(ranged.get("composition").is_some(), "{ranged}");
-    assert!(ranged["extraction"]["inputs"]["vals"]
-        .get("range")
-        .is_some());
+    assert!(
+        ranged["extraction"]["inputs"]["vals"]
+            .get("range")
+            .is_some()
+    );
 
     let refuse = |composition: &Json, bindings: Json, extraction: Option<&Json>| {
         let err = place(composition, &bindings, "S!Z1", extraction).unwrap_err();
