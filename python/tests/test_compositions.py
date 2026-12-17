@@ -345,10 +345,35 @@ def test_composition_eval_matches_grid_calc_for_revenue():
 
 
 def test_extraction_schema_file_exists_and_mentions_record_fields():
+    import jsonschema
+
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert schema["properties"]["schema_version"]["const"] == 1
     for key in ("source", "output", "inputs", "rewrites", "range_flattened"):
         assert key in schema["properties"]
+    occ_props = schema["$defs"]["occurrence"]["properties"]
+    assert "start_address" in occ_props and "end_address" in occ_props
+    # Matched reversed-range extract must validate against the companion schema.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 2},
+                    "A2": {"value": 3},
+                    "B1": {"value": None, "formula": "=SUM(A$2:A1)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"vals": "S!A1:A2"}, "inline")
+    assert "extraction" in result, result
+    jsonschema.Draft202012Validator(schema).validate(result["extraction"])
 
 
 def test_extract_refuses_workbook_input_name_collision():
@@ -885,6 +910,37 @@ def test_place_replays_flattened_range_on_inlined_tree_reuse():
     second = edits[1]["formula"].upper().replace(" ", "")
     assert second.count("A2:A$2") == 2, second
     assert second.count(",") == 0, second
+
+
+def test_place_prefers_caller_anchors_on_same_orient_range_input():
+    # Same-orient: caller binding $ must survive (not stripped by orientation).
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=SUM(A1:A2)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"vals": "S!A1:A2"}, "inline")
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"],
+        {"vals": "S!A$1:A$2"},
+        "S!B1",
+        extraction=result["extraction"],
+    )
+    formula = edits[0]["formula"].upper().replace(" ", "")
+    assert "A$1:A$2" in formula, formula
 
 
 def test_place_preserves_reversed_range_input_endpoints():

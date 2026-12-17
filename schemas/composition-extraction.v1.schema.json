@@ -70,6 +70,16 @@
       "required": ["at", "anchors", "qualified"],
       "properties": {
         "at": {"type": "string", "minLength": 1},
+        "start_address": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bare formula start endpoint when a matched range input may reverse the binding order."
+        },
+        "end_address": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bare formula end endpoint when a matched range input may reverse the binding order."
+        },
         "anchors": {
           "oneOf": [
             {"$ref": "#/$defs/anchors"},

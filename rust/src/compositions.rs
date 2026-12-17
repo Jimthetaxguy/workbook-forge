@@ -2233,20 +2233,33 @@ fn binding_to_expr(
             occurrence.and_then(|o| o.get("start_address").and_then(|v| v.as_str())),
             occurrence.and_then(|o| o.get("end_address").and_then(|v| v.as_str())),
         );
-        let written_start = CellReference::parse(sheet.clone(), &oriented_start)
+        // Same-orient: keep the caller's binding text so explicit $ survives.
+        // Reverse-orient: use remapped bare corners + occurrence anchors.
+        let same_orient = oriented_start
+            .replace('$', "")
+            .eq_ignore_ascii_case(&start.replace('$', ""))
+            && oriented_end
+                .replace('$', "")
+                .eq_ignore_ascii_case(&end.replace('$', ""));
+        let (use_start, use_end) = if same_orient {
+            (start.to_string(), end.to_string())
+        } else {
+            (oriented_start, oriented_end)
+        };
+        let written_start = CellReference::parse(sheet.clone(), &use_start)
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        let written_end = CellReference::parse(None, &oriented_end)
+        let written_end = CellReference::parse(None, &use_end)
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        CellReference::parse(sheet.clone(), &oriented_start.replace('$', ""))
+        CellReference::parse(sheet.clone(), &use_start.replace('$', ""))
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        CellReference::parse(None, &oriented_end.replace('$', ""))
+        CellReference::parse(None, &use_end.replace('$', ""))
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
         let occ_qualified = occurrence
             .and_then(|o| o.get("qualified").and_then(|v| v.as_bool()))
             .unwrap_or(false);
         let sheet_for = binding_sheet_for_expr(&sheet, occ_qualified, at_sheet);
-        // Prefer $ from the (possibly oriented) address text; else occurrence.
-        let start_abs = if oriented_start.contains('$') {
+        // Prefer $ from the caller's (or remapped) address text; else occurrence.
+        let start_abs = if use_start.contains('$') {
             (written_start.absolute_row, written_start.absolute_column)
         } else if let Some(occ) = occurrence {
             let anchors = &occ["anchors"]["start"];
@@ -2263,7 +2276,7 @@ fn binding_to_expr(
         } else {
             (false, false)
         };
-        let end_abs = if oriented_end.contains('$') {
+        let end_abs = if use_end.contains('$') {
             (written_end.absolute_row, written_end.absolute_column)
         } else if let Some(occ) = occurrence {
             let anchors = &occ["anchors"]["end"];
@@ -2281,14 +2294,14 @@ fn binding_to_expr(
             (false, false)
         };
         let start_addr = fold_endpoint_with_anchors(
-            &oriented_start.replace('$', ""),
+            &use_start.replace('$', ""),
             Some(&json!({
                 "row_absolute": start_abs.0,
                 "column_absolute": start_abs.1,
             })),
         );
         let end_addr = fold_endpoint_with_anchors(
-            &oriented_end.replace('$', ""),
+            &use_end.replace('$', ""),
             Some(&json!({
                 "row_absolute": end_abs.0,
                 "column_absolute": end_abs.1,

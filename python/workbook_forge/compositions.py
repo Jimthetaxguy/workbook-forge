@@ -1533,13 +1533,24 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
     # Spec D3: validate the caller's binding before occurrence may drop the sheet.
     _refuse_illegal_binding_form(text)
     if ":" in text.split("!", 1)[-1]:
-        sheet, start, end = _parse_range_binding(text)
-        start, end = _orient_range_endpoints(
-            start,
-            end,
+        sheet, bind_start, bind_end = _parse_range_binding(text)
+        oriented_start, oriented_end = _orient_range_endpoints(
+            bind_start,
+            bind_end,
             occ.get("start_address") if isinstance(occ.get("start_address"), str) else None,
             occ.get("end_address") if isinstance(occ.get("end_address"), str) else None,
         )
+        # Same-orient: keep the caller's binding text so explicit $ survives.
+        # Reverse-orient: use remapped bare corners + occurrence anchors.
+        if (
+            _canonical(oriented_start.replace("$", ""))
+            == _canonical(bind_start.replace("$", ""))
+            and _canonical(oriented_end.replace("$", ""))
+            == _canonical(bind_end.replace("$", ""))
+        ):
+            start, end = bind_start, bind_end
+        else:
+            start, end = oriented_start, oriented_end
         anchors = occ.get("anchors", {})
         start_abs = anchors.get("start", {})
         end_abs = anchors.get("end", {})
