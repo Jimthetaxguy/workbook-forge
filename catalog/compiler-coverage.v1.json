@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "536fb2b7731a1f8c4f677705e67378e544f1d748b64ec2d896270c76432fbe91",
+  "formula_fixture_sha256": "f3ca2a4822df62e6987a39fdd434eec6abd6f870361785b6ebc816fb2302681a",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -16877,7 +16877,10 @@
         "stdeva-logicals-independent",
         "stdeva-ms",
         "stdeva-text-in-range-ignored",
+        "stdevpa-bools-in-range-independent",
         "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example",
         "steyx-independent",
         "steyx-ms",
         "syd-fractional-life-and-period-profile",
@@ -16929,6 +16932,7 @@
         "var-p-microsoft-var-s-page-example",
         "var-s-microsoft-example",
         "var-s-microsoft-var-p-page-example",
+        "vara-microsoft-example",
         "vara-ms",
         "varpa-independent",
         "vdb-blank-no-switch-coercion-profile",
@@ -18462,7 +18466,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdevpa-independent"
+        "stdevpa-bools-in-range-independent",
+        "stdevpa-constant-zero",
+        "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example"
       ],
       "languages": {
         "python": {
@@ -20911,6 +20919,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "vara-constant-zero",
+        "vara-independent-three",
+        "vara-logicals-independent",
+        "vara-microsoft-example",
         "vara-ms"
       ],
       "languages": {
@@ -20977,8 +20989,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "varpa-bools-in-range-independent",
+        "varpa-constant-zero",
         "varpa-independent",
-        "varpa-logicals-independent"
+        "varpa-independent-three",
+        "varpa-logicals-independent",
+        "varpa-microsoft-example"
       ],
       "languages": {
         "python": {

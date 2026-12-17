@@ -20,6 +20,25 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — STDEVPA / VARA / VARPA thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine A-aggregate
+  population / sample stdev and variance leftovers `STDEVPA` / `VARA` /
+  `VARPA` left at one / one / two cases after #355 (and still thin after
+  SKEW densify). Fixtures 4,771→4,783 (+12; 4+4+4). Stacked on
+  SKEW/SKEW.P/DEVSQ densify tip (`a77b3c2` /
+  `cursor/skew-skew-p-devsq-densify-9170`). Does not touch `STDEVA`,
+  `AVERAGEA`, `MAXA`, `MINA`, SKEW*, DEVSQ, COVARIANCE*, CORREL/SLOPE, or
+  other densify lanes.
+- **Names:** `STDEVPA`, `VARA`, `VARPA` only. Case ids avoid existing tip
+  `stdevpa-*` / `vara-*` / `varpa-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft STDEVPA / VARA / VARPA published remarks /
+  example digits and independent A-aggregate arithmetic (TRUE→1, FALSE→0;
+  text in refs ignored) — never either engine. Floats wrapped in `ROUND`
+  to published digit counts where needed.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-17 — SKEW / SKEW.P / DEVSQ thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine sample / population
