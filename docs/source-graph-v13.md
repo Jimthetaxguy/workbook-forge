@@ -2,16 +2,16 @@
 
 Profile 13 extends the versioned generated-source dialect with `EXP` while
 leaving profiles 2–12 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v14` after profile 14; pass `--profile graph-v13` for this
+defaults to `graph-v15` after profile 15; pass `--profile graph-v13` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=13` is supplied. Current tip: [source profile 14](source-graph-v14.md).
+graph-v2 unless `version=13` is supplied. Current tip: [source profile 15](source-graph-v15.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–14 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–15 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -29,6 +29,7 @@ assembled by `source_graph.template`.
 | 12 | `source_runtime_v12.py.udiff` | `source_runtime_v12.rs.udiff` | [source-graph-v12.md](source-graph-v12.md) | Scalar LN |
 | 13 | `source_runtime_v13.py.udiff` | `source_runtime_v13.rs.udiff` | this page | Scalar EXP |
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
+| 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v13
@@ -65,10 +66,10 @@ Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
 `LOG10` / `INT` / `LN` / `EXP` still has `translated_source: not_implemented` in
 `catalog/compiler-coverage.v1.json` (both language rows) on this profile's
-freeze. Profile 14 adds `DEGREES`. Profile 6 XLOOKUP remains exact-linear only
-in generated source (engines may implement additional match modes).
-`MIN`/`MAX`/`LEN`/`TRUNC`/`RADIANS` and other dual-engine functions are still
-deferred.
+freeze. Profile 14 adds `DEGREES`. Profile 15 adds `RADIANS`. Profile 6
+XLOOKUP remains exact-linear only in generated source (engines may implement
+additional match modes). `MIN`/`MAX`/`LEN`/`TRUNC`/`PI` and other dual-engine
+functions are still deferred.
 
 ## Evidence
 

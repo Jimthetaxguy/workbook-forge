@@ -821,6 +821,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `semantic` pilot names; insights appendix regenerated.
 - **Left unclassified:** all other implemented functions; still zero
   `excel_observed`.
+## 2026-12-16 — Source compiler profile 15 RADIANS
+
+- **Change:** Added scalar `RADIANS` to generated-source profile 15 for
+  independent Rust and Python runtimes. Profiles 2–14 stay frozen; packaged CLI
+  default moves to `graph-v15`. Exactly one scalar argument; shared Forge
+  numeric coercer (blank/Boolean/numeric text); factor `π/180` formed before
+  multiply; non-finite → `#NUM!`; unsigned zero; ranges refused at compile time.
+- **Expected values:** Microsoft / independent `RADIANS(180)=π` via
+  factor-first multiply producing authored binary64 π plus coercion arithmetic
+  — never either engine. Float-displayed rows such as `RADIANS(270)` omitted;
+  nested `RADIANS`/`PI` waits for PI.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Source compiler profile 14 DEGREES
 
 - **Change:** Added scalar `DEGREES` to generated-source profile 14 for
