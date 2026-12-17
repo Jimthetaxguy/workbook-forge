@@ -24,12 +24,12 @@ fn replace_spans(bytes: &[u8], mut patches: Vec<(usize, usize, Vec<u8>)>) -> Res
         out.extend(replacement);
         cursor = end;
         if out.len() > MAX_XML {
-            return Err(err("patched XML exceeds 32 MiB"));
+            return Err(err("patched XML exceeds 256 MiB"));
         }
     }
     out.extend_from_slice(&bytes[cursor..]);
     if out.len() > MAX_XML {
-        return Err(err("patched XML exceeds 32 MiB"));
+        return Err(err("patched XML exceeds 256 MiB"));
     }
     Ok(out)
 }
