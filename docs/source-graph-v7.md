@@ -2,10 +2,10 @@
 
 Profile 7 extends the versioned generated-source dialect with `ABS` while
 leaving profiles 2–6 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v15` after profile 15; pass `--profile graph-v7` for this
+defaults to `graph-v16` after profile 16; pass `--profile graph-v7` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=7` is supplied. Current tip: [source profile 15](source-graph-v15.md).
+graph-v2 unless `version=7` is supplied. Current tip: [source profile 16](source-graph-v16.md).
 
 ## Source runtime version matrix
 
@@ -30,6 +30,7 @@ assembled by `source_graph.template`.
 | 13 | `source_runtime_v13.py.udiff` | `source_runtime_v13.rs.udiff` | [source-graph-v13.md](source-graph-v13.md) | Scalar EXP |
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
+| 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v7

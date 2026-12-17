@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 15.
+"""Engine versus generated-runtime equivalence matrix for source profile 16.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 15
+SOURCE_PROFILE = 16
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -501,6 +501,31 @@ CASES = [
          "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
     Case("RADIANS", "error_propagates", "=RADIANS(A7)", {"A7": error("#N/A")}, error("#N/A"),
          "typed formula errors propagate through RADIANS"),
+    # TRUNC (profile 16)
+    Case("TRUNC", "microsoft_positive", "=TRUNC(8.9)", {}, 8.0,
+         "Microsoft TRUNC(8.9)=8; toward-zero truncation; independent arithmetic"),
+    Case("TRUNC", "microsoft_negative", "=TRUNC(-8.9)", {}, -8.0,
+         "Microsoft TRUNC(-8.9)=-8; toward zero, not floor; independent arithmetic"),
+    Case("TRUNC", "arity2_digits_zero", "=TRUNC(8.9,0)", {}, 8.0,
+         "independent arithmetic: TRUNC(8.9,0) with explicit num_digits 0 equals 8"),
+    Case("TRUNC", "boundary_precision_two", "=TRUNC(19.99,2)", {}, 19.99,
+         "Forge boundary rule / written decimal: TRUNC(19.99,2)=19.99, not scale-then-trunc 19.98"),
+    Case("TRUNC", "boundary_precision_two_fraction", "=TRUNC(0.29,2)", {}, 0.29,
+         "Forge boundary rule / written decimal: TRUNC(0.29,2)=0.29, not scale-then-trunc 0.28"),
+    Case("TRUNC", "scale_overflow_preserves_finite", "=TRUNC(10,308)", {}, 10.0,
+         "independent: nothing stored below place 10^-308, so finite 10 is preserved"),
+    Case("TRUNC", "cell_reference", "=TRUNC(A1)", {"A1": 2.9}, 2.0,
+         "independent arithmetic: toward-zero truncate of 2.9 is 2"),
+    Case("TRUNC", "blank_coerces_to_zero", "=TRUNC(A3)", MIXED, 0.0,
+         "shared Forge scalar numeric coercer: blank becomes 0; TRUNC(0)=0; " + SIGNED_ZERO),
+    Case("TRUNC", "logical_true_is_one", "=TRUNC(TRUE)", {}, 1.0,
+         "shared Forge scalar numeric coercer: TRUE becomes 1; TRUNC(1)=1"),
+    Case("TRUNC", "numeric_text_coerces", '=TRUNC("8.9")', {}, 8.0,
+         "shared Forge scalar numeric coercer: ASCII numeric text; TRUNC(8.9)=8"),
+    Case("TRUNC", "non_numeric_text_is_value_error", '=TRUNC("abc")', {}, error("#VALUE!"),
+         "shared Forge scalar numeric coercer: nonnumeric text returns #VALUE!"),
+    Case("TRUNC", "error_propagates", "=TRUNC(A7)", {"A7": error("#N/A")}, error("#N/A"),
+         "typed formula errors propagate through TRUNC"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
