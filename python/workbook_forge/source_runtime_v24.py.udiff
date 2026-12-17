@@ -1,0 +1,201 @@
+--- source_runtime_v23.py
++++ source_runtime_v24.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v23."""
++"""Embedded independent Python runtime for generated source profile v24."""
+ import math
+ import re
+ import sys
+@@ -444,6 +444,147 @@
+     return int(numeric)
+ 
+ 
++def lookup_approx_cmp(candidate, lookup):
++    candidate, lookup = unref(candidate), unref(lookup)
++    if candidate[0] != lookup[0]:
++        return None
++    if candidate[0] == "n":
++        if candidate[1] < lookup[1]:
++            return -1
++        if candidate[1] > lookup[1]:
++            return 1
++        return 0
++    if candidate[0] == "t":
++        left, right = candidate[1].lower(), lookup[1].lower()
++        if left < right:
++            return -1
++        if left > right:
++            return 1
++        return 0
++    if candidate[0] == "b":
++        if candidate[1] is lookup[1]:
++            return 0
++        return -1 if (not candidate[1] and lookup[1]) else 1
++    if candidate[0] == "z":
++        return 0
++    return None
++
++
++def lookup_wildcard_pattern(pattern):
++    if not any(character in pattern for character in "*?~"):
++        return None
++    units = 0
++    for character in pattern:
++        units += 2 if ord(character) > 0xFFFF else 1
++        if units > 32767:
++            return error("#VALUE!")
++    tokens = []
++    index = 0
++    while index < len(pattern):
++        character = pattern[index]
++        if character == "~":
++            if index + 1 < len(pattern):
++                index += 1
++                literal = pattern[index]
++            else:
++                literal = "~"
++            tokens.append(("literal", literal.lower()))
++        elif character == "*":
++            if not tokens or tokens[-1][0] != "many":
++                tokens.append(("many", None))
++        elif character == "?":
++            tokens.append(("one", None))
++        else:
++            tokens.append(("literal", character.lower()))
++        index += 1
++    return tokens
++
++
++def lookup_wildcard_matches(tokens, text, budget):
++    width = len(text)
++    if not any(kind in {"many", "one"} for kind, _ in tokens):
++        cost = len(tokens) + width
++        if budget[0] < cost:
++            return error("#VALUE!")
++        budget[0] -= cost
++        return len(tokens) == width and all(
++            kind == "literal" and literal == character.lower()
++            for (kind, literal), character in zip(tokens, text)
++        )
++    cost = (len(tokens) + 1) * (width + 1)
++    if budget[0] < cost:
++        return error("#VALUE!")
++    budget[0] -= cost
++    previous = [False] * (width + 1)
++    previous[0] = True
++    for kind, literal in tokens:
++        current = [False] * (width + 1)
++        if kind == "many":
++            current[0] = previous[0]
++            for offset in range(1, width + 1):
++                current[offset] = previous[offset] or current[offset - 1]
++        elif kind == "one":
++            for offset in range(1, width + 1):
++                current[offset] = previous[offset - 1]
++        else:
++            for offset in range(1, width + 1):
++                current[offset] = previous[offset - 1] and literal == text[offset - 1].lower()
++        previous = current
++    return previous[width]
++
++
++def lookup_wildcard_equal(candidate, lookup, budget, pattern_cache):
++    candidate, lookup = unref(candidate), unref(lookup)
++    if candidate[0] == "t" and lookup[0] == "t":
++        if pattern_cache[0] is False:
++            pattern_cache[0] = lookup_wildcard_pattern(lookup[1])
++        wildcard = pattern_cache[0]
++        if isinstance(wildcard, tuple) and wildcard and wildcard[0] == "e":
++            return wildcard
++        if wildcard is not None:
++            return lookup_wildcard_matches(wildcard, candidate[1], budget)
++    return lookup_equal(candidate, lookup)
++
++
++def lookup_approximate_index(lookup, lookup_values, match_mode, search_mode):
++    best_index = None
++    best_value = None
++    for index, raw in enumerate(lookup_values):
++        candidate = unref(raw)
++        if candidate[0] == "e":
++            continue
++        order = lookup_approx_cmp(candidate, lookup)
++        if order is None:
++            continue
++        if match_mode == 1:
++            if order < 0:
++                continue
++            if best_value is None:
++                best_index, best_value = index, candidate
++                continue
++            versus = lookup_approx_cmp(candidate, best_value)
++            if versus is None:
++                continue
++            if versus < 0:
++                best_index, best_value = index, candidate
++            elif versus == 0:
++                best_index = index if search_mode == -1 else min(best_index, index)
++        else:
++            if order > 0:
++                continue
++            if best_value is None:
++                best_index, best_value = index, candidate
++                continue
++            versus = lookup_approx_cmp(candidate, best_value)
++            if versus is None:
++                continue
++            if versus > 0:
++                best_index, best_value = index, candidate
++            elif versus == 0:
++                best_index = index if search_mode == -1 else min(best_index, index)
++    return best_index
++
++
+ def xlookup(lookup, lookup_array, return_array, engine, if_not_found, match_mode, search_mode):
+     lookup = blank() if lookup[0] == "m" else unref(lookup)
+     if lookup[0] == "e":
+@@ -463,18 +604,33 @@
+         return match_mode
+     if isinstance(search_mode, tuple):
+         return search_mode
+-    if match_mode != 0:
+-        raise ValueError("unsupported_formula: XLOOKUP supports exact match_mode=0 only")
++    if match_mode not in {-1, 0, 1, 2}:
++        return error("#VALUE!")
++    if search_mode in {2, -2}:
++        raise ValueError("unsupported_formula: XLOOKUP binary search_mode is unsupported")
+     if search_mode not in {1, -1}:
+-        raise ValueError("unsupported_formula: XLOOKUP supports search_mode=1 or -1 only")
+-
+-    indices = range(len(lookup_values)) if search_mode == 1 else range(len(lookup_values) - 1, -1, -1)
+-    for index in indices:
+-        candidate = unref(lookup_values[index])
+-        if candidate[0] == "e":
+-            return candidate
+-        if lookup_equal(candidate, lookup):
+-            return unref(return_values[index])
++        return error("#VALUE!")
++
++    if match_mode in {-1, 1}:
++        found = lookup_approximate_index(lookup, lookup_values, match_mode, search_mode)
++        if found is not None:
++            return unref(return_values[found])
++    else:
++        indices = range(len(lookup_values)) if search_mode == 1 else range(len(lookup_values) - 1, -1, -1)
++        budget = [5_000_000]
++        pattern_cache = [False]
++        for index in indices:
++            candidate = unref(lookup_values[index])
++            if candidate[0] == "e":
++                return candidate
++            if match_mode == 2:
++                matched = lookup_wildcard_equal(candidate, lookup, budget, pattern_cache)
++                if isinstance(matched, tuple) and matched and matched[0] == "e":
++                    return matched
++                if matched:
++                    return unref(return_values[index])
++            elif lookup_equal(candidate, lookup):
++                return unref(return_values[index])
+ 
+     fallback = unref(if_not_found(engine))
+     if fallback[0] == "m":

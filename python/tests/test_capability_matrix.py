@@ -107,7 +107,7 @@ def test_exactly_twenty_two_functions_emit_source(matrix):
             name for name, cells in functions.items() if cells[(route, "emit-source")] == "supported"
         }
         assert len(emitted) == 22
-        assert emitted == set(FUNCTIONS_BY_VERSION[23])
+        assert emitted == set(FUNCTIONS_BY_VERSION[24])
         refused = {
             name for name, cells in functions.items()
             if cells[(route, "emit-source")] == "refused:unsupported_formula"

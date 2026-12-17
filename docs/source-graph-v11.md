@@ -2,10 +2,10 @@
 
 Profile 11 extends the versioned generated-source dialect with `INT` while
 leaving profiles 2–10 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v23` after profile 23; pass `--profile graph-v11` for this
+defaults to `graph-v24` after profile 24; pass `--profile graph-v11` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=11` is supplied. Current tip: [source profile 23](source-graph-v23.md).
+graph-v2 unless `version=11` is supplied. Current tip: [source profile 24](source-graph-v24.md).
 
 ## Source runtime version matrix
 

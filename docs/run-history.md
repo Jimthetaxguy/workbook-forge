@@ -20,16 +20,33 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Source compiler profile 24 XLOOKUP approx / wildcard
+
+- **Change:** Widened generated-source XLOOKUP modes as profile 24
+  (`FUNCTIONS_BY_VERSION[24]` same names through ISLOGICAL). Profiles 2–23 stay
+  frozen — profile 6 remains exact-linear. Packaged CLI default moves to
+  `graph-v24`. New `source_runtime_v24` accepts `match_mode` `-1/0/1/2` with
+  linear `search_mode` `1/-1`; binary `±2` stays `unsupported_formula`; invalid
+  other modes → `#VALUE!`. Approx + wildcard helpers are self-contained in the
+  generated stdlib (no engine / Call-arm / `worksheet_functions` peels).
+- **Expected values:** Microsoft XLOOKUP/XMATCH examples + independent
+  arithmetic on range-backed fixtures
+  (`fixtures/xlookup-modes-source-cases.v1.json`) — never either engine.
+  Equivalence probe removes approx/wildcard/`search_mode_zero` divergences;
+  binary rows stay pinned refusals on the generated route.
+- **Boundary:** No `schema_version` / `model_version` bump. No new function
+  name. Binary search, 2-D return / spill, and `XMATCH` source stay deferred.
+
 ## 2026-12-16 — Source compiler profile 23 ISLOGICAL
 
 - **Change:** Added scalar `ISLOGICAL` to generated-source profile 23 for
   independent Rust and Python runtimes. Profiles 2–22 stay frozen; packaged CLI
-  default moves to `graph-v23`. Runtime type-tests the evaluated value (no
-  shared `number()` coercer): TRUE for Boolean `TRUE`/`FALSE` (`b` / `V::B`);
-  numbers, text (including `"TRUE"` / `"FALSE"`), blanks, and errors → FALSE
-  (errors do not propagate). Ranges refused at compile time
-  (`unsupported_shape`); wrong arity → `unsupported_formula`. Continues the
-  info batch after ISBLANK.
+  default moves to `graph-v23` (later tip moves default again). Runtime
+  type-tests the evaluated value (no shared `number()` coercer): TRUE for
+  Boolean `TRUE`/`FALSE` (`b` / `V::B`); numbers, text (including `"TRUE"` /
+  `"FALSE"`), blanks, and errors → FALSE (errors do not propagate). Ranges
+  refused at compile time (`unsupported_shape`); wrong arity →
+  `unsupported_formula`. Continues the info batch after ISBLANK.
 - **Expected values:** Microsoft IS functions + catalog type_profile exact
   booleans only (`ISLOGICAL(TRUE)`/`ISLOGICAL(FALSE)` = TRUE;
   `ISLOGICAL("TRUE")` / numbers / blanks / `#N/A` → FALSE) — never either
@@ -37,7 +54,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** No `schema_version` / `model_version` bump. Inventory names
   outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT/ISBLANK/ISLOGICAL
   remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
-  exact-linear in generated source.
+  exact-linear in generated source until profile 24.
 
 ## 2026-12-16 — Combined clock, regression and source profile checks
 

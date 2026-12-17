@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 23.
+"""Engine versus generated-runtime equivalence matrix for source profile 24.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 23
+SOURCE_PROFILE = 24
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -297,13 +297,16 @@ CASES = [
     Case("XLOOKUP", "error_after_match_not_reached", '=XLOOKUP("Pear",C1:C3,B1:B3)',
          {**FRUIT, "C1": "Pear", "C2": error("#REF!"), "C3": "x"}, 10.0,
          "Pear matches row 1 before the forward search reaches the error in row 2"),
-    Case("XLOOKUP", "approximate_next_smaller", "=XLOOKUP(25,{10,20,30},{100,200,300},,-1)", {},
+    Case("XLOOKUP", "approximate_next_smaller", "=XLOOKUP(25,A1:A3,B1:B3,,-1)",
+         {"A1": 10, "A2": 20, "A3": 30, "B1": 100, "B2": 200, "B3": 300},
          200.0, "Microsoft XLOOKUP: match_mode -1 is exact or next smaller; among 10,20,30 the "
          "next smaller than 25 is 20, returning 200"),
-    Case("XLOOKUP", "approximate_next_larger", "=XLOOKUP(25,{10,20,30},{100,200,300},,1)", {},
+    Case("XLOOKUP", "approximate_next_larger", "=XLOOKUP(25,A1:A3,B1:B3,,1)",
+         {"A1": 10, "A2": 20, "A3": 30, "B1": 100, "B2": 200, "B3": 300},
          300.0, "Microsoft XLOOKUP: match_mode 1 is exact or next larger; among 10,20,30 the "
          "next larger than 25 is 30, returning 300"),
-    Case("XLOOKUP", "wildcard", '=XLOOKUP("ap*",{"apple","apricot","banana"},{1,2,3},,2)', {},
+    Case("XLOOKUP", "wildcard", '=XLOOKUP("ap*",A1:A3,B1:B3,,2)',
+         {"A1": "apple", "A2": "apricot", "A3": "banana", "B1": 1, "B2": 2, "B3": 3},
          1.0, "Microsoft XLOOKUP: match_mode 2 is wildcard; ap* matches apple first under "
          "forward search, returning 1"),
     Case("XLOOKUP", "binary_ascending_exact", "=XLOOKUP(20,{10,20,30},{100,200,300},,0,2)", {},
@@ -710,37 +713,13 @@ CASES = [
 # until it is examined and added here with the observed renderings and one
 # classification. Columns absent from an installation are not compared.
 DIVERGENCES = {
-    ("XLOOKUP", "approximate_next_smaller"): Divergence(
-        "semantic difference",
-        {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
-         "generated_python": "refused:unsupported_formula",
-         "generated_rust": "refused:unsupported_formula"},
-        "Both engines implement approximate match_mode -1 (next smaller). Source profile 6 "
-        "still compiles only exact match_mode=0, so the generated runtimes refuse the cell.",
-    ),
-    ("XLOOKUP", "approximate_next_larger"): Divergence(
-        "semantic difference",
-        {"python_engine": "300.0", "python_session": "300.0", "rust_engine": "300.0",
-         "generated_python": "refused:unsupported_formula",
-         "generated_rust": "refused:unsupported_formula"},
-        "Both engines implement approximate match_mode 1 (next larger). Source profile 6 "
-        "still compiles only exact match_mode=0, so the generated runtimes refuse the cell.",
-    ),
-    ("XLOOKUP", "wildcard"): Divergence(
-        "semantic difference",
-        {"python_engine": "1.0", "python_session": "1.0", "rust_engine": "1.0",
-         "generated_python": "refused:unsupported_formula",
-         "generated_rust": "refused:unsupported_formula"},
-        "Both engines implement wildcard match_mode 2. Source profile 6 still compiles only "
-        "exact match_mode=0, so the generated runtimes refuse the cell.",
-    ),
     ("XLOOKUP", "binary_ascending_exact"): Divergence(
         "semantic difference",
         {"python_engine": "200.0", "python_session": "200.0", "rust_engine": "200.0",
          "generated_python": "refused:unsupported_formula",
          "generated_rust": "refused:unsupported_formula"},
         "Both engines implement exact match_mode 0 with ascending binary search_mode 2 on "
-        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "sorted inputs. Source profile 24 still compiles only linear search_mode 1/-1, so "
         "the generated runtimes refuse the cell.",
     ),
     ("XLOOKUP", "binary_descending_exact"): Divergence(
@@ -749,17 +728,8 @@ DIVERGENCES = {
          "generated_python": "refused:unsupported_formula",
          "generated_rust": "refused:unsupported_formula"},
         "Both engines implement exact match_mode 0 with descending binary search_mode -2 on "
-        "sorted inputs. Source profile 6 still compiles only linear search_mode 1/-1, so "
+        "sorted inputs. Source profile 24 still compiles only linear search_mode 1/-1, so "
         "the generated runtimes refuse the cell.",
-    ),
-    ("XLOOKUP", "search_mode_zero_is_invalid"): Divergence(
-        "semantic difference",
-        {"python_engine": "#VALUE!", "python_session": "#VALUE!", "rust_engine": "#VALUE!",
-         "generated_python": "refused:unsupported_formula",
-         "generated_rust": "refused:unsupported_formula"},
-        "Both engines treat search_mode 0 (not in Microsoft's 1/-1/2/-2 list) as an invalid "
-        "argument (#VALUE!). Source profile 6 still treats any non-1/-1 search_mode as an "
-        "unimplemented mode and refuses the cell.",
     ),
     ("OPERATORS", "unary_plus_leaves_text"): Divergence(
         "shared deviation",

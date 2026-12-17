@@ -57,8 +57,9 @@ FUNCTIONS_BY_VERSION = {
     21: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN", "ISNUMBER", "ISTEXT"),
     22: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN", "ISNUMBER", "ISTEXT", "ISBLANK"),
     23: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN", "ISNUMBER", "ISTEXT", "ISBLANK", "ISLOGICAL"),
+    24: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN", "ISNUMBER", "ISTEXT", "ISBLANK", "ISLOGICAL"),
 }
-SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[23]
+SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[24]
 SOURCE_PROFILE_VERSIONS = frozenset(FUNCTIONS_BY_VERSION)
 MAX_SOURCE_BYTES = MAX_ARTIFACT_BYTES
 MAX_EDGES = 100000
@@ -785,7 +786,7 @@ def parse_constructor(text):
 def import_source(source, language):
     if len(source.encode()) > MAX_SOURCE_BYTES:
         fail("resource_limit", "source exceeds 1 MiB")
-    version = next((version for version in (23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2) if source.startswith(template(language,version))),2)
+    version = next((version for version in (24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2) if source.startswith(template(language,version))),2)
     prefix = template(language,version)
     if not source.startswith(prefix):
         fail("unsupported_source", "runtime scaffold was changed or has an unknown version")
