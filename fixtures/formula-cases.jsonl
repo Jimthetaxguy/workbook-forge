@@ -4103,3 +4103,15 @@
 {"id": "countblank-empty-text-only", "formula": "=COUNTBLANK(A1:A2)", "cells": {"A1": "", "A2": ""}, "expected": {"number": 2}, "source_refs": ["ms-countblank"], "note": "Microsoft COUNTBLANK remark: cells with empty text are counted."}
 {"id": "countblank-zeros-only", "formula": "=COUNTBLANK(A1:A3)", "cells": {"A1": 0, "A2": 0, "A3": 0}, "expected": {"number": 0}, "source_refs": ["ms-countblank"], "note": "Microsoft COUNTBLANK remark: cells with zero values are not counted."}
 {"id": "countblank-logical-not-blank", "formula": "=COUNTBLANK(A1:A2)", "cells": {"A1": true, "A2": false}, "expected": {"number": 0}, "note": "Independent / catalog: logical values are not blank."}
+{"id": "multinomial-independent-111", "formula": "=MULTINOMIAL(1,1,1)", "cells": {}, "expected": {"number": 6}, "note": "Independent multinomial: 3!/(1!1!1!)=6."}
+{"id": "multinomial-independent-311", "formula": "=MULTINOMIAL(3,1,1)", "cells": {}, "expected": {"number": 20}, "note": "Independent multinomial: 5!/(3!1!1!)=20."}
+{"id": "multinomial-independent-50", "formula": "=MULTINOMIAL(5,0)", "cells": {}, "expected": {"number": 1}, "note": "Independent multinomial: 5!/(5!0!)=1."}
+{"id": "multinomial-independent-zeros", "formula": "=MULTINOMIAL(0,0,0)", "cells": {}, "expected": {"number": 1}, "note": "Independent multinomial: 0!/(0!0!0!)=1."}
+{"id": "multinomial-independent-42", "formula": "=MULTINOMIAL(4,2)", "cells": {}, "expected": {"number": 15}, "note": "Independent multinomial: 6!/(4!2!)=15."}
+{"id": "multinomial-independent-431", "formula": "=MULTINOMIAL(4,3,1)", "cells": {}, "expected": {"number": 280}, "note": "Independent multinomial: 8!/(4!3!1!)=280."}
+{"id": "seriessum-independent-poly-2", "formula": "=SERIESSUM(2,0,1,{1,2,3})", "cells": {}, "expected": {"number": 17}, "note": "Independent power series: 1*2^0+2*2^1+3*2^2=1+4+12=17."}
+{"id": "seriessum-independent-powers-of-3", "formula": "=SERIESSUM(3,1,1,{1,1,1})", "cells": {}, "expected": {"number": 39}, "note": "Independent power series: 3^1+3^2+3^3=3+9+27=39."}
+{"id": "seriessum-independent-even-powers", "formula": "=SERIESSUM(2,0,2,{1,1,1})", "cells": {}, "expected": {"number": 21}, "note": "Independent power series: 2^0+2^2+2^4=1+4+16=21."}
+{"id": "seriessum-independent-single-term", "formula": "=SERIESSUM(2,3,1,{1})", "cells": {}, "expected": {"number": 8}, "note": "Independent power series: 1*2^3=8."}
+{"id": "seriessum-independent-neg-base", "formula": "=SERIESSUM(-2,1,1,{1,1,1})", "cells": {}, "expected": {"number": -6}, "note": "Independent integer powers: (-2)^1+(-2)^2+(-2)^3=-2+4-8=-6."}
+{"id": "seriessum-independent-unit-x", "formula": "=SERIESSUM(1,0,1,{5,6,7})", "cells": {}, "expected": {"number": 18}, "note": "Independent power series: 5*1^0+6*1^1+7*1^2=5+6+7=18."}

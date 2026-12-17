@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — MULTINOMIAL / SERIESSUM thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine math leftovers
+  `MULTINOMIAL` / `SERIESSUM`. Fixtures 4,105→4,117 (+12). Stacked on
+  MINA/COUNTBLANK densify (#376 on #374→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, or MINA/COUNTBLANK name sets.
+- **Names:** `MULTINOMIAL`, `SERIESSUM` only. Case ids avoid the four existing
+  main `multinomial*` / `seriessum*` rows and sibling densify lanes.
+- **Expected values:** Independent exact multinomial coefficients
+  `N!/(n1!…nk!)` and finite integer power-series partial sums
+  `Σ a_i · x^(n+i·m)` — never either engine. No new float `General` SERIESSUM
+  rows (MS cosine example already on tip).
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — MINA / COUNTBLANK thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine A-variant min and blank

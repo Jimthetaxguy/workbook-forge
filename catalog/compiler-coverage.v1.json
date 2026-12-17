@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "98b06017a61eb80df6e4f94dba1601c80d3f77b5ce2ef69b661bb0d1781b1a81",
+  "formula_fixture_sha256": "652e9ddfc4e551df900ce074241575f5581b4df17f89a149e8856357bb908bb0",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -12520,6 +12520,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "multinomial-independent-111",
+        "multinomial-independent-311",
+        "multinomial-independent-42",
+        "multinomial-independent-431",
+        "multinomial-independent-50",
+        "multinomial-independent-zeros",
         "multinomial-microsoft",
         "multinomial-negative-num"
       ],
@@ -16927,6 +16933,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "seriessum-independent-even-powers",
+        "seriessum-independent-neg-base",
+        "seriessum-independent-poly-2",
+        "seriessum-independent-powers-of-3",
+        "seriessum-independent-single-term",
+        "seriessum-independent-unit-x",
         "seriessum-microsoft-cos",
         "seriessum-negative-noninteger-power"
       ],
