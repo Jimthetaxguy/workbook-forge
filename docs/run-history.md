@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — TEXT elapsed clocks `[h]` / `[mm]` / `[ss]`
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft elapsed clocks: exactly one of `[h]` / `[mm]` / `[ss]`
+  (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/
+  `s`). Full-serial day→second arithmetic (no 24-hour wrap); elapsed unit
+  unpadded; residual minutes/seconds zero-padded. Colour/condition/locale
+  brackets, fractional-second elapsed, section `;`, `@`, and mixing with
+  AM/PM stay refused. Fixtures use exact binary64 day counts / `TIME(...)`
+  / `n/86400` (avoid non-dyadic `n/1440`). Fixtures 4,723→4,735 (+12 on
+  `origin/main` @ `b8d74dc`). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT / number-format elapsed shape tables +
+  independent full-serial / `TIME(...)` arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. Compatible with 12-hour AM/PM on main and with the open 24h tip
+  (#398) when restacked.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries
