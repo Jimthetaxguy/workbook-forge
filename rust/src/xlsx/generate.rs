@@ -159,7 +159,7 @@ pub(super) fn fresh(model: &WorkbookModel, report: &CalculationReport) -> Result
                 .copied();
             xml.push_str(&cell_xml(reference, cell, cache.as_ref(), None, style, "")?);
             if xml.len() > MAX_XML {
-                return Err(err("worksheet XML exceeds 32 MiB"));
+                return Err(err("worksheet XML exceeds 256 MiB"));
             }
         }
         if row != 0 {
@@ -177,7 +177,7 @@ pub(super) fn fresh(model: &WorkbookModel, report: &CalculationReport) -> Result
                 let (c, r) = coordinate(&binding.address)?;
                 xml.push_str(&format!("<dataValidation type=\"custom\" allowBlank=\"{}\" showErrorMessage=\"1\" errorStyle=\"stop\" sqref=\"{}\"><formula1>{}</formula1></dataValidation>",u8::from(!binding.required),address(c,r),xml_escape(&validation(binding)?)?));
                 if xml.len() > MAX_XML {
-                    return Err(err("validation XML exceeds 32 MiB"));
+                    return Err(err("validation XML exceeds 256 MiB"));
                 }
             }
             xml.push_str("</dataValidations>");
