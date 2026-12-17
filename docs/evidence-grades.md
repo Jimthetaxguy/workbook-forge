@@ -44,32 +44,31 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Two hundred ninety-four functions are `semantic`, including the prior
+Three hundred twenty-four functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
 day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
 `AGGREGATE`/`SUBTOTAL`, `ERF`/`ERFC`/`NORM.DIST`, array shaping,
 TVM/payment components, complex parse, depreciation/securities/coupons,
-percentile/regression, distribution kernels, `INDEX`, `LARGE`/`SMALL`/
-`RANK`/`RANK.EQ`, and related names) and a tenth batch where
-[behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: securities/coupon remainders (`PRICEMAT`, `YIELDMAT`, `INTRATE`,
-`RECEIVED`, `COUPNCD`, `COUPNUM`, `COUPPCD`, `DURATION`), accrual/French
-depreciation and array text (`ACCRINT`, `ACCRINTM`, `AMORLINC`,
-`AMORDEGRC`, `MDURATION`, `TEXTSPLIT`), hypothesis/regression helpers
-(`COVARIANCE.S`, `FORECAST.LINEAR`, `STEYX`, `RSQ`, `CHISQ.TEST`,
-`T.TEST`), confidence/distribution remainders (`BINOM.DIST.RANGE`,
-`NEGBINOM.DIST`, `HYPGEOM.DIST`, `CONFIDENCE.NORM`, `CONFIDENCE.T`,
-`STANDARDIZE`, `Z.TEST`, `F.TEST`), plus reserve backfill (`MODE.MULT`,
-`KURT`). Two original plan names were already classified on the batch-8
-tip (`PEARSON`, `COVARIANCE.P`); twenty-eight plan remainders plus two
-reserve names fill this slice. Four zero-arg constants are `cosmetic`
-(`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile can change their
-calculated value. Everything else remains `unclassified`. Promoting a
-function to `expected_value` or `excel_observed`, or classifying further
-functions `cosmetic` or `semantic`, is a reviewed change, not something
-a tool infers.
+percentile/regression, distribution kernels, hypothesis/confidence
+remainders, `INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names)
+and an eleventh batch where [behavior profiles](behavior-profiles.md)
+show a Forge rule can change a value: A-variants/array modes (`PROB`,
+`FREQUENCY`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`),
+distribution remainders/inverses (`LOGNORM.DIST`, `EXPON.DIST`,
+`WEIBULL.DIST`, `GAMMA.DIST`, `BETA.DIST`, `LOGNORM.INV`, `LOGINV`,
+`CHISQ.INV.RT`), matrix/LOOKUP/PERCENTOF (`MMULT`, `MINVERSE`, `MDETERM`,
+`MUNIT`, `LOOKUP`, `PERCENTOF`), combinatorics/forecast/odd-coupon
+(`COMBIN`, `COMBINA`, `PERMUT`, `PERMUTATIONA`, `FORECAST`, `ODDFPRICE`),
+plus reserve backfill (`CHISQ.INV`, `ODDFYIELD`). Two original plan names
+were already classified on the batch-9 tip (`MODE.MULT`, `KURT`);
+twenty-eight plan remainders plus two reserve names fill this slice. Four
+zero-arg constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge
+profile can change their calculated value. Everything else remains
+`unclassified`. Promoting a function to `expected_value` or
+`excel_observed`, or classifying further functions `cosmetic` or
+`semantic`, is a reviewed change, not something a tool infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases

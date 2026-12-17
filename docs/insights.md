@@ -18,9 +18,9 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
-prior batches plus securities/coupon remainders, accrual/French depreciation,
-hypothesis/regression helpers, confidence/distribution remainders, and
-related reserve names, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`)
+prior batches plus A-variants/array modes, distribution remainders/inverses,
+matrix/LOOKUP/PERCENTOF, combinatorics/forecast/odd-coupon, and related
+reserve names, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`)
 while the rest stay `unclassified`; zero `excel_observed`.
 
 ---
@@ -231,7 +231,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set: two hundred ninety-four `semantic` (prior expand plus securities/coupon remainders, accrual/French depreciation, hypothesis/regression helpers, confidence/distribution remainders, and related reserve names) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set: three hundred twenty-four `semantic` (prior expand plus A-variants/array modes, distribution remainders/inverses, matrix/LOOKUP/PERCENTOF, combinatorics/forecast/odd-coupon, and related reserve names) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
 | **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
 | **Effort** | `S` per follow-up family. |
