@@ -28,10 +28,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   grammar already split: `function.let` = `conformance-tested`,
   `function.lambda` = `catalogued`. Leftovers unchanged: `ARRAYTOTEXT`,
   `BESSELJ`, `FORECAST.ETS*`, LAMBDA/host families.
-- **Restack note:** Rebased onto `main` after #285 / #294. Kept their
-  `profile_class` / P1-D2 / evidence-grades Current values wording; did not
-  reintroduce “all unclassified” or the stale 222 floor. Scope snapshot on
-  tip already defers fixture counts to the appendix (4,404).
+- **Restack note:** Rebased onto `main` through #285 / #294, profile
+  batches #299–#346, and #351 (tip `762f376`). Kept their `profile_class` /
+  P1-D2 / evidence-grades Current values wording; did not reintroduce “all
+  unclassified” or the stale 222 floor. Scope snapshot on tip already
+  defers fixture counts to the appendix (4,404).
 - **Boundary:** No evaluator or catalog behavior change; no
   `schema_version` / `model_version` bump.
 
