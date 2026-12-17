@@ -69,7 +69,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1080 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 668 | `python/workbook_forge/canonical_xlsx.py` |
-| 625 | `python/workbook_forge/ui_modules.py` |
+| 623 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
 | 512 | `python/workbook_forge/primitives.py` |
 | 505 | `python/workbook_forge/views.py` |
@@ -114,7 +114,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 322 | `web/univer-spike/src/range-edits.ts` |
 | 291 | `web/univer-spike/src/view-modules/types.ts` |
 | 267 | `web/forge-engine/src/client.ts` |
-| 175 | `web/univer-spike/src/view-modules/bound-form.ts` |
+| 183 | `web/univer-spike/src/view-modules/bound-form.ts` |
 
 ### tools
 

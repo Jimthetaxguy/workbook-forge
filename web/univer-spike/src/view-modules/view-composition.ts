@@ -42,9 +42,6 @@ export function buildViewCompositionModel(
         `panel ${entry.panel} requires kind ${expected}, got ${child.kind}`,
       );
     }
-    if (child.kind === VIEW_COMPOSITION_KIND) {
-      refuse('incompatible_module', path, 'view-composition cannot nest another composition');
-    }
     return {
       module_id: entry.module_id,
       panel: entry.panel,

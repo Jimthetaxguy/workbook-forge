@@ -31,7 +31,15 @@ function slug(value: string): string {
   return ID_PATTERN.test(next) ? next : '';
 }
 
-function bindingNames(map: Record<string, unknown> | undefined, path: string): string[] {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function bindingNames(map: unknown, path: string): string[] {
+  // Missing maps are empty. null, arrays, and other non-objects are not.
+  if (map !== undefined && !isPlainObject(map)) {
+    refuse('invalid_manifest', 'bindings', 'inputs and outputs must be objects');
+  }
   const names = Object.keys(map ?? {}).sort();
   for (const name of names) {
     if (!BINDING_NAME_PATTERN.test(name)) {
@@ -43,8 +51,8 @@ function bindingNames(map: Record<string, unknown> | undefined, path: string): s
 
 /** Deterministic bound-form manifest from declared v1 workbook bindings only. */
 export function generateBoundForm(source: BoundFormSource): ModuleManifest {
-  const inputs = bindingNames(source.bindings?.inputs as Record<string, unknown> | undefined, 'bindings.inputs');
-  const outputs = bindingNames(source.bindings?.outputs as Record<string, unknown> | undefined, 'bindings.outputs');
+  const inputs = bindingNames(source.bindings?.inputs, 'bindings.inputs');
+  const outputs = bindingNames(source.bindings?.outputs, 'bindings.outputs');
   const seen = new Set(inputs);
   for (const name of outputs) {
     if (seen.has(name)) {
