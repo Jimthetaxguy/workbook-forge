@@ -20,6 +20,25 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Source compiler profile 23 ISLOGICAL
+
+- **Change:** Added scalar `ISLOGICAL` to generated-source profile 23 for
+  independent Rust and Python runtimes. Profiles 2–22 stay frozen; packaged CLI
+  default moves to `graph-v23`. Runtime type-tests the evaluated value (no
+  shared `number()` coercer): TRUE for Boolean `TRUE`/`FALSE` (`b` / `V::B`);
+  numbers, text (including `"TRUE"` / `"FALSE"`), blanks, and errors → FALSE
+  (errors do not propagate). Ranges refused at compile time
+  (`unsupported_shape`); wrong arity → `unsupported_formula`. Continues the
+  info batch after ISBLANK.
+- **Expected values:** Microsoft IS functions + catalog type_profile exact
+  booleans only (`ISLOGICAL(TRUE)`/`ISLOGICAL(FALSE)` = TRUE;
+  `ISLOGICAL("TRUE")` / numbers / blanks / `#N/A` → FALSE) — never either
+  engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT/ISBLANK/ISLOGICAL
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries

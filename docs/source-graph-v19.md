@@ -2,16 +2,16 @@
 
 Profile 19 extends the versioned generated-source dialect with `SIN` while
 leaving profiles 2–18 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v22` after profile 22; pass `--profile graph-v19` for this
+defaults to `graph-v23` after profile 23; pass `--profile graph-v19` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 22](source-graph-v22.md).
+still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 23](source-graph-v23.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–22 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–23 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -37,6 +37,7 @@ assembled by `source_graph.template`.
 | 20 | `source_runtime_v20.py.udiff` | `source_runtime_v20.rs.udiff` | [source-graph-v20.md](source-graph-v20.md) | Scalar ISNUMBER |
 | 21 | `source_runtime_v21.py.udiff` | `source_runtime_v21.rs.udiff` | [source-graph-v21.md](source-graph-v21.md) | Scalar ISTEXT |
 | 22 | `source_runtime_v22.py.udiff` | `source_runtime_v22.rs.udiff` | [source-graph-v22.md](source-graph-v22.md) | Scalar ISBLANK |
+| 23 | `source_runtime_v23.py.udiff` | `source_runtime_v23.rs.udiff` | [source-graph-v23.md](source-graph-v23.md) | Scalar ISLOGICAL |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v19

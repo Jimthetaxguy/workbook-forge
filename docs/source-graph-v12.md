@@ -2,10 +2,10 @@
 
 Profile 12 extends the versioned generated-source dialect with `LN` while
 leaving profiles 2–11 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v22` after profile 22; pass `--profile graph-v12` for this
+defaults to `graph-v23` after profile 23; pass `--profile graph-v12` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=12` is supplied. Current tip: [source profile 22](source-graph-v22.md).
+graph-v2 unless `version=12` is supplied. Current tip: [source profile 23](source-graph-v23.md).
 
 ## Source runtime version matrix
 

@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 22.
+"""Engine versus generated-runtime equivalence matrix for source profile 23.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 22
+SOURCE_PROFILE = 23
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -632,6 +632,27 @@ CASES = [
          "independent / MS: text is not blank"),
     Case("ISBLANK", "error_is_false", "=ISBLANK(A7)", {"A7": error("#N/A")}, False,
          "IS-family pattern: errors return FALSE rather than propagating"),
+    # ISLOGICAL (profile 23) — Boolean type-test; errors return FALSE (do not propagate)
+    Case("ISLOGICAL", "logical_true", "=ISLOGICAL(TRUE)", {}, True,
+         "Microsoft IS functions / catalog type_profile: TRUE is a logical"),
+    Case("ISLOGICAL", "logical_false", "=ISLOGICAL(FALSE)", {}, True,
+         "independent / MS: FALSE is a logical"),
+    Case("ISLOGICAL", "text_true_false", '=ISLOGICAL("TRUE")', {}, False,
+         "MS IS functions Example 1: text TRUE is not a logical"),
+    Case("ISLOGICAL", "text_false_false", '=ISLOGICAL("FALSE")', {}, False,
+         "independent / MS: text FALSE is not a logical (no coerce)"),
+    Case("ISLOGICAL", "number_literal_false", "=ISLOGICAL(4)", {}, False,
+         "catalog type_profile: numbers return FALSE"),
+    Case("ISLOGICAL", "zero_is_false", "=ISLOGICAL(0)", {}, False,
+         "catalog type_profile: 0 is not Boolean FALSE"),
+    Case("ISLOGICAL", "text_literal_false", '=ISLOGICAL("abc")', {}, False,
+         "independent / MS: text is not a logical"),
+    Case("ISLOGICAL", "empty_text_false", '=ISLOGICAL("")', {}, False,
+         "independent / catalog: empty text is text, not Boolean"),
+    Case("ISLOGICAL", "blank_is_false", "=ISLOGICAL(A3)", MIXED, False,
+         "catalog type_profile: blanks return FALSE"),
+    Case("ISLOGICAL", "error_is_false", "=ISLOGICAL(A7)", {"A7": error("#N/A")}, False,
+         "catalog type_profile: errors return FALSE rather than propagating"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),
