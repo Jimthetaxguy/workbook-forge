@@ -1011,6 +1011,20 @@ def _encode(row: int, column: int) -> str:
     return f"{letters}{row}"
 
 
+def _refuse_workbook_populated_cells(observed: int) -> None:
+    """Spec 03: workbook_populated_cells — refuse before retaining an oversize model.
+
+    Reuses ``python_engine.MAX_WORKBOOK_CELLS`` (lazy import avoids import cycles).
+    Workbook-wide: no sheet/address on the message. Same phrase as xlsx intake
+    and toolkit normalize.
+    """
+    from .python_engine import MAX_WORKBOOK_CELLS, workbook_populated_cells_message
+
+    if observed <= MAX_WORKBOOK_CELLS:
+        return
+    raise ModelError("resource_limit", workbook_populated_cells_message(observed))
+
+
 def _workbook(data: dict[str, Any]) -> Workbook:
     _fields(data, _WORKBOOK_FIELDS, ("schema_version", "model_version", "metadata", "sheets"), "")
     schema_version = _version(data["schema_version"], "schema_version", "unsupported_schema_version")
@@ -1027,7 +1041,12 @@ def _workbook(data: dict[str, Any]) -> Workbook:
     sheets_raw = data["sheets"]
     if not isinstance(sheets_raw, list):
         raise ModelError("invalid_model", "sheets must be an array")
-    sheets = tuple(_sheet(item, index) for index, item in enumerate(sheets_raw))
+    populated = 0
+    built: list[Sheet] = []
+    for index, item in enumerate(sheets_raw):
+        sheet, populated = _sheet(item, index, populated)
+        built.append(sheet)
+    sheets = tuple(built)
     seen: set[str] = set()
     for sheet in sheets:
         folded = sheet.name.casefold()
@@ -1046,7 +1065,7 @@ def _workbook(data: dict[str, Any]) -> Workbook:
     )
 
 
-def _sheet(data: Any, index: int) -> Sheet:
+def _sheet(data: Any, index: int, populated: int) -> tuple[Sheet, int]:
     path = f"sheets[{index}]"
     if not isinstance(data, dict):
         raise ModelError("invalid_model", f"{path} must be an object")
@@ -1058,6 +1077,8 @@ def _sheet(data: Any, index: int) -> Sheet:
     cells_raw = data["cells"]
     if not isinstance(cells_raw, dict):
         raise ModelError("invalid_model", f"{path}.cells must be an object")
+    populated += len(cells_raw)
+    _refuse_workbook_populated_cells(populated)
     cells: dict[str, Cell] = {}
     for address in sorted(cells_raw):
         if not isinstance(address, str) or _canonical_address(address) is None:
@@ -1072,7 +1093,7 @@ def _sheet(data: Any, index: int) -> Sheet:
                 f"{path}.cells.{address}.address does not match its map key",
             )
         cells[address] = cell
-    return Sheet(name, cells, dimensions)
+    return Sheet(name, cells, dimensions), populated
 
 
 def _cell(data: Any, path: str, *, sheet: str | None = None) -> Cell:
