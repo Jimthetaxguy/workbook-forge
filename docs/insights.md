@@ -180,11 +180,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Sixth extract: Rust moves positional text/date (`LEFT`…`EOMONTH`) into `worksheet_functions::positional_text_date_call` (positional gate stays in `lib.rs`). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, and AMOR*. Remaining debt: Rust `TEXTBEFORE`/`TEXTAFTER` (shared `text_delimiter_matches` with TEXTSPLIT), Python mirror of LEFT…EOMONTH, coupon day-count helpers; optional family dispatch map still open. |
+| **Status** | Eighth extract: dual-engine `TEXTBEFORE`/`TEXTAFTER` into `worksheet_functions._text_extract_call` / `text_extract`, with shared `_text_delimiter_matches` / `text_delimiter_matches` (TEXTSPLIT rewired). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, Rust+Python positional text/date (`LEFT`…`EOMONTH`), and Rank 13 family dispatch. Remaining debt: coupon day-count helpers; mega-collector unification is a follow-up. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for text/date edits; further family extracts still available. |
+| **Impact** | Text extract + delimiter helpers aligned across engines; further family extracts still available. |
 | **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: peel Rust `TEXTBEFORE`/`TEXTAFTER` (+ shared delimiter helpers) or coupon day-count helpers from `lib.rs`; Python LEFT…EOMONTH mirror. |
+| **PR slice** | Next optional: coupon day-count helpers from entry modules; mega-collector mode-flagged unification (Rank 13 PR2). |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 

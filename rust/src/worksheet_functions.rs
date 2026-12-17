@@ -3,9 +3,10 @@
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
 //! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, positional text/date
-//! (LEFT…EOMONTH), simple closed-form financial leftovers,
-//! discount/maturity securities, coupon-bond pricing/duration/accrued
-//! interest, and SUBTOTAL/AGGREGATE.
+//! (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared delimiter matches used by
+//! TEXTSPLIT), simple closed-form financial leftovers, discount/maturity
+//! securities, coupon-bond pricing/duration/accrued interest, and
+//! SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -13972,6 +13973,162 @@ pub(super) fn positional_text_date_call(
         }
         _ => Err(FormulaError::Unsupported(format!("function {name}"))),
     }
+}
+
+// TEXTBEFORE / TEXTAFTER extract (peeled from lib.rs). TEXTSPLIT keeps its
+// early Call arm in lib.rs and calls text_delimiter_matches here.
+
+pub(super) fn text_extract(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 2, 6)?;
+    // An omitted text or delimiter argument is blank, which converts to empty
+    // text (catalog empty_text / empty_delimiter profiles). A missing optional
+    // later argument stays optional; only these two required slots use blank.
+    let text_value = match &args[0] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
+    let delimiter_value = match &args[1] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
+    propagate_value_error(&text_value)?;
+    propagate_value_error(&delimiter_value)?;
+    let text = to_text(&text_value)?;
+    let delimiter = to_text(&delimiter_value)?;
+
+    let instance_value = optional_scalar(args, 2, env)?;
+    let instance = match instance_value {
+        None => 1.0,
+        Some(value) => to_number(&value)?,
+    };
+    if !instance.is_finite() || instance.fract() != 0.0 || instance == 0.0 {
+        return Err(FormulaError::Value);
+    }
+
+    let match_mode_value = optional_scalar(args, 3, env)?;
+    let match_mode = match match_mode_value {
+        None => 0,
+        Some(value) => match to_number(&value)? {
+            0.0 => 0,
+            1.0 => 1,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+    let match_end_value = optional_scalar(args, 4, env)?;
+    let match_end = match match_end_value {
+        None => false,
+        Some(value) => match to_number(&value)? {
+            0.0 => false,
+            1.0 => true,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+
+    let text_chars: Vec<char> = text.chars().collect();
+    if text_chars.is_empty() {
+        return Ok(Value::Text(String::new()));
+    }
+    if instance.abs() > text_chars.len() as f64 {
+        return Err(FormulaError::Value);
+    }
+
+    if delimiter.is_empty() {
+        if instance.abs() != 1.0 {
+            return text_extract_fallback(args, env);
+        }
+        return Ok(Value::Text(match (name, instance.is_sign_positive()) {
+            ("TEXTBEFORE", true) | ("TEXTAFTER", false) => String::new(),
+            _ => text,
+        }));
+    }
+
+    let mut matches = text_delimiter_matches(&text, &delimiter, match_mode == 1);
+    if match_end && !matches.iter().any(|(_, end)| *end == text_chars.len()) {
+        matches.push((text_chars.len(), text_chars.len()));
+    }
+    let occurrence = instance.abs() as usize;
+    let match_index = if instance > 0.0 {
+        occurrence.checked_sub(1)
+    } else {
+        matches.len().checked_sub(occurrence)
+    };
+    let Some((start, end)) = match_index.and_then(|index| matches.get(index)).copied() else {
+        return text_extract_fallback(args, env);
+    };
+    let result = if name == "TEXTBEFORE" {
+        text_chars[..start].iter().collect()
+    } else {
+        text_chars[end..].iter().collect()
+    };
+    Ok(Value::Text(result))
+}
+
+fn text_extract_fallback(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    match args.get(5) {
+        None | Some(Expr::Missing) => Ok(Value::Error(FormulaError::NA)),
+        Some(expression) => eval_scalar(expression, env),
+    }
+}
+
+pub(super) fn text_delimiter_matches(
+    text: &str,
+    delimiter: &str,
+    case_insensitive: bool,
+) -> Vec<(usize, usize)> {
+    let source_chars: Vec<char> = text.chars().collect();
+    let delimiter_chars: Vec<char> = if case_insensitive {
+        excel_casefold(delimiter).chars().collect()
+    } else {
+        delimiter.chars().collect()
+    };
+    if !case_insensitive {
+        let mut matches = Vec::new();
+        let mut start = 0;
+        while start + delimiter_chars.len() <= source_chars.len() {
+            if source_chars[start..].starts_with(&delimiter_chars) {
+                let end = start + delimiter_chars.len();
+                matches.push((start, end));
+                start = end;
+            } else {
+                start += 1;
+            }
+        }
+        return matches;
+    }
+
+    let mut folded_chars = Vec::new();
+    let mut source_starts = Vec::new();
+    let mut source_ends = Vec::new();
+    for (source_index, character) in source_chars.iter().enumerate() {
+        let folded: Vec<char> = excel_casefold(&character.to_string()).chars().collect();
+        folded_chars.extend(folded.iter().copied());
+        source_starts.extend(std::iter::repeat_n(source_index, folded.len()));
+        source_ends.extend(std::iter::repeat_n(source_index + 1, folded.len()));
+    }
+    let mut matches = Vec::new();
+    let mut cursor = 0;
+    while cursor + delimiter_chars.len() <= folded_chars.len() {
+        if folded_chars[cursor..].starts_with(&delimiter_chars) {
+            let folded_end = cursor + delimiter_chars.len();
+            let starts_at_boundary =
+                cursor == 0 || source_starts[cursor] != source_starts[cursor - 1];
+            let ends_at_boundary = folded_end == source_starts.len()
+                || source_starts[folded_end - 1] != source_starts[folded_end];
+            if starts_at_boundary && ends_at_boundary {
+                matches.push((source_starts[cursor], source_ends[folded_end - 1]));
+                cursor = folded_end;
+            } else {
+                cursor += 1;
+            }
+        } else {
+            cursor += 1;
+        }
+    }
+    matches
 }
 
 #[cfg(test)]

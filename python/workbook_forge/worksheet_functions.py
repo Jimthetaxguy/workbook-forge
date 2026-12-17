@@ -2,10 +2,12 @@
 discount/maturity, coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers,
 base conversion, array-shaping, scalar math (including trigonometry),
 bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
-TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
+TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), AMORLINC/AMORDEGRC,
+positional text/date (LEFT…EOMONTH), and TEXTBEFORE/TEXTAFTER (+ shared
+delimiter matches used by TEXTSPLIT).
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
-FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
+FILTER/SORT/UNIQUE/SEQUENCE/TEXTSPLIT stay in ``__init__``; TRANSPOSE and the
 dynamic-array shaping family (including WRAP*/SORTBY/TRIMRANGE) live here.
 Public evaluate APIs remain on the package root.
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import decimal
 from bisect import bisect_left, bisect_right
+from datetime import date
 import math
 import re
 import sys
@@ -42,11 +45,13 @@ from . import (
     _BOUNDARY_STEPS,
     _canonical_function_name,
     _cell_value,
+    _check_text_result,
     _column_name,
     _coordinate,
     _coupon_schedule,
     _criterion_matches,
     _date_time_text_call,
+    _date_to_excel_serial,
     _day_count_serial,
     _days360_serials,
     _days_in_month,
@@ -76,11 +81,14 @@ from . import (
     _round_to_precision,
     _scalar_argument,
     _scalar_arguments,
+    _substitute_bounded,
     _text,
     _text_length_error,
     _truth,
+    _whole_number,
     _wildcard_matches,
     _wildcard_pattern,
+    _wildcard_search,
     _type_code,
     _error_type_code,
     _n_value,
@@ -11570,3 +11578,355 @@ def _log1mexp_negative(value: float) -> float:
     if value <= math.log(2.0):
         return math.log(-math.expm1(-value))
     return math.log1p(-math.exp(-value))
+
+
+def _positional_text_date_call(
+    name: str, args: tuple[object, ...], budget: _WildcardBudget
+) -> object:
+    """Positional text and date helpers after eager flatten (twin of Rust).
+
+    Name set: LEFT RIGHT MID LEN UPPER LOWER TRIM SUBSTITUTE FIND SEARCH
+    DATE MONTH DAY YEAR DAYS EDATE EOMONTH. Arity / first-error / flatten
+    stay in ``__init__._function``.
+    """
+    if name in {"MONTH", "DAY", "YEAR"}:
+        serial = _number(args[0])
+        if isinstance(serial, ErrorValue):
+            return serial
+        try:
+            floored = math.floor(float(serial))
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        # Engine's serial-0 profile (MONTH 1, DAY 0, YEAR 1900), not an Excel observation.
+        if floored == 0:
+            return {"MONTH": 1, "DAY": 0, "YEAR": 1900}[name]
+        try:
+            year, month, day = _excel_serial_ymd(float(serial))
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        return {"MONTH": month, "DAY": day, "YEAR": year}[name]
+    if name == "DAYS":
+        end_date, start_date = (_number(value) for value in args)
+        if isinstance(end_date, ErrorValue):
+            return end_date
+        if isinstance(start_date, ErrorValue):
+            return start_date
+        try:
+            end_number, start_number = float(end_date), float(start_date)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        if not math.isfinite(end_number) or not math.isfinite(start_number):
+            return ErrorValue("#NUM!", "date serial must be finite")
+        try:
+            _excel_serial_ymd(end_number)
+            _excel_serial_ymd(start_number)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        return end_number - start_number
+    if name in {"EDATE", "EOMONTH"}:
+        start_number, months_number = (_number(value) for value in args)
+        if isinstance(start_number, ErrorValue):
+            return start_number
+        if isinstance(months_number, ErrorValue):
+            return months_number
+        try:
+            serial = float(start_number)
+            months_value = float(months_number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "date arguments are outside supported range")
+        if not math.isfinite(serial) or not math.isfinite(months_value):
+            return ErrorValue("#NUM!", "date arguments must be finite")
+        try:
+            year, month, day = _excel_serial_ymd(serial)
+        except (OverflowError, ValueError):
+            code = "#VALUE!" if name == "EDATE" else "#NUM!"
+            return ErrorValue(code, "start_date is outside the supported date range")
+        month_offset = math.trunc(months_value)
+        target_index = year * 12 + (month - 1) + month_offset
+        target_year, target_month_zero = divmod(target_index, 12)
+        target_month = target_month_zero + 1
+        if not 1 <= target_year <= 9999:
+            return ErrorValue("#NUM!", "target month is outside the supported date range")
+        if name == "EDATE":
+            last_day = _days_in_month(target_year, target_month)
+            target_day = min(day, last_day)
+        else:
+            target_day = _days_in_month(target_year, target_month)
+        try:
+            target_serial = _excel_ymd_to_serial(target_year, target_month, target_day)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "target date is outside the supported date range")
+        # Dates before 1899-12-31 (serial 0) have no serial in the 1900 date
+        # system; the year check above does not catch them.
+        if not 0 <= target_serial <= _MAX_EXCEL_DATE_SERIAL:
+            return ErrorValue("#NUM!", "target date is outside the supported date range")
+        return target_serial
+    if name in {"LEFT", "RIGHT"}:
+        text = _text(args[0])
+        if isinstance(text, ErrorValue):
+            return text
+        count = 1 if len(args) == 1 else _whole_number(args[1])
+        if isinstance(count, ErrorValue):
+            return count
+        if not isinstance(count, int) or count < 0:
+            return ErrorValue("#VALUE!", "character count must be a non-negative integer")
+        return text[:count] if name == "LEFT" else (text[-count:] if count else "")
+    if name == "MID":
+        text = _text(args[0])
+        if isinstance(text, ErrorValue):
+            return text
+        start, count = _whole_number(args[1]), _whole_number(args[2])
+        if isinstance(start, ErrorValue):
+            return start
+        if isinstance(count, ErrorValue):
+            return count
+        if not isinstance(start, int) or not isinstance(count, int) or start < 1 or count < 0:
+            return ErrorValue("#VALUE!", "MID start must be at least 1 and length non-negative")
+        return text[start - 1 : start - 1 + count]
+    if name == "LEN":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else len(text)
+    if name == "UPPER":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else _check_text_result(text.upper())
+    if name == "LOWER":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else _check_text_result(text.lower())
+    if name == "TRIM":
+        # Excel TRIM removes ASCII spaces at the ends and collapses runs of
+        # ASCII spaces internally; it does not normalize every Unicode space.
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else re.sub(r" +", " ", text.strip(" "))
+    if name == "SUBSTITUTE":
+        text, old, new = (_text(value) for value in args[:3])
+        for value in (text, old, new):
+            if isinstance(value, ErrorValue):
+                return value
+        if len(args) == 3:
+            return _substitute_bounded(text, old, new)
+        instance = _whole_number(args[3])
+        if isinstance(instance, ErrorValue):
+            return instance
+        if not isinstance(instance, int) or instance < 1:
+            return ErrorValue("#VALUE!", "SUBSTITUTE instance_num must be a positive integer")
+        return _substitute_bounded(text, old, new, instance)
+    if name in {"FIND", "SEARCH"}:
+        needle, haystack = _text(args[0]), _text(args[1])
+        if isinstance(needle, ErrorValue):
+            return needle
+        if isinstance(haystack, ErrorValue):
+            return haystack
+        start = 1 if len(args) < 3 else _whole_number(args[2])
+        if isinstance(start, ErrorValue):
+            return start
+        if not isinstance(start, int) or start < 1 or start > len(haystack) + 1:
+            return ErrorValue(
+                "#VALUE!", f"{name} start_num must be from 1 through text length plus 1"
+            )
+        if name == "SEARCH":
+            # Microsoft: SEARCH accepts ? (one character), * (any run) and ~
+            # to escape either; the result is where the earliest match starts.
+            pattern = _wildcard_pattern(needle)
+            if isinstance(pattern, ErrorValue):
+                return pattern
+            if pattern is not None:
+                found = _wildcard_search(pattern, haystack, start - 1, budget)
+                if isinstance(found, ErrorValue):
+                    return found
+                return (
+                    found + 1
+                    if found is not None
+                    else ErrorValue("#VALUE!", "SEARCH text was not found")
+                )
+            needle, haystack = needle.casefold(), haystack.casefold()
+        found = haystack.find(needle, start - 1)
+        return found + 1 if found >= 0 else ErrorValue("#VALUE!", f"{name} text was not found")
+    if name == "DATE":
+        numbers = [_number(value) for value in args]
+        for value in numbers:
+            if isinstance(value, ErrorValue):
+                return value
+        # ECMA-376 Part 1 18.17.7.74 truncates year, month and day to
+        # integers; MS-OI29500 lists no Office exception to that.
+        year, month, day = (math.trunc(value) for value in numbers)
+        if year < 0 or year > 9999:
+            return ErrorValue("#NUM!", "DATE year is outside Excel's supported range")
+        # Excel maps years 0..1899 to 1900..3799 and normalizes month overflow.
+        year = year + 1900 if year < 1900 else year
+        year += (month - 1) // 12
+        month = (month - 1) % 12 + 1
+        try:
+            month_start = date(year, month, 1)
+            # Add the day offset in Excel serial space so serial 60 remains
+            # the fictional 1900-02-29 during DATE overflow normalization.
+            serial = _date_to_excel_serial(month_start) + day - 1
+            if not 0 <= serial <= _MAX_EXCEL_DATE_SERIAL:
+                return ErrorValue("#NUM!", "DATE result is outside Excel's supported range")
+            return serial
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "DATE result is outside supported date range")
+    return ErrorValue("#NAME?", f"unsupported function {name}")
+
+
+def _text_extract_call(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TEXTBEFORE / TEXTAFTER extract (twin of Rust ``text_extract``).
+
+    Arity and early ``_eval`` dispatch stay in ``__init__``. Shared delimiter
+    matching lives beside this helper so TEXTSPLIT can call it too.
+    """
+    if not 2 <= len(arguments) <= 6:
+        return _arity(name, "2 through 6", len(arguments))
+
+    def read(index: int) -> tuple[object, bool] | ErrorValue:
+        if index >= len(arguments) or arguments[index].kind == "missing":
+            return None, False
+        value = _eval_value(arguments[index], cells, sheet_name, budget)
+        if isinstance(value, _Range):
+            return ErrorValue("#VALUE!", f"{name} arguments must be scalar in this evaluator")
+        return value, True
+
+    text_arg = read(0)
+    delimiter_arg = read(1)
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    if isinstance(delimiter_arg, ErrorValue):
+        return delimiter_arg
+    text_value, _ = text_arg
+    delimiter_value, _ = delimiter_arg
+    if isinstance(text_value, ErrorValue):
+        return text_value
+    if isinstance(delimiter_value, ErrorValue):
+        return delimiter_value
+    text = _text(text_value)
+    if isinstance(text, ErrorValue):
+        return text
+    delimiter = _text(delimiter_value)
+    if isinstance(delimiter, ErrorValue):
+        return delimiter
+
+    instance_arg = read(2)
+    if isinstance(instance_arg, ErrorValue):
+        return instance_arg
+    instance_value, instance_present = instance_arg
+    instance_number = 1
+    if instance_present:
+        number = _number(instance_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if isinstance(number, float):
+            if not math.isfinite(number) or not number.is_integer():
+                return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
+            number = int(number)
+        if not isinstance(number, int) or number == 0:
+            return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
+        instance_number = number
+
+    match_arg = read(3)
+    if isinstance(match_arg, ErrorValue):
+        return match_arg
+    match_value, match_present = match_arg
+    match_mode = 0
+    if match_present:
+        number = _number(match_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if number not in (0, 1):
+            return ErrorValue("#VALUE!", f"{name} match_mode must be 0 or 1")
+        match_mode = int(number)
+
+    end_arg = read(4)
+    if isinstance(end_arg, ErrorValue):
+        return end_arg
+    end_value, end_present = end_arg
+    match_end = 0
+    if end_present:
+        number = _number(end_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if number not in (0, 1):
+            return ErrorValue("#VALUE!", f"{name} match_end must be 0 or 1")
+        match_end = int(number)
+
+    if text == "":
+        return ""
+    if abs(instance_number) > len(text):
+        return ErrorValue("#VALUE!", f"{name} instance_num exceeds the text length")
+
+    if delimiter == "":
+        if abs(instance_number) != 1:
+            return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
+        if name == "TEXTBEFORE":
+            return "" if instance_number > 0 else text
+        return text if instance_number > 0 else ""
+
+    matches = _text_delimiter_matches(text, delimiter, match_mode == 1)
+    if match_end and not any(end == len(text) for _, end in matches):
+        matches.append((len(text), len(text)))
+    match_index = instance_number - 1 if instance_number > 0 else instance_number
+    if match_index < 0:
+        match_index += len(matches)
+    if not 0 <= match_index < len(matches):
+        return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
+    start, end = matches[match_index]
+    return text[:start] if name == "TEXTBEFORE" else text[end:]
+
+
+def _text_extract_fallback(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    if len(arguments) < 6 or arguments[5].kind == "missing":
+        return ErrorValue("#N/A", f"{name} delimiter was not found")
+    fallback = _eval_value(arguments[5], cells, sheet_name, budget)
+    if isinstance(fallback, _Range):
+        return ErrorValue("#VALUE!", f"{name} if_not_found must be scalar in this evaluator")
+    return fallback
+
+
+def _text_delimiter_matches(
+    text: str, delimiter: str, case_insensitive: bool
+) -> list[tuple[int, int]]:
+    if not case_insensitive:
+        matches: list[tuple[int, int]] = []
+        cursor = 0
+        while (found := text.find(delimiter, cursor)) >= 0:
+            matches.append((found, found + len(delimiter)))
+            cursor = found + len(delimiter)
+        return matches
+
+    folded_parts: list[str] = []
+    source_starts: list[int] = []
+    source_ends: list[int] = []
+    for source_index, character in enumerate(text):
+        folded = character.casefold()
+        folded_parts.append(folded)
+        source_starts.extend([source_index] * len(folded))
+        source_ends.extend([source_index + 1] * len(folded))
+    folded_text = "".join(folded_parts)
+    folded_delimiter = delimiter.casefold()
+    matches = []
+    cursor = 0
+    while (found := folded_text.find(folded_delimiter, cursor)) >= 0:
+        end_offset = found + len(folded_delimiter)
+        begins_at_character_boundary = (
+            found == 0 or source_starts[found] != source_starts[found - 1]
+        )
+        ends_at_character_boundary = (
+            end_offset == len(source_starts)
+            or source_starts[end_offset - 1] != source_starts[end_offset]
+        )
+        if begins_at_character_boundary and ends_at_character_boundary:
+            matches.append((source_starts[found], source_ends[end_offset - 1]))
+            cursor = end_offset
+        else:
+            cursor = found + 1
+    return matches

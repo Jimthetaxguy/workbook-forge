@@ -2466,11 +2466,6 @@ def _week_call(
     return (jan1_position + day_of_year - 1) // 7 + 1
 
 
-def _excel_serial_day_year(serial: float | int) -> tuple[int, int]:
-    year, _, day = _excel_serial_ymd(float(serial))
-    return day, year
-
-
 def _days_in_month(year: int, month: int) -> int:
     if year == 1900 and month == 2:
         return 29
@@ -2970,110 +2965,17 @@ def _eval(
             return _sort_call(node.children, cells, sheet_name, budget)
         if name == "UNIQUE":
             return _unique_call(node.children, cells, sheet_name, budget)
-        if name in _ARRAY_SHAPING_NAMES:
-            return _array_shaping_call(name, node.children, cells, sheet_name, budget)
-        if name in {"NETWORKDAYS", "WORKDAY", "NETWORKDAYS.INTL", "WORKDAY.INTL"}:
-            return _working_day_call(name, node.children, cells, sheet_name, budget)
-        if name in {"WEEKDAY", "WEEKNUM", "ISOWEEKNUM"}:
-            return _week_call(name, node.children, cells, sheet_name, budget)
         if name in {"TEXTBEFORE", "TEXTAFTER"}:
-            return _text_extract(name, node.children, cells, sheet_name, budget)
+            return _text_extract_call(name, node.children, cells, sheet_name, budget)
         if name == "TEXTSPLIT":
             return _textsplit_call(node.children, cells, sheet_name, budget)
         if name in _REGEX_FUNCTION_ARITY:
             return _regex_call(name, node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
-        if name in _SCALAR_MATH_ARITY:
-            return _scalar_math_call(name, node.children, cells, sheet_name, budget)
-        if name == "XOR":
-            return _xor_call(node.children, cells, sheet_name, budget)
-        if name in _AGGREGATE_FUNCTIONS:
-            return _aggregate_call(name, node.children, cells, sheet_name, budget)
-        if name in {"LARGE", "SMALL"}:
-            return _order_statistic_call(name, node.children, cells, sheet_name, budget)
-        if name in {"RANK.EQ", "RANK", "RANK.AVG"}:
-            return _rank_call(name, node.children, cells, sheet_name, budget)
-        if name in _PERCENTILE_FUNCTIONS:
-            return _percentile_call(name, node.children, cells, sheet_name, budget)
-        if name in _REGRESSION_FUNCTIONS:
-            return _regression_call(name, node.children, cells, sheet_name, budget)
-        if name in _REGRESSION_ARRAY_FUNCTIONS:
-            return _regression_array_call(name, node.children, cells, sheet_name, budget)
-        if name in _DATABASE_FUNCTIONS:
-            return _database_call(name, node.children, cells, sheet_name, budget)
-        if name in _HYPOTHESIS_FUNCTIONS:
-            return _hypothesis_call(name, node.children, cells, sheet_name, budget)
-        if name in _FISHER_TRIM_MODE_NAMES:
-            return _fisher_trimmean_mode_mult_call(name, node.children, cells, sheet_name, budget)
-        if name == "AVERAGEA":
-            return _averagea_call(node.children, cells, sheet_name, budget)
-        if name in _A_AGGREGATE_FUNCTIONS:
-            return _a_aggregate_call(name, node.children, cells, sheet_name, budget)
-        if name == "PROB":
-            return _prob_call(node.children, cells, sheet_name, budget)
-        if name == "FREQUENCY":
-            return _frequency_call(node.children, cells, sheet_name, budget)
-        if name == "SUMPRODUCT":
-            return _sumproduct_call(node.children, cells, sheet_name, budget)
-        if name in _TEXT_FUNCTION_ARITY:
-            return _text_call(name, node.children, cells, sheet_name, budget)
-        if name in _TEXT_FORMAT_ARITY:
-            return _text_format_call(name, node.children, cells, sheet_name, budget)
-        if name == "CHOOSE":
-            return _choose_call(node.children, cells, sheet_name, budget)
-        if name in {"ROWS", "COLUMNS"}:
-            return _dimension_call(name, node.children, cells, sheet_name, budget)
-        if name in {"ROW", "COLUMN"}:
-            return _row_column_call(name, node.children, cells, sheet_name, budget)
-        if name == "ADDRESS":
-            return _address_call(node.children, cells, sheet_name, budget)
-        if name == "AREAS":
-            return _areas_call(node.children, cells, sheet_name, budget)
-        if name == "ISREF":
-            return _isref_call(node.children, cells, sheet_name, budget)
-        if name == "FORMULATEXT":
-            return _formulatext_call(node.children, cells, sheet_name, budget)
-        if name == "ISFORMULA":
-            return _isformula_call(node.children, cells, sheet_name, budget)
-        if name == "SHEET":
-            return _sheet_call(node.children, cells, sheet_name, budget)
-        if name == "SHEETS":
-            return _sheets_call(node.children, cells, sheet_name, budget)
-        if name == "OFFSET":
-            return _offset_call(node.children, cells, sheet_name, budget)
-        if name == "HLOOKUP":
-            return _hlookup_call(node.children, cells, sheet_name, budget)
-        if name == "LOOKUP":
-            return _lookup_call(node.children, cells, sheet_name, budget)
-        if name == "PERCENTOF":
-            return _percentof_call(node.children, cells, sheet_name, budget)
-        if name in _MATRIX_FUNCTIONS:
-            return _matrix_call(name, node.children, cells, sheet_name, budget)
-        if name in _ODD_COUPON_ARITY:
-            return _odd_coupon_call(name, node.children, cells, sheet_name, budget)
-        if name in _CASH_FLOW_ARITY:
-            return _cash_flow_call(name, node.children, cells, sheet_name, budget)
-        if name in _SIMPLE_FINANCIAL_ARITY:
-            return _simple_financial_call(name, node.children, cells, sheet_name, budget)
-        if name in _DISCOUNT_MATURITY_ARITY:
-            return _discount_maturity_call(name, node.children, cells, sheet_name, budget)
-        if name in _COUPON_BOND_ARITY:
-            return _coupon_bond_call(name, node.children, cells, sheet_name, budget)
-        if name in _MATH_ENGINEERING_ARITY:
-            return _math_engineering_call(name, node.children, cells, sheet_name, budget)
-        if name in _BASE_CONVERSION_ARITY:
-            return _base_conversion_call(name, node.children, cells, sheet_name, budget)
-        if name in _COMPLEX_ARITY:
-            return _complex_call(name, node.children, cells, sheet_name, budget)
-        if name == "CONVERT":
-            return _convert_call(name, node.children, cells, sheet_name, budget)
-        if name in _STAT_DIST_ARITY:
-            return _stat_dist_call(name, node.children, cells, sheet_name, budget)
-        if name == "SUBTOTAL":
-            return _subtotal_call(node.children, cells, sheet_name, budget)
-        if name == "AGGREGATE":
-            return _aggregate_excel_call(node.children, cells, sheet_name, budget)
+        family_handler = _FAMILY_DISPATCH.get(name)
+        if family_handler is not None:
+            return family_handler(name, node.children, cells, sheet_name, budget)
         if name == "LET":
             children = node.children
             if len(children) < 3 or len(children) % 2 == 0:
@@ -3736,165 +3638,6 @@ def _as_reference_argument(child: _Node, value: object, *, primitive: bool) -> o
     if primitive or _returns_reference(child):
         return _Range((value,), 1, 1)
     return value
-
-
-def _text_extract(
-    name: str,
-    arguments: tuple[_Node, ...],
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> object:
-    if not 2 <= len(arguments) <= 6:
-        return _arity(name, "2 through 6", len(arguments))
-
-    def read(index: int) -> tuple[object, bool] | ErrorValue:
-        if index >= len(arguments) or arguments[index].kind == "missing":
-            return None, False
-        value = _eval_value(arguments[index], cells, sheet_name, budget)
-        if isinstance(value, _Range):
-            return ErrorValue("#VALUE!", f"{name} arguments must be scalar in this evaluator")
-        return value, True
-
-    text_arg = read(0)
-    delimiter_arg = read(1)
-    if isinstance(text_arg, ErrorValue):
-        return text_arg
-    if isinstance(delimiter_arg, ErrorValue):
-        return delimiter_arg
-    text_value, _ = text_arg
-    delimiter_value, _ = delimiter_arg
-    if isinstance(text_value, ErrorValue):
-        return text_value
-    if isinstance(delimiter_value, ErrorValue):
-        return delimiter_value
-    text = _text(text_value)
-    if isinstance(text, ErrorValue):
-        return text
-    delimiter = _text(delimiter_value)
-    if isinstance(delimiter, ErrorValue):
-        return delimiter
-
-    instance_arg = read(2)
-    if isinstance(instance_arg, ErrorValue):
-        return instance_arg
-    instance_value, instance_present = instance_arg
-    instance_number = 1
-    if instance_present:
-        number = _number(instance_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if isinstance(number, float):
-            if not math.isfinite(number) or not number.is_integer():
-                return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
-            number = int(number)
-        if not isinstance(number, int) or number == 0:
-            return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
-        instance_number = number
-
-    match_arg = read(3)
-    if isinstance(match_arg, ErrorValue):
-        return match_arg
-    match_value, match_present = match_arg
-    match_mode = 0
-    if match_present:
-        number = _number(match_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if number not in (0, 1):
-            return ErrorValue("#VALUE!", f"{name} match_mode must be 0 or 1")
-        match_mode = int(number)
-
-    end_arg = read(4)
-    if isinstance(end_arg, ErrorValue):
-        return end_arg
-    end_value, end_present = end_arg
-    match_end = 0
-    if end_present:
-        number = _number(end_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if number not in (0, 1):
-            return ErrorValue("#VALUE!", f"{name} match_end must be 0 or 1")
-        match_end = int(number)
-
-    if text == "":
-        return ""
-    if abs(instance_number) > len(text):
-        return ErrorValue("#VALUE!", f"{name} instance_num exceeds the text length")
-
-    if delimiter == "":
-        if abs(instance_number) != 1:
-            return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
-        if name == "TEXTBEFORE":
-            return "" if instance_number > 0 else text
-        return text if instance_number > 0 else ""
-
-    matches = _text_delimiter_matches(text, delimiter, match_mode == 1)
-    if match_end and not any(end == len(text) for _, end in matches):
-        matches.append((len(text), len(text)))
-    match_index = instance_number - 1 if instance_number > 0 else instance_number
-    if match_index < 0:
-        match_index += len(matches)
-    if not 0 <= match_index < len(matches):
-        return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
-    start, end = matches[match_index]
-    return text[:start] if name == "TEXTBEFORE" else text[end:]
-
-
-def _text_extract_fallback(
-    name: str,
-    arguments: tuple[_Node, ...],
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> object:
-    if len(arguments) < 6 or arguments[5].kind == "missing":
-        return ErrorValue("#N/A", f"{name} delimiter was not found")
-    fallback = _eval_value(arguments[5], cells, sheet_name, budget)
-    if isinstance(fallback, _Range):
-        return ErrorValue("#VALUE!", f"{name} if_not_found must be scalar in this evaluator")
-    return fallback
-
-
-def _text_delimiter_matches(
-    text: str, delimiter: str, case_insensitive: bool
-) -> list[tuple[int, int]]:
-    if not case_insensitive:
-        matches: list[tuple[int, int]] = []
-        cursor = 0
-        while (found := text.find(delimiter, cursor)) >= 0:
-            matches.append((found, found + len(delimiter)))
-            cursor = found + len(delimiter)
-        return matches
-
-    folded_parts: list[str] = []
-    source_starts: list[int] = []
-    source_ends: list[int] = []
-    for source_index, character in enumerate(text):
-        folded = character.casefold()
-        folded_parts.append(folded)
-        source_starts.extend([source_index] * len(folded))
-        source_ends.extend([source_index + 1] * len(folded))
-    folded_text = "".join(folded_parts)
-    folded_delimiter = delimiter.casefold()
-    matches = []
-    cursor = 0
-    while (found := folded_text.find(folded_delimiter, cursor)) >= 0:
-        end_offset = found + len(folded_delimiter)
-        begins_at_character_boundary = (
-            found == 0 or source_starts[found] != source_starts[found - 1]
-        )
-        ends_at_character_boundary = (
-            end_offset == len(source_starts)
-            or source_starts[end_offset - 1] != source_starts[end_offset]
-        )
-        if begins_at_character_boundary and ends_at_character_boundary:
-            matches.append((source_starts[found], source_ends[end_offset - 1]))
-            cursor = end_offset
-        else:
-            cursor = found + 1
-    return matches
 
 
 def _textsplit_call(
@@ -5133,6 +4876,124 @@ from .worksheet_functions import (  # noqa: E402
     _tvm_call,
     _payment_component_call,
     _cumulative_payment_call,
+    _positional_text_date_call,
+    _text_extract_call,
+    _text_delimiter_matches,
+)
+
+# Rank 13: table-keyed worksheet families share one name→handler map.
+# Early specials (NOW/TODAY, RAND*, FILTER/SORT/UNIQUE/SEQUENCE, TEXTSPLIT,
+# REGEX*, TEXTBEFORE/TEXTAFTER, TRUNC) and lazy/lookup arms (LET/IF*/XLOOKUP…)
+# stay as explicit `_eval` branches. Kernels stay in worksheet_functions.
+_FamilyHandler = Callable[
+    [str, tuple[object, ...], Mapping[str, Scalar] | None, str, _WildcardBudget],
+    object,
+]
+
+
+def _family_ignore_name(call: Callable[..., object]) -> _FamilyHandler:
+    def handler(
+        name: str,
+        children: tuple[object, ...],
+        cells: Mapping[str, Scalar] | None,
+        sheet_name: str,
+        budget: _WildcardBudget,
+    ) -> object:
+        del name
+        return call(children, cells, sheet_name, budget)
+
+    handler.__name__ = getattr(call, "__name__", "family_handler")
+    handler.__qualname__ = handler.__name__
+    return handler
+
+
+def _build_family_dispatch() -> dict[str, _FamilyHandler]:
+    dispatch: dict[str, _FamilyHandler] = {}
+
+    def register(names: Iterable[str], handler: _FamilyHandler) -> None:
+        for function_name in names:
+            dispatch[function_name] = handler
+
+    register(_ARRAY_SHAPING_NAMES, _array_shaping_call)
+    register(
+        ("NETWORKDAYS", "WORKDAY", "NETWORKDAYS.INTL", "WORKDAY.INTL"),
+        _working_day_call,
+    )
+    register(("WEEKDAY", "WEEKNUM", "ISOWEEKNUM"), _week_call)
+    register(_SCALAR_MATH_ARITY, _scalar_math_call)
+    dispatch["XOR"] = _family_ignore_name(_xor_call)
+    register(_AGGREGATE_FUNCTIONS, _aggregate_call)
+    register(("LARGE", "SMALL"), _order_statistic_call)
+    register(("RANK.EQ", "RANK", "RANK.AVG"), _rank_call)
+    register(_PERCENTILE_FUNCTIONS, _percentile_call)
+    register(_REGRESSION_FUNCTIONS, _regression_call)
+    register(_REGRESSION_ARRAY_FUNCTIONS, _regression_array_call)
+    register(_DATABASE_FUNCTIONS, _database_call)
+    register(_HYPOTHESIS_FUNCTIONS, _hypothesis_call)
+    register(_FISHER_TRIM_MODE_NAMES, _fisher_trimmean_mode_mult_call)
+    dispatch["AVERAGEA"] = _family_ignore_name(_averagea_call)
+    register(_A_AGGREGATE_FUNCTIONS, _a_aggregate_call)
+    dispatch["PROB"] = _family_ignore_name(_prob_call)
+    dispatch["FREQUENCY"] = _family_ignore_name(_frequency_call)
+    dispatch["SUMPRODUCT"] = _family_ignore_name(_sumproduct_call)
+    register(_TEXT_FUNCTION_ARITY, _text_call)
+    register(_TEXT_FORMAT_ARITY, _text_format_call)
+    dispatch["CHOOSE"] = _family_ignore_name(_choose_call)
+    register(("ROWS", "COLUMNS"), _dimension_call)
+    register(("ROW", "COLUMN"), _row_column_call)
+    dispatch["ADDRESS"] = _family_ignore_name(_address_call)
+    dispatch["AREAS"] = _family_ignore_name(_areas_call)
+    dispatch["ISREF"] = _family_ignore_name(_isref_call)
+    dispatch["FORMULATEXT"] = _family_ignore_name(_formulatext_call)
+    dispatch["ISFORMULA"] = _family_ignore_name(_isformula_call)
+    dispatch["SHEET"] = _family_ignore_name(_sheet_call)
+    dispatch["SHEETS"] = _family_ignore_name(_sheets_call)
+    dispatch["OFFSET"] = _family_ignore_name(_offset_call)
+    dispatch["HLOOKUP"] = _family_ignore_name(_hlookup_call)
+    dispatch["LOOKUP"] = _family_ignore_name(_lookup_call)
+    dispatch["PERCENTOF"] = _family_ignore_name(_percentof_call)
+    register(_MATRIX_FUNCTIONS, _matrix_call)
+    register(_ODD_COUPON_ARITY, _odd_coupon_call)
+    register(_CASH_FLOW_ARITY, _cash_flow_call)
+    register(_SIMPLE_FINANCIAL_ARITY, _simple_financial_call)
+    register(_DISCOUNT_MATURITY_ARITY, _discount_maturity_call)
+    register(_COUPON_BOND_ARITY, _coupon_bond_call)
+    register(_MATH_ENGINEERING_ARITY, _math_engineering_call)
+    register(_BASE_CONVERSION_ARITY, _base_conversion_call)
+    register(_COMPLEX_ARITY, _complex_call)
+    dispatch["CONVERT"] = _convert_call
+    register(_STAT_DIST_ARITY, _stat_dist_call)
+    dispatch["SUBTOTAL"] = _family_ignore_name(_subtotal_call)
+    dispatch["AGGREGATE"] = _family_ignore_name(_aggregate_excel_call)
+    return dispatch
+
+
+_FAMILY_DISPATCH = _build_family_dispatch()
+
+# Membership tables that must appear in `_FAMILY_DISPATCH` (completeness tests).
+_FAMILY_DISPATCH_MEMBERSHIP_TABLES: tuple[Iterable[str], ...] = (
+    _ARRAY_SHAPING_NAMES,
+    _SCALAR_MATH_ARITY,
+    _AGGREGATE_FUNCTIONS,
+    _PERCENTILE_FUNCTIONS,
+    _REGRESSION_FUNCTIONS,
+    _REGRESSION_ARRAY_FUNCTIONS,
+    _DATABASE_FUNCTIONS,
+    _HYPOTHESIS_FUNCTIONS,
+    _FISHER_TRIM_MODE_NAMES,
+    _A_AGGREGATE_FUNCTIONS,
+    _TEXT_FUNCTION_ARITY,
+    _TEXT_FORMAT_ARITY,
+    _MATRIX_FUNCTIONS,
+    _ODD_COUPON_ARITY,
+    _CASH_FLOW_ARITY,
+    _SIMPLE_FINANCIAL_ARITY,
+    _DISCOUNT_MATURITY_ARITY,
+    _COUPON_BOND_ARITY,
+    _MATH_ENGINEERING_ARITY,
+    _BASE_CONVERSION_ARITY,
+    _COMPLEX_ARITY,
+    _STAT_DIST_ARITY,
 )
 
 # Minimum and maximum argument counts for functions that share the
@@ -5574,40 +5435,26 @@ def _function(
             units.append(math.trunc(numeric))
         total_seconds = units[0] * 3_600 + units[1] * 60 + units[2]
         return (total_seconds % 86_400) / 86_400
-    if name in {"MONTH", "DAY", "YEAR"}:
-        serial = _number(args[0])
-        if isinstance(serial, ErrorValue):
-            return serial
-        try:
-            floored = math.floor(float(serial))
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        # Engine's serial-0 profile (MONTH 1, DAY 0, YEAR 1900), not an Excel observation.
-        if floored == 0:
-            return {"MONTH": 1, "DAY": 0, "YEAR": 1900}[name]
-        try:
-            year, month, day = _excel_serial_ymd(float(serial))
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        return {"MONTH": month, "DAY": day, "YEAR": year}[name]
-    if name == "DAYS":
-        end_date, start_date = (_number(value) for value in args)
-        if isinstance(end_date, ErrorValue):
-            return end_date
-        if isinstance(start_date, ErrorValue):
-            return start_date
-        try:
-            end_number, start_number = float(end_date), float(start_date)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        if not math.isfinite(end_number) or not math.isfinite(start_number):
-            return ErrorValue("#NUM!", "date serial must be finite")
-        try:
-            _excel_serial_ymd(end_number)
-            _excel_serial_ymd(start_number)
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        return end_number - start_number
+    if name in {
+        "LEFT",
+        "RIGHT",
+        "MID",
+        "LEN",
+        "UPPER",
+        "LOWER",
+        "TRIM",
+        "SUBSTITUTE",
+        "FIND",
+        "SEARCH",
+        "DATE",
+        "MONTH",
+        "DAY",
+        "YEAR",
+        "DAYS",
+        "EDATE",
+        "EOMONTH",
+    }:
+        return _positional_text_date_call(name, args, budget)
     if name in {"DAYS360", "YEARFRAC"}:
         date_error_code = "#NUM!" if name == "DAYS360" else "#VALUE!"
         start_serial = _day_count_serial(args[0], error_code=date_error_code)
@@ -5697,44 +5544,6 @@ def _function(
         if name == "COUPNUM":
             return schedule.coupons_remaining
         return schedule.previous_strict
-    if name in {"EDATE", "EOMONTH"}:
-        start_number, months_number = (_number(value) for value in args)
-        if isinstance(start_number, ErrorValue):
-            return start_number
-        if isinstance(months_number, ErrorValue):
-            return months_number
-        try:
-            serial = float(start_number)
-            months_value = float(months_number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "date arguments are outside supported range")
-        if not math.isfinite(serial) or not math.isfinite(months_value):
-            return ErrorValue("#NUM!", "date arguments must be finite")
-        try:
-            year, month, day = _excel_serial_ymd(serial)
-        except (OverflowError, ValueError):
-            code = "#VALUE!" if name == "EDATE" else "#NUM!"
-            return ErrorValue(code, "start_date is outside the supported date range")
-        month_offset = math.trunc(months_value)
-        target_index = year * 12 + (month - 1) + month_offset
-        target_year, target_month_zero = divmod(target_index, 12)
-        target_month = target_month_zero + 1
-        if not 1 <= target_year <= 9999:
-            return ErrorValue("#NUM!", "target month is outside the supported date range")
-        if name == "EDATE":
-            last_day = _days_in_month(target_year, target_month)
-            target_day = min(day, last_day)
-        else:
-            target_day = _days_in_month(target_year, target_month)
-        try:
-            target_serial = _excel_ymd_to_serial(target_year, target_month, target_day)
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "target date is outside the supported date range")
-        # Dates before 1899-12-31 (serial 0) have no serial in the 1900 date
-        # system; the year check above does not catch them.
-        if not 0 <= target_serial <= _MAX_EXCEL_DATE_SERIAL:
-            return ErrorValue("#NUM!", "target date is outside the supported date range")
-        return target_serial
     if name == "MOD":
         number, divisor = _number(args[0]), _number(args[1])
         if isinstance(number, ErrorValue):
@@ -5772,86 +5581,6 @@ def _function(
         if not math.isfinite(quotient):
             return ErrorValue("#NUM!", "QUOTIENT result is outside the supported numeric range")
         return int(_round_to_whole(quotient, "toward-zero"))
-    if name in {"LEFT", "RIGHT"}:
-        text = _text(args[0])
-        if isinstance(text, ErrorValue):
-            return text
-        count = 1 if len(args) == 1 else _whole_number(args[1])
-        if isinstance(count, ErrorValue):
-            return count
-        if not isinstance(count, int) or count < 0:
-            return ErrorValue("#VALUE!", "character count must be a non-negative integer")
-        return text[:count] if name == "LEFT" else (text[-count:] if count else "")
-    if name == "MID":
-        text = _text(args[0])
-        if isinstance(text, ErrorValue):
-            return text
-        start, count = _whole_number(args[1]), _whole_number(args[2])
-        if isinstance(start, ErrorValue):
-            return start
-        if isinstance(count, ErrorValue):
-            return count
-        if not isinstance(start, int) or not isinstance(count, int) or start < 1 or count < 0:
-            return ErrorValue("#VALUE!", "MID start must be at least 1 and length non-negative")
-        return text[start - 1 : start - 1 + count]
-    if name == "LEN":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else len(text)
-    if name == "UPPER":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else _check_text_result(text.upper())
-    if name == "LOWER":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else _check_text_result(text.lower())
-    if name == "TRIM":
-        # Excel TRIM removes ASCII spaces at the ends and collapses runs of
-        # ASCII spaces internally; it does not normalize every Unicode space.
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else re.sub(r" +", " ", text.strip(" "))
-    if name == "SUBSTITUTE":
-        text, old, new = (_text(value) for value in args[:3])
-        for value in (text, old, new):
-            if isinstance(value, ErrorValue):
-                return value
-        if len(args) == 3:
-            return _substitute_bounded(text, old, new)
-        instance = _whole_number(args[3])
-        if isinstance(instance, ErrorValue):
-            return instance
-        if not isinstance(instance, int) or instance < 1:
-            return ErrorValue("#VALUE!", "SUBSTITUTE instance_num must be a positive integer")
-        return _substitute_bounded(text, old, new, instance)
-    if name in {"FIND", "SEARCH"}:
-        needle, haystack = _text(args[0]), _text(args[1])
-        if isinstance(needle, ErrorValue):
-            return needle
-        if isinstance(haystack, ErrorValue):
-            return haystack
-        start = 1 if len(args) < 3 else _whole_number(args[2])
-        if isinstance(start, ErrorValue):
-            return start
-        if not isinstance(start, int) or start < 1 or start > len(haystack) + 1:
-            return ErrorValue(
-                "#VALUE!", f"{name} start_num must be from 1 through text length plus 1"
-            )
-        if name == "SEARCH":
-            # Microsoft: SEARCH accepts ? (one character), * (any run) and ~
-            # to escape either; the result is where the earliest match starts.
-            pattern = _wildcard_pattern(needle)
-            if isinstance(pattern, ErrorValue):
-                return pattern
-            if pattern is not None:
-                found = _wildcard_search(pattern, haystack, start - 1, budget)
-                if isinstance(found, ErrorValue):
-                    return found
-                return (
-                    found + 1
-                    if found is not None
-                    else ErrorValue("#VALUE!", "SEARCH text was not found")
-                )
-            needle, haystack = needle.casefold(), haystack.casefold()
-        found = haystack.find(needle, start - 1)
-        return found + 1 if found >= 0 else ErrorValue("#VALUE!", f"{name} text was not found")
     if name == "TEXTJOIN":
         # Microsoft's example 3 joins with a range of delimiters, used in
         # order and started again at the first when they run out.
@@ -5878,41 +5607,6 @@ def _function(
         return _join_text_bounded(
             (_text(value) for value in flat if value is not None), operation="CONCAT result"
         )
-    if name == "DATE":
-        numbers = [_number(value) for value in args]
-        for value in numbers:
-            if isinstance(value, ErrorValue):
-                return value
-        # ECMA-376 Part 1 18.17.7.74 truncates year, month and day to
-        # integers; MS-OI29500 lists no Office exception to that.
-        year, month, day = (math.trunc(value) for value in numbers)
-        if year < 0 or year > 9999:
-            return ErrorValue("#NUM!", "DATE year is outside Excel's supported range")
-        # Excel maps years 0..1899 to 1900..3799 and normalizes month overflow.
-        year = year + 1900 if year < 1900 else year
-        year += (month - 1) // 12
-        month = (month - 1) % 12 + 1
-        try:
-            month_start = date(year, month, 1)
-            # Add the day offset in Excel serial space so serial 60 remains
-            # the fictional 1900-02-29 during DATE overflow normalization.
-            serial = _date_to_excel_serial(month_start) + day - 1
-            if not 0 <= serial <= _MAX_EXCEL_DATE_SERIAL:
-                return ErrorValue("#NUM!", "DATE result is outside Excel's supported range")
-            return serial
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "DATE result is outside supported date range")
-    if name in {"DAY", "YEAR"}:
-        serial = _number(args[0])
-        if isinstance(serial, ErrorValue):
-            return serial
-        if not isinstance(serial, (int, float)) or not math.isfinite(serial):
-            return ErrorValue("#NUM!", "date serial must be finite")
-        try:
-            day, year = _excel_serial_day_year(serial)
-            return day if name == "DAY" else year
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
     if name == "MATCH":
         lookup = args[0]
         source = args[1]

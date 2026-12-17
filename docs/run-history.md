@@ -20,6 +20,49 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Evaluator peel (TEXTBEFORE/TEXTAFTER + delimiter)
+
+- **Change:** Behavior-preserving dual-engine move of `TEXTBEFORE` /
+  `TEXTAFTER` bodies into `worksheet_functions._text_extract_call` /
+  `worksheet_functions::text_extract`, plus shared
+  `_text_delimiter_matches` / `text_delimiter_matches` so TEXTSPLIT keeps
+  calling the relocated helper. Thin `_eval` / `eval_call` arms stay in the
+  entry modules; TEXTSPLIT early/array wiring stays put. No fixture /
+  catalog / version churn; neighbors (positional LEFT…EOMONTH, TEXT format,
+  REGEX*, COUP*, YEARFRAC) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Python positional peel (#412).
+
+## 2026-12-17 — Evaluator peel (Python positional text/date)
+
+- **Change:** Behavior-preserving Python-only move of `_function` bodies for
+  positional text/date (`LEFT`/`RIGHT`/`MID`/`LEN`/`UPPER`/`LOWER`/`TRIM`/
+  `SUBSTITUTE`/`FIND`/`SEARCH`/`DATE`/`MONTH`/`DAY`/`YEAR`/`DAYS`/`EDATE`/
+  `EOMONTH`) into `worksheet_functions._positional_text_date_call`. The
+  arity / first-error / flatten gate stays in `__init__._function`. Deleted
+  the unreachable post-DATE `DAY`/`YEAR` arm. Rust twin already landed (#387).
+  No fixture / catalog / version churn; neighbors (`MOD`/`QUOTIENT`/
+  `TEXTJOIN`/`DAYS360`/`YEARFRAC`/`COUP*`) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Rank 13 family dispatch (#393).
+
+## 2026-12-16 — Rank 13 family dispatch registry (structure only)
+
+- **Change:** Replaced table-keyed `if name in FAMILY → family_call` / `eval_call`
+  match arms with an explicit name→handler registry in each engine
+  (`_FAMILY_DISPATCH` in Python `_eval`; `family_handler` in Rust `eval_call`).
+  Kernels stay in `worksheet_functions.*`. Early array/lazy/REGEX/
+  `TEXTBEFORE`/`TEXTAFTER`/`TRUNC` arms and Rust positional tails stay explicit.
+- **Expected values:** unchanged — Microsoft / independent / Excel only; no
+  fixture edits; no engine-derived expecteds.
+- **Boundary:** Dual-engine structure only. No `schema_version` /
+  `model_version` bump. No mega-collector unification (follow-up). No REGEX or
+  AMOR semantic churn.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries
