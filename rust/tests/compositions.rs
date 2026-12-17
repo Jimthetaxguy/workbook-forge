@@ -1602,3 +1602,92 @@ fn extract_allows_linear_chain_within_node_budget() {
     assert!(result.get("composition").is_some(), "{result}");
     assert!(result.get("blockers").is_none(), "{result}");
 }
+
+#[test]
+fn place_replays_flattened_range_on_inlined_tree_reuse() {
+    // Independent: A1=1, A2=3 → each SUM(A2:A$2)=3; C2 = 3+3 = 6.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 3},
+                "B1": {"value": null, "formula": "=SUM(A1:A$2)"},
+                "C1": {"value": null, "formula": "=B1+B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!C1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let flattened = result["extraction"]["range_flattened"]
+        .as_array()
+        .expect("range_flattened");
+    assert_eq!(flattened.len(), 2, "{result}");
+    let edits = place(
+        result.get("composition").unwrap(),
+        &json!({}),
+        "S!C1:C2",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let second = edits[1]["formula"].as_str().unwrap().to_ascii_uppercase();
+    let compact = second.replace(' ', "");
+    assert_eq!(compact.matches("A2:A$2").count(), 2, "{second}");
+    assert_eq!(compact.matches(',').count(), 0, "{second}");
+}
+
+#[test]
+fn place_preserves_reversed_range_input_endpoints() {
+    // Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy → SUM(A$2:A2)=3.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 2},
+                "A2": {"value": 3},
+                "A3": {"value": 7},
+                "B1": {"value": null, "formula": "=SUM(A$2:A1)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        result.get("composition").unwrap(),
+        &json!({}),
+        "S!B1:B2",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(first.contains("A$2:A1"), "{first}");
+    assert!(second.contains("A$2:A2"), "{second}");
+}

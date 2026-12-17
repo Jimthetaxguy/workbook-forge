@@ -849,6 +849,80 @@ def test_place_replays_occurrence_metadata_on_inlined_tree_reuse():
     assert formula.count("$A$1") == 2, formula
 
 
+def test_place_replays_flattened_range_on_inlined_tree_reuse():
+    # Independent: A1=1, A2=3 → each SUM(A2:A$2)=3; C2 = 3+3 = 6.
+    # Without flatten replay the second SUM stays loose cells → 3+3+3 = 9.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 3},
+                    "B1": {"value": None, "formula": "=SUM(A1:A$2)"},
+                    "C1": {"value": None, "formula": "=B1+B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(
+        document, "S!C1", {"x": "S!A1", "y": "S!A2"}, "inline"
+    )
+    assert "composition" in result, result
+    assert len(result["extraction"]["range_flattened"]) == 2, result["extraction"]
+    edits = C.place(
+        result["composition"],
+        {},
+        "S!C1:C2",
+        extraction=result["extraction"],
+    )
+    assert len(edits) == 2, edits
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert second.count("A2:A$2") == 2, second
+    assert second.count(",") == 0, second
+
+
+def test_place_preserves_reversed_range_input_endpoints():
+    # Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy to B2 →
+    # SUM(A$2:A2)=3. Wrong orientation SUM(A$1:A3)=12.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 2},
+                    "A2": {"value": 3},
+                    "A3": {"value": 7},
+                    "B1": {"value": None, "formula": "=SUM(A$2:A1)"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"vals": "S!A1:A2"}, "inline")
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"],
+        {},
+        "S!B1:B2",
+        extraction=result["extraction"],
+    )
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert "A$2:A1" in first, first
+    assert "A$2:A2" in second, second
+
+
 def test_place_matches_flattened_ranges_by_occurrence():
     document = {
         "schema_version": 1,
