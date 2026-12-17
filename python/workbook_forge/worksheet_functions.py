@@ -5777,7 +5777,12 @@ def _aggregate_call(
         if not numbers:
             return ErrorValue("#NUM!", "DEVSQ has no numbers")
         mean = sum(numbers) / len(numbers)
-        return _finite_number(sum((number - mean) ** 2 for number in numbers))
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
+        return _finite_number(squares)
     if name == "AVEDEV":
         if not numbers:
             return ErrorValue("#NUM!", "AVEDEV has no numbers")
