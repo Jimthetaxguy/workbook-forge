@@ -121,19 +121,20 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
     assert {item.evidence_grade for item in graded.values()} <= set(EVIDENCE_GRADES)
     # No Excel receipt is committed for any function yet, so nothing is excel_observed.
     assert all(item.evidence_grade != "excel_observed" for item in graded.values())
-    # Reviewed set: pilot + expand batch; everything else stays unclassified.
+    # Reviewed set: pilot + expand batches; everything else stays unclassified.
     classes = {item.profile_class for item in graded.values()}
     assert classes == {"unclassified", "semantic", "cosmetic"}
     for name in (
         "SUM", "IF", "DATE", "LEFT", "MID", "SUBSTITUTE", "LEN", "TRIM", "EXACT",
         "AVERAGE", "RIGHT", "ROUND", "INDEX", "COUNT", "MIN", "CONCAT",
+        "XLOOKUP", "MATCH", "VLOOKUP", "COUNTIF", "DAYS", "TRUNC", "XOR",
     ):
         assert catalog.function_evidence(name).profile_class == "semantic"
     for name in ("TRUE", "FALSE", "NA", "PI"):
         assert catalog.function_evidence(name).profile_class == "cosmetic"
-    assert sum(1 for item in graded.values() if item.profile_class == "semantic") == 44
+    assert sum(1 for item in graded.values() if item.profile_class == "semantic") == 80
     assert sum(1 for item in graded.values() if item.profile_class == "cosmetic") == 4
-    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 48
+    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 84
     assert not any(catalog.is_excel_compatible(name) for name in graded)
     assert catalog.function_evidence("SUM").evidence_grade == "dual_engine"
 
