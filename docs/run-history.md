@@ -32,8 +32,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
 - **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
   crates in `catalog/dependency-licenses.json`.
-- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,437
-  (+33), sources 496→499, semantic specs 466→469.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,439
+  (+35), sources 496→499, semantic specs 466→469.
 - **Codex tip fix (`40674f4` follow-up):** ReDoS nested-group refuse; Rust
   `$1x` expander parity; `$` trailing-newline absolute-end; `\++` / `[?+]`
   false-refuse fixed with shared fixtures.

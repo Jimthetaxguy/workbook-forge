@@ -1422,26 +1422,44 @@ fn regex_scan_profile(pattern: &str) -> Option<&'static str> {
         }
 
         if ch == b'[' {
-            in_class = true;
+            // Leading ] after [ or [^ is a class member, not the closer.
             index += 1;
+            if bytes.get(index) == Some(&b'^') {
+                index += 1;
+            }
+            if bytes.get(index) == Some(&b']') {
+                index += 1;
+            }
+            in_class = true;
             continue;
         }
 
         if ch == b'(' {
+            if index + 1 < length && bytes[index + 1] == b'*' {
+                return Some("unsupported");
+            }
             if index + 1 < length && bytes[index + 1] == b'?' {
-                let third = if index + 2 < length {
-                    Some(bytes[index + 2])
-                } else {
-                    None
-                };
+                let third = bytes.get(index + 2).copied();
                 match third {
                     Some(b'=') | Some(b'!') | Some(b'<') | Some(b'>') | Some(b'(') | Some(b'R')
                     | Some(b'0') => return Some("unsupported"),
-                    _ => {}
+                    Some(b':') => {
+                        // Non-capturing (?:…) — consume the prefix so '?' is not a quantifier.
+                        group_has_quantifier.push(false);
+                        index += 3;
+                        continue;
+                    }
+                    Some(b'P') if bytes.get(index + 3) == Some(&b'<') => {
+                        // (?P<name>…) — consume through the closing '>'.
+                        let Some(rel) = bytes[index + 4..].iter().position(|b| *b == b'>') else {
+                            return Some("unsupported");
+                        };
+                        group_has_quantifier.push(false);
+                        index = index + 4 + rel + 1;
+                        continue;
+                    }
+                    _ => return Some("unsupported"),
                 }
-            }
-            if index + 1 < length && bytes[index + 1] == b'*' {
-                return Some("unsupported");
             }
             group_has_quantifier.push(false);
             index += 1;
@@ -11945,11 +11963,15 @@ mod excel_regex_profile_tests {
         assert!(regex_profile_refused(r"(?<=a)x"));
         assert!(regex_profile_refused(r"(?<!a)x"));
         assert!(regex_profile_refused(r"(a+)+$"));
+        assert!(regex_profile_refused(r"(?:a+)+"));
         assert!(regex_profile_refused(r"a++"));
+        assert!(!regex_profile_refused(r"(?:ab)+"));
         assert!(!regex_profile_refused(r"(?P<y>[0-9]{4})"));
         assert!(!regex_profile_refused(r"([0-9]{4})"));
         assert!(!regex_profile_refused(r"\++"));
         assert!(!regex_profile_refused(r"[?+]"));
+        assert!(!regex_profile_refused(r"[]$]"));
+        assert!(!regex_profile_refused(r"[^]$]"));
     }
 
     #[test]

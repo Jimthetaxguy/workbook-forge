@@ -168,11 +168,18 @@ def _regex_scan_profile(pattern: str) -> str | None:
             continue
 
         if ch == "[":
-            in_class = True
+            # Leading ] after [ or [^ is a class member, not the closer.
             index += 1
+            if peek() == "^":
+                index += 1
+            if peek() == "]":
+                index += 1
+            in_class = True
             continue
 
         if ch == "(":
+            if peek(1) == "*":
+                return "unsupported"
             if peek(1) == "?":
                 third = peek(2)
                 if third in "=!<":
@@ -181,7 +188,19 @@ def _regex_scan_profile(pattern: str) -> str | None:
                     return "unsupported"
                 if third in "R0":
                     return "unsupported"
-            if peek(1) == "*":
+                if third == ":":
+                    # Non-capturing (? : …) — consume the prefix so '?' is not a quantifier.
+                    group_has_quantifier.append(False)
+                    index += 3
+                    continue
+                if third == "P" and peek(3) == "<":
+                    # Python/Rust (?P<name>…) — consume through the closing '>'.
+                    close = pattern.find(">", index + 4)
+                    if close == -1:
+                        return "unsupported"
+                    group_has_quantifier.append(False)
+                    index = close + 1
+                    continue
                 return "unsupported"
             group_has_quantifier.append(False)
             index += 1
@@ -241,9 +260,15 @@ def _rewrite_excel_regex_end_anchors(pattern: str) -> str:
             index += 2
             continue
         if ch == "[":
-            in_class = True
             out.append(ch)
             index += 1
+            if index < length and pattern[index] == "^":
+                out.append("^")
+                index += 1
+            if index < length and pattern[index] == "]":
+                out.append("]")
+                index += 1
+            in_class = True
             continue
         if ch == "$":
             out.append("\\Z")
