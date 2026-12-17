@@ -2,7 +2,8 @@
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
-//! WORKINGDAY*/NETWORKDAYS*, simple closed-form financial leftovers,
+//! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, positional text/date
+//! (LEFT…EOMONTH), simple closed-form financial leftovers,
 //! discount/maturity securities, coupon-bond pricing/duration/accrued
 //! interest, and SUBTOTAL/AGGREGATE.
 //!
@@ -13341,6 +13342,250 @@ pub(super) fn amortization_call(
         return Err(FormulaError::Num);
     }
     Ok(Value::Number(result))
+}
+
+// Positional text/date family (peeled from lib.rs eval_call match arms).
+// Callers keep the positional range-refuse / first-error / convert gate in
+// lib.rs and pass already-flattened scalar Values.
+
+pub(super) fn positional_text_date_call(
+    name: &str,
+    args: &[Expr],
+    flat: &[Value],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    match name {
+        "LEFT" | "RIGHT" => {
+            arity(name, args, 1, 2)?;
+            let text = to_text(&flat[0])?;
+            let count = if flat.len() == 1 {
+                1
+            } else {
+                to_whole_number(&flat[1])?
+            };
+            if count < 0 {
+                return Err(FormulaError::Value);
+            }
+            let chars: Vec<char> = text.chars().collect();
+            let count = (count as usize).min(chars.len());
+            let out: String = if name == "LEFT" {
+                chars[..count].iter().collect()
+            } else {
+                chars[chars.len() - count..].iter().collect()
+            };
+            Ok(Value::Text(out))
+        }
+        "MID" => {
+            arity(name, args, 3, 3)?;
+            let chars: Vec<char> = to_text(&flat[0])?.chars().collect();
+            let start = to_whole_number(&flat[1])?;
+            let count = to_whole_number(&flat[2])?;
+            if start < 1 || count < 0 {
+                return Err(FormulaError::Value);
+            }
+            let begin = ((start - 1) as usize).min(chars.len());
+            let end = (begin + count as usize).min(chars.len());
+            Ok(Value::Text(chars[begin..end].iter().collect()))
+        }
+        "LEN" => {
+            arity(name, args, 1, 1)?;
+            Ok(Value::Number(
+                to_text(&one(name, flat)?)?.chars().count() as f64
+            ))
+        }
+        "UPPER" | "LOWER" => {
+            arity(name, args, 1, 1)?;
+            let value = one(name, flat)?;
+            propagate_value_error(&value)?;
+            let text = to_text(&value)?;
+            Ok(Value::Text(if name == "UPPER" {
+                text.to_uppercase()
+            } else {
+                text.to_lowercase()
+            }))
+        }
+        "TRIM" => {
+            arity(name, args, 1, 1)?;
+            let value = one(name, flat)?;
+            propagate_value_error(&value)?;
+            let text = to_text(&value)?;
+            let normalized = text
+                .split(' ')
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            Ok(Value::Text(normalized))
+        }
+        "SUBSTITUTE" => {
+            arity(name, args, 3, 4)?;
+            for value in flat.iter().take(4) {
+                propagate_value_error(value)?;
+            }
+            let text = to_text(&flat[0])?;
+            let old = to_text(&flat[1])?;
+            let new = to_text(&flat[2])?;
+            if old.is_empty() {
+                return Err(FormulaError::Value);
+            }
+            let Some(occurrence) = flat.get(3) else {
+                return substitute_all_bounded(&text, &old, &new, MAX_TEXT_LENGTH_UNITS)
+                    .map(Value::Text);
+            };
+            let ordinal = to_number(occurrence)?;
+            if ordinal < 1.0 || ordinal.fract() != 0.0 || ordinal > usize::MAX as f64 {
+                return Err(FormulaError::Value);
+            }
+            let Some((start, _)) = text.match_indices(&old).nth(ordinal as usize - 1) else {
+                return Ok(Value::Text(text));
+            };
+            let result_units = utf16_text_units(&text)
+                .saturating_sub(utf16_text_units(&old))
+                .saturating_add(utf16_text_units(&new));
+            check_text_units(result_units, MAX_TEXT_LENGTH_UNITS)?;
+            let mut output = String::with_capacity(
+                text.len()
+                    .saturating_sub(old.len())
+                    .saturating_add(new.len()),
+            );
+            output.push_str(&text[..start]);
+            output.push_str(&new);
+            output.push_str(&text[start + old.len()..]);
+            Ok(Value::Text(output))
+        }
+        "FIND" | "SEARCH" => {
+            arity(name, args, 2, 3)?;
+            for value in flat.iter().take(3) {
+                propagate_value_error(value)?;
+            }
+            let needle = to_text(&flat[0])?;
+            let text = to_text(&flat[1])?;
+            let start = if flat.len() == 3 {
+                to_number(&flat[2])?
+            } else {
+                1.0
+            };
+            if start < 1.0 || start.fract() != 0.0 || start > usize::MAX as f64 {
+                return Err(FormulaError::Value);
+            }
+            let start = start as usize;
+            let text_chars: Vec<char> = text.chars().collect();
+            if start > text_chars.len() + 1 {
+                return Err(FormulaError::Value);
+            }
+            let byte_offset = text_chars
+                .iter()
+                .take(start - 1)
+                .map(|ch| ch.len_utf8())
+                .sum::<usize>();
+            let haystack = &text[byte_offset..];
+            let matched_char_index = if name == "FIND" {
+                haystack
+                    .find(&needle)
+                    .map(|offset| haystack[..offset].chars().count())
+            } else if needle.contains(['*', '?', '~']) {
+                // Microsoft: SEARCH accepts ? (one character), * (any run) and
+                // ~ to escape either; the result is where the earliest match
+                // starts.
+                let pattern = WildcardPattern::new(&needle)?;
+                wildcard_search(&pattern, haystack, &env.wildcard_work_remaining)?
+            } else {
+                let folded_needle = excel_casefold(&needle);
+                haystack
+                    .char_indices()
+                    .find_map(|(offset, _)| {
+                        excel_casefold(&haystack[offset..])
+                            .starts_with(&folded_needle)
+                            .then(|| haystack[..offset].chars().count())
+                    })
+                    .or_else(|| needle.is_empty().then_some(0))
+            };
+            let Some(matched_char_index) = matched_char_index else {
+                return Err(FormulaError::Value);
+            };
+            let position = start + matched_char_index;
+            Ok(Value::Number(position as f64))
+        }
+        "DATE" => {
+            arity(name, args, 3, 3)?;
+            date_value(
+                to_number(&flat[0])? as i32,
+                to_number(&flat[1])? as i32,
+                to_number(&flat[2])? as i32,
+            )
+        }
+        "MONTH" | "DAY" | "YEAR" => {
+            arity(name, args, 1, 1)?;
+            let serial = to_number(&one(name, flat)?)?;
+            let floored = serial.floor();
+            // Serial 0 is an engine profile: MONTH is 1, DAY is 0, YEAR is 1900.
+            if floored == 0.0 {
+                let value = match name {
+                    "MONTH" => 1,
+                    "DAY" => 0,
+                    _ => 1900,
+                };
+                return Ok(Value::Number(value as f64));
+            }
+            let date = excel_serial_ymd(serial)?;
+            let value = match name {
+                "MONTH" => date.1,
+                "DAY" => date.2,
+                _ => date.0,
+            };
+            Ok(Value::Number(value as f64))
+        }
+        "DAYS" => {
+            arity(name, args, 2, 2)?;
+            let end_date = to_number(&flat[0])?;
+            let start_date = to_number(&flat[1])?;
+            excel_serial_ymd(end_date)?;
+            excel_serial_ymd(start_date)?;
+            let difference = end_date - start_date;
+            if difference.is_finite() {
+                Ok(Value::Number(difference))
+            } else {
+                Err(FormulaError::Num)
+            }
+        }
+        "EDATE" | "EOMONTH" => {
+            arity(name, args, 2, 2)?;
+            let start_serial = to_number(&flat[0])?;
+            let months = to_number(&flat[1])?;
+            if !months.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            let (year, month, day) = match excel_serial_ymd(start_serial) {
+                Ok(date) => date,
+                Err(error) if name == "EDATE" && error == FormulaError::Num => {
+                    if !start_serial.is_finite() {
+                        return Err(FormulaError::Num);
+                    }
+                    return Err(FormulaError::Value);
+                }
+                Err(error) => return Err(error),
+            };
+            let month_offset = months.trunc();
+            // Any offset outside this bound must leave Excel's supported date range.
+            if month_offset.abs() > 120_000.0 {
+                return Err(FormulaError::Num);
+            }
+            let target_index = year as i64 * 12 + month as i64 - 1 + month_offset as i64;
+            let target_year = target_index.div_euclid(12) as i32;
+            let target_month = (target_index.rem_euclid(12) + 1) as i32;
+            if !(1..=9999).contains(&target_year) {
+                return Err(FormulaError::Num);
+            }
+            let target_day = if name == "EDATE" {
+                day.min(days_in_month(target_year, target_month))
+            } else {
+                days_in_month(target_year, target_month)
+            };
+            Ok(Value::Number(
+                excel_ymd_to_serial(target_year, target_month, target_day)? as f64,
+            ))
+        }
+        _ => Err(FormulaError::Unsupported(format!("function {name}"))),
+    }
 }
 
 #[cfg(test)]

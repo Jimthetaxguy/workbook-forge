@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Evaluator peel (Rust positional text/date)
+
+- **Change:** Behavior-preserving Rust-only move of `eval_call` bodies for
+  positional text/date (`LEFT`/`RIGHT`/`MID`/`LEN`/`UPPER`/`LOWER`/`TRIM`/
+  `SUBSTITUTE`/`FIND`/`SEARCH`/`DATE`/`MONTH`/`DAY`/`YEAR`/`DAYS`/`EDATE`/
+  `EOMONTH`) into `worksheet_functions::positional_text_date_call`. The
+  positional range-refuse / first-error / convert gate stays in `lib.rs`.
+  `TEXTBEFORE`/`TEXTAFTER`/`TEXTSPLIT`, math positionals, Python, fixtures,
+  and version numbers are unchanged.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Follow-ups:
+  optional TEXTBEFORE/TEXTAFTER + delimiter helpers; Python LEFT…EOMONTH
+  mirror; coupon helpers / family dispatch map.
+
 ## 2026-12-16 — Source compiler profile 21 ISTEXT
 
 - **Change:** Added scalar `ISTEXT` to generated-source profile 21 for

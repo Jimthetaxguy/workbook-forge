@@ -175,15 +175,15 @@ hypothesis/descriptive batch (2026-12-15).
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths ~~(TVM catch-up / AMOR peels landed)~~
+### P1-B1 — Evaluator monoliths ~~(AMOR* + Rust LEFT…EOMONTH peels landed)~~
 
 | | |
 | --- | --- |
-| **Status** | Fifth extract: Python moves the TVM payment family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUM*`) into `worksheet_functions.py` (Rust already had that peel); both engines move `AMORLINC`/`AMORDEGRC` into `worksheet_functions.*`. Earlier peels already covered scalar math/XOR/bit, NPER/depreciation/VDB, and `WORKDAY*`/`NETWORKDAYS*`. Remaining debt: Rust `lib.rs` still holds positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; `text_delimiter_matches` is shared with TEXTSPLIT) and coupon day-count helpers; optional family dispatch map still open. |
+| **Status** | Sixth extract: Rust moves positional text/date (`LEFT`…`EOMONTH`) into `worksheet_functions::positional_text_date_call` (positional gate stays in `lib.rs`). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, and AMOR*. Remaining debt: Rust `TEXTBEFORE`/`TEXTAFTER` (shared `text_delimiter_matches` with TEXTSPLIT), Python mirror of LEFT…EOMONTH, coupon day-count helpers; optional family dispatch map still open. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for TVM/AMOR edits; further family extracts still available. |
+| **Impact** | Review cost and merge conflicts drop for text/date edits; further family extracts still available. |
 | **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH` / `TEXTBEFORE`/`TEXTAFTER`, after deciding where shared delimiter helpers live) or coupon day-count helpers from `lib.rs`. |
+| **PR slice** | Next optional: peel Rust `TEXTBEFORE`/`TEXTAFTER` (+ shared delimiter helpers) or coupon day-count helpers from `lib.rs`; Python LEFT…EOMONTH mirror. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -263,7 +263,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, then AMOR* peels landed; optional positional text/date / coupon peels remain.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, AMOR*, then Rust LEFT…EOMONTH peels landed; optional TEXTBEFORE/TEXTAFTER / Python text-date mirror / coupon peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---
