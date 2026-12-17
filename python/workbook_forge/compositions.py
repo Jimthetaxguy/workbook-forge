@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping
 from typing import Any
 
@@ -1534,6 +1535,7 @@ def _occurrences_for_member(
 
 
 def _member_source(
+    root: _Node,
     composition: Mapping[str, Any] | Expression,
     extraction: Mapping[str, Any] | None,
     destination: str | None,
@@ -1547,6 +1549,21 @@ def _member_source(
         item["cell"] for item in extraction.get("intermediates", [])
         if json.dumps(item.get("member_expression"), sort_keys=True) == expression
     ]
+    # Older records omit the expression. Match their per-cell reference
+    # counts once, retaining duplicates such as A1+A1.
+    if not matches and not any(
+        "member_expression" in item for item in extraction.get("intermediates", [])
+    ):
+        wanted = Counter(str(node.value) for node in _walk(root) if node.kind == "input")
+        observed: dict[str, Counter[str]] = defaultdict(Counter)
+        for name, meta in [
+            *extraction.get("inputs", {}).items(),
+            *((item.get("name"), item) for item in extraction.get("intermediates", [])),
+        ]:
+            if name:
+                for occurrence in meta.get("occurrences", []):
+                    observed[occurrence["at"]][name] += 1
+        matches = [cell for cell, counts in observed.items() if counts == wanted]
     if not matches or destination in matches:
         return destination
     if len(matches) != 1:
@@ -1940,7 +1957,7 @@ def render(
     # Spec D3: form and shape refusals before any formula text.
     _check_binding_shapes(bindings, extraction)
     root = _composition_root(composition)
-    source = _member_source(composition, extraction, at_cell)
+    source = _member_source(root, composition, extraction, at_cell)
     if extraction and extraction.get("form") == "set" and source:
         extraction = {
             **extraction,

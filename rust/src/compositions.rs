@@ -2709,7 +2709,26 @@ pub fn render(
     render_at(composition, bindings, sheet, extraction, None)
 }
 
+fn collect_input_ref_counts(node: &CompNode, counts: &mut BTreeMap<String, usize>) {
+    match node {
+        CompNode::Input(name) => {
+            *counts.entry(name.clone()).or_insert(0) += 1;
+        }
+        CompNode::Call(_, args) => {
+            for arg in args {
+                collect_input_ref_counts(arg, counts);
+            }
+        }
+        CompNode::Binary(_, left, right) => {
+            collect_input_ref_counts(left, counts);
+            collect_input_ref_counts(right, counts);
+        }
+        CompNode::Literal(_) | CompNode::Omitted => {}
+    }
+}
+
 fn member_source<'a>(
+    root: &CompNode,
     composition: &Json,
     extraction: Option<&'a Json>,
     destination: Option<&'a str>,
@@ -2717,25 +2736,51 @@ fn member_source<'a>(
     let Some(record) = extraction.filter(|e| e["form"] == "set") else {
         return Ok(destination);
     };
-    let mut matches = record["intermediates"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|item| item.get("member_expression") == composition.get("expression"))
-        .filter_map(|item| item["cell"].as_str());
-    let Some(first) = matches.next() else {
-        return Ok(destination);
+    let members = record["intermediates"].as_array().into_iter().flatten();
+    let matches: Vec<&str> = if members
+        .clone()
+        .any(|m| m.get("member_expression").is_some())
+    {
+        members
+            .filter(|item| item.get("member_expression") == composition.get("expression"))
+            .filter_map(|item| item["cell"].as_str())
+            .collect()
+    } else {
+        // Older extraction records identify a member by its input multiplicities.
+        let mut wanted = BTreeMap::new();
+        collect_input_ref_counts(root, &mut wanted);
+        let mut observed: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
+        let inputs = record["inputs"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(name, meta)| (name.as_str(), meta));
+        let intermediates = members.filter_map(|m| Some((m["name"].as_str()?, m)));
+        for (name, meta) in inputs.chain(intermediates) {
+            for occurrence in meta["occurrences"].as_array().into_iter().flatten() {
+                if let Some(at) = occurrence["at"].as_str() {
+                    *observed
+                        .entry(at)
+                        .or_default()
+                        .entry(name.to_owned())
+                        .or_default() += 1;
+                }
+            }
+        }
+        observed
+            .into_iter()
+            .filter_map(|(at, counts)| (counts == wanted).then_some(at))
+            .collect()
     };
-    if destination == Some(first) || matches.clone().any(|cell| Some(cell) == destination) {
-        return Ok(destination);
-    }
-    if matches.next().is_some() {
-        return Err(ToolkitError::new(
+    match matches.as_slice() {
+        [] => Ok(destination),
+        [cell] => Ok(Some(*cell)),
+        _ if destination.is_some_and(|dest| matches.contains(&dest)) => Ok(destination),
+        _ => Err(ToolkitError::new(
             "invalid_input",
             "ambiguous set member source",
-        ));
+        )),
     }
-    Ok(Some(first))
 }
 
 fn render_at(
@@ -2752,7 +2797,7 @@ fn render_at(
     // place cannot emit formulas whose worksheet results diverge.
     assert_placeable_profiles(&root, &input_kinds_from_extraction(extraction))?;
     let mut occurrence_index = HashMap::new();
-    let source = member_source(composition, extraction, at_cell)?;
+    let source = member_source(&root, composition, extraction, at_cell)?;
     let folded = if let Some(extraction) = extraction {
         fold_flattened(&root, extraction, bindings, sheet, source)
     } else {
