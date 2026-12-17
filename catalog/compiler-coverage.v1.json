@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "0f532ff5ed634948e4c2d1bd8c3e0f67dce1d158a99928e9c2e63f42969ace1b",
+  "formula_fixture_sha256": "b6d1bf19b5222d9861f3120667128ad64feff142d6493fdf4fe46b60ad2567e0",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -8917,6 +8917,7 @@
         "sum-iferror-fallback-direct-logical-profile",
         "sum-iferror-fallback-reference-profile",
         "sum-iferror-selected-reference-profile",
+        "text-scientific-group-overflow-iferror",
         "worksheet-comparison-v4-literal-14"
       ],
       "languages": {
@@ -16006,7 +16007,8 @@
         "rept-one-argument-profile",
         "rept-range-argument-profile",
         "rept-two-characters-over-limit",
-        "rept-two-characters-under-limit"
+        "rept-two-characters-under-limit",
+        "text-scientific-group-overflow-iferror"
       ],
       "languages": {
         "python": {
@@ -19267,15 +19269,30 @@
         "text-microsoft-fraction-trimmed",
         "text-microsoft-leading-zeros",
         "text-microsoft-percent",
+        "text-microsoft-scientific",
         "text-mixed-hash-zero-fraction-trim",
         "text-mixed-hash-zero-keep-forced-zero",
         "text-month-abbrev-mmm",
         "text-month-full-mmmm",
+        "text-scientific-engineering",
+        "text-scientific-engineering-rounding-boundary",
+        "text-scientific-exponent-minus-sign",
+        "text-scientific-group-overflow-iferror",
+        "text-scientific-lowercase-e",
+        "text-scientific-min-subnormal",
+        "text-scientific-negative",
+        "text-scientific-rounding-boundary",
+        "text-scientific-small",
+        "text-scientific-subnormal-imprecise-scale",
+        "text-scientific-subnormal-imprecise-scale-half",
+        "text-scientific-underflow-scale-1e-309",
+        "text-scientific-zero",
+        "text-unsupported-ampm-profile",
+        "text-unsupported-bare-e-profile",
         "text-unsupported-date-at-placeholder-profile",
         "text-unsupported-date-closing-bracket-profile",
         "text-unsupported-date-fraction-placeholder-profile",
         "text-unsupported-date-section-separator-profile",
-        "text-unsupported-scientific-profile",
         "text-weekday-abbrev-ddd",
         "text-weekday-full-dddd"
       ],
