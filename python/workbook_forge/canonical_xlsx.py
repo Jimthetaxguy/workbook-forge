@@ -92,11 +92,11 @@ def export_canonical(
     ``unclassified`` (or that has no catalog entry) and that has no current
     ``excel_observed`` receipt is refused with :class:`EvidenceGateRefused`
     (``evidence_insufficient``) before any file is written. ``cosmetic``
-    functions pass without an Excel observation. A reviewed pilot set is
-    classified; most catalog functions remain ``unclassified`` and are still
-    refused like ``semantic``. The default (``False``) keeps the existing
-    behaviour. ``evidence`` and ``evidence_root`` override the checked-in
-    catalog and repository root.
+    functions pass without an Excel observation. A reviewed subset is
+    classified (``semantic`` and a few ``cosmetic``); most catalog functions
+    remain ``unclassified`` and are still refused like ``semantic``. The
+    default (``False``) keeps the existing behaviour. ``evidence`` and
+    ``evidence_root`` override the checked-in catalog and repository root.
     """
     workbook.require_supported_versions()
     for sheet in workbook.sheets:
@@ -463,6 +463,7 @@ def _require_excel_evidence(
     }
     root = Path(evidence_root) if evidence_root is not None else catalog.evidence_root()
     formula_cells: list[tuple[str, str, tuple[str, ...]]] = []
+    arity_refusals: list[EvidenceRefusal] = []
     defined = workbook_defined_names(workbook)
     for sheet in workbook.sheets:
         for address, cell in sheet.cells.items():
@@ -480,9 +481,50 @@ def _require_excel_evidence(
                 # profile rule stands behind any value in that cell.
                 continue
             formula_cells.append((sheet.name, address, tuple(_function_name(name) for name in names)))
-    refusals = gate_refusals(formula_cells, graded, root)
+            for name in _calls_outside_arity(cell.formula.expression, defined, sheet.name):
+                item = graded.get(name)
+                if item is not None and item.profile_class == "cosmetic":
+                    arity_refusals.append(EvidenceRefusal(
+                        sheet.name, address, name, item.evidence_grade, item.profile_class, "arity_profile",
+                    ))
+    refusals = gate_refusals(formula_cells, graded, root) + arity_refusals
     if refusals:
         raise EvidenceGateRefused(refusals)
+
+
+def _calls_outside_arity(formula: str, names: DefinedNames | None, sheet_name: str) -> list[str]:
+    """Name each call whose argument count is outside its catalog arity.
+
+    Forge calculates such a call as ``#VALUE!``, a Workbook Forge arity
+    profile (Excel rejects the formula), so a ``cosmetic`` class must not
+    exempt it from the strict gate: ``PI(1)`` is gated, ``PI()`` is not.
+    """
+    from workbook_forge import _canonical_function_name, _Parser, catalog
+
+    source = formula.strip()
+    if source.startswith("="):
+        source = source[1:]
+    try:
+        root = _Parser(source, None if names is None else names.scope(sheet_name)).parse()
+    except Exception:  # noqa: BLE001 - analyze_formula already accepted it
+        return []
+    outside: list[str] = []
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.kind == "call":
+            name = _function_name(_canonical_function_name(str(node.value)))
+            try:
+                entry = catalog.lookup_function(name)
+            except Exception:  # noqa: BLE001 - uncatalogued: gate_refusals reports it
+                entry = None
+            arity = ((entry or {}).get("implementation") or {}).get("arity") or {}
+            count = len(node.children)
+            low, high = arity.get("min"), arity.get("max")
+            if (low is not None and count < low) or (high is not None and count > high):
+                outside.append(name)
+        pending.extend(node.children)
+    return outside
 
 
 def _spill_sites(workbook: Workbook) -> list[str]:

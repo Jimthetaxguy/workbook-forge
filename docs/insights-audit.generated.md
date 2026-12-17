@@ -13,7 +13,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Semantic specs: **466**
 - Shared fixture cases: **4404**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
-- Profile classes: `{'unclassified': 457, 'semantic': 9}`
+- Profile classes: `{'semantic': 44, 'unclassified': 418, 'cosmetic': 4}`
 
 ### Catalog-only by category
 
@@ -50,9 +50,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1411 | 0.363 |
-| `python/workbook_forge/evidence.py` | 397 | `rust/src/evidence.rs` | 961 | 0.413 |
+| `python/workbook_forge/evidence.py` | 398 | `rust/src/evidence.rs` | 977 | 0.407 |
 | `python/workbook_forge/python_engine.py` | 1335 | `rust/src/toolkit.rs` | 5098 | 0.262 |
-| `python/workbook_forge/canonical_xlsx.py` | 626 | `rust/src/xlsx/mod.rs` | 2825 | 0.222 |
+| `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2825 | 0.236 |
 
 ## Largest modules by area
 
@@ -68,7 +68,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1284 | `python/workbook_forge/model.py` |
 | 900 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
-| 626 | `python/workbook_forge/canonical_xlsx.py` |
+| 668 | `python/workbook_forge/canonical_xlsx.py` |
 | 625 | `python/workbook_forge/ui_modules.py` |
 | 557 | `python/workbook_forge/agent.py` |
 | 512 | `python/workbook_forge/primitives.py` |
@@ -90,7 +90,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1411 | `rust/src/primitives.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
-| 961 | `rust/src/evidence.rs` |
+| 977 | `rust/src/evidence.rs` |
 | 783 | `rust/src/extraction.rs` |
 | 691 | `rust/src/session.rs` |
 | 568 | `rust/src/xlsx/preserve.rs` |
