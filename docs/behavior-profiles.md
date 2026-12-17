@@ -526,7 +526,11 @@ kernels from the distributions batch. Paired actual/expected cells for
 Microsoft's paired / two-sample equal-variance / unequal-variance forms;
 `tails` is 1 or 2. `PERCENTILE.INC`/`EXC` and `QUARTILE.INC`/`EXC` use the
 documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
-`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Linear regression helpers
+`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Compatibility
+aliases `PERCENTILE`/`QUARTILE` dispatch to the inclusive forms.
+`STDEV`/`STDEVP`/`VAR`/`VARP` are the compatibility aliases of
+`STDEV.S`/`STDEV.P`/`VAR.S`/`VAR.P` under the same typed-arg vs ref/array
+ignore and sample-size floor rules. Linear regression helpers
 (`SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`STEYX`/`RSQ`) and
 `CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
 positions. `MODE.MULT` returns every mode that shares the highest frequency
@@ -540,7 +544,8 @@ vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
 (and compatibility PMF forms) truncate count arguments toward zero.
 `MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA` count logicals in references
 and ignore text there; empty `MAXA`/`MINA` return 0. `LOGINV` is the
-compatibility alias of `LOGNORM.INV`. Database `D*` functions match criteria
+compatibility alias of `LOGNORM.INV`. Database `D*` functions (`DSUM`…`DPRODUCT`, plus variance
+remainders `DSTDEV`/`DSTDEVP`/`DVAR`/`DVARP`) match criteria
 rows with OR across rows and AND within a row; bare text criteria are
 begins-with matches; blank criteria cells are unconstrained; computed criteria
 formulas are not evaluated. `LINEST`/`LOGEST`/`TREND`/`GROWTH` cover the
@@ -591,6 +596,11 @@ parse/format path (unit-imag spelling; `IMARGUMENT` of zero → `#DIV/0!`;
 (`BETADIST`, `GAMMAINV`, `CRITBINOM`, `BINOM.INV`, `HYPGEOMDIST`,
 `NEGBINOMDIST`, `CHITEST`, `FTEST`, `TTEST`, `ZTEST`, `CONFIDENCE`,
 `COVAR`, `MODE`, …) dispatch to the same kernels already profiled above.
+Workbook-metadata helpers `FORMULATEXT`/`ISFORMULA`/`ISREF`/`SHEET`/
+`SHEETS` use the authored-formula and sheet-order pack documented in
+[run-history.md](run-history.md) (evaluate `formulas=` / `sheet_names=`;
+authored `cell.formula` casing/spacing; out-of-grid `ISREF` false under
+standalone evaluate; single-sheet `SHEETS`; 3-D `SHEETS` spans unparsed).
 `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain
 catalog-only. None of this has been spot-checked in Excel.
 

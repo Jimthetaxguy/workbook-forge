@@ -44,7 +44,7 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Four hundred forty-three functions are `semantic`, including the prior
+Four hundred fifty-eight functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
@@ -56,19 +56,19 @@ remainders, A-variants/matrix/combinatorics, inverse/odd-coupon/
 regression/percent-rank/array generators, compatibility distribution
 aliases, Student-t/F/chi-square RT remainders, database `D*` criteria,
 exact-integer/`LET`, complex `IM*` arithmetic/parts/trig/log remainders
-beyond `COMPLEX`/`IMABS`, compatibility / PMF aliases, `INDEX`,
-`LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a fifteenth
-batch where [behavior profiles](behavior-profiles.md) show a Forge rule
-can change a value: complex hyperbolic/reciprocal `IM*` (`IMCOSH`,
-`IMSINH`, `IMCOT`, `IMCSC`, `IMSEC`, `IMCSCH`, `IMSECH`), chi
-compatibility aliases (`CHIDIST`, `CHIINV`), `DATEDIF`, descriptive /
-moment remainders (`AVEDEV`, `DEVSQ`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`,
-`SKEW`, `SKEW.P`, `FISHER`, `FISHERINV`, `GAMMA`), engineering / series /
-`SUMX*` / Roman leftovers (`SQRTPI`, `ARABIC`, `ROMAN`, `MULTINOMIAL`,
-`SERIESSUM`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`), and shaped `RANDARRAY`.
-All twenty-nine plan primary names still free on the batch-13 tip were
-classified; the optional `IMSQRT`/`IMEXP`…`IMTAN` +1 walk was already
-semantic on that tip, so this slice stops at twenty-nine. Four zero-arg
+beyond `COMPLEX`/`IMABS`, compatibility / PMF aliases, hyperbolic /
+reciprocal `IM*`, chi aliases, `DATEDIF`, descriptive/moment remainders,
+engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, shaped `RANDARRAY`,
+`INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a
+sixteenth batch where [behavior profiles](behavior-profiles.md) (and the
+workbook-metadata pack notes in [run-history.md](run-history.md)) show a
+Forge rule can change a value: database `D*` variance remainders
+(`DSTDEV`, `DSTDEVP`, `DVAR`, `DVARP`), compatibility stats / percentile
+aliases (`STDEV`, `STDEVP`, `VAR`, `VARP`, `PERCENTILE`, `QUARTILE`), and
+workbook-metadata info helpers (`FORMULATEXT`, `ISFORMULA`, `ISREF`,
+`SHEET`, `SHEETS`). All fifteen plan primary names still free on the
+batch-14 tip were classified; zero-arg volatiles
+`NOW`/`TODAY`/`RAND`/`RANDBETWEEN` stay `unclassified`. Four zero-arg
 constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
 can change their calculated value. Everything else remains
 `unclassified`. Promoting a function to `expected_value` or

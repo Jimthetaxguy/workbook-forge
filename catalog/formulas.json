@@ -5137,7 +5137,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DSTDEVP",
@@ -5153,7 +5153,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DSUM",
@@ -5201,7 +5201,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DVARP",
@@ -5217,7 +5217,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "EDATE",
@@ -5777,7 +5777,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "expected_value",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "FREQUENCY",
@@ -6820,7 +6820,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "expected_value",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ISLOGICAL",
@@ -6964,7 +6964,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "expected_value",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ISTEXT",
@@ -8148,7 +8148,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PERCENTILE.EXC",
@@ -8516,7 +8516,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "QUARTILE.EXC",
@@ -8996,7 +8996,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "expected_value",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SHEETS",
@@ -9012,7 +9012,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "expected_value",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SIGN",
@@ -9236,7 +9236,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "STDEV.P",
@@ -9300,7 +9300,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "STDEVPA",
@@ -10183,7 +10183,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "VAR.P",
@@ -10247,7 +10247,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "VARPA",

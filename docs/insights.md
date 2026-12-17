@@ -18,12 +18,12 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
-prior batches plus complex hyperbolic/reciprocal `IM*` remainders, chi
-compatibility aliases, `DATEDIF`, descriptive/moment remainders,
-engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, and shaped
-`RANDARRAY`, `cosmetic` for zero-arg
-`TRUE`/`FALSE`/`NA`/`PI`) while the rest stay `unclassified`; zero
-`excel_observed`.
+prior batches plus database `D*` variance remainders, compatibility
+`STDEV`/`VAR`/`PERCENTILE`/`QUARTILE` aliases, and workbook-metadata
+info pack `FORMULATEXT`/`ISFORMULA`/`ISREF`/`SHEET`/`SHEETS`, `cosmetic`
+for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) while the rest stay
+`unclassified` (zero-arg volatiles `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`);
+zero `excel_observed`.
 
 ---
 

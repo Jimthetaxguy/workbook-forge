@@ -478,6 +478,26 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 15 (final drain)
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Classified fifteen additional `semantic` names where
+  `docs/behavior-profiles.md` (and the workbook-metadata pack notes in this
+  file) show a Forge rule can change a value (database `D*` variance
+  remainders `DSTDEV`/`DSTDEVP`/`DVAR`/`DVARP`, compatibility
+  `STDEV`/`STDEVP`/`VAR`/`VARP`/`PERCENTILE`/`QUARTILE`, and
+  workbook-metadata info pack `FORMULATEXT`/`ISFORMULA`/`ISREF`/`SHEET`/
+  `SHEETS`). Final catalog drain on the batch-14 tip; no reclaim (all
+  batch-14 primaries already semantic). Zero-arg volatiles
+  `NOW`/`TODAY`/`RAND`/`RANDBETWEEN` stay `unclassified`. No new
+  `cosmetic` entries. Appendix counts: unclassified 4 / semantic 458 /
+  cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights audit
+  regenerated.
+- **Left unclassified:** zero-arg volatiles `NOW`/`TODAY`/`RAND`/
+  `RANDBETWEEN`; still zero `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 14
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).

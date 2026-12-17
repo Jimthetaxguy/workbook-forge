@@ -48,10 +48,16 @@ beyond ``COMPLEX``/``IMABS``, compatibility / PMF aliases
 ``SKEW.P``/``FISHER``/``FISHERINV``/``GAMMA``), engineering /
 series / ``SUMX*`` / Roman leftovers (``SQRTPI``/``ARABIC``/``ROMAN``/
 ``MULTINOMIAL``/``SERIESSUM``/``SUMX2MY2``/``SUMX2PY2``/``SUMXMY2``),
-shaped ``RANDARRAY``, and related names as ``semantic``; zero-arg
-``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
-``unclassified``. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+shaped ``RANDARRAY``, database ``D*`` variance remainders
+(``DSTDEV``/``DSTDEVP``/``DVAR``/``DVARP``), compatibility stats /
+percentile aliases (``STDEV``/``STDEVP``/``VAR``/``VARP``/
+``PERCENTILE``/``QUARTILE``), workbook-metadata info pack
+(``FORMULATEXT``/``ISFORMULA``/``ISREF``/``SHEET``/``SHEETS``), and
+related names as ``semantic``; zero-arg ``TRUE``/``FALSE``/``NA``/
+``PI`` as ``cosmetic``). The rest remain ``unclassified`` (zero-arg
+volatiles ``NOW``/``TODAY``/``RAND``/``RANDBETWEEN``). The strict
+export gate treats ``unclassified`` like ``semantic``, because an
+unreviewed rule may change a value.
 """
 
 from __future__ import annotations
