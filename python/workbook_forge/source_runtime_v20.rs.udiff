@@ -1,0 +1,16 @@
+--- source_runtime_v19.rs
++++ source_runtime_v20.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v19.
++// Embedded independent Rust runtime for generated source profile v20.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -157,6 +157,7 @@
+ fn sin_value(value: V) -> V { match number(value) { V::N(n) => num(n.sin()), value => value } }
++fn isnumber_value(value: V) -> V { match unref(value) { V::N(_) => boolean(true), _ => boolean(false) } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {
+         value @ V::E(_) => return value,
+         V::N(value) => value != 0.0, V::B(value) => value, V::Z => false,

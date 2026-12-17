@@ -1,0 +1,16 @@
+--- source_runtime_v11.rs
++++ source_runtime_v12.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v11.
++// Embedded independent Rust runtime for generated source profile v12.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -79,6 +79,7 @@
+ fn sqrt_value(value: V) -> V { match number(value) { V::N(n) if n < 0.0 => error("#NUM!"), V::N(n) => num(n.sqrt()), value => value } }
+ fn log10_value(value: V) -> V { match number(value) { V::N(n) if n <= 0.0 => error("#NUM!"), V::N(n) => num(n.log10()), value => value } }
+ fn int_value(value: V) -> V { match number(value) { V::N(n) => num(n.floor()), value => value } }
++fn ln_value(value: V) -> V { match number(value) { V::N(n) if n <= 0.0 => error("#NUM!"), V::N(n) => num(n.ln()), value => value } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {

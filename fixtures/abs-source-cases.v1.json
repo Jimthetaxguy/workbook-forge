@@ -1,0 +1,41 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/abs-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's ABS examples and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations.",
+  "sheet": "Calc",
+  "values": {
+    "A1": -4,
+    "A2": 2,
+    "A3": null,
+    "A4": true,
+    "A5": "7",
+    "A6": "abc",
+    "A7": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=ABS(A1)",
+    "B2": "=ABS(-2)",
+    "B3": "=ABS(2)",
+    "B4": "=ABS(A3)",
+    "B5": "=ABS(A4)",
+    "B6": "=ABS(A5)",
+    "B7": "=ABS(A6)",
+    "B8": "=ABS(A7)",
+    "B9": "=ABS(-0)",
+    "B10": "=ABS(A2-A1)"
+  },
+  "expected": {
+    "B1": 4,
+    "B2": 2,
+    "B3": 2,
+    "B4": 0,
+    "B5": 1,
+    "B6": 7,
+    "B7": {"error": "#VALUE!"},
+    "B8": {"error": "#N/A"},
+    "B9": 0,
+    "B10": 6
+  }
+}

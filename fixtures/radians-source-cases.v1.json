@@ -1,0 +1,37 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/radians-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's RADIANS domain (degrees to radians; RADIANS(180)=π via independent factor-first multiply producing binary64 π) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. The conversion factor pi/180 is formed before multiplying the angle. A result that is not finite returns #NUM!, and a zero result is unsigned. These are implementation fixtures, not Excel observations. Float-displayed Microsoft rows such as RADIANS(270) are omitted.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 0,
+    "A2": null,
+    "A3": false,
+    "A4": "0",
+    "A5": "abc",
+    "A6": {"error": "#N/A"},
+    "A7": 180
+  },
+  "formulas": {
+    "B1": "=RADIANS(0)",
+    "B2": "=RADIANS(A1)",
+    "B3": "=RADIANS(A2)",
+    "B4": "=RADIANS(A3)",
+    "B5": "=RADIANS(A4)",
+    "B6": "=RADIANS(A5)",
+    "B7": "=RADIANS(A6)",
+    "B8": "=RADIANS(A7)"
+  },
+  "expected": {
+    "B1": 0,
+    "B2": 0,
+    "B3": 0,
+    "B4": 0,
+    "B5": 0,
+    "B6": {"error": "#VALUE!"},
+    "B7": {"error": "#N/A"},
+    "B8": 3.141592653589793
+  }
+}

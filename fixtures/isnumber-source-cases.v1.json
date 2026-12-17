@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISNUMBER type_profile"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISNUMBER is TRUE when value is a number) and catalog type_profile: TRUE only for numeric values including date/time serials; numeric text, logicals, blanks, and errors return FALSE rather than propagating the error. Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 4,
+    "A2": null,
+    "A3": true,
+    "A4": false,
+    "A5": "2",
+    "A6": "abc",
+    "A7": {"error": "#N/A"},
+    "A8": 44927
+  },
+  "formulas": {
+    "B1": "=ISNUMBER(4)",
+    "B2": "=ISNUMBER(0)",
+    "B3": "=ISNUMBER(A1)",
+    "B4": "=ISNUMBER(A8)",
+    "B5": "=ISNUMBER(\"2\")",
+    "B6": "=ISNUMBER(TRUE)",
+    "B7": "=ISNUMBER(FALSE)",
+    "B8": "=ISNUMBER(A2)",
+    "B9": "=ISNUMBER(A5)",
+    "B10": "=ISNUMBER(A3)",
+    "B11": "=ISNUMBER(A7)",
+    "B12": "=ISNUMBER(A6)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": true,
+    "B3": true,
+    "B4": true,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false
+  }
+}

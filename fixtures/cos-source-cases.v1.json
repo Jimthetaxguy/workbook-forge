@@ -1,0 +1,40 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/cos-function",
+    "https://support.microsoft.com/en-us/excel/functions/radians-function",
+    "https://support.microsoft.com/en-us/excel/functions/pi-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's COS domain (angle in radians; COS(0)=1; printed nests COS(RADIANS(60))=0.5 and COS(60*PI()/180)=0.5) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. Independent platform binary64 cosine of RADIANS(60) / 60*PI()/180 is 0.5000000000000001 (Microsoft prints 0.5; engine formula-cases wrap the same nest in ROUND(...,1) for the printed surface). A result that is not finite returns #NUM!, and a zero result is unsigned. These are implementation fixtures, not Excel observations. Float-displayed Microsoft primary COS(1.047)=0.5001711 is omitted without ROUND / Excel pin.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 0,
+    "A2": null,
+    "A3": false,
+    "A4": "0",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=COS(0)",
+    "B2": "=COS(RADIANS(60))",
+    "B3": "=COS(60*PI()/180)",
+    "B4": "=COS(A1)",
+    "B5": "=COS(A2)",
+    "B6": "=COS(A3)",
+    "B7": "=COS(A4)",
+    "B8": "=COS(A5)",
+    "B9": "=COS(A6)"
+  },
+  "expected": {
+    "B1": 1,
+    "B2": 0.5000000000000001,
+    "B3": 0.5000000000000001,
+    "B4": 1,
+    "B5": 1,
+    "B6": 1,
+    "B7": 1,
+    "B8": {"error": "#VALUE!"},
+    "B9": {"error": "#N/A"}
+  }
+}

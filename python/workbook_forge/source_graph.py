@@ -6,7 +6,7 @@ executable expressions, never in an opaque workbook/manifest restoration field.
 Profile templates are stored as ``source_runtime_v2`` plus successive unified
 diffs (``source_runtime_v{N}.{py,rs}.udiff``). :func:`template` applies those
 diffs so each profile still embeds one self-contained stdlib program; the
-assembled text is byte-identical to the former full ``v3``–``v6`` files.
+assembled text is byte-identical to the former full ``v3``–``v11`` files.
 """
 from __future__ import annotations
 
@@ -40,8 +40,23 @@ FUNCTIONS_BY_VERSION = {
     4: ("SUM", "IF", "IFERROR"),
     5: ("SUM", "IF", "IFERROR", "AVERAGE"),
     6: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP"),
+    7: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS"),
+    8: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN"),
+    9: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT"),
+    10: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10"),
+    11: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT"),
+    12: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN"),
+    13: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP"),
+    14: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES"),
+    15: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS"),
+    16: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC"),
+    17: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI"),
+    18: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS"),
+    19: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN"),
+    20: ("SUM", "IF", "IFERROR", "AVERAGE", "XLOOKUP", "ABS", "SIGN", "SQRT", "LOG10", "INT", "LN", "EXP", "DEGREES", "RADIANS", "TRUNC", "PI", "COS", "SIN", "ISNUMBER"),
 }
-SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[6]
+SOURCE_FUNCTIONS = FUNCTIONS_BY_VERSION[20]
+SOURCE_PROFILE_VERSIONS = frozenset(FUNCTIONS_BY_VERSION)
 MAX_SOURCE_BYTES = MAX_ARTIFACT_BYTES
 MAX_EDGES = 100000
 ERRORS = {"#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#CALC!", "#NULL!", "#SPILL!"}
@@ -172,7 +187,7 @@ def xlookup_vector_length(node, context, program):
 
 
 def validate(program):
-    if type(program.version) is not int or program.version not in {2,3,4,5,6}:
+    if type(program.version) is not int or program.version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source profile contract")
     identities=list(program.sheets) if isinstance(program.sheets,(list,tuple)) else []
     if any(isinstance(name,str) and any(char in name for char in ("\u0085","\u2028","\u2029")) for name in [program.sheet,*identities]):
@@ -222,16 +237,47 @@ def validate(program):
                 fail("resource_limit", "source expression exceeds 256 nodes or 32 levels")
             arity = {"num": 0, "text_hex": 0, "boolean": 0, "blank": 0, "error": 0,
                      "reference": 0, "range_ref": 0, "add": 2, "sub": 2, "mul": 2, "div": 2,
-                     "neg": 1, "positive": 1, "if_value": 3, "if_error": 2, "xlookup": 6,
-                     "missing": 0, **{name:2 for name in COMPARISONS.values()}}
+                     "neg": 1, "positive": 1, "abs_value": 1, "sign_value": 1, "sqrt_value": 1, "log10_value": 1, "int_value": 1, "ln_value": 1, "exp_value": 1, "degrees_value": 1, "radians_value": 1, "trunc_value": 2, "pi_value": 0, "cos_value": 1, "sin_value": 1, "isnumber_value": 1, "if_value": 3, "if_error": 2,
+                     "xlookup": 6, "missing": 0, **{name:2 for name in COMPARISONS.values()}}
             if node.kind not in {"sum_values","average_values"} and (node.kind not in arity or len(node.args) != arity[node.kind]):
                 fail("invalid_source", "invalid expression constructor/arity")
             if program.version < 5 and node.kind == "average_values":
                 fail("unsupported_formula", "AVERAGE requires source profile v5")
             if program.version < 6 and node.kind == "xlookup":
                 fail("unsupported_formula", "XLOOKUP requires source profile v6")
-            if node.kind == "missing" and (parent != "xlookup" or parent_index not in {0,3,4,5}):
-                fail("unsupported_formula", "omitted arguments are supported only in XLOOKUP optional positions")
+            if program.version < 7 and node.kind == "abs_value":
+                fail("unsupported_formula", "ABS requires source profile v7")
+            if program.version < 8 and node.kind == "sign_value":
+                fail("unsupported_formula", "SIGN requires source profile v8")
+            if program.version < 9 and node.kind == "sqrt_value":
+                fail("unsupported_formula", "SQRT requires source profile v9")
+            if program.version < 10 and node.kind == "log10_value":
+                fail("unsupported_formula", "LOG10 requires source profile v10")
+            if program.version < 11 and node.kind == "int_value":
+                fail("unsupported_formula", "INT requires source profile v11")
+            if program.version < 12 and node.kind == "ln_value":
+                fail("unsupported_formula", "LN requires source profile v12")
+            if program.version < 13 and node.kind == "exp_value":
+                fail("unsupported_formula", "EXP requires source profile v13")
+            if program.version < 14 and node.kind == "degrees_value":
+                fail("unsupported_formula", "DEGREES requires source profile v14")
+            if program.version < 15 and node.kind == "radians_value":
+                fail("unsupported_formula", "RADIANS requires source profile v15")
+            if program.version < 16 and node.kind == "trunc_value":
+                fail("unsupported_formula", "TRUNC requires source profile v16")
+            if program.version < 17 and node.kind == "pi_value":
+                fail("unsupported_formula", "PI requires source profile v17")
+            if program.version < 18 and node.kind == "cos_value":
+                fail("unsupported_formula", "COS requires source profile v18")
+            if program.version < 19 and node.kind == "sin_value":
+                fail("unsupported_formula", "SIN requires source profile v19")
+            if program.version < 20 and node.kind == "isnumber_value":
+                fail("unsupported_formula", "ISNUMBER requires source profile v20")
+            if node.kind == "missing" and not (
+                (parent == "xlookup" and parent_index in {0, 3, 4, 5})
+                or (parent == "trunc_value" and parent_index == 1)
+            ):
+                fail("unsupported_formula", "omitted arguments are supported only in XLOOKUP optional positions or TRUNC num_digits")
             if node.kind == "xlookup":
                 args = node.args
                 if args[1].kind not in {"reference", "range_ref"} or args[2].kind not in {"reference", "range_ref"}:
@@ -340,12 +386,112 @@ def from_excel(node, sheet, depth=1, version=2):
         fail("unsupported_formula", "AVERAGE requires source profile v5")
     if node.kind == "call" and node.value.upper() == "XLOOKUP" and version < 6:
         fail("unsupported_formula", "XLOOKUP requires source profile v6")
+    if node.kind == "call" and node.value.upper() == "ABS" and version < 7:
+        fail("unsupported_formula", "ABS requires source profile v7")
+    if node.kind == "call" and node.value.upper() == "SIGN" and version < 8:
+        fail("unsupported_formula", "SIGN requires source profile v8")
+    if node.kind == "call" and node.value.upper() == "SQRT" and version < 9:
+        fail("unsupported_formula", "SQRT requires source profile v9")
+    if node.kind == "call" and node.value.upper() == "LOG10" and version < 10:
+        fail("unsupported_formula", "LOG10 requires source profile v10")
+    if node.kind == "call" and node.value.upper() == "INT" and version < 11:
+        fail("unsupported_formula", "INT requires source profile v11")
+    if node.kind == "call" and node.value.upper() == "LN" and version < 12:
+        fail("unsupported_formula", "LN requires source profile v12")
+    if node.kind == "call" and node.value.upper() == "EXP" and version < 13:
+        fail("unsupported_formula", "EXP requires source profile v13")
+    if node.kind == "call" and node.value.upper() == "DEGREES" and version < 14:
+        fail("unsupported_formula", "DEGREES requires source profile v14")
+    if node.kind == "call" and node.value.upper() == "RADIANS" and version < 15:
+        fail("unsupported_formula", "RADIANS requires source profile v15")
+    if node.kind == "call" and node.value.upper() == "TRUNC" and version < 16:
+        fail("unsupported_formula", "TRUNC requires source profile v16")
+    if node.kind == "call" and node.value.upper() == "PI" and version < 17:
+        fail("unsupported_formula", "PI requires source profile v17")
+    if node.kind == "call" and node.value.upper() == "COS" and version < 18:
+        fail("unsupported_formula", "COS requires source profile v18")
+    if node.kind == "call" and node.value.upper() == "SIN" and version < 19:
+        fail("unsupported_formula", "SIN requires source profile v19")
+    if node.kind == "call" and node.value.upper() == "ISNUMBER" and version < 20:
+        fail("unsupported_formula", "ISNUMBER requires source profile v20")
     if node.kind == "call" and node.value.upper() in FUNCTIONS_BY_VERSION.get(version, ()):
         name = node.value.upper()
         if name == "SUM":
             return Node("sum_values", args=children())
         if name == "AVERAGE":
             return Node("average_values", args=children())
+        if name == "ABS":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "ABS requires exactly one argument")
+            return Node("abs_value", args=args)
+        if name == "SIGN":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "SIGN requires exactly one argument")
+            return Node("sign_value", args=args)
+        if name == "SQRT":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "SQRT requires exactly one argument")
+            return Node("sqrt_value", args=args)
+        if name == "LOG10":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "LOG10 requires exactly one argument")
+            return Node("log10_value", args=args)
+        if name == "INT":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "INT requires exactly one argument")
+            return Node("int_value", args=args)
+        if name == "LN":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "LN requires exactly one argument")
+            return Node("ln_value", args=args)
+        if name == "EXP":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "EXP requires exactly one argument")
+            return Node("exp_value", args=args)
+        if name == "DEGREES":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "DEGREES requires exactly one argument")
+            return Node("degrees_value", args=args)
+        if name == "RADIANS":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "RADIANS requires exactly one argument")
+            return Node("radians_value", args=args)
+        if name == "TRUNC":
+            args = children()
+            if not 1 <= len(args) <= 2:
+                fail("unsupported_formula", "TRUNC requires one or two arguments")
+            if len(args) == 1:
+                args = (*args, Node("missing"))
+            return Node("trunc_value", args=args)
+        if name == "PI":
+            args = children()
+            if len(args) != 0:
+                fail("unsupported_formula", "PI requires no arguments")
+            return Node("pi_value")
+        if name == "COS":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "COS requires exactly one argument")
+            return Node("cos_value", args=args)
+        if name == "SIN":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "SIN requires exactly one argument")
+            return Node("sin_value", args=args)
+        if name == "ISNUMBER":
+            args = children()
+            if len(args) != 1:
+                fail("unsupported_formula", "ISNUMBER requires exactly one argument")
+            return Node("isnumber_value", args=args)
         if name == "XLOOKUP":
             args = children()
             if not 3 <= len(args) <= 6:
@@ -467,7 +613,7 @@ def template(language, version=2):
     """
     if language not in {"python", "rust"}:
         fail("unsupported_language", "source profile requires Rust or Python")
-    if type(version) is not int or version not in {2, 3, 4, 5, 6}:
+    if type(version) is not int or version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source runtime profile")
     extension = "py" if language == "python" else "rs"
     here = Path(__file__).resolve().parent
@@ -546,6 +692,34 @@ def source_node(tree, depth=1):
         if len(args[0].elts) > 255:
             fail("resource_limit", "aggregate exceeds 255 arguments")
         return Node(name, args=tuple(source_node(child, depth+1) for child in args[0].elts))
+    if name == "abs_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "sign_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "sqrt_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "log10_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "int_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "ln_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "exp_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "degrees_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "radians_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "trunc_value" and len(args) == 2:
+        return Node(name, args=(source_node(args[0], depth+1), source_node(args[1], depth+1)))
+    if name == "pi_value" and len(args) == 0:
+        return Node(name)
+    if name == "cos_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "sin_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
+    if name == "isnumber_value" and len(args) == 1:
+        return Node(name, args=(source_node(args[0], depth+1),))
     if name == "xlookup" and len(args) == 7:
         if not isinstance(args[3], ast.Name) or args[3].id != "e":
             fail("unsupported_source", "XLOOKUP runtime context required")
@@ -575,7 +749,7 @@ def parse_constructor(text):
 def import_source(source, language):
     if len(source.encode()) > MAX_SOURCE_BYTES:
         fail("resource_limit", "source exceeds 1 MiB")
-    version = next((version for version in (6,5,4,3,2) if source.startswith(template(language,version))),2)
+    version = next((version for version in (20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2) if source.startswith(template(language,version))),2)
     prefix = template(language,version)
     if not source.startswith(prefix):
         fail("unsupported_source", "runtime scaffold was changed or has an unknown version")
@@ -650,7 +824,7 @@ def compile_workbook(path, language, version=2):
 
 
 def source_model(path, version=2):
-    if type(version) is not int or version not in {2,3,4,5,6}:
+    if type(version) is not int or version not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source profile")
     model = import_xlsx(path).to_dict()
     if version == 2 and len(model["sheets"]) != 1:
@@ -711,8 +885,14 @@ def formula_text(node):
         return node.value
     if node.kind in {"reference", "range_ref"}:
         return node.value
-    if node.kind in {"sum_values", "average_values", "if_value", "if_error", "xlookup"}:
-        return {"sum_values":"SUM", "average_values":"AVERAGE", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
+    if node.kind == "trunc_value":
+        # Omit trailing missing num_digits so TRUNC(n) round-trips without a comma.
+        parts = [formula_text(child) for child in node.args if child.kind != "missing"]
+        return "TRUNC(" + ",".join(parts) + ")"
+    if node.kind == "pi_value":
+        return "PI()"
+    if node.kind in {"sum_values", "average_values", "abs_value", "sign_value", "sqrt_value", "log10_value", "int_value", "ln_value", "exp_value", "degrees_value", "radians_value", "cos_value", "sin_value", "isnumber_value", "if_value", "if_error", "xlookup"}:
+        return {"sum_values":"SUM", "average_values":"AVERAGE", "abs_value":"ABS", "sign_value":"SIGN", "sqrt_value":"SQRT", "log10_value":"LOG10", "int_value":"INT", "ln_value":"LN", "exp_value":"EXP", "degrees_value":"DEGREES", "radians_value":"RADIANS", "cos_value":"COS", "sin_value":"SIN", "isnumber_value":"ISNUMBER", "if_value":"IF", "if_error":"IFERROR", "xlookup":"XLOOKUP"}[node.kind] + "(" + ",".join("" if child.kind == "missing" else formula_text(child) for child in node.args) + ")"
     if node.kind in {"positive", "neg"}:
         return "(" + ("+" if node.kind == "positive" else "-") + formula_text(node.args[0]) + ")"
     operator = {v:k for k,v in (OPS | COMPARISONS).items()}[node.kind]
@@ -732,7 +912,7 @@ def canonical_sheet_references(node, sheet, sheets):
 
 
 def lower(source, language, manifest, inputs):
-    if not isinstance(manifest, dict) or type(manifest.get("source_subset_version")) is not int or manifest["source_subset_version"] not in {2,3,4,5,6}:
+    if not isinstance(manifest, dict) or type(manifest.get("source_subset_version")) is not int or manifest["source_subset_version"] not in SOURCE_PROFILE_VERSIONS:
         fail("unsupported_version", "unknown source graph manifest version")
     manifest_bytes(manifest)
     program = import_source(source, language)
