@@ -2,10 +2,10 @@
 
 Profile 6 extends the versioned generated-source dialect with XLOOKUP while
 leaving profiles 2–5 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v16` after profile 16; pass `--profile graph-v6` for this
+defaults to `graph-v17` after profile 17; pass `--profile graph-v6` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=6` is supplied. Current tip: [source profile 16](source-graph-v16.md).
+graph-v2 unless `version=6` is supplied. Current tip: [source profile 17](source-graph-v17.md).
 
 ## Source runtime version matrix
 
@@ -32,6 +32,7 @@ profile 2 and assembled by `source_graph.template`.
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 | 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
+| 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | [source-graph-v17.md](source-graph-v17.md) | Nullary PI |
 
 The cumulative review brief through profile 5 is [compiler-review-brief.md](compiler-review-brief.md);
 it notes that profile 6 landed later. Profiles 7–13 add ABS, SIGN, SQRT, LOG10, INT, LN, then EXP on top of

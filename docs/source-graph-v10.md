@@ -2,10 +2,10 @@
 
 Profile 10 extends the versioned generated-source dialect with `LOG10` while
 leaving profiles 2–9 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v16` after profile 16; pass `--profile graph-v10` for this
+defaults to `graph-v17` after profile 17; pass `--profile graph-v10` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=10` is supplied. Current tip: [source profile 16](source-graph-v16.md).
+graph-v2 unless `version=10` is supplied. Current tip: [source profile 17](source-graph-v17.md).
 
 ## Source runtime version matrix
 
@@ -31,6 +31,7 @@ assembled by `source_graph.template`.
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 | 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | [source-graph-v16.md](source-graph-v16.md) | Scalar TRUNC |
+| 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | [source-graph-v17.md](source-graph-v17.md) | Nullary PI |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v10
@@ -69,8 +70,8 @@ Every inventory name outside
 `catalog/compiler-coverage.v1.json` (both language rows) for this profile.
 Profile 11 adds `INT`, profile 12 adds `LN`, and profile 13 adds `EXP`. Profile 6 XLOOKUP remains exact-linear only in generated
 source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/
-`PI` and other dual-engine functions are still deferred to later
-profiles.
+`COS`/`SIN`/`TAN` and other dual-engine functions are still deferred to later
+profiles. Profile 17 adds `PI`.
 
 ## Evidence
 

@@ -1,0 +1,18 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/pi-function",
+    "https://support.microsoft.com/en-us/excel/functions/degrees-function"
+  ],
+  "expectation_basis": "Expected values follow the catalog PI definition (binary64 nearest to π, 3.141592653589793) and Microsoft's DEGREES surface DEGREES(PI())=180 once both functions are on the source dialect. These are independent platform-π / Microsoft surfaces, never engine-derived. Float-displayed half-π rows such as PI()/2 are omitted. Wrong arity is refused at compile time (unsupported_formula), matching other source profiles; the catalog arity_profile #VALUE! applies to the workbook evaluators.",
+  "sheet": "Calc",
+  "values": {},
+  "formulas": {
+    "B1": "=PI()",
+    "B2": "=DEGREES(PI())"
+  },
+  "expected": {
+    "B1": 3.141592653589793,
+    "B2": 180
+  }
+}

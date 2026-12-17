@@ -2,9 +2,10 @@
 
 Profile 16 extends the versioned generated-source dialect with `TRUNC` while
 leaving profiles 2–15 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v16`; the compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v17` after profile 17; pass `--profile graph-v16` for this
+profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=16` is supplied.
+still selects graph-v2 unless `version=16` is supplied. Current tip: [source profile 17](source-graph-v17.md).
 
 ## Source runtime version matrix
 
@@ -30,6 +31,7 @@ assembled by `source_graph.template`.
 | 14 | `source_runtime_v14.py.udiff` | `source_runtime_v14.rs.udiff` | [source-graph-v14.md](source-graph-v14.md) | Scalar DEGREES |
 | 15 | `source_runtime_v15.py.udiff` | `source_runtime_v15.rs.udiff` | [source-graph-v15.md](source-graph-v15.md) | Scalar RADIANS |
 | 16 | `source_runtime_v16.py.udiff` | `source_runtime_v16.rs.udiff` | this page | Scalar TRUNC |
+| 17 | `source_runtime_v17.py.udiff` | `source_runtime_v17.rs.udiff` | [source-graph-v17.md](source-graph-v17.md) | Nullary PI |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v16
@@ -72,11 +74,12 @@ out of scope.
 
 Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
-`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` still has
+`LOG10` / `INT` / `LN` / `EXP` / `DEGREES` / `RADIANS` / `TRUNC` / `PI` still has
 `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
 (both language rows). Profile 6 XLOOKUP remains exact-linear only in generated
-source (engines may implement additional match modes). `MIN`/`MAX`/`LEN`/`PI`
-and other dual-engine functions are still deferred to later profiles.
+source (engines may implement additional match modes). `MIN`/`MAX`/`LEN` and
+other dual-engine functions are still deferred to later profiles. Profile 17
+adds `PI`.
 
 ## Evidence
 
