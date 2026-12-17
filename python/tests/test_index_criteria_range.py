@@ -29,8 +29,11 @@ def test_countif_index_error_cell_propagates_like_computed_error():
     assert evaluate("=COUNTIF(C1,NA())", cells) == 1
 
 
-def test_hlookup_still_refuses_one_cell_index_table():
+def test_hlookup_accepts_one_cell_index_like_direct_cell():
+    """INDEX second mark: one-cell INDEX is a reference, as HLOOKUP(A1) is."""
     cells = {"A1": 1, "A2": 2}
-    result = evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", cells)
-    assert isinstance(result, ErrorValue)
-    assert result.code == "#VALUE!"
+    assert evaluate("=HLOOKUP(1,INDEX(A1:A2,1),1)", cells) == 1
+    assert evaluate("=HLOOKUP(1,A1,1)", cells) == 1
+    typed = evaluate("=HLOOKUP(1,INDEX(TRUE,1),1)", {})
+    assert isinstance(typed, ErrorValue)
+    assert typed.code == "#VALUE!"
