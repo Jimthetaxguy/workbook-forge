@@ -1,0 +1,43 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/sign-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's SIGN examples and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations.",
+  "sheet": "Calc",
+  "values": {
+    "A1": -4,
+    "A2": 2,
+    "A3": null,
+    "A4": true,
+    "A5": "7",
+    "A6": "abc",
+    "A7": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=SIGN(A1)",
+    "B2": "=SIGN(10)",
+    "B3": "=SIGN(4-4)",
+    "B4": "=SIGN(-0.00001)",
+    "B5": "=SIGN(A3)",
+    "B6": "=SIGN(A4)",
+    "B7": "=SIGN(A5)",
+    "B8": "=SIGN(A6)",
+    "B9": "=SIGN(A7)",
+    "B10": "=SIGN(-0)",
+    "B11": "=SIGN(A2)"
+  },
+  "expected": {
+    "B1": -1,
+    "B2": 1,
+    "B3": 0,
+    "B4": -1,
+    "B5": 0,
+    "B6": 1,
+    "B7": 1,
+    "B8": {"error": "#VALUE!"},
+    "B9": {"error": "#N/A"},
+    "B10": 0,
+    "B11": 1
+  }
+}

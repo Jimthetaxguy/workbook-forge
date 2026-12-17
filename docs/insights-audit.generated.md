@@ -66,7 +66,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1335 | `python/workbook_forge/python_engine.py` |
 | 1284 | `python/workbook_forge/model.py` |
-| 913 | `python/workbook_forge/source_graph.py` |
+| 925 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 668 | `python/workbook_forge/canonical_xlsx.py` |
 | 625 | `python/workbook_forge/ui_modules.py` |
@@ -123,8 +123,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1572 | `tools/excel_oracle.py` |
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
+| 689 | `tools/source_equivalence_probe.py` |
 | 684 | `tools/corpus/handbuilt.py` |
-| 668 | `tools/source_equivalence_probe.py` |
 | 627 | `tools/corpus/generate_corpus.py` |
 | 591 | `tools/sanitize_receipt.py` |
 | 501 | `tools/excel_desktop/observe.py` |
