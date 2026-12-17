@@ -14,7 +14,7 @@ version 1 does not describe the newer source bundle version.
 
 | Product | Adoption boundary | Present foundation | Missing acceptance |
 | --- | --- | --- | --- |
-| Standalone compiler CLI/library | Workbook to executable Rust/Python to workbook, including source-language translation; no UI/server/agent required | OOXML adapters, typed models, intake CLI; older numeric-v1 lane; graph profiles 2-17 source-translating SUM, IF, IFERROR, AVERAGE, XLOOKUP, ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC and PI across all four source routes; packaged `workbook-forge-compile` defaults to graph-v17 | General function coverage beyond those sixteen profiles, and wider receipts |
+| Standalone compiler CLI/library | Workbook to executable Rust/Python to workbook, including source-language translation; no UI/server/agent required | OOXML adapters, typed models, intake CLI; older numeric-v1 lane; graph profiles 2-18 source-translating SUM, IF, IFERROR, AVERAGE, XLOOKUP, ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI and COS across all four source routes; packaged `workbook-forge-compile` defaults to graph-v18 | General function coverage beyond those seventeen profiles, and wider receipts |
 | Embeddable runtime engine | Independent Rust crate or Python library with versioned values, errors, shapes, dependency edits and diagnostics | Native independent evaluators and toolkit sessions, JSON-lines operations | Full language coverage, canonical/toolkit convergence, wider fidelity and conformance evidence |
 | TypeScript integration and optional spreadsheet UI | A typed client/runtime interface over either engine | Existing [operation contract](agent-protocol.md) with request IDs, revisions, pagination and limits, and the typed client in [typescript/](../typescript/README.md) | Transport adapters beyond the Node JSON-lines process, and equivalent visible/edit/export acceptance tests |
 
@@ -109,9 +109,9 @@ SUM on profile 2, IF and IFERROR on profile 3 (retained on profile 4),
 AVERAGE on profile 5, XLOOKUP on profile 6, ABS on profile 7, SIGN on
 profile 8, SQRT on profile 9, LOG10 on profile 10, INT on profile 11, LN
 on profile 12, EXP on profile 13, DEGREES on profile 14, RADIANS on
-profile 15, and TRUNC on profile 16. The packaged command
-`workbook-forge-compile` defaults to graph-v17. See
-[source profile 17](source-graph-v17.md).
+profile 15, TRUNC on profile 16, PI on profile 17, and COS on profile 18.
+The packaged command `workbook-forge-compile` defaults to graph-v18. See
+[source profile 18](source-graph-v18.md).
 
 ## Older lane: numeric-v1 executable-source slice
 
