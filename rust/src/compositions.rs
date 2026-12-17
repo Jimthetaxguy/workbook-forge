@@ -2753,10 +2753,10 @@ fn member_source<'a>(
         return Ok(destination);
     };
     // Prefer explicit source_cell stamped at extract time.
-    if let Some(explicit) = composition.get("source_cell").and_then(|v| v.as_str()) {
-        if !explicit.is_empty() {
-            return Ok(Some(explicit));
-        }
+    if let Some(explicit) = composition.get("source_cell").and_then(|v| v.as_str())
+        && !explicit.is_empty()
+    {
+        return Ok(Some(explicit));
     }
     let members = record["intermediates"].as_array().into_iter().flatten();
     let matches: Vec<&str> = if members
