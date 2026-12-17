@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d38d9d3260006aa9fb77f82a9f4e0c64817fc05113a511a773d866d85c0e69c2",
+  "formula_fixture_sha256": "b7f299ca29257ca46e02dc2f56c0dfd5f2570254c78bd880200bb425f7702590",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1558,9 +1558,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "bin2oct-independent-1-places-3",
+        "bin2oct-independent-1010",
         "bin2oct-microsoft-1001-3",
         "bin2oct-microsoft-1100100",
-        "bin2oct-microsoft-ten-ones"
+        "bin2oct-microsoft-ten-ones",
+        "bin2oct-rejects-bad-digit",
+        "bin2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -8584,9 +8588,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "hex2oct-independent-1-places-3",
+        "hex2oct-independent-10",
+        "hex2oct-independent-ff",
         "hex2oct-microsoft-3b4e",
         "hex2oct-microsoft-f-3",
-        "hex2oct-microsoft-ffffffff00"
+        "hex2oct-microsoft-ffffffff00",
+        "hex2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -13950,9 +13958,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "oct2bin-independent-10",
+        "oct2bin-independent-7-places-4",
         "oct2bin-microsoft-3-3",
         "oct2bin-microsoft-7777777000",
-        "oct2bin-rejects-above-777"
+        "oct2bin-rejects-above-777",
+        "oct2bin-rejects-bad-digit",
+        "oct2bin-rejects-places-too-small"
       ],
       "languages": {
         "python": {
