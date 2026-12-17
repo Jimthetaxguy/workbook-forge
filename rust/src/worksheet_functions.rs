@@ -9930,12 +9930,15 @@ pub(super) fn distribution_call(
             }
         }
         "BESSELI" | "BESSELK" | "BESSELY" => bessel_call(name, args, env),
-        "NORM.S.DIST" => {
+        "NORM.S.DIST" | "NORMSDIST" => {
             let z = to_number(&scalar_value(&args[0], env)?)?;
-            let cum = truthy(&scalar_value(&args[1], env)?)?;
+            let cum = if name == "NORMSDIST" {
+                true
+            } else {
+                truthy(&scalar_value(&args[1], env)?)?
+            };
             finite_number(if cum { normal_cdf(z) } else { normal_pdf(z) })
         }
-        "NORMSDIST" => finite_number(normal_cdf(to_number(&scalar_value(&args[0], env)?)?)),
         "NORM.S.INV" | "NORMSINV" => {
             let p = to_number(&scalar_value(&args[0], env)?)?;
             if !(0.0 < p && p < 1.0) {
