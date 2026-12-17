@@ -336,7 +336,8 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
-# 12-hour TEXT clocks: H/HH, optional M/MM minutes and S/SS, plus AM/PM or A/P.
+# TEXT clocks: H/HH, optional M/MM minutes and S/SS; AM/PM or A/P → 12-hour,
+# omit meridiem → 24-hour.
 _TIME_FORMAT_TOKEN = re.compile(r"(?ai)(hh|h|mm|m|ss|s)")
 _MERIDIEM_AMPM = re.compile(r"(?i)AM/PM")
 _MERIDIEM_AP = re.compile(r"(?i)A/P")
@@ -930,8 +931,10 @@ def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
     return "".join(output)
 
 
-def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | ErrorValue:
-    """Independent day-fraction → 12-hour clock parts (hour12, minute, second, is_pm)."""
+def _clock_parts_from_serial(
+    serial: float,
+) -> tuple[int, int, int, int, bool] | ErrorValue:
+    """Independent day-fraction → clock parts (hour24, hour12, minute, second, is_pm)."""
     if not math.isfinite(serial):
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     day = math.floor(serial)
@@ -949,39 +952,71 @@ def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | Erro
     hour12 = hour24 % 12
     if hour12 == 0:
         hour12 = 12
-    return hour12, minute, second, is_pm
+    return hour24, hour12, minute, second, is_pm
 
 
 def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | None:
-    """12-hour TEXT clocks with ``AM/PM`` or ``A/P`` (Microsoft times subset).
+    """TEXT clocks: 12-hour with ``AM/PM``/``A/P``, or 24-hour without meridiem.
 
-    Returns ``None`` when the format has no meridiem marker so other paths
-    refuse 24-hour clocks and unrelated codes. With a meridiem, only ``H``/
-    ``HH``, optional ``M``/``MM`` minutes, optional ``S``/``SS``, and
-    non-letter literals are accepted. Meridiem spelling is uppercase
-    (Workbook Forge profile matching Microsoft's ``1:29 PM`` overview shape).
+    With a meridiem, only ``H``/``HH``, optional ``M``/``MM`` minutes, optional
+    ``S``/``SS``, and non-letter literals are accepted; meridiem spelling is
+    uppercase (Workbook Forge profile matching Microsoft's ``1:29 PM``
+    overview shape). Without a meridiem, the same hour/minute/second tokens
+    emit ``hour24`` (Microsoft 24-hour times subset). Returns ``None`` when
+    the format has no hour token or is claimed by unrelated codes.
     """
     marker = _MERIDIEM_AMPM.search(format_text) or _MERIDIEM_AP.search(format_text)
-    if marker is None:
-        return None
-    remainder = format_text[:marker.start()] + format_text[marker.end():]
-    if _NUMBER_FORMAT_FORBIDDEN.search(remainder):
-        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    if marker is not None:
+        remainder = format_text[: marker.start()] + format_text[marker.end() :]
+        if _NUMBER_FORMAT_FORBIDDEN.search(remainder):
+            return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+        use_24h = False
+        meridiem_start = marker.start()
+        meridiem_end = marker.end()
+        if marker.re is _MERIDIEM_AMPM:
+            meridiem_kind = "AMPM"
+        else:
+            meridiem_kind = "AP"
+    else:
+        if _NUMBER_FORMAT_FORBIDDEN.search(format_text):
+            return None
+        probe = 0
+        has_hour = False
+        while probe < len(format_text):
+            match = _TIME_FORMAT_TOKEN.match(format_text, probe)
+            if match is None:
+                probe += 1
+                continue
+            if match.group(1).lower() in {"h", "hh"}:
+                has_hour = True
+                break
+            probe = match.end()
+        if not has_hour:
+            return None
+        use_24h = True
+        meridiem_start = -1
+        meridiem_end = -1
+        meridiem_kind = ""
     parts = _clock_parts_from_serial(serial)
     if isinstance(parts, ErrorValue):
         return parts
-    hour12, minute, second, is_pm = parts
-    if marker.re is _MERIDIEM_AMPM:
-        meridiem = "PM" if is_pm else "AM"
+    hour24, hour12, minute, second, is_pm = parts
+    if use_24h:
+        hour = hour24
+        meridiem = ""
     else:
-        meridiem = "P" if is_pm else "A"
+        hour = hour12
+        if meridiem_kind == "AMPM":
+            meridiem = "PM" if is_pm else "AM"
+        else:
+            meridiem = "P" if is_pm else "A"
     output: list[str] = []
     index = 0
     saw_hour = False
     while index < len(format_text):
-        if index == marker.start():
+        if not use_24h and index == meridiem_start:
             output.append(meridiem)
-            index = marker.end()
+            index = meridiem_end
             continue
         match = _TIME_FORMAT_TOKEN.match(format_text, index)
         if match is None:
@@ -995,7 +1030,7 @@ def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | Non
         index = match.end()
         if token in {"h", "hh"}:
             saw_hour = True
-            output.append(f"{hour12:02d}" if token == "hh" else str(hour12))
+            output.append(f"{hour:02d}" if token == "hh" else str(hour))
         elif token in {"m", "mm"}:
             output.append(f"{minute:02d}" if token == "mm" else str(minute))
         else:
