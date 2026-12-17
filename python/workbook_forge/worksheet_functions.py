@@ -91,6 +91,10 @@ _FORMATTED_NUMBER_TEXT = re.compile(
 
 def _round_half_away_from_zero(value: float) -> float:
     """Round a finite number to an integer, resolving exact halves away from zero.
+
+    Local twin of ``workbook_forge._round_half_away_from_zero`` — that helper
+    lives after this module is imported from ``__init__``, so it cannot be
+    imported here without a circular-import failure.
     """
     rounded = math.floor(abs(value) + 0.5)
     return math.copysign(float(rounded), value)
@@ -2982,6 +2986,16 @@ def _matrix_determinant(matrix: list[list[float]]) -> float | ErrorValue:
 
 def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
     """Inverse via Gauss–Jordan with partial pivoting; singular → #NUM!."""
+    return _matrix_inverse_with_pivot_floor(matrix, pivot_floor=0.0, singular_label="MINVERSE")
+
+
+def _matrix_inverse_with_pivot_floor(
+    matrix: list[list[float]],
+    *,
+    pivot_floor: float,
+    singular_label: str,
+) -> list[list[float]] | ErrorValue:
+    """Gauss–Jordan inverse; pivots at or below pivot_floor count as singular."""
     n = len(matrix)
     work = [row[:] + [1.0 if i == j else 0.0 for j in range(n)] for i, row in enumerate(matrix)]
     for column in range(n):
@@ -2992,8 +3006,8 @@ def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue
             if candidate > best:
                 best = candidate
                 pivot = row
-        if best == 0.0:
-            return ErrorValue("#NUM!", "MINVERSE matrix is singular")
+        if best <= pivot_floor:
+            return ErrorValue("#NUM!", f"{singular_label} matrix is singular")
         if pivot != column:
             work[column], work[pivot] = work[pivot], work[column]
         pivot_value = work[column][column]
@@ -3012,8 +3026,264 @@ def _matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue
     for row in inverse:
         for value in row:
             if not math.isfinite(value):
-                return ErrorValue("#NUM!", "MINVERSE result is outside the supported numeric range")
+                return ErrorValue(
+                    "#NUM!",
+                    f"{singular_label} result is outside the supported numeric range",
+                )
     return inverse
+
+
+def _linest_pivot_floor(matrix: list[list[float]]) -> float | ErrorValue:
+    """Scale-aware pivot floor for LINEST normal equations; singular → #NUM!."""
+    scale = max((abs(value) for row in matrix for value in row), default=0.0)
+    if scale == 0.0:
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    # Reject pivots that are noise relative to ||X'X|| after centering/rounding.
+    return scale * max(len(matrix), 1) * 1e-12
+
+
+def _linest_matrix_inverse(matrix: list[list[float]]) -> list[list[float]] | ErrorValue:
+    """LINEST (X'X)^-1 with a scale-aware rank floor so centered collinear designs → #NUM!.
+
+    Callers should column-normalize predictors first so mixed units do not make a
+    global pivot floor reject a full-rank design.
+    """
+    pivot_floor = _linest_pivot_floor(matrix)
+    if isinstance(pivot_floor, ErrorValue):
+        return pivot_floor
+    inverse = _matrix_inverse_with_pivot_floor(
+        matrix, pivot_floor=pivot_floor, singular_label="LINEST"
+    )
+    if isinstance(inverse, ErrorValue):
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    return inverse
+
+
+def _linest_solve(
+    matrix: list[list[float]], rhs: list[float]
+) -> list[float] | ErrorValue:
+    """Solve ``matrix · x = rhs`` with the same LINEST pivot floor as the inverse.
+
+    Direct elimination keeps exact zeros that ``inverse · rhs`` can turn into
+    ~1e-16 noise (later amplified by a huge response scale).
+    """
+    pivot_floor = _linest_pivot_floor(matrix)
+    if isinstance(pivot_floor, ErrorValue):
+        return pivot_floor
+    n = len(matrix)
+    if n == 0 or len(rhs) != n or any(len(row) != n for row in matrix):
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    work = [row[:] + [rhs[index]] for index, row in enumerate(matrix)]
+    for column in range(n):
+        pivot = column
+        best = abs(work[column][column])
+        for row in range(column + 1, n):
+            candidate = abs(work[row][column])
+            if candidate > best:
+                best = candidate
+                pivot = row
+        if best <= pivot_floor:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        if pivot != column:
+            work[column], work[pivot] = work[pivot], work[column]
+        pivot_value = work[column][column]
+        scale = 1.0 / pivot_value
+        for col in range(column, n + 1):
+            work[column][col] *= scale
+        for row in range(n):
+            if row == column:
+                continue
+            factor = work[row][column]
+            if factor == 0.0:
+                continue
+            for col in range(column, n + 1):
+                work[row][col] -= factor * work[column][col]
+    solution = [work[index][n] for index in range(n)]
+    if any(not math.isfinite(value) for value in solution):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    return solution
+
+
+def _linest_column_scales(rows: list[list[float]], k: int) -> list[float] | ErrorValue:
+    """Per-predictor max-abs scales; a zero column is rank-deficient → #NUM!."""
+    scales: list[float] = []
+    for column in range(k):
+        scale = max((abs(row[column]) for row in rows), default=0.0)
+        if scale == 0.0:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        scales.append(scale)
+    return scales
+
+
+def _linest_scale_rows(
+    rows: list[list[float]], scales: list[float]
+) -> list[list[float]]:
+    """Divide each predictor column by its scale."""
+    return [[value / scales[index] for index, value in enumerate(row)] for row in rows]
+
+
+def _linest_compensated_sum(values: list[float]) -> float:
+    """Neumaier compensated sum (Rust ``linest_compensated_sum`` twin).
+
+    Keeps canceling huge opposite terms from erasing smaller contributions
+    without ``math.fsum``'s intermediate-overflow refusal near the float limit.
+    """
+    total = 0.0
+    correction = 0.0
+    for value in values:
+        temporary = total + value
+        if abs(total) >= abs(value):
+            correction += (total - temporary) + value
+        else:
+            correction += (value - temporary) + total
+        total = temporary
+    return total + correction
+
+
+def _linest_mean_of(values: list[float]) -> float:
+    """Average without summing values that can overflow when the mean fits.
+
+    Dividing each term by n before adding keeps e.g. two -1e308 shifts (mean
+    -5e307) representable; summing first overflows float64.
+    """
+    if not values:
+        return 0.0
+    count = len(values)
+    return _linest_compensated_sum([value / count for value in values])
+
+
+# Veltkamp split factor for binary64 Dekker two-product (2^27 + 1).
+_LINEST_VELTKAMP_SPLIT = 134217729.0
+
+
+def _linest_two_product(left: float, right: float) -> tuple[float, float]:
+    """Error-free transformation: ``left*right = hi + lo`` in float arithmetic."""
+    hi = left * right
+    left_scaled = _LINEST_VELTKAMP_SPLIT * left
+    left_hi = left_scaled - (left_scaled - left)
+    left_lo = left - left_hi
+    right_scaled = _LINEST_VELTKAMP_SPLIT * right
+    right_hi = right_scaled - (right_scaled - right)
+    right_lo = right - right_hi
+    lo = (
+        (left_hi * right_hi - hi)
+        + left_hi * right_lo
+        + left_lo * right_hi
+    ) + left_lo * right_lo
+    return hi, lo
+
+
+def _linest_ldexp(mantissa: float, exponent: int) -> float:
+    """``mantissa * 2**exponent``, returning signed infinity on overflow."""
+    try:
+        return math.ldexp(mantissa, exponent)
+    except OverflowError:
+        return math.copysign(math.inf, mantissa)
+
+
+def _linest_mul_by_square(value: float, scale: float) -> float:
+    """Return ``value * scale * scale`` without requiring ``scale*scale`` to fit.
+
+    Materializing ``scale**2`` first overflows for scales near ``1e154`` even when
+    ``value * scale**2`` is a representable finite sum of squares.
+    """
+    if value == 0.0 or scale == 0.0:
+        return 0.0
+    mid = value * scale
+    if math.isfinite(mid):
+        product = mid * scale
+        if math.isfinite(product):
+            return product
+    mantissa_value, exp_value = math.frexp(value)
+    mantissa_scale, exp_scale = math.frexp(scale)
+    return _linest_ldexp(
+        mantissa_value * mantissa_scale * mantissa_scale,
+        exp_value + 2 * exp_scale,
+    )
+
+
+def _linest_sum_of_products(factors: list[tuple[float, float]]) -> float:
+    """``sum(a_i * b_i)`` via frexp alignment + Dekker product errors.
+
+    Individual ``a*b`` can overflow float64 even when the sum is representable
+    (e.g. ``3*8e307`` and ``-3*8e307``). Align frexp mantissas to a shared
+    exponent, keep each mantissa product's rounding error (Dekker), compensate
+    with ``math.fsum``, then scale once — plain terms use ``b=1``.
+    """
+    return _linest_sum_of_products_divided(factors, 1.0)
+
+
+def _linest_sum_of_products_divided(
+    factors: list[tuple[float, float]], divisor: float
+) -> float:
+    """``sum(a_i * b_i / divisor)`` via frexp alignment + Dekker product errors.
+
+    Folding ``divisor`` into the shared exponent keeps results representable when
+    ``sum(a*b)`` overflows but ``sum(a*b)/divisor`` fits (and when a global
+    ``y/y_scale`` would underflow small responses before the sum).
+    """
+    return _linest_sum_of_products_scaled(factors, divisor, 1.0)
+
+
+def _linest_sum_of_products_scaled(
+    factors: list[tuple[float, float]], scale_left: float, scale_right: float
+) -> float:
+    """``sum(a_i * b_i / (scale_left * scale_right))`` via frexp + Dekker.
+
+    Folding both scales into the shared exponent avoids materializing
+    ``scale_left*scale_right`` (can overflow) and avoids materializing
+    ``a/scale`` (can underflow a tiny predictor before multiplying by ``b``).
+    """
+    if scale_left == 0.0 or scale_right == 0.0:
+        return math.nan
+    mantissa_left_scale, exp_left_scale = math.frexp(scale_left)
+    mantissa_right_scale, exp_right_scale = math.frexp(scale_right)
+    mantissa_divisor = mantissa_left_scale * mantissa_right_scale
+    exp_divisor = exp_left_scale + exp_right_scale
+    mantissas: list[float] = []
+    exponents: list[int] = []
+    for left, right in factors:
+        if left == 0.0 or right == 0.0:
+            continue
+        mantissa_left, exp_left = math.frexp(left)
+        mantissa_right, exp_right = math.frexp(right)
+        product_hi, product_lo = _linest_two_product(mantissa_left, mantissa_right)
+        exp = exp_left + exp_right - exp_divisor
+        mantissas.append(product_hi / mantissa_divisor)
+        exponents.append(exp)
+        if product_lo != 0.0:
+            mantissas.append(product_lo / mantissa_divisor)
+            exponents.append(exp)
+    if not mantissas:
+        return 0.0
+    exp_max = max(exponents)
+    aligned = [
+        _linest_ldexp(mantissa, exponent - exp_max)
+        for mantissa, exponent in zip(mantissas, exponents, strict=True)
+    ]
+    return _linest_ldexp(math.fsum(aligned), exp_max)
+
+
+def _linest_anchor_shift(values: list[float]) -> tuple[float, list[float]]:
+    """Subtract an observation anchor when every difference stays exact.
+
+    Opposite-sign magnitudes near the float limit (e.g. ``1e308 - (-1e308)``)
+    overflow; fall back to a zero anchor and the original values so later
+    column scaling can still center a full-rank design. Also fall back when
+    ``anchor + (value - anchor) != value`` — that rounding drops a smaller
+    observation (e.g. ``1e-200 - 1e200``) and would permanently lose its
+    contribution to the fit.
+    """
+    if not values:
+        return 0.0, []
+    anchor = values[0]
+    shifted = [value - anchor for value in values]
+    if not all(math.isfinite(value) for value in shifted):
+        return 0.0, list(values)
+    for value, diff in zip(values, shifted, strict=True):
+        if anchor + diff != value:
+            return 0.0, list(values)
+    return anchor, shifted
 
 
 def _matrix_call(
@@ -8022,21 +8292,97 @@ def _collect_regression_vector(
         if default_length is None or default_length < 1:
             return ErrorValue("#VALUE!", "regression array is missing")
         return [float(index) for index in range(1, default_length + 1)]
+    matrix = _collect_regression_matrix(child, cells, sheet_name, budget)
+    if isinstance(matrix, ErrorValue):
+        return matrix
+    return [value for row in matrix for value in row]
+
+
+def _collect_regression_matrix(
+    child: _Node | None,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> list[list[float]] | ErrorValue:
+    """Collect known_y / known_x as a rectangular numeric matrix."""
+    if child is None or child.kind == "missing":
+        return ErrorValue("#VALUE!", "regression array is missing")
     matrix = _value_matrix(_eval(child, cells, sheet_name, budget))
-    values = [value for row in matrix for value in row]
-    numbers: list[float] = []
-    for value in values:
-        if isinstance(value, ErrorValue):
-            return value
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            return ErrorValue("#VALUE!", "regression arrays require numbers")
-        number = _binary64(value)
-        if isinstance(number, ErrorValue):
-            return number
-        numbers.append(number)
-    if not numbers:
+    if not matrix or not matrix[0]:
         return ErrorValue("#N/A", "regression arrays are empty")
-    return numbers
+    width = len(matrix[0])
+    rows: list[list[float]] = []
+    for row in matrix:
+        if len(row) != width:
+            return ErrorValue("#VALUE!", "regression arrays must be rectangular")
+        numbers: list[float] = []
+        for value in row:
+            if isinstance(value, ErrorValue):
+                return value
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                return ErrorValue("#VALUE!", "regression arrays require numbers")
+            number = _binary64(value)
+            if isinstance(number, ErrorValue):
+                return number
+            numbers.append(number)
+        rows.append(numbers)
+    return rows
+
+
+def _regression_observation_design(
+    ys_matrix: list[list[float]],
+    xs_matrix: list[list[float]] | None,
+) -> tuple[list[float], list[list[float]]] | ErrorValue:
+    """Map known_y / known_x shapes to observation vectors and predictor rows.
+
+    Column known_y's with multi-column known_x's (or row known_y's with
+    multi-row known_x's) are multiple regression. Equal-length single-predictor
+    vectors keep the one-variable path even when orientations differ (column-y
+    with row-x, or row-y with column-x). Other equal-size shapes stay
+    single-variable after flattening, matching Microsoft's one-variable rule.
+    """
+    y_rows = len(ys_matrix)
+    y_cols = len(ys_matrix[0]) if y_rows else 0
+    if y_rows == 0 or y_cols == 0:
+        return ErrorValue("#N/A", "regression arrays are empty")
+
+    if y_cols == 1:
+        ys = [row[0] for row in ys_matrix]
+        if xs_matrix is None:
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        # Column known_y with a single-predictor row known_x (e.g. {2;4;6},{1,2,3}).
+        if (
+            len(xs_matrix) == 1
+            and len(xs_matrix[0]) == len(ys)
+        ):
+            return ys, [[value] for value in xs_matrix[0]]
+        if len(xs_matrix) != len(ys):
+            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+        return ys, [row[:] for row in xs_matrix]
+
+    if y_rows == 1:
+        ys = ys_matrix[0][:]
+        if xs_matrix is None:
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        # Row known_y with a single-predictor column known_x (e.g. {1,2,3},{2;4;6}).
+        if (
+            len(xs_matrix) == len(ys)
+            and all(len(row) == 1 for row in xs_matrix)
+        ):
+            return ys, [[row[0]] for row in xs_matrix]
+        if not xs_matrix or len(xs_matrix[0]) != len(ys):
+            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+        # Each known_x row is one independent variable; transpose to observations.
+        k = len(xs_matrix)
+        return ys, [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))]
+
+    ys = [value for row in ys_matrix for value in row]
+    if xs_matrix is None:
+        return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+    xs = [value for row in xs_matrix for value in row]
+    if len(xs) != len(ys):
+        return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+    return ys, [[value] for value in xs]
 
 
 def _fit_line(
@@ -8077,6 +8423,330 @@ def _fit_line(
     ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
     sstotal = sum(y * y for y in ys)
     return slope, intercept, ssresid, sstotal, ss_xx, 0.0, float(count)
+
+
+def _fit_multiple(
+    ys: list[float],
+    xs_rows: list[list[float]],
+    const: bool,
+    want_stats: bool,
+) -> (
+    tuple[
+        list[float],
+        float,
+        float,
+        float,
+        float,
+        list[list[float]],
+        list[float],
+        list[float],
+        float,
+    ]
+    | ErrorValue
+):
+    """Least-squares multi-IV slopes, intercept, residuals, and scaled (X'X)^-1.
+
+    With const TRUE, predictors and y are centered before forming normal
+    equations so large offsets stay well-conditioned. Means (predictors and
+    response) are formed after subtracting an observation-sized anchor when
+    that subtraction preserves every observation exactly — otherwise a zero
+    anchor — so large-magnitude averages stay representable without rounding
+    away smaller responses; exact constant predictors stay zero after
+    centering so scale normalization cannot invent a unit column. Predictor
+    columns and the anchored response are max-abs scaled before mean
+    subtraction so huge finite values cannot overflow value−mean; X'X/X'y
+    frexp-fold design·y/scale so tiny predictors under a huge column scale are
+    not lost. Residual/total sums of squares are accumulated in response-scaled
+    coordinates (plus the scale factor) so tiny finite responses cannot
+    underflow both sums into a false perfect fit. Coefficients are always
+    transformed back; the scaled inverse (plus column scales and means) is
+    returned only when want_stats so SE can be formed without materializing an
+    unscaled covariance that may under/overflow. Predictor count is bounded
+    like matrix functions; underdetermined or rank-deficient designs return
+    #NUM!.
+    """
+    if not ys or len(ys) != len(xs_rows):
+        return ErrorValue("#N/A", "regression arrays have different lengths")
+    k = len(xs_rows[0])
+    if k < 1 or any(len(row) != k for row in xs_rows):
+        return ErrorValue("#VALUE!", "LINEST known_x's must be rectangular")
+    count = len(ys)
+    # Bound k before O(k^2) normal-equation allocation (mirrors MATRIX_MAX_DIM).
+    if k > _MATRIX_MAX_DIM:
+        return ErrorValue(
+            "#NUM!",
+            f"LINEST exceeds the {_MATRIX_MAX_DIM}-predictor limit",
+        )
+    params = k + 1 if const else k
+    if count < params:
+        return ErrorValue("#NUM!", "LINEST known_x's are singular")
+    constant_columns = [False] * k
+    response_scale = 1.0
+    if const:
+        # Exact constant predictors are collinear with the intercept. Force a
+        # zero centered column so scale normalization cannot magnify mean
+        # roundoff (e.g. repeated 0.1) into a fake unit column.
+        constant_columns = [
+            all(row[column] == xs_rows[0][column] for row in xs_rows)
+            for column in range(k)
+        ]
+        # Subtract observation-sized anchors before averaging so means near
+        # 1e16 (predictors or response) are not rounded away from the sample.
+        # Per-column/y fallback when opposite-sign subtraction overflows.
+        anchors: list[float] = []
+        design_columns: list[list[float]] = []
+        for column in range(k):
+            column_values = [row[column] for row in xs_rows]
+            anchor, shifted = _linest_anchor_shift(column_values)
+            anchors.append(anchor)
+            design_columns.append(shifted)
+        anchor_y, shifted_y = _linest_anchor_shift(ys)
+        # Form the mean in scaled units so opposite-sign totals near ±1.7e308
+        # stay representable, then subtract in original units when finite.
+        # Only when value−mean overflows (asymmetric opposite-sign y) keep the
+        # scaled-centered working response and restore slopes afterward —
+        # always scaling would underflow wide-range y (e.g. ±1e200 with ±1e-200).
+        scale_y = max((abs(value) for value in shifted_y), default=0.0)
+        scale_y = 1.0 if scale_y == 0.0 else scale_y
+        mean_scaled_y = _linest_mean_of(
+            [value / scale_y for value in shifted_y]
+        )
+        mean_shift_y = mean_scaled_y * scale_y
+        working_y = [value - mean_shift_y for value in shifted_y]
+        if any(not math.isfinite(value) for value in working_y):
+            response_scale = scale_y
+            working_y = [
+                value / response_scale - mean_scaled_y for value in shifted_y
+            ]
+    else:
+        anchors = [0.0] * k
+        design_columns = [
+            [row[column] for row in xs_rows] for column in range(k)
+        ]
+        anchor_y = 0.0
+        mean_shift_y = 0.0
+        working_y = ys[:]
+    # Scale design columns before mean subtraction so huge finite predictors
+    # (e.g. ±1.7e308 with a zero anchor) cannot overflow value−mean into Inf
+    # before column scaling. X'X / X'y use frexp on unscaled design·y so tiny
+    # predictors under a huge column scale are not lost to underflow.
+    scales: list[float] = []
+    mean_scaled = [0.0] * k
+    mean_shift = [0.0] * k
+    mean_x = [0.0] * k
+    for column in range(k):
+        if constant_columns[column]:
+            scales.append(1.0)
+            mean_x[column] = anchors[column]
+            continue
+        scale = max((abs(value) for value in design_columns[column]), default=0.0)
+        if scale == 0.0:
+            return ErrorValue("#NUM!", "LINEST known_x's are singular")
+        scales.append(scale)
+        if const:
+            scaled_column = [value / scale for value in design_columns[column]]
+            mean_scaled[column] = _linest_mean_of(scaled_column)
+            mean_shift[column] = mean_scaled[column] * scale
+            mean_x[column] = anchors[column] + mean_shift[column]
+    design_x = [
+        [design_columns[column][row] for column in range(k)]
+        for row in range(count)
+    ]
+    scaled_x = [
+        [
+            0.0
+            if constant_columns[column]
+            else design_x[row][column] / scales[column] - mean_scaled[column]
+            for column in range(k)
+        ]
+        for row in range(count)
+    ]
+    working_x = design_x
+    sum_y = _linest_compensated_sum(working_y)
+    xtx = [[0.0] * k for _ in range(k)]
+    xty = [0.0] * k
+    for a in range(k):
+        if constant_columns[a]:
+            continue
+        xty_raw = _linest_sum_of_products_divided(
+            [(design_x[row][a], working_y[row]) for row in range(count)],
+            scales[a],
+        )
+        xty[a] = xty_raw - mean_scaled[a] * sum_y
+        for b in range(k):
+            if constant_columns[b]:
+                continue
+            xtx_raw = _linest_sum_of_products_scaled(
+                [(design_x[row][a], design_x[row][b]) for row in range(count)],
+                scales[a],
+                scales[b],
+            )
+            sum_da = _linest_sum_of_products_divided(
+                [(design_x[row][a], 1.0) for row in range(count)],
+                scales[a],
+            )
+            sum_db = _linest_sum_of_products_divided(
+                [(design_x[row][b], 1.0) for row in range(count)],
+                scales[b],
+            )
+            xtx[a][b] = (
+                xtx_raw
+                - mean_scaled[a] * sum_db
+                - mean_scaled[b] * sum_da
+                + float(count) * mean_scaled[a] * mean_scaled[b]
+            )
+    # Microsoft drops collinear columns; this evaluator refuses singular multi-IV fits.
+    scaled_inverse = _linest_matrix_inverse(xtx)
+    if isinstance(scaled_inverse, ErrorValue):
+        return scaled_inverse
+    # Direct solve (not inv·xty): inv·xty can turn exact zeros into ~1e-16
+    # noise that a huge response_scale then amplifies into bogus slopes.
+    # When X'y intermediates overflow, skip the solve and frexp-fold slopes
+    # from (inv·scaled_x)·y/x_scale (empty slopes_working → frexp residual path).
+    use_frexp_slopes = any(not math.isfinite(value) for value in xty)
+    slopes_working: list[float] = []
+    slopes: list[float] = []
+    if not use_frexp_slopes:
+        solved = _linest_solve(xtx, xty)
+        # Inverse already proved full rank; a solve #NUM! here is overflow in
+        # the elimination RHS (e.g. 1e308·2), so fall through to frexp slopes.
+        if isinstance(solved, ErrorValue):
+            use_frexp_slopes = True
+        else:
+            slopes_working = solved
+            slopes = [
+                0.0 if slope_working == 0.0 else slope_working / scales[index]
+                for index, slope_working in enumerate(slopes_working)
+            ]
+            use_frexp_slopes = any(not math.isfinite(slope) for slope in slopes)
+    if use_frexp_slopes:
+        slopes = [
+            _linest_sum_of_products_divided(
+                [
+                    (
+                        sum(
+                            scaled_inverse[index][column] * scaled_x[row][column]
+                            for column in range(k)
+                        ),
+                        working_y[row],
+                    )
+                    for row in range(count)
+                ],
+                scales[index],
+            )
+            for index in range(k)
+        ]
+        slopes_working = []
+    # Slopes from the solve predict working_y (scaled-centered when const).
+    # When response_scale is active, fold it with x_scale via frexp so a
+    # nonzero working slope cannot underflow through /x_scale before
+    # ×response_scale restores its units (exact 0 stays 0).
+    if response_scale != 1.0:
+        if slopes_working:
+            slopes = [
+                (
+                    0.0
+                    if slope_working == 0.0
+                    else _linest_sum_of_products_scaled(
+                        [(slope_working, response_scale)],
+                        scales[index],
+                        1.0,
+                    )
+                )
+                for index, slope_working in enumerate(slopes_working)
+            ]
+        else:
+            slopes = [
+                (
+                    0.0
+                    if slope == 0.0
+                    else _linest_sum_of_products_scaled(
+                        [(slope, response_scale)], 1.0, 1.0
+                    )
+                )
+                for slope in slopes
+            ]
+    if any(not math.isfinite(slope) for slope in slopes):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    if const:
+        # Frexp-aligned sum of (anchor_y, mean_shift_y, -slope*anchor,
+        # -slope*mean_shift) so canceling huge slope*anchor products cannot
+        # overflow before compensation, while low-order mix-magnitude terms
+        # (e.g. 1e16+1) still survive the shared mantissa sum.
+        intercept_factors: list[tuple[float, float]] = [
+            (anchor_y, 1.0),
+            (mean_shift_y, 1.0),
+        ]
+        for slope, anchor in zip(slopes, anchors, strict=True):
+            intercept_factors.append((-slope, anchor))
+        for slope, shift in zip(slopes, mean_shift, strict=True):
+            intercept_factors.append((-slope, shift))
+        intercept = _linest_sum_of_products(intercept_factors)
+    else:
+        intercept = 0.0
+    if not math.isfinite(intercept):
+        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+    if not want_stats:
+        # Coefficient-only: skip residual squares (can overflow for huge slopes)
+        # and skip scaled-covariance packaging used only for SE.
+        return slopes, intercept, 0.0, 0.0, 1.0, [], [], [], float(count)
+    if slopes_working:
+        fitted_working = [
+            sum(slope * x for slope, x in zip(slopes_working, scaled_row, strict=True))
+            for scaled_row in scaled_x
+        ]
+    elif response_scale != 1.0:
+        # Frexp residuals in scaled-centered coordinates (slopes were restored).
+        fitted_working = [
+            _linest_sum_of_products(
+                [
+                    (slope / response_scale, x)
+                    for slope, x in zip(slopes, scaled_row, strict=True)
+                ]
+            )
+            for scaled_row in scaled_x
+        ]
+    else:
+        # Frexp residuals vs working_x so canceling huge slope*x cannot overflow.
+        fitted_working = [
+            _linest_sum_of_products(
+                [(slope, x) for slope, x in zip(slopes, working_row, strict=True)]
+            )
+            for working_row in working_x
+        ]
+    # Sum-of-squares in working_y units so tiny finite y cannot underflow both
+    # ssresid and sstotal to 0 (false perfect fit). When the response was
+    # scale-centered, working_y is already O(1) and y_scale is response_scale
+    # (never inner·response_scale, which overflows near ±1.7e308); otherwise
+    # divide by max|working_y| as before. Stats restore sey / displayed SS via
+    # y_scale; R² and F use the scale-free ratio.
+    if response_scale != 1.0:
+        ssresid = sum(
+            (y - yhat) ** 2 for y, yhat in zip(working_y, fitted_working, strict=True)
+        )
+        sstotal = sum(y * y for y in working_y)
+        y_scale = response_scale
+    else:
+        y_scale = max((abs(value) for value in working_y), default=0.0)
+        y_scale = 1.0 if y_scale == 0.0 else y_scale
+        ssresid = sum(
+            ((y - yhat) / y_scale) ** 2
+            for y, yhat in zip(working_y, fitted_working, strict=True)
+        )
+        sstotal = sum((y / y_scale) ** 2 for y in working_y)
+    # Keep the inverse in scaled units; SE divides by scales after sqrt so an
+    # unrepresentable original-space covariance never blocks a representable SE.
+    return (
+        slopes,
+        intercept,
+        ssresid,
+        sstotal,
+        y_scale,
+        scaled_inverse,
+        scales,
+        mean_x,
+        float(count),
+    )
 
 
 def _linest_stats_array(
@@ -8120,6 +8790,121 @@ def _linest_stats_array(
     )
 
 
+def _linest_stats_array_multi(
+    slopes: list[float],
+    intercept: float,
+    ssresid: float,
+    sstotal: float,
+    y_scale: float,
+    scaled_inverse: list[list[float]],
+    scales: list[float],
+    mean_x: list[float],
+    count: float,
+    const: bool,
+) -> tuple[tuple[object, ...], ...]:
+    """Microsoft LINEST stats layout for multiple independent variables.
+
+    ``ssresid`` / ``sstotal`` are sums of squares of ``working_y / y_scale``;
+    ``y_scale`` restores ``sey`` and displayed SS. Standard errors use the
+    scaled (X'X)^-1 diagonals divided by column scales after the square root,
+    so an unrepresentable original-space covariance cannot spoil a
+    representable SE.
+    """
+    k = len(slopes)
+    width = k + 1
+    df = count - (float(k + 1) if const else float(k))
+    # Multi-x normal equations leave tiny binary64 residuals on exact fits;
+    # treat a residual negligible vs sstotal as a perfect fit (Workbook Forge profile).
+    if ssresid > 0 and (
+        (sstotal > 0 and ssresid / sstotal < 1e-14) or (sstotal == 0 and ssresid < 1e-18)
+    ):
+        ssresid = 0.0
+    ssreg = sstotal - ssresid
+    na = ErrorValue("#N/A", "LINEST statistic is not defined for this column")
+    if df <= 0 or ssresid < 0:
+        sey: object = ErrorValue("#NUM!", "LINEST degrees of freedom are invalid")
+        se_values: list[object] = [sey] * width
+        f_stat: object = sey
+    elif ssresid == 0:
+        sey = 0.0
+        se_values = [0.0] * k
+        se_values.append(
+            0.0 if const else ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE")
+        )
+        f_stat = ErrorValue("#NUM!", "LINEST F is undefined for a perfect fit")
+    else:
+        sey = y_scale * math.sqrt(ssresid / df)
+        se_values = []
+        for index in range(k):
+            diag_scaled = scaled_inverse[index][index]
+            scale = scales[index]
+            if scale == 0.0 or diag_scaled <= 0:
+                se_values.append(ErrorValue("#NUM!", "LINEST se_m undefined"))
+                continue
+            # (sey * sqrt(diag_scaled)) / scale — never form diag_scaled/scale^2.
+            value = (sey * math.sqrt(diag_scaled)) / scale
+            se_values.append(
+                value
+                if math.isfinite(value)
+                else ErrorValue("#NUM!", "LINEST se_m undefined")
+            )
+        if const:
+            mean_scaled: list[float] = []
+            mean_ok = True
+            for column in range(k):
+                if scales[column] == 0.0:
+                    mean_ok = False
+                    break
+                shifted = mean_x[column] / scales[column]
+                if not math.isfinite(shifted):
+                    mean_ok = False
+                    break
+                mean_scaled.append(shifted)
+            if not mean_ok:
+                se_values.append(ErrorValue("#NUM!", "LINEST seb undefined"))
+            else:
+                mean_quad = sum(
+                    mean_scaled[a]
+                    * sum(
+                        scaled_inverse[a][b] * mean_scaled[b] for b in range(k)
+                    )
+                    for a in range(k)
+                )
+                diag_b = 1.0 / count + mean_quad
+                if diag_b > 0 and math.isfinite(diag_b):
+                    value = sey * math.sqrt(diag_b)
+                    se_values.append(
+                        value
+                        if math.isfinite(value)
+                        else ErrorValue("#NUM!", "LINEST seb undefined")
+                    )
+                else:
+                    se_values.append(ErrorValue("#NUM!", "LINEST seb undefined"))
+        else:
+            se_values.append(ErrorValue("#N/A", "LINEST seb unavailable when const is FALSE"))
+        f_stat = (ssreg / float(k)) / (ssresid / df) if ssresid > 0 and k > 0 else ErrorValue(
+            "#NUM!", "LINEST F undefined"
+        )
+    r2 = 1.0 if sstotal == 0 else ssreg / sstotal
+    # Restore original-space SS for the stats block without materializing
+    # y_scale**2 (that overflows near 1e154 even when value*scale**2 fits).
+    # May still underflow when the true squares are below binary64; R²/sey/F
+    # already used scaled units.
+    ssreg_out = _linest_mul_by_square(ssreg, y_scale)
+    ssresid_out = _linest_mul_by_square(ssresid, y_scale)
+    # Microsoft returns coefficients as {mn,...,m1,b}.
+    coeff_row = tuple(reversed(slopes)) + (intercept,)
+    se_row = tuple(reversed(se_values[:-1])) + (se_values[-1],)
+    pad = (na,) * (width - 2)
+    return (
+        coeff_row,
+        se_row,
+        (r2, sey) + pad,
+        (f_stat, df) + pad,
+        (ssreg_out, ssresid_out) + pad,
+    )
+
+
 def _regression_array_call(
     name: str,
     children: tuple[_Node, ...],
@@ -8127,10 +8912,88 @@ def _regression_array_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x)."""
+    """LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions."""
     arity_error = _arity_range(name, 1, 4, len(children))
     if arity_error is not None:
         return arity_error
+
+    if name == "LINEST":
+        ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
+        if isinstance(ys_matrix, ErrorValue):
+            return ys_matrix
+        if len(children) > 1 and children[1].kind != "missing":
+            xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+                children[1], cells, sheet_name, budget
+            )
+            if isinstance(xs_matrix, ErrorValue):
+                return xs_matrix
+        else:
+            xs_matrix = None
+        design = _regression_observation_design(ys_matrix, xs_matrix)
+        if isinstance(design, ErrorValue):
+            return design
+        ys, xs_rows = design
+        const = _optional_logical_argument(
+            children[2] if len(children) > 2 else None,
+            True,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(const, ErrorValue):
+            return const
+        stats = _optional_logical_argument(
+            children[3] if len(children) > 3 else None,
+            False,
+            cells,
+            sheet_name,
+            budget,
+            name,
+        )
+        if isinstance(stats, ErrorValue):
+            return stats
+        if len(xs_rows[0]) == 1:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
+            if not stats:
+                return _formula_array_result(((slope, intercept),))
+            return _formula_array_result(
+                _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
+            )
+        fit_multi = _fit_multiple(ys, xs_rows, const, stats)
+        if isinstance(fit_multi, ErrorValue):
+            return fit_multi
+        (
+            slopes,
+            intercept,
+            ssresid,
+            sstotal,
+            y_scale,
+            scaled_inverse,
+            scales,
+            mean_x,
+            count,
+        ) = fit_multi
+        if not stats:
+            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
+        return _formula_array_result(
+            _linest_stats_array_multi(
+                slopes,
+                intercept,
+                ssresid,
+                sstotal,
+                y_scale,
+                scaled_inverse,
+                scales,
+                mean_x,
+                count,
+                const,
+            )
+        )
 
     ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
     if isinstance(ys, ErrorValue):
@@ -8218,15 +9081,7 @@ def _regression_array_call(
         rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
         return _formula_array_result(((slope, intercept),) + rows[1:])
 
-    fit = _fit_line(ys, xs, const)
-    if isinstance(fit, ErrorValue):
-        return fit
-    slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
-    if not stats:
-        return _formula_array_result(((slope, intercept),))
-    return _formula_array_result(
-        _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
-    )
+    return ErrorValue("#NAME?", f"unsupported regression array function {name}")
 
 
 # Scalar math, bitwise/BASE, and XOR (peeled from __init__).

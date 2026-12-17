@@ -20,6 +20,64 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Multi-IV LINEST (2+ independent variables)
+
+- **Change:** Dual-engine `LINEST` multiple regression via normal equations in
+  `worksheet_functions` (Python + Rust). Column (or transposed row) known_y's
+  with multi-column/row known_x's return `{mn,...,m1,b}` and the optional stats
+  block (se from `(X'X)^-1`, df=`n-k-1`, F with k numerator df). With `const`
+  TRUE, predictors are centered before the solve so large-offset known_x stay
+  well-conditioned (independent `{3,2,-199999995}` offset fixture). Predictor
+  columns are max-abs scaled before a scale-aware pivot floor (coeffs and
+  covariance transformed back) so mixed-unit full-rank designs succeed while
+  centered collinear predictors still return `#NUM!`; predictor count is
+  capped at the matrix 64-dimension bound and underdetermined designs refuse
+  before allocating normal equations. Covariance unscale runs only when stats
+  are requested so tiny-scale underflow cannot spoil coefficient-only results.
+  Fixtures also pin exact 2-IV coefficients and ROUND/F/r² stats; singular
+  designs `#NUM!` (no collinear-column drop). Covariance unscale divides each
+  column scale separately so large-scale products do not overflow representable
+  SE. Constant predictors with const TRUE stay zero after centering (no
+  roundoff-normalized unit column); residuals use centered/scaled coordinates
+  so large-offset perfect fits keep R²=1. Predictor means use an
+  observation-sized anchor before averaging (predictors and response);
+  equal-length single-predictor vectors keep the one-variable path across
+  orientations. Intercept reconstruction keeps anchors and mean-shifts
+  separate so large-magnitude means cannot round away the shift; coefficient-
+  only fits return before residual squares so huge slopes cannot overflow
+  `ssresid`. Multi-IV standard errors use scaled `(X'X)^-1` diagonals divided
+  by column scales after the square root so an unrepresentable original-space
+  covariance cannot spoil a representable SE. Intercept reconstruction
+  frexp-aligns signed anchor/mean-shift products (with Dekker product errors)
+  before a compensated sum; observation anchoring falls back when opposite-sign
+  subtraction overflows or when `anchor+(value-anchor)` cannot restore a
+  smaller observation; `X'y` uses raw working responses (no materialized
+  `y/y_scale`) with a frexp/Dekker `(inv·scaled_x)·y/x_scale` fallback when
+  intermediates overflow; residual/total SS use response-scaled coordinates
+  so tiny finite y cannot underflow into a false perfect fit. Wide-range y
+  (const TRUE/FALSE), huge finite y, canceling anchors, and tiny unused
+  predictors cannot drop or overflow representable coeffs. Coverage/catalog
+  counts unchanged (`LINEST` already conformance-tested); fixtures 4,418→4,469 (restacked onto main through Formula Lab #293 and crate license-file checksums #301 / `54947f1`).
+  Displayed multi-IV SS restore uses range-safe `value·scale·scale` (no
+  materialized `y_scale²`) so scales near `1e154` keep representable ssreg /
+  ssresid. Multi-IV `X'y` uses compensated product sums so canceling huge y
+  (e.g. `±1e16` with ±1 leftovers) cannot drop a unit from a representable
+  cross-product. Predictor columns and the anchored response scale before mean
+  subtraction so `±1.7e308` zero-anchor designs and asymmetric opposite-sign y
+  stay finite; `X'X`/`X'y` frexp-fold
+  `design·y/scale` so tiny predictors under a huge column scale are not lost.
+  Working slopes use a direct normal-equation solve (exact zeros survive);
+  response-scale restore frexp-folds `working·response_scale/x_scale` so a
+  nonzero working slope cannot underflow through `/x_scale` before units are
+  restored. Full-array scale-before-y-mean fixture `{0,1.7e308,0}`; combine
+  response/x-scale underflow guard.
+- **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
+  collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  independent arithmetic (often via `ROUND`) only — never from either engine.
+  Array preview only (no spill). Did not edit `__init__.py` / `lib.rs` Call
+  early arms.
+
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 
 - **Change:** Dual-engine INDEX attaches reference provenance only when its

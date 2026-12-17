@@ -2,9 +2,9 @@
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
-//! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, simple closed-form
-//! financial leftovers, discount/maturity securities, coupon-bond
-//! pricing/duration/accrued interest, and SUBTOTAL/AGGREGATE.
+//! WORKINGDAY*/NETWORKDAYS*, simple closed-form financial leftovers,
+//! discount/maturity securities, coupon-bond pricing/duration/accrued
+//! interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -5878,6 +5878,14 @@ fn matrix_determinant(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
 
 #[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
 fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    matrix_inverse_with_pivot_floor(matrix, 0.0)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn matrix_inverse_with_pivot_floor(
+    matrix: &[Vec<f64>],
+    pivot_floor: f64,
+) -> Result<Vec<Vec<f64>>, FormulaError> {
     let n = matrix.len();
     let mut work = Vec::with_capacity(n);
     for (i, row) in matrix.iter().enumerate() {
@@ -5895,7 +5903,7 @@ fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
                 pivot = row;
             }
         }
-        if best == 0.0 {
+        if best <= pivot_floor {
             return Err(FormulaError::Num);
         }
         if pivot != column {
@@ -5928,6 +5936,303 @@ fn matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
         inverse.push(slice);
     }
     Ok(inverse)
+}
+
+fn linest_pivot_floor(matrix: &[Vec<f64>]) -> Result<f64, FormulaError> {
+    // Scale-aware pivot floor for LINEST normal equations; singular → #NUM!.
+    let scale = matrix
+        .iter()
+        .flat_map(|row| row.iter())
+        .map(|value| value.abs())
+        .fold(0.0_f64, f64::max);
+    if scale == 0.0 {
+        return Err(FormulaError::Num);
+    }
+    Ok(scale * (matrix.len().max(1) as f64) * 1e-12)
+}
+
+fn linest_matrix_inverse(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, FormulaError> {
+    // Scale-aware rank floor so centered collinear predictors → #NUM!.
+    // Callers column-normalize predictors first so mixed units stay full-rank.
+    let pivot_floor = linest_pivot_floor(matrix)?;
+    matrix_inverse_with_pivot_floor(matrix, pivot_floor)
+}
+
+#[allow(clippy::needless_range_loop)] // in-place Gauss-Jordan indexes the augmented matrix
+fn linest_solve(matrix: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>, FormulaError> {
+    // Solve matrix · x = rhs with the same LINEST pivot floor as the inverse.
+    // Direct elimination keeps exact zeros that inverse · rhs can turn into
+    // ~1e-16 noise (later amplified by a huge response scale).
+    let pivot_floor = linest_pivot_floor(matrix)?;
+    let n = matrix.len();
+    if n == 0 || rhs.len() != n || matrix.iter().any(|row| row.len() != n) {
+        return Err(FormulaError::Num);
+    }
+    let mut work = Vec::with_capacity(n);
+    for (index, row) in matrix.iter().enumerate() {
+        let mut extended = row.clone();
+        extended.push(rhs[index]);
+        work.push(extended);
+    }
+    for column in 0..n {
+        let mut pivot = column;
+        let mut best = work[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = work[row][column].abs();
+            if candidate > best {
+                best = candidate;
+                pivot = row;
+            }
+        }
+        if best <= pivot_floor {
+            return Err(FormulaError::Num);
+        }
+        if pivot != column {
+            work.swap(column, pivot);
+        }
+        let pivot_value = work[column][column];
+        let scale = 1.0 / pivot_value;
+        for col in column..=n {
+            work[column][col] *= scale;
+        }
+        for row in 0..n {
+            if row == column {
+                continue;
+            }
+            let factor = work[row][column];
+            if factor == 0.0 {
+                continue;
+            }
+            for col in column..=n {
+                work[row][col] -= factor * work[column][col];
+            }
+        }
+    }
+    let mut solution = Vec::with_capacity(n);
+    for row in work {
+        let value = row[n];
+        if !value.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        solution.push(value);
+    }
+    Ok(solution)
+}
+
+fn linest_compensated_sum(values: &[f64]) -> f64 {
+    // Neumaier compensated sum so large opposite terms do not erase small ones
+    // when reconstructing the multi-IV intercept from anchors/mean-shifts.
+    let mut sum = 0.0;
+    let mut correction = 0.0;
+    for &value in values {
+        let temporary = sum + value;
+        if sum.abs() >= value.abs() {
+            correction += (sum - temporary) + value;
+        } else {
+            correction += (value - temporary) + sum;
+        }
+        sum = temporary;
+    }
+    sum + correction
+}
+
+fn linest_frexp(value: f64) -> (f64, i32) {
+    // Match libm/Python frexp: value = mantissa * 2^exp with |mantissa| in [0.5, 1).
+    if value == 0.0 || !value.is_finite() {
+        return (value, 0);
+    }
+    let bits = value.to_bits();
+    let sign = bits & (1u64 << 63);
+    let mut exp_bits = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    if exp_bits == 0 {
+        // Subnormal: scale into the normal range, then adjust the exponent.
+        let (mantissa, exponent) = linest_frexp(value * f64::from_bits(0x4350_0000_0000_0000));
+        return (mantissa, exponent - 54);
+    }
+    // Encoded exponent 1022 ⇒ unbiased -1, so mantissa ∈ [0.5, 1).
+    exp_bits -= 1022;
+    let mantissa = f64::from_bits(sign | (0x3feu64 << 52) | frac);
+    (mantissa, exp_bits)
+}
+
+fn linest_ldexp(mantissa: f64, exponent: i32) -> f64 {
+    // Match libm/Python ldexp: mantissa * 2^exponent.
+    if mantissa == 0.0 || !mantissa.is_finite() {
+        return mantissa;
+    }
+    let bits = mantissa.to_bits();
+    let sign = bits & (1u64 << 63);
+    let exp_bits = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    if exp_bits == 0 {
+        return mantissa * 2f64.powi(exponent);
+    }
+    let new_exp = i64::from(exp_bits) + i64::from(exponent);
+    if new_exp >= 0x7ff {
+        return f64::copysign(f64::INFINITY, mantissa);
+    }
+    if new_exp <= 0 {
+        return mantissa * 2f64.powi(exponent);
+    }
+    f64::from_bits(sign | ((new_exp as u64) << 52) | frac)
+}
+
+// Veltkamp split factor for binary64 Dekker two-product (2^27 + 1).
+const LINEST_VELTKAMP_SPLIT: f64 = 134_217_729.0;
+
+fn linest_two_product(left: f64, right: f64) -> (f64, f64) {
+    // Error-free transformation: left*right = hi + lo in float arithmetic.
+    let hi = left * right;
+    let left_scaled = LINEST_VELTKAMP_SPLIT * left;
+    let left_hi = left_scaled - (left_scaled - left);
+    let left_lo = left - left_hi;
+    let right_scaled = LINEST_VELTKAMP_SPLIT * right;
+    let right_hi = right_scaled - (right_scaled - right);
+    let right_lo = right - right_hi;
+    let lo =
+        ((left_hi * right_hi - hi) + left_hi * right_lo + left_lo * right_hi) + left_lo * right_lo;
+    (hi, lo)
+}
+
+fn linest_mul_by_square(value: f64, scale: f64) -> f64 {
+    // Return value * scale * scale without requiring scale*scale to fit.
+    // Materializing scale² first overflows for scales near 1e154 even when
+    // value * scale² is a representable finite sum of squares.
+    if value == 0.0 || scale == 0.0 {
+        return 0.0;
+    }
+    let mid = value * scale;
+    if mid.is_finite() {
+        let product = mid * scale;
+        if product.is_finite() {
+            return product;
+        }
+    }
+    let (mantissa_value, exp_value) = linest_frexp(value);
+    let (mantissa_scale, exp_scale) = linest_frexp(scale);
+    linest_ldexp(
+        mantissa_value * mantissa_scale * mantissa_scale,
+        exp_value + 2 * exp_scale,
+    )
+}
+
+fn linest_sum_of_products(factors: &[(f64, f64)]) -> f64 {
+    // sum(a_i * b_i) via frexp alignment + Dekker product errors.
+    linest_sum_of_products_divided(factors, 1.0)
+}
+
+fn linest_sum_of_products_divided(factors: &[(f64, f64)], divisor: f64) -> f64 {
+    // sum(a_i * b_i / divisor) via frexp alignment + Dekker product errors.
+    // Folding divisor into the shared exponent keeps results representable
+    // when sum(a*b) overflows but sum(a*b)/divisor fits (and when a global
+    // y/y_scale would underflow small responses before the sum).
+    linest_sum_of_products_scaled(factors, divisor, 1.0)
+}
+
+fn linest_sum_of_products_scaled(factors: &[(f64, f64)], scale_left: f64, scale_right: f64) -> f64 {
+    // sum(a_i * b_i / (scale_left * scale_right)) via frexp + Dekker.
+    // Folding both scales into the shared exponent avoids materializing
+    // scale_left*scale_right (can overflow) and avoids materializing
+    // a/scale (can underflow a tiny predictor before multiplying by b).
+    if scale_left == 0.0 || scale_right == 0.0 {
+        return f64::NAN;
+    }
+    let (mantissa_left_scale, exp_left_scale) = linest_frexp(scale_left);
+    let (mantissa_right_scale, exp_right_scale) = linest_frexp(scale_right);
+    let mantissa_divisor = mantissa_left_scale * mantissa_right_scale;
+    let exp_divisor = exp_left_scale + exp_right_scale;
+    let mut mantissas = Vec::new();
+    let mut exponents = Vec::new();
+    for &(left, right) in factors {
+        if left == 0.0 || right == 0.0 {
+            continue;
+        }
+        let (mantissa_left, exp_left) = linest_frexp(left);
+        let (mantissa_right, exp_right) = linest_frexp(right);
+        let (product_hi, product_lo) = linest_two_product(mantissa_left, mantissa_right);
+        let exp = exp_left + exp_right - exp_divisor;
+        mantissas.push(product_hi / mantissa_divisor);
+        exponents.push(exp);
+        if product_lo != 0.0 {
+            mantissas.push(product_lo / mantissa_divisor);
+            exponents.push(exp);
+        }
+    }
+    if mantissas.is_empty() {
+        return 0.0;
+    }
+    let exp_max = *exponents.iter().max().unwrap_or(&0);
+    let aligned: Vec<f64> = mantissas
+        .iter()
+        .zip(exponents.iter())
+        .map(|(mantissa, exponent)| linest_ldexp(*mantissa, *exponent - exp_max))
+        .collect();
+    linest_ldexp(linest_compensated_sum(&aligned), exp_max)
+}
+
+fn linest_anchor_shift(values: &[f64]) -> (f64, Vec<f64>) {
+    // Subtract an observation anchor when every difference stays exact.
+    // Opposite-sign magnitudes near the float limit (e.g. 1e308 - (-1e308))
+    // overflow; fall back to a zero anchor and the original values so later
+    // column scaling can still center a full-rank design. Also fall back when
+    // anchor + (value - anchor) != value — that rounding drops a smaller
+    // observation (e.g. 1e-200 - 1e200) and would permanently lose its
+    // contribution to the fit.
+    if values.is_empty() {
+        return (0.0, Vec::new());
+    }
+    let anchor = values[0];
+    let shifted: Vec<f64> = values.iter().map(|value| value - anchor).collect();
+    if !shifted.iter().all(|value| value.is_finite()) {
+        return (0.0, values.to_vec());
+    }
+    for (value, diff) in values.iter().zip(shifted.iter()) {
+        if anchor + *diff != *value {
+            return (0.0, values.to_vec());
+        }
+    }
+    (anchor, shifted)
+}
+
+fn linest_mean_of(values: &[f64]) -> f64 {
+    // Average without summing values that can overflow when the mean fits.
+    // Dividing each term by n before adding keeps e.g. two -1e308 shifts
+    // (mean -5e307) representable; summing first overflows f64.
+    if values.is_empty() {
+        return 0.0;
+    }
+    let count = values.len() as f64;
+    let terms: Vec<f64> = values.iter().map(|value| value / count).collect();
+    linest_compensated_sum(&terms)
+}
+
+#[allow(dead_code)]
+fn linest_column_scales(rows: &[Vec<f64>], k: usize) -> Result<Vec<f64>, FormulaError> {
+    let mut scales = Vec::with_capacity(k);
+    for column in 0..k {
+        let scale = rows
+            .iter()
+            .map(|row| row[column].abs())
+            .fold(0.0_f64, f64::max);
+        if scale == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        scales.push(scale);
+    }
+    Ok(scales)
+}
+
+#[allow(dead_code)]
+fn linest_scale_rows(rows: &[Vec<f64>], scales: &[f64]) -> Vec<Vec<f64>> {
+    rows.iter()
+        .map(|row| {
+            row.iter()
+                .zip(scales.iter())
+                .map(|(value, scale)| value / scale)
+                .collect()
+        })
+        .collect()
 }
 
 pub(super) fn matrix_call(
@@ -10006,19 +10311,104 @@ fn collect_regression_vector(
         let length = default_length.ok_or(FormulaError::Value)?;
         return Ok((1..=length).map(|index| index as f64).collect());
     }
-    let matrix = calc_value_matrix(argument(expression, env)?);
-    let mut numbers = Vec::new();
-    for value in matrix.into_iter().flatten() {
-        match value {
-            Value::Error(error) => return Err(error),
-            Value::Number(number) => numbers.push(number),
-            _ => return Err(FormulaError::Value),
-        }
+    let matrix = collect_regression_matrix(Some(expression), env)?;
+    Ok(matrix.into_iter().flatten().collect())
+}
+
+fn collect_regression_matrix(
+    expression: Option<&Expr>,
+    env: &Environment<'_>,
+) -> Result<Vec<Vec<f64>>, FormulaError> {
+    let Some(expression) = expression else {
+        return Err(FormulaError::Value);
+    };
+    if matches!(expression, Expr::Missing) {
+        return Err(FormulaError::Value);
     }
-    if numbers.is_empty() {
+    let matrix = calc_value_matrix(argument(expression, env)?);
+    if matrix.is_empty() || matrix[0].is_empty() {
         return Err(FormulaError::NA);
     }
-    Ok(numbers)
+    let width = matrix[0].len();
+    let mut rows = Vec::with_capacity(matrix.len());
+    for row in matrix {
+        if row.len() != width {
+            return Err(FormulaError::Value);
+        }
+        let mut numbers = Vec::with_capacity(width);
+        for value in row {
+            match value {
+                Value::Error(error) => return Err(error),
+                Value::Number(number) => numbers.push(number),
+                _ => return Err(FormulaError::Value),
+            }
+        }
+        rows.push(numbers);
+    }
+    Ok(rows)
+}
+
+fn regression_observation_design(
+    ys_matrix: &[Vec<f64>],
+    xs_matrix: Option<&[Vec<f64>]>,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>), FormulaError> {
+    let y_rows = ys_matrix.len();
+    let y_cols = ys_matrix.first().map_or(0, Vec::len);
+    if y_rows == 0 || y_cols == 0 {
+        return Err(FormulaError::NA);
+    }
+
+    if y_cols == 1 {
+        let ys: Vec<f64> = ys_matrix.iter().map(|row| row[0]).collect();
+        let xs_rows = match xs_matrix {
+            None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+            Some(xs) => {
+                // Column known_y with a single-predictor row known_x.
+                if xs.len() == 1 && xs[0].len() == ys.len() {
+                    return Ok((ys, xs[0].iter().map(|value| vec![*value]).collect()));
+                }
+                if xs.len() != ys.len() {
+                    return Err(FormulaError::Ref);
+                }
+                xs.to_vec()
+            }
+        };
+        return Ok((ys, xs_rows));
+    }
+
+    if y_rows == 1 {
+        let ys = ys_matrix[0].clone();
+        let xs_rows = match xs_matrix {
+            None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+            Some(xs) => {
+                // Row known_y with a single-predictor column known_x.
+                if xs.len() == ys.len() && xs.iter().all(|row| row.len() == 1) {
+                    return Ok((ys, xs.iter().map(|row| vec![row[0]]).collect()));
+                }
+                if xs.is_empty() || xs[0].len() != ys.len() {
+                    return Err(FormulaError::Ref);
+                }
+                let k = xs.len();
+                (0..ys.len())
+                    .map(|index| (0..k).map(|variable| xs[variable][index]).collect())
+                    .collect()
+            }
+        };
+        return Ok((ys, xs_rows));
+    }
+
+    let ys: Vec<f64> = ys_matrix.iter().flatten().copied().collect();
+    let xs_rows = match xs_matrix {
+        None => (1..=ys.len()).map(|index| vec![index as f64]).collect(),
+        Some(xs) => {
+            let flat: Vec<f64> = xs.iter().flatten().copied().collect();
+            if flat.len() != ys.len() {
+                return Err(FormulaError::Ref);
+            }
+            flat.into_iter().map(|value| vec![value]).collect()
+        }
+    };
+    Ok((ys, xs_rows))
 }
 
 #[allow(clippy::type_complexity)]
@@ -10064,6 +10454,422 @@ fn fit_line(
         let sstotal = ys.iter().map(|y| y * y).sum::<f64>();
         Ok((slope, intercept, ssresid, sstotal, ss_xx, 0.0, count))
     }
+}
+
+#[allow(clippy::type_complexity)]
+fn fit_multiple(
+    ys: &[f64],
+    xs_rows: &[Vec<f64>],
+    const_term: bool,
+    want_stats: bool,
+) -> Result<
+    (
+        Vec<f64>,
+        f64,
+        f64,
+        f64,
+        f64,
+        Vec<Vec<f64>>,
+        Vec<f64>,
+        Vec<f64>,
+        f64,
+    ),
+    FormulaError,
+> {
+    // With const TRUE, center predictors/y before normal equations so large
+    // predictor offsets stay well-conditioned (observation anchors only when
+    // subtraction preserves every value exactly). Column-scale predictors
+    // before the rank floor so mixed units stay full-rank; transform coeffs
+    // back. Residual/total SS use response-scaled coordinates plus y_scale so
+    // tiny finite responses cannot underflow into a false perfect fit. Return
+    // the scaled (X'X)^-1 (plus scales and means) only when want_stats so SE
+    // can avoid materializing an unscaled covariance that may under/overflow.
+    // Bound predictor count before O(k^2) allocation; rank-deficient → #NUM!.
+    if ys.is_empty() || ys.len() != xs_rows.len() {
+        return Err(FormulaError::NA);
+    }
+    let k = xs_rows.first().map_or(0, Vec::len);
+    if k < 1 || xs_rows.iter().any(|row| row.len() != k) {
+        return Err(FormulaError::Value);
+    }
+    let count = ys.len();
+    if k > MATRIX_MAX_DIM {
+        return Err(FormulaError::Num);
+    }
+    let params = if const_term { k + 1 } else { k };
+    if count < params {
+        return Err(FormulaError::Num);
+    }
+    let mut mean_x = vec![0.0; k];
+    let constant_columns: Vec<bool> = if const_term {
+        // Exact constant predictors are collinear with the intercept. Force a
+        // zero centered column so scale normalization cannot magnify mean
+        // roundoff (e.g. repeated 0.1) into a fake unit column.
+        (0..k)
+            .map(|column| {
+                let first = xs_rows[0][column];
+                xs_rows.iter().all(|row| row[column] == first)
+            })
+            .collect()
+    } else {
+        vec![false; k]
+    };
+    let anchors: Vec<f64>;
+    let design_columns: Vec<Vec<f64>>;
+    let anchor_y;
+    let mean_shift_y;
+    let working_y: Vec<f64>;
+    let response_scale: f64;
+    if const_term {
+        // Subtract observation-sized anchors before averaging so means near
+        // 1e16 (predictors or response) are not rounded away from the sample.
+        // Per-column/y fallback when opposite-sign subtraction overflows.
+        let mut shifted_columns: Vec<Vec<f64>> = Vec::with_capacity(k);
+        let mut anchor_values = Vec::with_capacity(k);
+        for column in 0..k {
+            let column_values: Vec<f64> = xs_rows.iter().map(|row| row[column]).collect();
+            let (anchor, shifted) = linest_anchor_shift(&column_values);
+            anchor_values.push(anchor);
+            shifted_columns.push(shifted);
+        }
+        anchors = anchor_values;
+        design_columns = shifted_columns;
+        let (anchor_y_value, shifted_y) = linest_anchor_shift(ys);
+        anchor_y = anchor_y_value;
+        // Form the mean in scaled units so opposite-sign totals near ±1.7e308
+        // stay representable, then subtract in original units when finite.
+        // Only when value−mean overflows (asymmetric opposite-sign y) keep the
+        // scaled-centered working response and restore slopes afterward —
+        // always scaling would underflow wide-range y (e.g. ±1e200 with ±1e-200).
+        let scale_y = shifted_y
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        let scale_y = if scale_y == 0.0 { 1.0 } else { scale_y };
+        let scaled_for_mean: Vec<f64> = shifted_y.iter().map(|value| value / scale_y).collect();
+        let mean_scaled_y = linest_mean_of(&scaled_for_mean);
+        mean_shift_y = mean_scaled_y * scale_y;
+        let centered: Vec<f64> = shifted_y.iter().map(|value| value - mean_shift_y).collect();
+        if centered.iter().any(|value| !value.is_finite()) {
+            response_scale = scale_y;
+            working_y = shifted_y
+                .iter()
+                .map(|value| value / response_scale - mean_scaled_y)
+                .collect();
+        } else {
+            response_scale = 1.0;
+            working_y = centered;
+        }
+    } else {
+        anchors = vec![0.0; k];
+        design_columns = (0..k)
+            .map(|column| xs_rows.iter().map(|row| row[column]).collect())
+            .collect();
+        anchor_y = 0.0;
+        mean_shift_y = 0.0;
+        working_y = ys.to_vec();
+        response_scale = 1.0;
+    }
+    // Scale design columns before mean subtraction so huge finite predictors
+    // (e.g. ±1.7e308 with a zero anchor) cannot overflow value−mean into Inf
+    // before column scaling. X'X / X'y use frexp on unscaled design·y so tiny
+    // predictors under a huge column scale are not lost to underflow.
+    let mut scales = Vec::with_capacity(k);
+    let mut mean_scaled = vec![0.0; k];
+    let mut mean_shift = vec![0.0; k];
+    for column in 0..k {
+        if constant_columns[column] {
+            scales.push(1.0);
+            mean_x[column] = anchors[column];
+            continue;
+        }
+        let scale = design_columns[column]
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        if scale == 0.0 {
+            return Err(FormulaError::Num);
+        }
+        scales.push(scale);
+        if const_term {
+            let scaled_column: Vec<f64> = design_columns[column]
+                .iter()
+                .map(|value| value / scale)
+                .collect();
+            mean_scaled[column] = linest_mean_of(&scaled_column);
+            mean_shift[column] = mean_scaled[column] * scale;
+            mean_x[column] = anchors[column] + mean_shift[column];
+        }
+    }
+    let design_x: Vec<Vec<f64>> = (0..count)
+        .map(|row| (0..k).map(|column| design_columns[column][row]).collect())
+        .collect();
+    let scaled_x: Vec<Vec<f64>> = (0..count)
+        .map(|row| {
+            (0..k)
+                .map(|column| {
+                    if constant_columns[column] {
+                        0.0
+                    } else {
+                        design_x[row][column] / scales[column] - mean_scaled[column]
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let working_x = design_x.clone();
+    let sum_y = linest_compensated_sum(&working_y);
+    let mut xtx = vec![vec![0.0; k]; k];
+    let mut xty = vec![0.0; k];
+    for a in 0..k {
+        if constant_columns[a] {
+            continue;
+        }
+        let factors_y: Vec<(f64, f64)> = design_x
+            .iter()
+            .zip(working_y.iter())
+            .map(|(row, y)| (row[a], *y))
+            .collect();
+        let xty_raw = linest_sum_of_products_divided(&factors_y, scales[a]);
+        xty[a] = xty_raw - mean_scaled[a] * sum_y;
+        for b in 0..k {
+            if constant_columns[b] {
+                continue;
+            }
+            let factors_ab: Vec<(f64, f64)> = design_x.iter().map(|row| (row[a], row[b])).collect();
+            let xtx_raw = linest_sum_of_products_scaled(&factors_ab, scales[a], scales[b]);
+            let factors_a: Vec<(f64, f64)> = design_x.iter().map(|row| (row[a], 1.0)).collect();
+            let factors_b: Vec<(f64, f64)> = design_x.iter().map(|row| (row[b], 1.0)).collect();
+            let sum_da = linest_sum_of_products_divided(&factors_a, scales[a]);
+            let sum_db = linest_sum_of_products_divided(&factors_b, scales[b]);
+            xtx[a][b] = xtx_raw - mean_scaled[a] * sum_db - mean_scaled[b] * sum_da
+                + (count as f64) * mean_scaled[a] * mean_scaled[b];
+        }
+    }
+    // Microsoft drops collinear columns; this evaluator refuses singular multi-IV fits.
+    let scaled_inverse = linest_matrix_inverse(&xtx)?;
+    // Direct solve (not inv·xty): inv·xty can turn exact zeros into ~1e-16
+    // noise that a huge response_scale then amplifies into bogus slopes.
+    // When X'y intermediates overflow, skip the solve and frexp-fold slopes
+    // from (inv·scaled_x)·y/x_scale (empty slopes_working → frexp residual path).
+    let mut use_frexp_slopes = xty.iter().any(|value| !value.is_finite());
+    let mut slopes_working: Vec<f64> = Vec::new();
+    let mut slopes: Vec<f64> = Vec::new();
+    if !use_frexp_slopes {
+        match linest_solve(&xtx, &xty) {
+            // Inverse already proved full rank; a solve Num here is overflow in
+            // the elimination RHS (e.g. 1e308·2), so fall through to frexp slopes.
+            Err(FormulaError::Num) => {
+                use_frexp_slopes = true;
+            }
+            Err(error) => return Err(error),
+            Ok(solved) => {
+                slopes_working = solved;
+                slopes = slopes_working
+                    .iter()
+                    .zip(scales.iter())
+                    .map(|(slope_working, scale)| {
+                        if *slope_working == 0.0 {
+                            0.0
+                        } else {
+                            slope_working / scale
+                        }
+                    })
+                    .collect();
+                use_frexp_slopes = slopes.iter().any(|slope| !slope.is_finite());
+            }
+        }
+    }
+    if use_frexp_slopes {
+        slopes = (0..k)
+            .map(|index| {
+                let factors: Vec<(f64, f64)> = scaled_x
+                    .iter()
+                    .zip(working_y.iter())
+                    .map(|(row, y)| {
+                        let weight = scaled_inverse[index]
+                            .iter()
+                            .zip(row.iter())
+                            .map(|(inv, x)| inv * x)
+                            .sum::<f64>();
+                        (weight, *y)
+                    })
+                    .collect();
+                linest_sum_of_products_divided(&factors, scales[index])
+            })
+            .collect();
+        slopes_working = Vec::new();
+    }
+    // Slopes from the solve predict working_y (scaled-centered when const).
+    // When response_scale is active, fold it with x_scale via frexp so a
+    // nonzero working slope cannot underflow through /x_scale before
+    // ×response_scale restores its units (exact 0 stays 0).
+    if response_scale != 1.0 {
+        if !slopes_working.is_empty() {
+            slopes = slopes_working
+                .iter()
+                .zip(scales.iter())
+                .map(|(slope_working, scale)| {
+                    if *slope_working == 0.0 {
+                        0.0
+                    } else {
+                        linest_sum_of_products_scaled(
+                            &[(*slope_working, response_scale)],
+                            *scale,
+                            1.0,
+                        )
+                    }
+                })
+                .collect();
+        } else {
+            slopes = slopes
+                .iter()
+                .map(|slope| {
+                    if *slope == 0.0 {
+                        0.0
+                    } else {
+                        linest_sum_of_products_scaled(&[(*slope, response_scale)], 1.0, 1.0)
+                    }
+                })
+                .collect();
+        }
+    }
+    if slopes.iter().any(|slope| !slope.is_finite()) {
+        return Err(FormulaError::Num);
+    }
+    let intercept = if const_term {
+        // Frexp-aligned sum of (anchor_y, mean_shift_y, -slope*anchor,
+        // -slope*mean_shift) so canceling huge slope*anchor products cannot
+        // overflow before compensation, while low-order mix-magnitude terms
+        // (e.g. 1e16+1) still survive the shared mantissa sum.
+        let mut intercept_factors: Vec<(f64, f64)> = vec![(anchor_y, 1.0), (mean_shift_y, 1.0)];
+        for (slope, anchor) in slopes.iter().zip(anchors.iter()) {
+            intercept_factors.push((-slope, *anchor));
+        }
+        for (slope, shift) in slopes.iter().zip(mean_shift.iter()) {
+            intercept_factors.push((-slope, *shift));
+        }
+        linest_sum_of_products(&intercept_factors)
+    } else {
+        0.0
+    };
+    if !intercept.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    if !want_stats {
+        // Coefficient-only: skip residual squares (can overflow for huge slopes)
+        // and skip scaled-covariance packaging used only for SE.
+        return Ok((
+            slopes,
+            intercept,
+            0.0,
+            0.0,
+            1.0,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            count as f64,
+        ));
+    }
+    // Sum-of-squares in working_y units so tiny finite y cannot underflow both
+    // ssresid and sstotal to 0 (false perfect fit). When the response was
+    // scale-centered, working_y is already O(1) and y_scale is response_scale
+    // (never inner·response_scale, which overflows near ±1.7e308); otherwise
+    // divide by max|working_y| as before. Stats restore sey / displayed SS via
+    // y_scale; R² and F use the scale-free ratio.
+    let (ssresid, sstotal, y_scale) = if response_scale != 1.0 {
+        let ssresid = if !slopes_working.is_empty() {
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let yhat = slopes_working
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| slope * x)
+                        .sum::<f64>();
+                    let residual = y - yhat;
+                    residual * residual
+                })
+                .sum::<f64>()
+        } else {
+            // Frexp residuals in scaled-centered coordinates (slopes were restored).
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let factors: Vec<(f64, f64)> = slopes
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| (slope / response_scale, *x))
+                        .collect();
+                    let yhat = linest_sum_of_products(&factors);
+                    let residual = y - yhat;
+                    residual * residual
+                })
+                .sum::<f64>()
+        };
+        let sstotal = working_y.iter().map(|y| y * y).sum::<f64>();
+        (ssresid, sstotal, response_scale)
+    } else {
+        let y_scale = working_y
+            .iter()
+            .map(|value| value.abs())
+            .fold(0.0_f64, f64::max);
+        let y_scale = if y_scale == 0.0 { 1.0 } else { y_scale };
+        let ssresid = if !slopes_working.is_empty() {
+            working_y
+                .iter()
+                .zip(scaled_x.iter())
+                .map(|(y, scaled_row)| {
+                    let yhat = slopes_working
+                        .iter()
+                        .zip(scaled_row.iter())
+                        .map(|(slope, x)| slope * x)
+                        .sum::<f64>();
+                    let residual = (y - yhat) / y_scale;
+                    residual * residual
+                })
+                .sum::<f64>()
+        } else {
+            // Frexp residuals vs working_x so canceling huge slope*x cannot overflow.
+            working_y
+                .iter()
+                .zip(working_x.iter())
+                .map(|(y, working_row)| {
+                    let factors: Vec<(f64, f64)> = slopes
+                        .iter()
+                        .zip(working_row.iter())
+                        .map(|(slope, x)| (*slope, *x))
+                        .collect();
+                    let yhat = linest_sum_of_products(&factors);
+                    let residual = (y - yhat) / y_scale;
+                    residual * residual
+                })
+                .sum::<f64>()
+        };
+        let sstotal = working_y
+            .iter()
+            .map(|y| {
+                let scaled = y / y_scale;
+                scaled * scaled
+            })
+            .sum::<f64>();
+        (ssresid, sstotal, y_scale)
+    };
+    // Keep the inverse in scaled units; SE divides by scales after sqrt so an
+    // unrepresentable original-space covariance never blocks a representable SE.
+    Ok((
+        slopes,
+        intercept,
+        ssresid,
+        sstotal,
+        y_scale,
+        scaled_inverse,
+        scales,
+        mean_x,
+        count as f64,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -10125,7 +10931,146 @@ fn linest_stats_array(
     ]
 }
 
-/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions (single-x).
+#[allow(clippy::too_many_arguments)]
+fn linest_stats_array_multi(
+    slopes: &[f64],
+    intercept: f64,
+    ssresid: f64,
+    sstotal: f64,
+    y_scale: f64,
+    scaled_inverse: &[Vec<f64>],
+    scales: &[f64],
+    mean_x: &[f64],
+    count: f64,
+    const_term: bool,
+) -> Vec<Vec<Value>> {
+    // ssresid / sstotal are sums of squares of working_y / y_scale; y_scale
+    // restores sey and displayed SS.
+    let k = slopes.len();
+    let width = k + 1;
+    let df = count - if const_term { (k + 1) as f64 } else { k as f64 };
+    // Multi-x normal equations leave tiny binary64 residuals on exact fits;
+    // treat a residual negligible vs sstotal as a perfect fit (Workbook Forge profile).
+    let ssresid = if ssresid > 0.0
+        && ((sstotal > 0.0 && ssresid / sstotal < 1e-14) || (sstotal == 0.0 && ssresid < 1e-18))
+    {
+        0.0
+    } else {
+        ssresid
+    };
+    let ssreg = sstotal - ssresid;
+    let na = Value::Error(FormulaError::NA);
+    let (sey, mut se_values, f_stat) = if df <= 0.0 || ssresid < 0.0 {
+        let num = Value::Error(FormulaError::Num);
+        (num.clone(), vec![num.clone(); width], num)
+    } else if ssresid == 0.0 {
+        let mut se_values = vec![Value::Number(0.0); k];
+        se_values.push(if const_term {
+            Value::Number(0.0)
+        } else {
+            Value::Error(FormulaError::NA)
+        });
+        (
+            Value::Number(0.0),
+            se_values,
+            Value::Error(FormulaError::Num),
+        )
+    } else {
+        let sey = y_scale * (ssresid / df).sqrt();
+        let mut se_values = Vec::with_capacity(width);
+        for index in 0..k {
+            let diag_scaled = scaled_inverse[index][index];
+            let scale = scales[index];
+            if scale == 0.0 || diag_scaled <= 0.0 {
+                se_values.push(Value::Error(FormulaError::Num));
+                continue;
+            }
+            // (sey * sqrt(diag_scaled)) / scale — never form diag_scaled/scale^2.
+            let value = (sey * diag_scaled.sqrt()) / scale;
+            se_values.push(if value.is_finite() {
+                Value::Number(value)
+            } else {
+                Value::Error(FormulaError::Num)
+            });
+        }
+        if const_term {
+            let mut mean_scaled = Vec::with_capacity(k);
+            let mut mean_ok = true;
+            for column in 0..k {
+                if scales[column] == 0.0 {
+                    mean_ok = false;
+                    break;
+                }
+                let shifted = mean_x[column] / scales[column];
+                if !shifted.is_finite() {
+                    mean_ok = false;
+                    break;
+                }
+                mean_scaled.push(shifted);
+            }
+            if !mean_ok {
+                se_values.push(Value::Error(FormulaError::Num));
+            } else {
+                let mean_quad = mean_scaled
+                    .iter()
+                    .enumerate()
+                    .map(|(a, mean_a)| {
+                        mean_a
+                            * scaled_inverse[a]
+                                .iter()
+                                .zip(mean_scaled.iter())
+                                .map(|(weight, mean_b)| weight * mean_b)
+                                .sum::<f64>()
+                    })
+                    .sum::<f64>();
+                let diag_b = 1.0 / count + mean_quad;
+                se_values.push(if diag_b > 0.0 && diag_b.is_finite() {
+                    let value = sey * diag_b.sqrt();
+                    if value.is_finite() {
+                        Value::Number(value)
+                    } else {
+                        Value::Error(FormulaError::Num)
+                    }
+                } else {
+                    Value::Error(FormulaError::Num)
+                });
+            }
+        } else {
+            se_values.push(Value::Error(FormulaError::NA));
+        }
+        let f_stat = if k > 0 {
+            Value::Number((ssreg / k as f64) / (ssresid / df))
+        } else {
+            Value::Error(FormulaError::Num)
+        };
+        (Value::Number(sey), se_values, f_stat)
+    };
+    let r2 = if sstotal == 0.0 { 1.0 } else { ssreg / sstotal };
+    // Restore original-space SS without materializing y_scale² (overflows near
+    // 1e154 even when value*scale² fits). May still underflow below binary64;
+    // R²/sey/F already used scaled units.
+    let ssreg_out = linest_mul_by_square(ssreg, y_scale);
+    let ssresid_out = linest_mul_by_square(ssresid, y_scale);
+    let mut coeff_row: Vec<Value> = slopes
+        .iter()
+        .rev()
+        .map(|slope| Value::Number(*slope))
+        .collect();
+    coeff_row.push(Value::Number(intercept));
+    let seb = se_values.pop().unwrap_or(Value::Error(FormulaError::NA));
+    se_values.reverse();
+    se_values.push(seb);
+    let pad = vec![na; width.saturating_sub(2)];
+    let mut row3 = vec![Value::Number(r2), sey];
+    row3.extend(pad.iter().cloned());
+    let mut row4 = vec![f_stat, Value::Number(df)];
+    row4.extend(pad.iter().cloned());
+    let mut row5 = vec![Value::Number(ssreg_out), Value::Number(ssresid_out)];
+    row5.extend(pad);
+    vec![coeff_row, se_values, row3, row4, row5]
+}
+
+/// LINEST/LOGEST coefficient arrays and TREND/GROWTH predictions.
 #[inline(never)]
 pub(super) fn regression_array_call(
     name: &str,
@@ -10133,6 +11078,59 @@ pub(super) fn regression_array_call(
     env: &Environment<'_>,
 ) -> Result<CalcValue, FormulaError> {
     arity(name, args, 1, 4)?;
+
+    if name == "LINEST" {
+        let ys_matrix = collect_regression_matrix(Some(&args[0]), env)?;
+        let xs_matrix = if args
+            .get(1)
+            .is_some_and(|expression| !matches!(expression, Expr::Missing))
+        {
+            Some(collect_regression_matrix(args.get(1), env)?)
+        } else {
+            None
+        };
+        let (ys, xs_rows) = regression_observation_design(&ys_matrix, xs_matrix.as_deref())?;
+        let const_term = optional_logical_argument(args.get(2), true, env)?;
+        let stats = optional_logical_argument(args.get(3), false, env)?;
+        if xs_rows.first().map_or(0, Vec::len) == 1 {
+            let xs: Vec<f64> = xs_rows.iter().map(|row| row[0]).collect();
+            let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) =
+                fit_line(&ys, &xs, const_term)?;
+            if !stats {
+                return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
+                    .map(CalcValue::Array);
+            }
+            let rows = linest_stats_array(
+                slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
+            );
+            return ArrayValue::new(rows).map(CalcValue::Array);
+        }
+        let (slopes, intercept, ssresid, sstotal, y_scale, scaled_inverse, scales, mean_x, count) =
+            fit_multiple(&ys, &xs_rows, const_term, stats)?;
+        if !stats {
+            let mut row: Vec<Value> = slopes
+                .iter()
+                .rev()
+                .map(|slope| Value::Number(*slope))
+                .collect();
+            row.push(Value::Number(intercept));
+            return ArrayValue::new(vec![row]).map(CalcValue::Array);
+        }
+        let rows = linest_stats_array_multi(
+            &slopes,
+            intercept,
+            ssresid,
+            sstotal,
+            y_scale,
+            &scaled_inverse,
+            &scales,
+            &mean_x,
+            count,
+            const_term,
+        );
+        return ArrayValue::new(rows).map(CalcValue::Array);
+    }
+
     let ys = collect_regression_vector(Some(&args[0]), env, None)?;
     let xs = collect_regression_vector(args.get(1), env, Some(ys.len()))?;
     if xs.len() != ys.len() {
@@ -10197,15 +11195,7 @@ pub(super) fn regression_array_call(
         return ArrayValue::new(rows).map(CalcValue::Array);
     }
 
-    let (slope, intercept, ssresid, sstotal, ss_x, mean_x, count) = fit_line(&ys, &xs, const_term)?;
-    if !stats {
-        return ArrayValue::new(vec![vec![Value::Number(slope), Value::Number(intercept)]])
-            .map(CalcValue::Array);
-    }
-    let rows = linest_stats_array(
-        slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const_term,
-    );
-    ArrayValue::new(rows).map(CalcValue::Array)
+    Err(FormulaError::Name)
 }
 
 // TVM payment family (peeled from lib.rs eval_call helpers).
@@ -11321,136 +12311,26 @@ pub(super) fn working_day_call(
     ))
 }
 
-// AMORLINC / AMORDEGRC (peeled from lib.rs).
+fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
+    if limit <= 0.0 || factors.contains(&0.0) {
+        return 0.0;
+    }
 
-pub(super) fn amortization_call(
-    name: &str,
-    args: &[Expr],
-    env: &Environment<'_>,
-) -> Result<Value, FormulaError> {
-    arity(name, args, 6, 7)?;
-
-    // Evaluate every slot first (holding Excel errors as values) so a later
-    // formula error wins over an earlier omitted required argument.
-    let mut raw_values = Vec::with_capacity(args.len());
-    let mut missing_required = false;
-    let mut has_range = false;
-    for (index, expression) in args.iter().enumerate() {
-        match expression {
-            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
-            Expr::Missing => {
-                raw_values.push(None);
-                missing_required = true;
+    let mut product = 1.0;
+    for factor in factors {
+        product *= factor;
+        if product.is_infinite() {
+            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
+            if log_product >= limit.ln() {
+                return limit;
             }
-            _ => match argument(expression, env)? {
-                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
-                    raw_values.push(Some(value));
-                }
-                CalcValue::Range(_) | CalcValue::Array(_) => {
-                    has_range = true;
-                    raw_values.push(None);
-                }
-            },
+            return log_product.exp().min(limit);
+        }
+        if product == 0.0 {
+            return 0.0;
         }
     }
-    if has_range {
-        return Err(FormulaError::Value);
-    }
-    if let Some(error) =
-        raw_values
-            .iter()
-            .filter_map(Option::as_ref)
-            .find_map(|value| match value {
-                Value::Error(error) => Some(error.clone()),
-                _ => None,
-            })
-    {
-        return Err(error);
-    }
-    if missing_required {
-        return Err(FormulaError::Value);
-    }
-    let value_at = |index: usize| {
-        raw_values[index]
-            .as_ref()
-            .expect("required amortization argument was checked above")
-    };
-
-    let cost = to_number(value_at(0))?;
-    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
-    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
-    let salvage = to_number(value_at(3))?;
-    let period_value = to_number(value_at(4))?;
-    let rate = to_number(value_at(5))?;
-    let basis_value = if args.len() == 7 {
-        to_number(value_at(6))?
-    } else {
-        0.0
-    };
-    if [cost, salvage, rate, period_value, basis_value]
-        .iter()
-        .any(|value| !value.is_finite())
-    {
-        return Err(FormulaError::Num);
-    }
-
-    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
-        return Err(FormulaError::Num);
-    }
-    let period = period_value.trunc();
-    if !(0.0..=100_000.0).contains(&period) {
-        return Err(FormulaError::Num);
-    }
-    let period = period as i64;
-
-    let basis_value = basis_value.trunc();
-    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
-        return Err(FormulaError::Num);
-    }
-    let basis = basis_value as i32;
-
-    let depreciable_basis = cost - salvage;
-    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
-    let result = match name {
-        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
-        "AMORDEGRC" => amordegrc_amount(
-            cost,
-            salvage,
-            depreciable_basis,
-            rate,
-            period,
-            stub_fraction,
-        )?,
-        _ => return Err(FormulaError::Name),
-    };
-    if !result.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::Number(result))
-}
-
-fn amortization_stub_fraction(
-    purchase: i64,
-    first_period: i64,
-    basis: i32,
-) -> Result<f64, FormulaError> {
-    let fraction = match basis {
-        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
-        1 => {
-            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
-                366.0
-            } else {
-                365.0
-            };
-            (first_period - purchase) as f64 / year_days
-        }
-        3 => (first_period - purchase) as f64 / 365.0,
-        _ => return Err(FormulaError::Num),
-    };
-    if !fraction.is_finite() {
-        return Err(FormulaError::Num);
-    }
-    Ok(fraction)
+    product.min(limit)
 }
 
 fn amortization_interval_contains_february_29(
@@ -11476,26 +12356,28 @@ fn amortization_interval_contains_february_29(
     Ok(false)
 }
 
-fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
-    if limit <= 0.0 || factors.contains(&0.0) {
-        return 0.0;
-    }
-
-    let mut product = 1.0;
-    for factor in factors {
-        product *= factor;
-        if product.is_infinite() {
-            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
-            if log_product >= limit.ln() {
-                return limit;
-            }
-            return log_product.exp().min(limit);
+fn amortization_stub_fraction(
+    purchase: i64,
+    first_period: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let fraction = match basis {
+        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
+        1 => {
+            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
+                366.0
+            } else {
+                365.0
+            };
+            (first_period - purchase) as f64 / year_days
         }
-        if product == 0.0 {
-            return 0.0;
-        }
+        3 => (first_period - purchase) as f64 / 365.0,
+        _ => return Err(FormulaError::Num),
+    };
+    if !fraction.is_finite() {
+        return Err(FormulaError::Num);
     }
-    product.min(limit)
+    Ok(fraction)
 }
 
 fn amorlinc_amount(
@@ -11619,4 +12501,112 @@ fn amordegrc_amount(
         requested_amount = amount;
     }
     Ok(requested_amount)
+}
+
+// AMORLINC / AMORDEGRC (peeled from lib.rs).
+
+pub(super) fn amortization_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 6, 7)?;
+
+    // Evaluate every slot first (holding Excel errors as values) so a later
+    // formula error wins over an earlier omitted required argument.
+    let mut raw_values = Vec::with_capacity(args.len());
+    let mut missing_required = false;
+    let mut has_range = false;
+    for (index, expression) in args.iter().enumerate() {
+        match expression {
+            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
+            Expr::Missing => {
+                raw_values.push(None);
+                missing_required = true;
+            }
+            _ => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    raw_values.push(Some(value));
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => {
+                    has_range = true;
+                    raw_values.push(None);
+                }
+            },
+        }
+    }
+    if has_range {
+        return Err(FormulaError::Value);
+    }
+    if let Some(error) =
+        raw_values
+            .iter()
+            .filter_map(Option::as_ref)
+            .find_map(|value| match value {
+                Value::Error(error) => Some(error.clone()),
+                _ => None,
+            })
+    {
+        return Err(error);
+    }
+    if missing_required {
+        return Err(FormulaError::Value);
+    }
+    let value_at = |index: usize| {
+        raw_values[index]
+            .as_ref()
+            .expect("required amortization argument was checked above")
+    };
+
+    let cost = to_number(value_at(0))?;
+    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
+    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
+    let salvage = to_number(value_at(3))?;
+    let period_value = to_number(value_at(4))?;
+    let rate = to_number(value_at(5))?;
+    let basis_value = if args.len() == 7 {
+        to_number(value_at(6))?
+    } else {
+        0.0
+    };
+    if [cost, salvage, rate, period_value, basis_value]
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return Err(FormulaError::Num);
+    }
+
+    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
+        return Err(FormulaError::Num);
+    }
+    let period = period_value.trunc();
+    if !(0.0..=100_000.0).contains(&period) {
+        return Err(FormulaError::Num);
+    }
+    let period = period as i64;
+
+    let basis_value = basis_value.trunc();
+    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
+        return Err(FormulaError::Num);
+    }
+    let basis = basis_value as i32;
+
+    let depreciable_basis = cost - salvage;
+    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
+    let result = match name {
+        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
+        "AMORDEGRC" => amordegrc_amount(
+            cost,
+            salvage,
+            depreciable_basis,
+            rate,
+            period,
+            stub_fraction,
+        )?,
+        _ => return Err(FormulaError::Name),
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
 }
