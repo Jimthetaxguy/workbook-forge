@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
+
+- **Change:** Docs-only. Marked insights implementation ranks 1 and 5 as
+  closed (type/info and bitwise+BASE/DECIMAL already shipped). Rewrote §2
+  “odd first/last remain” (ODDF*/ODDL* shipped 2026-12-15). Confirmed
+  grammar already split: `function.let` = `conformance-tested`,
+  `function.lambda` = `catalogued`. Leftovers unchanged: `ARRAYTOTEXT`,
+  `BESSELJ`, `FORECAST.ETS*`, LAMBDA/host families.
+- **Restack note:** Rebased onto `main` through #285 / #294, profile
+  batches #299–#346, and #351 (tip `762f376`). Kept their `profile_class` /
+  P1-D2 / evidence-grades Current values wording; did not reintroduce “all
+  unclassified” or the stale 222 floor. Scope snapshot on tip already
+  defers fixture counts to the appendix (4,404).
+- **Boundary:** No evaluator or catalog behavior change; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — IM*/database densify (twenty-sixth slice)
 
 - **Change:** Added 12 shared fixture cases densifying remaining ready-now
