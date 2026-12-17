@@ -140,7 +140,8 @@ def test_index_one_cell_is_accepted_as_criteria_range(engine):
     assert report["outputs"]["sum"] == 10
     assert report["outputs"]["index_error"] == {"error": "#N/A"}
     assert report["outputs"]["direct_error"] == 1
-    assert report["outputs"]["hlookup"] == {"error": "#VALUE!"}
+    # INDEX second mark: one-cell INDEX is a reference table like A1.
+    assert report["outputs"]["hlookup"] == 1
 
 
 def test_typed_scalar_lookup_arrays_are_one_element_vectors(engine):

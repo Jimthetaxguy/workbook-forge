@@ -2,9 +2,9 @@
 //! AVERAGE, COUNT, AND/OR and COUNTBLANK), text, lookup, type/information
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
-//! WORKINGDAY*/NETWORKDAYS*, simple closed-form financial leftovers,
-//! discount/maturity securities, coupon-bond pricing/duration/accrued
-//! interest, and SUBTOTAL/AGGREGATE.
+//! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, simple closed-form
+//! financial leftovers, discount/maturity securities, coupon-bond
+//! pricing/duration/accrued interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -619,9 +619,10 @@ pub(super) fn sum_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, Fo
     for argument in args {
         // Microsoft: text and logical values typed directly are
         // converted; in a cell reference they are ignored. A cell,
-        // INDEX over a range and a one-cell reference selected by IF,
-        // IFERROR, IFNA, IFS, SWITCH, CHOOSE or XLOOKUP are
-        // references here. INDEX over a typed value stays typed.
+        // INDEX over a range (second mark) and a one-cell reference
+        // selected by IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or
+        // XLOOKUP are references here. INDEX over a typed value stays
+        // typed.
         let (evaluated, selected) = eval_sum_argument(argument, env)?;
         let referenced = env.primitive_value_profile || selected;
         for value in flatten(evaluated) {
@@ -1740,11 +1741,8 @@ pub(super) fn formulatext_call(
             },
             None => match eval(expression, env) {
                 Ok(CalcValue::Scalar(Value::Error(error))) => Err(error),
-                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) | Ok(CalcValue::Scalar(_))
-                    if returns_reference(expression) =>
-                {
-                    Err(FormulaError::NA)
-                }
+                Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Err(FormulaError::NA),
+                Ok(CalcValue::Scalar(_)) if returns_reference(expression) => Err(FormulaError::NA),
                 Ok(_) => Err(FormulaError::Value),
                 Err(error) => Err(error),
             },
@@ -11321,4 +11319,304 @@ pub(super) fn working_day_call(
     Ok(Value::Number(
         workday_result(start_day, offset, &holidays, &weekend)? as f64,
     ))
+}
+
+// AMORLINC / AMORDEGRC (peeled from lib.rs).
+
+pub(super) fn amortization_call(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 6, 7)?;
+
+    // Evaluate every slot first (holding Excel errors as values) so a later
+    // formula error wins over an earlier omitted required argument.
+    let mut raw_values = Vec::with_capacity(args.len());
+    let mut missing_required = false;
+    let mut has_range = false;
+    for (index, expression) in args.iter().enumerate() {
+        match expression {
+            Expr::Missing if index == 6 => raw_values.push(Some(Value::Blank)),
+            Expr::Missing => {
+                raw_values.push(None);
+                missing_required = true;
+            }
+            _ => match argument(expression, env)? {
+                CalcValue::Scalar(value) | CalcValue::Referenced(value) => {
+                    raw_values.push(Some(value));
+                }
+                CalcValue::Range(_) | CalcValue::Array(_) => {
+                    has_range = true;
+                    raw_values.push(None);
+                }
+            },
+        }
+    }
+    if has_range {
+        return Err(FormulaError::Value);
+    }
+    if let Some(error) =
+        raw_values
+            .iter()
+            .filter_map(Option::as_ref)
+            .find_map(|value| match value {
+                Value::Error(error) => Some(error.clone()),
+                _ => None,
+            })
+    {
+        return Err(error);
+    }
+    if missing_required {
+        return Err(FormulaError::Value);
+    }
+    let value_at = |index: usize| {
+        raw_values[index]
+            .as_ref()
+            .expect("required amortization argument was checked above")
+    };
+
+    let cost = to_number(value_at(0))?;
+    let purchase = day_count_serial(value_at(1), FormulaError::Value)?;
+    let first_period = day_count_serial(value_at(2), FormulaError::Value)?;
+    let salvage = to_number(value_at(3))?;
+    let period_value = to_number(value_at(4))?;
+    let rate = to_number(value_at(5))?;
+    let basis_value = if args.len() == 7 {
+        to_number(value_at(6))?
+    } else {
+        0.0
+    };
+    if [cost, salvage, rate, period_value, basis_value]
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return Err(FormulaError::Num);
+    }
+
+    if cost <= 0.0 || salvage < 0.0 || salvage >= cost || rate <= 0.0 || purchase >= first_period {
+        return Err(FormulaError::Num);
+    }
+    let period = period_value.trunc();
+    if !(0.0..=100_000.0).contains(&period) {
+        return Err(FormulaError::Num);
+    }
+    let period = period as i64;
+
+    let basis_value = basis_value.trunc();
+    if basis_value != 0.0 && basis_value != 1.0 && basis_value != 3.0 && basis_value != 4.0 {
+        return Err(FormulaError::Num);
+    }
+    let basis = basis_value as i32;
+
+    let depreciable_basis = cost - salvage;
+    let stub_fraction = amortization_stub_fraction(purchase, first_period, basis)?;
+    let result = match name {
+        "AMORLINC" => amorlinc_amount(cost, depreciable_basis, rate, period, stub_fraction)?,
+        "AMORDEGRC" => amordegrc_amount(
+            cost,
+            salvage,
+            depreciable_basis,
+            rate,
+            period,
+            stub_fraction,
+        )?,
+        _ => return Err(FormulaError::Name),
+    };
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(Value::Number(result))
+}
+
+fn amortization_stub_fraction(
+    purchase: i64,
+    first_period: i64,
+    basis: i32,
+) -> Result<f64, FormulaError> {
+    let fraction = match basis {
+        0 | 4 => days_360_between(purchase, first_period, basis == 4) as f64 / 360.0,
+        1 => {
+            let year_days = if amortization_interval_contains_february_29(purchase, first_period)? {
+                366.0
+            } else {
+                365.0
+            };
+            (first_period - purchase) as f64 / year_days
+        }
+        3 => (first_period - purchase) as f64 / 365.0,
+        _ => return Err(FormulaError::Num),
+    };
+    if !fraction.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(fraction)
+}
+
+fn amortization_interval_contains_february_29(
+    purchase: i64,
+    first_period: i64,
+) -> Result<bool, FormulaError> {
+    let (purchase_year, _, _) = serial_to_date(purchase)?;
+    let (first_period_year, _, _) = serial_to_date(first_period)?;
+    for year in purchase_year..=first_period_year {
+        // The shared date profile explicitly preserves Excel's serial-60
+        // compatibility date as the fictional 1900-02-29.
+        let leap_day = if year == 1900 {
+            Some(60)
+        } else if is_gregorian_leap_year(year) {
+            Some(excel_ymd_to_serial(year, 2, 29)?)
+        } else {
+            None
+        };
+        if leap_day.is_some_and(|serial| (purchase..=first_period).contains(&serial)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn capped_positive_product(limit: f64, factors: [f64; 3]) -> f64 {
+    if limit <= 0.0 || factors.contains(&0.0) {
+        return 0.0;
+    }
+
+    let mut product = 1.0;
+    for factor in factors {
+        product *= factor;
+        if product.is_infinite() {
+            let log_product = factors.iter().map(|factor| factor.ln()).sum::<f64>();
+            if log_product >= limit.ln() {
+                return limit;
+            }
+            return log_product.exp().min(limit);
+        }
+        if product == 0.0 {
+            return 0.0;
+        }
+    }
+    product.min(limit)
+}
+
+fn amorlinc_amount(
+    cost: f64,
+    depreciable_basis: f64,
+    rate: f64,
+    period: i64,
+    stub_fraction: f64,
+) -> Result<f64, FormulaError> {
+    let raw_life = 1.0 / rate;
+    if !raw_life.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let effective_life = raw_life.ceil();
+    if !effective_life.is_finite() || effective_life > MAX_EXACT_DEPRECIATION_PERIOD {
+        return Err(FormulaError::Num);
+    }
+    if period as f64 > effective_life {
+        return Ok(0.0);
+    }
+
+    let prorated_stub = capped_positive_product(depreciable_basis, [cost, rate, stub_fraction]);
+    let stub = if prorated_stub == 0.0 {
+        capped_positive_product(depreciable_basis, [cost, rate, 1.0])
+    } else {
+        prorated_stub
+    };
+    if period == 0 {
+        return Ok(stub);
+    }
+
+    let first_period_basis = (depreciable_basis - stub).max(0.0);
+    let amount_per_period = capped_positive_product(depreciable_basis, [cost, rate, 1.0]);
+    let prior_amount = capped_positive_product(
+        first_period_basis,
+        [amount_per_period, (period - 1) as f64, 1.0],
+    );
+    let remaining = (first_period_basis - prior_amount).max(0.0);
+    let result = amount_per_period.min(remaining);
+    if !result.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    Ok(result)
+}
+
+fn amordegrc_amount(
+    cost: f64,
+    salvage: f64,
+    depreciable_basis: f64,
+    rate: f64,
+    period: i64,
+    stub_fraction: f64,
+) -> Result<f64, FormulaError> {
+    let raw_life = 1.0 / rate;
+    if !raw_life.is_finite() || raw_life <= 3.0 || (4.0..=5.0).contains(&raw_life) {
+        return Err(FormulaError::Num);
+    }
+    let effective_life = raw_life.ceil();
+    if !effective_life.is_finite() || effective_life > MAX_EXACT_DEPRECIATION_PERIOD {
+        return Err(FormulaError::Num);
+    }
+    let coefficient = if (3.0..=4.0).contains(&effective_life) {
+        1.5
+    } else if (5.0..=6.0).contains(&effective_life) {
+        2.0
+    } else if effective_life > 6.0 {
+        2.5
+    } else {
+        1.0
+    };
+    let effective_rate = rate * coefficient;
+    if !effective_rate.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    if period as f64 > effective_life {
+        return Ok(0.0);
+    }
+
+    let prorated_stub =
+        capped_positive_product(depreciable_basis, [cost, effective_rate, stub_fraction]);
+    let stub_unrounded = if prorated_stub == 0.0 {
+        capped_positive_product(depreciable_basis, [cost, effective_rate, 1.0])
+    } else {
+        prorated_stub
+    };
+    let rounded_stub = if stub_unrounded >= depreciable_basis {
+        depreciable_basis
+    } else {
+        stub_unrounded.round().min(depreciable_basis)
+    };
+    if period == 0 {
+        return Ok(rounded_stub);
+    }
+
+    let mut remaining = cost - rounded_stub;
+    let mut depreciation_rate = effective_rate;
+    let mut requested_amount = 0.0;
+    let schedule_life = effective_life + f64::from(prorated_stub > 0.0);
+    for counted_period in 2..=(period + 1) {
+        let calc_t = schedule_life - counted_period as f64;
+        let mut amount = if calc_t == 2.0 {
+            depreciation_rate = 1.0;
+            remaining * 0.5
+        } else {
+            remaining * depreciation_rate
+        };
+        if !amount.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        if remaining < salvage {
+            amount = amount.min((remaining - salvage).max(0.0));
+        }
+        amount = amount.round();
+        if !amount.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        remaining -= amount;
+        if !remaining.is_finite() {
+            return Err(FormulaError::Num);
+        }
+        requested_amount = amount;
+    }
+    Ok(requested_amount)
 }
