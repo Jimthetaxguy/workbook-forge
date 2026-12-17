@@ -32,7 +32,7 @@ pub struct Xml {
 impl Xml {
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > MAX_XML {
-            return Err(err("XML part exceeds 32 MiB"));
+            return Err(err("XML part exceeds 256 MiB"));
         }
         let source =
             std::str::from_utf8(bytes).map_err(|_| err("only UTF-8 OOXML is supported"))?;
