@@ -20,6 +20,66 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Combined clock, regression and source profile checks
+
+The combined corpus has 4,723 cases. Both engines compare clock boundaries
+in serial units so that 59.5 seconds carries to the next minute even with a
+date attached. Multi-predictor predictions retain the intercept terms until
+the final sum. Additional cases cover large predictor offsets, subnormal
+cross-products, exponent gaps and overflow. The two ISBLANK changes share
+one profile 22 runtime per language.
+
+## 2026-12-16 — TEXT 12-hour AM/PM / A/P clocks
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft 12-hour clocks: `AM/PM` or `A/P` plus `H`/`HH` and optional
+  `M`/`MM` minutes / `S`/`SS`. Independent day-fraction → clock arithmetic
+  (exact dyadic fractions `0`/`0.25`/`0.5`/`0.75` and `TIME(...)` parts);
+  uppercase meridiem spelling matches the MS `1:29 PM` overview shape as a
+  Workbook Forge profile. 24-hour bare clocks and elapsed `[h]`/`[mm]`/`[ss]`
+  stay refused. Day-fraction → seconds uses half-away-from-zero in both
+  engines (locks `3/256` → `12:16:53 AM`). Fixtures 4,671→4,681 (+10 on
+  post-#380 main incl. half-second pin; former `text-unsupported-ampm-profile`
+  becomes hit coverage; new `text-unsupported-24h-clock-profile`). No
+  `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT times prose + independent day-fraction /
+  TIME arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. Scientific subset unchanged from #340.
+
+## 2026-12-16 — Evaluator peel (Rust positional text/date)
+
+- **Change:** Behavior-preserving Rust-only move of `eval_call` bodies for
+  positional text/date (`LEFT`/`RIGHT`/`MID`/`LEN`/`UPPER`/`LOWER`/`TRIM`/
+  `SUBSTITUTE`/`FIND`/`SEARCH`/`DATE`/`MONTH`/`DAY`/`YEAR`/`DAYS`/`EDATE`/
+  `EOMONTH`) into `worksheet_functions::positional_text_date_call`. The
+  positional range-refuse / first-error / convert gate stays in `lib.rs`.
+  `TEXTBEFORE`/`TEXTAFTER`/`TEXTSPLIT`, math positionals, Python, fixtures,
+  and version numbers are unchanged.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Follow-ups:
+  optional TEXTBEFORE/TEXTAFTER + delimiter helpers; Python LEFT…EOMONTH
+  mirror; coupon helpers / family dispatch map.
+
+## 2026-12-16 — Source compiler profile 22 ISBLANK
+
+- **Change:** Added scalar `ISBLANK` to generated-source profile 22 for
+  independent Rust and Python runtimes. Profiles 2–21 stay frozen; packaged CLI
+  default moves to `graph-v22`. Runtime blank-tests the evaluated value (no
+  shared `number()` coercer): TRUE for empty cell/reference blank (`z` /
+  `V::Z`); empty text `""`, numbers, logicals, non-blank text, and errors →
+  FALSE (errors do not propagate). Ranges refused at compile time
+  (`unsupported_shape`); wrong arity → `unsupported_formula`. Continues the
+  info batch after ISTEXT.
+- **Expected values:** Microsoft IS functions + catalog blank_profile exact
+  booleans only (`ISBLANK` empty cell = TRUE; `ISBLANK("")` / numbers /
+  logicals / text / `#N/A` → FALSE) — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT/ISBLANK
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source.
+
 ## 2026-12-16 — Source compiler profile 21 ISTEXT
 
 - **Change:** Added scalar `ISTEXT` to generated-source profile 21 for
@@ -52,6 +112,23 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   rows (MS cosine example already on tip).
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
+
+## 2026-12-16 — Multi-IV LOGEST / TREND / GROWTH
+
+- **Change:** Dual-engine multi-IV `LOGEST` (exp of LINEST on `ln(y)`) plus
+  multi-x `TREND`/`GROWTH` predictions in `worksheet_functions` (Python + Rust).
+  Shared observation/new_x design with LINEST; coefficients `{mn,...,m1,b}`;
+  singular designs `#NUM!`; new_x width/height mismatches `#REF!`. Fixtures
+  4,673→4,695 (exact 2-IV exponential coeffs, ROUND stats, TREND/GROWTH
+  predictions, wide-x log-space GROWTH + canceling TREND new_x). Coverage/catalog
+  counts unchanged (already conformance-tested).
+  Reuses centered/column-scaled/rank-aware multi-IV `fit_multiple` from the LINEST tip (exact-preserving observation anchors; frexp-aligned Dekker intercept products; scale-before-mean predictors and response; frexp-fold scale restore; frexp `X'X`/`X'y` without materializing `x/x_scale`; compensated `X'y` product sums with frexp overflow fallback; response-scaled residual SS with range-safe `y_scale` restore through stats; zero-safe scale restore; coeff-only skips residual squares; constant-predictor refuse; residuals in solve coords; crossed single-IV orientations; scaled SE via `(sey·√diag_scaled)/scale` without materializing unscaled covariance). Multi-x GROWTH predicts via `exp` of a range-safe log-space sum; multi-x TREND uses `_linest_sum_of_products` / `linest_sum_of_products` so canceling ±huge slope·x terms stay finite.
+- **Deferred / skipped:** Microsoft collinear-column dropping; `FORECAST.ETS*`;
+  worksheet spill.
+- **Boundary:** No `schema_version`/`model_version` bump. Expected values from
+  Microsoft shape rules and independent arithmetic (often via `ROUND`) —
+  never from either engine. Array preview only. Did not edit `__init__.py` /
+  `lib.rs` Call early arms.
 
 ## 2026-12-16 — Multi-IV LINEST (2+ independent variables)
 
@@ -90,7 +167,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   so tiny finite y cannot underflow into a false perfect fit. Wide-range y
   (const TRUE/FALSE), huge finite y, canceling anchors, and tiny unused
   predictors cannot drop or overflow representable coeffs. Coverage/catalog
-  counts unchanged (`LINEST` already conformance-tested); fixtures 4,418→4,469 (restacked onto main through Formula Lab #293 and crate license-file checksums #301 / `54947f1`).
+  counts unchanged (`LINEST` already conformance-tested); fixtures continued
+  through densify packs on main, then +1 wide-xp-cancel → 4,672, then +1
+  exp-bucket-residual → 4,673, then +1 expansion-overflow-round → 4,674.
   Displayed multi-IV SS restore uses range-safe `value·scale·scale` (no
   materialized `y_scale²`) so scales near `1e154` keep representable ssreg /
   ssresid. Multi-IV `X'y` uses compensated product sums so canceling huge y
@@ -103,8 +182,15 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   response-scale restore frexp-folds `working·response_scale/x_scale` so a
   nonzero working slope cannot underflow through `/x_scale` before units are
   restored. Full-array scale-before-y-mean fixture `{0,1.7e308,0}`; combine
-  response/x-scale underflow guard.
-- **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
+  response/x-scale underflow guard. Frexp product sums fold via a two-sum
+  `(mantissa, exp)` expansion (not same-exponent bucket collapse) so canceling
+  ±1e200 cross-products cannot underflow ±1e-200 terms (`{5e199,5e-201,0}`
+  wide-xp-cancel) and same-exponent rounding residuals survive across bucket
+  boundaries (`{4503599627370496,0.75,0}` exp-bucket-residual). Completing an
+  expansion rounds as a whole before range-checking so a leading overflow-scale
+  component with a canceling residual cannot spuriously `#NUM!` near
+  `MAX_FLOAT` (`{2^970,-2^970,MAX_FLOAT}` expansion-overflow-round).
+- **Deferred / skipped:** Microsoft
   collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from
   independent arithmetic (often via `ROUND`) only — never from either engine.
@@ -656,6 +742,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 16 (REGEX* drain)
+
+- **Change:** Docs + evidence count pins only (no engine, fixture, catalog
+  flip, or version bump). The REGEX\* catalog growth (#286) landed
+  `REGEXTEST` / `REGEXEXTRACT` / `REGEXREPLACE` already `semantic` under the
+  Excel-regex profile in `docs/behavior-profiles.md` (claimed subset versus
+  refuse list; extract modes; occurrence / `$n` / `$$` replacement). This
+  batch records that post-volatile free-set drain and reconciles
+  count-bearing prose to the live catalog: unclassified 0 / semantic 465 /
+  cosmetic 4 on n 469 (volatile tip was 462 semantic on n 466; +3 REGEX\*).
+  No reclaim; no new `cosmetic`; did not retouch volatiles or batches 1–15.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence module docstring, evidence-grade tests (named REGEX\* pins) and the
+  Rust catalog check comment updated.
+- **Left unclassified:** none; still zero `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class volatile drain (NOW/TODAY/RAND/RANDBETWEEN)
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).

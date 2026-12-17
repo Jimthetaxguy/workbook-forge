@@ -55,11 +55,13 @@ percentile aliases (``STDEV``/``STDEVP``/``VAR``/``VARP``/
 (``FORMULATEXT``/``ISFORMULA``/``ISREF``/``SHEET``/``SHEETS``),
 zero-arg / scalar volatiles (``NOW``/``TODAY``/``RAND``/
 ``RANDBETWEEN``; pass-context clock and seed rules in
-``docs/volatile-functions.md``), and related names as ``semantic``;
-zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). Nothing
-remains ``unclassified``. The strict export gate treats
-``unclassified`` like ``semantic``, because an unreviewed rule may
-change a value.
+``docs/volatile-functions.md``), Excel-regex pack
+(``REGEXTEST``/``REGEXEXTRACT``/``REGEXREPLACE``; claimed subset versus
+refuse list in ``docs/behavior-profiles.md``), and related names as
+``semantic``; zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as
+``cosmetic``). Nothing remains ``unclassified``. The strict export gate
+treats ``unclassified`` like ``semantic``, because an unreviewed rule
+may change a value.
 """
 
 from __future__ import annotations

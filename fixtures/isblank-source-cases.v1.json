@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISBLANK blank_profile"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISBLANK is TRUE when value refers to an empty cell) and catalog blank_profile: TRUE only for an empty cell/reference blank; empty text \"\" is not blank. Numbers, logicals, non-blank text, and errors return FALSE rather than propagating the error (IS-family pattern). Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary.",
+  "sheet": "Calc",
+  "values": {
+    "A1": null,
+    "A2": "",
+    "A3": "abc",
+    "A4": 4,
+    "A5": true,
+    "A6": false,
+    "A7": {"error": "#N/A"},
+    "A8": 0
+  },
+  "formulas": {
+    "B1": "=ISBLANK(A1)",
+    "B2": "=ISBLANK(\"\")",
+    "B3": "=ISBLANK(A2)",
+    "B4": "=ISBLANK(0)",
+    "B5": "=ISBLANK(4)",
+    "B6": "=ISBLANK(TRUE)",
+    "B7": "=ISBLANK(FALSE)",
+    "B8": "=ISBLANK(\"abc\")",
+    "B9": "=ISBLANK(A3)",
+    "B10": "=ISBLANK(A4)",
+    "B11": "=ISBLANK(A7)",
+    "B12": "=ISBLANK(A8)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": false,
+    "B3": false,
+    "B4": false,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false
+  }
+}

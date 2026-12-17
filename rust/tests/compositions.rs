@@ -2236,3 +2236,33 @@ fn inline_refuses_to_lose_formula_blank_to_zero() {
         }
     }
 }
+
+#[test]
+fn inline_allows_blank_under_sum_and_direct_count() {
+    // Independent/Excel: A1 blank, B1=A1 stores 0 on the grid; COUNT(B1,3)=2 and
+    // AVERAGE(B1,3)=1.5. Inlining to COUNT(x,3)/AVERAGE(x,3) with x=None yields
+    // 1 and 3 — refused above. Direct COUNT(A1,3) and SUM(B1,3) still extract:
+    // SUM(None)=0 matches sheet formula blank→0 under SUM.
+    let inputs = BTreeMap::from([("x".into(), "S!A1".into())]);
+    let direct: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1, "inputs": {}, "outputs": {},
+        "sheets": [{"id": "s", "name": "S", "column_widths": {}, "cells": {
+            "A1": {"value": null},
+            "C1": {"value": null, "formula": "=COUNT(A1,3)"}
+        }}]
+    }))
+    .unwrap();
+    let ok = extract(&direct, "S!C1", &inputs, "inline", None, None);
+    assert!(ok.get("composition").is_some(), "{ok}");
+    let sum_ok: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1, "inputs": {}, "outputs": {},
+        "sheets": [{"id": "s", "name": "S", "column_widths": {}, "cells": {
+            "A1": {"value": null},
+            "B1": {"value": null, "formula": "=A1"},
+            "C1": {"value": null, "formula": "=SUM(B1,3)"}
+        }}]
+    }))
+    .unwrap();
+    let sum_result = extract(&sum_ok, "S!C1", &inputs, "inline", None, None);
+    assert!(sum_result.get("composition").is_some(), "{sum_result}");
+}
