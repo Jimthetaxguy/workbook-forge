@@ -317,7 +317,12 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
+# 12-hour TEXT clocks: H/HH, optional M/MM minutes and S/SS, plus AM/PM or A/P.
+_TIME_FORMAT_TOKEN = re.compile(r"(?i)(hh|h|mm|m|ss|s)")
+_MERIDIEM_AMPM = re.compile(r"(?i)AM/PM")
+_MERIDIEM_AP = re.compile(r"(?i)A/P")
 # Number/date paths still refuse bare E; scientific formats are handled first.
+# AM/PM and A/P stay forbidden here — the clock path handles them separately.
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
 # Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
@@ -906,6 +911,85 @@ def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
     return "".join(output)
 
 
+def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | ErrorValue:
+    """Independent day-fraction → 12-hour clock parts (hour12, minute, second, is_pm)."""
+    if not math.isfinite(serial):
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    fraction = serial - math.floor(serial)
+    total_seconds = int(round(fraction * 86400.0))
+    if total_seconds >= 86400:
+        total_seconds = 0
+    elif total_seconds < 0:
+        total_seconds = 0
+    hour24 = total_seconds // 3600
+    minute = (total_seconds % 3600) // 60
+    second = total_seconds % 60
+    is_pm = hour24 >= 12
+    hour12 = hour24 % 12
+    if hour12 == 0:
+        hour12 = 12
+    return hour12, minute, second, is_pm
+
+
+def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | None:
+    """12-hour TEXT clocks with ``AM/PM`` or ``A/P`` (Microsoft times subset).
+
+    Returns ``None`` when the format has no meridiem marker so other paths
+    refuse 24-hour clocks and unrelated codes. With a meridiem, only ``H``/
+    ``HH``, optional ``M``/``MM`` minutes, optional ``S``/``SS``, and
+    non-letter literals are accepted. Meridiem spelling is uppercase
+    (Workbook Forge profile matching Microsoft's ``1:29 PM`` overview shape).
+    """
+    if _MERIDIEM_AMPM.search(format_text):
+        meridiem_kind = "AMPM"
+        core = _MERIDIEM_AMPM.sub("\0", format_text, count=1)
+    elif _MERIDIEM_AP.search(format_text):
+        meridiem_kind = "AP"
+        core = _MERIDIEM_AP.sub("\0", format_text, count=1)
+    else:
+        return None
+    if _MERIDIEM_AMPM.search(core) or _MERIDIEM_AP.search(core):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    if _NUMBER_FORMAT_FORBIDDEN.search(core.replace("\0", "")):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    parts = _clock_parts_from_serial(serial)
+    if isinstance(parts, ErrorValue):
+        return parts
+    hour12, minute, second, is_pm = parts
+    if meridiem_kind == "AMPM":
+        meridiem = "PM" if is_pm else "AM"
+    else:
+        meridiem = "P" if is_pm else "A"
+    output: list[str] = []
+    index = 0
+    saw_hour = False
+    while index < len(core):
+        if core[index] == "\0":
+            output.append(meridiem)
+            index += 1
+            continue
+        match = _TIME_FORMAT_TOKEN.match(core, index)
+        if match is None:
+            character = core[index]
+            if character.isalpha():
+                return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"h", "hh"}:
+            saw_hour = True
+            output.append(f"{hour12:02d}" if token == "hh" else str(hour12))
+        elif token in {"m", "mm"}:
+            output.append(f"{minute:02d}" if token == "mm" else str(minute))
+        else:
+            output.append(f"{second:02d}" if token == "ss" else str(second))
+    if not saw_hour:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    return "".join(output)
+
+
 def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     """TEXT(value, format_text) under the ledger format subset."""
     if isinstance(value, bool):
@@ -927,6 +1011,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
     if stripped != format_text and all(not character.isalpha() for character in stripped):
         return _text_date_format(float(number), format_text)
+    clock = _text_time_format(float(number), format_text)
+    if clock is not None:
+        return clock
     scientific = _text_scientific_format(float(number), format_text)
     if scientific is not None:
         return scientific

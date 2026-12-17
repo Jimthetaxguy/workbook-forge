@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — TEXT 12-hour AM/PM / A/P clocks
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft 12-hour clocks: `AM/PM` or `A/P` plus `H`/`HH` and optional
+  `M`/`MM` minutes / `S`/`SS`. Independent day-fraction → clock arithmetic
+  (exact dyadic fractions `0`/`0.25`/`0.5`/`0.75` and `TIME(...)` parts);
+  uppercase meridiem spelling matches the MS `1:29 PM` overview shape as a
+  Workbook Forge profile. 24-hour bare clocks and elapsed `[h]`/`[mm]`/`[ss]`
+  stay refused. Fixtures 4,671→4,680 (+9 on post-#380 main; former
+  `text-unsupported-ampm-profile` becomes hit coverage; new
+  `text-unsupported-24h-clock-profile`). No `schema_version` /
+  `model_version` bump.
+- **Expected values:** Microsoft TEXT times prose + independent day-fraction /
+  TIME arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. Scientific subset unchanged from #340.
+
 ## 2026-12-16 — Source compiler profile 21 ISTEXT
 
 - **Change:** Added scalar `ISTEXT` to generated-source profile 21 for

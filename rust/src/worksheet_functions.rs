@@ -7388,7 +7388,8 @@ fn numbervalue_parse(
 fn text_format_forbidden(format_text: &str) -> bool {
     // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, bare
     // scientific `E` (handled by `text_scientific_format` first), condition/
-    // color brackets, and AM/PM clocks.
+    // color brackets. AM/PM / A/P stay forbidden on number/date/fraction
+    // paths; the clock path handles them separately.
     let upper = format_text.to_ascii_uppercase();
     upper.contains('E')
         || format_text.contains('?')
@@ -7410,6 +7411,128 @@ fn decimal_pow10(exp: i32) -> f64 {
     format!("1e{exp}")
         .parse()
         .unwrap_or_else(|_| 10f64.powf(f64::from(exp)))
+}
+
+fn find_meridiem(format_text: &str) -> Option<(usize, usize, bool)> {
+    // Prefer AM/PM over A/P. Returns (start, end, full_ampm).
+    let upper = format_text.to_ascii_uppercase();
+    if let Some(start) = upper.find("AM/PM") {
+        return Some((start, start + "AM/PM".len(), true));
+    }
+    if let Some(start) = upper.find("A/P") {
+        return Some((start, start + "A/P".len(), false));
+    }
+    None
+}
+
+fn time_token_len(lower: &str) -> usize {
+    if lower.starts_with("hh") {
+        2
+    } else if lower.starts_with('h') {
+        1
+    } else if lower.starts_with("mm") {
+        2
+    } else if lower.starts_with('m') {
+        1
+    } else if lower.starts_with("ss") {
+        2
+    } else if lower.starts_with('s') {
+        1
+    } else {
+        0
+    }
+}
+
+fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), FormulaError> {
+    if !serial.is_finite() {
+        return Err(FormulaError::Num);
+    }
+    let fraction = serial - serial.floor();
+    let mut total_seconds = (fraction * 86400.0).round() as i64;
+    if total_seconds >= 86400 {
+        total_seconds = 0;
+    } else if total_seconds < 0 {
+        total_seconds = 0;
+    }
+    let hour24 = (total_seconds / 3600) as u32;
+    let minute = ((total_seconds % 3600) / 60) as u32;
+    let second = (total_seconds % 60) as u32;
+    let is_pm = hour24 >= 12;
+    let mut hour12 = hour24 % 12;
+    if hour12 == 0 {
+        hour12 = 12;
+    }
+    Ok((hour12, minute, second, is_pm))
+}
+
+fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    // 12-hour TEXT clocks with AM/PM or A/P. None when no meridiem so other
+    // paths refuse 24-hour clocks. Meridiem spelling is uppercase (Forge
+    // profile matching Microsoft's 1:29 PM overview shape).
+    let (meridiem_start, meridiem_end, full_ampm) = find_meridiem(format_text)?;
+    let before = &format_text[..meridiem_start];
+    let after = &format_text[meridiem_end..];
+    let remainder = format!("{before}{after}");
+    if find_meridiem(&remainder).is_some() || text_format_forbidden(&remainder) {
+        return Some(Err(FormulaError::Value));
+    }
+    let (hour12, minute, second, is_pm) = match clock_parts_from_serial(serial) {
+        Ok(parts) => parts,
+        Err(error) => return Some(Err(error)),
+    };
+    let meridiem = if full_ampm {
+        if is_pm {
+            "PM"
+        } else {
+            "AM"
+        }
+    } else if is_pm {
+        "P"
+    } else {
+        "A"
+    };
+    let mut output = String::new();
+    let mut saw_hour = false;
+    let mut index = 0usize;
+    while index < format_text.len() {
+        if index == meridiem_start {
+            output.push_str(meridiem);
+            index = meridiem_end;
+            continue;
+        }
+        let rest = &format_text[index..];
+        let lower = rest.to_ascii_lowercase();
+        let len = time_token_len(&lower);
+        if len == 0 {
+            let character = rest.chars().next().unwrap();
+            if character.is_ascii_alphabetic() {
+                return Some(Err(FormulaError::Value));
+            }
+            output.push(character);
+            index += character.len_utf8();
+            continue;
+        }
+        let token = &lower[..len];
+        match token {
+            "hh" => {
+                saw_hour = true;
+                output.push_str(&format!("{hour12:02}"));
+            }
+            "h" => {
+                saw_hour = true;
+                output.push_str(&hour12.to_string());
+            }
+            "mm" => output.push_str(&format!("{minute:02}")),
+            "m" => output.push_str(&minute.to_string()),
+            "ss" => output.push_str(&format!("{second:02}")),
+            _ => output.push_str(&second.to_string()),
+        }
+        index += len;
+    }
+    if !saw_hour {
+        return Some(Err(FormulaError::Value));
+    }
+    Some(Ok(output))
 }
 
 /// Parse a bounded scientific TEXT format (`0.00E+00`, `##0.0E+0`, …).
@@ -7983,6 +8106,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
     }
     if saw_date_token && stripped.chars().all(|c| !c.is_ascii_alphabetic()) {
         return text_date_format(number, format_text);
+    }
+    if let Some(clock) = text_time_format(number, format_text) {
+        return clock;
     }
     if let Some(scientific) = text_scientific_format(number, format_text) {
         return scientific;
