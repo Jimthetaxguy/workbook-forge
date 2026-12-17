@@ -489,8 +489,9 @@ character classes, quantifiers, anchors, numbered capturing groups, and `$n` /
 `$$` replacement (not `${n}` / named replacement tails). `$` is absolute
 end-of-text in both engines. Shorthand classes `\w` / `\W` / `\d` / `\D` /
 `\s` / `\S` and word boundaries `\b` / `\B` are ASCII-only in both engines
-(Python `re.ASCII`; Rust `regex` with Unicode mode off for classes) so Unicode
-word/digit/space sets cannot diverge. Lookaround, PCRE `(?<name>…)` named
+(Python `re.ASCII`; Rust rewrites those shorthands/boundaries to ASCII-explicit
+forms while keeping Unicode mode on so `.`, negated classes, and complements
+still compile) so Unicode word/digit/space sets cannot diverge. Lookaround, PCRE `(?<name>…)` named
 capturing groups, pattern backreferences, possessive quantifiers, nested
 quantified groups (a group that contains a quantifier and is itself quantified
 — refused so Python `re` cannot catastrophically backtrack), recursion/verbs,

@@ -42,7 +42,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   replace/extract; fixtures for `a*`/`xx`, extract mode-1 width, and
   oversized replace `#VALUE!`.
 - **Codex tip fix (`9df7243` follow-up):** ASCII-only `\w`/`\d`/`\s`/`\b`
-  shorthands in both engines (Python `re.ASCII`; Rust `unicode(false)`).
+  shorthands in both engines (Python `re.ASCII`; Rust ASCII rewrite with Unicode mode on so `.`/`[^…]`/`\W` stay UTF-8-safe).
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
 - **Base:** Restacked onto `main` after #289 (`8a2c886`).

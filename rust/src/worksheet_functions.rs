@@ -1547,15 +1547,103 @@ fn expand_excel_regex_replacement(template: &str, caps: &regex::Captures<'_>) ->
     out
 }
 
+/// Rewrite `\w`/`\d`/`\s`/`\b` (and complements) to ASCII-explicit forms.
+///
+/// Keeps Unicode mode on for the compiled pattern so `.`, `[^…]`, and other
+/// UTF-8-safe constructs still compile. Global `unicode(false)` rejects those
+/// because they can match invalid UTF-8 in byte mode. Python uses `re.ASCII`
+/// for the same shorthand/boundary semantics without disabling Unicode `.`.
+fn rewrite_excel_regex_ascii_shorthands(pattern: &str) -> String {
+    let bytes = pattern.as_bytes();
+    let length = bytes.len();
+    let mut index = 0;
+    let mut in_class = false;
+    let mut out = String::with_capacity(pattern.len());
+    while index < length {
+        let ch = bytes[index];
+        if in_class {
+            if ch == b'\\' && index + 1 < length {
+                let nxt = bytes[index + 1];
+                match nxt {
+                    b'w' => out.push_str("[A-Za-z0-9_]"),
+                    b'W' => out.push_str("[^A-Za-z0-9_]"),
+                    b'd' => out.push_str("[0-9]"),
+                    b'D' => out.push_str("[^0-9]"),
+                    b's' => out.push_str("[ \t\n\r\x0c\x0b]"),
+                    b'S' => out.push_str("[^ \t\n\r\x0c\x0b]"),
+                    // `\b` / `\B` inside a class are not word-boundary assertions.
+                    _ => {
+                        out.push('\\');
+                        out.push(char::from(nxt));
+                    }
+                }
+                index += 2;
+                continue;
+            }
+            let scalar = pattern[index..]
+                .chars()
+                .next()
+                .expect("pattern is valid UTF-8");
+            out.push(scalar);
+            if scalar == ']' {
+                in_class = false;
+            }
+            index += scalar.len_utf8();
+            continue;
+        }
+        if ch == b'\\' && index + 1 < length {
+            let nxt = bytes[index + 1];
+            match nxt {
+                b'w' => out.push_str("[A-Za-z0-9_]"),
+                b'W' => out.push_str("[^A-Za-z0-9_]"),
+                b'd' => out.push_str("[0-9]"),
+                b'D' => out.push_str("[^0-9]"),
+                b's' => out.push_str("[ \t\n\r\x0c\x0b]"),
+                b'S' => out.push_str("[^ \t\n\r\x0c\x0b]"),
+                // ASCII word boundaries without disabling Unicode for the rest.
+                b'b' => out.push_str("(?-u:\\b)"),
+                b'B' => out.push_str("(?-u:\\B)"),
+                _ => {
+                    out.push('\\');
+                    out.push(char::from(nxt));
+                }
+            }
+            index += 2;
+            continue;
+        }
+        if ch == b'[' {
+            out.push('[');
+            index += 1;
+            if bytes.get(index) == Some(&b'^') {
+                out.push('^');
+                index += 1;
+            }
+            if bytes.get(index) == Some(&b']') {
+                out.push(']');
+                index += 1;
+            }
+            in_class = true;
+            continue;
+        }
+        let scalar = pattern[index..]
+            .chars()
+            .next()
+            .expect("pattern is valid UTF-8");
+        out.push(scalar);
+        index += scalar.len_utf8();
+    }
+    out
+}
+
 fn compile_excel_regex(pattern: &str, case_insensitive: bool) -> Result<regex::Regex, FormulaError> {
     if regex_profile_refused(pattern) {
         return Err(FormulaError::Value);
     }
-    // ASCII-only \w/\d/\s/\b (and complements) so Unicode class sets match Python
-    // re.ASCII under the shared Excel-regex profile.
-    RegexBuilder::new(pattern)
+    // ASCII-only \w/\d/\s/\b via rewrite (not global unicode(false)) so `.` /
+    // negated classes / `\W` stay UTF-8-safe while matching Python re.ASCII.
+    let rewritten = rewrite_excel_regex_ascii_shorthands(pattern);
+    RegexBuilder::new(&rewritten)
         .case_insensitive(case_insensitive)
-        .unicode(false)
         .build()
         .map_err(|_| FormulaError::Value)
 }
@@ -12074,5 +12162,20 @@ mod excel_regex_profile_tests {
         assert!(compiled.is_match("_"));
         assert!(!compiled.is_match("²"));
         assert!(!compiled.is_match("é"));
+    }
+
+    #[test]
+    fn unicode_safe_dot_and_complements_still_compile() {
+        // Global unicode(false) rejects these (invalid UTF-8 in byte mode).
+        let dot = super::compile_excel_regex(r".", false).unwrap();
+        assert!(dot.is_match("a"));
+        assert!(dot.is_match("²"));
+        let negated = super::compile_excel_regex(r"[^a]", false).unwrap();
+        assert!(negated.is_match("b"));
+        assert!(!negated.is_match("a"));
+        let nonword = super::compile_excel_regex(r"\W", false).unwrap();
+        assert!(nonword.is_match("!"));
+        assert!(!nonword.is_match("a"));
+        assert!(nonword.is_match("²"));
     }
 }
