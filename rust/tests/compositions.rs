@@ -1660,6 +1660,83 @@ fn extract_set_iferror_resolves_numeric_intermediate() {
 }
 
 #[test]
+fn place_restores_flattened_range_only_for_recording_aggregate() {
+    // Independent: COUNT(A1,A2) stays scalar args; AVERAGE($A$1:$A$2) restores
+    // the absolute range. Crossing the AVERAGE flatten onto COUNT would emit
+    // COUNT($A$1:$A$2)+AVERAGE($A$1,$A$2) and change copy results.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=COUNT(A1,A2)+AVERAGE($A$1:$A$2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A1".into());
+    inputs.insert("y".into(), "S!A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        result.get("composition").unwrap(),
+        &json!({}),
+        "S!B1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(formula.contains("COUNT(A1,A2)"), "{formula}");
+    assert!(formula.contains("AVERAGE($A$1:$A$2)"), "{formula}");
+    assert!(!formula.contains("COUNT($A$1:$A$2)"), "{formula}");
+    assert!(!formula.contains("AVERAGE($A$1,$A$2)"), "{formula}");
+}
+
+#[test]
+fn extract_set_form_long_chain_does_not_blow_warm_stack() {
+    // A1=A2+1 … A199=A200+1 with A200 chosen: each formula is shallow; recursive
+    // set-form cache warm must not exhaust the call stack mid-chain.
+    let mut cells = serde_json::Map::new();
+    for i in 1..200 {
+        cells.insert(
+            format!("A{i}"),
+            json!({"value": null, "formula": format!("=A{}+1", i + 1)}),
+        );
+    }
+    cells.insert("A200".into(), json!({"value": 1}));
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": cells,
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("x".into(), "S!A200".into());
+    let result = extract(&model, "S!A1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    assert!(result.get("blockers").is_none(), "{result}");
+    let members = result["composition"]["members"].as_object().unwrap();
+    assert_eq!(members.len(), 199, "{result}");
+}
+
+#[test]
 fn place_preserves_anchors_after_nested_set_form_cache_warm() {
     // Nested set-form cache warm must not leak partial occurrences: with
     // A1=B1+1, B1=$D$1+C1+D1, C1=D1*2, E1=A1 and D1 chosen, placing member

@@ -1582,6 +1582,70 @@ def test_extract_set_iferror_resolves_numeric_intermediate():
     assert result["composition"]["form"] == "set"
 
 
+def test_place_restores_flattened_range_only_for_recording_aggregate():
+    # Independent: COUNT(A1,A2) stays scalar args; AVERAGE($A$1:$A$2) restores
+    # the absolute range. Crossing the AVERAGE flatten onto COUNT would emit
+    # COUNT($A$1:$A$2)+AVERAGE($A$1,$A$2) and change copy results.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {
+                        "value": None,
+                        "formula": "=COUNT(A1,A2)+AVERAGE($A$1:$A$2)",
+                    },
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!B1", {"x": "S!A1", "y": "S!A2"}, "inline")
+    assert "composition" in result, result
+    edits = C.place(
+        result["composition"], {}, "S!B1", extraction=result["extraction"]
+    )
+    formula = edits[0]["formula"].upper().replace(" ", "")
+    assert "COUNT(A1,A2)" in formula, formula
+    assert "AVERAGE($A$1:$A$2)" in formula, formula
+    assert "COUNT($A$1:$A$2)" not in formula, formula
+    assert "AVERAGE($A$1,$A$2)" not in formula, formula
+
+
+def test_extract_set_form_long_chain_does_not_blow_warm_stack():
+    # A1=A2+1 … A199=A200+1 with A200 chosen: each formula is shallow; recursive
+    # set-form cache warm must not hit the Python nesting limit mid-chain.
+    cells = {
+        f"A{i}": {"value": None, "formula": f"=A{i + 1}+1"} for i in range(1, 200)
+    }
+    cells["A200"] = {"value": 1}
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": cells,
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!A1", {"x": "S!A200"}, "set")
+    assert "composition" in result, result
+    assert "blockers" not in result, result
+    assert len(result["composition"]["members"]) == 199, len(
+        result["composition"]["members"]
+    )
+
+
 def test_place_preserves_anchors_after_nested_set_form_cache_warm():
     # Nested set-form cache warm must not leak partial occurrences: with
     # A1=B1+1, B1=$D$1+C1+D1, C1=D1*2, E1=A1 and D1 chosen, placing member

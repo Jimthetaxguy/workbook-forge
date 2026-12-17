@@ -867,9 +867,71 @@ impl<'a> Lowering<'a> {
         }
     }
 
+    fn direct_intermediate_deps(&self, cell_key: &str) -> Vec<String> {
+        let Some(formula) = self
+            .model
+            .get_cell(cell_key)
+            .and_then(|c| c.formula.as_ref())
+        else {
+            return Vec::new();
+        };
+        let Ok(parsed) = FormulaExpression::parse(formula) else {
+            return Vec::new();
+        };
+        let host = cell_key.rsplit_once('!').map(|(s, _)| s).unwrap_or("");
+        let mut deps = Vec::new();
+        let mut seen = HashSet::new();
+        let mut pending = vec![&parsed.inner];
+        while let Some(expr) = pending.pop() {
+            match expr {
+                Expr::Ref(sheet, address) => {
+                    let resolved_sheet = if sheet.is_empty() {
+                        host
+                    } else {
+                        sheet.as_str()
+                    };
+                    if let Ok(ref_key) = resolve_key(self.model, resolved_sheet, address) {
+                        if ref_key != cell_key
+                            && self.intermediate_names.contains_key(&ref_key)
+                            && seen.insert(ref_key.clone())
+                        {
+                            deps.push(ref_key);
+                        }
+                    }
+                }
+                Expr::Unary(_, child) => pending.push(child),
+                Expr::Binary(_, left, right) => {
+                    pending.push(left);
+                    pending.push(right);
+                }
+                Expr::Call(_, args) => {
+                    for arg in args {
+                        pending.push(arg);
+                    }
+                }
+                Expr::Array(_, items) => {
+                    for item in items {
+                        pending.push(item);
+                    }
+                }
+                Expr::Range(_, _, _)
+                | Expr::Number(_, _)
+                | Expr::Text(_)
+                | Expr::Bool(_)
+                | Expr::Error(_)
+                | Expr::Missing
+                | Expr::Native(_)
+                | Expr::Ident(_) => {}
+            }
+        }
+        deps
+    }
+
     fn ensure_intermediate_cached(&mut self, cell_key: &str) {
         // Warm `cache` for set-form blank checks without inline/occurrence side effects.
-        if self.cache.contains_key(cell_key) || self.lowering.contains(cell_key) {
+        // Intermediate dependencies are warmed iteratively (post-order) so long
+        // set-form chains do not recurse through warm→lower→warm.
+        if self.cache.contains_key(cell_key) {
             return;
         }
         // Nested warms must restore the caller's flag: clearing to false mid-warm
@@ -877,10 +939,33 @@ impl<'a> Lowering<'a> {
         // scramble absolute/relative anchor order on place.
         let previous = self.cache_only;
         self.cache_only = true;
-        self.lower_cell(cell_key);
-        self.inline_counts.remove(cell_key);
-        self.occurrence_replay.remove(cell_key);
-        self.flatten_replay.remove(cell_key);
+        let mut stack: Vec<(String, bool)> = vec![(cell_key.to_string(), false)];
+        let mut seen = HashSet::new();
+        while let Some((current, expanded)) = stack.pop() {
+            if self.cache.contains_key(&current) {
+                continue;
+            }
+            if !expanded {
+                if !seen.insert(current.clone()) {
+                    continue;
+                }
+                stack.push((current.clone(), true));
+                let deps = self.direct_intermediate_deps(&current);
+                for dep in deps.into_iter().rev() {
+                    if !self.cache.contains_key(&dep) && !seen.contains(&dep) {
+                        stack.push((dep, false));
+                    }
+                }
+                continue;
+            }
+            if self.cache.contains_key(&current) || self.lowering.contains(&current) {
+                continue;
+            }
+            self.lower_cell(&current);
+            self.inline_counts.remove(&current);
+            self.occurrence_replay.remove(&current);
+            self.flatten_replay.remove(&current);
+        }
         self.cache_only = previous;
     }
 
@@ -1081,8 +1166,11 @@ impl<'a> Lowering<'a> {
                             );
                             // Populate `cache` so IFERROR blank checks can resolve
                             // the intermediate tree (set form would otherwise treat
-                            // every intermediate Input as potentially blank).
-                            self.ensure_intermediate_cached(&cell_key);
+                            // every intermediate Input as potentially blank). Skip
+                            // while already warming — deps are queued iteratively.
+                            if !self.cache_only {
+                                self.ensure_intermediate_cached(&cell_key);
+                            }
                             return CompNode::Input(name);
                         }
                     }
@@ -1431,7 +1519,9 @@ impl<'a> Lowering<'a> {
                 return Vec::new();
             }
             let tree = if self.form == "set" {
-                self.ensure_intermediate_cached(cell);
+                if !self.cache_only {
+                    self.ensure_intermediate_cached(cell);
+                }
                 CompNode::Input(
                     self.intermediate_names
                         .get(cell)
@@ -1812,6 +1902,13 @@ fn fold_flattened(
                     changed = false;
                     let mut matched: Option<(usize, usize, usize)> = None;
                     'entries: for (entry_index, entry) in remaining.iter().enumerate() {
+                        // Only restore a flatten record onto the aggregate that
+                        // recorded it (COUNT vs AVERAGE can share a cell window).
+                        if let Some(host) = entry.get("function").and_then(|v| v.as_str()) {
+                            if !host.eq_ignore_ascii_case(name) {
+                                continue;
+                            }
+                        }
                         let Some(want) = entry
                             .get("cells")
                             .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())

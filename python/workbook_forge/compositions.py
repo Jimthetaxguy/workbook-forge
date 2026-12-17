@@ -771,9 +771,50 @@ class _Lowering:
             for bucket in self._flatten_capture_stack:
                 bucket.append(copy.deepcopy(entry))
 
+    def _direct_intermediate_deps(self, key: str) -> list[str]:
+        """Formula cells in ``intermediate_names`` referenced by ``key``'s formula."""
+        formula = (self.graph.cells.get(key) or {}).get("formula")
+        if not formula:
+            return []
+        try:
+            root = parse_expression(formula)
+        except (ValueError, TypeError, RecursionError):
+            return []
+        deps: list[str] = []
+        seen: set[str] = set()
+        pending = [root]
+        host_sheet = key.rsplit("!", 1)[0]
+        while pending:
+            node = pending.pop()
+            if node.kind == "cell":
+                address, sheet = node.value
+                try:
+                    ref = CellReference.parse(address, sheet)
+                except (ValueError, TypeError):
+                    pending.extend(node.children)
+                    continue
+                resolved_sheet = ref.sheet if ref.sheet is not None else host_sheet
+                ref_key = _resolve(
+                    self.model, resolved_sheet, _canonical(address.replace("$", ""))
+                )
+                if (
+                    ref_key in self.intermediate_names
+                    and ref_key != key
+                    and ref_key not in seen
+                ):
+                    seen.add(ref_key)
+                    deps.append(ref_key)
+            pending.extend(node.children)
+        return deps
+
     def _ensure_intermediate_cached(self, key: str) -> None:
-        """Warm `_cache` for set-form blank checks without inline/occurrence side effects."""
-        if key in self._cache or key in self._lowering:
+        """Warm `_cache` for set-form blank checks without inline/occurrence side effects.
+
+        Intermediate dependencies are warmed iteratively (post-order) so long
+        set-form chains do not recurse through warm→lower→warm and blow the
+        Python stack. Nested warms restore the caller's ``_cache_only`` flag.
+        """
+        if key in self._cache:
             return
         # Nested warms must restore the caller's flag: clearing to False mid-warm
         # records partial occurrences that duplicate during member lowering and
@@ -781,10 +822,28 @@ class _Lowering:
         previous = self._cache_only
         self._cache_only = True
         try:
-            self.lower_cell(key)
-            self._inline_counts.pop(key, None)
-            self._occurrence_replay.pop(key, None)
-            self._flatten_replay.pop(key, None)
+            # Iterative post-order: deps before ``key``.
+            stack: list[tuple[str, bool]] = [(key, False)]
+            seen: set[str] = set()
+            while stack:
+                current, expanded = stack.pop()
+                if current in self._cache:
+                    continue
+                if not expanded:
+                    if current in seen:
+                        continue
+                    seen.add(current)
+                    stack.append((current, True))
+                    for dep in reversed(self._direct_intermediate_deps(current)):
+                        if dep not in self._cache and dep not in seen:
+                            stack.append((dep, False))
+                    continue
+                if current in self._cache or current in self._lowering:
+                    continue
+                self.lower_cell(current)
+                self._inline_counts.pop(current, None)
+                self._occurrence_replay.pop(current, None)
+                self._flatten_replay.pop(current, None)
         finally:
             self._cache_only = previous
 
@@ -907,8 +966,10 @@ class _Lowering:
                     self._record_occurrence(name, _occurrence(at, ref, ref.sheet))
                     # Populate `_cache` so IFERROR blank checks can resolve the
                     # intermediate tree (set form would otherwise treat every
-                    # intermediate Input as potentially blank).
-                    self._ensure_intermediate_cached(key)
+                    # intermediate Input as potentially blank). Skip while already
+                    # warming — deps are queued iteratively by the outer warm.
+                    if not self._cache_only:
+                        self._ensure_intermediate_cached(key)
                     return _Node("input", name)
                 tree = self.lower_cell(key)
                 # Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion
@@ -1113,7 +1174,8 @@ class _Lowering:
                 self._add("invalid_input", key, "range_requires_input")
                 return []
             if self.form == "set":
-                self._ensure_intermediate_cached(key)
+                if not self._cache_only:
+                    self._ensure_intermediate_cached(key)
                 tree = _Node("input", self.intermediate_names[key])
             else:
                 tree = self.lower_cell(key)
@@ -1860,6 +1922,11 @@ def _fold_flattened(
         while changed and remaining:
             changed = False
             for entry_index, entry in enumerate(remaining):
+                # Only restore a flatten record onto the aggregate that recorded it
+                # (COUNT vs AVERAGE can share the same cell window).
+                host = entry.get("function")
+                if isinstance(host, str) and host.upper() != str(node.value).upper():
+                    continue
                 want = entry.get("cells")
                 if not isinstance(want, list) or not want:
                     continue
