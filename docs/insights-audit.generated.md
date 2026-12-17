@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **469**
 - Catalog-only: **52**
 - Semantic specs: **469**
-- Shared fixture cases: **4723**
+- Shared fixture cases: **4735**
 - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
 - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (187)
+## Implemented functions with fewer than 5 fixture mentions (184)
 
 | Mentions | Function |
 | ---: | --- |
@@ -208,7 +208,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `F.TEST` |
 | 3 | `FINV` |
 | 3 | `FISHERINV` |
-| 3 | `FLOOR.PRECISE` |
 | 3 | `FTEST` |
 | 3 | `GAMMA.DIST` |
 | 3 | `GAMMAINV` |
@@ -223,7 +222,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `INTERCEPT` |
 | 3 | `ISBLANK` |
 | 3 | `ISLOGICAL` |
-| 3 | `ISO.CEILING` |
 | 3 | `ISTEXT` |
 | 3 | `LOGINV` |
 | 3 | `LOGNORM.INV` |
@@ -272,7 +270,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BINOMDIST` |
 | 4 | `BITLSHIFT` |
 | 4 | `BITRSHIFT` |
-| 4 | `CEILING.PRECISE` |
 | 4 | `CONFIDENCE` |
 | 4 | `CONFIDENCE.NORM` |
 | 4 | `DAVERAGE` |

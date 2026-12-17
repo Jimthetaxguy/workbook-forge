@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d38d9d3260006aa9fb77f82a9f4e0c64817fc05113a511a773d866d85c0e69c2",
+  "formula_fixture_sha256": "713c210fe9ad4d789bd3ecfdc46b5b1912edcc26e29f0230254dab936ce89fb4",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -2098,10 +2098,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "ceiling-precise-independent-7-1-2-5",
         "ceiling-precise-microsoft-4-3",
+        "ceiling-precise-microsoft-neg-neg-sig",
+        "ceiling-precise-microsoft-neg-pos-sig",
         "ceiling-precise-microsoft-negative",
         "ceiling-precise-microsoft-negative-significance",
-        "ceiling-precise-microsoft-significance"
+        "ceiling-precise-microsoft-significance",
+        "ceiling-precise-microsoft-zero-significance"
       ],
       "languages": {
         "python": {
@@ -7555,9 +7559,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "floor-precise-independent-7-1-2-5",
         "floor-precise-microsoft-default",
+        "floor-precise-microsoft-neg-pos-sig",
         "floor-precise-microsoft-negative",
-        "floor-precise-microsoft-positive"
+        "floor-precise-microsoft-pos-neg-sig",
+        "floor-precise-microsoft-positive",
+        "floor-precise-microsoft-zero-number"
       ],
       "languages": {
         "python": {
@@ -10989,8 +10997,12 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "iso-ceiling-independent-7-1-2-5",
         "iso-ceiling-microsoft-4-3",
+        "iso-ceiling-microsoft-neg-pos-sig",
+        "iso-ceiling-microsoft-negative-default",
         "iso-ceiling-microsoft-negative-significance",
+        "iso-ceiling-microsoft-pos-neg-sig",
         "iso-ceiling-microsoft-positive-significance"
       ],
       "languages": {
