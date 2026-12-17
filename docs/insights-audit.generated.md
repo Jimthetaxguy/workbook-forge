@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **471**
 - Catalog-only: **50**
 - Semantic specs: **471**
-- Shared fixture cases: **4813**
+- Shared fixture cases: **4873**
 - Evidence grades: `{'dual_engine': 460, 'expected_value': 11}`
 - Profile classes: `{'semantic': 467, 'cosmetic': 4}`
 
@@ -142,21 +142,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (178)
+## Implemented functions with fewer than 5 fixture mentions (166)
 
 | Mentions | Function |
 | ---: | --- |
-| 1 | `COVARIANCE.S` |
-| 1 | `DEVSQ` |
 | 1 | `ISNUMBER` |
-| 1 | `SKEW.P` |
-| 1 | `STDEVPA` |
-| 1 | `VARA` |
 | 2 | `BESSELY` |
 | 2 | `BINOM.INV` |
 | 2 | `CHOOSEROWS` |
-| 2 | `CORREL` |
-| 2 | `COVARIANCE.P` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
 | 2 | `DVARP` |
@@ -167,18 +160,13 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `GAMMA.INV` |
 | 2 | `MDURATION` |
 | 2 | `MODE.MULT` |
-| 2 | `NOT` |
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
-| 2 | `OR` |
 | 2 | `PERCENTILE.INC` |
 | 2 | `QUARTILE.INC` |
 | 2 | `RANK.AVG` |
-| 2 | `SKEW` |
-| 2 | `SLOPE` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
-| 2 | `VARPA` |
 | 2 | `VSTACK` |
 | 2 | `WRAPROWS` |
 | 3 | `ABS` |

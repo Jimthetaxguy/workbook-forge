@@ -158,6 +158,91 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   (`s * floor(number/s)` / `s * ceil(number/s)` with `s = |significance|`) —
   never either engine. Exact integers and `.5` multiples only (no float
   `General` without an Excel pin).
+## 2026-12-17 — STDEVPA / VARA / VARPA thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine A-aggregate
+  population / sample stdev and variance leftovers `STDEVPA` / `VARA` /
+  `VARPA` left at one / one / two cases after #355 (and still thin after
+  SKEW densify). Fixtures 4,771→4,783 (+12; 4+4+4). Stacked on
+  SKEW/SKEW.P/DEVSQ densify tip (`a77b3c2` /
+  `cursor/skew-skew-p-devsq-densify-9170`). Does not touch `STDEVA`,
+  `AVERAGEA`, `MAXA`, `MINA`, SKEW*, DEVSQ, COVARIANCE*, CORREL/SLOPE, or
+  other densify lanes.
+- **Names:** `STDEVPA`, `VARA`, `VARPA` only. Case ids avoid existing tip
+  `stdevpa-*` / `vara-*` / `varpa-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft STDEVPA / VARA / VARPA published remarks /
+  example digits and independent A-aggregate arithmetic (TRUE→1, FALSE→0;
+  text in refs ignored) — never either engine. Floats wrapped in `ROUND`
+  to published digit counts where needed.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — SKEW / SKEW.P / DEVSQ thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine sample / population
+  skewness and sum-of-squared-deviations leftovers `SKEW` / `SKEW.P` /
+  `DEVSQ` left at two / one / one cases after #355 (and still thin after
+  COVARIANCE densify). Fixtures 4,759→4,771 (+12; 4+4+4). Stacked on
+  COVARIANCE.P/S densify tip (`e910498` /
+  `cursor/covariance-p-s-densify-447b`). Does not touch `AVEDEV`, `KURT`,
+  `COVAR`, COVARIANCE*, CORREL/SLOPE, PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*,
+  or DEVSQ evaluator multiply simplify.
+- **Names:** `SKEW`, `SKEW.P`, `DEVSQ` only. Case ids avoid existing tip
+  `skew-*` / `skew-p-*` / `devsq-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft SKEW / SKEW.P / DEVSQ published remarks /
+  example digits and independent skewness / Σ(x−x̄)² arithmetic — never
+  either engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — COVARIANCE.P / COVARIANCE.S thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine population / sample
+  covariance leftovers `COVARIANCE.P` / `COVARIANCE.S` left at two / one cases
+  after #355 (CORREL/SLOPE densify left them thin). Fixtures 4,747→4,759
+  (+12; 6+6). Stacked on CORREL/SLOPE densify tip (`6a889f7` /
+  `cursor/correl-slope-densify-444d`). Does not touch `COVAR`, CORREL/SLOPE,
+  PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*, LINEST/LOGEST/TREND/GROWTH, SKEW*,
+  DEVSQ, or other densify lanes.
+- **Names:** `COVARIANCE.P`, `COVARIANCE.S` only. Case ids avoid existing tip
+  `covariance-*` / `covar-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft COVARIANCE.P/S published remarks / example
+  digits and independent `/n` vs `/n−1` covariance arithmetic — never either
+  engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — CORREL / SLOPE thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine regression leftovers
+  `CORREL` / `SLOPE` left at two cases each after #355. Fixtures 4,735→4,747
+  (+12; 6+6). Stacked on NOT/OR densify tip (`2c14963` /
+  `cursor/not-or-densify-001d`). Does not touch PEARSON/RSQ/INTERCEPT/STEYX/
+  FORECAST*, LINEST/LOGEST/TREND/GROWTH, COVAR*, or other densify lanes.
+- **Names:** `CORREL`, `SLOPE` only. Case ids avoid existing tip
+  `correl-*` / `slope-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft CORREL/SLOPE published remarks / example
+  digits and independent Pearson product-moment / OLS slope arithmetic —
+  never either engine. Floats wrapped in `ROUND` to published or stated
+  independent digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — NOT / OR thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine logicals `NOT` /
+  `OR`. Fixtures 4,723→4,735 (+12; 6+6). Based on post-#396 `main`
+  (`b8d74dc`); parallel with in-flight FLOOR.PRECISE densify (restack if
+  `formula-cases.jsonl` conflicts). Does not stack on open LOWER/UPPER/TRIM
+  #392, HEX2 #397, TEXT 24h #398, Spec12 #388, Rank13 #393, or ISLOGICAL
+  #390; does not touch XOR (already dense), AND/TRUE/FALSE/IF, IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, MINA/COUNTBLANK, or MULTINOMIAL/SERIESSUM.
+- **Names:** `NOT`, `OR` only. Case ids avoid existing tip `not` / `or` /
+  `scalar-range-not-refused` / `sequence-or-array-consumer-profile` rows and
+  sibling densify lanes.
+- **Expected values:** Microsoft NOT/OR published remarks / example tables
+  and independent exact boolean truth-table arithmetic — never either engine.
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
 

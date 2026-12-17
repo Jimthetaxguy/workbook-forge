@@ -3249,7 +3249,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "correl-empty-div0",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-mismatch-na",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "correl-zero-variance"
       ],
       "languages": {
@@ -3952,7 +3958,13 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "covar-matches-covariance-p",
-        "covariance-p-microsoft-example"
+        "covariance-p-empty-div0",
+        "covariance-p-independent-perfect-negative",
+        "covariance-p-independent-perfect-positive",
+        "covariance-p-independent-zeros-included",
+        "covariance-p-microsoft-example",
+        "covariance-p-mismatch-na",
+        "covariance-p-on-pearson-ms-pack"
       ],
       "languages": {
         "python": {
@@ -3984,7 +3996,13 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "covariance-s-independent"
+        "covariance-s-empty-div0",
+        "covariance-s-independent",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
+        "covariance-s-mismatch-na",
+        "covariance-s-on-pearson-ms-pack",
+        "covariance-s-one-point-div0"
       ],
       "languages": {
         "python": {
@@ -5646,6 +5664,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "devsq-constant-zero",
+        "devsq-independent-four",
+        "devsq-independent-three",
+        "devsq-microsoft-array-example",
         "devsq-microsoft-example"
       ],
       "languages": {
@@ -13771,6 +13793,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "not",
+        "not-independent-double-negation",
+        "not-independent-gt-false",
+        "not-independent-gt-true",
+        "not-microsoft-a2-gt-100",
+        "not-microsoft-one-plus-one",
+        "not-microsoft-true",
         "scalar-range-not-refused"
       ],
       "languages": {
@@ -14355,6 +14383,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "or",
+        "or-independent-three-args",
+        "or-microsoft-a2-between",
+        "or-microsoft-a2-outside",
+        "or-microsoft-both-false",
+        "or-range-ignores-text-and-blanks-microsoft",
+        "or-range-without-logicals-microsoft",
         "sequence-or-array-consumer-profile"
       ],
       "languages": {
@@ -16535,7 +16569,11 @@
         "confidence-alias",
         "confidence-norm-ms",
         "confidence-t-ms",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "cos-microsoft-1-047",
         "cos-microsoft-60-degrees",
         "cos-microsoft-radians-60",
@@ -16547,6 +16585,8 @@
         "cot-microsoft-thirty",
         "coth-identity-reciprocal-tanh",
         "coth-microsoft-two",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
         "csc-identity-reciprocal-sin",
         "csc-microsoft-fifteen",
         "csch-identity-reciprocal-sinh",
@@ -16881,8 +16921,12 @@
         "sinh-identity-negation",
         "sinh-microsoft-probability",
         "skew-independent",
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
         "skew-p-independent",
+        "skew-p-microsoft-example",
         "slope-microsoft-example",
+        "slope-on-intercept-pairs",
         "sqrt-two-rounded",
         "standardize-ms",
         "stdev-p-microsoft-example",
@@ -16891,7 +16935,10 @@
         "stdeva-logicals-independent",
         "stdeva-ms",
         "stdeva-text-in-range-ignored",
+        "stdevpa-bools-in-range-independent",
         "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example",
         "steyx-independent",
         "steyx-ms",
         "syd-fractional-life-and-period-profile",
@@ -16943,6 +16990,7 @@
         "var-p-microsoft-var-s-page-example",
         "var-s-microsoft-example",
         "var-s-microsoft-var-p-page-example",
+        "vara-microsoft-example",
         "vara-ms",
         "varpa-independent",
         "vdb-blank-no-switch-coercion-profile",
@@ -17871,7 +17919,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "skew-independent",
-        "skew-needs-three"
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
+        "skew-needs-three",
+        "skew-symmetric-zero",
+        "skew-zero-variance"
       ],
       "languages": {
         "python": {
@@ -17903,7 +17955,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "skew-p-independent"
+        "skew-p-independent",
+        "skew-p-microsoft-example",
+        "skew-p-needs-three",
+        "skew-p-symmetric-zero",
+        "skew-p-zero-variance"
       ],
       "languages": {
         "python": {
@@ -17979,7 +18035,13 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "slope-collinear-div0",
-        "slope-microsoft-example"
+        "slope-independent-perfect-2",
+        "slope-independent-perfect-neg-2",
+        "slope-independent-sales",
+        "slope-independent-two-point",
+        "slope-microsoft-example",
+        "slope-mismatch-na",
+        "slope-on-intercept-pairs"
       ],
       "languages": {
         "python": {
@@ -18462,7 +18524,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdevpa-independent"
+        "stdevpa-bools-in-range-independent",
+        "stdevpa-constant-zero",
+        "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example"
       ],
       "languages": {
         "python": {
@@ -20949,6 +21015,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "vara-constant-zero",
+        "vara-independent-three",
+        "vara-logicals-independent",
+        "vara-microsoft-example",
         "vara-ms"
       ],
       "languages": {
@@ -21015,8 +21085,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "varpa-bools-in-range-independent",
+        "varpa-constant-zero",
         "varpa-independent",
-        "varpa-logicals-independent"
+        "varpa-independent-three",
+        "varpa-logicals-independent",
+        "varpa-microsoft-example"
       ],
       "languages": {
         "python": {
