@@ -3377,7 +3377,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "AREAS",
@@ -3489,7 +3489,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "AVERAGE",
@@ -3937,7 +3937,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "CHIINV",
@@ -3953,7 +3953,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "CHISQ.DIST",
@@ -4721,7 +4721,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DATEVALUE",
@@ -4977,7 +4977,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DGET",
@@ -5649,7 +5649,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "FISHERINV",
@@ -5665,7 +5665,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "FIXED",
@@ -5857,7 +5857,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "GAMMA.DIST",
@@ -6001,7 +6001,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "GESTEP",
@@ -6049,7 +6049,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "HEX2BIN",
@@ -6340,7 +6340,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMCOT",
@@ -6356,7 +6356,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMCSC",
@@ -6372,7 +6372,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMCSCH",
@@ -6388,7 +6388,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMDIV",
@@ -6532,7 +6532,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMSECH",
@@ -6548,7 +6548,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMSIN",
@@ -6580,7 +6580,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "IMSQRT",
@@ -7604,7 +7604,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "MUNIT",
@@ -8612,7 +8612,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "RANDBETWEEN",
@@ -8772,7 +8772,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "ROUND",
@@ -8980,7 +8980,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SHEET",
@@ -9076,7 +9076,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SKEW.P",
@@ -9092,7 +9092,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SLN",
@@ -9204,7 +9204,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "STANDARDIZE",
@@ -9463,7 +9463,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SUMX2PY2",
@@ -9479,7 +9479,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SUMXMY2",
@@ -9495,7 +9495,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SWITCH",
@@ -9991,7 +9991,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "TRIMRANGE",

@@ -531,7 +531,10 @@ documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
 `CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
 positions. `MODE.MULT` returns every mode that shares the highest frequency
 as a column array (no spill placement). `KURT` uses Microsoft's sample excess
-kurtosis formula. `PROB` sums matching probabilities and requires the
+kurtosis formula. Descriptive / moment siblings `AVEDEV`/`DEVSQ`/`GEOMEAN`/
+`HARMEAN`/`TRIMMEAN`/`SKEW`/`SKEW.P`/`FISHER`/`FISHERINV` share the same
+range-statistics collector profiles (dual-engine hand kernels; Microsoft
+sample pins where published). `PROB` sums matching probabilities and requires the
 probability range to total 1 within a 1e-9 tolerance. `FREQUENCY` returns a
 vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
 (and compatibility PMF forms) truncate count arguments toward zero.
@@ -556,14 +559,23 @@ printed `BESSELJ(1.9,2)=0.329925829` disagrees with independent
 `J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it.
 `PHI`/`GAUSS` share the normal special-function kernels beside
 `STANDARDIZE`/`NORM.S.*`. `GAMMALN`/`GAMMALN.PRECISE` use the Lanczos
-\(\ln|\Gamma|\) path already profiled with the gamma / ERF family.
-`RANK.AVG` averages tied ranks on the same collector as `RANK.EQ`;
+\(\ln|\Gamma|\) path already profiled with the gamma / ERF family;
+`GAMMA` is the matching \(\Gamma\) surface on that path. Compatibility
+`CHIDIST`/`CHIINV` alias `CHISQ.DIST.RT`/`CHISQ.INV.RT` (same truncated-df
+/ refuse kernels). `RANK.AVG` averages tied ranks on the same collector as `RANK.EQ`;
 `PERCENTRANK.INC`/`EXC` (and compatibility `PERCENTRANK`) follow the
 inclusive/exclusive percent-rank formulas beside the percentile/quartile
 family. `CONVERT` uses the shared Microsoft unit table with metric/binary
 prefixes (unknown or mismatched units refuse); `DELTA`/`GESTEP` are the
 exact Kronecker / unit-step engineering predicates (optional second
-argument defaults to 0). `LET`
+argument defaults to 0). `SQRTPI` uses the shared scalar numeric coercer
+(`#NUM!` for `number < 0`) with independent \(\sqrt{n\pi}\). `ARABIC`/
+`ROMAN` convert Roman↔Arabic (ROMAN concise-form replacement tables;
+ARABIC trim/case/minus refuse). `MULTINOMIAL` truncates args toward zero
+and uses an exact-integer factorial ratio. `SERIESSUM` is the power-series
+sum; a negative base with a non-integer exponent returns `#NUM!` (Forge;
+no complex leak). `SUMX2MY2`/`SUMX2PY2`/`SUMXMY2` are pairwise array sums
+(length mismatch → `#N/A`; ignore text/logical/blank, keep zeros). `LET`
 binds names at runtime (not LAMBDA closures); name values that are Excel
 errors are stored as values so `IFERROR`/`IFNA` in a later pair or the
 calculation can catch them, and an unused error binding does not poison the
@@ -572,12 +584,13 @@ result. `VALUETOTEXT` General digits use uppercase `E` exponents (shared with
 remaining `IM*` arithmetic/parts/trig/log surfaces (`IMSUM`/`IMPRODUCT`/
 `IMSUB`/`IMDIV`, `IMREAL`/`IMAGINARY`/`IMCONJUGATE`/`IMARGUMENT`,
 `IMSQRT`/`IMEXP`/`IMLN`/`IMLOG10`/`IMLOG2`/`IMPOWER`, `IMSIN`/`IMCOS`/
-`IMTAN`) share that inumber parse/format path (unit-imag spelling;
-`IMARGUMENT` of zero → `#DIV/0!`; `IMSUM`/`IMPRODUCT` flatten ranges/
-arrays). Compatibility aliases (`BETADIST`, `GAMMAINV`, `CRITBINOM`,
-`BINOM.INV`, `HYPGEOMDIST`, `NEGBINOMDIST`, `CHITEST`, `FTEST`, `TTEST`,
-`ZTEST`, `CONFIDENCE`, `COVAR`, `MODE`, …) dispatch to the same kernels
-already profiled above. `ARRAYTOTEXT`, `FORECAST.ETS*`,
-cube, web, and LAMBDA runtime remain catalog-only. None of this has been
-spot-checked in Excel.
+`IMTAN`) and hyperbolic/reciprocal siblings (`IMCOSH`/`IMSINH`,
+`IMCOT`/`IMCSC`/`IMSEC`, `IMCSCH`/`IMSECH`) share that inumber
+parse/format path (unit-imag spelling; `IMARGUMENT` of zero → `#DIV/0!`;
+`IMSUM`/`IMPRODUCT` flatten ranges/arrays). Compatibility aliases
+(`BETADIST`, `GAMMAINV`, `CRITBINOM`, `BINOM.INV`, `HYPGEOMDIST`,
+`NEGBINOMDIST`, `CHITEST`, `FTEST`, `TTEST`, `ZTEST`, `CONFIDENCE`,
+`COVAR`, `MODE`, …) dispatch to the same kernels already profiled above.
+`ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain
+catalog-only. None of this has been spot-checked in Excel.
 

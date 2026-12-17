@@ -478,6 +478,25 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 14
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Classified twenty-nine additional `semantic` names where
+  `docs/behavior-profiles.md` shows a Forge rule can change a value
+  (complex hyperbolic/reciprocal `IM*`, chi compatibility aliases,
+  `DATEDIF`, descriptive/moment remainders, engineering/`SUMX*`/
+  `SERIESSUM`/`ROMAN` leftovers, and shaped `RANDARRAY`). The optional
+  `IMSQRT`/`IMEXP`…`IMTAN` +1 walk was already semantic on the batch-13
+  tip, so this slice stops at twenty-nine. No new `cosmetic` entries.
+  Appendix counts: unclassified 19 / semantic 443 / cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights appendix
+  regenerated.
+- **Left unclassified:** remaining implemented functions (zero-arg volatiles
+  `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, info helpers, compatibility
+  `STDEV`/`VAR`/`PERCENTILE`/`QUARTILE` and `D*` stdev/var remainders);
+  still zero `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 13
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).
