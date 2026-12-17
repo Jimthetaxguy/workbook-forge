@@ -28,10 +28,11 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   (exact dyadic fractions `0`/`0.25`/`0.5`/`0.75` and `TIME(...)` parts);
   uppercase meridiem spelling matches the MS `1:29 PM` overview shape as a
   Workbook Forge profile. 24-hour bare clocks and elapsed `[h]`/`[mm]`/`[ss]`
-  stay refused. Fixtures 4,671→4,680 (+9 on post-#380 main; former
-  `text-unsupported-ampm-profile` becomes hit coverage; new
-  `text-unsupported-24h-clock-profile`). No `schema_version` /
-  `model_version` bump.
+  stay refused. Day-fraction → seconds uses half-away-from-zero in both
+  engines (locks `3/256` → `12:16:53 AM`). Fixtures 4,671→4,681 (+10 on
+  post-#380 main incl. half-second pin; former `text-unsupported-ampm-profile`
+  becomes hit coverage; new `text-unsupported-24h-clock-profile`). No
+  `schema_version` / `model_version` bump.
 - **Expected values:** Microsoft TEXT times prose + independent day-fraction /
   TIME arithmetic — never either engine.
 - **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm

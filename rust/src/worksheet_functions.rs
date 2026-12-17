@@ -7448,6 +7448,8 @@ fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), Formula
         return Err(FormulaError::Num);
     }
     let fraction = serial - serial.floor();
+    // Half-away-from-zero (f64::round); keep twin with Python
+    // `_round_half_away_from_zero` — not ties-to-even.
     let mut total_seconds = (fraction * 86400.0).round() as i64;
     if !(0..86400).contains(&total_seconds) {
         total_seconds = 0;

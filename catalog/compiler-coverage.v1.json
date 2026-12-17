@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "3cff30a1734b873cb10661c04b54c82441939bd30e8aaeb148ef6a2e70d4be60",
+  "formula_fixture_sha256": "fd04340285a5febbd24c0b664451e06a040d9ed49f79c243d706c8b33cc92f70",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -19527,6 +19527,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "text-ampm-case-insensitive-format",
+        "text-ampm-half-second-away",
         "text-ampm-hh-pad",
         "text-ampm-midnight",
         "text-ampm-ms-shape-1329",

@@ -916,7 +916,8 @@ def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | Erro
     if not math.isfinite(serial):
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     fraction = serial - math.floor(serial)
-    total_seconds = int(round(fraction * 86400.0))
+    # Half-away-from-zero (matches Rust f64::round); not Python ties-to-even.
+    total_seconds = int(_round_half_away_from_zero(fraction * 86400.0))
     if not 0 <= total_seconds < 86400:
         total_seconds = 0
     hour24 = total_seconds // 3600
