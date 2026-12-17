@@ -720,6 +720,18 @@ calculated values, so their `profile_class` is `semantic`.
 `A–Z a–z 0–9 - . _ ~` with uppercase hex; that profile reproduces Microsoft's
 printed SharePoint example and has not been spot-checked against Windows
 `UrlEscape`. `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, remaining web
-(`FILTERXML`/`WEBSERVICE`), and LAMBDA runtime remain catalog-only. None of
+(`WEBSERVICE`; `FILTERXML` is dual-engine under a bounded local XML +
+XPath profile), and LAMBDA runtime remain catalog-only. None of
 this has been spot-checked in Excel.
+
+### FILTERXML local XML + bounded XPath
+
+`FILTERXML(xml, xpath)` parses local XML text (no network) and walks a
+Workbook Forge xpath profile: unprefixed name tests, `/` child steps, `//`
+descendant shortcuts, and `@attr` only. Predicates, axes, functions,
+namespaces, and wildcards return `#VALUE!`. Invalid XML and undeclared
+namespace prefixes return `#VALUE!` per Microsoft. Zero matches return
+`#VALUE!` as a Forge profile (Microsoft page silent). One match is scalar
+text; two or more are a column `ArrayValue` without worksheet spill.
+Numeric-looking element text stays text.
 

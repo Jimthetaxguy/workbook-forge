@@ -1947,6 +1947,537 @@ pub(super) fn regex_call(
     }
 }
 
+/// FILTERXML(xml, xpath) under the local XML + bounded XPath profile.
+/// Twin of ``_filterxml_call`` in python/workbook_forge/worksheet_functions.py.
+#[inline(never)]
+pub(super) fn filterxml_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    arity("FILTERXML", args, 2, 2)?;
+    let values = scalar_arguments(args, env)?;
+    let xml_text = to_text(&values[0])?;
+    let xpath_text = to_text(&values[1])?;
+    let steps = filterxml_parse_xpath(&xpath_text)?;
+    let root = filterxml_parse_xml(&xml_text)?;
+    let matched = filterxml_eval(&root, &steps)?;
+    if matched.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let mut bounded = Vec::with_capacity(matched.len());
+    for item in matched {
+        match bounded_text(item)? {
+            Value::Text(text_item) => bounded.push(text_item),
+            other => {
+                // bounded_text returns Text or propagates; keep the type closed.
+                return Ok(scalar(other));
+            }
+        }
+    }
+    if bounded.len() == 1 {
+        return Ok(scalar(Value::Text(bounded.remove(0))));
+    }
+    if bounded.len() > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    let rows = bounded
+        .into_iter()
+        .map(|text| vec![Value::Text(text)])
+        .collect();
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+#[derive(Clone, Debug)]
+struct FilterXmlStep {
+    axis: FilterXmlAxis,
+    kind: FilterXmlKind,
+    name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterXmlAxis {
+    Child,
+    Descendant,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterXmlKind {
+    Elem,
+    Attr,
+}
+
+#[derive(Clone, Debug)]
+struct FilterXmlNode {
+    name: String,
+    attrs: Vec<(String, String)>,
+    children: Vec<FilterXmlNode>,
+    string_value: String,
+}
+
+fn filterxml_name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+fn filterxml_parse_xpath(xpath: &str) -> Result<Vec<FilterXmlStep>, FormulaError> {
+    if xpath.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    const REFUSED: &[&str] = &[
+        "[", "]", "(", ")", "::", "*", "|", "'", "\"", "=", " ", "\t", "\n", "\r",
+    ];
+    if REFUSED.iter().any(|token| xpath.contains(token)) {
+        return Err(FormulaError::Value);
+    }
+    let bytes = xpath.as_bytes();
+    let mut index = 0;
+    let mut steps = Vec::new();
+    while index < bytes.len() {
+        let axis = if xpath[index..].starts_with("//") {
+            index += 2;
+            FilterXmlAxis::Descendant
+        } else if bytes[index] == b'/' {
+            index += 1;
+            FilterXmlAxis::Child
+        } else if index == 0 {
+            FilterXmlAxis::Child
+        } else {
+            return Err(FormulaError::Value);
+        };
+        if index >= bytes.len() {
+            return Err(FormulaError::Value);
+        }
+        let kind = if bytes[index] == b'@' {
+            index += 1;
+            FilterXmlKind::Attr
+        } else {
+            FilterXmlKind::Elem
+        };
+        let start = index;
+        while index < bytes.len() && bytes[index] != b'/' {
+            index += 1;
+        }
+        let name = &xpath[start..index];
+        if !filterxml_name_ok(name) {
+            return Err(FormulaError::Value);
+        }
+        steps.push(FilterXmlStep {
+            axis,
+            kind,
+            name: name.to_string(),
+        });
+    }
+    if steps.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    Ok(steps)
+}
+
+fn filterxml_attach_child(
+    stack: &mut [FilterXmlNode],
+    root: &mut Option<FilterXmlNode>,
+    node: FilterXmlNode,
+) -> Result<(), FormulaError> {
+    if let Some(parent) = stack.last_mut() {
+        parent.string_value.push_str(&node.string_value);
+        parent.children.push(node);
+        Ok(())
+    } else if root.is_some() {
+        Err(FormulaError::Value)
+    } else {
+        *root = Some(node);
+        Ok(())
+    }
+}
+
+/// XML 1.0 Char production (excluding the surrogate range already refused by `char::from_u32`).
+fn filterxml_char_ok(code: u32) -> bool {
+    matches!(
+        code,
+        0x9 | 0xA | 0xD | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF
+    )
+}
+
+fn filterxml_is_xml_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+fn filterxml_skip_xml_ws(input: &str) -> &str {
+    input.trim_start_matches(filterxml_is_xml_ws)
+}
+
+fn filterxml_decode_entities(text: &str) -> Result<String, FormulaError> {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp + 1..];
+        let Some(end) = rest.find(';') else {
+            return Err(FormulaError::Value);
+        };
+        let entity = &rest[..end];
+        rest = &rest[end + 1..];
+        let decoded = match entity {
+            "lt" => '<',
+            "gt" => '>',
+            "amp" => '&',
+            "quot" => '"',
+            "apos" => '\'',
+            _ if entity.starts_with('#') => {
+                let code = if let Some(hex) = entity
+                    .strip_prefix("#x")
+                    .or_else(|| entity.strip_prefix("#X"))
+                {
+                    u32::from_str_radix(hex, 16).map_err(|_| FormulaError::Value)?
+                } else if let Some(dec) = entity.strip_prefix('#') {
+                    dec.parse::<u32>().map_err(|_| FormulaError::Value)?
+                } else {
+                    return Err(FormulaError::Value);
+                };
+                // Being a Unicode scalar is not enough: XML forbids NUL, most
+                // controls, and U+FFFE/U+FFFF (Python/ElementTree → #VALUE!).
+                if !filterxml_char_ok(code) {
+                    return Err(FormulaError::Value);
+                }
+                char::from_u32(code).ok_or(FormulaError::Value)?
+            }
+            _ => return Err(FormulaError::Value),
+        };
+        out.push(decoded);
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+fn filterxml_parse_name(input: &str) -> Result<(&str, &str), FormulaError> {
+    let bytes = input.as_bytes();
+    if bytes.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let first = bytes[0];
+    if !(first.is_ascii_alphabetic() || first == b'_') {
+        return Err(FormulaError::Value);
+    }
+    let mut index = 1;
+    while index < bytes.len()
+        && (bytes[index].is_ascii_alphanumeric()
+            || matches!(bytes[index], b'_' | b'.' | b'-' | b':'))
+    {
+        index += 1;
+    }
+    let name = &input[..index];
+    if name.contains(':') || !filterxml_name_ok(name) {
+        return Err(FormulaError::Value);
+    }
+    Ok((name, &input[index..]))
+}
+
+type FilterXmlAttrParse<'a> = Result<(Vec<(String, String)>, &'a str), FormulaError>;
+
+fn filterxml_parse_attrs(mut rest: &str) -> FilterXmlAttrParse<'_> {
+    let mut attrs = Vec::new();
+    loop {
+        let after_ws = filterxml_skip_xml_ws(rest);
+        if after_ws.is_empty() || after_ws.starts_with('/') || after_ws.starts_with('>') {
+            // `>` / `/>` may follow a name or value with no further whitespace.
+            return Ok((attrs, after_ws));
+        }
+        // Each attribute (including the first after the element name) needs XML
+        // whitespace; `<r a="1"b="2"/>` is malformed (Python → #VALUE!).
+        if after_ws.len() == rest.len() {
+            return Err(FormulaError::Value);
+        }
+        rest = after_ws;
+        let (key, after_key) = filterxml_parse_name(rest)?;
+        if key == "xmlns" || key.starts_with("xmlns") {
+            return Err(FormulaError::Value);
+        }
+        rest = filterxml_skip_xml_ws(after_key);
+        if !rest.starts_with('=') {
+            return Err(FormulaError::Value);
+        }
+        rest = filterxml_skip_xml_ws(&rest[1..]);
+        let quote = rest.chars().next().ok_or(FormulaError::Value)?;
+        if quote != '"' && quote != '\'' {
+            return Err(FormulaError::Value);
+        }
+        rest = &rest[quote.len_utf8()..];
+        let Some(end) = rest.find(quote) else {
+            return Err(FormulaError::Value);
+        };
+        let raw = &rest[..end];
+        rest = &rest[end + quote.len_utf8()..];
+        // Literal '<' in an attribute value is malformed XML (Python/ElementTree).
+        if raw.contains('<') {
+            return Err(FormulaError::Value);
+        }
+        if attrs.iter().any(|(existing, _)| existing == key) {
+            return Err(FormulaError::Value);
+        }
+        // XML 1.0 attribute-value normalization: literal #x9/#xA/#xD → #x20
+        // before entity expansion so character references keep their whitespace.
+        let normalized: String = raw
+            .chars()
+            .map(|c| match c {
+                '\t' | '\n' | '\r' => ' ',
+                other => other,
+            })
+            .collect();
+        attrs.push((key.to_string(), filterxml_decode_entities(&normalized)?));
+    }
+}
+
+fn filterxml_skip_until<'a>(input: &'a str, marker: &str) -> Result<&'a str, FormulaError> {
+    let Some(index) = input.find(marker) else {
+        return Err(FormulaError::Value);
+    };
+    Ok(&input[index + marker.len()..])
+}
+
+/// Match Python `xml_patterns.MAX_XML_DEPTH` so deep nests refuse with `#VALUE!`
+/// during construction instead of overflowing the host stack on traversal.
+const FILTERXML_MAX_DEPTH: usize = 128;
+
+/// Tiny DOM builder for FILTERXML (no XPath crate; evaluator must not call quick-xml).
+fn filterxml_parse_xml(xml_text: &str) -> Result<FilterXmlNode, FormulaError> {
+    let mut rest = xml_text;
+    let mut stack: Vec<FilterXmlNode> = Vec::new();
+    let mut root: Option<FilterXmlNode> = None;
+    while !rest.is_empty() {
+        if rest.starts_with("<?") {
+            rest = filterxml_skip_until(rest, "?>")?;
+            continue;
+        }
+        if rest.starts_with("<!--") {
+            rest = filterxml_skip_until(rest, "-->")?;
+            continue;
+        }
+        if rest.starts_with("<![CDATA[") {
+            rest = &rest["<![CDATA[".len()..];
+            let Some(end) = rest.find("]]>") else {
+                return Err(FormulaError::Value);
+            };
+            let text = &rest[..end];
+            rest = &rest[end + 3..];
+            if let Some(parent) = stack.last_mut() {
+                parent.string_value.push_str(text);
+            } else if !text.trim().is_empty() {
+                return Err(FormulaError::Value);
+            }
+            continue;
+        }
+        if rest.starts_with("<!DOCTYPE") || rest.starts_with("<!ENTITY") {
+            return Err(FormulaError::Value);
+        }
+        if rest.starts_with("</") {
+            rest = &rest[2..];
+            let (name, after_name) = filterxml_parse_name(rest)?;
+            rest = filterxml_skip_xml_ws(after_name);
+            if !rest.starts_with('>') {
+                return Err(FormulaError::Value);
+            }
+            rest = &rest[1..];
+            let finished = stack.pop().ok_or(FormulaError::Value)?;
+            if finished.name != name {
+                return Err(FormulaError::Value);
+            }
+            filterxml_attach_child(&mut stack, &mut root, finished)?;
+            continue;
+        }
+        if rest.starts_with('<') {
+            rest = &rest[1..];
+            let (name, after_name) = filterxml_parse_name(rest)?;
+            let (attrs, after_attrs) = filterxml_parse_attrs(after_name)?;
+            rest = after_attrs;
+            let empty = if rest.starts_with("/>") {
+                rest = &rest[2..];
+                true
+            } else if rest.starts_with('>') {
+                rest = &rest[1..];
+                false
+            } else {
+                return Err(FormulaError::Value);
+            };
+            // Depth of this element is open-parents + 1 (root counts as 1).
+            if stack.len() + 1 > FILTERXML_MAX_DEPTH {
+                return Err(FormulaError::Value);
+            }
+            let node = FilterXmlNode {
+                name: name.to_string(),
+                attrs,
+                children: Vec::new(),
+                string_value: String::new(),
+            };
+            if empty {
+                filterxml_attach_child(&mut stack, &mut root, node)?;
+            } else {
+                stack.push(node);
+            }
+            continue;
+        }
+        let Some(next_tag) = rest.find('<') else {
+            if !rest.trim().is_empty() {
+                return Err(FormulaError::Value);
+            }
+            break;
+        };
+        let text = filterxml_decode_entities(&rest[..next_tag])?;
+        rest = &rest[next_tag..];
+        if let Some(parent) = stack.last_mut() {
+            parent.string_value.push_str(&text);
+        } else if !text.trim().is_empty() {
+            return Err(FormulaError::Value);
+        }
+    }
+    if !stack.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    root.ok_or(FormulaError::Value)
+}
+
+fn filterxml_attr<'a>(node: &'a FilterXmlNode, name: &str) -> Option<&'a str> {
+    node.attrs
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.as_str())
+}
+
+fn filterxml_descendants_or_self<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+    out.push(node);
+    for child in &node.children {
+        filterxml_descendants_or_self(child, out);
+    }
+}
+
+fn filterxml_proper_descendants<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+    for child in &node.children {
+        filterxml_descendants_or_self(child, out);
+    }
+}
+
+fn filterxml_dedupe_elems(elements: Vec<&FilterXmlNode>) -> Vec<&FilterXmlNode> {
+    let mut seen = HashSet::new();
+    let mut unique = Vec::with_capacity(elements.len());
+    for element in elements {
+        let marker = element as *const FilterXmlNode;
+        if !seen.insert(marker) {
+            continue;
+        }
+        unique.push(element);
+    }
+    unique
+}
+
+enum FilterXmlCursor<'a> {
+    Document,
+    Elem(&'a FilterXmlNode),
+    Attr(&'a str),
+}
+
+fn filterxml_eval(
+    root: &FilterXmlNode,
+    steps: &[FilterXmlStep],
+) -> Result<Vec<String>, FormulaError> {
+    let mut nodes = vec![FilterXmlCursor::Document];
+    for step in steps {
+        let mut next = Vec::new();
+        for node in nodes {
+            match node {
+                FilterXmlCursor::Attr(_) => continue,
+                FilterXmlCursor::Document => match step.kind {
+                    FilterXmlKind::Attr => {
+                        if step.axis == FilterXmlAxis::Descendant {
+                            let mut elements = Vec::new();
+                            filterxml_descendants_or_self(root, &mut elements);
+                            for element in elements {
+                                if let Some(value) = filterxml_attr(element, &step.name) {
+                                    next.push(FilterXmlCursor::Attr(value));
+                                }
+                            }
+                        }
+                    }
+                    FilterXmlKind::Elem => {
+                        // From the document, //name includes the root element.
+                        let sources: Vec<&FilterXmlNode> = match step.axis {
+                            FilterXmlAxis::Child => vec![root],
+                            FilterXmlAxis::Descendant => {
+                                let mut elements = Vec::new();
+                                filterxml_descendants_or_self(root, &mut elements);
+                                elements
+                            }
+                        };
+                        for element in sources {
+                            if element.name == step.name {
+                                next.push(FilterXmlCursor::Elem(element));
+                            }
+                        }
+                    }
+                },
+                FilterXmlCursor::Elem(element) => match step.kind {
+                    FilterXmlKind::Attr => {
+                        if step.axis == FilterXmlAxis::Descendant {
+                            let mut elements = Vec::new();
+                            filterxml_descendants_or_self(element, &mut elements);
+                            for candidate in elements {
+                                if let Some(value) = filterxml_attr(candidate, &step.name) {
+                                    next.push(FilterXmlCursor::Attr(value));
+                                }
+                            }
+                        } else if let Some(value) = filterxml_attr(element, &step.name) {
+                            next.push(FilterXmlCursor::Attr(value));
+                        }
+                    }
+                    FilterXmlKind::Elem => {
+                        // //name excludes the context element (XPath abbreviated).
+                        let sources: Vec<&FilterXmlNode> = match step.axis {
+                            FilterXmlAxis::Child => element.children.iter().collect(),
+                            FilterXmlAxis::Descendant => {
+                                let mut elements = Vec::new();
+                                filterxml_proper_descendants(element, &mut elements);
+                                elements
+                            }
+                        };
+                        for candidate in sources {
+                            if candidate.name == step.name {
+                                next.push(FilterXmlCursor::Elem(candidate));
+                            }
+                        }
+                    }
+                },
+            }
+        }
+        if step.kind == FilterXmlKind::Elem {
+            let elems: Vec<&FilterXmlNode> = next
+                .iter()
+                .filter_map(|cursor| match cursor {
+                    FilterXmlCursor::Elem(element) => Some(*element),
+                    _ => None,
+                })
+                .collect();
+            next = filterxml_dedupe_elems(elems)
+                .into_iter()
+                .map(FilterXmlCursor::Elem)
+                .collect();
+        }
+        nodes = next;
+    }
+    let mut values = Vec::new();
+    for node in nodes {
+        match node {
+            FilterXmlCursor::Attr(value) => values.push(value.to_string()),
+            FilterXmlCursor::Elem(element) => values.push(element.string_value.clone()),
+            FilterXmlCursor::Document => {}
+        }
+    }
+    Ok(values)
+}
+
 /// CHOOSE: evaluate only the selected value and keep it a reference when it
 /// is one, so `SUM(CHOOSE(2,A1:A3,B1:B3))` sums the second range.
 #[inline(never)]

@@ -1449,6 +1449,7 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
                 "REGEXTEST" | "REGEXEXTRACT" | "REGEXREPLACE" => {
                     worksheet_functions::regex_call(name, args, env)
                 }
+                "FILTERXML" => worksheet_functions::filterxml_call(args, env),
                 "TRANSPOSE" | "TOCOL" | "TOROW" | "HSTACK" | "VSTACK" | "CHOOSECOLS"
                 | "CHOOSEROWS" | "TAKE" | "DROP" | "EXPAND" | "WRAPCOLS" | "WRAPROWS"
                 | "SORTBY" | "TRIMRANGE" => {

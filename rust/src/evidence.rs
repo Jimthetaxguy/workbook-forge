@@ -724,7 +724,7 @@ mod tests {
                 .iter()
                 .all(|item| item.profile_class != ProfileClass::Unclassified)
         );
-        // Expand batches + volatile drain + REGEX* batch 16 + ENCODEURL:
+        // Expand batches + volatile drain + REGEX* + ENCODEURL + FILTERXML:
         // zero-arg TRUE/FALSE/NA/PI are cosmetic; every other catalogued
         // function is semantic.
         assert!(

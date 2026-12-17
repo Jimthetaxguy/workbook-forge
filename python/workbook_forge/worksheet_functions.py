@@ -21,8 +21,13 @@ import math
 import re
 import sys
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from .xml_patterns import XMLPatternError, parse_xml
 
 from . import (
+    ARRAY_VALUE_ELEMENTS,
     ArrayValue,
     ErrorValue,
     FormulaReference,
@@ -1449,6 +1454,221 @@ def _encode_url(text: str) -> str:
         for octet in character.encode("utf-8"):
             parts.append(f"%{octet:02X}")
     return "".join(parts)
+# Twin of ``filterxml_call`` in rust/src/worksheet_functions.rs.
+# Bounded XPath only: unprefixed name tests, `/` child, `//` descendant, `@attr`.
+_FILTERXML_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+
+
+@dataclass(frozen=True)
+class _FilterXmlStep:
+    axis: str  # "child" | "descendant"
+    kind: str  # "elem" | "attr"
+    name: str
+
+
+def _filterxml_local_name(tag: str) -> str | None:
+    """Return an unprefixed local name, or None when namespaces are present."""
+    if tag.startswith("{") or ":" in tag:
+        return None
+    return tag
+
+
+def _filterxml_parse_xpath(xpath: str) -> list[_FilterXmlStep] | ErrorValue:
+    """Parse the Workbook Forge FILTERXML xpath profile into steps."""
+    if not xpath:
+        return ErrorValue("#VALUE!", "FILTERXML xpath is empty")
+    refused = ("[", "]", "(", ")", "::", "*", "|", "'", '"', "=", " ", "\t", "\n", "\r")
+    if any(token in xpath for token in refused):
+        return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+    steps: list[_FilterXmlStep] = []
+    index = 0
+    length = len(xpath)
+    while index < length:
+        if xpath.startswith("//", index):
+            axis = "descendant"
+            index += 2
+        elif xpath[index] == "/":
+            axis = "child"
+            index += 1
+        elif index == 0:
+            axis = "child"
+        else:
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        if index >= length:
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        if xpath[index] == "@":
+            index += 1
+            kind = "attr"
+        else:
+            kind = "elem"
+        start = index
+        while index < length and xpath[index] not in "/":
+            index += 1
+        name = xpath[start:index]
+        if not name or not _FILTERXML_NAME.fullmatch(name):
+            # Colon / non-profile names (including namespace prefixes) are #VALUE!.
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        steps.append(_FilterXmlStep(axis=axis, kind=kind, name=name))
+    if not steps:
+        return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+    return steps
+
+
+def _filterxml_reject_namespaces(root: Any) -> ErrorValue | None:
+    """Refuse Clark/prefixed names and xmlns* attributes (bounded profile)."""
+    for element in root.iter():
+        if not isinstance(element.tag, str) or _filterxml_local_name(element.tag) is None:
+            return ErrorValue("#VALUE!", "FILTERXML xml uses namespaces")
+        for key in element.attrib:
+            if key.startswith("{") or ":" in key or key == "xmlns" or key.startswith("xmlns"):
+                return ErrorValue("#VALUE!", "FILTERXML xml uses namespaces")
+    return None
+
+
+def _filterxml_child_elements(node: Any | None, root: Any) -> list[Any]:
+    if node is None:
+        return [root]
+    return [child for child in list(node) if isinstance(child.tag, str)]
+
+
+def _filterxml_descendant_or_self(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered elements on the descendant-or-self axis (incl. root)."""
+    if node is None:
+        return [element for element in root.iter() if isinstance(element.tag, str)]
+    return [element for element in node.iter() if isinstance(element.tag, str)]
+
+
+def _filterxml_proper_descendants(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered proper descendants (exclude the context element).
+
+    Abbreviated ``//name`` is ``descendant-or-self::node()/child::name``, so an
+    element-name step never selects the context element itself. From the
+    document node, the tree root remains reachable as a child of the document.
+    """
+    if node is None:
+        return _filterxml_descendant_or_self(None, root)
+    return [
+        element
+        for element in node.iter()
+        if element is not node and isinstance(element.tag, str)
+    ]
+
+
+def _filterxml_dedupe_elements(elements: list[Any]) -> list[Any]:
+    """Keep first occurrence of each element identity (document-order walks)."""
+    seen: set[int] = set()
+    unique: list[Any] = []
+    for element in elements:
+        marker = id(element)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        unique.append(element)
+    return unique
+
+
+def _filterxml_eval(
+    root: Any,
+    steps: list[_FilterXmlStep],
+) -> list[str] | ErrorValue:
+    """Walk the bounded xpath; return attribute or element string-values.
+
+    Context starts at a virtual document node whose only child is ``root``.
+    """
+    # None = document node; element = ElementTree node; str = attribute value.
+    nodes: list[Any] = [None]
+    for step in steps:
+        next_nodes: list[Any] = []
+        for node in nodes:
+            if isinstance(node, str):
+                continue
+            if step.kind == "attr":
+                # //@attr walks descendant-or-self (attributes of self count).
+                if node is None:
+                    sources = (
+                        _filterxml_descendant_or_self(None, root)
+                        if step.axis == "descendant"
+                        else []
+                    )
+                elif step.axis == "descendant":
+                    sources = _filterxml_descendant_or_self(node, root)
+                else:
+                    sources = [node]
+                for element in sources:
+                    if step.name in element.attrib:
+                        next_nodes.append(element.attrib[step.name])
+                continue
+            sources = (
+                _filterxml_proper_descendants(node, root)
+                if step.axis == "descendant"
+                else _filterxml_child_elements(node, root)
+            )
+            for element in sources:
+                if _filterxml_local_name(element.tag) == step.name:
+                    next_nodes.append(element)
+        # Overlapping descendant walks can rediscover the same element.
+        if step.kind == "elem":
+            next_nodes = _filterxml_dedupe_elements(next_nodes)
+        nodes = next_nodes
+    if not nodes:
+        return ErrorValue("#VALUE!", "FILTERXML matched no nodes")
+    values: list[str] = []
+    for node in nodes:
+        if isinstance(node, str):
+            values.append(node)
+        elif node is None:
+            continue
+        else:
+            values.append("".join(node.itertext()))
+    if not values:
+        return ErrorValue("#VALUE!", "FILTERXML matched no nodes")
+    return values
+
+
+def _filterxml_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FILTERXML(xml, xpath) under the local XML + bounded XPath profile."""
+    arity_error = _arity_range("FILTERXML", 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+    values = _scalar_arguments(children, cells, sheet_name, budget)
+    if isinstance(values, ErrorValue):
+        return values
+    xml_text = _text(values[0])
+    if isinstance(xml_text, ErrorValue):
+        return xml_text
+    xpath_text = _text(values[1])
+    if isinstance(xpath_text, ErrorValue):
+        return xpath_text
+    steps = _filterxml_parse_xpath(xpath_text)
+    if isinstance(steps, ErrorValue):
+        return steps
+    try:
+        root = parse_xml(xml_text.encode("utf-8"))
+    except XMLPatternError:
+        return ErrorValue("#VALUE!", "FILTERXML xml is not valid")
+    refused = _filterxml_reject_namespaces(root)
+    if refused is not None:
+        return refused
+    matched = _filterxml_eval(root, steps)
+    if isinstance(matched, ErrorValue):
+        return matched
+    bounded: list[str] = []
+    for item in matched:
+        text_item = _bounded_text(item, "FILTERXML")
+        if isinstance(text_item, ErrorValue):
+            return text_item
+        bounded.append(text_item)
+    if len(bounded) == 1:
+        return bounded[0]
+    if len(bounded) > ARRAY_VALUE_ELEMENTS:
+        return ErrorValue("#NUM!", "FILTERXML exceeds the 100000-cell evaluation limit")
+    # Column array (Microsoft spill examples are vertical); no worksheet spill.
+    return ArrayValue(tuple((item,) for item in bounded))
 
 
 def _text_call(

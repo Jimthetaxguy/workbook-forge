@@ -150,6 +150,7 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
         "NOW", "TODAY", "RAND", "RANDBETWEEN",
         "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE",
         "ENCODEURL",
+        "FILTERXML",
     ):
         assert catalog.function_evidence(name).profile_class == "semantic"
     for name in ("TRUE", "FALSE", "NA", "PI"):

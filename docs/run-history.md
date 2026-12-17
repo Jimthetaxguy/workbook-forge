@@ -256,6 +256,29 @@ one profile 22 runtime per language.
   Array preview only (no spill). Did not edit `__init__.py` / `lib.rs` Call
   early arms.
 
+## 2026-12-17 — FILTERXML dual-engine
+
+- **Change:** Dual-engine `FILTERXML(xml, xpath)` for local XML text and a
+  bounded XPath profile (unprefixed name tests, `/` child, `//` descendant,
+  `@attr` only). No `WEBSERVICE` / network. Invalid XML and undeclared namespace
+  prefixes return `#VALUE!` per Microsoft. Zero matches and out-of-profile
+  xpath (predicates, axes, functions, namespaces, wildcards) return `#VALUE!`
+  as Workbook Forge profiles. One match is scalar text; two or more are a
+  column `ArrayValue` without worksheet spill. Python parses via
+  `xml_patterns`/ElementTree; Rust uses a hand-rolled DOM in the evaluator
+  (no `quick-xml` / no XPath crate). Abbreviated `//name` excludes the
+  context element; element matches are unique by node identity; Rust rejects
+  duplicate attrs and literal `<` in attribute values and normalizes
+  attribute whitespace like XML 1.0 / Python. Rust DOM construction caps
+  nesting at `xml_patterns.MAX_XML_DEPTH` (128), rejects XML-forbidden
+  character references, and requires whitespace between attributes.
+- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,741
+  (+18), sources 499→500, semantic specs 469→470.
+- **Expecteds:** Microsoft FILTERXML page rules plus independent XPath on fixed
+  XML literals (never either engine).
+- **Deferred:** `WEBSERVICE`, `ENCODEURL`, full XPath 1.0, Excel Desktop
+  observation, worksheet spill.
+
 ## 2026-12-16 — REGEXEXTRACT / REGEXREPLACE / REGEXTEST
 
 - **Change:** Dual-engine `REGEXTEST`, `REGEXEXTRACT`, and `REGEXREPLACE`
