@@ -145,7 +145,7 @@ ENGINE_ROUTES = {
 }
 FUNCTION_STATUS_LANGUAGE = {"python-toolkit": "python", "python-canonical": "python", "rust": "rust"}
 SOURCE_ROUTES = ("source-python", "source-rust")
-SOURCE_PROFILE = 21
+SOURCE_PROFILE = 22
 # Agent operation `effect` -> matrix operation (catalog/agent-operations.json).
 AGENT_EFFECTS = {"read": "inspect", "preview": "edit", "edit": "edit", "write_file": "export"}
 # Browser command -> matrix operation. None marks session lifecycle commands
