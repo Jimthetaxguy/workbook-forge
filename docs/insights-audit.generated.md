@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **466**
 - Catalog-only: **55**
 - Semantic specs: **466**
-- Shared fixture cases: **4093**
+- Shared fixture cases: **4105**
 - Evidence grades: `{'dual_engine': 456, 'expected_value': 10}`
 - Profile classes: `{'unclassified': 466}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (221)
+## Implemented functions with fewer than 5 fixture mentions (219)
 
 | Mentions | Function |
 | ---: | --- |
@@ -246,7 +246,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `LOGEST` |
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
-| 2 | `MINA` |
 | 2 | `MODE.MULT` |
 | 2 | `MULTINOMIAL` |
 | 2 | `NORM.INV` |
@@ -282,7 +281,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `CHIINV` |
 | 3 | `CHISQ.INV.RT` |
 | 3 | `CHOOSECOLS` |
-| 3 | `COUNTBLANK` |
 | 3 | `DAVERAGE` |
 | 3 | `DEC2OCT` |
 | 3 | `ERF` |

@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "74681a80806620902b19411565448ac1f465a6237bbe8bf81342ffbd7825dd20",
+  "formula_fixture_sha256": "98b06017a61eb80df6e4f94dba1601c80d3f77b5ce2ef69b661bb0d1781b1a81",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3491,8 +3491,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "countblank-all-blank",
+        "countblank-all-filled",
         "countblank-empty-cell-empty-text-and-zero",
+        "countblank-empty-text-only",
+        "countblank-logical-not-blank",
+        "countblank-microsoft",
         "countblank-single-cell-reference",
+        "countblank-zeros-only",
         "sequence-countblank-array-consumer-profile"
       ],
       "languages": {
@@ -12034,8 +12040,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "mina-direct-numeric-text",
+        "mina-empty-profile",
         "mina-false-in-range",
-        "mina-ms"
+        "mina-independent-negatives",
+        "mina-ms",
+        "mina-text-in-range-ignored",
+        "mina-text-only-range",
+        "mina-true-in-range"
       ],
       "languages": {
         "python": {

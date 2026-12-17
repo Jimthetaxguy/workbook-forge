@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — MINA / COUNTBLANK thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine A-variant min and blank
+  counter helpers `MINA` / `COUNTBLANK`. Fixtures 4,093→4,105 (+12). Stacked on
+  DELTA/GESTEP densify (#374 on #370→…→BIT); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, or DELTA/GESTEP name sets. `MAXA` left alone (still 5 on tip).
+- **Names:** `MINA`, `COUNTBLANK` only. Case ids avoid the five existing main
+  `mina*` / `countblank*` rows and sibling densify lanes.
+- **Expected values:** Microsoft MINA/COUNTBLANK published examples / remarks
+  (empty→0, TRUE/FALSE coercion, text-in-ref ignored, direct numeric text,
+  COUNTBLANK layout / empty text / zeros) and independent exact integer min /
+  blank counts — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — DELTA / GESTEP thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine engineering equality /
