@@ -478,6 +478,26 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 13
+
+- **Change:** Catalog + docs only (no engine, fixture, or version bump).
+  Classified thirty additional `semantic` names where
+  `docs/behavior-profiles.md` shows a Forge rule can change a value
+  (complex `IM*` remainders beyond `COMPLEX`/`IMABS`, and compatibility /
+  PMF aliases). Most original plan primary names were already classified
+  on the batch-11 tip (array generators, single-IV regression,
+  Bessel/step/unit, normal/gamma-ln, percent-rank); eight primary `IM*`
+  names plus twenty-two reserve/backfill names
+  (`IMSQRT`…`IMTAN`, `BETADIST`/`GAMMAINV`/`CRITBINOM`/`BINOM.INV`/
+  `HYPGEOMDIST`/`NEGBINOMDIST`/`CHITEST`/`FTEST`/`TTEST`/`ZTEST`/
+  `CONFIDENCE`/`COVAR`/`MODE`) fill this slice. No new `cosmetic`
+  entries. Appendix counts: unclassified 48 / semantic 414 / cosmetic 4.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence-grade tests and the Rust catalog check updated; insights appendix
+  regenerated.
+- **Left unclassified:** remaining implemented functions; still zero
+  `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class expand batch 12
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).

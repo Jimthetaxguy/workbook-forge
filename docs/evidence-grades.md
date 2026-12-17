@@ -44,7 +44,7 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Three hundred eighty-four functions are `semantic`, including the prior
+Four hundred fourteen functions are `semantic`, including the prior
 batches (`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date
 parts, aggregates, lookups/criteria/calendars, range stats, scalar math,
 precise ceiling/floor, dimensions/address, bitwise/base, IS* helpers,
@@ -53,20 +53,24 @@ day-count/trig/`FACT`/`TEXT`/`EFFECT`, finance/base conversion/cash-flow,
 TVM/payment components, complex parse, depreciation/securities/coupons,
 percentile/regression, distribution kernels, hypothesis/confidence
 remainders, A-variants/matrix/combinatorics, inverse/odd-coupon/
-regression/percent-rank/array generators, `INDEX`,
-`LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and related names) and a thirteenth
-batch where [behavior profiles](behavior-profiles.md) show a Forge rule
-can change a value: compatibility distribution aliases (`NORMDIST`,
-`NORMSDIST`, `NORMINV`, `NORMSINV`, `BINOMDIST`, `POISSON`, `WEIBULL`,
-`EXPONDIST`, `LOGNORMDIST`, `GAMMADIST`), Student-t/F/chi-square RT
-remainders (`CHISQ.DIST.RT`, `F.DIST.RT`, `T.DIST.RT`, `T.DIST.2T`,
-`TDIST`, `FDIST`, `FINV`, `TINV`), database `D*` criteria family
-(`DSUM`, `DCOUNT`, `DCOUNTA`, `DAVERAGE`, `DMAX`, `DMIN`, `DGET`,
-`DPRODUCT`), and exact-integer / `LET` (`GCD`, `LCM`, `FACTDOUBLE`,
-`LET`). All thirty plan names were unclassified on the batch-11 tip; no
-reserve backfill was required. Four zero-arg constants are `cosmetic`
-(`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile can change their
-calculated value. Everything else remains `unclassified`. Promoting a function to `expected_value` or
+regression/percent-rank/array generators, compatibility distribution
+aliases, Student-t/F/chi-square RT remainders, database `D*` criteria,
+exact-integer/`LET`, `INDEX`, `LARGE`/`SMALL`/`RANK`/`RANK.EQ`, and
+related names) and a fourteenth batch where
+[behavior profiles](behavior-profiles.md) show a Forge rule can change a
+value: complex `IM*` remainders beyond `COMPLEX`/`IMABS` (`IMSUM`,
+`IMPRODUCT`, `IMSUB`, `IMDIV`, `IMREAL`, `IMAGINARY`, `IMCONJUGATE`,
+`IMARGUMENT`, `IMSQRT`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`,
+`IMSIN`, `IMCOS`, `IMTAN`) and compatibility / PMF aliases (`BETADIST`,
+`GAMMAINV`, `CRITBINOM`, `BINOM.INV`, `HYPGEOMDIST`, `NEGBINOMDIST`,
+`CHITEST`, `FTEST`, `TTEST`, `ZTEST`, `CONFIDENCE`, `COVAR`, `MODE`).
+Most original plan primary names (array generators, single-IV
+regression, Bessel/step/unit, normal/gamma-ln, percent-rank) were
+already classified on the batch-11 tip; the eight primary `IM*` names
+plus twenty-two reserve/backfill names fill this slice. Four zero-arg
+constants are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile
+can change their calculated value. Everything else remains
+`unclassified`. Promoting a function to `expected_value` or
 `excel_observed`, or classifying further functions `cosmetic` or
 `semantic`, is a reviewed change, not something a tool infers.
 
