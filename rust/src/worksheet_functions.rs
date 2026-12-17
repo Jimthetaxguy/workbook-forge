@@ -7400,6 +7400,18 @@ fn text_format_forbidden(format_text: &str) -> bool {
         || upper.contains("A/P")
 }
 
+/// Binary64 value of `10**exp` via decimal rounding, not integer `powi`.
+///
+/// `f64::powi` can land several ULPs off the correctly rounded power of ten
+/// (e.g. `10^57`), which pushes scientific mantissas off half-boundaries and
+/// defeats the shared two-ULP snap in `round_to_precision`. Decimal parsing
+/// matches Python's `10.0**exp` / `float(f"1e{exp}")`.
+fn decimal_pow10(exp: i32) -> f64 {
+    format!("1e{exp}")
+        .parse()
+        .unwrap_or_else(|_| 10f64.powf(f64::from(exp)))
+}
+
 /// Parse a bounded scientific TEXT format (`0.00E+00`, `##0.0E+0`, …).
 ///
 /// Returns `None` when the string is not scientific so other paths can refuse.
@@ -7462,9 +7474,6 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
     }
     let sign = if number < 0.0 { "-" } else { "" };
     let magnitude = number.abs();
-    // Direct decimal conversion rounds once. Repeated multiplication can
-    // shift a midpoint past the rounding tolerance for large exponents.
-    let decimal_scale = |exp: i32| format!("1e{exp}").parse::<f64>().unwrap_or(f64::INFINITY);
     let (mut exponent, mantissa_value) = if magnitude == 0.0 {
         (0i32, 0.0)
     } else {
@@ -7478,7 +7487,7 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
             return Some(Err(FormulaError::Num));
         }
         let mut raw_exp = (log10 + 1e-12).floor() as i32;
-        let scale = decimal_scale(raw_exp);
+        let scale = decimal_pow10(raw_exp);
         let mut mantissa_value = if scale.is_finite() && scale >= f64::MIN_POSITIVE {
             magnitude / scale
         } else {
@@ -7495,7 +7504,7 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
         let shift = raw_exp.rem_euclid(group);
         let exponent = raw_exp - shift;
         if shift != 0 {
-            let factor = decimal_scale(shift);
+            let factor = decimal_pow10(shift);
             if !factor.is_finite() {
                 return Some(Err(FormulaError::Num));
             }
@@ -7511,7 +7520,7 @@ fn text_scientific_format(number: f64, format_text: &str) -> Option<Result<Strin
         Err(error) => return Some(Err(error)),
     };
     let mut mantissa_value = rounded;
-    let limit = decimal_scale(group_size as i32);
+    let limit = decimal_pow10(group_size as i32);
     if !limit.is_finite() {
         return Some(Err(FormulaError::Num));
     }
