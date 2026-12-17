@@ -12120,6 +12120,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "lower",
+        "lower-independent-already-lower",
+        "lower-independent-mixed-alnum",
+        "lower-microsoft-apt",
+        "lower-microsoft-cummings",
         "textfn-err-lower-cell"
       ],
       "languages": {
@@ -20257,7 +20261,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "text-microsoft-fraction-trimmed",
-        "trim"
+        "trim",
+        "trim-independent-all-spaces",
+        "trim-independent-internal-spaces",
+        "trim-microsoft-first-quarter",
+        "trim-microsoft-sales-report"
       ],
       "languages": {
         "python": {
@@ -20650,7 +20658,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "textfn-err-upper-cell",
-        "upper"
+        "upper",
+        "upper-independent-already-upper",
+        "upper-independent-mixed-hyphen",
+        "upper-microsoft-total",
+        "upper-microsoft-yield"
       ],
       "languages": {
         "python": {
