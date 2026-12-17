@@ -1660,6 +1660,74 @@ fn extract_set_iferror_resolves_numeric_intermediate() {
 }
 
 #[test]
+fn place_preserves_anchors_after_nested_set_form_cache_warm() {
+    // Nested set-form cache warm must not leak partial occurrences: with
+    // A1=B1+1, B1=$D$1+C1+D1, C1=D1*2, E1=A1 and D1 chosen, placing member
+    // B1 must keep $D$1 before the relative D1 (not D1…$D$1).
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": null, "formula": "=B1+1"},
+                "B1": {"value": null, "formula": "=$D$1+C1+D1"},
+                "C1": {"value": null, "formula": "=D1*2"},
+                "D1": {"value": 5},
+                "E1": {"value": null, "formula": "=A1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("d".into(), "S!D1".into());
+    let result = extract(&model, "S!E1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let occs = result["extraction"]["inputs"]["d"]["occurrences"]
+        .as_array()
+        .expect("d occurrences");
+    let b1_d: Vec<_> = occs
+        .iter()
+        .filter(|o| o.get("at").and_then(|a| a.as_str()) == Some("S!B1"))
+        .collect();
+    assert_eq!(b1_d.len(), 2, "{b1_d:?}");
+    assert_eq!(
+        b1_d[0]["anchors"]["row_absolute"].as_bool(),
+        Some(true),
+        "{b1_d:?}"
+    );
+    assert_eq!(
+        b1_d[0]["anchors"]["column_absolute"].as_bool(),
+        Some(true),
+        "{b1_d:?}"
+    );
+    assert_eq!(
+        b1_d[1]["anchors"]["row_absolute"].as_bool(),
+        Some(false),
+        "{b1_d:?}"
+    );
+    assert_eq!(
+        b1_d[1]["anchors"]["column_absolute"].as_bool(),
+        Some(false),
+        "{b1_d:?}"
+    );
+    let envelope = &result["composition"]["members"]["b1"];
+    let edits = place(envelope, &json!({}), "S!B1", Some(&result["extraction"])).unwrap();
+    let formula = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let abs = formula.find("$D$1").expect(&formula);
+    let rel = formula.rfind("D1").expect(&formula);
+    assert!(abs < rel, "{formula}");
+    assert_eq!(formula.matches("$D$1").count(), 1, "{formula}");
+}
+
+#[test]
 fn place_replays_flattened_range_on_inlined_tree_reuse() {
     // Independent: A1=1, A2=3 → each SUM(A2:A$2)=3; C2 = 3+3 = 6.
     let model: WorkbookModel = serde_json::from_value(json!({

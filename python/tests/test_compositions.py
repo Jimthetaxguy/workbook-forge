@@ -1580,3 +1580,50 @@ def test_extract_set_iferror_resolves_numeric_intermediate():
     result = C.extract(document, "S!B1", {}, "set")
     assert "composition" in result, result
     assert result["composition"]["form"] == "set"
+
+
+def test_place_preserves_anchors_after_nested_set_form_cache_warm():
+    # Nested set-form cache warm must not leak partial occurrences: with
+    # A1=B1+1, B1=$D$1+C1+D1, C1=D1*2, E1=A1 and D1 chosen, placing member
+    # B1 must keep $D$1 before the relative D1 (not D1…$D$1).
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": None, "formula": "=B1+1"},
+                    "B1": {"value": None, "formula": "=$D$1+C1+D1"},
+                    "C1": {"value": None, "formula": "=D1*2"},
+                    "D1": {"value": 5},
+                    "E1": {"value": None, "formula": "=A1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!E1", {"d": "S!D1"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    b1_d = [
+        o
+        for o in ext["inputs"]["d"]["occurrences"]
+        if o.get("at") == "S!B1"
+    ]
+    assert len(b1_d) == 2, b1_d
+    assert b1_d[0]["anchors"] == {
+        "row_absolute": True,
+        "column_absolute": True,
+    }, b1_d
+    assert b1_d[1]["anchors"] == {
+        "row_absolute": False,
+        "column_absolute": False,
+    }, b1_d
+    envelope = result["composition"]["members"]["b1"]
+    edits = C.place(envelope, {}, "S!B1", extraction=ext)
+    formula = edits[0]["formula"].upper().replace(" ", "")
+    assert formula.index("$D$1") < formula.rindex("D1"), formula
+    assert formula.count("$D$1") == 1, formula

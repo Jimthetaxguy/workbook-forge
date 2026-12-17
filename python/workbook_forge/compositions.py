@@ -775,6 +775,10 @@ class _Lowering:
         """Warm `_cache` for set-form blank checks without inline/occurrence side effects."""
         if key in self._cache or key in self._lowering:
             return
+        # Nested warms must restore the caller's flag: clearing to False mid-warm
+        # records partial occurrences that duplicate during member lowering and
+        # scramble absolute/relative anchor order on place.
+        previous = self._cache_only
         self._cache_only = True
         try:
             self.lower_cell(key)
@@ -782,7 +786,7 @@ class _Lowering:
             self._occurrence_replay.pop(key, None)
             self._flatten_replay.pop(key, None)
         finally:
-            self._cache_only = False
+            self._cache_only = previous
 
     def lower_cell(self, key: str) -> _Node:
         if key in self.cell_to_name:

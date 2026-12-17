@@ -872,12 +872,16 @@ impl<'a> Lowering<'a> {
         if self.cache.contains_key(cell_key) || self.lowering.contains(cell_key) {
             return;
         }
+        // Nested warms must restore the caller's flag: clearing to false mid-warm
+        // records partial occurrences that duplicate during member lowering and
+        // scramble absolute/relative anchor order on place.
+        let previous = self.cache_only;
         self.cache_only = true;
         self.lower_cell(cell_key);
         self.inline_counts.remove(cell_key);
         self.occurrence_replay.remove(cell_key);
         self.flatten_replay.remove(cell_key);
-        self.cache_only = false;
+        self.cache_only = previous;
     }
 
     fn lower_cell(&mut self, cell_key: &str) -> CompNode {
