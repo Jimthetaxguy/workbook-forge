@@ -111,9 +111,15 @@ _TEXT_FUNCTION_ARITY = {
     "CHAR": (1, 1),
     "CLEAN": (1, 1),
     "CODE": (1, 1),
+    "ENCODEURL": (1, 1),
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+# RFC 3986 unreserved set; Microsoft's printed ENCODEURL example matches
+# percent-encoding every other UTF-8 octet with uppercase hex.
+_ENCODEURL_UNRESERVED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+)
 _REGEX_FUNCTION_ARITY = {
     "REGEXTEST": (2, 3),
     "REGEXEXTRACT": (2, 4),
@@ -1419,6 +1425,24 @@ def _regex_call(
     return "".join(parts)
 
 
+def _encode_url(text: str) -> str:
+    """Percent-encode text the way Microsoft's ENCODEURL example prints.
+
+    Unreserved characters (A–Z, a–z, 0–9, ``-``, ``.``, ``_``, ``~``) stay
+    literal; every other Unicode scalar is UTF-8 encoded and each octet is
+    written as ``%HH`` with uppercase hex. Hand-rolled so the evaluator stays
+    free of ``urllib``.
+    """
+    parts: list[str] = []
+    for character in text:
+        if character in _ENCODEURL_UNRESERVED:
+            parts.append(character)
+            continue
+        for octet in character.encode("utf-8"):
+            parts.append(f"%{octet:02X}")
+    return "".join(parts)
+
+
 def _text_call(
     name: str,
     children: tuple[_Node, ...],
@@ -1426,7 +1450,7 @@ def _text_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR and UNICODE."""
+    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, ENCODEURL, UNICHAR and UNICODE."""
     low, high = _TEXT_FUNCTION_ARITY[name]
     arity_error = _arity_range(name, low, high, len(children))
     if arity_error is not None:
@@ -1486,6 +1510,8 @@ def _text_call(
         # Microsoft: the first 32 nonprinting ASCII characters (0 through 31).
         cleaned = "".join(character for character in texts[0] if ord(character) >= 32)
         return _bounded_text(cleaned, "CLEAN")
+    if name == "ENCODEURL":
+        return _bounded_text(_encode_url(texts[0]), "ENCODEURL")
     first = texts[0][:1]
     if name == "UNICODE":
         if not first:

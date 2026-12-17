@@ -8,12 +8,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 ## Catalog coverage
 
 - Inventory functions: **521**
-- Implemented (entries in `catalog/formulas.json`): **469**
-- Catalog-only: **52**
-- Semantic specs: **469**
-- Shared fixture cases: **4723**
-- Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
-- Profile classes: `{'semantic': 465, 'cosmetic': 4}`
+- Implemented (entries in `catalog/formulas.json`): **470**
+- Catalog-only: **51**
+- Semantic specs: **470**
+- Shared fixture cases: **4734**
+- Evidence grades: `{'dual_engine': 459, 'expected_value': 11}`
+- Profile classes: `{'semantic': 466, 'cosmetic': 4}`
 
 ### Catalog-only by category
 
@@ -26,7 +26,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 5 | Statistical |
 | 4 | Information |
 | 3 | Add-in and Automation |
-| 3 | Web |
+| 2 | Web |
 | 1 | Engineering |
 
 ### Skipped families still catalog-only
@@ -43,7 +43,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9300 | 0.682 |
-| `python/workbook_forge/worksheet_functions.py` | 11572 | `rust/src/worksheet_functions.rs` | 14052 | 0.824 |
+| `python/workbook_forge/worksheet_functions.py` | 11598 | `rust/src/worksheet_functions.rs` | 14073 | 0.824 |
 | `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -51,7 +51,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 542 | `rust/src/primitives.rs` | 1414 | 0.383 |
 | `python/workbook_forge/evidence.py` | 432 | `rust/src/evidence.rs` | 978 | 0.442 |
-| `python/workbook_forge/python_engine.py` | 1387 | `rust/src/toolkit.rs` | 5203 | 0.267 |
+| `python/workbook_forge/python_engine.py` | 1387 | `rust/src/toolkit.rs` | 5204 | 0.267 |
 | `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2869 | 0.233 |
 
 ## Largest modules by area
@@ -60,7 +60,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 11572 | `python/workbook_forge/worksheet_functions.py` |
+| 11598 | `python/workbook_forge/worksheet_functions.py` |
 | 6340 | `python/workbook_forge/__init__.py` |
 | 2458 | `python/workbook_forge/workbook.py` |
 | 2170 | `python/workbook_forge/compositions.py` |
@@ -80,9 +80,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 14052 | `rust/src/worksheet_functions.rs` |
+| 14073 | `rust/src/worksheet_functions.rs` |
 | 9300 | `rust/src/lib.rs` |
-| 5203 | `rust/src/toolkit.rs` |
+| 5204 | `rust/src/toolkit.rs` |
 | 2934 | `rust/src/compositions.rs` |
 | 2869 | `rust/src/xlsx/mod.rs` |
 | 2396 | `rust/src/model.rs` |
@@ -107,7 +107,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 626 | `web/univer-spike/src/touch.ts` |
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
-| 556 | `web/univer-spike/src/function-notes.ts` |
+| 557 | `web/univer-spike/src/function-notes.ts` |
 | 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |

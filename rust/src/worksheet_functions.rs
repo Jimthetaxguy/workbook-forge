@@ -1289,6 +1289,26 @@ fn replace_text(old: &str, start: f64, count: f64, new: &str) -> Result<Value, F
 /// CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR
 /// and UNICODE.
 #[inline(never)]
+fn encode_url(text: &str) -> String {
+    // RFC 3986 unreserved; Microsoft's printed ENCODEURL example matches
+    // percent-encoding every other UTF-8 octet with uppercase hex.
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        match character {
+            'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '.' | '_' | '~' => out.push(character),
+            _ => {
+                let mut buf = [0u8; 4];
+                for octet in character.encode_utf8(&mut buf).as_bytes() {
+                    out.push('%');
+                    out.push(char::from(b"0123456789ABCDEF"[(octet >> 4) as usize]));
+                    out.push(char::from(b"0123456789ABCDEF"[(octet & 0x0f) as usize]));
+                }
+            }
+        }
+    }
+    out
+}
+
 pub(super) fn text_call(
     name: &str,
     args: &[Expr],
@@ -1309,6 +1329,7 @@ pub(super) fn text_call(
         }
         "EXACT" => Ok(Value::Bool(to_text(&values[0])? == to_text(&values[1])?)),
         "PROPER" => bounded_text(proper_case(&to_text(&values[0])?)),
+        "ENCODEURL" => bounded_text(encode_url(&to_text(&values[0])?)),
         "REPT" => {
             let text = to_text(&values[0])?;
             let times = to_number(&values[1])?.trunc();

@@ -4133,7 +4133,7 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
         "PROB" => return worksheet_functions::prob_call(args, env),
         "SUMPRODUCT" => return worksheet_functions::sumproduct_call(args, env),
         "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
-        | "CODE" | "UNICHAR" | "UNICODE" => {
+        | "CODE" | "ENCODEURL" | "UNICHAR" | "UNICODE" => {
             return worksheet_functions::text_call(name, args, env);
         }
         "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
