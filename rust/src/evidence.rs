@@ -740,13 +740,13 @@ mod tests {
             .iter()
             .filter(|item| item.profile_class == ProfileClass::Cosmetic)
             .count();
-        assert_eq!(semantic, 466);
+        assert_eq!(semantic, 467);
         assert_eq!(cosmetic, 4);
         let classified = graded
             .iter()
             .filter(|item| item.profile_class != ProfileClass::Unclassified)
             .count();
-        assert_eq!(classified, 470);
+        assert_eq!(classified, 471);
         assert!(
             graded
                 .iter()
