@@ -2074,6 +2074,22 @@ fn filterxml_attach_child(
     }
 }
 
+/// XML 1.0 Char production (excluding the surrogate range already refused by `char::from_u32`).
+fn filterxml_char_ok(code: u32) -> bool {
+    matches!(
+        code,
+        0x9 | 0xA | 0xD | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF
+    )
+}
+
+fn filterxml_is_xml_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+fn filterxml_skip_xml_ws(input: &str) -> &str {
+    input.trim_start_matches(filterxml_is_xml_ws)
+}
+
 fn filterxml_decode_entities(text: &str) -> Result<String, FormulaError> {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -2102,6 +2118,11 @@ fn filterxml_decode_entities(text: &str) -> Result<String, FormulaError> {
                 } else {
                     return Err(FormulaError::Value);
                 };
+                // Being a Unicode scalar is not enough: XML forbids NUL, most
+                // controls, and U+FFFE/U+FFFF (Python/ElementTree → #VALUE!).
+                if !filterxml_char_ok(code) {
+                    return Err(FormulaError::Value);
+                }
                 char::from_u32(code).ok_or(FormulaError::Value)?
             }
             _ => return Err(FormulaError::Value),
@@ -2140,19 +2161,26 @@ type FilterXmlAttrParse<'a> = Result<(Vec<(String, String)>, &'a str), FormulaEr
 fn filterxml_parse_attrs(mut rest: &str) -> FilterXmlAttrParse<'_> {
     let mut attrs = Vec::new();
     loop {
-        rest = rest.trim_start();
-        if rest.is_empty() || rest.starts_with('/') || rest.starts_with('>') {
-            return Ok((attrs, rest));
+        let after_ws = filterxml_skip_xml_ws(rest);
+        if after_ws.is_empty() || after_ws.starts_with('/') || after_ws.starts_with('>') {
+            // `>` / `/>` may follow a name or value with no further whitespace.
+            return Ok((attrs, after_ws));
         }
+        // Each attribute (including the first after the element name) needs XML
+        // whitespace; `<r a="1"b="2"/>` is malformed (Python → #VALUE!).
+        if after_ws.len() == rest.len() {
+            return Err(FormulaError::Value);
+        }
+        rest = after_ws;
         let (key, after_key) = filterxml_parse_name(rest)?;
         if key == "xmlns" || key.starts_with("xmlns") {
             return Err(FormulaError::Value);
         }
-        rest = after_key.trim_start();
+        rest = filterxml_skip_xml_ws(after_key);
         if !rest.starts_with('=') {
             return Err(FormulaError::Value);
         }
-        rest = rest[1..].trim_start();
+        rest = filterxml_skip_xml_ws(&rest[1..]);
         let quote = rest.chars().next().ok_or(FormulaError::Value)?;
         if quote != '"' && quote != '\'' {
             return Err(FormulaError::Value);
@@ -2190,6 +2218,10 @@ fn filterxml_skip_until<'a>(input: &'a str, marker: &str) -> Result<&'a str, For
     Ok(&input[index + marker.len()..])
 }
 
+/// Match Python `xml_patterns.MAX_XML_DEPTH` so deep nests refuse with `#VALUE!`
+/// during construction instead of overflowing the host stack on traversal.
+const FILTERXML_MAX_DEPTH: usize = 128;
+
 /// Tiny DOM builder for FILTERXML (no XPath crate; evaluator must not call quick-xml).
 fn filterxml_parse_xml(xml_text: &str) -> Result<FilterXmlNode, FormulaError> {
     let mut rest = xml_text;
@@ -2224,7 +2256,7 @@ fn filterxml_parse_xml(xml_text: &str) -> Result<FilterXmlNode, FormulaError> {
         if rest.starts_with("</") {
             rest = &rest[2..];
             let (name, after_name) = filterxml_parse_name(rest)?;
-            rest = after_name.trim_start();
+            rest = filterxml_skip_xml_ws(after_name);
             if !rest.starts_with('>') {
                 return Err(FormulaError::Value);
             }
@@ -2250,6 +2282,10 @@ fn filterxml_parse_xml(xml_text: &str) -> Result<FilterXmlNode, FormulaError> {
             } else {
                 return Err(FormulaError::Value);
             };
+            // Depth of this element is open-parents + 1 (root counts as 1).
+            if stack.len() + 1 > FILTERXML_MAX_DEPTH {
+                return Err(FormulaError::Value);
+            }
             let node = FilterXmlNode {
                 name: name.to_string(),
                 attrs,

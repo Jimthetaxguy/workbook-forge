@@ -12337,6 +12337,7 @@
         "engine_limits": [
           "no network / no WEBSERVICE",
           "Python parses via xml_patterns/ElementTree; Rust uses a hand-rolled DOM in the evaluator (no quick-xml / no XPath crate)",
+          "XML nesting capped at xml_patterns.MAX_XML_DEPTH (128) during parse",
           "scalar xml and xpath only",
           "no Excel Desktop observation yet"
         ]

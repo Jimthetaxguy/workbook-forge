@@ -210,9 +210,11 @@ one profile 22 runtime per language.
   (no `quick-xml` / no XPath crate). Abbreviated `//name` excludes the
   context element; element matches are unique by node identity; Rust rejects
   duplicate attrs and literal `<` in attribute values and normalizes
-  attribute whitespace like XML 1.0 / Python.
-- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,738
-  (+15), sources 499→500, semantic specs 469→470.
+  attribute whitespace like XML 1.0 / Python. Rust DOM construction caps
+  nesting at `xml_patterns.MAX_XML_DEPTH` (128), rejects XML-forbidden
+  character references, and requires whitespace between attributes.
+- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,741
+  (+18), sources 499→500, semantic specs 469→470.
 - **Expecteds:** Microsoft FILTERXML page rules plus independent XPath on fixed
   XML literals (never either engine).
 - **Deferred:** `WEBSERVICE`, `ENCODEURL`, full XPath 1.0, Excel Desktop
