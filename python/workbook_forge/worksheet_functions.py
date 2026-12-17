@@ -113,23 +113,145 @@ _REGEX_FUNCTION_ARITY = {
     "REGEXREPLACE": (3, 5),
 }
 # Workbook Forge Excel-regex profile: refuse constructs outside the shared
-# subset so both engines agree (not a full PCRE2 claim).
-_REGEX_UNSUPPORTED = re.compile(
-    r"(?:"
-    r"\(\?[=!]"  # lookahead (?= (?!
-    r"|\(\?<"  # lookbehind (?<= (?<! and PCRE named groups (?<name>…
-    r"|\(\?>"  # atomic group
-    r"|\(\?\("  # conditional
-    r"|\(\*|\(\?R|\(\?0"  # verbs / recursion
-    r"|\\[1-9]"  # backreferences
-    r"|\\g[<']"  # named/numbered backrefs
-    r"|\\[pP]\{"  # Unicode property escapes
-    r"|\\K"  # keep-out
-    r"|[+*][+]|\?[+]|\}\+"  # possessive quantifiers (not non-greedy ? forms)
-    r")"
-)
+# subset so both engines agree (not a full PCRE2 claim). Scanners are
+# escape- and character-class-aware so literals like \++ stay usable.
 _REGEX_REPL_TOKEN = re.compile(r"\$(\d+)|\$\$")
 _MAX_REGEX_ARRAY_CELLS = 100_000
+
+
+def _regex_scan_profile(pattern: str) -> str | None:
+    """Return a refuse reason, or None when the pattern stays in-profile.
+
+    Walks the pattern with escape and ``[...]`` awareness. Also refuses a
+    group that contains a quantifier and is itself quantified — Python's
+    backtracking ``re`` can otherwise stall on workbook-supplied patterns
+    while Rust's linear-time engine would still finish.
+    """
+    if pattern == "":
+        return "empty"
+    length = len(pattern)
+    index = 0
+    in_class = False
+    # Stack entries: whether the open group body has seen a quantifier yet.
+    group_has_quantifier: list[bool] = []
+
+    def peek(offset: int = 0) -> str | None:
+        at = index + offset
+        return pattern[at] if at < length else None
+
+    def mark_quantifier_on_group() -> None:
+        if group_has_quantifier:
+            group_has_quantifier[-1] = True
+
+    while index < length:
+        ch = pattern[index]
+        if in_class:
+            if ch == "\\" and index + 1 < length:
+                index += 2
+                continue
+            if ch == "]":
+                in_class = False
+            index += 1
+            continue
+
+        if ch == "\\" and index + 1 < length:
+            nxt = pattern[index + 1]
+            if nxt in "123456789":
+                return "unsupported"
+            if nxt == "g" and peek(2) in "<'":
+                return "unsupported"
+            if nxt in "pP" and peek(2) == "{":
+                return "unsupported"
+            if nxt == "K":
+                return "unsupported"
+            index += 2
+            continue
+
+        if ch == "[":
+            in_class = True
+            index += 1
+            continue
+
+        if ch == "(":
+            if peek(1) == "?":
+                third = peek(2)
+                if third in "=!<":
+                    return "unsupported"  # lookaround or PCRE named group
+                if third in ">(":
+                    return "unsupported"
+                if third in "R0":
+                    return "unsupported"
+            if peek(1) == "*":
+                return "unsupported"
+            group_has_quantifier.append(False)
+            index += 1
+            continue
+
+        if ch == ")":
+            has_inner = group_has_quantifier.pop() if group_has_quantifier else False
+            index += 1
+            # Quantified group that itself contains a quantifier → nested refuse.
+            nxt = peek()
+            if has_inner and nxt is not None and nxt in "+*?{":
+                return "nested"
+            continue
+
+        if ch in "+*?":
+            mark_quantifier_on_group()
+            if peek(1) == "+":
+                return "unsupported"  # possessive
+            index += 1
+            continue
+
+        if ch == "{":
+            close = pattern.find("}", index + 1)
+            if close != -1 and any(c.isdigit() for c in pattern[index + 1 : close]):
+                mark_quantifier_on_group()
+                if close + 1 < length and pattern[close + 1] == "+":
+                    return "unsupported"  # }+
+                index = close + 1
+                continue
+
+        index += 1
+
+    return None
+
+
+def _rewrite_excel_regex_end_anchors(pattern: str) -> str:
+    """Map unescaped ``$`` outside classes to ``\\Z`` (Rust-absolute end)."""
+    length = len(pattern)
+    index = 0
+    in_class = False
+    out: list[str] = []
+    while index < length:
+        ch = pattern[index]
+        if in_class:
+            out.append(ch)
+            if ch == "\\" and index + 1 < length:
+                out.append(pattern[index + 1])
+                index += 2
+                continue
+            if ch == "]":
+                in_class = False
+            index += 1
+            continue
+        if ch == "\\" and index + 1 < length:
+            out.append(ch)
+            out.append(pattern[index + 1])
+            index += 2
+            continue
+        if ch == "[":
+            in_class = True
+            out.append(ch)
+            index += 1
+            continue
+        if ch == "$":
+            out.append("\\Z")
+            index += 1
+            continue
+        out.append(ch)
+        index += 1
+    return "".join(out)
 _TEXT_FORMAT_ARITY = {
     "FIXED": (1, 3),
     "DOLLAR": (1, 2),
@@ -783,12 +905,18 @@ def _valuetotext_call(
 
 def _regex_profile_refused(pattern: str) -> ErrorValue | None:
     """Refuse pattern constructs outside the shared Excel-regex profile."""
-    if pattern == "":
+    reason = _regex_scan_profile(pattern)
+    if reason == "empty":
         return ErrorValue(
             "#VALUE!",
             "REGEX empty pattern is unsupported in this evaluator profile",
         )
-    if _REGEX_UNSUPPORTED.search(pattern) is not None:
+    if reason == "nested":
+        return ErrorValue(
+            "#VALUE!",
+            "REGEX nested quantified groups are unsupported in this evaluator profile",
+        )
+    if reason is not None:
         return ErrorValue(
             "#VALUE!",
             "REGEX pattern uses a construct outside the Workbook Forge Excel-regex profile",
@@ -802,8 +930,9 @@ def _compile_excel_regex(pattern: str, case_insensitive: bool) -> re.Pattern[str
     if refused is not None:
         return refused
     flags = re.IGNORECASE if case_insensitive else 0
+    rewritten = _rewrite_excel_regex_end_anchors(pattern)
     try:
-        return re.compile(pattern, flags)
+        return re.compile(rewritten, flags)
     except re.error:
         return ErrorValue("#VALUE!", "REGEX pattern is invalid in this evaluator profile")
 

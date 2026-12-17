@@ -26,13 +26,17 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   behind an explicit Excel-regex semantic profile (not a full PCRE2 claim).
   Shared subset covers Microsoft's documented examples; lookaround,
   PCRE `(?<name>…)` named capturing groups, pattern backreferences,
-  possessive quantifiers, recursion/verbs, Unicode property escapes, and empty
-  patterns refuse with `#VALUE!`.
+  possessive quantifiers, nested quantified groups, recursion/verbs, Unicode
+  property escapes, and empty patterns refuse with `#VALUE!`. Escape- and
+  class-aware refuse scans; `$` is absolute end; `$n`/`$$` replacement only.
   `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
 - **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
   crates in `catalog/dependency-licenses.json`.
-- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,432
-  (+28), sources 496→499, semantic specs 466→469.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,437
+  (+33), sources 496→499, semantic specs 466→469.
+- **Codex tip fix (`40674f4` follow-up):** ReDoS nested-group refuse; Rust
+  `$1x` expander parity; `$` trailing-newline absolute-end; `\++` / `[?+]`
+  false-refuse fixed with shared fixtures.
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
 - **Base:** Restacked onto `main` after #288 (`123a1d2`).

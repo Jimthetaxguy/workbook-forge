@@ -1372,64 +1372,161 @@ pub(super) fn text_call(
 }
 
 /// Patterns outside the shared Workbook Forge Excel-regex profile (not full PCRE).
+/// Escape- and character-class-aware; also refuses nested quantified groups so
+/// Python's backtracking engine cannot stall on workbook-supplied patterns.
 fn regex_profile_refused(pattern: &str) -> bool {
-    pattern.is_empty()
-        || pattern.contains("(?=")
-        || pattern.contains("(?!")
-        || pattern.contains("(?<=")
-        || pattern.contains("(?<!")
-        || regex_has_pcre_named_group(pattern)
-        || pattern.contains("(?>")
-        || pattern.contains("(?(")
-        || pattern.contains("(*")
-        || pattern.contains("(?R")
-        || pattern.contains("(?0")
-        || pattern.contains(r"\g<")
-        || pattern.contains(r"\g'")
-        || pattern.contains(r"\p{")
-        || pattern.contains(r"\P{")
-        || pattern.contains(r"\K")
-        || pattern.contains("++")
-        || pattern.contains("*+")
-        || pattern.contains("?+")
-        || pattern.contains("}+")
-        || regex_has_backreference(pattern)
+    regex_scan_profile(pattern).is_some()
 }
 
-/// PCRE `(?<name>…)` named capturing groups (not lookbehind `(?<=` / `(?<!`).
-fn regex_has_pcre_named_group(pattern: &str) -> bool {
-    let bytes = pattern.as_bytes();
-    let mut index = 0;
-    while index + 2 < bytes.len() {
-        if bytes[index] == b'(' && bytes[index + 1] == b'?' && bytes[index + 2] == b'<' {
-            if index + 3 >= bytes.len() {
-                return true;
-            }
-            let next = bytes[index + 3];
-            if next != b'=' && next != b'!' {
-                return true;
-            }
-        }
-        index += 1;
+fn regex_scan_profile(pattern: &str) -> Option<&'static str> {
+    if pattern.is_empty() {
+        return Some("empty");
     }
-    false
-}
-
-fn regex_has_backreference(pattern: &str) -> bool {
     let bytes = pattern.as_bytes();
+    let length = bytes.len();
     let mut index = 0;
-    while index + 1 < bytes.len() {
-        if bytes[index] == b'\\' {
-            let next = bytes[index + 1];
-            if (b'1'..=b'9').contains(&next) {
-                return true;
+    let mut in_class = false;
+    let mut group_has_quantifier: Vec<bool> = Vec::new();
+
+    while index < length {
+        let ch = bytes[index];
+        if in_class {
+            if ch == b'\\' && index + 1 < length {
+                index += 2;
+                continue;
+            }
+            if ch == b']' {
+                in_class = false;
+            }
+            index += 1;
+            continue;
+        }
+
+        if ch == b'\\' && index + 1 < length {
+            let nxt = bytes[index + 1];
+            if (b'1'..=b'9').contains(&nxt) {
+                return Some("unsupported");
+            }
+            if nxt == b'g' && index + 2 < length && (bytes[index + 2] == b'<' || bytes[index + 2] == b'\'')
+            {
+                return Some("unsupported");
+            }
+            if (nxt == b'p' || nxt == b'P') && index + 2 < length && bytes[index + 2] == b'{' {
+                return Some("unsupported");
+            }
+            if nxt == b'K' {
+                return Some("unsupported");
             }
             index += 2;
             continue;
         }
+
+        if ch == b'[' {
+            in_class = true;
+            index += 1;
+            continue;
+        }
+
+        if ch == b'(' {
+            if index + 1 < length && bytes[index + 1] == b'?' {
+                let third = if index + 2 < length {
+                    Some(bytes[index + 2])
+                } else {
+                    None
+                };
+                match third {
+                    Some(b'=') | Some(b'!') | Some(b'<') | Some(b'>') | Some(b'(') | Some(b'R')
+                    | Some(b'0') => return Some("unsupported"),
+                    _ => {}
+                }
+            }
+            if index + 1 < length && bytes[index + 1] == b'*' {
+                return Some("unsupported");
+            }
+            group_has_quantifier.push(false);
+            index += 1;
+            continue;
+        }
+
+        if ch == b')' {
+            let has_inner = group_has_quantifier.pop().unwrap_or(false);
+            index += 1;
+            if has_inner {
+                if let Some(next) = bytes.get(index) {
+                    if matches!(*next, b'+' | b'*' | b'?' | b'{') {
+                        return Some("nested");
+                    }
+                }
+            }
+            continue;
+        }
+
+        if matches!(ch, b'+' | b'*' | b'?') {
+            if let Some(last) = group_has_quantifier.last_mut() {
+                *last = true;
+            }
+            if bytes.get(index + 1) == Some(&b'+') {
+                return Some("unsupported");
+            }
+            index += 1;
+            continue;
+        }
+
+        if ch == b'{' {
+            if let Some(rel) = bytes[index + 1..].iter().position(|b| *b == b'}') {
+                let close = index + 1 + rel;
+                let body = &bytes[index + 1..close];
+                if body.iter().any(|b| b.is_ascii_digit()) {
+                    if let Some(last) = group_has_quantifier.last_mut() {
+                        *last = true;
+                    }
+                    if bytes.get(close + 1) == Some(&b'+') {
+                        return Some("unsupported");
+                    }
+                    index = close + 1;
+                    continue;
+                }
+            }
+        }
+
         index += 1;
     }
-    false
+    None
+}
+
+fn expand_excel_regex_replacement(template: &str, caps: &regex::Captures<'_>) -> String {
+    // Excel-style `$n` / `$$` only (not `${n}` / named refs from `Captures::expand`).
+    let mut out = String::new();
+    let mut chars = template.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '$' {
+            match chars.peek().copied() {
+                Some('$') => {
+                    chars.next();
+                    out.push('$');
+                    continue;
+                }
+                Some(digit) if digit.is_ascii_digit() => {
+                    let mut number = String::new();
+                    while let Some(digit) = chars.peek().copied() {
+                        if digit.is_ascii_digit() {
+                            number.push(chars.next().expect("digit"));
+                        } else {
+                            break;
+                        }
+                    }
+                    let group_index: usize = number.parse().unwrap_or(usize::MAX);
+                    if let Some(matched) = caps.get(group_index) {
+                        out.push_str(matched.as_str());
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        out.push(ch);
+    }
+    out
 }
 
 fn compile_excel_regex(pattern: &str, case_insensitive: bool) -> Result<regex::Regex, FormulaError> {
@@ -1576,7 +1673,7 @@ pub(super) fn regex_call(
                 }
                 let matched = caps.get(0).expect("whole match");
                 parts.push_str(&text[cursor..matched.start()]);
-                caps.expand(&replacement, &mut parts);
+                parts.push_str(&expand_excel_regex_replacement(&replacement, caps));
                 cursor = matched.end();
             }
             parts.push_str(&text[cursor..]);
@@ -11839,14 +11936,28 @@ fn amordegrc_amount(
 
 #[cfg(test)]
 mod excel_regex_profile_tests {
-    use super::regex_profile_refused;
+    use super::{expand_excel_regex_replacement, regex_profile_refused};
+    use regex::Regex;
 
     #[test]
-    fn refuses_pcre_named_groups_but_not_lookbehind_only_via_named_helper() {
+    fn refuses_pcre_named_groups_and_nested_quantified_groups() {
         assert!(regex_profile_refused(r"(?<y>[0-9]{4})"));
         assert!(regex_profile_refused(r"(?<=a)x"));
         assert!(regex_profile_refused(r"(?<!a)x"));
+        assert!(regex_profile_refused(r"(a+)+$"));
+        assert!(regex_profile_refused(r"a++"));
         assert!(!regex_profile_refused(r"(?P<y>[0-9]{4})"));
         assert!(!regex_profile_refused(r"([0-9]{4})"));
+        assert!(!regex_profile_refused(r"\++"));
+        assert!(!regex_profile_refused(r"[?+]"));
+    }
+
+    #[test]
+    fn expands_dollar_n_like_python_not_named_capture_tails() {
+        let compiled = Regex::new("(a)").unwrap();
+        let caps = compiled.captures("a").unwrap();
+        assert_eq!(expand_excel_regex_replacement("$1x", &caps), "ax");
+        assert_eq!(expand_excel_regex_replacement("$$", &caps), "$");
+        assert_eq!(expand_excel_regex_replacement("${1}", &caps), "${1}");
     }
 }
