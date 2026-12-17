@@ -180,11 +180,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Sixth extract: Rust moves positional text/date (`LEFT`…`EOMONTH`) into `worksheet_functions::positional_text_date_call` (positional gate stays in `lib.rs`). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, and AMOR*. Family dispatch map (Rank 13 first slice) routes table-keyed worksheet families through `_FAMILY_DISPATCH` / `family_handler`. Remaining debt: Rust `TEXTBEFORE`/`TEXTAFTER` (shared `text_delimiter_matches` with TEXTSPLIT), Python mirror of LEFT…EOMONTH, coupon day-count helpers; mega-collector unification is a follow-up. |
+| **Status** | Seventh extract: Python mirrors Rust #387 — positional text/date (`LEFT`…`EOMONTH`) into `worksheet_functions._positional_text_date_call` (gate stays in `_function`). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, and Rust positional text/date. Family dispatch map (Rank 13 first slice) routes table-keyed worksheet families through `_FAMILY_DISPATCH` / `family_handler`. Remaining debt: Rust `TEXTBEFORE`/`TEXTAFTER` (shared `text_delimiter_matches` with TEXTSPLIT), coupon day-count helpers; mega-collector unification is a follow-up. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for text/date edits; further family extracts still available. |
+| **Impact** | Dual-engine positional text/date peels aligned; further family extracts still available. |
 | **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: peel Rust `TEXTBEFORE`/`TEXTAFTER` (+ shared delimiter helpers) or coupon day-count helpers from `lib.rs`; Python LEFT…EOMONTH mirror; mega-collector mode-flagged unification (Rank 13 PR2). |
+| **PR slice** | Next optional: peel Rust `TEXTBEFORE`/`TEXTAFTER` (+ shared delimiter helpers) or coupon day-count helpers from `lib.rs`; mega-collector mode-flagged unification (Rank 13 PR2). |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 

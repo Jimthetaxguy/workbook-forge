@@ -2466,11 +2466,6 @@ def _week_call(
     return (jan1_position + day_of_year - 1) // 7 + 1
 
 
-def _excel_serial_day_year(serial: float | int) -> tuple[int, int]:
-    year, _, day = _excel_serial_ymd(float(serial))
-    return day, year
-
-
 def _days_in_month(year: int, month: int) -> int:
     if year == 1900 and month == 2:
         return 29
@@ -5040,6 +5035,7 @@ from .worksheet_functions import (  # noqa: E402
     _tvm_call,
     _payment_component_call,
     _cumulative_payment_call,
+    _positional_text_date_call,
 )
 
 # Rank 13: table-keyed worksheet families share one name→handler map.
@@ -5596,40 +5592,26 @@ def _function(
             units.append(math.trunc(numeric))
         total_seconds = units[0] * 3_600 + units[1] * 60 + units[2]
         return (total_seconds % 86_400) / 86_400
-    if name in {"MONTH", "DAY", "YEAR"}:
-        serial = _number(args[0])
-        if isinstance(serial, ErrorValue):
-            return serial
-        try:
-            floored = math.floor(float(serial))
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        # Engine's serial-0 profile (MONTH 1, DAY 0, YEAR 1900), not an Excel observation.
-        if floored == 0:
-            return {"MONTH": 1, "DAY": 0, "YEAR": 1900}[name]
-        try:
-            year, month, day = _excel_serial_ymd(float(serial))
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        return {"MONTH": month, "DAY": day, "YEAR": year}[name]
-    if name == "DAYS":
-        end_date, start_date = (_number(value) for value in args)
-        if isinstance(end_date, ErrorValue):
-            return end_date
-        if isinstance(start_date, ErrorValue):
-            return start_date
-        try:
-            end_number, start_number = float(end_date), float(start_date)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        if not math.isfinite(end_number) or not math.isfinite(start_number):
-            return ErrorValue("#NUM!", "date serial must be finite")
-        try:
-            _excel_serial_ymd(end_number)
-            _excel_serial_ymd(start_number)
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
-        return end_number - start_number
+    if name in {
+        "LEFT",
+        "RIGHT",
+        "MID",
+        "LEN",
+        "UPPER",
+        "LOWER",
+        "TRIM",
+        "SUBSTITUTE",
+        "FIND",
+        "SEARCH",
+        "DATE",
+        "MONTH",
+        "DAY",
+        "YEAR",
+        "DAYS",
+        "EDATE",
+        "EOMONTH",
+    }:
+        return _positional_text_date_call(name, args, budget)
     if name in {"DAYS360", "YEARFRAC"}:
         date_error_code = "#NUM!" if name == "DAYS360" else "#VALUE!"
         start_serial = _day_count_serial(args[0], error_code=date_error_code)
@@ -5719,44 +5701,6 @@ def _function(
         if name == "COUPNUM":
             return schedule.coupons_remaining
         return schedule.previous_strict
-    if name in {"EDATE", "EOMONTH"}:
-        start_number, months_number = (_number(value) for value in args)
-        if isinstance(start_number, ErrorValue):
-            return start_number
-        if isinstance(months_number, ErrorValue):
-            return months_number
-        try:
-            serial = float(start_number)
-            months_value = float(months_number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "date arguments are outside supported range")
-        if not math.isfinite(serial) or not math.isfinite(months_value):
-            return ErrorValue("#NUM!", "date arguments must be finite")
-        try:
-            year, month, day = _excel_serial_ymd(serial)
-        except (OverflowError, ValueError):
-            code = "#VALUE!" if name == "EDATE" else "#NUM!"
-            return ErrorValue(code, "start_date is outside the supported date range")
-        month_offset = math.trunc(months_value)
-        target_index = year * 12 + (month - 1) + month_offset
-        target_year, target_month_zero = divmod(target_index, 12)
-        target_month = target_month_zero + 1
-        if not 1 <= target_year <= 9999:
-            return ErrorValue("#NUM!", "target month is outside the supported date range")
-        if name == "EDATE":
-            last_day = _days_in_month(target_year, target_month)
-            target_day = min(day, last_day)
-        else:
-            target_day = _days_in_month(target_year, target_month)
-        try:
-            target_serial = _excel_ymd_to_serial(target_year, target_month, target_day)
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "target date is outside the supported date range")
-        # Dates before 1899-12-31 (serial 0) have no serial in the 1900 date
-        # system; the year check above does not catch them.
-        if not 0 <= target_serial <= _MAX_EXCEL_DATE_SERIAL:
-            return ErrorValue("#NUM!", "target date is outside the supported date range")
-        return target_serial
     if name == "MOD":
         number, divisor = _number(args[0]), _number(args[1])
         if isinstance(number, ErrorValue):
@@ -5794,86 +5738,6 @@ def _function(
         if not math.isfinite(quotient):
             return ErrorValue("#NUM!", "QUOTIENT result is outside the supported numeric range")
         return int(_round_to_whole(quotient, "toward-zero"))
-    if name in {"LEFT", "RIGHT"}:
-        text = _text(args[0])
-        if isinstance(text, ErrorValue):
-            return text
-        count = 1 if len(args) == 1 else _whole_number(args[1])
-        if isinstance(count, ErrorValue):
-            return count
-        if not isinstance(count, int) or count < 0:
-            return ErrorValue("#VALUE!", "character count must be a non-negative integer")
-        return text[:count] if name == "LEFT" else (text[-count:] if count else "")
-    if name == "MID":
-        text = _text(args[0])
-        if isinstance(text, ErrorValue):
-            return text
-        start, count = _whole_number(args[1]), _whole_number(args[2])
-        if isinstance(start, ErrorValue):
-            return start
-        if isinstance(count, ErrorValue):
-            return count
-        if not isinstance(start, int) or not isinstance(count, int) or start < 1 or count < 0:
-            return ErrorValue("#VALUE!", "MID start must be at least 1 and length non-negative")
-        return text[start - 1 : start - 1 + count]
-    if name == "LEN":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else len(text)
-    if name == "UPPER":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else _check_text_result(text.upper())
-    if name == "LOWER":
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else _check_text_result(text.lower())
-    if name == "TRIM":
-        # Excel TRIM removes ASCII spaces at the ends and collapses runs of
-        # ASCII spaces internally; it does not normalize every Unicode space.
-        text = _text(args[0])
-        return text if isinstance(text, ErrorValue) else re.sub(r" +", " ", text.strip(" "))
-    if name == "SUBSTITUTE":
-        text, old, new = (_text(value) for value in args[:3])
-        for value in (text, old, new):
-            if isinstance(value, ErrorValue):
-                return value
-        if len(args) == 3:
-            return _substitute_bounded(text, old, new)
-        instance = _whole_number(args[3])
-        if isinstance(instance, ErrorValue):
-            return instance
-        if not isinstance(instance, int) or instance < 1:
-            return ErrorValue("#VALUE!", "SUBSTITUTE instance_num must be a positive integer")
-        return _substitute_bounded(text, old, new, instance)
-    if name in {"FIND", "SEARCH"}:
-        needle, haystack = _text(args[0]), _text(args[1])
-        if isinstance(needle, ErrorValue):
-            return needle
-        if isinstance(haystack, ErrorValue):
-            return haystack
-        start = 1 if len(args) < 3 else _whole_number(args[2])
-        if isinstance(start, ErrorValue):
-            return start
-        if not isinstance(start, int) or start < 1 or start > len(haystack) + 1:
-            return ErrorValue(
-                "#VALUE!", f"{name} start_num must be from 1 through text length plus 1"
-            )
-        if name == "SEARCH":
-            # Microsoft: SEARCH accepts ? (one character), * (any run) and ~
-            # to escape either; the result is where the earliest match starts.
-            pattern = _wildcard_pattern(needle)
-            if isinstance(pattern, ErrorValue):
-                return pattern
-            if pattern is not None:
-                found = _wildcard_search(pattern, haystack, start - 1, budget)
-                if isinstance(found, ErrorValue):
-                    return found
-                return (
-                    found + 1
-                    if found is not None
-                    else ErrorValue("#VALUE!", "SEARCH text was not found")
-                )
-            needle, haystack = needle.casefold(), haystack.casefold()
-        found = haystack.find(needle, start - 1)
-        return found + 1 if found >= 0 else ErrorValue("#VALUE!", f"{name} text was not found")
     if name == "TEXTJOIN":
         # Microsoft's example 3 joins with a range of delimiters, used in
         # order and started again at the first when they run out.
@@ -5900,41 +5764,6 @@ def _function(
         return _join_text_bounded(
             (_text(value) for value in flat if value is not None), operation="CONCAT result"
         )
-    if name == "DATE":
-        numbers = [_number(value) for value in args]
-        for value in numbers:
-            if isinstance(value, ErrorValue):
-                return value
-        # ECMA-376 Part 1 18.17.7.74 truncates year, month and day to
-        # integers; MS-OI29500 lists no Office exception to that.
-        year, month, day = (math.trunc(value) for value in numbers)
-        if year < 0 or year > 9999:
-            return ErrorValue("#NUM!", "DATE year is outside Excel's supported range")
-        # Excel maps years 0..1899 to 1900..3799 and normalizes month overflow.
-        year = year + 1900 if year < 1900 else year
-        year += (month - 1) // 12
-        month = (month - 1) % 12 + 1
-        try:
-            month_start = date(year, month, 1)
-            # Add the day offset in Excel serial space so serial 60 remains
-            # the fictional 1900-02-29 during DATE overflow normalization.
-            serial = _date_to_excel_serial(month_start) + day - 1
-            if not 0 <= serial <= _MAX_EXCEL_DATE_SERIAL:
-                return ErrorValue("#NUM!", "DATE result is outside Excel's supported range")
-            return serial
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "DATE result is outside supported date range")
-    if name in {"DAY", "YEAR"}:
-        serial = _number(args[0])
-        if isinstance(serial, ErrorValue):
-            return serial
-        if not isinstance(serial, (int, float)) or not math.isfinite(serial):
-            return ErrorValue("#NUM!", "date serial must be finite")
-        try:
-            day, year = _excel_serial_day_year(serial)
-            return day if name == "DAY" else year
-        except (OverflowError, ValueError):
-            return ErrorValue("#NUM!", "date serial is outside supported range")
     if name == "MATCH":
         lookup = args[0]
         source = args[1]

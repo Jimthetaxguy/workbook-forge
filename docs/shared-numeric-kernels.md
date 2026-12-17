@@ -10,7 +10,7 @@ published tables, or hand arithmetic — never from either engine.
 | Family | Python | Rust | Used by |
 | --- | --- | --- | --- |
 | Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
-| Positional text/date (`LEFT`…`EOMONTH`) | still in `__init__.py` `_function` (Python follow-up) | `positional_text_date_call` in `worksheet_functions.rs` (gate stays in `lib.rs`) | Text + date positionals after eager flatten |
+| Positional text/date (`LEFT`…`EOMONTH`) | `_positional_text_date_call` in `worksheet_functions.py` (gate stays in `_function`) | `positional_text_date_call` in `worksheet_functions.rs` (gate stays in `lib.rs`) | Text + date positionals after eager flatten |
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
 | A-coercion flatten | `_collect_a_numbers` (`text_in_ref="skip"`\|`"zero"`) | `collect_a_numbers` (`TextInRef::Skip`\|`Zero`) | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` (`skip`); `AVERAGEA` (`zero`) |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |

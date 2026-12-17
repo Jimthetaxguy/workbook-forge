@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Evaluator peel (Python positional text/date)
+
+- **Change:** Behavior-preserving Python-only move of `_function` bodies for
+  positional text/date (`LEFT`/`RIGHT`/`MID`/`LEN`/`UPPER`/`LOWER`/`TRIM`/
+  `SUBSTITUTE`/`FIND`/`SEARCH`/`DATE`/`MONTH`/`DAY`/`YEAR`/`DAYS`/`EDATE`/
+  `EOMONTH`) into `worksheet_functions._positional_text_date_call`. The
+  arity / first-error / flatten gate stays in `__init__._function`. Deleted
+  the unreachable post-DATE `DAY`/`YEAR` arm. Rust twin already landed (#387).
+  No fixture / catalog / version churn; neighbors (`MOD`/`QUOTIENT`/
+  `TEXTJOIN`/`DAYS360`/`YEARFRAC`/`COUP*`) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Rank 13 family dispatch (#393).
+
 ## 2026-12-16 — Rank 13 family dispatch registry (structure only)
 
 - **Change:** Replaced table-keyed `if name in FAMILY → family_call` / `eval_call`
