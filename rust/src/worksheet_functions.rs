@@ -7769,7 +7769,18 @@ fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String, 
     if serial < 0.0 {
         return Some(Err(FormulaError::Value));
     }
-    let total_seconds = (serial * 86400.0).floor() as i64;
+    // Half-away on the product: floor(serial*86400) drops whole seconds when
+    // the binary64 product is ULP-low (ordinary TIME serials). f64::round is
+    // half-away-from-zero, matching Python `_round_half_away_from_zero`.
+    let scaled = serial * 86400.0;
+    if !scaled.is_finite() {
+        return Some(Err(FormulaError::Num));
+    }
+    let rounded = scaled.round();
+    if !(i64::MIN as f64..=i64::MAX as f64).contains(&rounded) {
+        return Some(Err(FormulaError::Num));
+    }
+    let total_seconds = rounded as i64;
     let (hours, minutes, seconds) = match unit {
         "h" => {
             let hours = total_seconds / 3600;

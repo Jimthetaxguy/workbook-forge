@@ -1028,7 +1028,16 @@ def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue | 
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     if serial < 0:
         return unsupported
-    total_seconds = math.floor(serial * 86400.0)
+    # Half-away on the product: floor(serial*86400) drops whole seconds for
+    # ~6% of ordinary TIME(...) serials when the binary64 product is ULP-low.
+    scaled = serial * 86400.0
+    if not math.isfinite(scaled):
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    rounded = _round_half_away_from_zero(scaled)
+    # Keep dual-engine agreement with Rust i64 conversion (refuse overflow).
+    if abs(rounded) >= 2.0**63:
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    total_seconds = int(rounded)
     if unit == "h":
         hours = total_seconds // 3600
         rem = total_seconds % 3600
