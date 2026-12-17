@@ -1647,6 +1647,44 @@ fn place_replays_flattened_range_on_inlined_tree_reuse() {
 }
 
 #[test]
+fn place_prefers_caller_anchors_on_same_orient_range_input() {
+    // Same-orient: caller binding $ must survive orientation remap.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM(A1:A2)"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("vals".into(), "S!A1:A2".into());
+    let result = extract(&model, "S!B1", &inputs, "inline", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let edits = place(
+        result.get("composition").unwrap(),
+        &json!({"vals": "S!A$1:A$2"}),
+        "S!B1",
+        Some(&result["extraction"]),
+    )
+    .unwrap();
+    let formula = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(formula.contains("A$1:A$2"), "{formula}");
+}
+
+#[test]
 fn place_preserves_reversed_range_input_endpoints() {
     // Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy → SUM(A$2:A2)=3.
     let model: WorkbookModel = serde_json::from_value(json!({
