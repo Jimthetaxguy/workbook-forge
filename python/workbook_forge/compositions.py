@@ -616,6 +616,8 @@ class _Lowering:
         self._cache_sizes: dict[str, int] = {}
         self._occurrence_replay: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         self._occ_capture_stack: list[list[tuple[str, dict[str, Any]]]] = []
+        self._flatten_replay: dict[str, list[dict[str, Any]]] = {}
+        self._flatten_capture_stack: list[list[dict[str, Any]]] = []
         self._inline_counts: dict[str, int] = {}
         self._lowering: set[str] = set()
         self._expanded_nodes = 0
@@ -658,6 +660,19 @@ class _Lowering:
                 bucket.append((name, copy.deepcopy(occ)))
         return True
 
+    def _record_flattened(self, entry: dict[str, Any]) -> None:
+        """Append a flatten record and capture it for cache-hit replay."""
+        self.range_flattened.append(entry)
+        for bucket in self._flatten_capture_stack:
+            bucket.append(copy.deepcopy(entry))
+
+    def _replay_flattened(self, key: str) -> None:
+        for entry in self._flatten_replay.get(key, ()):
+            copied = copy.deepcopy(entry)
+            self.range_flattened.append(copied)
+            for bucket in self._flatten_capture_stack:
+                bucket.append(copy.deepcopy(entry))
+
     def lower_cell(self, key: str) -> _Node:
         if key in self.cell_to_name:
             name = self.cell_to_name[key]
@@ -674,6 +689,7 @@ class _Lowering:
             self._inline_counts[key] = self._inline_counts.get(key, 1) + 1
             if not self._replay_occurrences(key):
                 return _Node("missing")
+            self._replay_flattened(key)
             self._expanded_nodes += size
             return self._cache[key]
         if key in self._lowering:
@@ -703,7 +719,9 @@ class _Lowering:
             return self._add("unsupported_operation", key, "defined_name")
         self._lowering.add(key)
         bucket: list[tuple[str, dict[str, Any]]] = []
+        flatten_bucket: list[dict[str, Any]] = []
         self._occ_capture_stack.append(bucket)
+        self._flatten_capture_stack.append(flatten_bucket)
         try:
             lowered = self.lower_node(root, key, under_aggregate=None)
             size = _count_nodes(lowered)
@@ -716,9 +734,11 @@ class _Lowering:
             self._cache[key] = lowered
             self._cache_sizes[key] = size
             self._occurrence_replay[key] = bucket
+            self._flatten_replay[key] = flatten_bucket
             self._inline_counts.setdefault(key, 1)
             return lowered
         finally:
+            self._flatten_capture_stack.pop()
             self._occ_capture_stack.pop()
             self._lowering.discard(key)
 
@@ -798,10 +818,15 @@ class _Lowering:
                 self.range_to_name,
             )
             if name is not None:
+                start_bare = _canonical(start.replace("$", ""))
+                end_bare = _canonical(end.replace("$", ""))
                 self._record_occurrence(
                     name,
                     {
                         "at": at,
+                        # Formula endpoint order (may reverse the binding).
+                        "start_address": start_bare,
+                        "end_address": end_bare,
                         "anchors": {
                             "start": {
                                 "row_absolute": start_ref.row_absolute,
@@ -968,7 +993,7 @@ class _Lowering:
                 self._add("invalid_input", at, "range_requires_input")
                 return []
             args.append(tree)
-        self.range_flattened.append(
+        self._record_flattened(
             {
                 "at": at,
                 "sheet": sheet_name,
@@ -1467,6 +1492,40 @@ def _binding_sheet_for_node(
     return None
 
 
+def _orient_range_endpoints(
+    binding_start: str,
+    binding_end: str,
+    occ_start: str | None,
+    occ_end: str | None,
+) -> tuple[str, str]:
+    """Map formula endpoint orientation onto the caller's binding rectangle.
+
+    Matched range inputs store the binding in caller order (e.g. ``A1:A2``) while
+    the formula may have written the opposite corners (``A$2:A1``). Anchors are
+    attached to those written endpoints, so place must restore that orientation
+    rather than applying start/end anchors to the binding's start/end order.
+    """
+    if not isinstance(occ_start, str) or not isinstance(occ_end, str):
+        return binding_start, binding_end
+    try:
+        os_r, os_c = _coordinates(_canonical(occ_start.replace("$", "")))
+        oe_r, oe_c = _coordinates(_canonical(occ_end.replace("$", "")))
+        bs_r, bs_c = _coordinates(_canonical(binding_start.replace("$", "")))
+        be_r, be_c = _coordinates(_canonical(binding_end.replace("$", "")))
+    except (TypeError, ValueError):
+        return binding_start, binding_end
+    o_r1, o_r2 = min(os_r, oe_r), max(os_r, oe_r)
+    o_c1, o_c2 = min(os_c, oe_c), max(os_c, oe_c)
+    b_r1, b_r2 = min(bs_r, be_r), max(bs_r, be_r)
+    b_c1, b_c2 = min(bs_c, be_c), max(bs_c, be_c)
+    if (o_r2 - o_r1, o_c2 - o_c1) != (b_r2 - b_r1, b_c2 - b_c1):
+        return binding_start, binding_end
+    return (
+        _address(b_r1 + (os_r - o_r1), b_c1 + (os_c - o_c1)),
+        _address(b_r1 + (oe_r - o_r1), b_c1 + (oe_c - o_c1)),
+    )
+
+
 def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node:
     """Apply recorded anchors / qualification onto a binding address."""
     if not isinstance(text, str):
@@ -1475,6 +1534,12 @@ def _apply_occurrence(text: str, occ: Mapping[str, Any], at_sheet: str) -> _Node
     _refuse_illegal_binding_form(text)
     if ":" in text.split("!", 1)[-1]:
         sheet, start, end = _parse_range_binding(text)
+        start, end = _orient_range_endpoints(
+            start,
+            end,
+            occ.get("start_address") if isinstance(occ.get("start_address"), str) else None,
+            occ.get("end_address") if isinstance(occ.get("end_address"), str) else None,
+        )
         anchors = occ.get("anchors", {})
         start_abs = anchors.get("start", {})
         end_abs = anchors.get("end", {})

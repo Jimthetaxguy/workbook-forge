@@ -719,6 +719,8 @@ struct Lowering<'a> {
     cache_sizes: HashMap<String, usize>,
     occurrence_replay: HashMap<String, Vec<(String, Json)>>,
     occ_capture_stack: Vec<Vec<(String, Json)>>,
+    flatten_replay: HashMap<String, Vec<Json>>,
+    flatten_capture_stack: Vec<Vec<Json>>,
     inline_counts: HashMap<String, usize>,
     lowering: HashSet<String>,
     expanded_nodes: usize,
@@ -780,6 +782,25 @@ impl<'a> Lowering<'a> {
         true
     }
 
+    fn record_flattened(&mut self, entry: Json) {
+        self.range_flattened.push(entry.clone());
+        for bucket in &mut self.flatten_capture_stack {
+            bucket.push(entry.clone());
+        }
+    }
+
+    fn replay_flattened(&mut self, cell_key: &str) {
+        let Some(replay) = self.flatten_replay.get(cell_key).cloned() else {
+            return;
+        };
+        for entry in replay {
+            self.range_flattened.push(entry.clone());
+            for bucket in &mut self.flatten_capture_stack {
+                bucket.push(entry.clone());
+            }
+        }
+    }
+
     fn lower_cell(&mut self, cell_key: &str) -> CompNode {
         if let Some(name) = self.maps.cell_to_name.get(cell_key) {
             return CompNode::Input(name.clone());
@@ -811,6 +832,7 @@ impl<'a> Lowering<'a> {
             if !self.replay_occurrences(cell_key) {
                 return CompNode::Omitted;
             }
+            self.replay_flattened(cell_key);
             self.expanded_nodes += size;
             return self.cache.get(cell_key).cloned().unwrap();
         }
@@ -841,7 +863,9 @@ impl<'a> Lowering<'a> {
         };
         self.lowering.insert(cell_key.to_string());
         self.occ_capture_stack.push(Vec::new());
+        self.flatten_capture_stack.push(Vec::new());
         let lowered = self.lower_expr(&parsed.inner, cell_key, None);
+        let flatten_bucket = self.flatten_capture_stack.pop().unwrap_or_default();
         let bucket = self.occ_capture_stack.pop().unwrap_or_default();
         self.lowering.remove(cell_key);
         let size = lowered.count_nodes();
@@ -859,6 +883,8 @@ impl<'a> Lowering<'a> {
         self.cache.insert(cell_key.to_string(), lowered.clone());
         self.cache_sizes.insert(cell_key.to_string(), size);
         self.occurrence_replay.insert(cell_key.to_string(), bucket);
+        self.flatten_replay
+            .insert(cell_key.to_string(), flatten_bucket);
         self.inline_counts.entry(cell_key.to_string()).or_insert(1);
         lowered
     }
@@ -1016,6 +1042,9 @@ impl<'a> Lowering<'a> {
                                         name.clone(),
                                         json!({
                                             "at": at,
+                                            // Formula endpoint order (may reverse the binding).
+                                            "start_address": start_bare.to_ascii_uppercase(),
+                                            "end_address": end_bare.to_ascii_uppercase(),
                                             "anchors": {
                                                 "start": {
                                                     "row_absolute": start_ref.absolute_row,
@@ -1280,7 +1309,7 @@ impl<'a> Lowering<'a> {
             }
             args.push(tree);
         }
-        self.range_flattened.push(json!({
+        self.record_flattened(json!({
             "at": at,
             "sheet": actual,
             "start": start_bare.to_ascii_uppercase(),
@@ -1388,6 +1417,8 @@ pub fn extract(
         cache_sizes: HashMap::new(),
         occurrence_replay: HashMap::new(),
         occ_capture_stack: Vec::new(),
+        flatten_replay: HashMap::new(),
+        flatten_capture_stack: Vec::new(),
         inline_counts: HashMap::new(),
         lowering: HashSet::new(),
         expanded_nodes: 0,
@@ -2136,6 +2167,42 @@ fn binding_sheet_for_expr(sheet: &Option<String>, qualified: bool, at_sheet: &st
     }
 }
 
+fn orient_range_endpoints(
+    binding_start: &str,
+    binding_end: &str,
+    occ_start: Option<&str>,
+    occ_end: Option<&str>,
+) -> (String, String) {
+    // Map formula endpoint orientation onto the caller's binding rectangle.
+    let unchanged = || (binding_start.to_string(), binding_end.to_string());
+    let (Some(occ_start), Some(occ_end)) = (occ_start, occ_end) else {
+        return unchanged();
+    };
+    let Ok((osc, osr)) = decode_ref(&occ_start.replace('$', "")) else {
+        return unchanged();
+    };
+    let Ok((oec, oer)) = decode_ref(&occ_end.replace('$', "")) else {
+        return unchanged();
+    };
+    let Ok((bsc, bsr)) = decode_ref(&binding_start.replace('$', "")) else {
+        return unchanged();
+    };
+    let Ok((bec, ber)) = decode_ref(&binding_end.replace('$', "")) else {
+        return unchanged();
+    };
+    let (o_r1, o_r2) = if osr <= oer { (osr, oer) } else { (oer, osr) };
+    let (o_c1, o_c2) = if osc <= oec { (osc, oec) } else { (oec, osc) };
+    let (b_r1, b_r2) = if bsr <= ber { (bsr, ber) } else { (ber, bsr) };
+    let (b_c1, b_c2) = if bsc <= bec { (bsc, bec) } else { (bec, bsc) };
+    if (o_r2 - o_r1, o_c2 - o_c1) != (b_r2 - b_r1, b_c2 - b_c1) {
+        return unchanged();
+    }
+    (
+        encode_ref(b_c1 + (osc - o_c1), b_r1 + (osr - o_r1)),
+        encode_ref(b_c1 + (oec - o_c1), b_r1 + (oer - o_r1)),
+    )
+}
+
 fn binding_to_expr(
     binding: &Json,
     at_sheet: &str,
@@ -2160,19 +2227,26 @@ fn binding_to_expr(
     refuse_illegal_binding_form(text)?;
     let (sheet, address) = split_sheet_address(text)?;
     if let Some((start, end)) = address.split_once(':') {
-        let written_start = CellReference::parse(sheet.clone(), start)
+        let (oriented_start, oriented_end) = orient_range_endpoints(
+            start,
+            end,
+            occurrence.and_then(|o| o.get("start_address").and_then(|v| v.as_str())),
+            occurrence.and_then(|o| o.get("end_address").and_then(|v| v.as_str())),
+        );
+        let written_start = CellReference::parse(sheet.clone(), &oriented_start)
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        let written_end = CellReference::parse(None, end)
+        let written_end = CellReference::parse(None, &oriented_end)
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        CellReference::parse(sheet.clone(), &start.replace('$', ""))
+        CellReference::parse(sheet.clone(), &oriented_start.replace('$', ""))
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
-        CellReference::parse(None, &end.replace('$', ""))
+        CellReference::parse(None, &oriented_end.replace('$', ""))
             .map_err(|err| ToolkitError::new("invalid_input", err.message))?;
         let occ_qualified = occurrence
             .and_then(|o| o.get("qualified").and_then(|v| v.as_bool()))
             .unwrap_or(false);
         let sheet_for = binding_sheet_for_expr(&sheet, occ_qualified, at_sheet);
-        let start_abs = if start.contains('$') {
+        // Prefer $ from the (possibly oriented) address text; else occurrence.
+        let start_abs = if oriented_start.contains('$') {
             (written_start.absolute_row, written_start.absolute_column)
         } else if let Some(occ) = occurrence {
             let anchors = &occ["anchors"]["start"];
@@ -2189,7 +2263,7 @@ fn binding_to_expr(
         } else {
             (false, false)
         };
-        let end_abs = if end.contains('$') {
+        let end_abs = if oriented_end.contains('$') {
             (written_end.absolute_row, written_end.absolute_column)
         } else if let Some(occ) = occurrence {
             let anchors = &occ["anchors"]["end"];
@@ -2207,14 +2281,14 @@ fn binding_to_expr(
             (false, false)
         };
         let start_addr = fold_endpoint_with_anchors(
-            &start.replace('$', ""),
+            &oriented_start.replace('$', ""),
             Some(&json!({
                 "row_absolute": start_abs.0,
                 "column_absolute": start_abs.1,
             })),
         );
         let end_addr = fold_endpoint_with_anchors(
-            &end.replace('$', ""),
+            &oriented_end.replace('$', ""),
             Some(&json!({
                 "row_absolute": end_abs.0,
                 "column_absolute": end_abs.1,
