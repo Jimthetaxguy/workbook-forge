@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d38d9d3260006aa9fb77f82a9f4e0c64817fc05113a511a773d866d85c0e69c2",
+  "formula_fixture_sha256": "d7abbf8ba57496fca1976dc8598b6c847f9eb19497ae480d60e153f9ed5867ac",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -13717,6 +13717,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "not",
+        "not-independent-double-negation",
+        "not-independent-gt-false",
+        "not-independent-gt-true",
+        "not-microsoft-a2-gt-100",
+        "not-microsoft-one-plus-one",
+        "not-microsoft-true",
         "scalar-range-not-refused"
       ],
       "languages": {
@@ -14297,6 +14303,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "or",
+        "or-independent-three-args",
+        "or-microsoft-a2-between",
+        "or-microsoft-a2-outside",
+        "or-microsoft-both-false",
+        "or-range-ignores-text-and-blanks-microsoft",
+        "or-range-without-logicals-microsoft",
         "sequence-or-array-consumer-profile"
       ],
       "languages": {

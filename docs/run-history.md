@@ -20,6 +20,24 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — NOT / OR thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine logicals `NOT` /
+  `OR`. Fixtures 4,723→4,735 (+12; 6+6). Based on post-#396 `main`
+  (`b8d74dc`); parallel with in-flight FLOOR.PRECISE densify (restack if
+  `formula-cases.jsonl` conflicts). Does not stack on open LOWER/UPPER/TRIM
+  #392, HEX2 #397, TEXT 24h #398, Spec12 #388, Rank13 #393, or ISLOGICAL
+  #390; does not touch XOR (already dense), AND/TRUE/FALSE/IF, IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, MINA/COUNTBLANK, or MULTINOMIAL/SERIESSUM.
+- **Names:** `NOT`, `OR` only. Case ids avoid existing tip `not` / `or` /
+  `scalar-range-not-refused` / `sequence-or-array-consumer-profile` rows and
+  sibling densify lanes.
+- **Expected values:** Microsoft NOT/OR published remarks / example tables
+  and independent exact boolean truth-table arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries
