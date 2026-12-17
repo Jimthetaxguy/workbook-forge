@@ -1,12 +1,12 @@
-"""Engine versus generated-runtime equivalence for source profile 6.
+"""Engine versus generated-runtime equivalence for the highest source profile.
 
-One parametrized case per documented mode of SUM, IF, IFERROR, AVERAGE,
-XLOOKUP and the profile-6 operators. Each case authors a small toolkit
-workbook and compares five results: ``workbook_forge.evaluate_result`` on the
-Python engine, the Python engine behind a toolkit session, the Rust engine
-through the native bridge, and the profile-6 Python and Rust programs the
-source compiler generates from that workbook, run through
-``run_validated_source``.
+One parametrized case per documented mode of every function in
+``FUNCTIONS_BY_VERSION[max(...)]`` plus the profile operators. Each case
+authors a small toolkit workbook and compares five results:
+``workbook_forge.evaluate_result`` on the Python engine, the Python engine
+behind a toolkit session, the Rust engine through the native bridge, and the
+current-tip Python and Rust programs the source compiler generates from that
+workbook, run through ``run_validated_source``.
 
 The case table, the hand-derived expected values with their basis, the
 runners and the classification live in ``tools/source_equivalence_probe.py``
@@ -74,11 +74,12 @@ def test_divergence_table_names_real_cases_and_classifications():
         assert divergence.note
 
 
-def test_every_profile_six_function_and_the_operators_have_cases():
+def test_every_current_profile_function_and_the_operators_have_cases():
     from workbook_forge.source_graph import FUNCTIONS_BY_VERSION
 
     functions = {case.function for case in CASES}
-    assert set(FUNCTIONS_BY_VERSION[6]) | {"OPERATORS"} == functions
+    highest = max(FUNCTIONS_BY_VERSION)
+    assert set(FUNCTIONS_BY_VERSION[highest]) | {"OPERATORS"} == functions
 
 
 def test_render_is_one_spelling_per_value_kind():

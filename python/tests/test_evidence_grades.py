@@ -121,8 +121,40 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
     assert {item.evidence_grade for item in graded.values()} <= set(EVIDENCE_GRADES)
     # No Excel receipt is committed for any function yet, so nothing is excel_observed.
     assert all(item.evidence_grade != "excel_observed" for item in graded.values())
-    # The cosmetic/semantic review has not happened; every function says so.
-    assert {item.profile_class for item in graded.values()} == {"unclassified"}
+    # Reviewed set: pilot + expand batches + volatile drain; nothing left unclassified.
+    classes = {item.profile_class for item in graded.values()}
+    assert classes == {"semantic", "cosmetic"}
+    for name in (
+        "SUM", "IF", "DATE", "LEFT", "MID", "SUBSTITUTE", "LEN", "TRIM", "EXACT",
+        "AVERAGE", "RIGHT", "ROUND", "INDEX", "COUNT", "MIN", "CONCAT",
+        "XLOOKUP", "MATCH", "VLOOKUP", "COUNTIF", "DAYS", "TRUNC", "XOR",
+        "OFFSET", "PRODUCT", "SQRT", "CEILING", "VALUE", "ISERROR",
+        "CEILING.PRECISE", "CHAR", "AREAS", "ADDRESS", "BITAND", "ISBLANK",
+        "DAYS360", "SIN", "SINH", "COT", "FACT", "TEXT", "EFFECT",
+        "NOMINAL", "BIN2DEC", "NPV", "AGGREGATE", "ERF", "NORM.DIST",
+        "TRANSPOSE", "ERF.PRECISE", "COMPLEX", "FV", "TRIMRANGE", "CUMIPMT",
+        "SLN", "PRICE", "COUPDAYS", "PERCENTILE.INC", "CORREL", "BINOM.DIST",
+        "PEARSON", "COVARIANCE.P",
+        "PRICEMAT", "DURATION", "ACCRINT", "TEXTSPLIT", "CHISQ.TEST",
+        "CONFIDENCE.NORM", "MODE.MULT", "KURT",
+        "PROB", "FREQUENCY", "MAXA", "LOGNORM.DIST", "MMULT", "LOOKUP",
+        "COMBIN", "FORECAST", "ODDFPRICE", "CHISQ.INV", "ODDFYIELD",
+        "F.INV", "GAMMA.INV", "ODDLPRICE", "PHI", "BESSELI", "CONVERT",
+        "LINEST", "RANK.AVG", "FILTER", "SEQUENCE",
+        "NORMDIST", "BINOMDIST", "CHISQ.DIST.RT", "TDIST", "DSUM",
+        "GCD", "LET", "DPRODUCT",
+        "IMSUM", "IMARGUMENT", "IMSQRT", "BETADIST", "BINOM.INV", "MODE",
+        "IMCOSH", "CHIDIST", "DATEDIF", "AVEDEV", "SQRTPI", "RANDARRAY",
+        "DSTDEV", "STDEV", "PERCENTILE", "FORMULATEXT", "SHEETS",
+        "NOW", "TODAY", "RAND", "RANDBETWEEN",
+    ):
+        assert catalog.function_evidence(name).profile_class == "semantic"
+    for name in ("TRUE", "FALSE", "NA", "PI"):
+        assert catalog.function_evidence(name).profile_class == "cosmetic"
+    assert sum(1 for item in graded.values() if item.profile_class == "semantic") == 462
+    assert sum(1 for item in graded.values() if item.profile_class == "cosmetic") == 4
+    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 466
+    assert sum(1 for item in graded.values() if item.profile_class == "unclassified") == 0
     assert not any(catalog.is_excel_compatible(name) for name in graded)
     assert catalog.function_evidence("SUM").evidence_grade == "dual_engine"
 
@@ -384,11 +416,17 @@ def test_strict_export_refuses_semantic_rule_without_excel_observation(tmp_path)
     assert isinstance(error, CanonicalPackageError)
     assert error.code == "evidence_insufficient"
     by_function = {item.function: item for item in error.refusals}
-    # SUM, IF, NA and the volatile NOW are catalogued as dual_engine/unclassified.
-    names = ("SUM", "IF", "NA", "NOW")
+    # SUM/IF/NOW are dual_engine/semantic and refuse under strict export
+    # without excel_observed. NA is cosmetic and must not appear among refusals.
+    names = ("SUM", "IF", "NOW")
     assert {by_function[name].reason for name in names} == {"no_excel_observation"}
     assert {by_function[name].evidence_grade for name in names} == {"dual_engine"}
-    assert {item.profile_class for item in error.refusals} == {"unclassified"}
+    assert by_function["SUM"].profile_class == "semantic"
+    assert by_function["IF"].profile_class == "semantic"
+    assert by_function["NOW"].profile_class == "semantic"
+    assert "NA" not in by_function
+    assert catalog.function_evidence("NA").profile_class == "cosmetic"
+    assert {item.profile_class for item in error.refusals} <= {"semantic", "unclassified"}
     assert "Forecast!F2" in error.message
     assert not target.exists()
     assert not list(tmp_path.iterdir())
@@ -455,3 +493,20 @@ def test_fixture_cases_accept_an_optional_evidence_grade(tmp_path):
     assert validate_case_evidence({
         "id": "x", "evidence": {"grade": "excel_observed", "excel_observation": observation.to_record()},
     }) == "excel_observed"
+
+
+def test_strict_export_gates_cosmetic_call_outside_its_arity(tmp_path):
+    """NA(1) calculates a Forge #VALUE! profile, so cosmetic does not exempt it."""
+    import dataclasses
+
+    workbook = _workbook()
+    sheet = next(item for item in workbook.sheets if item.name == "Forecast")
+    cell = sheet.cells["F4"]
+    expression = cell.formula.expression.replace("NA()", "NA(1)")
+    sheet.cells["F4"] = dataclasses.replace(cell, formula=dataclasses.replace(cell.formula, expression=expression))
+    with pytest.raises(EvidenceGateRefused) as caught:
+        export_canonical(workbook, tmp_path / "strict.xlsx", strict_evidence=True)
+    arity = [item for item in caught.value.refusals if item.function == "NA"]
+    assert [(item.address, item.profile_class, item.reason) for item in arity] == [
+        ("F4", "cosmetic", "arity_profile"),
+    ]

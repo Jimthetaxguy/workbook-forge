@@ -1,0 +1,82 @@
+--- source_runtime_v15.rs
++++ source_runtime_v16.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v15.
++// Embedded independent Rust runtime for generated source profile v16.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -85,6 +85,99 @@
+ fn radians_value(value: V) -> V { match number(value) { V::N(n) => { let factor = std::f64::consts::PI / 180.0; num(n * factor) }, value => value } }
++const TRUNC_BOUNDARY_STEPS: u64 = 2;
++const TRUNC_EXACT_FRACTION_DIGITS: usize = 800;
++const TRUNC_MAX_EXACT_INTEGER: f64 = (1u64 << 53) as f64;
++fn trunc_digits_text(digits: &[u8]) -> String {
++    if digits.is_empty() { return "0".into(); }
++    digits.iter().map(|digit| char::from(b'0' + digit)).collect()
++}
++fn trunc_digits_plus_one(digits: &[u8]) -> Vec<u8> {
++    let mut raised = digits.to_vec();
++    for digit in raised.iter_mut().rev() {
++        if *digit == 9 { *digit = 0; } else { *digit += 1; return raised; }
++    }
++    raised.insert(0, 1);
++    raised
++}
++fn trunc_steps_to(magnitude: f64, boundary: &str) -> u64 {
++    match boundary.parse::<f64>() {
++        Ok(nearest) if nearest != 0.0 && nearest.is_finite() => magnitude.to_bits().abs_diff(nearest.to_bits()),
++        _ => TRUNC_BOUNDARY_STEPS + 1,
++    }
++}
++fn trunc_at_precision(number: f64, digits: i32) -> V {
++    // Toward-zero place truncation with the shared Forge boundary rule.
++    if number == 0.0 { return num(0.0); }
++    let place = -digits;
++    let magnitude = number.abs();
++    let text = format!("{magnitude:.TRUNC_EXACT_FRACTION_DIGITS$e}");
++    let Some((mantissa, exponent)) = text.split_once('e') else { return error("#NUM!"); };
++    let Ok(first_place) = exponent.parse::<i32>() else { return error("#NUM!"); };
++    let mut written: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).map(|byte| byte - b'0').collect();
++    while written.len() > 1 && written.last() == Some(&0) { written.pop(); }
++    let Ok(length) = i32::try_from(written.len()) else { return error("#NUM!"); };
++    if first_place - length + 1 >= place {
++        // Nothing is stored below the requested place (also covers scale overflow).
++        return num(number);
++    }
++    let kept_length = usize::try_from(first_place - place + 1).unwrap_or(0);
++    let (kept, dropped) = written.split_at(kept_length);
++    let below: &[u8] = if first_place >= place - 1 { dropped } else { &[0] };
++    let more_than_half = below[0] > 5 || (below[0] == 5 && below[1..].iter().any(|d| *d != 0));
++    let lower = format!("{}e{place}", trunc_digits_text(kept));
++    let upper = format!("{}e{place}", trunc_digits_text(&trunc_digits_plus_one(kept)));
++    let (to_lower, to_upper) = if magnitude < TRUNC_MAX_EXACT_INTEGER && magnitude.fract() == 0.0 {
++        (TRUNC_BOUNDARY_STEPS + 1, TRUNC_BOUNDARY_STEPS + 1)
++    } else {
++        (trunc_steps_to(magnitude, &lower), trunc_steps_to(magnitude, &upper))
++    };
++    let upper_is_nearer = to_upper < to_lower || (to_upper == to_lower && more_than_half);
++    let to_multiple = if upper_is_nearer { to_upper } else { to_lower };
++    let up = to_multiple <= TRUNC_BOUNDARY_STEPS && upper_is_nearer;
++    let Ok(result) = (if up { upper } else { lower }).parse::<f64>() else { return error("#NUM!"); };
++    if !result.is_finite() { return error("#NUM!"); }
++    num(if result == 0.0 { 0.0 } else { result.copysign(number) })
++}
++fn trunc_value(value: V, digits: V) -> V {
++    let value = match number(value) { V::N(n) => n, other => return other };
++    let digit_count = match digits {
++        V::M => 0i32,
++        other => match number(other) {
++            V::N(n) => {
++                let truncated = n.trunc();
++                if truncated < -308.0 || truncated > 308.0 { return error("#NUM!"); }
++                truncated as i32
++            }
++            other => return other,
++        },
++    };
++    trunc_at_precision(value, digit_count)
++}
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {

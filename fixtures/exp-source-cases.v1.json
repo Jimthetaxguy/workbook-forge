@@ -1,0 +1,36 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/exp-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's EXP domain (e^number; EXP(0)=1) and the shared Forge scalar numeric coercer documented in catalog/formulas.json. Overflow that is not finite returns #NUM!. These are implementation fixtures, not Excel observations. Float-displayed Microsoft rows such as EXP(1) are omitted.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 0,
+    "A2": null,
+    "A3": false,
+    "A4": "0",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=EXP(0)",
+    "B2": "=EXP(1000)",
+    "B3": "=EXP(A1)",
+    "B4": "=EXP(A2)",
+    "B5": "=EXP(A3)",
+    "B6": "=EXP(A4)",
+    "B7": "=EXP(A5)",
+    "B8": "=EXP(A6)"
+  },
+  "expected": {
+    "B1": 1,
+    "B2": {"error": "#NUM!"},
+    "B3": 1,
+    "B4": 1,
+    "B5": 1,
+    "B6": 1,
+    "B7": {"error": "#VALUE!"},
+    "B8": {"error": "#N/A"}
+  }
+}

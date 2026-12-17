@@ -1,0 +1,24 @@
+--- source_runtime_v11.py
++++ source_runtime_v12.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v11."""
++"""Embedded independent Python runtime for generated source profile v12."""
+ import math
+ import re
+ import sys
+@@ -192,6 +192,15 @@
+     return num(float(math.floor(value[1])))
+ 
+ 
++def ln_value(value):
++    value = number(value)
++    if value[0] == "e":
++        return value
++    if value[1] <= 0:
++        return error("#NUM!")
++    return num(math.log(value[1]))
++
++
+ def if_value(condition, engine, yes, no):
+     condition = unref(condition)
+     if condition[0] == "e":

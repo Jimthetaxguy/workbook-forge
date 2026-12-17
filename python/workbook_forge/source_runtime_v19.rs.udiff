@@ -1,0 +1,16 @@
+--- source_runtime_v18.rs
++++ source_runtime_v19.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v18.
++// Embedded independent Rust runtime for generated source profile v19.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -154,6 +154,7 @@
+ }
+ fn pi_value() -> V { num(std::f64::consts::PI) }
+ fn cos_value(value: V) -> V { match number(value) { V::N(n) => num(n.cos()), value => value } }
++fn sin_value(value: V) -> V { match number(value) { V::N(n) => num(n.sin()), value => value } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {
