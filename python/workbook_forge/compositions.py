@@ -979,7 +979,24 @@ class _Lowering:
                 self._add("invalid_input", key, "range_requires_input")
                 return []
             if self.form == "set":
-                tree = _Node("input", self.intermediate_names[key])
+                name = self.intermediate_names[key]
+                # Record flatten-path occurrences so fold_consume cursor advances
+                # align with later explicit refs (e.g. $B$1 after SUM(B1:B2)).
+                _sheet, address = key.rsplit("!", 1)
+                row_abs, col_abs = _range_cell_anchors(
+                    address, start_bare, end_bare, start_ref, end_ref
+                )
+                cell_ref = CellReference(
+                    _coordinates(address)[0],
+                    _coordinates(address)[1],
+                    written_sheet,
+                    row_abs,
+                    col_abs,
+                )
+                self._record_occurrence(
+                    name, _occurrence(at, cell_ref, written_sheet)
+                )
+                tree = _Node("input", name)
             else:
                 tree = self.lower_cell(key)
                 if aggregate in _PROFILE_LITERAL_HOSTS and _tree_has_bool_or_text_literal(tree):
@@ -1382,21 +1399,92 @@ def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
     return Expression.from_dict(dict(composition))._root
 
 
+def _occurrence_records(
+    extraction: Mapping[str, Any], name: str
+) -> list[Any]:
+    """Occurrences for an input or intermediate name from the extraction record."""
+    meta = (extraction.get("inputs") or {}).get(name)
+    if isinstance(meta, Mapping):
+        return list(meta.get("occurrences") or [])
+    for item in extraction.get("intermediates") or []:
+        if isinstance(item, Mapping) and item.get("name") == name:
+            return list(item.get("occurrences") or [])
+    return []
+
+
+def _member_source_at(
+    composition: Mapping[str, Any] | Expression,
+    extraction: Mapping[str, Any] | None,
+) -> str | None:
+    """Identify the extraction member cell this set-form envelope came from.
+
+    Matches the envelope's per-input reference counts to occurrence ``at``
+    cells so flattened SUM members (range → N inputs) still resolve, and so
+    relocating a member does not borrow another member's occurrence list.
+    """
+    if extraction is None or extraction.get("form") != "set":
+        return None
+    try:
+        root = _composition_root(composition)
+    except ToolkitError:
+        return None
+    ref_counts: dict[str, int] = {}
+    for node in _walk(root):
+        if node.kind == "input":
+            name = str(node.value)
+            ref_counts[name] = ref_counts.get(name, 0) + 1
+    if not ref_counts:
+        return None
+    known_names = set(ref_counts)
+    for name in extraction.get("inputs") or {}:
+        known_names.add(name)
+    for inter in extraction.get("intermediates") or []:
+        if isinstance(inter, Mapping) and isinstance(inter.get("name"), str):
+            known_names.add(inter["name"])
+    candidates: list[str] = []
+    seen: set[str] = set()
+    for item in extraction.get("intermediates") or []:
+        cell = item.get("cell") if isinstance(item, Mapping) else None
+        if not isinstance(cell, str) or cell in seen:
+            continue
+        seen.add(cell)
+        names_at: dict[str, int] = {}
+        for name in known_names:
+            have = sum(
+                1
+                for occ in _occurrence_records(extraction, name)
+                if isinstance(occ, Mapping) and occ.get("at") == cell
+            )
+            if have:
+                names_at[name] = have
+        # Exact multiset match: no borrowing another member's refs.
+        if names_at == ref_counts:
+            candidates.append(cell)
+    if len(candidates) == 1:
+        return candidates[0]
+    return candidates[0] if candidates else None
+
+
 def _occurrences_for_member(
     occurrences: list[Any],
-    at_cell: str | None,
+    source_at: str | None,
     *,
     set_form: bool,
 ) -> list[Any]:
-    """Scope occurrences to the placed set member; keep full order for inline."""
-    if not set_form or not at_cell or not occurrences:
+    """Scope occurrences to the source set member; keep full order for inline.
+
+    Set-form never falls back to the combined multi-member list — relocating a
+    member must not pick another member's occurrence metadata.
+    """
+    if not set_form:
         return list(occurrences)
-    scoped = [
+    if not source_at or not occurrences:
+        return []
+    return [
         occ
         for occ in occurrences
-        if isinstance(occ, Mapping) and occ.get("at") == at_cell
+        if isinstance(occ, Mapping) and occ.get("at") == source_at
     ]
-    return scoped if scoped else list(occurrences)
 
 
 def _merge_bindings(
@@ -1404,12 +1492,16 @@ def _merge_bindings(
     extraction: Mapping[str, Any] | None,
     *,
     at_cell: str | None = None,
+    source_at: str | None = None,
 ) -> dict[str, Any]:
     """Merge caller bindings with extraction occurrences for round-trip place."""
     merged: dict[str, Any] = dict(bindings)
     if extraction is None:
         return merged
     set_form = extraction.get("form") == "set"
+    # Set-form scopes by the source member cell (where refs were recorded), not
+    # the place destination — relocating must keep that member's anchors.
+    scope_at = source_at if set_form else at_cell
     record_inputs = extraction.get("inputs", {})
     for name, meta in record_inputs.items():
         if name in merged and not isinstance(merged[name], list):
@@ -1418,7 +1510,7 @@ def _merge_bindings(
             if isinstance(text, dict):
                 continue
             occurrences = _occurrences_for_member(
-                meta.get("occurrences") or [], at_cell, set_form=set_form
+                meta.get("occurrences") or [], scope_at, set_form=set_form
             )
             if not occurrences:
                 continue
@@ -1429,7 +1521,7 @@ def _merge_bindings(
         elif name not in merged:
             cell = meta.get("cell") or meta.get("range")
             occurrences = _occurrences_for_member(
-                meta.get("occurrences") or [], at_cell, set_form=set_form
+                meta.get("occurrences") or [], scope_at, set_form=set_form
             )
             if occurrences and cell:
                 merged[name] = [{"binding": cell, "occurrence": occ} for occ in occurrences]
@@ -1455,7 +1547,7 @@ def _merge_bindings(
         else:
             binding_text = cell
         occurrences = _occurrences_for_member(
-            item.get("occurrences") or [], at_cell, set_form=set_form
+            item.get("occurrences") or [], scope_at, set_form=set_form
         )
         if occurrences:
             merged[name] = [
@@ -1755,11 +1847,16 @@ def render(
     extraction: Mapping[str, Any] | None = None,
     member_cells: Mapping[str, str] | None = None,
     at_cell: str | None = None,
+    source_at: str | None = None,
 ) -> str:
     """Render one composition into a worksheet formula string for ``sheet``."""
     # Spec D3: form and shape refusals before any formula text.
     _check_binding_shapes(bindings, extraction)
-    merged = _merge_bindings(bindings, extraction, at_cell=at_cell)
+    if source_at is None:
+        source_at = _member_source_at(composition, extraction)
+    merged = _merge_bindings(
+        bindings, extraction, at_cell=at_cell, source_at=source_at
+    )
     _check_binding_shapes(merged, extraction)
     root = _composition_root(composition)
     # Authored compositions skip extract-time profile checks; refuse here so
@@ -1867,6 +1964,9 @@ def place(
     r2, c2 = _coordinates(end)
     first_r, last_r = sorted((r1, r2))
     first_c, last_c = sorted((c1, c2))
+    # Set-form: resolve source member once so relocating D1:D2 still uses
+    # occurrence metadata recorded at the original member cell.
+    source_at = _member_source_at(composition, extraction)
     edits: list[dict[str, str]] = []
     for row in range(first_r, last_r + 1):
         for col in range(first_c, last_c + 1):
@@ -1881,6 +1981,7 @@ def place(
                 extraction=extraction,
                 member_cells=member_cells,
                 at_cell=at_cell,
+                source_at=source_at,
             )
             if dr or dc:
                 # Shift the rendered formula (anchors honored inside copy).

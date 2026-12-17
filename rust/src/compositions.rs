@@ -1302,12 +1302,36 @@ impl<'a> Lowering<'a> {
                 return Vec::new();
             }
             let tree = if self.form == "set" {
-                CompNode::Input(
-                    self.intermediate_names
-                        .get(cell)
-                        .cloned()
-                        .unwrap_or_else(|| cell.clone()),
-                )
+                let name = self
+                    .intermediate_names
+                    .get(cell)
+                    .cloned()
+                    .unwrap_or_else(|| cell.clone());
+                // Record flatten-path occurrences so fold_consume cursor
+                // advances align with later explicit refs (e.g. $B$1 after
+                // SUM(B1:B2)).
+                let address = cell.rsplit_once('!').map(|(_, a)| a).unwrap_or(cell);
+                let (row_abs, col_abs) = range_cell_anchors(
+                    address,
+                    &start_bare,
+                    &end_bare,
+                    start_row_abs,
+                    start_col_abs,
+                    end_row_abs,
+                    end_col_abs,
+                );
+                self.record_occurrence(
+                    &name,
+                    json!({
+                        "at": at,
+                        "anchors": {
+                            "row_absolute": row_abs,
+                            "column_absolute": col_abs,
+                        },
+                        "qualified": qualified,
+                    }),
+                );
+                CompNode::Input(name)
             } else {
                 let tree = self.lower_cell(cell);
                 if PROFILE_LITERAL_HOSTS.contains(&aggregate)
@@ -2083,32 +2107,124 @@ fn check_binding_shapes(bindings: &Json, extraction: Option<&Json>) -> Result<()
 
 fn occurrences_for_member(
     occurrences: &[Json],
-    at_cell: Option<&str>,
+    source_at: Option<&str>,
     set_form: bool,
 ) -> Vec<Json> {
-    // Scope to the placed set member; keep full expanded-tree order for inline.
+    // Scope to the source set member; keep full expanded-tree order for inline.
+    // Set-form never falls back to the combined multi-member list.
     if !set_form {
         return occurrences.to_vec();
     }
-    let Some(at_cell) = at_cell else {
-        return occurrences.to_vec();
+    let Some(source_at) = source_at else {
+        return Vec::new();
     };
-    let scoped: Vec<Json> = occurrences
+    occurrences
         .iter()
-        .filter(|occ| occ.get("at").and_then(|v| v.as_str()) == Some(at_cell))
+        .filter(|occ| occ.get("at").and_then(|v| v.as_str()) == Some(source_at))
         .cloned()
-        .collect();
-    if scoped.is_empty() {
-        occurrences.to_vec()
-    } else {
-        scoped
+        .collect()
+}
+
+fn occurrence_records<'a>(extraction: &'a Json, name: &str) -> Vec<&'a Json> {
+    if let Some(meta) = extraction.get("inputs").and_then(|v| v.get(name)) {
+        return meta
+            .get("occurrences")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().collect())
+            .unwrap_or_default();
     }
+    if let Some(items) = extraction.get("intermediates").and_then(|v| v.as_array()) {
+        for item in items {
+            if item.get("name").and_then(|v| v.as_str()) == Some(name) {
+                return item
+                    .get("occurrences")
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.iter().collect())
+                    .unwrap_or_default();
+            }
+        }
+    }
+    Vec::new()
+}
+
+fn collect_input_ref_counts(node: &CompNode, counts: &mut BTreeMap<String, usize>) {
+    match node {
+        CompNode::Input(name) => {
+            *counts.entry(name.clone()).or_insert(0) += 1;
+        }
+        CompNode::Call(_, args) => {
+            for arg in args {
+                collect_input_ref_counts(arg, counts);
+            }
+        }
+        CompNode::Binary(_, left, right) => {
+            collect_input_ref_counts(left, counts);
+            collect_input_ref_counts(right, counts);
+        }
+        CompNode::Literal(_) | CompNode::Omitted => {}
+    }
+}
+
+fn member_source_at(composition: &Json, extraction: Option<&Json>) -> Option<String> {
+    let extraction = extraction?;
+    if extraction.get("form").and_then(|v| v.as_str()) != Some("set") {
+        return None;
+    }
+    let root = comp_from_dict(composition).ok()?;
+    let mut ref_counts = BTreeMap::new();
+    collect_input_ref_counts(&root, &mut ref_counts);
+    if ref_counts.is_empty() {
+        return None;
+    }
+    let mut known_names: BTreeSet<String> = ref_counts.keys().cloned().collect();
+    if let Some(inputs) = extraction.get("inputs").and_then(|v| v.as_object()) {
+        for name in inputs.keys() {
+            known_names.insert(name.clone());
+        }
+    }
+    if let Some(items) = extraction.get("intermediates").and_then(|v| v.as_array()) {
+        for item in items {
+            if let Some(name) = item.get("name").and_then(|v| v.as_str()) {
+                known_names.insert(name.to_string());
+            }
+        }
+    }
+    let mut candidates = Vec::new();
+    let mut seen = BTreeSet::new();
+    if let Some(items) = extraction.get("intermediates").and_then(|v| v.as_array()) {
+        for item in items {
+            let Some(cell) = item.get("cell").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            if !seen.insert(cell.to_string()) {
+                continue;
+            }
+            let mut names_at = BTreeMap::new();
+            for name in &known_names {
+                let have = occurrence_records(extraction, name)
+                    .iter()
+                    .filter(|occ| occ.get("at").and_then(|v| v.as_str()) == Some(cell))
+                    .count();
+                if have > 0 {
+                    names_at.insert(name.clone(), have);
+                }
+            }
+            if names_at == ref_counts {
+                candidates.push(cell.to_string());
+            }
+        }
+    }
+    if candidates.len() == 1 {
+        return candidates.into_iter().next();
+    }
+    candidates.into_iter().next()
 }
 
 fn merge_bindings(
     bindings: &Json,
     extraction: Option<&Json>,
     at_cell: Option<&str>,
+    source_at: Option<&str>,
 ) -> BTreeMap<String, Json> {
     let mut merged = BTreeMap::new();
     if let Some(obj) = bindings.as_object() {
@@ -2120,6 +2236,8 @@ fn merge_bindings(
         return merged;
     };
     let set_form = extraction.get("form").and_then(|v| v.as_str()) == Some("set");
+    // Set-form scopes by the source member cell, not the place destination.
+    let scope_at = if set_form { source_at } else { at_cell };
     if let Some(inputs) = extraction.get("inputs").and_then(|v| v.as_object()) {
         for (name, meta) in inputs {
             let occurrences = meta
@@ -2127,7 +2245,7 @@ fn merge_bindings(
                 .and_then(|v| v.as_array())
                 .cloned()
                 .unwrap_or_default();
-            let scoped = occurrences_for_member(&occurrences, at_cell, set_form);
+            let scoped = occurrences_for_member(&occurrences, scope_at, set_form);
             if let Some(existing) = merged.get(name).cloned() {
                 if existing.as_array().is_none() && !existing.is_object() {
                     if let Some(text) = existing.as_str() {
@@ -2181,7 +2299,7 @@ fn merge_bindings(
                     .and_then(|v| v.as_array())
                     .cloned()
                     .unwrap_or_default();
-                let scoped = occurrences_for_member(&occurrences, at_cell, set_form);
+                let scoped = occurrences_for_member(&occurrences, scope_at, set_form);
                 if !scoped.is_empty() {
                     let expanded: Vec<Json> = scoped
                         .into_iter()
@@ -2490,7 +2608,7 @@ pub fn render(
     sheet: &str,
     extraction: Option<&Json>,
 ) -> Result<String, ToolkitError> {
-    render_at(composition, bindings, sheet, extraction, None)
+    render_at(composition, bindings, sheet, extraction, None, None)
 }
 
 fn render_at(
@@ -2499,6 +2617,7 @@ fn render_at(
     sheet: &str,
     extraction: Option<&Json>,
     at_cell: Option<&str>,
+    source_at: Option<&str>,
 ) -> Result<String, ToolkitError> {
     // Spec D3: form and shape refusals before any formula text.
     check_binding_shapes(bindings, extraction)?;
@@ -2512,7 +2631,9 @@ fn render_at(
     } else {
         root
     };
-    let merged = merge_bindings(bindings, extraction, at_cell);
+    let inferred = member_source_at(composition, extraction);
+    let source = source_at.or(inferred.as_deref());
+    let merged = merge_bindings(bindings, extraction, at_cell, source);
     let merged_json = Json::Object(merged.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
     check_binding_shapes(&merged_json, extraction)?;
     let rewrites = extraction
@@ -2542,6 +2663,9 @@ pub fn place(
     let (c2, r2) = decode_ref(&end).map_err(|_| ToolkitError::new("invalid_reference", &end))?;
     let (r_lo, r_hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
     let (c_lo, c_hi) = if c1 <= c2 { (c1, c2) } else { (c2, c1) };
+    // Set-form: resolve source member once so relocating still uses occurrence
+    // metadata recorded at the original member cell.
+    let source_at = member_source_at(composition, extraction);
     let mut edits = Vec::new();
     for row in r_lo..=r_hi {
         for col in c_lo..=c_hi {
@@ -2549,7 +2673,14 @@ pub fn place(
             let dc = col as i32 - c_lo as i32;
             let address = encode_ref(col, row);
             let at_cell = format!("{sheet}!{address}");
-            let mut formula = render_at(composition, bindings, &sheet, extraction, Some(&at_cell))?;
+            let mut formula = render_at(
+                composition,
+                bindings,
+                &sheet,
+                extraction,
+                Some(&at_cell),
+                source_at.as_deref(),
+            )?;
             if dr != 0 || dc != 0 {
                 formula = toolkit::copy_formula(&formula, dr, dc)?;
             }
