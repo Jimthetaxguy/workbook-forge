@@ -15,11 +15,12 @@ dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
 **Scope snapshot (from the appendix).** 466 implemented / 55 catalog-only of
-521 inventory functions; 3,997 shared fixture cases; 466 semantic specs;
-456 remain `evidence_grade: dual_engine` and ten (`LET`, `VALUETOTEXT`,
-`BESSELI`/`BESSELK`/`BESSELY`, `FORMULATEXT`, `ISFORMULA`, `ISREF`, `SHEET`,
-`SHEETS`) are `expected_value`; all are still `profile_class: unclassified`;
-zero `excel_observed`.
+521 inventory functions; shared fixture cases and semantic specs match the
+appendix; most remain `evidence_grade: dual_engine` with a small
+`expected_value` set; a reviewed set carries `profile_class` (`semantic` for
+prior batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/
+`RANDBETWEEN`, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with
+nothing left `unclassified`; zero `excel_observed`.
 
 ---
 
@@ -85,9 +86,6 @@ Nothing here invents an Excel result.
 | --- | --- |
 | **Status** | Closed: both engines share the scalar-math left-to-right helper (`scalar_arguments` / `_scalar_arguments`, with optional omitted slots). TVM / IPMT / PPMT / CUM* / COUP* / NPER / depreciation / VDB / WORKDAY* evaluate while holding Excel errors as values, refuse ranges first, then return the first error before coercion/domain. Differential probe cases that previously disagreed (`FV(#N/A,1/0,…)`, `IPMT(#N/A,1E308*10,…)`, COUP domain-vs-error, WORKDAY domain-vs-error) now agree. Fixtures `fv-first-error-in-argument-order-profile`, `coup-error-precedes-domain-profile`, `workday-error-precedes-domain-profile`, etc. |
 | **Evidence** | Shared helper + profile fixtures; `docs/behavior-profiles.md` TVM / coupon / WORKDAY notes. Excel not observed — Jim spot-check still useful for holiday-range error cells and any Excel divergence from the profile. |
-| **Impact** | Silent dual-engine drift on `#NUM!` vs `#VALUE!` vs `#N/A` when several arguments are wrong. |
-| **Effort** | `M` (sweep + shared helper). |
-| **PR slice** | Differential harness over FV/PV/PMT/IPMT/PPMT/CUM*/COUP*/WORKDAY* with paired errors; adopt the scalar-math precedence helper in both engines; fixtures only where Microsoft or a profile settles the order. |
 
 ### P0-7 — Scalar / `INDEX` criteria and scalar-array lookups ~~(closed)~~
 
@@ -109,7 +107,7 @@ Nothing here invents an Excel result.
 
 | | |
 | --- | --- |
-| **Evidence** | Appendix: 455 `dual_engine` + five `expected_value` (`LET`, `VALUETOTEXT`, `BESSELI`/`K`/`Y`); all 460 `unclassified`; zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
+| **Evidence** | Appendix: dual_engine floor for most functions plus a small `expected_value` set; reviewed `profile_class` classifications exist (`semantic` + a few `cosmetic`), but zero `excel_observed`. Uncommitted Excel 16.113.4 operating-scenario receipt (`CONTEXT.md`, proposed spec 01). |
 | **Impact** | Strict export (`strict_evidence=True`) would refuse almost everything; marketing and agent claims cannot say "Excel-compatible". |
 | **Effort** | `L` as a program; first slice `S`. |
 | **PR slice** | Sanitize and commit the scalar operating-scenario receipt (spec 01); mark the bound cells `excel_observed`; leave function-wide grades for follow-ups. |
@@ -141,7 +139,8 @@ array shaping shipped 2026-12-14. Discount/maturity securities
 (`TBILL*`/`DISC`/`INTRATE`/`RECEIVED`/`PRICEDISC`/`YIELDDISC`/`PRICEMAT`/
 `YIELDMAT`) shipped 2026-12-14. Coupon
 `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT`/`ACCRINTM` plus
-`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14; odd first/last remain. Math/
+`SUBTOTAL`/`AGGREGATE` shipped 2026-12-14 (odd first/last `ODDF*`/`ODDL*`
+followed 2026-12-15 with batch thirteen). Math/
 engineering leftovers `SQRTPI`/`ARABIC`/`ROMAN`/`MULTINOMIAL`/`SERIESSUM`/
 `SUMX*`/`DELTA`/`GESTEP` shipped 2026-12-14 with ACCRINT basis-2 / day-anchor
 and SUBTOTAL COUNT/COUNTA error-cell fidelity fixes from the #264 review.
@@ -158,11 +157,11 @@ hypothesis/descriptive batch (2026-12-15).
 
 | Rank | Batch | Why | Effort | PR slice |
 | ---: | --- | --- | --- | --- |
-| 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | One dual-engine PR + Microsoft-example fixtures + semantic specs. |
+| 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | Closed: type/info five-pack shipped (dual-engine + Microsoft-example fixtures + semantic specs). |
 | 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks. `ROW`/`COLUMN`/`ADDRESS` landed in #213; `AREAS` and `OFFSET` shipped 2026-12-13. | `M` | Closed for this slice. Remaining lookup/reference catalog-only names are a later batch. |
 | 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Closed 2026-12-14 for the ledger subset: `TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR` plus `CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING`. Follow-up deepened `TEXT` with `mmm`/`dddd`, mixed `0`/`#` trim and Microsoft `# ?/?` fractions; scientific and AM/PM remain refused. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. Follow-on `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` shipped 2026-12-14; `ARRAYTOTEXT` deferred (General-format rendering). Still no spill placement. |
-| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Bitwise five-pack PR; `BASE`/`DECIMAL` PR. Follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
+| 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Closed: bitwise five-pack + `BASE`/`DECIMAL` shipped; follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
@@ -175,15 +174,15 @@ hypothesis/descriptive batch (2026-12-15).
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths ~~(NPER / depreciation / WORKINGDAY peels landed)~~
+### P1-B1 — Evaluator monoliths ~~(TVM catch-up / AMOR peels landed)~~
 
 | | |
 | --- | --- |
-| **Status** | Fourth extract: Python and Rust move `NPER`, depreciation (`SLN`/`SYD`/`DB`/`DDB`/`VDB`), and `WORKDAY*`/`NETWORKDAYS*` into `worksheet_functions.*` (joining scalar math/XOR/bit, TVM payment, aggregates/cash-flow/text/lookup). Rank-13 leftover: AVERAGEA now shares the A-collector with a `text_in_ref` mode (`zero` vs `skip`). Paired audit lists both modules. Remaining debt: Rust `lib.rs` still holds positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`) and AMOR*/coupon day-count helpers; optional family dispatch map still open. |
+| **Status** | Fifth extract: Python moves the TVM payment family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUM*`) into `worksheet_functions.py` (Rust already had that peel); both engines move `AMORLINC`/`AMORDEGRC` into `worksheet_functions.*`. Earlier peels already covered scalar math/XOR/bit, NPER/depreciation/VDB, and `WORKDAY*`/`NETWORKDAYS*`. Remaining debt: Rust `lib.rs` still holds positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; `text_delimiter_matches` is shared with TEXTSPLIT) and coupon day-count helpers; optional family dispatch map still open. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for NPER/depreciation/working-day edits; further family extracts still available. |
+| **Impact** | Review cost and merge conflicts drop for TVM/AMOR edits; further family extracts still available. |
 | **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH` / `TEXTBEFORE`/`TEXTAFTER`) or AMOR*/coupon helpers from `lib.rs`. |
+| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH` / `TEXTBEFORE`/`TEXTAFTER`, after deciding where shared delimiter helpers live) or coupon day-count helpers from `lib.rs`. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -225,14 +224,15 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 | **Status** | Closed: appendix reports **0** implemented functions without a semantic spec (backfill batches landed). |
 | **Evidence** | `docs/insights-audit.generated.md` "Implemented without a semantic_spec (0)". |
 
-### P1-D2 — Evidence / profile classification unused in practice
+### P1-D2 — Evidence / profile classification unused in practice ~~(pilot + expand)~~
 
 | | |
 | --- | --- |
-| **Evidence** | 455 `dual_engine` + five `expected_value`; all 460 `unclassified`. `docs/evidence-grades.md` describes grades the catalog rarely applies. |
-| **Impact** | Strict export gate and reviewer tooling have nothing to rank. |
-| **Effort** | `S` for a pilot set. |
-| **PR slice** | Classify a small semantic set (`SUM`, `IF`, `DATE`, text helpers) as `semantic` vs `cosmetic`; attach `excel_observed` only with a committed receipt. |
+| **Status** | Reviewed set: four hundred forty-three `semantic` (prior expand plus complex hyperbolic/reciprocal `IM*` remainders, chi compatibility aliases, `DATEDIF`, descriptive/moment remainders, engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, and shaped `RANDARRAY`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
+| **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
+| **Effort** | `S` per follow-up family. |
+| **PR slice** | Classify the next small family the same way; attach `excel_observed` only with a committed receipt. |
 
 ### P2-D3 — Public export / module mention gaps ~~(closed)~~
 
@@ -262,7 +262,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, Rust TVM, then NPER/depreciation/WORKINGDAY* peels landed; optional positional text/date / AMOR* peels remain.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, then AMOR* peels landed; optional positional text/date / coupon peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---
