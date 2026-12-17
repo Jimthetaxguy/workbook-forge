@@ -1,0 +1,299 @@
+diff --git a/CONTEXT.md b/CONTEXT.md
+index 0bba433..9fbecdf 100644
+--- a/CONTEXT.md
++++ b/CONTEXT.md
+@@ -109,7 +109,7 @@ The native primitive interface adds nine functions and ten binary operators, typ
+ At the 2026-09-28 toolkit checkpoint (`32f49e2`), coverage was 115 implemented functions, 85 detailed semantic specs, 110 source records and 1,371 shared fixtures, and the suite ran 923 Python and 88 Rust tests. Those are checkpoint figures, not the tree today and not Excel-wide compatibility. Catalog numbers after function batch 1 of 2026-11-12 and its review fixes of the same day, which together added 48 functions, 48 semantic specs, 53 source records and 874 fixture cases to the `main` `c506165` figures of 123, 86, 116 and 1,691 (those are derived in `docs/history/coverage-and-test-counts-2026-11-06.md`):
+ - `catalog/formulas.json`: 469 implemented functions of the 521-entry inventory (52 catalog-only), 469 detailed semantic specs, 499 source records. That continues the prior 466/55/496 counts after TEXTSPLIT / XLOOKUP modes, plus `REGEXEXTRACT` / `REGEXREPLACE` / `REGEXTEST` (2026-12-16; Excel-regex profile, not full PCRE). `BESSELJ` stays deferred (Microsoft printed digits disagree with independent J series at ~1e-7). `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, LAMBDA closures (LET is separate), locale/DBCS text, and other host/runtime surfaces stay catalog-only (each with an explicit `unsupported_reason` in `compiler-coverage.v1.json`).
+ 
+-- `fixtures/formula-cases.jsonl`: 4,740 cases, including multi-predictor LINEST, LOGEST, TREND and GROWTH, scientific, 12-hour and elapsed TEXT formats, sorted exact binary XLOOKUP/XMATCH, the Excel regex subset, and expanded statistical, logical, engineering and financial examples.
++- `fixtures/formula-cases.jsonl`: 4,775 cases, including multi-predictor LINEST, LOGEST, TREND and GROWTH, scientific, 12-hour and elapsed TEXT formats, sorted exact binary XLOOKUP/XMATCH, the Excel regex subset, and expanded statistical, logical, engineering and financial examples.
+ - Test totals are for the tree at the function batch 1 review fixes of 2026-11-12, the commit that follows `fed40c0` on `builder/function-batch-1`, not a later gate: 5,115 Python tests, 263 Rust tests plus 1 ignored release benchmark, 24 forge-engine Node tests. The clean-tree gate of `fed40c0` itself ran 5,091, 263 plus 1 ignored, and 24; the 24 added Python tests are the 24 added fixture cases.
+ FILTER, SORT, UNIQUE, SEQUENCE, and TEXTSPLIT return bounded, shape-preserving arrays; worksheet spill projection remains unsupported.
+ 
+diff --git a/README.md b/README.md
+index 5fafb93..b148d06 100644
+--- a/README.md
++++ b/README.md
+@@ -481,7 +481,7 @@ Contract tests check the embedded copies for drift.
+ |---|---|
+ | Functions implemented and conformance-tested in both engines | 469 |
+ | Inventory functions that are still catalog-only | 52 of 521 |
+-| Shared fixture cases | 4,740 |
++| Shared fixture cases | 4,775 |
+ | Native primitive interface | 9 functions and 10 binary operators in each language |
+ | Agent workbook operations | 9 |
+ | XML extraction patterns | 10 |
+diff --git a/catalog/capability-matrix.v0.json b/catalog/capability-matrix.v0.json
+index 029588a..9762ef1 100644
+--- a/catalog/capability-matrix.v0.json
++++ b/catalog/capability-matrix.v0.json
+@@ -8,7 +8,7 @@
+     },
+     {
+       "path": "catalog/formulas.json",
+-      "sha256": "73f45e8769c56b5eba1f48888cf6548adef473355ddc49512533ced9d6ad2117"
++      "sha256": "42e201558980e7abdc64175d5aab7b28f1108efcd2ea747b88e654229451c683"
+     },
+     {
+       "path": "catalog/workbook-capabilities.json",
+diff --git a/catalog/compiler-coverage.v1.json b/catalog/compiler-coverage.v1.json
+index 3d88ba0..cc8f44f 100644
+--- a/catalog/compiler-coverage.v1.json
++++ b/catalog/compiler-coverage.v1.json
+@@ -6,7 +6,7 @@
+   "inventory_retrieved": "2026-09-24",
+   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
+   "inventory_refresh_required": true,
+-  "formula_fixture_sha256": "c07e332f4c70eab6a28ec2b9f963790afdfcd73192435e1ffbe7c13b44db745d",
++  "formula_fixture_sha256": "e12605e5eb9b870fc1e27582c4f2d5df3cde35eb78a7c196b415058d4a5bba00",
+   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
+   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
+   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
+@@ -8989,6 +8989,20 @@
+         "sum-iferror-fallback-direct-logical-profile",
+         "sum-iferror-fallback-reference-profile",
+         "sum-iferror-selected-reference-profile",
++        "text-elapsed-bound-hour-residual-caught",
++        "text-elapsed-bound-hours-caught",
++        "text-elapsed-bound-minute-residual-caught",
++        "text-elapsed-bound-minutes-caught",
++        "text-elapsed-bound-seconds-caught",
++        "text-elapsed-error-cell-caught",
++        "text-elapsed-i64-last-fit-iferror",
++        "text-elapsed-i64-partial-day-iferror",
++        "text-elapsed-lazy-skip-error",
++        "text-elapsed-lazy-skip-overflow",
++        "text-elapsed-lazy-skip-sum",
++        "text-elapsed-lazy-use-elapsed",
++        "text-elapsed-lazy-use-error",
++        "text-elapsed-lazy-use-sum",
+         "text-elapsed-overflow-iferror",
+         "text-scientific-group-overflow-iferror",
+         "worksheet-comparison-v4-literal-14"
+@@ -18641,7 +18655,9 @@
+         "sum-xlookup-found-reference-profile",
+         "sum-xlookup-not-found-direct-text-profile",
+         "sum-xlookup-one-cell-return-is-a-reference",
+-        "sum-xlookup-typed-return-stays-typed"
++        "sum-xlookup-typed-return-stays-typed",
++        "text-elapsed-lazy-skip-sum",
++        "text-elapsed-lazy-use-sum"
+       ],
+       "languages": {
+         "python": {
+@@ -19591,7 +19607,27 @@
+         "text-ampm-with-seconds",
+         "text-ap-noon",
+         "text-date-d-mmm-yy",
++        "text-elapsed-bound-hour-residual-caught",
++        "text-elapsed-bound-hour-residual-fit",
++        "text-elapsed-bound-hour-residual-over",
++        "text-elapsed-bound-hours-caught",
++        "text-elapsed-bound-hours-fit",
++        "text-elapsed-bound-hours-over",
++        "text-elapsed-bound-minute-residual-caught",
++        "text-elapsed-bound-minute-residual-fit",
++        "text-elapsed-bound-minute-residual-over",
++        "text-elapsed-bound-minutes-caught",
++        "text-elapsed-bound-minutes-fit",
++        "text-elapsed-bound-minutes-over",
++        "text-elapsed-bound-seconds-caught",
+         "text-elapsed-case-insensitive",
++        "text-elapsed-error-cell",
++        "text-elapsed-error-cell-caught",
++        "text-elapsed-error-format-cell",
++        "text-elapsed-error-format-literal",
++        "text-elapsed-error-left-literal",
++        "text-elapsed-error-reversed",
++        "text-elapsed-error-two-literals",
+         "text-elapsed-h-corpus-175",
+         "text-elapsed-h-half-day",
+         "text-elapsed-h-one-day",
+@@ -19599,6 +19635,21 @@
+         "text-elapsed-h-with-seconds",
+         "text-elapsed-h-zero",
+         "text-elapsed-half-second-tie",
++        "text-elapsed-i64-first-over",
++        "text-elapsed-i64-last-fit",
++        "text-elapsed-i64-last-fit-iferror",
++        "text-elapsed-i64-partial-day",
++        "text-elapsed-i64-partial-day-iferror",
++        "text-elapsed-invalid-double-unit",
++        "text-elapsed-invalid-letter",
++        "text-elapsed-invalid-residual-hour",
++        "text-elapsed-invalid-residual-minutes",
++        "text-elapsed-lazy-skip-error",
++        "text-elapsed-lazy-skip-overflow",
++        "text-elapsed-lazy-skip-sum",
++        "text-elapsed-lazy-use-elapsed",
++        "text-elapsed-lazy-use-error",
++        "text-elapsed-lazy-use-sum",
+         "text-elapsed-mm-ss-half-day",
+         "text-elapsed-mm-ss-time",
+         "text-elapsed-overflow-iferror",
+diff --git a/catalog/formulas.json b/catalog/formulas.json
+index 9c6b20e..f6c22a0 100644
+--- a/catalog/formulas.json
++++ b/catalog/formulas.json
+@@ -19018,7 +19018,7 @@
+       "semantics": {
+         "definition": "Formats a number as text using a bounded subset of Excel format codes.",
+         "documented_behavior": "Microsoft documents TEXT(1234.567,\"$#,##0.00\")=$1,234.57, TEXT(0.285,\"0.0%\")=28.5%, TEXT(1234,\"0000000\")=0001234, TEXT(12200000,\"0.00E+00\")=1.22E+07 and date-style codes such as MM/DD/YY.",
+-        "format_subset_profile": "Supported number codes are 0, #, '.', ',', '$' and trailing '%', plus optional trailing scaling commas. Mixed 0/# fraction digits drop trailing zeros only on '#' placeholders. Supported scientific codes are a mantissa of 0/# placeholders with an optional fraction, then E/e with a required + or - and one or more 0 exponent-width digits (Microsoft's 0.00E+00 example and Excel built-in ##0.0E+0). E+ always shows the exponent sign; E- shows it only when negative. The exponent is a multiple of the integer-placeholder count (N=1 standard scientific; N=3 engineering-style). The mantissa prefers magnitude/decimal_pow10(raw_exp) (correctly rounded decimal 10**exp, not integer powi) when that scale is a finite normal (preserves decimal rounding boundaries, including large halves such as 1.675E57→1.68E+57); when that scale is zero, non-finite, or subnormal, it falls back to 10^(log10 - floor(log10)) so precision-depleted scales cannot distort the mantissa and subnormals never hang; a non-finite or zero mantissa after that path is #NUM!. Integer-placeholder groups above 308 return #NUM! because 10**group is not finite in binary64 (so IFERROR can catch the worksheet error). Supported date codes are Y/YY/YYY/YYYY, M/MM/MMM/MMMM/MMMMM and D/DD/DDD/DDDD with non-letter literals (English month/weekday names; MMMMM is the first letter). Supported fraction codes are a single '/' with 0/#/? digit fields such as '# ?/?' (Microsoft's printed example); the denominator bound is 10^digits-1 and the remainder uses best-fraction independent arithmetic. Supported 12-hour clock codes are AM/PM or A/P with H/HH and optional M/MM minutes and S/SS (Microsoft times subset; M beside H means minutes; meridiem spelling is uppercase as a Workbook Forge profile). Supported elapsed clock codes are exactly one of [h]/[mm]/[ss] (case-insensitive) plus residual unbracketed mm/ss (or unpadded m/s) using full-serial day-to-second arithmetic with no 24-hour wrap (serial-unit half-second ties matching TEXT AM/PM clocks; day magnitudes outside signed-64-bit second range return #NUM!; elapsed unit unpadded; residual minutes/seconds zero-padded; positive and zero serials only). 24-hour clocks without a meridiem, colour/condition/locale brackets, fractional-second elapsed, section separators and @ are refused with #VALUE!. This bounded subset is a Workbook Forge profile for ledger labels until Excel-observed.",
++        "format_subset_profile": "Supported number codes are 0, #, '.', ',', '$' and trailing '%', plus optional trailing scaling commas. Mixed 0/# fraction digits drop trailing zeros only on '#' placeholders. Supported scientific codes are a mantissa of 0/# placeholders with an optional fraction, then E/e with a required + or - and one or more 0 exponent-width digits (Microsoft's 0.00E+00 example and Excel built-in ##0.0E+0). E+ always shows the exponent sign; E- shows it only when negative. The exponent is a multiple of the integer-placeholder count (N=1 standard scientific; N=3 engineering-style). The mantissa prefers magnitude/decimal_pow10(raw_exp) (correctly rounded decimal 10**exp, not integer powi) when that scale is a finite normal (preserves decimal rounding boundaries, including large halves such as 1.675E57→1.68E+57); when that scale is zero, non-finite, or subnormal, it falls back to 10^(log10 - floor(log10)) so precision-depleted scales cannot distort the mantissa and subnormals never hang; a non-finite or zero mantissa after that path is #NUM!. Integer-placeholder groups above 308 return #NUM! because 10**group is not finite in binary64 (so IFERROR can catch the worksheet error). Supported date codes are Y/YY/YYY/YYYY, M/MM/MMM/MMMM/MMMMM and D/DD/DDD/DDDD with non-letter literals (English month/weekday names; MMMMM is the first letter). Supported fraction codes are a single '/' with 0/#/? digit fields such as '# ?/?' (Microsoft's printed example); the denominator bound is 10^digits-1 and the remainder uses best-fraction independent arithmetic. Supported 12-hour clock codes are AM/PM or A/P with H/HH and optional M/MM minutes and S/SS (Microsoft times subset; M beside H means minutes; meridiem spelling is uppercase as a Workbook Forge profile). Supported elapsed clock codes are exactly one of [h]/[mm]/[ss] (case-insensitive) plus residual unbracketed mm/ss (or unpadded m/s) using full-serial day-to-second arithmetic with no 24-hour wrap (serial-unit half-second ties matching TEXT AM/PM clocks; rounded elapsed totals above 9223372036854775807 seconds return #NUM!; elapsed unit unpadded; residual minutes/seconds zero-padded; positive and zero serials only). 24-hour clocks without a meridiem, colour/condition/locale brackets, fractional-second elapsed, section separators and @ are refused with #VALUE!. This bounded subset is a Workbook Forge profile for ledger labels until Excel-observed.",
+         "date_profile": "Date formats read the Excel 1900 date system serial, including the engine's serial-0 profile. Weekday names use the engine's Sunday-zero weekday index on the floored serial. Microsoft's TODAY()/NOW() examples are covered only when those volatile functions supply the serial.",
+         "text_profile": "Text arguments use the shared text conversion: a number is rendered with the shortest round-tripping decimal form, a logical value as TRUE or FALSE, and an empty cell as empty text. Microsoft does not specify these conversions for this function; they are unverified Workbook Forge profiles.",
+         "result_limit": "A result over 32,767 UTF-16 code units returns #VALUE!; the unit counting is the evaluator profile used to enforce Excel's documented 32,767-character cell text limit.",
+diff --git a/docs/behavior-profiles.md b/docs/behavior-profiles.md
+index e8d4208..54bb683 100644
+--- a/docs/behavior-profiles.md
++++ b/docs/behavior-profiles.md
+@@ -346,7 +346,7 @@ Arguments are read left to right and the first problem met is returned. A value
+ - `REPT` truncates the count, as documented; a negative count returns `#VALUE!`. `REPLACE` truncates fractional positions and returns `#VALUE!` for a start below 1 or a negative count.
+ - `VALUE` reads one fixed number grammar: optional surrounding spaces, a sign, a `$`, comma thousands groups, a decimal point, an exponent and a trailing `%`. Text that is not such a number is tried as the unambiguous date and time forms `DATEVALUE` and `TIMEVALUE` accept. Anything else, including a date whose day and month order depends on regional settings, is refused with `#VALUE!` rather than guessed. A logical value returns `#VALUE!` and an empty cell returns 0.
+ - `FIXED` and `DOLLAR` round with the shared ROUND nearest / half-away rule, default to 2 decimals, and emit US comma grouping. `DOLLAR` always uses ASCII `$` and wraps negatives in parentheses (`($1,234.57)`); Microsoft notes locale currency symbols, which are not modelled. `NUMBERVALUE` follows Microsoft's separator and percent remarks; omitted separators use a US/en profile (`.` decimal, `,` group).
+-- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); scientific codes such as `0.00E+00` / `##0.0E+0` (mantissa `0`/`#` placeholders, required `E`/`e` with `+` or `-` and exponent-width zeros; `E+` always shows the sign, `E-` only for negative exponents; exponent snaps to a multiple of the integer-placeholder count; mantissa prefers `magnitude / decimal_pow10(raw_exp)` (correctly rounded decimal `10**exp`, not integer `powi`) when that scale is a finite normal, else `10^(log10 − floor(log10))` when the scale is zero/non-finite/subnormal; integer-placeholder groups above 308 return `#NUM!` because `10**group` is not finite in binary64); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic; 12-hour clocks with `AM/PM` or `A/P` plus `H`/`HH` and optional `M`/`MM` minutes and `S`/`SS` (Microsoft times subset; `M` beside `H` means minutes; both engines compare the serial with the half-second boundary and round exact ties forward before choosing the meridiem; meridiem spelling is uppercase as a Workbook Forge profile matching the `1:29 PM` overview shape); elapsed clocks with exactly one of `[h]` / `[mm]` / `[ss]` (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/`s`) using full-serial day→second arithmetic with no 24-hour wrap (serial-unit half-second ties (matching TEXT AM/PM clocks) so ULP-low products and exact halves do not drop a whole second; day magnitudes outside signed-64-bit second range return `#NUM!`; elapsed unit unpadded; residual minutes/seconds zero-padded to two digits as a Workbook Forge profile quoting Microsoft's elapsed shape tables; positive and zero serials only). 24-hour clocks without a meridiem, colour/condition/locale brackets, fractional-second elapsed, section separators and `@` return `#VALUE!` as a Workbook Forge profile.
++- `TEXT` accepts a bounded ledger subset: number codes `0`, `#`, `.`, `,`, `$`, trailing `%` and scaling commas (mixed `0`/`#` drops trailing zeros only on `#`); scientific codes such as `0.00E+00` / `##0.0E+0` (mantissa `0`/`#` placeholders, required `E`/`e` with `+` or `-` and exponent-width zeros; `E+` always shows the sign, `E-` only for negative exponents; exponent snaps to a multiple of the integer-placeholder count; mantissa prefers `magnitude / decimal_pow10(raw_exp)` (correctly rounded decimal `10**exp`, not integer `powi`) when that scale is a finite normal, else `10^(log10 − floor(log10))` when the scale is zero/non-finite/subnormal; integer-placeholder groups above 308 return `#NUM!` because `10**group` is not finite in binary64); date codes `Y`/`YY`/`YYY`/`YYYY`, `M`/`MM`/`MMM`/`MMMM`/`MMMMM`, `D`/`DD`/`DDD`/`DDDD` with non-letter literals (English month/weekday names); fraction codes such as `# ?/?` with best-fraction independent arithmetic; 12-hour clocks with `AM/PM` or `A/P` plus `H`/`HH` and optional `M`/`MM` minutes and `S`/`SS` (Microsoft times subset; `M` beside `H` means minutes; both engines compare the serial with the half-second boundary and round exact ties forward before choosing the meridiem; meridiem spelling is uppercase as a Workbook Forge profile matching the `1:29 PM` overview shape); elapsed clocks with exactly one of `[h]` / `[mm]` / `[ss]` (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/`s`) using full-serial day→second arithmetic with no 24-hour wrap (serial-unit half-second ties (matching TEXT AM/PM clocks) so ULP-low products and exact halves do not drop a whole second; rounded elapsed totals above 9223372036854775807 seconds return `#NUM!`; elapsed unit unpadded; residual minutes/seconds zero-padded to two digits as a Workbook Forge profile quoting Microsoft's elapsed shape tables; positive and zero serials only). 24-hour clocks without a meridiem, colour/condition/locale brackets, fractional-second elapsed, section separators and `@` return `#VALUE!` as a Workbook Forge profile.
+ - `CHAR` returns characters 1 through 127 only and `CODE` reads an ASCII first character only. For 128 through 255 and for other characters Excel returns a value from the computer's character set (Microsoft names ANSI for Windows and the Macintosh character set); the evaluator has no character set to consult, so it refuses those with `#VALUE!`.
+ - `CLEAN` drops Unicode scalars 0 through 31, as Microsoft documents for the first 32 ASCII nonprinting characters. Characters 127, 129, 141, 143, 144 and 157 stay in the text; Microsoft says CLEAN does not remove those by itself.
+ - `UNICHAR` truncates the number toward zero and returns the Unicode scalar for 1 through 1,114,111, except UTF-16 surrogates which return `#N/A` as Microsoft's partial-surrogate sentence. 0 and a number outside that range return `#VALUE!`. `UNICODE` returns the first scalar's code point, including values above 127; empty text is `#VALUE!` as a Workbook Forge profile.
+diff --git a/docs/insights-audit.generated.md b/docs/insights-audit.generated.md
+index 9d87299..b0ff548 100644
+--- a/docs/insights-audit.generated.md
++++ b/docs/insights-audit.generated.md
+@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
+ - Implemented (entries in `catalog/formulas.json`): **469**
+ - Catalog-only: **52**
+ - Semantic specs: **469**
+-- Shared fixture cases: **4740**
++- Shared fixture cases: **4775**
+ - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
+ - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
+ 
+@@ -43,7 +43,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
+ | Python | Lines | Rust | Lines | Py/Rust |
+ | --- | ---: | --- | ---: | ---: |
+ | `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9300 | 0.682 |
+-| `python/workbook_forge/worksheet_functions.py` | 11683 | `rust/src/worksheet_functions.rs` | 14216 | 0.822 |
++| `python/workbook_forge/worksheet_functions.py` | 11685 | `rust/src/worksheet_functions.rs` | 14218 | 0.822 |
+ | `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
+ | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
+ | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
+@@ -60,7 +60,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
+ 
+ | Lines | Path |
+ | ---: | --- |
+-| 11683 | `python/workbook_forge/worksheet_functions.py` |
++| 11685 | `python/workbook_forge/worksheet_functions.py` |
+ | 6340 | `python/workbook_forge/__init__.py` |
+ | 2458 | `python/workbook_forge/workbook.py` |
+ | 2170 | `python/workbook_forge/compositions.py` |
+@@ -80,7 +80,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
+ 
+ | Lines | Path |
+ | ---: | --- |
+-| 14216 | `rust/src/worksheet_functions.rs` |
++| 14218 | `rust/src/worksheet_functions.rs` |
+ | 9300 | `rust/src/lib.rs` |
+ | 5203 | `rust/src/toolkit.rs` |
+ | 2934 | `rust/src/compositions.rs` |
+diff --git a/fixtures/formula-cases.jsonl b/fixtures/formula-cases.jsonl
+index 2ed64d9..d6a1389 100644
+--- a/fixtures/formula-cases.jsonl
++++ b/fixtures/formula-cases.jsonl
+@@ -4738,3 +4738,38 @@
+ {"id": "text-elapsed-overflow-num", "formula": "=TEXT(1E308,\"[ss]\")", "cells": {}, "expected": {"error": "#NUM!"}, "source_refs": ["ms-text", "ms-ooxml-formula-evaluation"], "note": "Workbook Forge profile: scaled elapsed total serial*86400 must stay finite and within signed-64-bit range; 1E308 overflows to non-finite and returns #NUM! (IFERROR-catchable) in both engines."}
+ {"id": "text-elapsed-overflow-iferror", "formula": "=IFERROR(TEXT(1E308,\"[ss]\"),\"caught\")", "cells": {}, "expected": {"text": "caught"}, "source_refs": ["ms-text", "ms-iferror"], "note": "Independent: overflow #NUM! from elapsed TEXT is a normal formula error that IFERROR catches (not an escaped Python OverflowError)."}
+ {"id": "text-elapsed-half-second-tie", "formula": "=TEXT(59.5/86400,\"[h]:mm:ss\")", "cells": {}, "expected": {"text": "0:01:00"}, "source_refs": ["ms-text"], "note": "Independent: 59.5 seconds rounds half-away to 60 → 0:01:00 under [h]:mm:ss; serial-unit half-second boundary (same rule as TEXT AM/PM clocks) — product half-away on serial*86400 would wrongly stay at 0:00:59."}
++{"id":"text-elapsed-i64-last-fit","formula":"=TEXT(106751991167300+41/64,\"[ss]\")","cells":{},"expected":{"text":"9223372036854775350"},"source_refs":["ms-text","ms-ooxml-formula-evaluation"],"note":"Workbook Forge profile: the last binary64 serial that fits has 457 seconds of signed headroom."}
++{"id":"text-elapsed-i64-last-fit-iferror","formula":"=IFERROR(TEXT(106751991167300+41/64,\"[ss]\"),\"caught\")","cells":{},"expected":{"text":"9223372036854775350"},"source_refs":["ms-text","ms-iferror"],"note":"Workbook Forge profile: IFERROR preserves the last in-range elapsed total as text."}
++{"id":"text-elapsed-i64-first-over","formula":"=TEXT(106751991167300+42/64,\"[ss]\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text","ms-ooxml-formula-evaluation"],"note":"Workbook Forge profile: the adjacent binary64 serial adds 1350 seconds and exceeds the signed total by 893."}
++{"id":"text-elapsed-i64-partial-day","formula":"=TEXT(106751991167300+3/4,\"[ss]\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text","ms-ooxml-formula-evaluation"],"note":"Workbook Forge profile: the day fits, but another 64800 seconds exceeds the signed total by 8993."}
++{"id":"text-elapsed-i64-partial-day-iferror","formula":"=IFERROR(TEXT(106751991167300+3/4,\"[ss]\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"Workbook Forge profile: IFERROR catches the elapsed total overflow as a formula error."}
++{"id":"text-elapsed-bound-hours-fit","formula":"=TEXT(106751991167300+41/64,\"[h]\")","cells":{},"expected":{"text":"2562047788015215"},"source_refs":["ms-text"],"note":"Independent integer division of the last in-range total, 9223372036854775350 seconds."}
++{"id":"text-elapsed-bound-hours-over","formula":"=TEXT(106751991167300+42/64,\"[h]\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text"],"note":"Forge applies the signed-second limit before choosing display units. The next serial exceeds it by 893 seconds."}
++{"id":"text-elapsed-bound-hours-caught","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[h]\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"The first out-of-range rounded total is a catchable formula error."}
++{"id":"text-elapsed-bound-minutes-fit","formula":"=TEXT(106751991167300+41/64,\"[mm]\")","cells":{},"expected":{"text":"153722867280912922"},"source_refs":["ms-text"],"note":"Independent integer division of the last in-range total, 9223372036854775350 seconds."}
++{"id":"text-elapsed-bound-minutes-over","formula":"=TEXT(106751991167300+42/64,\"[mm]\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text"],"note":"Forge applies the signed-second limit before choosing display units. The next serial exceeds it by 893 seconds."}
++{"id":"text-elapsed-bound-minutes-caught","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[mm]\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"The first out-of-range rounded total is a catchable formula error."}
++{"id":"text-elapsed-bound-hour-residual-fit","formula":"=TEXT(106751991167300+41/64,\"[h]:mm:ss\")","cells":{},"expected":{"text":"2562047788015215:22:30"},"source_refs":["ms-text"],"note":"Independent integer division of the last in-range total, 9223372036854775350 seconds."}
++{"id":"text-elapsed-bound-hour-residual-over","formula":"=TEXT(106751991167300+42/64,\"[h]:mm:ss\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text"],"note":"Forge applies the signed-second limit before choosing display units. The next serial exceeds it by 893 seconds."}
++{"id":"text-elapsed-bound-hour-residual-caught","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[h]:mm:ss\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"The first out-of-range rounded total is a catchable formula error."}
++{"id":"text-elapsed-bound-minute-residual-fit","formula":"=TEXT(106751991167300+41/64,\"[mm]:ss\")","cells":{},"expected":{"text":"153722867280912922:30"},"source_refs":["ms-text"],"note":"Independent integer division of the last in-range total, 9223372036854775350 seconds."}
++{"id":"text-elapsed-bound-minute-residual-over","formula":"=TEXT(106751991167300+42/64,\"[mm]:ss\")","cells":{},"expected":{"error":"#NUM!"},"source_refs":["ms-text"],"note":"Forge applies the signed-second limit before choosing display units. The next serial exceeds it by 893 seconds."}
++{"id":"text-elapsed-bound-minute-residual-caught","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[mm]:ss\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"The first out-of-range rounded total is a catchable formula error."}
++{"id":"text-elapsed-bound-seconds-caught","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[ss]\"),\"caught\")","cells":{},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"Catch the first excess total in seconds."}
++{"id":"text-elapsed-invalid-residual-minutes","formula":"=TEXT(1,\"[ss]:mm\")","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-text"],"note":"Residual minutes cannot follow elapsed seconds."}
++{"id":"text-elapsed-invalid-residual-hour","formula":"=TEXT(1,\"[mm]:hh\")","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-text"],"note":"An ordinary hour cannot accompany elapsed minutes."}
++{"id":"text-elapsed-invalid-letter","formula":"=TEXT(1,\"[h]:X\")","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-text"],"note":"An unknown letter lies outside the elapsed profile."}
++{"id":"text-elapsed-invalid-double-unit","formula":"=TEXT(1,\"[h]:[mm]\")","cells":{},"expected":{"error":"#VALUE!"},"source_refs":["ms-text"],"note":"The elapsed subset accepts one bracketed unit."}
++{"id":"text-elapsed-error-left-literal","formula":"=TEXT(#REF!,\"[ss]:mm\")","cells":{},"expected":{"error":"#REF!"},"source_refs":["ms-text"],"note":"An earlier argument error precedes formatting."}
++{"id":"text-elapsed-error-format-literal","formula":"=TEXT(106751991167300+3/4,#N/A)","cells":{},"expected":{"error":"#N/A"},"source_refs":["ms-text"],"note":"Propagate the error in the format argument before computing elapsed seconds."}
++{"id":"text-elapsed-error-two-literals","formula":"=TEXT(#REF!,#N/A)","cells":{},"expected":{"error":"#REF!"},"source_refs":["ms-text"],"note":"The first scalar argument error wins."}
++{"id":"text-elapsed-error-reversed","formula":"=TEXT(#N/A,#REF!)","cells":{},"expected":{"error":"#N/A"},"source_refs":["ms-text"],"note":"Reversing two scalar errors reverses the reported error."}
++{"id":"text-elapsed-error-cell","formula":"=TEXT(A1,\"[h]\")","cells":{"A1":{"error":"#DIV/0!"}},"expected":{"error":"#DIV/0!"},"source_refs":["ms-text"],"note":"A cell error propagates through TEXT."}
++{"id":"text-elapsed-error-format-cell","formula":"=TEXT(106751991167300+3/4,A1)","cells":{"A1":{"error":"#REF!"}},"expected":{"error":"#REF!"},"source_refs":["ms-text"],"note":"An error-valued format cell propagates before arithmetic."}
++{"id":"text-elapsed-error-cell-caught","formula":"=IFERROR(TEXT(A1,\"[h]\"),\"caught\")","cells":{"A1":{"error":"#N/A"}},"expected":{"text":"caught"},"source_refs":["ms-text","ms-iferror"],"note":"IFERROR catches a propagated input error."}
++{"id":"text-elapsed-lazy-skip-error","formula":"=IFERROR(TEXT(1.5,\"[h]\"),1/0)","cells":{},"expected":{"text":"36"},"source_refs":["ms-text","ms-iferror"],"note":"An unused fallback error cannot replace valid elapsed text."}
++{"id":"text-elapsed-lazy-use-error","formula":"=IFERROR(TEXT(106751991167300+3/4,\"[h]\"),1/0)","cells":{},"expected":{"error":"#DIV/0!"},"source_refs":["ms-text","ms-iferror"],"note":"The selected fallback can itself raise an error."}
++{"id":"text-elapsed-lazy-skip-overflow","formula":"=IFERROR(TEXT(1.5,\"[mm]\"),TEXT(106751991167300+3/4,\"[ss]\"))","cells":{},"expected":{"text":"2160"},"source_refs":["ms-text","ms-iferror"],"note":"An unused overflowing fallback is not selected."}
++{"id":"text-elapsed-lazy-use-elapsed","formula":"=IFERROR(TEXT(1,\"[ss]:mm\"),TEXT(1.5,\"[mm]:ss\"))","cells":{},"expected":{"text":"2160:00"},"source_refs":["ms-text","ms-iferror"],"note":"A format error selects elapsed minutes and residual seconds."}
++{"id":"text-elapsed-lazy-skip-sum","formula":"=IFERROR(TEXT(1.5,\"[h]\"),SUM(A1:A64))","cells":{"A1":17},"expected":{"text":"36"},"source_refs":["ms-text","ms-iferror"],"note":"Valid elapsed text skips the range fallback."}
++{"id":"text-elapsed-lazy-use-sum","formula":"=IFERROR(TEXT(106751991167300+42/64,\"[h]\"),SUM(A1:A64))","cells":{"A1":17},"expected":{"number":17},"source_refs":["ms-text","ms-iferror"],"note":"Elapsed overflow selects the range fallback."}
+diff --git a/python/workbook_forge/worksheet_functions.py b/python/workbook_forge/worksheet_functions.py
+index 572ce3c..9ba5623 100644
+--- a/python/workbook_forge/worksheet_functions.py
++++ b/python/workbook_forge/worksheet_functions.py
+@@ -1032,9 +1032,9 @@ def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue |
+     # `_clock_parts_from_serial`). Product half-away on serial*86400 loses
+     # exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+     day = math.floor(serial)
+-    # Refuse before int conversion when day*86400 cannot fit signed 64-bit
+-    # (also covers 1E308*86400 overflow that used to escape IFERROR).
+-    if abs(day) >= 2.0**63 / 86400.0:
++    # The last whole day fits, but only part of that day is representable.
++    max_seconds = (1 << 63) - 1
++    if day > max_seconds // 86_400:
+         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+     fraction = serial - day
+     whole = int(fraction * 86400.0)
+@@ -1044,7 +1044,9 @@ def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue |
+         if 0 <= day <= _MAX_EXCEL_DATE_SERIAL
+         else fraction >= half
+     )
+-    total_seconds = int(day) * 86400 + whole + int(round_up)
++    total_seconds = day * 86_400 + whole + int(round_up)
++    if total_seconds > max_seconds:
++        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+     if unit == "h":
+         hours = total_seconds // 3600
+         rem = total_seconds % 3600
+diff --git a/rust/src/worksheet_functions.rs b/rust/src/worksheet_functions.rs
+index 98bc2b9..c21e60c 100644
+--- a/rust/src/worksheet_functions.rs
++++ b/rust/src/worksheet_functions.rs
+@@ -7773,9 +7773,8 @@ fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String,
+     // `clock_parts_from_serial`). Product half-away on serial*86400 loses
+     // exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+     let day = serial.floor();
+-    // Refuse before i64 conversion when day*86400 cannot fit signed 64-bit
+-    // (also covers 1E308*86400 overflow that used to escape IFERROR).
+-    if day.abs() >= (i64::MAX as f64) / 86400.0 {
++    // The last whole day fits, but only part of that day is representable.
++    if day > (i64::MAX / 86_400) as f64 {
+         return Some(Err(FormulaError::Num));
+     }
+     let fraction = serial - day;
+@@ -7786,7 +7785,10 @@ fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String,
+     } else {
+         fraction >= half
+     };
+-    let total_seconds = (day as i64) * 86400 + whole + i64::from(round_up);
++    let day_seconds = (day as i64) * 86_400;
++    let Some(total_seconds) = day_seconds.checked_add(whole + i64::from(round_up)) else {
++        return Some(Err(FormulaError::Num));
++    };
+     let (hours, minutes, seconds) = match unit {
+         "h" => {
+             let hours = total_seconds / 3600;

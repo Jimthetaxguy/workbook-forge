@@ -1,0 +1,37 @@
+head 35 verified copies plus observer, builds exited 0
+bounded 35 verified copies plus observer, builds exited 0
+format 35 verified copies plus observer, builds exited 0
+head-python direct {'text': 88, 'error': 216} all panics 0 wrapper deviations 0 []
+head-debug direct {'error': 201, 'panic': 71, 'text': 32} all panics 213 wrapper deviations 0 []
+head-release direct {'error': 242, 'text': 62} all panics 0 wrapper deviations 0 []
+bounded-python direct {'text': 45, 'error': 259} all panics 0 wrapper deviations 0 []
+bounded-debug direct {'error': 272, 'text': 32} all panics 0 wrapper deviations 0 []
+bounded-release direct {'error': 272, 'text': 32} all panics 0 wrapper deviations 0 []
+format-python direct {'text': 45, 'error': 259} all panics 0 wrapper deviations 0 []
+format-debug direct {'error': 272, 'text': 32} all panics 0 wrapper deviations 0 []
+format-release direct {'error': 272, 'text': 32} all panics 0 wrapper deviations 0 []
+head-python head-debug direct,iferror,type [93, 84, 93] direct groups [76, 6, 9, 2]
+head-python head-release direct,iferror,type [65, 56, 35] direct groups [48, 6, 9, 2]
+head-debug head-release direct,iferror,type [71, 71, 71] direct groups [64, 6, 0, 1]
+bounded-python bounded-debug direct,iferror,type [22, 13, 22] direct groups [12, 0, 9, 1]
+bounded-python bounded-release direct,iferror,type [22, 13, 22] direct groups [12, 0, 9, 1]
+bounded-debug bounded-release direct,iferror,type [0, 0, 0] direct groups [0, 0, 0, 0]
+format-python format-debug direct,iferror,type [47, 13, 47] direct groups [36, 0, 9, 2]
+format-python format-release direct,iferror,type [47, 13, 47] direct groups [36, 0, 9, 2]
+format-debug format-release direct,iferror,type [0, 0, 0] direct groups [0, 0, 0, 0]
+head-python bounded-python direct,iferror,type [71, 43, 71] direct groups [64, 6, 0, 1]
+head-debug bounded-debug direct,iferror,type [71, 71, 71] direct groups [64, 6, 0, 1]
+head-release bounded-release direct,iferror,type [71, 30, 71] direct groups [64, 6, 0, 1]
+head-python format-python direct,iferror,type [71, 43, 71] direct groups [64, 6, 0, 1]
+head-debug format-debug direct,iferror,type [111, 71, 111] direct groups [104, 6, 0, 1]
+head-release format-release direct,iferror,type [70, 30, 70] direct groups [64, 6, 0, 0]
+bounded-python format-python direct,iferror,type [56, 0, 56] direct groups [56, 0, 0, 0]
+bounded-debug format-debug direct,iferror,type [81, 0, 81] direct groups [80, 0, 0, 1]
+bounded-release format-release direct,iferror,type [81, 0, 81] direct groups [80, 0, 0, 1]
+head omissions/arguments split ['omit-ref-trailing', 'cell-ref-trailing', 'omit-na-trailing', 'cell-na-trailing', 'omit-div-trailing', 'cell-div-trailing', 'omit-num-trailing', 'cell-num-trailing', 'omit-div-expr', 'mixed-unicode-cell', 'mixed-unicode-cell-over']
+head format splits by token {'roman-I': 8, 'roman-i': 8, 'combining-iota': 8, 'combining-acute': 4, 'ascii-one': 4, 'ascii-s': 4, 'ascii-mm': 4, 'minutes-ss': 4, 'hours-upper': 4, 'bare': 6}
+bounded omissions/arguments split ['omit-ref-trailing', 'cell-ref-trailing', 'omit-na-trailing', 'cell-na-trailing', 'omit-div-trailing', 'cell-div-trailing', 'omit-num-trailing', 'cell-num-trailing', 'omit-div-expr', 'mixed-unicode-cell']
+bounded format splits by token {'roman-I': 4, 'roman-i': 4, 'combining-iota': 4}
+format omissions/arguments split ['omit-ref-trailing', 'cell-ref-trailing', 'omit-na-trailing', 'cell-na-trailing', 'omit-div-trailing', 'cell-div-trailing', 'omit-num-trailing', 'cell-num-trailing', 'omit-div-expr', 'mixed-unicode-cell', 'mixed-unicode-cell-over']
+format format splits by token {'roman-I': 12, 'roman-i': 12, 'combining-iota': 12}
+exact joined input identities 8208

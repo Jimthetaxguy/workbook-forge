@@ -1,0 +1,6 @@
+Mac display	id	group	route	formula without leading equals	cells	head-python	head-debug	head-release	bounded-python	bounded-debug	bounded-release	format-python	format-debug	format-release
+24:Ⅰ	roman-I-literal-one	format	direct	"TEXT(1,""[h]\:Ⅰ"")"	{}	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!
+00:720	seconds-mm-literal-one	format	direct	"TEXT(1,""[ss]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+#REF!	omit-ref-trailing	omission	direct	TEXT(#REF!,)	{}	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!
+#VALUE!	seconds-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[ss]\:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+#VALUE!	ascii-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:mm"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!

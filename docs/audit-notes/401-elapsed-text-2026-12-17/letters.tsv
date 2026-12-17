@@ -1,0 +1,13 @@
+id	codepoint	character	Unicode name	category	Python str.isalpha	Rust char::is_alphabetic
+roman-I	U+2160	Ⅰ	ROMAN NUMERAL ONE	Nl	false	true
+roman-i	U+2170	ⅰ	SMALL ROMAN NUMERAL ONE	Nl	false	true
+combining-iota	U+0345	ͅ	COMBINING GREEK YPOGEGRAMMENI	Mn	false	true
+combining-acute	U+0301	́	COMBINING ACUTE ACCENT	Mn	false	false
+e-acute	U+00E9	é	LATIN SMALL LETTER E WITH ACUTE	Ll	true	true
+cjk-one	U+4E00	一	CJK UNIFIED IDEOGRAPH-4E00	Lo	true	true
+long-s	U+017F	ſ	LATIN SMALL LETTER LONG S	Ll	true	true
+ascii-I	U+0049	I	LATIN CAPITAL LETTER I	Lu	true	true
+ascii-i	U+0069	i	LATIN SMALL LETTER I	Ll	true	true
+ascii-one	U+0031	1	DIGIT ONE	Nd	false	false
+ascii-X	U+0058	X	LATIN CAPITAL LETTER X	Lu	true	true
+ascii-s	U+0073	s	LATIN SMALL LETTER S	Ll	true	true

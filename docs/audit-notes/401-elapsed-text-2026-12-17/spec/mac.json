@@ -1,0 +1,26 @@
+{
+ "version": "Excel for Mac 16.115.3",
+ "source": "User-supplied narrow GUI displays. No Excel automation, policy assertion, numerical coercion or Unicode normalization. The last two formulas expand the described argument and formats.",
+ "rows": [
+  {
+   "formula": "=TEXT(1,\"[h]\\:Ⅰ\")",
+   "display": "24:Ⅰ"
+  },
+  {
+   "formula": "=TEXT(1,\"[ss]\\:mm\")",
+   "display": "00:720"
+  },
+  {
+   "formula": "=TEXT(#REF!,)",
+   "display": "#REF!"
+  },
+  {
+   "formula": "=TEXT(106751991167300+3/4,\"[ss]\\:mm\")",
+   "display": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(106751991167300+3/4,\"[h]\\:mm\")",
+   "display": "#VALUE!"
+  }
+ ]
+}

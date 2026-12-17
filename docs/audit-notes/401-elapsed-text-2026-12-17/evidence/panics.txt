@@ -1,0 +1,4 @@
+Original Rust debug. 213 repeated panics at the same location, 71 per route.
+
+src/worksheet_functions.rs:7789:25
+attempt to add with overflow

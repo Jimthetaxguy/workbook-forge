@@ -1,0 +1,10 @@
+source-runtime	calls	direct text	direct errors	direct panics	all panics	wrapper deviations
+head-python	912	88	216	0	0	0
+head-debug	912	32	201	71	213	0
+head-release	912	62	242	0	0	0
+bounded-python	912	45	259	0	0	0
+bounded-debug	912	32	272	0	0	0
+bounded-release	912	32	272	0	0	0
+format-python	912	45	259	0	0	0
+format-debug	912	32	272	0	0	0
+format-release	912	32	272	0	0	0

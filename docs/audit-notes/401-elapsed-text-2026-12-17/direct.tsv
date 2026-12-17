@@ -1,0 +1,305 @@
+id	group	route	formula without leading equals	cells	head-python	head-debug	head-release	bounded-python	bounded-debug	bounded-release	format-python	format-debug	format-release
+roman-I-literal-one	format	direct	"TEXT(1,""[h]\:Ⅰ"")"	{}	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:Ⅰ"")"	{}	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:Ⅰ"")"	{}	text 2562047788015215\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:Ⅰ"")"	{}	text 2562047788015218\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-day	format	direct	"TEXT(106751991167301,""[h]\:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-huge	format	direct	"TEXT(1E308,""[h]\:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-one	format	direct	"TEXT(1,""[h]:Ⅰ"")"	{}	text 24:Ⅰ	error #VALUE!	error #VALUE!	text 24:Ⅰ	error #VALUE!	error #VALUE!	text 24:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:Ⅰ"")"	{}	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:Ⅰ"")"	{}	text 2562047788015215:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:Ⅰ"")"	{}	text 2562047788015218:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-day	format	direct	"TEXT(106751991167301,""[h]:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-huge	format	direct	"TEXT(1E308,""[h]:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-one	format	direct	"TEXT(1,""[h]\:ⅰ"")"	{}	text 24\:ⅰ	error #VALUE!	error #VALUE!	text 24\:ⅰ	error #VALUE!	error #VALUE!	text 24\:ⅰ	error #VALUE!	error #VALUE!
+roman-i-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ⅰ"")"	{}	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!
+roman-i-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ⅰ"")"	{}	text 2562047788015215\:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ⅰ"")"	{}	text 2562047788015218\:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-huge	format	direct	"TEXT(1E308,""[h]\:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-one	format	direct	"TEXT(1,""[h]:ⅰ"")"	{}	text 24:ⅰ	error #VALUE!	error #VALUE!	text 24:ⅰ	error #VALUE!	error #VALUE!	text 24:ⅰ	error #VALUE!	error #VALUE!
+roman-i-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ⅰ"")"	{}	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!
+roman-i-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ⅰ"")"	{}	text 2562047788015215:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ⅰ"")"	{}	text 2562047788015218:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-day	format	direct	"TEXT(106751991167301,""[h]:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-huge	format	direct	"TEXT(1E308,""[h]:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-one	format	direct	"TEXT(1,""[h]\:ͅ"")"	{}	text 24\:ͅ	error #VALUE!	error #VALUE!	text 24\:ͅ	error #VALUE!	error #VALUE!	text 24\:ͅ	error #VALUE!	error #VALUE!
+combining-iota-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ͅ"")"	{}	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!
+combining-iota-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ͅ"")"	{}	text 2562047788015215\:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ͅ"")"	{}	text 2562047788015218\:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-huge	format	direct	"TEXT(1E308,""[h]\:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-one	format	direct	"TEXT(1,""[h]:ͅ"")"	{}	text 24:ͅ	error #VALUE!	error #VALUE!	text 24:ͅ	error #VALUE!	error #VALUE!	text 24:ͅ	error #VALUE!	error #VALUE!
+combining-iota-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ͅ"")"	{}	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!
+combining-iota-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ͅ"")"	{}	text 2562047788015215:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ͅ"")"	{}	text 2562047788015218:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-day	format	direct	"TEXT(106751991167301,""[h]:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-huge	format	direct	"TEXT(1E308,""[h]:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-acute-literal-one	format	direct	"TEXT(1,""[h]\:́"")"	{}	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́
+combining-acute-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:́"")"	{}	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́
+combining-acute-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:́"")"	{}	text 2562047788015215\:́	PANIC	text -2562047788015215\:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:́"")"	{}	text 2562047788015218\:́	PANIC	text -2562047788015213\:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-day	format	direct	"TEXT(106751991167301,""[h]\:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-huge	format	direct	"TEXT(1E308,""[h]\:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-one	format	direct	"TEXT(1,""[h]:́"")"	{}	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́
+combining-acute-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:́"")"	{}	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́
+combining-acute-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:́"")"	{}	text 2562047788015215:́	PANIC	text -2562047788015215:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:́"")"	{}	text 2562047788015218:́	PANIC	text -2562047788015213:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-day	format	direct	"TEXT(106751991167301,""[h]:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-huge	format	direct	"TEXT(1E308,""[h]:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+e-acute-literal-one	format	direct	"TEXT(1,""[h]\:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-day	format	direct	"TEXT(106751991167301,""[h]\:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-huge	format	direct	"TEXT(1E308,""[h]\:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-one	format	direct	"TEXT(1,""[h]:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-day	format	direct	"TEXT(106751991167301,""[h]:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-huge	format	direct	"TEXT(1E308,""[h]:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-one	format	direct	"TEXT(1,""[h]\:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-day	format	direct	"TEXT(106751991167301,""[h]\:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-huge	format	direct	"TEXT(1E308,""[h]\:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-one	format	direct	"TEXT(1,""[h]:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-day	format	direct	"TEXT(106751991167301,""[h]:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-huge	format	direct	"TEXT(1E308,""[h]:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-one	format	direct	"TEXT(1,""[h]\:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-huge	format	direct	"TEXT(1E308,""[h]\:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-one	format	direct	"TEXT(1,""[h]:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-day	format	direct	"TEXT(106751991167301,""[h]:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-huge	format	direct	"TEXT(1E308,""[h]:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-one	format	direct	"TEXT(1,""[h]\:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-day	format	direct	"TEXT(106751991167301,""[h]\:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-huge	format	direct	"TEXT(1E308,""[h]\:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-one	format	direct	"TEXT(1,""[h]:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-day	format	direct	"TEXT(106751991167301,""[h]:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-huge	format	direct	"TEXT(1E308,""[h]:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-one	format	direct	"TEXT(1,""[h]\:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-day	format	direct	"TEXT(106751991167301,""[h]\:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-huge	format	direct	"TEXT(1E308,""[h]\:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-one	format	direct	"TEXT(1,""[h]:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-day	format	direct	"TEXT(106751991167301,""[h]:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-huge	format	direct	"TEXT(1E308,""[h]:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-one-literal-one	format	direct	"TEXT(1,""[h]\:1"")"	{}	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1
+ascii-one-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:1"")"	{}	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1
+ascii-one-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:1"")"	{}	text 2562047788015215\:1	PANIC	text -2562047788015215\:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:1"")"	{}	text 2562047788015218\:1	PANIC	text -2562047788015213\:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-day	format	direct	"TEXT(106751991167301,""[h]\:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-huge	format	direct	"TEXT(1E308,""[h]\:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-one	format	direct	"TEXT(1,""[h]:1"")"	{}	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1
+ascii-one-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:1"")"	{}	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1
+ascii-one-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:1"")"	{}	text 2562047788015215:1	PANIC	text -2562047788015215:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:1"")"	{}	text 2562047788015218:1	PANIC	text -2562047788015213:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-day	format	direct	"TEXT(106751991167301,""[h]:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-huge	format	direct	"TEXT(1E308,""[h]:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-X-literal-one	format	direct	"TEXT(1,""[h]\:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-day	format	direct	"TEXT(106751991167301,""[h]\:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-huge	format	direct	"TEXT(1E308,""[h]\:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-one	format	direct	"TEXT(1,""[h]:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-day	format	direct	"TEXT(106751991167301,""[h]:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-huge	format	direct	"TEXT(1E308,""[h]:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-s-literal-one	format	direct	"TEXT(1,""[h]\:s"")"	{}	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0
+ascii-s-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:s"")"	{}	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30
+ascii-s-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:s"")"	{}	text 2562047788015215\:0	PANIC	text -2562047788015215\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:s"")"	{}	text 2562047788015218\:0	PANIC	text -2562047788015213\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-day	format	direct	"TEXT(106751991167301,""[h]\:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-huge	format	direct	"TEXT(1E308,""[h]\:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-one	format	direct	"TEXT(1,""[h]:s"")"	{}	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0
+ascii-s-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:s"")"	{}	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30
+ascii-s-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:s"")"	{}	text 2562047788015215:0	PANIC	text -2562047788015215:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:s"")"	{}	text 2562047788015218:0	PANIC	text -2562047788015213:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-day	format	direct	"TEXT(106751991167301,""[h]:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-huge	format	direct	"TEXT(1E308,""[h]:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-one	format	direct	"TEXT(1,""[h]\:mm"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+ascii-mm-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:mm"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+ascii-mm-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:mm"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:mm"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-day	format	direct	"TEXT(106751991167301,""[h]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-huge	format	direct	"TEXT(1E308,""[h]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-one	format	direct	"TEXT(1,""[h]:mm"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+ascii-mm-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:mm"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+ascii-mm-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:mm"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:mm"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-day	format	direct	"TEXT(106751991167301,""[h]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-huge	format	direct	"TEXT(1E308,""[h]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+seconds-mm-literal-one	format	direct	"TEXT(1,""[ss]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-last	format	direct	"TEXT(106751991167300+41/64,""[ss]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-next	format	direct	"TEXT(106751991167300+42/64,""[ss]\:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[ss]\:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-day	format	direct	"TEXT(106751991167301,""[ss]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-huge	format	direct	"TEXT(1E308,""[ss]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-one	format	direct	"TEXT(1,""[ss]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-last	format	direct	"TEXT(106751991167300+41/64,""[ss]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-next	format	direct	"TEXT(106751991167300+42/64,""[ss]:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[ss]:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-day	format	direct	"TEXT(106751991167301,""[ss]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-huge	format	direct	"TEXT(1E308,""[ss]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+minutes-ss-literal-one	format	direct	"TEXT(1,""[mm]\:ss"")"	{}	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00
+minutes-ss-literal-last	format	direct	"TEXT(106751991167300+41/64,""[mm]\:ss"")"	{}	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30
+minutes-ss-literal-next	format	direct	"TEXT(106751991167300+42/64,""[mm]\:ss"")"	{}	text 153722867280912945\:00	PANIC	text -153722867280912915\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[mm]\:ss"")"	{}	text 153722867280913080\:00	PANIC	text -153722867280912780\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-day	format	direct	"TEXT(106751991167301,""[mm]\:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-huge	format	direct	"TEXT(1E308,""[mm]\:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-one	format	direct	"TEXT(1,""[mm]:ss"")"	{}	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00
+minutes-ss-plain-last	format	direct	"TEXT(106751991167300+41/64,""[mm]:ss"")"	{}	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30
+minutes-ss-plain-next	format	direct	"TEXT(106751991167300+42/64,""[mm]:ss"")"	{}	text 153722867280912945:00	PANIC	text -153722867280912915:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[mm]:ss"")"	{}	text 153722867280913080:00	PANIC	text -153722867280912780:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-day	format	direct	"TEXT(106751991167301,""[mm]:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-huge	format	direct	"TEXT(1E308,""[mm]:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+colour-literal-one	format	direct	"TEXT(1,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-last	format	direct	"TEXT(106751991167300+41/64,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-next	format	direct	"TEXT(106751991167300+42/64,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-day	format	direct	"TEXT(106751991167301,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-huge	format	direct	"TEXT(1E308,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-one	format	direct	"TEXT(1,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-last	format	direct	"TEXT(106751991167300+41/64,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-next	format	direct	"TEXT(106751991167300+42/64,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-day	format	direct	"TEXT(106751991167301,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-huge	format	direct	"TEXT(1E308,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-one	format	direct	"TEXT(1,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-day	format	direct	"TEXT(106751991167301,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-huge	format	direct	"TEXT(1E308,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-one	format	direct	"TEXT(1,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-day	format	direct	"TEXT(106751991167301,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-huge	format	direct	"TEXT(1E308,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+hours-upper-literal-one	format	direct	"TEXT(1,""[H]\:MM"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+hours-upper-literal-last	format	direct	"TEXT(106751991167300+41/64,""[H]\:MM"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+hours-upper-literal-next	format	direct	"TEXT(106751991167300+42/64,""[H]\:MM"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[H]\:MM"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-day	format	direct	"TEXT(106751991167301,""[H]\:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-huge	format	direct	"TEXT(1E308,""[H]\:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-one	format	direct	"TEXT(1,""[H]:MM"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+hours-upper-plain-last	format	direct	"TEXT(106751991167300+41/64,""[H]:MM"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+hours-upper-plain-next	format	direct	"TEXT(106751991167300+42/64,""[H]:MM"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[H]:MM"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-day	format	direct	"TEXT(106751991167301,""[H]:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-huge	format	direct	"TEXT(1E308,""[H]:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-one	valid	direct	"TEXT(1,""[h]"")"	{}	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24
+bare-mm-one	valid	direct	"TEXT(1,""[mm]"")"	{}	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440
+bare-ss-one	valid	direct	"TEXT(1,""[ss]"")"	{}	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400
+bare-h-last	valid	direct	"TEXT(106751991167300+41/64,""[h]"")"	{}	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215
+bare-mm-last	valid	direct	"TEXT(106751991167300+41/64,""[mm]"")"	{}	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922
+bare-ss-last	valid	direct	"TEXT(106751991167300+41/64,""[ss]"")"	{}	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350
+bare-h-next	valid	direct	"TEXT(106751991167300+42/64,""[h]"")"	{}	text 2562047788015215	PANIC	text -2562047788015215	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-next	valid	direct	"TEXT(106751991167300+42/64,""[mm]"")"	{}	text 153722867280912945	PANIC	text -153722867280912915	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-next	valid	direct	"TEXT(106751991167300+42/64,""[ss]"")"	{}	text 9223372036854776700	PANIC	text -9223372036854774916	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-partial	valid	direct	"TEXT(106751991167300+3/4,""[h]"")"	{}	text 2562047788015218	PANIC	text -2562047788015213	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-partial	valid	direct	"TEXT(106751991167300+3/4,""[mm]"")"	{}	text 153722867280913080	PANIC	text -153722867280912780	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-partial	valid	direct	"TEXT(106751991167300+3/4,""[ss]"")"	{}	text 9223372036854784800	PANIC	text -9223372036854766816	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-day	valid	direct	"TEXT(106751991167301,""[h]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-day	valid	direct	"TEXT(106751991167301,""[mm]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-day	valid	direct	"TEXT(106751991167301,""[ss]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-huge	valid	direct	"TEXT(1E308,""[h]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-huge	valid	direct	"TEXT(1E308,""[mm]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-huge	valid	direct	"TEXT(1E308,""[ss]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+omit-ref-trailing	omission	direct	TEXT(#REF!,)	{}	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!
+omit-ref-leading	omission	direct	TEXT(,#REF!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-ref-absent	omission	direct	TEXT(#REF!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-ref-empty-string	omission	direct	"TEXT(#REF!,"""")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+omit-ref-blank-cell	omission	direct	TEXT(#REF!,B1)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+cell-ref-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#REF!""}}"	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!
+cell-ref-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#REF!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-na-trailing	omission	direct	TEXT(#N/A,)	{}	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!
+omit-na-leading	omission	direct	TEXT(,#N/A)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-na-absent	omission	direct	TEXT(#N/A)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-na-empty-string	omission	direct	"TEXT(#N/A,"""")"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+omit-na-blank-cell	omission	direct	TEXT(#N/A,B1)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+cell-na-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#N/A""}}"	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!
+cell-na-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#N/A""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-trailing	omission	direct	TEXT(#DIV/0!,)	{}	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+omit-div-leading	omission	direct	TEXT(,#DIV/0!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-absent	omission	direct	TEXT(#DIV/0!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-empty-string	omission	direct	"TEXT(#DIV/0!,"""")"	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+omit-div-blank-cell	omission	direct	TEXT(#DIV/0!,B1)	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+cell-div-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+cell-div-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-num-trailing	omission	direct	TEXT(#NUM!,)	{}	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!
+omit-num-leading	omission	direct	TEXT(,#NUM!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-num-absent	omission	direct	TEXT(#NUM!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-num-empty-string	omission	direct	"TEXT(#NUM!,"""")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+omit-num-blank-cell	omission	direct	TEXT(#NUM!,B1)	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+cell-num-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#NUM!""}}"	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!
+cell-num-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#NUM!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-trailing	omission	direct	TEXT(#VALUE!,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-leading	omission	direct	TEXT(,#VALUE!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-absent	omission	direct	TEXT(#VALUE!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-empty-string	omission	direct	"TEXT(#VALUE!,"""")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-blank-cell	omission	direct	TEXT(#VALUE!,B1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-value-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#VALUE!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-value-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#VALUE!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-expr	omission	direct	TEXT(1/0,)	{}	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+omit-div-expr-first	omission	direct	TEXT(,1/0)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-numeric	omission	direct	TEXT(1,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-both	omission	direct	TEXT(,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-none	omission	direct	TEXT()	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-one-arg	omission	direct	TEXT(1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-empty-format	omission	direct	"TEXT(1,"""")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-missing-first	omission	direct	"TEXT(,""[h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-empty-first	omission	direct	"TEXT("""",""[h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-zero	omission	direct	"TEXT(0,""[h]:mm"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-blank-first	omission	direct	"TEXT(A1,""[h]:mm"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-blank-format	omission	direct	TEXT(1,B1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-oversize	omission	direct	TEXT(106751991167300+3/4,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-very-large	omission	direct	TEXT(1E308,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-excess-arg	omission	direct	"TEXT(#REF!,""[h]"",)"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-ref-na	arguments	direct	TEXT(#REF!,#N/A)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-na-ref	arguments	direct	TEXT(#N/A,#REF!)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-div-ref	arguments	direct	TEXT(1/0,#REF!)	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-ref-div	arguments	direct	TEXT(#REF!,1/0)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-oversize-ref	arguments	direct	TEXT(106751991167300+3/4,#REF!)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-huge-na	arguments	direct	TEXT(1E308,#N/A)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-ref-unicode	arguments	direct	"TEXT(#REF!,""[h]\:Ⅰ"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-na-late	arguments	direct	"TEXT(#N/A,""[ss]\:mm"")"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-ref-ascii	arguments	direct	"TEXT(#REF!,""[h]:I"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-div-colour	arguments	direct	"TEXT(1/0,""[Red][h]:mm"")"	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-ref-broken	arguments	direct	"TEXT(#REF!,""[h:mm"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-bad-text-unicode	arguments	direct	"TEXT(""not-a-number"",""[h]:Ⅰ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-two-errors	arguments	direct	TEXT(A1,B1)	"{""A1"": {""error"": ""#REF!""}, ""B1"": {""error"": ""#N/A""}}"	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-reverse-errors	arguments	direct	TEXT(A1,B1)	"{""A1"": {""error"": ""#N/A""}, ""B1"": {""error"": ""#REF!""}}"	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-format-error	arguments	direct	TEXT(106751991167300+3/4,A1)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-value-error	arguments	direct	"TEXT(A1,""[h]:Ⅰ"")"	"{""A1"": {""error"": ""#REF!""}}"	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-unicode-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[h]\\:Ⅰ""}"	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!
+mixed-unicode-cell-over	arguments	direct	TEXT(106751991167300+3/4,A1)	"{""A1"": ""[h]\\:Ⅰ""}"	text 2562047788015218\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+mixed-ascii-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[h]\\:I""}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-mm-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[ss]\\:mm""}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!

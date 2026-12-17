@@ -1,0 +1,913 @@
+id	group	route	formula without leading equals	cells	head-python	head-debug	head-release	bounded-python	bounded-debug	bounded-release	format-python	format-debug	format-release
+roman-I-literal-one	format	direct	"TEXT(1,""[h]\:Ⅰ"")"	{}	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:Ⅰ""),""caught"")"	{}	text 24\:Ⅰ	text caught	text caught	text 24\:Ⅰ	text caught	text caught	text 24\:Ⅰ	text caught	text caught
+roman-I-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:Ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-I-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:Ⅰ"")"	{}	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:Ⅰ""),""caught"")"	{}	text 2562047788015215\:Ⅰ	text caught	text caught	text 2562047788015215\:Ⅰ	text caught	text caught	text 2562047788015215\:Ⅰ	text caught	text caught
+roman-I-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:Ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-I-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:Ⅰ"")"	{}	text 2562047788015215\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:Ⅰ""),""caught"")"	{}	text 2562047788015215\:Ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:Ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:Ⅰ"")"	{}	text 2562047788015218\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:Ⅰ""),""caught"")"	{}	text 2562047788015218\:Ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:Ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-literal-day	format	direct	"TEXT(106751991167301,""[h]\:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:Ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-literal-huge	format	direct	"TEXT(1E308,""[h]\:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:Ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-plain-one	format	direct	"TEXT(1,""[h]:Ⅰ"")"	{}	text 24:Ⅰ	error #VALUE!	error #VALUE!	text 24:Ⅰ	error #VALUE!	error #VALUE!	text 24:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:Ⅰ""),""caught"")"	{}	text 24:Ⅰ	text caught	text caught	text 24:Ⅰ	text caught	text caught	text 24:Ⅰ	text caught	text caught
+roman-I-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:Ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-I-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:Ⅰ"")"	{}	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:Ⅰ	error #VALUE!	error #VALUE!
+roman-I-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:Ⅰ""),""caught"")"	{}	text 2562047788015215:Ⅰ	text caught	text caught	text 2562047788015215:Ⅰ	text caught	text caught	text 2562047788015215:Ⅰ	text caught	text caught
+roman-I-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:Ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-I-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:Ⅰ"")"	{}	text 2562047788015215:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:Ⅰ""),""caught"")"	{}	text 2562047788015215:Ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:Ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:Ⅰ"")"	{}	text 2562047788015218:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:Ⅰ""),""caught"")"	{}	text 2562047788015218:Ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:Ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-plain-day	format	direct	"TEXT(106751991167301,""[h]:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:Ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-I-plain-huge	format	direct	"TEXT(1E308,""[h]:Ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-I-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-I-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:Ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-literal-one	format	direct	"TEXT(1,""[h]\:ⅰ"")"	{}	text 24\:ⅰ	error #VALUE!	error #VALUE!	text 24\:ⅰ	error #VALUE!	error #VALUE!	text 24\:ⅰ	error #VALUE!	error #VALUE!
+roman-i-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:ⅰ""),""caught"")"	{}	text 24\:ⅰ	text caught	text caught	text 24\:ⅰ	text caught	text caught	text 24\:ⅰ	text caught	text caught
+roman-i-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-i-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ⅰ"")"	{}	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215\:ⅰ	error #VALUE!	error #VALUE!
+roman-i-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:ⅰ""),""caught"")"	{}	text 2562047788015215\:ⅰ	text caught	text caught	text 2562047788015215\:ⅰ	text caught	text caught	text 2562047788015215\:ⅰ	text caught	text caught
+roman-i-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-i-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ⅰ"")"	{}	text 2562047788015215\:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:ⅰ""),""caught"")"	{}	text 2562047788015215\:ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ⅰ"")"	{}	text 2562047788015218\:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:ⅰ""),""caught"")"	{}	text 2562047788015218\:ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-literal-huge	format	direct	"TEXT(1E308,""[h]\:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-plain-one	format	direct	"TEXT(1,""[h]:ⅰ"")"	{}	text 24:ⅰ	error #VALUE!	error #VALUE!	text 24:ⅰ	error #VALUE!	error #VALUE!	text 24:ⅰ	error #VALUE!	error #VALUE!
+roman-i-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:ⅰ""),""caught"")"	{}	text 24:ⅰ	text caught	text caught	text 24:ⅰ	text caught	text caught	text 24:ⅰ	text caught	text caught
+roman-i-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-i-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ⅰ"")"	{}	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!	text 2562047788015215:ⅰ	error #VALUE!	error #VALUE!
+roman-i-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:ⅰ""),""caught"")"	{}	text 2562047788015215:ⅰ	text caught	text caught	text 2562047788015215:ⅰ	text caught	text caught	text 2562047788015215:ⅰ	text caught	text caught
+roman-i-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:ⅰ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+roman-i-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ⅰ"")"	{}	text 2562047788015215:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:ⅰ""),""caught"")"	{}	text 2562047788015215:ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ⅰ"")"	{}	text 2562047788015218:ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:ⅰ""),""caught"")"	{}	text 2562047788015218:ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:ⅰ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-plain-day	format	direct	"TEXT(106751991167301,""[h]:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+roman-i-plain-huge	format	direct	"TEXT(1E308,""[h]:ⅰ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+roman-i-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+roman-i-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:ⅰ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-literal-one	format	direct	"TEXT(1,""[h]\:ͅ"")"	{}	text 24\:ͅ	error #VALUE!	error #VALUE!	text 24\:ͅ	error #VALUE!	error #VALUE!	text 24\:ͅ	error #VALUE!	error #VALUE!
+combining-iota-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:ͅ""),""caught"")"	{}	text 24\:ͅ	text caught	text caught	text 24\:ͅ	text caught	text caught	text 24\:ͅ	text caught	text caught
+combining-iota-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:ͅ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+combining-iota-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ͅ"")"	{}	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215\:ͅ	error #VALUE!	error #VALUE!
+combining-iota-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:ͅ""),""caught"")"	{}	text 2562047788015215\:ͅ	text caught	text caught	text 2562047788015215\:ͅ	text caught	text caught	text 2562047788015215\:ͅ	text caught	text caught
+combining-iota-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:ͅ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+combining-iota-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ͅ"")"	{}	text 2562047788015215\:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:ͅ""),""caught"")"	{}	text 2562047788015215\:ͅ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:ͅ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ͅ"")"	{}	text 2562047788015218\:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:ͅ""),""caught"")"	{}	text 2562047788015218\:ͅ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:ͅ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:ͅ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:ͅ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-literal-huge	format	direct	"TEXT(1E308,""[h]\:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:ͅ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:ͅ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-plain-one	format	direct	"TEXT(1,""[h]:ͅ"")"	{}	text 24:ͅ	error #VALUE!	error #VALUE!	text 24:ͅ	error #VALUE!	error #VALUE!	text 24:ͅ	error #VALUE!	error #VALUE!
+combining-iota-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:ͅ""),""caught"")"	{}	text 24:ͅ	text caught	text caught	text 24:ͅ	text caught	text caught	text 24:ͅ	text caught	text caught
+combining-iota-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:ͅ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+combining-iota-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ͅ"")"	{}	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!	text 2562047788015215:ͅ	error #VALUE!	error #VALUE!
+combining-iota-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:ͅ""),""caught"")"	{}	text 2562047788015215:ͅ	text caught	text caught	text 2562047788015215:ͅ	text caught	text caught	text 2562047788015215:ͅ	text caught	text caught
+combining-iota-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:ͅ""))"	{}	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+combining-iota-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ͅ"")"	{}	text 2562047788015215:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:ͅ""),""caught"")"	{}	text 2562047788015215:ͅ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:ͅ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ͅ"")"	{}	text 2562047788015218:ͅ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:ͅ""),""caught"")"	{}	text 2562047788015218:ͅ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:ͅ""))"	{}	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-plain-day	format	direct	"TEXT(106751991167301,""[h]:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:ͅ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:ͅ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-iota-plain-huge	format	direct	"TEXT(1E308,""[h]:ͅ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+combining-iota-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:ͅ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-iota-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:ͅ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+combining-acute-literal-one	format	direct	"TEXT(1,""[h]\:́"")"	{}	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́
+combining-acute-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:́""),""caught"")"	{}	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́	text 24\:́
+combining-acute-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:́""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+combining-acute-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:́"")"	{}	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́
+combining-acute-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:́""),""caught"")"	{}	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́	text 2562047788015215\:́
+combining-acute-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:́""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+combining-acute-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:́"")"	{}	text 2562047788015215\:́	PANIC	text -2562047788015215\:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:́""),""caught"")"	{}	text 2562047788015215\:́	PANIC	text -2562047788015215\:́	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:́""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:́"")"	{}	text 2562047788015218\:́	PANIC	text -2562047788015213\:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:́""),""caught"")"	{}	text 2562047788015218\:́	PANIC	text -2562047788015213\:́	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:́""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-literal-day	format	direct	"TEXT(106751991167301,""[h]\:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:́""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:́""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-literal-huge	format	direct	"TEXT(1E308,""[h]\:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:́""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:́""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-plain-one	format	direct	"TEXT(1,""[h]:́"")"	{}	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́
+combining-acute-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:́""),""caught"")"	{}	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́	text 24:́
+combining-acute-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:́""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+combining-acute-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:́"")"	{}	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́
+combining-acute-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:́""),""caught"")"	{}	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́	text 2562047788015215:́
+combining-acute-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:́""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+combining-acute-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:́"")"	{}	text 2562047788015215:́	PANIC	text -2562047788015215:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:́""),""caught"")"	{}	text 2562047788015215:́	PANIC	text -2562047788015215:́	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:́""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:́"")"	{}	text 2562047788015218:́	PANIC	text -2562047788015213:́	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:́""),""caught"")"	{}	text 2562047788015218:́	PANIC	text -2562047788015213:́	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:́""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-plain-day	format	direct	"TEXT(106751991167301,""[h]:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:́""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:́""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+combining-acute-plain-huge	format	direct	"TEXT(1E308,""[h]:́"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+combining-acute-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:́""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+combining-acute-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:́""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+e-acute-literal-one	format	direct	"TEXT(1,""[h]\:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:é""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+e-acute-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:é""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+e-acute-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:é""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:é""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:é""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:é""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-literal-day	format	direct	"TEXT(106751991167301,""[h]\:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:é""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-literal-huge	format	direct	"TEXT(1E308,""[h]\:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:é""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-plain-one	format	direct	"TEXT(1,""[h]:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:é""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+e-acute-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:é"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:é""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+e-acute-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:é""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:é""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:é"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:é""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:é""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-plain-day	format	direct	"TEXT(106751991167301,""[h]:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:é""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+e-acute-plain-huge	format	direct	"TEXT(1E308,""[h]:é"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+e-acute-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:é""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+e-acute-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:é""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-literal-one	format	direct	"TEXT(1,""[h]\:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:一""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cjk-one-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:一""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cjk-one-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:一""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:一""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:一""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:一""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-literal-day	format	direct	"TEXT(106751991167301,""[h]\:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:一""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-literal-huge	format	direct	"TEXT(1E308,""[h]\:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:一""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-plain-one	format	direct	"TEXT(1,""[h]:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:一""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cjk-one-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:一"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:一""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cjk-one-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:一""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:一""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:一"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:一""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:一""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-plain-day	format	direct	"TEXT(106751991167301,""[h]:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:一""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+cjk-one-plain-huge	format	direct	"TEXT(1E308,""[h]:一"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+cjk-one-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:一""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cjk-one-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:一""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-literal-one	format	direct	"TEXT(1,""[h]\:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:ſ""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+long-s-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:ſ""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+long-s-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:ſ""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:ſ""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:ſ""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:ſ""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-literal-day	format	direct	"TEXT(106751991167301,""[h]\:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:ſ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-literal-huge	format	direct	"TEXT(1E308,""[h]\:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:ſ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-plain-one	format	direct	"TEXT(1,""[h]:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:ſ""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+long-s-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:ſ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:ſ""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+long-s-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:ſ""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:ſ""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:ſ"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:ſ""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:ſ""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-plain-day	format	direct	"TEXT(106751991167301,""[h]:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:ſ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+long-s-plain-huge	format	direct	"TEXT(1E308,""[h]:ſ"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+long-s-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:ſ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+long-s-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:ſ""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-literal-one	format	direct	"TEXT(1,""[h]\:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:I""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-I-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:I""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-I-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:I""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:I""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:I""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:I""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-literal-day	format	direct	"TEXT(106751991167301,""[h]\:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:I""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-literal-huge	format	direct	"TEXT(1E308,""[h]\:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:I""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-plain-one	format	direct	"TEXT(1,""[h]:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:I""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-I-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:I"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:I""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-I-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:I""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:I""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:I"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:I""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:I""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-plain-day	format	direct	"TEXT(106751991167301,""[h]:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:I""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-I-plain-huge	format	direct	"TEXT(1E308,""[h]:I"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-I-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-I-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:I""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-literal-one	format	direct	"TEXT(1,""[h]\:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:i""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-i-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:i""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-i-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:i""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:i""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:i""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:i""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-literal-day	format	direct	"TEXT(106751991167301,""[h]\:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:i""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-literal-huge	format	direct	"TEXT(1E308,""[h]\:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:i""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-plain-one	format	direct	"TEXT(1,""[h]:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:i""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-i-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:i"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:i""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-i-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:i""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:i""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:i"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:i""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:i""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-plain-day	format	direct	"TEXT(106751991167301,""[h]:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:i""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-i-plain-huge	format	direct	"TEXT(1E308,""[h]:i"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-i-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:i""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-i-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:i""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-one-literal-one	format	direct	"TEXT(1,""[h]\:1"")"	{}	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1
+ascii-one-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:1""),""caught"")"	{}	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1	text 24\:1
+ascii-one-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:1""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-one-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:1"")"	{}	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1
+ascii-one-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:1""),""caught"")"	{}	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1	text 2562047788015215\:1
+ascii-one-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:1""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-one-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:1"")"	{}	text 2562047788015215\:1	PANIC	text -2562047788015215\:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:1""),""caught"")"	{}	text 2562047788015215\:1	PANIC	text -2562047788015215\:1	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:1""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:1"")"	{}	text 2562047788015218\:1	PANIC	text -2562047788015213\:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:1""),""caught"")"	{}	text 2562047788015218\:1	PANIC	text -2562047788015213\:1	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:1""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-literal-day	format	direct	"TEXT(106751991167301,""[h]\:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:1""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:1""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-literal-huge	format	direct	"TEXT(1E308,""[h]\:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:1""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:1""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-plain-one	format	direct	"TEXT(1,""[h]:1"")"	{}	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1
+ascii-one-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:1""),""caught"")"	{}	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1	text 24:1
+ascii-one-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:1""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-one-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:1"")"	{}	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1
+ascii-one-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:1""),""caught"")"	{}	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1	text 2562047788015215:1
+ascii-one-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:1""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-one-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:1"")"	{}	text 2562047788015215:1	PANIC	text -2562047788015215:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:1""),""caught"")"	{}	text 2562047788015215:1	PANIC	text -2562047788015215:1	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:1""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:1"")"	{}	text 2562047788015218:1	PANIC	text -2562047788015213:1	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:1""),""caught"")"	{}	text 2562047788015218:1	PANIC	text -2562047788015213:1	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:1""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-plain-day	format	direct	"TEXT(106751991167301,""[h]:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:1""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:1""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-one-plain-huge	format	direct	"TEXT(1E308,""[h]:1"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-one-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:1""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-one-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:1""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-X-literal-one	format	direct	"TEXT(1,""[h]\:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:X""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-X-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:X""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-X-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:X""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:X""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:X""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:X""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-literal-day	format	direct	"TEXT(106751991167301,""[h]\:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:X""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-literal-huge	format	direct	"TEXT(1E308,""[h]\:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:X""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-plain-one	format	direct	"TEXT(1,""[h]:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:X""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-X-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:X"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:X""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+ascii-X-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:X""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:X""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:X"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:X""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:X""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-plain-day	format	direct	"TEXT(106751991167301,""[h]:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:X""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-X-plain-huge	format	direct	"TEXT(1E308,""[h]:X"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+ascii-X-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:X""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-X-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:X""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+ascii-s-literal-one	format	direct	"TEXT(1,""[h]\:s"")"	{}	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0
+ascii-s-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:s""),""caught"")"	{}	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0	text 24\:0
+ascii-s-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:s""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-s-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:s"")"	{}	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30
+ascii-s-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:s""),""caught"")"	{}	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30	text 2562047788015215\:30
+ascii-s-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:s""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-s-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:s"")"	{}	text 2562047788015215\:0	PANIC	text -2562047788015215\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:s""),""caught"")"	{}	text 2562047788015215\:0	PANIC	text -2562047788015215\:-16	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:s""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:s"")"	{}	text 2562047788015218\:0	PANIC	text -2562047788015213\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:s""),""caught"")"	{}	text 2562047788015218\:0	PANIC	text -2562047788015213\:-16	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:s""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-literal-day	format	direct	"TEXT(106751991167301,""[h]\:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:s""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:s""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-literal-huge	format	direct	"TEXT(1E308,""[h]\:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:s""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:s""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-plain-one	format	direct	"TEXT(1,""[h]:s"")"	{}	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0
+ascii-s-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:s""),""caught"")"	{}	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0	text 24:0
+ascii-s-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:s""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-s-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:s"")"	{}	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30
+ascii-s-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:s""),""caught"")"	{}	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30	text 2562047788015215:30
+ascii-s-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:s""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-s-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:s"")"	{}	text 2562047788015215:0	PANIC	text -2562047788015215:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:s""),""caught"")"	{}	text 2562047788015215:0	PANIC	text -2562047788015215:-16	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:s""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:s"")"	{}	text 2562047788015218:0	PANIC	text -2562047788015213:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:s""),""caught"")"	{}	text 2562047788015218:0	PANIC	text -2562047788015213:-16	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:s""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-plain-day	format	direct	"TEXT(106751991167301,""[h]:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:s""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:s""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-s-plain-huge	format	direct	"TEXT(1E308,""[h]:s"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-s-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:s""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-s-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:s""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-literal-one	format	direct	"TEXT(1,""[h]\:mm"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+ascii-mm-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:mm""),""caught"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+ascii-mm-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-mm-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:mm"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+ascii-mm-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:mm""),""caught"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+ascii-mm-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-mm-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:mm"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:mm""),""caught"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:mm""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:mm"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:mm""),""caught"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:mm""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-literal-day	format	direct	"TEXT(106751991167301,""[h]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-literal-huge	format	direct	"TEXT(1E308,""[h]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-plain-one	format	direct	"TEXT(1,""[h]:mm"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+ascii-mm-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:mm""),""caught"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+ascii-mm-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-mm-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:mm"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+ascii-mm-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:mm""),""caught"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+ascii-mm-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+ascii-mm-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:mm"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:mm""),""caught"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:mm""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:mm"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:mm""),""caught"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:mm""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-plain-day	format	direct	"TEXT(106751991167301,""[h]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+ascii-mm-plain-huge	format	direct	"TEXT(1E308,""[h]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+ascii-mm-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+ascii-mm-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+seconds-mm-literal-one	format	direct	"TEXT(1,""[ss]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-one	format	iferror	"IFERROR(TEXT(1,""[ss]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[ss]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+seconds-mm-literal-last	format	direct	"TEXT(106751991167300+41/64,""[ss]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[ss]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[ss]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+seconds-mm-literal-next	format	direct	"TEXT(106751991167300+42/64,""[ss]\:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[ss]\:mm""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[ss]\:mm""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[ss]\:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[ss]\:mm""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[ss]\:mm""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-literal-day	format	direct	"TEXT(106751991167301,""[ss]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[ss]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[ss]\:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-literal-huge	format	direct	"TEXT(1E308,""[ss]\:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[ss]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[ss]\:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-one	format	direct	"TEXT(1,""[ss]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-one	format	iferror	"IFERROR(TEXT(1,""[ss]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[ss]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-last	format	direct	"TEXT(106751991167300+41/64,""[ss]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[ss]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[ss]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-next	format	direct	"TEXT(106751991167300+42/64,""[ss]:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[ss]:mm""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[ss]:mm""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[ss]:mm"")"	{}	error #VALUE!	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[ss]:mm""),""caught"")"	{}	text caught	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[ss]:mm""))"	{}	number 3	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-day	format	direct	"TEXT(106751991167301,""[ss]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[ss]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[ss]:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+seconds-mm-plain-huge	format	direct	"TEXT(1E308,""[ss]:mm"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!	error #VALUE!
+seconds-mm-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[ss]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+seconds-mm-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[ss]:mm""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 3	number 3.0	number 3.0
+minutes-ss-literal-one	format	direct	"TEXT(1,""[mm]\:ss"")"	{}	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00
+minutes-ss-literal-one	format	iferror	"IFERROR(TEXT(1,""[mm]\:ss""),""caught"")"	{}	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00	text 1440\:00
+minutes-ss-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[mm]\:ss""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+minutes-ss-literal-last	format	direct	"TEXT(106751991167300+41/64,""[mm]\:ss"")"	{}	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30
+minutes-ss-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[mm]\:ss""),""caught"")"	{}	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30	text 153722867280912922\:30
+minutes-ss-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[mm]\:ss""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+minutes-ss-literal-next	format	direct	"TEXT(106751991167300+42/64,""[mm]\:ss"")"	{}	text 153722867280912945\:00	PANIC	text -153722867280912915\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[mm]\:ss""),""caught"")"	{}	text 153722867280912945\:00	PANIC	text -153722867280912915\:-16	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[mm]\:ss""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[mm]\:ss"")"	{}	text 153722867280913080\:00	PANIC	text -153722867280912780\:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[mm]\:ss""),""caught"")"	{}	text 153722867280913080\:00	PANIC	text -153722867280912780\:-16	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[mm]\:ss""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-literal-day	format	direct	"TEXT(106751991167301,""[mm]\:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[mm]\:ss""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[mm]\:ss""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-literal-huge	format	direct	"TEXT(1E308,""[mm]\:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[mm]\:ss""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[mm]\:ss""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-plain-one	format	direct	"TEXT(1,""[mm]:ss"")"	{}	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00
+minutes-ss-plain-one	format	iferror	"IFERROR(TEXT(1,""[mm]:ss""),""caught"")"	{}	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00	text 1440:00
+minutes-ss-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[mm]:ss""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+minutes-ss-plain-last	format	direct	"TEXT(106751991167300+41/64,""[mm]:ss"")"	{}	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30
+minutes-ss-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[mm]:ss""),""caught"")"	{}	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30	text 153722867280912922:30
+minutes-ss-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[mm]:ss""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+minutes-ss-plain-next	format	direct	"TEXT(106751991167300+42/64,""[mm]:ss"")"	{}	text 153722867280912945:00	PANIC	text -153722867280912915:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[mm]:ss""),""caught"")"	{}	text 153722867280912945:00	PANIC	text -153722867280912915:-16	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[mm]:ss""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[mm]:ss"")"	{}	text 153722867280913080:00	PANIC	text -153722867280912780:-16	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[mm]:ss""),""caught"")"	{}	text 153722867280913080:00	PANIC	text -153722867280912780:-16	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[mm]:ss""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-plain-day	format	direct	"TEXT(106751991167301,""[mm]:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[mm]:ss""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[mm]:ss""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+minutes-ss-plain-huge	format	direct	"TEXT(1E308,""[mm]:ss"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+minutes-ss-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[mm]:ss""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+minutes-ss-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[mm]:ss""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+colour-literal-one	format	direct	"TEXT(1,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-one	format	iferror	"IFERROR(TEXT(1,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-literal-last	format	direct	"TEXT(106751991167300+41/64,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-literal-next	format	direct	"TEXT(106751991167300+42/64,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-literal-day	format	direct	"TEXT(106751991167301,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-literal-huge	format	direct	"TEXT(1E308,""[Red][h]\:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[Red][h]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[Red][h]\:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-one	format	direct	"TEXT(1,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-one	format	iferror	"IFERROR(TEXT(1,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-last	format	direct	"TEXT(106751991167300+41/64,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-next	format	direct	"TEXT(106751991167300+42/64,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-day	format	direct	"TEXT(106751991167301,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+colour-plain-huge	format	direct	"TEXT(1E308,""[Red][h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+colour-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+colour-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[Red][h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-one	format	direct	"TEXT(1,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-one	format	iferror	"IFERROR(TEXT(1,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-last	format	direct	"TEXT(106751991167300+41/64,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-next	format	direct	"TEXT(106751991167300+42/64,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-day	format	direct	"TEXT(106751991167301,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-literal-huge	format	direct	"TEXT(1E308,""[h]\:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]\:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]\:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-one	format	direct	"TEXT(1,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-one	format	iferror	"IFERROR(TEXT(1,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-last	format	direct	"TEXT(106751991167300+41/64,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-next	format	direct	"TEXT(106751991167300+42/64,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-day	format	direct	"TEXT(106751991167301,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+second-unit-plain-huge	format	direct	"TEXT(1E308,""[h]:[mm]"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+second-unit-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[h]:[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+second-unit-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[h]:[mm]""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+hours-upper-literal-one	format	direct	"TEXT(1,""[H]\:MM"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+hours-upper-literal-one	format	iferror	"IFERROR(TEXT(1,""[H]\:MM""),""caught"")"	{}	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00	text 24\:00
+hours-upper-literal-one	format	type	"ERROR.TYPE(TEXT(1,""[H]\:MM""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+hours-upper-literal-last	format	direct	"TEXT(106751991167300+41/64,""[H]\:MM"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+hours-upper-literal-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[H]\:MM""),""caught"")"	{}	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22	text 2562047788015215\:22
+hours-upper-literal-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[H]\:MM""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+hours-upper-literal-next	format	direct	"TEXT(106751991167300+42/64,""[H]\:MM"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[H]\:MM""),""caught"")"	{}	text 2562047788015215\:45	PANIC	text -2562047788015215\:-15	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-literal-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[H]\:MM""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-literal-partial	format	direct	"TEXT(106751991167300+3/4,""[H]\:MM"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[H]\:MM""),""caught"")"	{}	text 2562047788015218\:00	PANIC	text -2562047788015213\:00	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-literal-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[H]\:MM""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-literal-day	format	direct	"TEXT(106751991167301,""[H]\:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-day	format	iferror	"IFERROR(TEXT(106751991167301,""[H]\:MM""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-literal-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[H]\:MM""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-literal-huge	format	direct	"TEXT(1E308,""[H]\:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-literal-huge	format	iferror	"IFERROR(TEXT(1E308,""[H]\:MM""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-literal-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[H]\:MM""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-plain-one	format	direct	"TEXT(1,""[H]:MM"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+hours-upper-plain-one	format	iferror	"IFERROR(TEXT(1,""[H]:MM""),""caught"")"	{}	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00	text 24:00
+hours-upper-plain-one	format	type	"ERROR.TYPE(TEXT(1,""[H]:MM""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+hours-upper-plain-last	format	direct	"TEXT(106751991167300+41/64,""[H]:MM"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+hours-upper-plain-last	format	iferror	"IFERROR(TEXT(106751991167300+41/64,""[H]:MM""),""caught"")"	{}	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22	text 2562047788015215:22
+hours-upper-plain-last	format	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[H]:MM""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+hours-upper-plain-next	format	direct	"TEXT(106751991167300+42/64,""[H]:MM"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-next	format	iferror	"IFERROR(TEXT(106751991167300+42/64,""[H]:MM""),""caught"")"	{}	text 2562047788015215:45	PANIC	text -2562047788015215:-15	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-plain-next	format	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[H]:MM""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-plain-partial	format	direct	"TEXT(106751991167300+3/4,""[H]:MM"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-partial	format	iferror	"IFERROR(TEXT(106751991167300+3/4,""[H]:MM""),""caught"")"	{}	text 2562047788015218:00	PANIC	text -2562047788015213:00	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-plain-partial	format	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[H]:MM""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-plain-day	format	direct	"TEXT(106751991167301,""[H]:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-day	format	iferror	"IFERROR(TEXT(106751991167301,""[H]:MM""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-plain-day	format	type	"ERROR.TYPE(TEXT(106751991167301,""[H]:MM""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+hours-upper-plain-huge	format	direct	"TEXT(1E308,""[H]:MM"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+hours-upper-plain-huge	format	iferror	"IFERROR(TEXT(1E308,""[H]:MM""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+hours-upper-plain-huge	format	type	"ERROR.TYPE(TEXT(1E308,""[H]:MM""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-h-one	valid	direct	"TEXT(1,""[h]"")"	{}	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24
+bare-h-one	valid	iferror	"IFERROR(TEXT(1,""[h]""),""caught"")"	{}	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24	text 24
+bare-h-one	valid	type	"ERROR.TYPE(TEXT(1,""[h]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-mm-one	valid	direct	"TEXT(1,""[mm]"")"	{}	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440
+bare-mm-one	valid	iferror	"IFERROR(TEXT(1,""[mm]""),""caught"")"	{}	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440	text 1440
+bare-mm-one	valid	type	"ERROR.TYPE(TEXT(1,""[mm]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-ss-one	valid	direct	"TEXT(1,""[ss]"")"	{}	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400
+bare-ss-one	valid	iferror	"IFERROR(TEXT(1,""[ss]""),""caught"")"	{}	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400	text 86400
+bare-ss-one	valid	type	"ERROR.TYPE(TEXT(1,""[ss]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-h-last	valid	direct	"TEXT(106751991167300+41/64,""[h]"")"	{}	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215
+bare-h-last	valid	iferror	"IFERROR(TEXT(106751991167300+41/64,""[h]""),""caught"")"	{}	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215	text 2562047788015215
+bare-h-last	valid	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[h]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-mm-last	valid	direct	"TEXT(106751991167300+41/64,""[mm]"")"	{}	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922
+bare-mm-last	valid	iferror	"IFERROR(TEXT(106751991167300+41/64,""[mm]""),""caught"")"	{}	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922	text 153722867280912922
+bare-mm-last	valid	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[mm]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-ss-last	valid	direct	"TEXT(106751991167300+41/64,""[ss]"")"	{}	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350
+bare-ss-last	valid	iferror	"IFERROR(TEXT(106751991167300+41/64,""[ss]""),""caught"")"	{}	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350	text 9223372036854775350
+bare-ss-last	valid	type	"ERROR.TYPE(TEXT(106751991167300+41/64,""[ss]""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+bare-h-next	valid	direct	"TEXT(106751991167300+42/64,""[h]"")"	{}	text 2562047788015215	PANIC	text -2562047788015215	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-next	valid	iferror	"IFERROR(TEXT(106751991167300+42/64,""[h]""),""caught"")"	{}	text 2562047788015215	PANIC	text -2562047788015215	text caught	text caught	text caught	text caught	text caught	text caught
+bare-h-next	valid	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[h]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-mm-next	valid	direct	"TEXT(106751991167300+42/64,""[mm]"")"	{}	text 153722867280912945	PANIC	text -153722867280912915	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-next	valid	iferror	"IFERROR(TEXT(106751991167300+42/64,""[mm]""),""caught"")"	{}	text 153722867280912945	PANIC	text -153722867280912915	text caught	text caught	text caught	text caught	text caught	text caught
+bare-mm-next	valid	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[mm]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-ss-next	valid	direct	"TEXT(106751991167300+42/64,""[ss]"")"	{}	text 9223372036854776700	PANIC	text -9223372036854774916	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-next	valid	iferror	"IFERROR(TEXT(106751991167300+42/64,""[ss]""),""caught"")"	{}	text 9223372036854776700	PANIC	text -9223372036854774916	text caught	text caught	text caught	text caught	text caught	text caught
+bare-ss-next	valid	type	"ERROR.TYPE(TEXT(106751991167300+42/64,""[ss]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-h-partial	valid	direct	"TEXT(106751991167300+3/4,""[h]"")"	{}	text 2562047788015218	PANIC	text -2562047788015213	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-partial	valid	iferror	"IFERROR(TEXT(106751991167300+3/4,""[h]""),""caught"")"	{}	text 2562047788015218	PANIC	text -2562047788015213	text caught	text caught	text caught	text caught	text caught	text caught
+bare-h-partial	valid	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[h]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-mm-partial	valid	direct	"TEXT(106751991167300+3/4,""[mm]"")"	{}	text 153722867280913080	PANIC	text -153722867280912780	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-partial	valid	iferror	"IFERROR(TEXT(106751991167300+3/4,""[mm]""),""caught"")"	{}	text 153722867280913080	PANIC	text -153722867280912780	text caught	text caught	text caught	text caught	text caught	text caught
+bare-mm-partial	valid	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[mm]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-ss-partial	valid	direct	"TEXT(106751991167300+3/4,""[ss]"")"	{}	text 9223372036854784800	PANIC	text -9223372036854766816	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-partial	valid	iferror	"IFERROR(TEXT(106751991167300+3/4,""[ss]""),""caught"")"	{}	text 9223372036854784800	PANIC	text -9223372036854766816	text caught	text caught	text caught	text caught	text caught	text caught
+bare-ss-partial	valid	type	"ERROR.TYPE(TEXT(106751991167300+3/4,""[ss]""))"	{}	error #N/A	PANIC	error #N/A	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-h-day	valid	direct	"TEXT(106751991167301,""[h]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-day	valid	iferror	"IFERROR(TEXT(106751991167301,""[h]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-h-day	valid	type	"ERROR.TYPE(TEXT(106751991167301,""[h]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-mm-day	valid	direct	"TEXT(106751991167301,""[mm]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-day	valid	iferror	"IFERROR(TEXT(106751991167301,""[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-mm-day	valid	type	"ERROR.TYPE(TEXT(106751991167301,""[mm]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-ss-day	valid	direct	"TEXT(106751991167301,""[ss]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-day	valid	iferror	"IFERROR(TEXT(106751991167301,""[ss]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-ss-day	valid	type	"ERROR.TYPE(TEXT(106751991167301,""[ss]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-h-huge	valid	direct	"TEXT(1E308,""[h]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-h-huge	valid	iferror	"IFERROR(TEXT(1E308,""[h]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-h-huge	valid	type	"ERROR.TYPE(TEXT(1E308,""[h]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-mm-huge	valid	direct	"TEXT(1E308,""[mm]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-mm-huge	valid	iferror	"IFERROR(TEXT(1E308,""[mm]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-mm-huge	valid	type	"ERROR.TYPE(TEXT(1E308,""[mm]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+bare-ss-huge	valid	direct	"TEXT(1E308,""[ss]"")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+bare-ss-huge	valid	iferror	"IFERROR(TEXT(1E308,""[ss]""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+bare-ss-huge	valid	type	"ERROR.TYPE(TEXT(1E308,""[ss]""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+omit-ref-trailing	omission	direct	TEXT(#REF!,)	{}	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!
+omit-ref-trailing	omission	iferror	"IFERROR(TEXT(#REF!,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-ref-trailing	omission	type	ERROR.TYPE(TEXT(#REF!,))	{}	number 4	number 3.0	number 3.0	number 4	number 3.0	number 3.0	number 4	number 3.0	number 3.0
+omit-ref-leading	omission	direct	TEXT(,#REF!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-ref-leading	omission	iferror	"IFERROR(TEXT(,#REF!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-ref-leading	omission	type	ERROR.TYPE(TEXT(,#REF!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-ref-absent	omission	direct	TEXT(#REF!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-ref-absent	omission	iferror	"IFERROR(TEXT(#REF!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-ref-absent	omission	type	ERROR.TYPE(TEXT(#REF!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-ref-empty-string	omission	direct	"TEXT(#REF!,"""")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+omit-ref-empty-string	omission	iferror	"IFERROR(TEXT(#REF!,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-ref-empty-string	omission	type	"ERROR.TYPE(TEXT(#REF!,""""))"	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+omit-ref-blank-cell	omission	direct	TEXT(#REF!,B1)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+omit-ref-blank-cell	omission	iferror	"IFERROR(TEXT(#REF!,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-ref-blank-cell	omission	type	ERROR.TYPE(TEXT(#REF!,B1))	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+cell-ref-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#REF!""}}"	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!	error #REF!	error #VALUE!	error #VALUE!
+cell-ref-trailing	omission	iferror	"IFERROR(TEXT(A1,),""caught"")"	"{""A1"": {""error"": ""#REF!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-ref-trailing	omission	type	ERROR.TYPE(TEXT(A1,))	"{""A1"": {""error"": ""#REF!""}}"	number 4	number 3.0	number 3.0	number 4	number 3.0	number 3.0	number 4	number 3.0	number 3.0
+cell-ref-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#REF!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-ref-leading	omission	iferror	"IFERROR(TEXT(,A1),""caught"")"	"{""A1"": {""error"": ""#REF!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-ref-leading	omission	type	ERROR.TYPE(TEXT(,A1))	"{""A1"": {""error"": ""#REF!""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-na-trailing	omission	direct	TEXT(#N/A,)	{}	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!
+omit-na-trailing	omission	iferror	"IFERROR(TEXT(#N/A,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-na-trailing	omission	type	ERROR.TYPE(TEXT(#N/A,))	{}	number 7	number 3.0	number 3.0	number 7	number 3.0	number 3.0	number 7	number 3.0	number 3.0
+omit-na-leading	omission	direct	TEXT(,#N/A)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-na-leading	omission	iferror	"IFERROR(TEXT(,#N/A),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-na-leading	omission	type	ERROR.TYPE(TEXT(,#N/A))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-na-absent	omission	direct	TEXT(#N/A)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-na-absent	omission	iferror	"IFERROR(TEXT(#N/A),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-na-absent	omission	type	ERROR.TYPE(TEXT(#N/A))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-na-empty-string	omission	direct	"TEXT(#N/A,"""")"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+omit-na-empty-string	omission	iferror	"IFERROR(TEXT(#N/A,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-na-empty-string	omission	type	"ERROR.TYPE(TEXT(#N/A,""""))"	{}	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+omit-na-blank-cell	omission	direct	TEXT(#N/A,B1)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+omit-na-blank-cell	omission	iferror	"IFERROR(TEXT(#N/A,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-na-blank-cell	omission	type	ERROR.TYPE(TEXT(#N/A,B1))	{}	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+cell-na-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#N/A""}}"	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!	error #N/A	error #VALUE!	error #VALUE!
+cell-na-trailing	omission	iferror	"IFERROR(TEXT(A1,),""caught"")"	"{""A1"": {""error"": ""#N/A""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-na-trailing	omission	type	ERROR.TYPE(TEXT(A1,))	"{""A1"": {""error"": ""#N/A""}}"	number 7	number 3.0	number 3.0	number 7	number 3.0	number 3.0	number 7	number 3.0	number 3.0
+cell-na-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#N/A""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-na-leading	omission	iferror	"IFERROR(TEXT(,A1),""caught"")"	"{""A1"": {""error"": ""#N/A""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-na-leading	omission	type	ERROR.TYPE(TEXT(,A1))	"{""A1"": {""error"": ""#N/A""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-div-trailing	omission	direct	TEXT(#DIV/0!,)	{}	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+omit-div-trailing	omission	iferror	"IFERROR(TEXT(#DIV/0!,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-trailing	omission	type	ERROR.TYPE(TEXT(#DIV/0!,))	{}	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0
+omit-div-leading	omission	direct	TEXT(,#DIV/0!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-leading	omission	iferror	"IFERROR(TEXT(,#DIV/0!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-leading	omission	type	ERROR.TYPE(TEXT(,#DIV/0!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-div-absent	omission	direct	TEXT(#DIV/0!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-absent	omission	iferror	"IFERROR(TEXT(#DIV/0!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-absent	omission	type	ERROR.TYPE(TEXT(#DIV/0!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-div-empty-string	omission	direct	"TEXT(#DIV/0!,"""")"	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+omit-div-empty-string	omission	iferror	"IFERROR(TEXT(#DIV/0!,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-empty-string	omission	type	"ERROR.TYPE(TEXT(#DIV/0!,""""))"	{}	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0
+omit-div-blank-cell	omission	direct	TEXT(#DIV/0!,B1)	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+omit-div-blank-cell	omission	iferror	"IFERROR(TEXT(#DIV/0!,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-blank-cell	omission	type	ERROR.TYPE(TEXT(#DIV/0!,B1))	{}	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0
+cell-div-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+cell-div-trailing	omission	iferror	"IFERROR(TEXT(A1,),""caught"")"	"{""A1"": {""error"": ""#DIV/0!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-div-trailing	omission	type	ERROR.TYPE(TEXT(A1,))	"{""A1"": {""error"": ""#DIV/0!""}}"	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0
+cell-div-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-div-leading	omission	iferror	"IFERROR(TEXT(,A1),""caught"")"	"{""A1"": {""error"": ""#DIV/0!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-div-leading	omission	type	ERROR.TYPE(TEXT(,A1))	"{""A1"": {""error"": ""#DIV/0!""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-num-trailing	omission	direct	TEXT(#NUM!,)	{}	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!
+omit-num-trailing	omission	iferror	"IFERROR(TEXT(#NUM!,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-num-trailing	omission	type	ERROR.TYPE(TEXT(#NUM!,))	{}	number 6	number 3.0	number 3.0	number 6	number 3.0	number 3.0	number 6	number 3.0	number 3.0
+omit-num-leading	omission	direct	TEXT(,#NUM!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-num-leading	omission	iferror	"IFERROR(TEXT(,#NUM!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-num-leading	omission	type	ERROR.TYPE(TEXT(,#NUM!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-num-absent	omission	direct	TEXT(#NUM!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-num-absent	omission	iferror	"IFERROR(TEXT(#NUM!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-num-absent	omission	type	ERROR.TYPE(TEXT(#NUM!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-num-empty-string	omission	direct	"TEXT(#NUM!,"""")"	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+omit-num-empty-string	omission	iferror	"IFERROR(TEXT(#NUM!,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-num-empty-string	omission	type	"ERROR.TYPE(TEXT(#NUM!,""""))"	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+omit-num-blank-cell	omission	direct	TEXT(#NUM!,B1)	{}	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #NUM!
+omit-num-blank-cell	omission	iferror	"IFERROR(TEXT(#NUM!,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-num-blank-cell	omission	type	ERROR.TYPE(TEXT(#NUM!,B1))	{}	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0	number 6	number 6.0	number 6.0
+cell-num-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#NUM!""}}"	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!	error #NUM!	error #VALUE!	error #VALUE!
+cell-num-trailing	omission	iferror	"IFERROR(TEXT(A1,),""caught"")"	"{""A1"": {""error"": ""#NUM!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-num-trailing	omission	type	ERROR.TYPE(TEXT(A1,))	"{""A1"": {""error"": ""#NUM!""}}"	number 6	number 3.0	number 3.0	number 6	number 3.0	number 3.0	number 6	number 3.0	number 3.0
+cell-num-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#NUM!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-num-leading	omission	iferror	"IFERROR(TEXT(,A1),""caught"")"	"{""A1"": {""error"": ""#NUM!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-num-leading	omission	type	ERROR.TYPE(TEXT(,A1))	"{""A1"": {""error"": ""#NUM!""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-value-trailing	omission	direct	TEXT(#VALUE!,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-trailing	omission	iferror	"IFERROR(TEXT(#VALUE!,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-value-trailing	omission	type	ERROR.TYPE(TEXT(#VALUE!,))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-value-leading	omission	direct	TEXT(,#VALUE!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-leading	omission	iferror	"IFERROR(TEXT(,#VALUE!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-value-leading	omission	type	ERROR.TYPE(TEXT(,#VALUE!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-value-absent	omission	direct	TEXT(#VALUE!)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-absent	omission	iferror	"IFERROR(TEXT(#VALUE!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-value-absent	omission	type	ERROR.TYPE(TEXT(#VALUE!))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-value-empty-string	omission	direct	"TEXT(#VALUE!,"""")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-empty-string	omission	iferror	"IFERROR(TEXT(#VALUE!,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-value-empty-string	omission	type	"ERROR.TYPE(TEXT(#VALUE!,""""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-value-blank-cell	omission	direct	TEXT(#VALUE!,B1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-value-blank-cell	omission	iferror	"IFERROR(TEXT(#VALUE!,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-value-blank-cell	omission	type	ERROR.TYPE(TEXT(#VALUE!,B1))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cell-value-trailing	omission	direct	TEXT(A1,)	"{""A1"": {""error"": ""#VALUE!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-value-trailing	omission	iferror	"IFERROR(TEXT(A1,),""caught"")"	"{""A1"": {""error"": ""#VALUE!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-value-trailing	omission	type	ERROR.TYPE(TEXT(A1,))	"{""A1"": {""error"": ""#VALUE!""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+cell-value-leading	omission	direct	TEXT(,A1)	"{""A1"": {""error"": ""#VALUE!""}}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+cell-value-leading	omission	iferror	"IFERROR(TEXT(,A1),""caught"")"	"{""A1"": {""error"": ""#VALUE!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+cell-value-leading	omission	type	ERROR.TYPE(TEXT(,A1))	"{""A1"": {""error"": ""#VALUE!""}}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-div-expr	omission	direct	TEXT(1/0,)	{}	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!	error #DIV/0!	error #VALUE!	error #VALUE!
+omit-div-expr	omission	iferror	"IFERROR(TEXT(1/0,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-expr	omission	type	ERROR.TYPE(TEXT(1/0,))	{}	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0	number 2	number 3.0	number 3.0
+omit-div-expr-first	omission	direct	TEXT(,1/0)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-div-expr-first	omission	iferror	"IFERROR(TEXT(,1/0),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-div-expr-first	omission	type	ERROR.TYPE(TEXT(,1/0))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-numeric	omission	direct	TEXT(1,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-numeric	omission	iferror	"IFERROR(TEXT(1,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-numeric	omission	type	ERROR.TYPE(TEXT(1,))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-both	omission	direct	TEXT(,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-both	omission	iferror	"IFERROR(TEXT(,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-both	omission	type	ERROR.TYPE(TEXT(,))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-none	omission	direct	TEXT()	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-none	omission	iferror	"IFERROR(TEXT(),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-none	omission	type	ERROR.TYPE(TEXT())	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-one-arg	omission	direct	TEXT(1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-one-arg	omission	iferror	"IFERROR(TEXT(1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-one-arg	omission	type	ERROR.TYPE(TEXT(1))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-empty-format	omission	direct	"TEXT(1,"""")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-empty-format	omission	iferror	"IFERROR(TEXT(1,""""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-empty-format	omission	type	"ERROR.TYPE(TEXT(1,""""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-missing-first	omission	direct	"TEXT(,""[h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-missing-first	omission	iferror	"IFERROR(TEXT(,""[h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-missing-first	omission	type	"ERROR.TYPE(TEXT(,""[h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-empty-first	omission	direct	"TEXT("""",""[h]:mm"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-empty-first	omission	iferror	"IFERROR(TEXT("""",""[h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-empty-first	omission	type	"ERROR.TYPE(TEXT("""",""[h]:mm""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-zero	omission	direct	"TEXT(0,""[h]:mm"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-zero	omission	iferror	"IFERROR(TEXT(0,""[h]:mm""),""caught"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-zero	omission	type	"ERROR.TYPE(TEXT(0,""[h]:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+omit-blank-first	omission	direct	"TEXT(A1,""[h]:mm"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-blank-first	omission	iferror	"IFERROR(TEXT(A1,""[h]:mm""),""caught"")"	{}	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00	text 0:00
+omit-blank-first	omission	type	"ERROR.TYPE(TEXT(A1,""[h]:mm""))"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+omit-blank-format	omission	direct	TEXT(1,B1)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-blank-format	omission	iferror	"IFERROR(TEXT(1,B1),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-blank-format	omission	type	ERROR.TYPE(TEXT(1,B1))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-oversize	omission	direct	TEXT(106751991167300+3/4,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-oversize	omission	iferror	"IFERROR(TEXT(106751991167300+3/4,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-oversize	omission	type	ERROR.TYPE(TEXT(106751991167300+3/4,))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-very-large	omission	direct	TEXT(1E308,)	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-very-large	omission	iferror	"IFERROR(TEXT(1E308,),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-very-large	omission	type	ERROR.TYPE(TEXT(1E308,))	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+omit-excess-arg	omission	direct	"TEXT(#REF!,""[h]"",)"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+omit-excess-arg	omission	iferror	"IFERROR(TEXT(#REF!,""[h]"",),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+omit-excess-arg	omission	type	"ERROR.TYPE(TEXT(#REF!,""[h]"",))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+mixed-ref-na	arguments	direct	TEXT(#REF!,#N/A)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-ref-na	arguments	iferror	"IFERROR(TEXT(#REF!,#N/A),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ref-na	arguments	type	ERROR.TYPE(TEXT(#REF!,#N/A))	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-na-ref	arguments	direct	TEXT(#N/A,#REF!)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-na-ref	arguments	iferror	"IFERROR(TEXT(#N/A,#REF!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-na-ref	arguments	type	ERROR.TYPE(TEXT(#N/A,#REF!))	{}	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+mixed-div-ref	arguments	direct	TEXT(1/0,#REF!)	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-div-ref	arguments	iferror	"IFERROR(TEXT(1/0,#REF!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-div-ref	arguments	type	ERROR.TYPE(TEXT(1/0,#REF!))	{}	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0
+mixed-ref-div	arguments	direct	TEXT(#REF!,1/0)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-ref-div	arguments	iferror	"IFERROR(TEXT(#REF!,1/0),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ref-div	arguments	type	ERROR.TYPE(TEXT(#REF!,1/0))	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-oversize-ref	arguments	direct	TEXT(106751991167300+3/4,#REF!)	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-oversize-ref	arguments	iferror	"IFERROR(TEXT(106751991167300+3/4,#REF!),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-oversize-ref	arguments	type	ERROR.TYPE(TEXT(106751991167300+3/4,#REF!))	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-huge-na	arguments	direct	TEXT(1E308,#N/A)	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-huge-na	arguments	iferror	"IFERROR(TEXT(1E308,#N/A),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-huge-na	arguments	type	ERROR.TYPE(TEXT(1E308,#N/A))	{}	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+mixed-ref-unicode	arguments	direct	"TEXT(#REF!,""[h]\:Ⅰ"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-ref-unicode	arguments	iferror	"IFERROR(TEXT(#REF!,""[h]\:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ref-unicode	arguments	type	"ERROR.TYPE(TEXT(#REF!,""[h]\:Ⅰ""))"	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-na-late	arguments	direct	"TEXT(#N/A,""[ss]\:mm"")"	{}	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-na-late	arguments	iferror	"IFERROR(TEXT(#N/A,""[ss]\:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-na-late	arguments	type	"ERROR.TYPE(TEXT(#N/A,""[ss]\:mm""))"	{}	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+mixed-ref-ascii	arguments	direct	"TEXT(#REF!,""[h]:I"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-ref-ascii	arguments	iferror	"IFERROR(TEXT(#REF!,""[h]:I""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ref-ascii	arguments	type	"ERROR.TYPE(TEXT(#REF!,""[h]:I""))"	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-div-colour	arguments	direct	"TEXT(1/0,""[Red][h]:mm"")"	{}	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-div-colour	arguments	iferror	"IFERROR(TEXT(1/0,""[Red][h]:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-div-colour	arguments	type	"ERROR.TYPE(TEXT(1/0,""[Red][h]:mm""))"	{}	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0
+mixed-ref-broken	arguments	direct	"TEXT(#REF!,""[h:mm"")"	{}	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-ref-broken	arguments	iferror	"IFERROR(TEXT(#REF!,""[h:mm""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ref-broken	arguments	type	"ERROR.TYPE(TEXT(#REF!,""[h:mm""))"	{}	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-bad-text-unicode	arguments	direct	"TEXT(""not-a-number"",""[h]:Ⅰ"")"	{}	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-bad-text-unicode	arguments	iferror	"IFERROR(TEXT(""not-a-number"",""[h]:Ⅰ""),""caught"")"	{}	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-bad-text-unicode	arguments	type	"ERROR.TYPE(TEXT(""not-a-number"",""[h]:Ⅰ""))"	{}	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+mixed-two-errors	arguments	direct	TEXT(A1,B1)	"{""A1"": {""error"": ""#REF!""}, ""B1"": {""error"": ""#N/A""}}"	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-two-errors	arguments	iferror	"IFERROR(TEXT(A1,B1),""caught"")"	"{""A1"": {""error"": ""#REF!""}, ""B1"": {""error"": ""#N/A""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-two-errors	arguments	type	ERROR.TYPE(TEXT(A1,B1))	"{""A1"": {""error"": ""#REF!""}, ""B1"": {""error"": ""#N/A""}}"	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-reverse-errors	arguments	direct	TEXT(A1,B1)	"{""A1"": {""error"": ""#N/A""}, ""B1"": {""error"": ""#REF!""}}"	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A	error #N/A
+mixed-reverse-errors	arguments	iferror	"IFERROR(TEXT(A1,B1),""caught"")"	"{""A1"": {""error"": ""#N/A""}, ""B1"": {""error"": ""#REF!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-reverse-errors	arguments	type	ERROR.TYPE(TEXT(A1,B1))	"{""A1"": {""error"": ""#N/A""}, ""B1"": {""error"": ""#REF!""}}"	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0	number 7	number 7.0	number 7.0
+mixed-format-error	arguments	direct	TEXT(106751991167300+3/4,A1)	"{""A1"": {""error"": ""#DIV/0!""}}"	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!	error #DIV/0!
+mixed-format-error	arguments	iferror	"IFERROR(TEXT(106751991167300+3/4,A1),""caught"")"	"{""A1"": {""error"": ""#DIV/0!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-format-error	arguments	type	ERROR.TYPE(TEXT(106751991167300+3/4,A1))	"{""A1"": {""error"": ""#DIV/0!""}}"	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0	number 2	number 2.0	number 2.0
+mixed-value-error	arguments	direct	"TEXT(A1,""[h]:Ⅰ"")"	"{""A1"": {""error"": ""#REF!""}}"	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!	error #REF!
+mixed-value-error	arguments	iferror	"IFERROR(TEXT(A1,""[h]:Ⅰ""),""caught"")"	"{""A1"": {""error"": ""#REF!""}}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-value-error	arguments	type	"ERROR.TYPE(TEXT(A1,""[h]:Ⅰ""))"	"{""A1"": {""error"": ""#REF!""}}"	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0	number 4	number 4.0	number 4.0
+mixed-unicode-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[h]\\:Ⅰ""}"	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!	text 24\:Ⅰ	error #VALUE!	error #VALUE!
+mixed-unicode-cell	arguments	iferror	"IFERROR(TEXT(1,A1),""caught"")"	"{""A1"": ""[h]\\:Ⅰ""}"	text 24\:Ⅰ	text caught	text caught	text 24\:Ⅰ	text caught	text caught	text 24\:Ⅰ	text caught	text caught
+mixed-unicode-cell	arguments	type	ERROR.TYPE(TEXT(1,A1))	"{""A1"": ""[h]\\:Ⅰ""}"	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0	error #N/A	number 3.0	number 3.0
+mixed-unicode-cell-over	arguments	direct	TEXT(106751991167300+3/4,A1)	"{""A1"": ""[h]\\:Ⅰ""}"	text 2562047788015218\:Ⅰ	PANIC	error #VALUE!	error #NUM!	error #NUM!	error #NUM!	error #NUM!	error #VALUE!	error #VALUE!
+mixed-unicode-cell-over	arguments	iferror	"IFERROR(TEXT(106751991167300+3/4,A1),""caught"")"	"{""A1"": ""[h]\\:Ⅰ""}"	text 2562047788015218\:Ⅰ	PANIC	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-unicode-cell-over	arguments	type	ERROR.TYPE(TEXT(106751991167300+3/4,A1))	"{""A1"": ""[h]\\:Ⅰ""}"	error #N/A	PANIC	number 3.0	number 6	number 6.0	number 6.0	number 6	number 3.0	number 3.0
+mixed-ascii-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[h]\\:I""}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-ascii-cell	arguments	iferror	"IFERROR(TEXT(1,A1),""caught"")"	"{""A1"": ""[h]\\:I""}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-ascii-cell	arguments	type	ERROR.TYPE(TEXT(1,A1))	"{""A1"": ""[h]\\:I""}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0
+mixed-mm-cell	arguments	direct	TEXT(1,A1)	"{""A1"": ""[ss]\\:mm""}"	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!	error #VALUE!
+mixed-mm-cell	arguments	iferror	"IFERROR(TEXT(1,A1),""caught"")"	"{""A1"": ""[ss]\\:mm""}"	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught	text caught
+mixed-mm-cell	arguments	type	ERROR.TYPE(TEXT(1,A1))	"{""A1"": ""[ss]\\:mm""}"	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0	number 3	number 3.0	number 3.0

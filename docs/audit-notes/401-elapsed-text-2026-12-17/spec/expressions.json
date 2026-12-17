@@ -1,0 +1,2778 @@
+[
+ {
+  "id": "roman-I-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:Ⅰ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "roman-I",
+  "fmt": "[h]\\:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-I-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:Ⅰ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "roman-I",
+  "fmt": "[h]:Ⅰ"
+ },
+ {
+  "id": "roman-i-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:ⅰ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "roman-i",
+  "fmt": "[h]\\:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "roman-i-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:ⅰ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "roman-i",
+  "fmt": "[h]:ⅰ"
+ },
+ {
+  "id": "combining-iota-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:ͅ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "combining-iota",
+  "fmt": "[h]\\:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-iota-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:ͅ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "combining-iota",
+  "fmt": "[h]:ͅ"
+ },
+ {
+  "id": "combining-acute-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:́\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:́\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:́\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:́\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:́\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:́\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "combining-acute",
+  "fmt": "[h]\\:́"
+ },
+ {
+  "id": "combining-acute-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:́\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "combining-acute-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:́\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "combining-acute-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:́\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "combining-acute-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:́\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "combining-acute-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:́\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "combining-acute-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:́\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "combining-acute",
+  "fmt": "[h]:́"
+ },
+ {
+  "id": "e-acute-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:é\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:é\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:é\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:é\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:é\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:é\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "e-acute",
+  "fmt": "[h]\\:é"
+ },
+ {
+  "id": "e-acute-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:é\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "e-acute-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:é\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "e-acute-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:é\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "e-acute-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:é\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "e-acute-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:é\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "e-acute-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:é\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "e-acute",
+  "fmt": "[h]:é"
+ },
+ {
+  "id": "cjk-one-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:一\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:一\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:一\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:一\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:一\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:一\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "cjk-one",
+  "fmt": "[h]\\:一"
+ },
+ {
+  "id": "cjk-one-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:一\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "cjk-one-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:一\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "cjk-one-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:一\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "cjk-one-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:一\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "cjk-one-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:一\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "cjk-one-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:一\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "cjk-one",
+  "fmt": "[h]:一"
+ },
+ {
+  "id": "long-s-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:ſ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "long-s",
+  "fmt": "[h]\\:ſ"
+ },
+ {
+  "id": "long-s-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:ſ\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "long-s-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:ſ\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "long-s-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:ſ\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "long-s-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:ſ\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "long-s-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:ſ\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "long-s-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:ſ\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "long-s",
+  "fmt": "[h]:ſ"
+ },
+ {
+  "id": "ascii-I-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:I\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:I\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:I\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:I\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:I\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:I\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-I",
+  "fmt": "[h]\\:I"
+ },
+ {
+  "id": "ascii-I-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:I\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-I-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:I\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-I-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:I\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-I-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:I\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-I-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:I\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-I-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:I\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-I",
+  "fmt": "[h]:I"
+ },
+ {
+  "id": "ascii-i-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:i\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:i\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:i\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:i\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:i\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:i\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-i",
+  "fmt": "[h]\\:i"
+ },
+ {
+  "id": "ascii-i-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:i\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-i-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:i\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-i-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:i\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-i-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:i\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-i-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:i\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-i-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:i\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-i",
+  "fmt": "[h]:i"
+ },
+ {
+  "id": "ascii-one-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:1\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:1\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:1\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:1\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:1\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:1\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-one",
+  "fmt": "[h]\\:1"
+ },
+ {
+  "id": "ascii-one-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:1\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-one-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:1\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-one-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:1\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-one-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:1\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-one-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:1\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-one-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:1\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-one",
+  "fmt": "[h]:1"
+ },
+ {
+  "id": "ascii-X-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:X\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:X\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:X\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:X\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:X\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:X\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-X",
+  "fmt": "[h]\\:X"
+ },
+ {
+  "id": "ascii-X-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:X\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-X-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:X\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-X-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:X\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-X-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:X\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-X-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:X\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-X-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:X\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-X",
+  "fmt": "[h]:X"
+ },
+ {
+  "id": "ascii-s-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:s\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:s\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:s\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:s\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:s\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:s\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-s",
+  "fmt": "[h]\\:s"
+ },
+ {
+  "id": "ascii-s-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:s\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-s-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:s\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-s-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:s\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-s-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:s\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-s-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:s\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-s-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:s\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-s",
+  "fmt": "[h]:s"
+ },
+ {
+  "id": "ascii-mm-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "ascii-mm",
+  "fmt": "[h]\\:mm"
+ },
+ {
+  "id": "ascii-mm-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "ascii-mm-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "ascii-mm-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "ascii-mm-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "ascii-mm-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "ascii-mm-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "ascii-mm",
+  "fmt": "[h]:mm"
+ },
+ {
+  "id": "seconds-mm-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[ss]\\:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "seconds-mm",
+  "fmt": "[ss]\\:mm"
+ },
+ {
+  "id": "seconds-mm-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[ss]:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "seconds-mm-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[ss]:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "seconds-mm-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[ss]:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "seconds-mm-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[ss]:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "seconds-mm-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[ss]:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "seconds-mm-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[ss]:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "seconds-mm",
+  "fmt": "[ss]:mm"
+ },
+ {
+  "id": "minutes-ss-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[mm]\\:ss\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "minutes-ss",
+  "fmt": "[mm]\\:ss"
+ },
+ {
+  "id": "minutes-ss-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[mm]:ss\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "minutes-ss-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[mm]:ss\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "minutes-ss-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[mm]:ss\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "minutes-ss-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[mm]:ss\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "minutes-ss-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[mm]:ss\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "minutes-ss-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[mm]:ss\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "minutes-ss",
+  "fmt": "[mm]:ss"
+ },
+ {
+  "id": "colour-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[Red][h]\\:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "colour",
+  "fmt": "[Red][h]\\:mm"
+ },
+ {
+  "id": "colour-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "colour-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "colour-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "colour-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "colour-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "colour-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[Red][h]:mm\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "colour",
+  "fmt": "[Red][h]:mm"
+ },
+ {
+  "id": "second-unit-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]\\:[mm]\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "second-unit",
+  "fmt": "[h]\\:[mm]"
+ },
+ {
+  "id": "second-unit-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "second-unit-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "second-unit-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "second-unit-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "second-unit-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "second-unit-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[h]:[mm]\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "second-unit",
+  "fmt": "[h]:[mm]"
+ },
+ {
+  "id": "hours-upper-literal-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "one",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-literal-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "last",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-literal-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "next",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-literal-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-literal-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "day",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-literal-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[H]\\:MM\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "literal",
+  "token": "hours-upper",
+  "fmt": "[H]\\:MM"
+ },
+ {
+  "id": "hours-upper-plain-one",
+  "group": "format",
+  "formula": "=TEXT(1,\"[H]:MM\")",
+  "cells": {},
+  "size": "one",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "hours-upper-plain-last",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+41/64,\"[H]:MM\")",
+  "cells": {},
+  "size": "last",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "hours-upper-plain-next",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+42/64,\"[H]:MM\")",
+  "cells": {},
+  "size": "next",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "hours-upper-plain-partial",
+  "group": "format",
+  "formula": "=TEXT(106751991167300+3/4,\"[H]:MM\")",
+  "cells": {},
+  "size": "partial",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "hours-upper-plain-day",
+  "group": "format",
+  "formula": "=TEXT(106751991167301,\"[H]:MM\")",
+  "cells": {},
+  "size": "day",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "hours-upper-plain-huge",
+  "group": "format",
+  "formula": "=TEXT(1E308,\"[H]:MM\")",
+  "cells": {},
+  "size": "huge",
+  "separator": "plain",
+  "token": "hours-upper",
+  "fmt": "[H]:MM"
+ },
+ {
+  "id": "bare-h-one",
+  "group": "valid",
+  "formula": "=TEXT(1,\"[h]\")",
+  "cells": {},
+  "size": "one"
+ },
+ {
+  "id": "bare-mm-one",
+  "group": "valid",
+  "formula": "=TEXT(1,\"[mm]\")",
+  "cells": {},
+  "size": "one"
+ },
+ {
+  "id": "bare-ss-one",
+  "group": "valid",
+  "formula": "=TEXT(1,\"[ss]\")",
+  "cells": {},
+  "size": "one"
+ },
+ {
+  "id": "bare-h-last",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+41/64,\"[h]\")",
+  "cells": {},
+  "size": "last"
+ },
+ {
+  "id": "bare-mm-last",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+41/64,\"[mm]\")",
+  "cells": {},
+  "size": "last"
+ },
+ {
+  "id": "bare-ss-last",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+41/64,\"[ss]\")",
+  "cells": {},
+  "size": "last"
+ },
+ {
+  "id": "bare-h-next",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+42/64,\"[h]\")",
+  "cells": {},
+  "size": "next"
+ },
+ {
+  "id": "bare-mm-next",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+42/64,\"[mm]\")",
+  "cells": {},
+  "size": "next"
+ },
+ {
+  "id": "bare-ss-next",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+42/64,\"[ss]\")",
+  "cells": {},
+  "size": "next"
+ },
+ {
+  "id": "bare-h-partial",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+3/4,\"[h]\")",
+  "cells": {},
+  "size": "partial"
+ },
+ {
+  "id": "bare-mm-partial",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+3/4,\"[mm]\")",
+  "cells": {},
+  "size": "partial"
+ },
+ {
+  "id": "bare-ss-partial",
+  "group": "valid",
+  "formula": "=TEXT(106751991167300+3/4,\"[ss]\")",
+  "cells": {},
+  "size": "partial"
+ },
+ {
+  "id": "bare-h-day",
+  "group": "valid",
+  "formula": "=TEXT(106751991167301,\"[h]\")",
+  "cells": {},
+  "size": "day"
+ },
+ {
+  "id": "bare-mm-day",
+  "group": "valid",
+  "formula": "=TEXT(106751991167301,\"[mm]\")",
+  "cells": {},
+  "size": "day"
+ },
+ {
+  "id": "bare-ss-day",
+  "group": "valid",
+  "formula": "=TEXT(106751991167301,\"[ss]\")",
+  "cells": {},
+  "size": "day"
+ },
+ {
+  "id": "bare-h-huge",
+  "group": "valid",
+  "formula": "=TEXT(1E308,\"[h]\")",
+  "cells": {},
+  "size": "huge"
+ },
+ {
+  "id": "bare-mm-huge",
+  "group": "valid",
+  "formula": "=TEXT(1E308,\"[mm]\")",
+  "cells": {},
+  "size": "huge"
+ },
+ {
+  "id": "bare-ss-huge",
+  "group": "valid",
+  "formula": "=TEXT(1E308,\"[ss]\")",
+  "cells": {},
+  "size": "huge"
+ },
+ {
+  "id": "omit-ref-trailing",
+  "group": "omission",
+  "formula": "=TEXT(#REF!,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-ref-leading",
+  "group": "omission",
+  "formula": "=TEXT(,#REF!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-ref-absent",
+  "group": "omission",
+  "formula": "=TEXT(#REF!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-ref-empty-string",
+  "group": "omission",
+  "formula": "=TEXT(#REF!,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-ref-blank-cell",
+  "group": "omission",
+  "formula": "=TEXT(#REF!,B1)",
+  "cells": {}
+ },
+ {
+  "id": "cell-ref-trailing",
+  "group": "omission",
+  "formula": "=TEXT(A1,)",
+  "cells": {
+   "A1": {
+    "error": "#REF!"
+   }
+  }
+ },
+ {
+  "id": "cell-ref-leading",
+  "group": "omission",
+  "formula": "=TEXT(,A1)",
+  "cells": {
+   "A1": {
+    "error": "#REF!"
+   }
+  }
+ },
+ {
+  "id": "omit-na-trailing",
+  "group": "omission",
+  "formula": "=TEXT(#N/A,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-na-leading",
+  "group": "omission",
+  "formula": "=TEXT(,#N/A)",
+  "cells": {}
+ },
+ {
+  "id": "omit-na-absent",
+  "group": "omission",
+  "formula": "=TEXT(#N/A)",
+  "cells": {}
+ },
+ {
+  "id": "omit-na-empty-string",
+  "group": "omission",
+  "formula": "=TEXT(#N/A,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-na-blank-cell",
+  "group": "omission",
+  "formula": "=TEXT(#N/A,B1)",
+  "cells": {}
+ },
+ {
+  "id": "cell-na-trailing",
+  "group": "omission",
+  "formula": "=TEXT(A1,)",
+  "cells": {
+   "A1": {
+    "error": "#N/A"
+   }
+  }
+ },
+ {
+  "id": "cell-na-leading",
+  "group": "omission",
+  "formula": "=TEXT(,A1)",
+  "cells": {
+   "A1": {
+    "error": "#N/A"
+   }
+  }
+ },
+ {
+  "id": "omit-div-trailing",
+  "group": "omission",
+  "formula": "=TEXT(#DIV/0!,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-div-leading",
+  "group": "omission",
+  "formula": "=TEXT(,#DIV/0!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-div-absent",
+  "group": "omission",
+  "formula": "=TEXT(#DIV/0!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-div-empty-string",
+  "group": "omission",
+  "formula": "=TEXT(#DIV/0!,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-div-blank-cell",
+  "group": "omission",
+  "formula": "=TEXT(#DIV/0!,B1)",
+  "cells": {}
+ },
+ {
+  "id": "cell-div-trailing",
+  "group": "omission",
+  "formula": "=TEXT(A1,)",
+  "cells": {
+   "A1": {
+    "error": "#DIV/0!"
+   }
+  }
+ },
+ {
+  "id": "cell-div-leading",
+  "group": "omission",
+  "formula": "=TEXT(,A1)",
+  "cells": {
+   "A1": {
+    "error": "#DIV/0!"
+   }
+  }
+ },
+ {
+  "id": "omit-num-trailing",
+  "group": "omission",
+  "formula": "=TEXT(#NUM!,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-num-leading",
+  "group": "omission",
+  "formula": "=TEXT(,#NUM!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-num-absent",
+  "group": "omission",
+  "formula": "=TEXT(#NUM!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-num-empty-string",
+  "group": "omission",
+  "formula": "=TEXT(#NUM!,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-num-blank-cell",
+  "group": "omission",
+  "formula": "=TEXT(#NUM!,B1)",
+  "cells": {}
+ },
+ {
+  "id": "cell-num-trailing",
+  "group": "omission",
+  "formula": "=TEXT(A1,)",
+  "cells": {
+   "A1": {
+    "error": "#NUM!"
+   }
+  }
+ },
+ {
+  "id": "cell-num-leading",
+  "group": "omission",
+  "formula": "=TEXT(,A1)",
+  "cells": {
+   "A1": {
+    "error": "#NUM!"
+   }
+  }
+ },
+ {
+  "id": "omit-value-trailing",
+  "group": "omission",
+  "formula": "=TEXT(#VALUE!,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-value-leading",
+  "group": "omission",
+  "formula": "=TEXT(,#VALUE!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-value-absent",
+  "group": "omission",
+  "formula": "=TEXT(#VALUE!)",
+  "cells": {}
+ },
+ {
+  "id": "omit-value-empty-string",
+  "group": "omission",
+  "formula": "=TEXT(#VALUE!,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-value-blank-cell",
+  "group": "omission",
+  "formula": "=TEXT(#VALUE!,B1)",
+  "cells": {}
+ },
+ {
+  "id": "cell-value-trailing",
+  "group": "omission",
+  "formula": "=TEXT(A1,)",
+  "cells": {
+   "A1": {
+    "error": "#VALUE!"
+   }
+  }
+ },
+ {
+  "id": "cell-value-leading",
+  "group": "omission",
+  "formula": "=TEXT(,A1)",
+  "cells": {
+   "A1": {
+    "error": "#VALUE!"
+   }
+  }
+ },
+ {
+  "id": "omit-div-expr",
+  "group": "omission",
+  "formula": "=TEXT(1/0,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-div-expr-first",
+  "group": "omission",
+  "formula": "=TEXT(,1/0)",
+  "cells": {}
+ },
+ {
+  "id": "omit-numeric",
+  "group": "omission",
+  "formula": "=TEXT(1,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-both",
+  "group": "omission",
+  "formula": "=TEXT(,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-none",
+  "group": "omission",
+  "formula": "=TEXT()",
+  "cells": {}
+ },
+ {
+  "id": "omit-one-arg",
+  "group": "omission",
+  "formula": "=TEXT(1)",
+  "cells": {}
+ },
+ {
+  "id": "omit-empty-format",
+  "group": "omission",
+  "formula": "=TEXT(1,\"\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-missing-first",
+  "group": "omission",
+  "formula": "=TEXT(,\"[h]:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-empty-first",
+  "group": "omission",
+  "formula": "=TEXT(\"\",\"[h]:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-zero",
+  "group": "omission",
+  "formula": "=TEXT(0,\"[h]:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-blank-first",
+  "group": "omission",
+  "formula": "=TEXT(A1,\"[h]:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "omit-blank-format",
+  "group": "omission",
+  "formula": "=TEXT(1,B1)",
+  "cells": {}
+ },
+ {
+  "id": "omit-oversize",
+  "group": "omission",
+  "formula": "=TEXT(106751991167300+3/4,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-very-large",
+  "group": "omission",
+  "formula": "=TEXT(1E308,)",
+  "cells": {}
+ },
+ {
+  "id": "omit-excess-arg",
+  "group": "omission",
+  "formula": "=TEXT(#REF!,\"[h]\",)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-ref-na",
+  "group": "arguments",
+  "formula": "=TEXT(#REF!,#N/A)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-na-ref",
+  "group": "arguments",
+  "formula": "=TEXT(#N/A,#REF!)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-div-ref",
+  "group": "arguments",
+  "formula": "=TEXT(1/0,#REF!)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-ref-div",
+  "group": "arguments",
+  "formula": "=TEXT(#REF!,1/0)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-oversize-ref",
+  "group": "arguments",
+  "formula": "=TEXT(106751991167300+3/4,#REF!)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-huge-na",
+  "group": "arguments",
+  "formula": "=TEXT(1E308,#N/A)",
+  "cells": {}
+ },
+ {
+  "id": "mixed-ref-unicode",
+  "group": "arguments",
+  "formula": "=TEXT(#REF!,\"[h]\\:Ⅰ\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-na-late",
+  "group": "arguments",
+  "formula": "=TEXT(#N/A,\"[ss]\\:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-ref-ascii",
+  "group": "arguments",
+  "formula": "=TEXT(#REF!,\"[h]:I\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-div-colour",
+  "group": "arguments",
+  "formula": "=TEXT(1/0,\"[Red][h]:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-ref-broken",
+  "group": "arguments",
+  "formula": "=TEXT(#REF!,\"[h:mm\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-bad-text-unicode",
+  "group": "arguments",
+  "formula": "=TEXT(\"not-a-number\",\"[h]:Ⅰ\")",
+  "cells": {}
+ },
+ {
+  "id": "mixed-two-errors",
+  "group": "arguments",
+  "formula": "=TEXT(A1,B1)",
+  "cells": {
+   "A1": {
+    "error": "#REF!"
+   },
+   "B1": {
+    "error": "#N/A"
+   }
+  }
+ },
+ {
+  "id": "mixed-reverse-errors",
+  "group": "arguments",
+  "formula": "=TEXT(A1,B1)",
+  "cells": {
+   "A1": {
+    "error": "#N/A"
+   },
+   "B1": {
+    "error": "#REF!"
+   }
+  }
+ },
+ {
+  "id": "mixed-format-error",
+  "group": "arguments",
+  "formula": "=TEXT(106751991167300+3/4,A1)",
+  "cells": {
+   "A1": {
+    "error": "#DIV/0!"
+   }
+  }
+ },
+ {
+  "id": "mixed-value-error",
+  "group": "arguments",
+  "formula": "=TEXT(A1,\"[h]:Ⅰ\")",
+  "cells": {
+   "A1": {
+    "error": "#REF!"
+   }
+  }
+ },
+ {
+  "id": "mixed-unicode-cell",
+  "group": "arguments",
+  "formula": "=TEXT(1,A1)",
+  "cells": {
+   "A1": "[h]\\:Ⅰ"
+  }
+ },
+ {
+  "id": "mixed-unicode-cell-over",
+  "group": "arguments",
+  "formula": "=TEXT(106751991167300+3/4,A1)",
+  "cells": {
+   "A1": "[h]\\:Ⅰ"
+  }
+ },
+ {
+  "id": "mixed-ascii-cell",
+  "group": "arguments",
+  "formula": "=TEXT(1,A1)",
+  "cells": {
+   "A1": "[h]\\:I"
+  }
+ },
+ {
+  "id": "mixed-mm-cell",
+  "group": "arguments",
+  "formula": "=TEXT(1,A1)",
+  "cells": {
+   "A1": "[ss]\\:mm"
+  }
+ }
+]

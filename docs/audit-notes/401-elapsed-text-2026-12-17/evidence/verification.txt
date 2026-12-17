@@ -1,0 +1,14 @@
+Separator comparison passed for 108 pairs x 3 routes x 9 configurations.
+Direct error, omission and Unicode group checks passed.
+python 56 #NUM! to #VALUE! {'e-acute': 8, 'cjk-one': 8, 'long-s': 8, 'ascii-I': 8, 'ascii-i': 8, 'ascii-X': 8, 'seconds-mm': 8}
+debug 81 #NUM! to #VALUE! {'roman-I': 8, 'roman-i': 8, 'combining-iota': 8, 'e-acute': 8, 'cjk-one': 8, 'long-s': 8, 'ascii-I': 8, 'ascii-i': 8, 'ascii-X': 8, 'seconds-mm': 8, 'mixed-unicode-cell-over': 1}
+release 81 #NUM! to #VALUE! {'roman-I': 8, 'roman-i': 8, 'combining-iota': 8, 'e-acute': 8, 'cjk-one': 8, 'long-s': 8, 'ascii-I': 8, 'ascii-i': 8, 'ascii-X': 8, 'seconds-mm': 8, 'mixed-unicode-cell-over': 1}
+Head direct panics by size {'next': 35, 'partial': 35, 'mixed-unicode-cell-over': 1}
+Release outcomes where debug panicked {"{'error': '#VALUE!'}": 41, 'negative text': 30}
+Reference joins
+roman-I-literal-one 24:Ⅰ []
+seconds-mm-literal-one 00:720 []
+omit-ref-trailing #REF! ['head-python', 'bounded-python', 'format-python']
+seconds-mm-literal-partial #VALUE! ['head-python', 'head-release', 'format-python', 'format-debug', 'format-release']
+ascii-mm-literal-partial #VALUE! []
+Direct table preserves input strings and synthetic cells, with leading = removed.

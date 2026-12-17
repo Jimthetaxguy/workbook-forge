@@ -1,0 +1,4 @@
+Unicode tables Python 15.1.0 Rust debug/release 17.0.0
+U+2160 ROMAN NUMERAL ONE False true
+U+2170 SMALL ROMAN NUMERAL ONE False true
+U+0345 COMBINING GREEK YPOGEGRAMMENI False true
