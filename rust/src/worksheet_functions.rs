@@ -1551,8 +1551,11 @@ fn compile_excel_regex(pattern: &str, case_insensitive: bool) -> Result<regex::R
     if regex_profile_refused(pattern) {
         return Err(FormulaError::Value);
     }
+    // ASCII-only \w/\d/\s/\b (and complements) so Unicode class sets match Python
+    // re.ASCII under the shared Excel-regex profile.
     RegexBuilder::new(pattern)
         .case_insensitive(case_insensitive)
+        .unicode(false)
         .build()
         .map_err(|_| FormulaError::Value)
 }
@@ -12061,5 +12064,15 @@ mod excel_regex_profile_tests {
         assert_eq!(caps.len(), 2);
         assert_eq!(caps[0].get(0).unwrap().as_str(), "a");
         assert_eq!(caps[1].get(0).unwrap().as_str(), "");
+    }
+
+    #[test]
+    fn ascii_word_class_excludes_unicode_numerics() {
+        let compiled = super::compile_excel_regex(r"\w", false).unwrap();
+        assert!(compiled.is_match("a"));
+        assert!(compiled.is_match("1"));
+        assert!(compiled.is_match("_"));
+        assert!(!compiled.is_match("²"));
+        assert!(!compiled.is_match("é"));
     }
 }

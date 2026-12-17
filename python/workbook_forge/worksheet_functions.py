@@ -950,11 +950,18 @@ def _regex_profile_refused(pattern: str) -> ErrorValue | None:
 
 
 def _compile_excel_regex(pattern: str, case_insensitive: bool) -> re.Pattern[str] | ErrorValue:
-    """Compile a pattern under the shared Excel-regex profile (not full PCRE)."""
+    """Compile a pattern under the shared Excel-regex profile (not full PCRE).
+
+    Shorthand classes ``\\w`` / ``\\W`` / ``\\d`` / ``\\D`` / ``\\s`` / ``\\S`` and
+    word boundaries ``\\b`` / ``\\B`` are ASCII-only in both engines so Unicode
+    word/digit/space sets cannot diverge.
+    """
     refused = _regex_profile_refused(pattern)
     if refused is not None:
         return refused
-    flags = re.IGNORECASE if case_insensitive else 0
+    flags = re.ASCII
+    if case_insensitive:
+        flags |= re.IGNORECASE
     rewritten = _rewrite_excel_regex_end_anchors(pattern)
     try:
         return re.compile(rewritten, flags)
