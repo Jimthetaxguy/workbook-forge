@@ -317,7 +317,12 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
+# 12-hour TEXT clocks: H/HH, optional M/MM minutes and S/SS, plus AM/PM or A/P.
+_TIME_FORMAT_TOKEN = re.compile(r"(?ai)(hh|h|mm|m|ss|s)")
+_MERIDIEM_AMPM = re.compile(r"(?i)AM/PM")
+_MERIDIEM_AP = re.compile(r"(?i)A/P")
 # Number/date paths still refuse bare E; scientific formats are handled first.
+# AM/PM and A/P stay forbidden here — the clock path handles them separately.
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
 # Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
@@ -906,6 +911,81 @@ def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
     return "".join(output)
 
 
+def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | ErrorValue:
+    """Independent day-fraction → 12-hour clock parts (hour12, minute, second, is_pm)."""
+    if not math.isfinite(serial):
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    day = math.floor(serial)
+    fraction = serial - day
+    whole = int(fraction * 86400.0)
+    # Compare in serial units. Converting 59.5/86400 back to seconds loses
+    # one ULP, and subtracting a date can lose more. No tolerance is needed.
+    half = (whole + 0.5) / 86400.0
+    round_up = serial >= day + half if 0 <= day <= _MAX_EXCEL_DATE_SERIAL else fraction >= half
+    total_seconds = (whole + int(round_up)) % 86400
+    hour24 = total_seconds // 3600
+    minute = (total_seconds % 3600) // 60
+    second = total_seconds % 60
+    is_pm = hour24 >= 12
+    hour12 = hour24 % 12
+    if hour12 == 0:
+        hour12 = 12
+    return hour12, minute, second, is_pm
+
+
+def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | None:
+    """12-hour TEXT clocks with ``AM/PM`` or ``A/P`` (Microsoft times subset).
+
+    Returns ``None`` when the format has no meridiem marker so other paths
+    refuse 24-hour clocks and unrelated codes. With a meridiem, only ``H``/
+    ``HH``, optional ``M``/``MM`` minutes, optional ``S``/``SS``, and
+    non-letter literals are accepted. Meridiem spelling is uppercase
+    (Workbook Forge profile matching Microsoft's ``1:29 PM`` overview shape).
+    """
+    marker = _MERIDIEM_AMPM.search(format_text) or _MERIDIEM_AP.search(format_text)
+    if marker is None:
+        return None
+    remainder = format_text[:marker.start()] + format_text[marker.end():]
+    if _NUMBER_FORMAT_FORBIDDEN.search(remainder):
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    parts = _clock_parts_from_serial(serial)
+    if isinstance(parts, ErrorValue):
+        return parts
+    hour12, minute, second, is_pm = parts
+    if marker.re is _MERIDIEM_AMPM:
+        meridiem = "PM" if is_pm else "AM"
+    else:
+        meridiem = "P" if is_pm else "A"
+    output: list[str] = []
+    index = 0
+    saw_hour = False
+    while index < len(format_text):
+        if index == marker.start():
+            output.append(meridiem)
+            index = marker.end()
+            continue
+        match = _TIME_FORMAT_TOKEN.match(format_text, index)
+        if match is None:
+            character = format_text[index]
+            if character.isalpha():
+                return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"h", "hh"}:
+            saw_hour = True
+            output.append(f"{hour12:02d}" if token == "hh" else str(hour12))
+        elif token in {"m", "mm"}:
+            output.append(f"{minute:02d}" if token == "mm" else str(minute))
+        else:
+            output.append(f"{second:02d}" if token == "ss" else str(second))
+    if not saw_hour:
+        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    return "".join(output)
+
+
 def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     """TEXT(value, format_text) under the ledger format subset."""
     if isinstance(value, bool):
@@ -923,6 +1003,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
         number = float(parsed)  # type: ignore[arg-type]
     else:
         return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
+    clock = _text_time_format(float(number), format_text)
+    if clock is not None:
+        return clock
     # Date formats: only Y/M/D(/names) tokens and non-letter literals.
     stripped = _DATE_FORMAT_TOKEN.sub("", format_text)
     if stripped != format_text and all(not character.isalpha() for character in stripped):
@@ -3799,6 +3882,138 @@ def _linest_sum_of_products_divided(
     return _linest_sum_of_products_scaled(factors, divisor, 1.0)
 
 
+def _linest_two_sum(left: float, right: float) -> tuple[float, float]:
+    """Knuth two-sum: exact ``left+right`` as ``(sum, residual)`` in binary64."""
+    total = left + right
+    residual_right = total - left
+    residual = (left - (total - residual_right)) + (right - residual_right)
+    return total, residual
+
+
+def _linest_grow_expansion_exp(
+    expansion: list[tuple[float, int]], mantissa: float, exponent: int
+) -> list[tuple[float, int]]:
+    """Add one frexp term into a non-overlapping ``(mantissa, exp)`` expansion."""
+    if mantissa == 0.0:
+        return expansion
+    q_m, q_e = mantissa, exponent
+    out: list[tuple[float, int]] = []
+    for a_m, a_e in expansion:
+        if q_m == 0.0:
+            out.append((a_m, a_e))
+            continue
+        if a_e < q_e:
+            a_m, a_e, q_m, q_e = q_m, q_e, a_m, a_e
+        gap = a_e - q_e
+        # A normalized mantissa shifted by 1022 can already lose low bits.
+        if gap >= 1022:
+            # ``q`` cannot affect ``a`` at binary64 precision yet; keep both.
+            out.append((a_m, a_e))
+            continue
+        aligned = q_m if gap == 0 else _linest_ldexp(q_m, -gap)
+        if aligned == 0.0 and q_m != 0.0:
+            out.append((a_m, a_e))
+            continue
+        total, residual = _linest_two_sum(a_m, aligned)
+        if total != 0.0:
+            total_m, total_adj = math.frexp(total)
+            out.append((total_m, a_e + total_adj))
+        if residual != 0.0:
+            residual_m, residual_adj = math.frexp(residual)
+            q_m, q_e = residual_m, a_e + residual_adj
+        else:
+            q_m = 0.0
+    if q_m != 0.0:
+        out.append((q_m, q_e))
+    return out
+
+
+def _linest_sum_finite_terms(values: list[float]) -> float:
+    """Compensated sum of finite floats; fall back when fsum overflows intermediates.
+
+    Prefer ``math.fsum`` so same-exponent rounding residuals survive (exact
+    cross-product 3 from ``2^54-(2^53-1)-(2^53-2)``). When canceling near-overflow
+    terms make fsum refuse an intermediate, scale by a power of two, ``fsum`` in
+    unit range, then ``ldexp`` back — two-sum expansions are unsafe here because
+    ``a+b`` itself can overflow to ±inf and poison the residual with NaN.
+    """
+    try:
+        return math.fsum(values)
+    except OverflowError:
+        max_abs = max((abs(value) for value in values), default=0.0)
+        if max_abs == 0.0:
+            return 0.0
+        _, exp = math.frexp(max_abs)
+        scaled = [_linest_ldexp(value, -exp) for value in values]
+        try:
+            folded = math.fsum(scaled)
+        except OverflowError:
+            folded = _linest_compensated_sum(scaled)
+        return _linest_ldexp(folded, exp)
+
+
+def _linest_round_expansion_exp(
+    expansion: list[tuple[float, int]],
+) -> float:
+    """Round a ``(mantissa, exp)`` expansion to one binary64 (or ±inf).
+
+    A single component can overflow ``ldexp`` even when a negative residual
+    makes the complete sum finite (near ``MAX_FLOAT`` intercepts). Shift
+    exponents so the largest normalized component lands at ``exp ≤ 1023``
+    (always finite), compensated-sum the shifted terms, then ``ldexp`` the
+    shift back — only then does overflow mean the exact sum is out of range.
+    """
+    if not expansion:
+        return 0.0
+    max_exp = max(exponent for _, exponent in expansion)
+    # Normalized mantissas are in [0.5, 1); exp ≤ 1023 ⇒ value ≤ 2^1023 finite.
+    shift = max(0, max_exp - 1023)
+    finite_terms: list[float] = []
+    for mantissa, exponent in expansion:
+        value = _linest_ldexp(mantissa, exponent - shift)
+        if math.isfinite(value):
+            if value != 0.0:
+                finite_terms.append(value)
+            continue
+        if mantissa != 0.0:
+            return math.copysign(math.inf, mantissa)
+    if not finite_terms:
+        return 0.0
+    folded = _linest_sum_finite_terms(finite_terms)
+    if shift == 0:
+        return folded
+    return _linest_ldexp(folded, shift)
+
+
+def _linest_fold_exponent_terms(
+    mantissas: list[float], exponents: list[int]
+) -> float:
+    """Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
+
+    Every term enters a two-sum ``(mantissa, exp)`` expansion so canceling
+    overflow-scale products can resolve before any ``ldexp`` (early finite
+    reconstruction would drop partners that still need to cancel). Same-exponent
+    rounding residuals survive until they meet other magnitudes (exact cross
+    product 3 from ``2^54-(2^53-1)-(2^53-2)``). Far-apart exponents stay as
+    separate expansion components so small contributions are not underflowed
+    before large ones cancel (e.g. ±1e200 before ±1e-200). The complete
+    expansion is rounded as a whole before any range check so a leading
+    overflow-scale component with a canceling residual does not spuriously
+    reject a representable sum.
+    """
+    if not mantissas:
+        return 0.0
+    expansion: list[tuple[float, int]] = []
+    for mantissa, exponent in zip(mantissas, exponents, strict=True):
+        if mantissa == 0.0:
+            continue
+        normalized, exp_adj = math.frexp(mantissa)
+        expansion = _linest_grow_expansion_exp(
+            expansion, normalized, exponent + exp_adj
+        )
+    return _linest_round_expansion_exp(expansion)
+
+
 def _linest_sum_of_products_scaled(
     factors: list[tuple[float, float]], scale_left: float, scale_right: float,
     multiplier: float = 1.0,
@@ -3808,6 +4023,9 @@ def _linest_sum_of_products_scaled(
     Folding both scales into the shared exponent avoids materializing
     ``scale_left*scale_right`` (can overflow) and avoids materializing
     ``a/scale`` (can underflow a tiny predictor before multiplying by ``b``).
+    Exponent terms fold via a two-sum ``(mantissa, exp)`` expansion so
+    canceling large products do not underflow smaller contributions and
+    same-exponent residuals survive (see ``_linest_fold_exponent_terms``).
     """
     if scale_left == 0.0 or scale_right == 0.0:
         return math.nan
@@ -3829,15 +4047,12 @@ def _linest_sum_of_products_scaled(
         if product_lo != 0.0:
             mantissas.append(product_lo / mantissa_divisor)
             exponents.append(exp)
-    if not mantissas:
-        return 0.0
-    exp_max = max(exponents)
-    aligned = [
-        _linest_ldexp(mantissa, exponent - exp_max)
-        for mantissa, exponent in zip(mantissas, exponents, strict=True)
-    ]
-    mantissa, exponent = math.frexp(multiplier)
-    return _linest_ldexp(math.fsum(aligned) * mantissa, exp_max + exponent)
+    folded = _linest_fold_exponent_terms(mantissas, exponents)
+    if multiplier == 1.0 or folded == 0.0:
+        return folded
+    mantissa_fold, exp_fold = math.frexp(folded)
+    mantissa_mul, exp_mul = math.frexp(multiplier)
+    return _linest_ldexp(mantissa_fold * mantissa_mul, exp_fold + exp_mul)
 
 
 def _linest_anchor_shift(values: list[float]) -> tuple[float, list[float]]:
@@ -8870,24 +9085,6 @@ def _optional_logical_argument(
     return ErrorValue("#VALUE!", f"{name} flags must be logical")
 
 
-def _collect_regression_vector(
-    child: _Node | None,
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-    default_length: int | None = None,
-) -> list[float] | ErrorValue:
-    """Flatten one known_y / known_x / new_x argument into a numeric vector."""
-    if child is None or child.kind == "missing":
-        if default_length is None or default_length < 1:
-            return ErrorValue("#VALUE!", "regression array is missing")
-        return [float(index) for index in range(1, default_length + 1)]
-    matrix = _collect_regression_matrix(child, cells, sheet_name, budget)
-    if isinstance(matrix, ErrorValue):
-        return matrix
-    return [value for row in matrix for value in row]
-
-
 def _collect_regression_matrix(
     child: _Node | None,
     cells: Mapping[str, Scalar],
@@ -8922,7 +9119,7 @@ def _collect_regression_matrix(
 def _regression_observation_design(
     ys_matrix: list[list[float]],
     xs_matrix: list[list[float]] | None,
-) -> tuple[list[float], list[list[float]]] | ErrorValue:
+) -> tuple[list[float], list[list[float]], bool] | ErrorValue:
     """Map known_y / known_x shapes to observation vectors and predictor rows.
 
     Column known_y's with multi-column known_x's (or row known_y's with
@@ -8930,6 +9127,8 @@ def _regression_observation_design(
     vectors keep the one-variable path even when orientations differ (column-y
     with row-x, or row-y with column-x). Other equal-size shapes stay
     single-variable after flattening, matching Microsoft's one-variable rule.
+    The third return value is True when known_y's were a single column (used to
+    orient multi-x TREND/GROWTH predictions).
     """
     y_rows = len(ys_matrix)
     y_cols = len(ys_matrix[0]) if y_rows else 0
@@ -8939,40 +9138,71 @@ def _regression_observation_design(
     if y_cols == 1:
         ys = [row[0] for row in ys_matrix]
         if xs_matrix is None:
-            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)], True
         # Column known_y with a single-predictor row known_x (e.g. {2;4;6},{1,2,3}).
         if (
             len(xs_matrix) == 1
             and len(xs_matrix[0]) == len(ys)
         ):
-            return ys, [[value] for value in xs_matrix[0]]
+            return ys, [[value] for value in xs_matrix[0]], True
         if len(xs_matrix) != len(ys):
-            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
-        return ys, [row[:] for row in xs_matrix]
+            return ErrorValue("#REF!", "regression known_x's must match known_y's length")
+        return ys, [row[:] for row in xs_matrix], True
 
     if y_rows == 1:
         ys = ys_matrix[0][:]
         if xs_matrix is None:
-            return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+            return ys, [[float(index)] for index in range(1, len(ys) + 1)], False
         # Row known_y with a single-predictor column known_x (e.g. {1,2,3},{2;4;6}).
         if (
             len(xs_matrix) == len(ys)
             and all(len(row) == 1 for row in xs_matrix)
         ):
-            return ys, [[row[0]] for row in xs_matrix]
+            return ys, [[row[0]] for row in xs_matrix], False
         if not xs_matrix or len(xs_matrix[0]) != len(ys):
-            return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
+            return ErrorValue("#REF!", "regression known_x's must match known_y's length")
         # Each known_x row is one independent variable; transpose to observations.
         k = len(xs_matrix)
-        return ys, [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))]
+        return (
+            ys,
+            [[xs_matrix[variable][index] for variable in range(k)] for index in range(len(ys))],
+            False,
+        )
 
     ys = [value for row in ys_matrix for value in row]
     if xs_matrix is None:
-        return ys, [[float(index)] for index in range(1, len(ys) + 1)]
+        return ys, [[float(index)] for index in range(1, len(ys) + 1)], True
     xs = [value for row in xs_matrix for value in row]
     if len(xs) != len(ys):
-        return ErrorValue("#REF!", "LINEST known_x's must match known_y's length")
-    return ys, [[value] for value in xs]
+        return ErrorValue("#REF!", "regression known_x's must match known_y's length")
+    return ys, [[value] for value in xs], True
+
+
+def _regression_new_x_rows(
+    new_matrix: list[list[float]] | None,
+    known_xs_rows: list[list[float]],
+    y_was_column: bool,
+) -> list[list[float]] | ErrorValue:
+    """Map new_x's to predictor rows matching the known_x variable count."""
+    k = len(known_xs_rows[0])
+    if new_matrix is None:
+        return [row[:] for row in known_xs_rows]
+    if k == 1:
+        # Single-x: any rectangular new_x flattens (Workbook Forge profile).
+        return [[value] for row in new_matrix for value in row]
+    if y_was_column:
+        if not new_matrix or len(new_matrix[0]) != k:
+            return ErrorValue("#REF!", "regression new_x's must match known_x's width")
+        if any(len(row) != k for row in new_matrix):
+            return ErrorValue("#VALUE!", "regression new_x's must be rectangular")
+        return [row[:] for row in new_matrix]
+    # Row known_y's: each new_x row is one independent variable.
+    if len(new_matrix) != k or not new_matrix[0]:
+        return ErrorValue("#REF!", "regression new_x's must match known_x's height")
+    width = len(new_matrix[0])
+    if any(len(row) != width for row in new_matrix):
+        return ErrorValue("#VALUE!", "regression new_x's must be rectangular")
+    return [[new_matrix[variable][index] for variable in range(k)] for index in range(width)]
 
 
 def _fit_line(
@@ -9023,7 +9253,7 @@ def _fit_multiple(
 ) -> (
     tuple[
         list[float],
-        float,
+        list[tuple[float, float]],
         float,
         float,
         float,
@@ -9034,7 +9264,7 @@ def _fit_multiple(
     ]
     | ErrorValue
 ):
-    """Least-squares multi-IV slopes, intercept, residuals, and scaled (X'X)^-1.
+    """Least-squares multi-IV slopes, intercept factors, residuals, and scaled (X'X)^-1.
 
     With const TRUE, predictors and y are centered before forming normal
     equations so large offsets stay well-conditioned. Means (predictors and
@@ -9250,15 +9480,12 @@ def _fit_multiple(
             intercept_factors.append((-slope, anchor))
         for slope, shift in zip(slopes, mean_shift, strict=True):
             intercept_factors.append((-slope, shift))
-        intercept = _linest_sum_of_products(intercept_factors)
     else:
-        intercept = 0.0
-    if not math.isfinite(intercept):
-        return ErrorValue("#NUM!", "LINEST coefficients are outside the supported numeric range")
+        intercept_factors = []
     if not want_stats:
         # Coefficient-only: skip residual squares (can overflow for huge slopes)
         # and skip scaled-covariance packaging used only for SE.
-        return slopes, intercept, 0.0, 0.0, 1.0, [], [], [], float(count)
+        return slopes, intercept_factors, 0.0, 0.0, 1.0, [], [], [], float(count)
     if slopes_working:
         fitted_working = [
             sum(slope * x for slope, x in zip(slopes_working, scaled_row, strict=True))
@@ -9307,7 +9534,7 @@ def _fit_multiple(
     # unrepresentable original-space covariance never blocks a representable SE.
     return (
         slopes,
-        intercept,
+        intercept_factors,
         ssresid,
         sstotal,
         y_scale,
@@ -9474,6 +9701,14 @@ def _linest_stats_array_multi(
     )
 
 
+def _regression_exp(value: float) -> float:
+    """Let the shared array check map overflow to #NUM! as in Rust."""
+    try:
+        return math.exp(value)
+    except OverflowError:
+        return math.inf
+
+
 def _regression_array_call(
     name: str,
     children: tuple[_Node, ...],
@@ -9486,106 +9721,35 @@ def _regression_array_call(
     if arity_error is not None:
         return arity_error
 
-    if name == "LINEST":
-        ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
-        if isinstance(ys_matrix, ErrorValue):
-            return ys_matrix
-        if len(children) > 1 and children[1].kind != "missing":
-            xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
-                children[1], cells, sheet_name, budget
-            )
-            if isinstance(xs_matrix, ErrorValue):
-                return xs_matrix
-        else:
-            xs_matrix = None
-        design = _regression_observation_design(ys_matrix, xs_matrix)
-        if isinstance(design, ErrorValue):
-            return design
-        ys, xs_rows = design
-        const = _optional_logical_argument(
-            children[2] if len(children) > 2 else None,
-            True,
-            cells,
-            sheet_name,
-            budget,
-            name,
+    ys_matrix = _collect_regression_matrix(children[0], cells, sheet_name, budget)
+    if isinstance(ys_matrix, ErrorValue):
+        return ys_matrix
+    if len(children) > 1 and children[1].kind != "missing":
+        xs_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+            children[1], cells, sheet_name, budget
         )
-        if isinstance(const, ErrorValue):
-            return const
-        stats = _optional_logical_argument(
-            children[3] if len(children) > 3 else None,
-            False,
-            cells,
-            sheet_name,
-            budget,
-            name,
-        )
-        if isinstance(stats, ErrorValue):
-            return stats
-        if len(xs_rows[0]) == 1:
-            xs = [row[0] for row in xs_rows]
-            fit = _fit_line(ys, xs, const)
-            if isinstance(fit, ErrorValue):
-                return fit
-            slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
-            if not stats:
-                return _formula_array_result(((slope, intercept),))
-            return _formula_array_result(
-                _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
-            )
-        fit_multi = _fit_multiple(ys, xs_rows, const, stats)
-        if isinstance(fit_multi, ErrorValue):
-            return fit_multi
-        (
-            slopes,
-            intercept,
-            ssresid,
-            sstotal,
-            y_scale,
-            scaled_inverse,
-            scales,
-            mean_x,
-            count,
-        ) = fit_multi
-        if not stats:
-            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
-        return _formula_array_result(
-            _linest_stats_array_multi(
-                slopes,
-                intercept,
-                ssresid,
-                sstotal,
-                y_scale,
-                scaled_inverse,
-                scales,
-                mean_x,
-                count,
-                const,
-            )
-        )
-
-    ys = _collect_regression_vector(children[0], cells, sheet_name, budget)
-    if isinstance(ys, ErrorValue):
-        return ys
-    xs = _collect_regression_vector(
-        children[1] if len(children) > 1 else None,
-        cells,
-        sheet_name,
-        budget,
-        default_length=len(ys),
-    )
-    if isinstance(xs, ErrorValue):
-        return xs
-    if len(xs) != len(ys):
-        return ErrorValue("#REF!", f"{name} known_x's must match known_y's length")
+        if isinstance(xs_matrix, ErrorValue):
+            return xs_matrix
+    else:
+        xs_matrix = None
+    design = _regression_observation_design(ys_matrix, xs_matrix)
+    if isinstance(design, ErrorValue):
+        return design
+    ys, xs_rows, y_was_column = design
+    multi = len(xs_rows[0]) > 1
 
     if name in {"TREND", "GROWTH"}:
         if len(children) > 2 and children[2].kind != "missing":
-            new_xs = _collect_regression_vector(children[2], cells, sheet_name, budget)
-            if isinstance(new_xs, ErrorValue):
-                return new_xs
+            new_matrix: list[list[float]] | ErrorValue | None = _collect_regression_matrix(
+                children[2], cells, sheet_name, budget
+            )
+            if isinstance(new_matrix, ErrorValue):
+                return new_matrix
         else:
-            new_xs = xs
+            new_matrix = None
+        new_rows = _regression_new_x_rows(new_matrix, xs_rows, y_was_column)
+        if isinstance(new_rows, ErrorValue):
+            return new_rows
         const = _optional_logical_argument(
             children[3] if len(children) > 3 else None,
             True,
@@ -9599,19 +9763,31 @@ def _regression_array_call(
         if name == "GROWTH":
             if any(y <= 0 for y in ys):
                 return ErrorValue("#NUM!", "GROWTH requires positive known_y's")
-            fit = _fit_line([math.log(y) for y in ys], xs, const)
-            if isinstance(fit, ErrorValue):
-                return fit
-            log_m, log_b, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
-            slope = math.exp(log_m)
-            intercept = 1.0 if not const else math.exp(log_b)
-            predicted = [intercept * (slope**x) for x in new_xs]
+            ys = [math.log(y) for y in ys]
+        if multi:
+            fit_multi = _fit_multiple(ys, xs_rows, const, False)
+            if isinstance(fit_multi, ErrorValue):
+                return fit_multi
+            slopes, intercept_factors = fit_multi[:2]
+            # Fold x with the training anchors and mean shifts in one expansion.
+            # Rounding the intercept first loses small responses at large offsets.
+            predicted = [
+                _linest_sum_of_products(intercept_factors + list(zip(slopes, row, strict=True)))
+                for row in new_rows
+            ]
         else:
+            xs = [row[0] for row in xs_rows]
             fit = _fit_line(ys, xs, const)
             if isinstance(fit, ErrorValue):
                 return fit
             slope, intercept, _ssresid, _sstotal, _ss_x, _mean_x, _count = fit
-            predicted = [intercept + slope * x for x in new_xs]
+            predicted = [intercept + slope * row[0] for row in new_rows]
+        if name == "GROWTH":
+            # Exponentiating the slopes first rounds tiny log slopes to zero growth.
+            predicted = [_regression_exp(value) for value in predicted]
+        # Single-x always returns a column (profile). Multi-x follows known_y orientation.
+        if multi and not y_was_column:
+            return _formula_array_result((tuple(predicted),))
         return _formula_array_result(tuple((value,) for value in predicted))
 
     const = _optional_logical_argument(
@@ -9635,20 +9811,93 @@ def _regression_array_call(
     if isinstance(stats, ErrorValue):
         return stats
 
+    if name == "LINEST":
+        if not multi:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            slope, intercept, ssresid, sstotal, ss_x, mean_x, count = fit
+            if not stats:
+                return _formula_array_result(((slope, intercept),))
+            return _formula_array_result(
+                _linest_stats_array(slope, intercept, ssresid, sstotal, ss_x, mean_x, count, const)
+            )
+        fit_multi = _fit_multiple(ys, xs_rows, const, stats)
+        if isinstance(fit_multi, ErrorValue):
+            return fit_multi
+        (
+            slopes,
+            intercept_factors,
+            ssresid,
+            sstotal,
+            y_scale,
+            scaled_inverse,
+            scales,
+            mean_x,
+            count,
+        ) = fit_multi
+        intercept = _linest_sum_of_products(intercept_factors)
+        if not math.isfinite(intercept):
+            return ErrorValue("#NUM!", "LINEST intercept is outside the supported numeric range")
+        if not stats:
+            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
+        return _formula_array_result(
+            _linest_stats_array_multi(
+                slopes,
+                intercept,
+                ssresid,
+                sstotal,
+                y_scale,
+                scaled_inverse,
+                scales,
+                mean_x,
+                count,
+                const,
+            )
+        )
+
     if name == "LOGEST":
         if any(y <= 0 for y in ys):
             return ErrorValue("#NUM!", "LOGEST requires positive known_y's")
         log_ys = [math.log(y) for y in ys]
-        fit = _fit_line(log_ys, xs, const)
-        if isinstance(fit, ErrorValue):
-            return fit
-        log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
-        slope = math.exp(log_m)
-        intercept = 1.0 if not const else math.exp(log_b)
+        if not multi:
+            xs = [row[0] for row in xs_rows]
+            fit = _fit_line(log_ys, xs, const)
+            if isinstance(fit, ErrorValue):
+                return fit
+            log_m, log_b, ssresid, sstotal, ss_x, mean_x, count = fit
+            slope = _regression_exp(log_m)
+            intercept = 1.0 if not const else _regression_exp(log_b)
+            if not stats:
+                return _formula_array_result(((slope, intercept),))
+            rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
+            return _formula_array_result(((slope, intercept),) + rows[1:])
+        fit_multi = _fit_multiple(log_ys, xs_rows, const, stats)
+        if isinstance(fit_multi, ErrorValue):
+            return fit_multi
+        log_slopes, intercept_factors, ssresid, sstotal, y_scale, scaled_inverse, scales, mean_x, count = fit_multi
+        log_b = _linest_sum_of_products(intercept_factors)
+        if not math.isfinite(log_b):
+            return ErrorValue("#NUM!", "LOGEST intercept is outside the supported numeric range")
+        slopes = [_regression_exp(value) for value in log_slopes]
+        intercept = 1.0 if not const else _regression_exp(log_b)
         if not stats:
-            return _formula_array_result(((slope, intercept),))
-        rows = _linest_stats_array(log_m, log_b, ssresid, sstotal, ss_x, mean_x, count, const)
-        return _formula_array_result(((slope, intercept),) + rows[1:])
+            return _formula_array_result((tuple(reversed(slopes)) + (intercept,),))
+        rows = _linest_stats_array_multi(
+            log_slopes,
+            log_b,
+            ssresid,
+            sstotal,
+            y_scale,
+            scaled_inverse,
+            scales,
+            mean_x,
+            count,
+            const,
+        )
+        coeff_row = tuple(reversed(slopes)) + (intercept,)
+        return _formula_array_result((coeff_row,) + rows[1:])
 
     return ErrorValue("#NAME?", f"unsupported regression array function {name}")
 

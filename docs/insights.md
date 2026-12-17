@@ -19,8 +19,9 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
 prior batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/
-`RANDBETWEEN`, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with
-nothing left `unclassified`; zero `excel_observed`.
+`RANDBETWEEN` and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`,
+`cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with nothing left
+`unclassified`; zero `excel_observed`.
 
 ---
 
@@ -160,13 +161,13 @@ hypothesis/descriptive batch (2026-12-15).
 | ---: | --- | --- | --- | --- |
 | 1 | **Type / info:** `TYPE`, `N`, `T`, `ERROR.TYPE`, `ISNONTEXT` | Tiny scalar kernels; unlock agent introspection and `IS*` completeness (`ISNONTEXT` pairs with existing `ISTEXT`). | `S` | Closed: type/info five-pack shipped (dual-engine + Microsoft-example fixtures + semantic specs). |
 | 2 | **Grid identity:** `ROW`, `COLUMN`, `ADDRESS`, `AREAS` | Near-universal in authored workbooks. `ROW`/`COLUMN`/`ADDRESS` landed in #213; `AREAS` and `OFFSET` shipped 2026-12-13. | `M` | Closed for this slice. Remaining lookup/reference catalog-only names are a later batch. |
-| 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Closed 2026-12-14 for the ledger subset: `TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR` plus `CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING`. Follow-up deepened `TEXT` with `mmm`/`dddd`, mixed `0`/`#` trim and Microsoft `# ?/?` fractions; scientific `0.00E+00` / `##0.0E+0` landed 2026-12-16; AM/PM clocks remain refused. |
+| 3 | **Text formatting / cleanup:** `TEXT`, `FIXED`, `CLEAN`, `TRIM`-adjacent `T`, `UNICHAR`, `UNICODE`, `NUMBERVALUE` | Completes text family used in finance models; `TEXT` needs a bounded format subset (profile). | `M`–`L` | Closed 2026-12-14 for the ledger subset: `TEXT`/`FIXED`/`NUMBERVALUE`/`DOLLAR` plus `CEILING.PRECISE`/`FLOOR.PRECISE`/`ISO.CEILING`. Follow-up deepened `TEXT` with `mmm`/`dddd`, mixed `0`/`#` trim and Microsoft `# ?/?` fractions; scientific `0.00E+00` / `##0.0E+0` landed 2026-12-16; 12-hour `AM/PM` / `A/P` clocks landed 2026-12-16. Remaining TEXT refusals: 24-hour clocks without meridiem, elapsed `[h]`/`[mm]`/`[ss]`, section/colour brackets, `@`. |
 | 4 | **Array shaping (pre-spill):** `TRANSPOSE`, `TOCOL`, `TOROW`, `HSTACK`, `VSTACK`, `CHOOSECOLS`, `CHOOSEROWS`, `TAKE`, `DROP`, `EXPAND` | Returns `ArrayValue` without worksheet spill; unblocks Formula Lab preview usefulness and spec 14 prep. | `L` | Closed 2026-12-14 for the ten-function shaping family. Follow-on `WRAPCOLS`/`WRAPROWS`/`SORTBY`/`TRIMRANGE` shipped 2026-12-14; `ARRAYTOTEXT` deferred (General-format rendering). Still no spill placement. |
 | 5 | **Bitwise + BASE/DECIMAL** | Small, deterministic, good dual-engine tests; Engineering without BESSEL/complex cost. | `S`–`M` | Closed: bitwise five-pack + `BASE`/`DECIMAL` shipped; follow-on twelve-function base-conversion family (`BIN2*`/`DEC2*`/`HEX2*`/`OCT2*`) shipped 2026-12-14. |
 | 6 | **Hyperbolic + reciprocal trig** | Natural sequel to `SIN`/`COS`/… already shipped; Microsoft pages + identity fixtures. | `M` | Closed: hyperbolic shipped 2026-12-13; reciprocal (`COT`/`CSC`/`SEC`/`ACOT`/`COTH`/`CSCH`/`SECH`/`ACOTH`) shipped 2026-12-13. |
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
-| 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, descriptive aggregates, `FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A`, and single-variable `LINEST`/`LOGEST`/`TREND`/`GROWTH` shipped the same day. Multi-IV `LINEST` coefficients/stats shipped 2026-12-16. Leftover `FORECAST.ETS*` and multi-x `LOGEST`/`TREND`/`GROWTH` remain. | `L` | Closed for the erf/distributions, hypothesis/descriptive, single-variable LINEST, and multi-IV LINEST slices; leave ETS and multi-x LOGEST/TREND/GROWTH for later. |
+| 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, descriptive aggregates, `FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A`, and single-variable `LINEST`/`LOGEST`/`TREND`/`GROWTH` shipped the same day. Multi-IV `LINEST` coefficients/stats shipped 2026-12-16; multi-IV `LOGEST`/`TREND`/`GROWTH` followed the same day. Leftover `FORECAST.ETS*` remain. | `L` | Closed for the erf/distributions, hypothesis/descriptive, and multi-IV LINEST/LOGEST/TREND/GROWTH slices; leave ETS for later. |
 | 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; `BESSELI`/`K`/`Y` + `LET`/`VALUETOTEXT` shipped 2026-12-15; `BESSELJ` deferred (printed digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
 
 ---
@@ -175,15 +176,15 @@ hypothesis/descriptive batch (2026-12-15).
 
 Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
-### P1-B1 — Evaluator monoliths ~~(TVM catch-up / AMOR peels landed)~~
+### P1-B1 — Evaluator monoliths ~~(AMOR* + Rust LEFT…EOMONTH peels landed)~~
 
 | | |
 | --- | --- |
-| **Status** | Fifth extract: Python moves the TVM payment family (`FV`/`PV`/`PMT`/`IPMT`/`PPMT`/`CUM*`) into `worksheet_functions.py` (Rust already had that peel); both engines move `AMORLINC`/`AMORDEGRC` into `worksheet_functions.*`. Earlier peels already covered scalar math/XOR/bit, NPER/depreciation/VDB, and `WORKDAY*`/`NETWORKDAYS*`. Remaining debt: Rust `lib.rs` still holds positional text/date tails (`LEFT`…`EOMONTH`, `TEXTBEFORE`/`TEXTAFTER`; `text_delimiter_matches` is shared with TEXTSPLIT) and coupon day-count helpers; optional family dispatch map still open. |
+| **Status** | Sixth extract: Rust moves positional text/date (`LEFT`…`EOMONTH`) into `worksheet_functions::positional_text_date_call` (positional gate stays in `lib.rs`). Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, and AMOR*. Remaining debt: Rust `TEXTBEFORE`/`TEXTAFTER` (shared `text_delimiter_matches` with TEXTSPLIT), Python mirror of LEFT…EOMONTH, coupon day-count helpers; optional family dispatch map still open. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Review cost and merge conflicts drop for TVM/AMOR edits; further family extracts still available. |
+| **Impact** | Review cost and merge conflicts drop for text/date edits; further family extracts still available. |
 | **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: peel Rust positional text/date (`LEFT`…`EOMONTH` / `TEXTBEFORE`/`TEXTAFTER`, after deciding where shared delimiter helpers live) or coupon day-count helpers from `lib.rs`. |
+| **PR slice** | Next optional: peel Rust `TEXTBEFORE`/`TEXTAFTER` (+ shared delimiter helpers) or coupon day-count helpers from `lib.rs`; Python LEFT…EOMONTH mirror. |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -229,11 +230,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set: four hundred forty-three `semantic` (prior expand plus complex hyperbolic/reciprocal `IM*` remainders, chi compatibility aliases, `DATEDIF`, descriptive/moment remainders, engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, and shaped `RANDARRAY`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set closed on the live catalog: four hundred sixty-five `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
-| **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
-| **Effort** | `S` per follow-up family. |
-| **PR slice** | Classify the next small family the same way; attach `excel_observed` only with a committed receipt. |
+| **Impact** | Strict export passes pure cosmetic calls; semantic names still need Excel receipts for `excel_observed`. Further growth only arrives with new catalog names or Excel receipts. |
+| **Effort** | `S` per new catalog family or Excel observation. |
+| **PR slice** | Attach `excel_observed` only with a committed receipt; classify new dual-engine names when catalog growth lands. |
 
 ### P2-D3 — Public export / module mention gaps ~~(closed)~~
 
@@ -263,7 +264,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, then AMOR* peels landed; optional positional text/date / coupon peels remain.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, AMOR*, then Rust LEFT…EOMONTH peels landed; optional TEXTBEFORE/TEXTAFTER / Python text-date mirror / coupon peels remain.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---

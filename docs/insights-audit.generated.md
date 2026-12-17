@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **469**
 - Catalog-only: **52**
 - Semantic specs: **469**
-- Shared fixture cases: **4671**
+- Shared fixture cases: **4723**
 - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
 - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
@@ -42,15 +42,15 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9525 | 0.666 |
-| `python/workbook_forge/worksheet_functions.py` | 11323 | `rust/src/worksheet_functions.rs` | 13421 | 0.844 |
+| `python/workbook_forge/__init__.py` | 6340 | `rust/src/lib.rs` | 9300 | 0.682 |
+| `python/workbook_forge/worksheet_functions.py` | 11572 | `rust/src/worksheet_functions.rs` | 14052 | 0.824 |
 | `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 542 | `rust/src/primitives.rs` | 1414 | 0.383 |
-| `python/workbook_forge/evidence.py` | 430 | `rust/src/evidence.rs` | 977 | 0.44 |
+| `python/workbook_forge/evidence.py` | 432 | `rust/src/evidence.rs` | 978 | 0.442 |
 | `python/workbook_forge/python_engine.py` | 1387 | `rust/src/toolkit.rs` | 5203 | 0.267 |
 | `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2869 | 0.233 |
 
@@ -60,14 +60,14 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 11323 | `python/workbook_forge/worksheet_functions.py` |
+| 11572 | `python/workbook_forge/worksheet_functions.py` |
 | 6340 | `python/workbook_forge/__init__.py` |
 | 2458 | `python/workbook_forge/workbook.py` |
-| 2163 | `python/workbook_forge/compositions.py` |
+| 2170 | `python/workbook_forge/compositions.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1387 | `python/workbook_forge/python_engine.py` |
 | 1309 | `python/workbook_forge/model.py` |
-| 1092 | `python/workbook_forge/source_graph.py` |
+| 1104 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 668 | `python/workbook_forge/canonical_xlsx.py` |
 | 623 | `python/workbook_forge/ui_modules.py` |
@@ -80,10 +80,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 13421 | `rust/src/worksheet_functions.rs` |
-| 9525 | `rust/src/lib.rs` |
+| 14052 | `rust/src/worksheet_functions.rs` |
+| 9300 | `rust/src/lib.rs` |
 | 5203 | `rust/src/toolkit.rs` |
-| 2926 | `rust/src/compositions.rs` |
+| 2934 | `rust/src/compositions.rs` |
 | 2869 | `rust/src/xlsx/mod.rs` |
 | 2396 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
@@ -91,7 +91,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 1414 | `rust/src/primitives.rs` |
 | 1234 | `rust/src/event_log.rs` |
 | 1157 | `rust/src/xlsx_features.rs` |
-| 977 | `rust/src/evidence.rs` |
+| 978 | `rust/src/evidence.rs` |
 | 783 | `rust/src/extraction.rs` |
 | 691 | `rust/src/session.rs` |
 | 568 | `rust/src/xlsx/preserve.rs` |
@@ -121,7 +121,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 1572 | `tools/excel_oracle.py` |
-| 962 | `tools/source_equivalence_probe.py` |
+| 981 | `tools/source_equivalence_probe.py` |
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
 | 684 | `tools/corpus/handbuilt.py` |
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (190)
+## Implemented functions with fewer than 5 fixture mentions (187)
 
 | Mentions | Function |
 | ---: | --- |
@@ -165,7 +165,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
-| 2 | `LOGEST` |
 | 2 | `LOWER` |
 | 2 | `MDURATION` |
 | 2 | `MODE.MULT` |
@@ -180,7 +179,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SLOPE` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
-| 2 | `TREND` |
 | 2 | `TRIM` |
 | 2 | `UPPER` |
 | 2 | `VARPA` |
@@ -293,7 +291,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
 | 4 | `GEOMEAN` |
-| 4 | `GROWTH` |
 | 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
 | 4 | `HEX2DEC` |

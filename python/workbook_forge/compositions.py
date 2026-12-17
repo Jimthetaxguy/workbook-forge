@@ -49,6 +49,10 @@ _ARITHMETIC = frozenset({"+", "-", "*", "/"})
 _COMPARISONS = frozenset({"=", "<>", "<", "<=", ">", ">="})
 _AGGREGATES = frozenset({"SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
 _PROFILE_LITERAL_HOSTS = frozenset({"SUM", "AVERAGE", "COUNT"})
+# Worksheet formula cells store blank results as 0.0. Inlining a bare chosen
+# input under COUNT/AVERAGE therefore drops a counted zero (COUNT/AVERAGE skip
+# blank). SUM(None) already matches SUM(0), so it stays allowed.
+_BLANK_ZERO_INLINE_HOSTS = frozenset({"AVERAGE", "COUNT"})
 _FLATTEN_ROOTS = _ARITHMETIC | frozenset({"ROUND", "ABS", "SUM", "AVERAGE", "MIN", "MAX", "COUNT"})
 _ARITY = {
     "SUM": (1, 255),
@@ -898,9 +902,12 @@ class _Lowering:
                 tree = self.lower_cell(key)
                 # Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion
                 # (SUM(cell→TRUE)=0 on the grid; SUM(TRUE)=1 after inline).
+                # Inlining blank passthrough (B1=A1) under COUNT/AVERAGE: the
+                # formula cell stores 0.0 on the grid and is counted; the inlined
+                # input stays blank and is skipped.
                 if under_aggregate in _PROFILE_LITERAL_HOSTS and (
                     _tree_has_bool_or_text_literal(tree)
-                    or (under_aggregate in {"AVERAGE", "COUNT"}
+                    or (under_aggregate in _BLANK_ZERO_INLINE_HOSTS
                         and _has_blank_result_passthrough(tree, self.input_kinds))
                 ):
                     return self._add("unsupported_operation", at, "profile_difference")
@@ -1105,7 +1112,7 @@ class _Lowering:
             tree = self.lower_cell(key)
             if aggregate in _PROFILE_LITERAL_HOSTS and (
                 _tree_has_bool_or_text_literal(tree)
-                or (aggregate in {"AVERAGE", "COUNT"}
+                or (aggregate in _BLANK_ZERO_INLINE_HOSTS
                     and _has_blank_result_passthrough(tree, self.input_kinds))
             ):
                 self._add("unsupported_operation", at, "profile_difference")

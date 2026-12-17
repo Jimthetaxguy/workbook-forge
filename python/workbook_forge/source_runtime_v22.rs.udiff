@@ -1,0 +1,14 @@
+--- source_runtime_v21.rs
++++ source_runtime_v22.rs
+@@ -1,2 +1,2 @@
+-// Embedded independent Rust runtime for generated source profile v21.
++// Embedded independent Rust runtime for generated source profile v22.
+ use std::collections::{BTreeMap, BTreeSet};
+@@ -159,6 +159,7 @@
+ fn istext_value(value: V) -> V { match unref(value) { V::T(_) => boolean(true), _ => boolean(false) } }
++fn isblank_value(value: V) -> V { match unref(value) { V::Z => boolean(true), _ => boolean(false) } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {
+         value @ V::E(_) => return value,
+         V::N(value) => value != 0.0, V::B(value) => value, V::Z => false,

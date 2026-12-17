@@ -2,7 +2,7 @@
 
 Profile 15 extends the versioned generated-source dialect with `RADIANS` while
 leaving profiles 2–14 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v21` after profile 21; pass `--profile graph-v15` for this profile. The compatibility launcher `tools/source_compiler.py`
+defaults to `graph-v22` after profile 22; pass `--profile graph-v15` for this profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
 still selects graph-v2 unless `version=15` is supplied.
 
@@ -35,6 +35,7 @@ assembled by `source_graph.template`.
 | 19 | `source_runtime_v19.py.udiff` | `source_runtime_v19.rs.udiff` | [source-graph-v19.md](source-graph-v19.md) | Scalar SIN |
 | 20 | `source_runtime_v20.py.udiff` | `source_runtime_v20.rs.udiff` | [source-graph-v20.md](source-graph-v20.md) | Scalar ISNUMBER |
 | 21 | `source_runtime_v21.py.udiff` | `source_runtime_v21.rs.udiff` | [source-graph-v21.md](source-graph-v21.md) | Scalar ISTEXT |
+| 22 | `source_runtime_v22.py.udiff` | `source_runtime_v22.rs.udiff` | [source-graph-v22.md](source-graph-v22.md) | Scalar ISBLANK |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v15
