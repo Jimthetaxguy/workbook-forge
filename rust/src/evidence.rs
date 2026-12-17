@@ -724,9 +724,9 @@ mod tests {
                 .iter()
                 .all(|item| item.profile_class != ProfileClass::Unclassified)
         );
-        // Expand batches + volatile drain + REGEX* batch 16: zero-arg
-        // TRUE/FALSE/NA/PI are cosmetic; every other catalogued function
-        // is semantic.
+        // Expand batches + volatile drain + REGEX* batch 16 + ENCODEURL:
+        // zero-arg TRUE/FALSE/NA/PI are cosmetic; every other catalogued
+        // function is semantic.
         assert!(
             graded
                 .iter()
@@ -740,13 +740,13 @@ mod tests {
             .iter()
             .filter(|item| item.profile_class == ProfileClass::Cosmetic)
             .count();
-        assert_eq!(semantic, 465);
+        assert_eq!(semantic, 466);
         assert_eq!(cosmetic, 4);
         let classified = graded
             .iter()
             .filter(|item| item.profile_class != ProfileClass::Unclassified)
             .count();
-        assert_eq!(classified, 469);
+        assert_eq!(classified, 470);
         assert!(
             graded
                 .iter()

@@ -14,14 +14,14 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 469 implemented / 52 catalog-only of
+**Scope snapshot (from the appendix).** 470 implemented / 51 catalog-only of
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
-`expected_value` set; a reviewed set carries `profile_class` (`semantic` for
-prior batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/
-`RANDBETWEEN` and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`,
-`cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with nothing left
-`unclassified`; zero `excel_observed`.
+`expected_value` set (including `ENCODEURL`); a reviewed set carries
+`profile_class` (`semantic` for prior batches plus zero-arg / scalar volatiles
+`NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, Excel-regex `REGEXTEST`/`REGEXEXTRACT`/
+`REGEXREPLACE`, and `ENCODEURL`, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/
+`PI`) with nothing left `unclassified`; zero `excel_observed`.
 
 ---
 
@@ -126,11 +126,13 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-52 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
-`ARRAYTOTEXT`. `REGEXEXTRACT`/`REGEXREPLACE`/`REGEXTEST` shipped 2026-12-16
-(Excel-regex profile, not full PCRE). `TEXTSPLIT` shipped 2026-12-15 (array
-result, no spill). `LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY`
-shipped 2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
+51 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
+`ARRAYTOTEXT`. `ENCODEURL` shipped 2026-12-17 (UTF-8 percent-encoding matching
+Microsoft's printed SharePoint example; pure calc despite the Web category).
+`REGEXEXTRACT`/`REGEXREPLACE`/`REGEXTEST` shipped 2026-12-16 (Excel-regex
+profile, not full PCRE). `TEXTSPLIT` shipped 2026-12-15 (array result, no
+spill). `LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY` shipped
+2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
 (`MMULT`/…), `LOOKUP`, and `PERCENTOF` shipped 2026-12-15 (batch thirteen).
 Rank 6 reciprocal trigonometry and rank 7 simple
 financial leftovers (`EFFECT`/`NOMINAL`/`RRI`/`PDURATION`/`FVSCHEDULE`/
@@ -168,7 +170,7 @@ hypothesis/descriptive batch (2026-12-15).
 | 7 | **Simple financial leftovers:** `EFFECT`, `NOMINAL`, `RRI`, `PDURATION`, `FVSCHEDULE`, `DOLLARDE`, `DOLLARFR`, `ISPMT` | Closed forms; matches existing TVM style. | `M` | Closed 2026-12-14. Discount/maturity securities shipped 2026-12-14. Coupon `PRICE`/`YIELD`/`DURATION`/`MDURATION`/`ACCRINT*` and `SUBTOTAL`/`AGGREGATE` shipped 2026-12-14. Odd first/last (`ODDF*`/`ODDL*`) shipped 2026-12-15 with matrix/`LOOKUP`/`PERCENTOF`. |
 | 8 | **Compatibility aliases** | Remaining aliases for still-catalog-only modern names — **do not** add aliases before the modern function. | — | Track only. |
 | 9 | **Statistical distributions / forecast** | Core distribution family and ERF shipped 2026-12-15; hypothesis tests, `BINOM.DIST.RANGE`, regression/`FORECAST.LINEAR`, percentiles/ranks, descriptive aggregates, `FREQUENCY`/`KURT`/`PROB`/`HYPGEOM*`/`NEGBINOM*`/`*A`, and single-variable `LINEST`/`LOGEST`/`TREND`/`GROWTH` shipped the same day. Multi-IV `LINEST` coefficients/stats shipped 2026-12-16; multi-IV `LOGEST`/`TREND`/`GROWTH` followed the same day. Leftover `FORECAST.ETS*` remain. | `L` | Closed for the erf/distributions, hypothesis/descriptive, and multi-IV LINEST/LOGEST/TREND/GROWTH slices; leave ETS for later. |
-| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; `BESSELI`/`K`/`Y` + `LET`/`VALUETOTEXT` shipped 2026-12-15; `BESSELJ` deferred (printed digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent names. |
+| 10 | **Engineering BESSEL** (complex/CONVERT closed), Database, Cube, Web, LAMBDA family | Large surface or host-dependent (`HYPERLINK`, `STOCKHISTORY`, `CUBE*`, `LAMBDA`/`MAP`/…). | `L` / never for some | Complex/CONVERT shipped 2026-12-14; `BESSELI`/`K`/`Y` + `LET`/`VALUETOTEXT` shipped 2026-12-15; `ENCODEURL` shipped 2026-12-17 (pure percent-encoding); `BESSELJ` deferred (printed digits ≠ independent series). Explicit refuse with typed reason remains correct for host-dependent / network names (`FILTERXML`/`WEBSERVICE`, cube, LAMBDA). |
 
 ---
 
@@ -230,7 +232,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set closed on the live catalog: four hundred sixty-five `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set closed on the live catalog: four hundred sixty-six `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`, and `ENCODEURL`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
 | **Impact** | Strict export passes pure cosmetic calls; semantic names still need Excel receipts for `excel_observed`. Further growth only arrives with new catalog names or Excel receipts. |
 | **Effort** | `S` per new catalog family or Excel observation. |

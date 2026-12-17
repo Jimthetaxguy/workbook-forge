@@ -716,6 +716,10 @@ Zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/`RANDBETWEEN` (and shaped
 `RANDARRAY`) follow the pass-context clock and seed rules in
 [volatile-functions.md](volatile-functions.md); those rules can change
 calculated values, so their `profile_class` is `semantic`.
-`ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain
-catalog-only. None of this has been spot-checked in Excel.
+`ENCODEURL` percent-encodes UTF-8 octets outside the RFC 3986 unreserved set
+`A–Z a–z 0–9 - . _ ~` with uppercase hex; that profile reproduces Microsoft's
+printed SharePoint example and has not been spot-checked against Windows
+`UrlEscape`. `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, remaining web
+(`FILTERXML`/`WEBSERVICE`), and LAMBDA runtime remain catalog-only. None of
+this has been spot-checked in Excel.
 

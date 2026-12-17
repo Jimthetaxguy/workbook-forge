@@ -317,6 +317,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   DOLLARDE: { args: 'fractional_dollar, fraction', summary: 'Converts a fractional dollar price into a decimal price.' },
   DOLLARFR: { args: 'decimal_dollar, fraction', summary: 'Converts a decimal dollar price into a fractional price.' },
   EFFECT: { args: 'nominal_rate, npery', summary: 'The effective annual rate for a nominal rate and compounding frequency.' },
+  ENCODEURL: { args: 'text', summary: 'URL-encodes text as percent-encoded UTF-8 octets.', limit: 'Unreserved A–Z a–z 0–9 - . _ ~ stay literal; matches Microsoft\'s printed SharePoint example.' },
   FV: { args: 'rate, nper, pmt, [pv], [type]', summary: 'The future value of an investment with level payments.' },
   FVSCHEDULE: { args: 'principal, schedule', summary: 'Future value after applying a series of compound interest rates.' },
   INTRATE: { args: 'settlement, maturity, investment, redemption, [basis]', summary: 'The interest rate for a fully invested security.' },

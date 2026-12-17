@@ -258,6 +258,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "DVARP",
     "EDATE",
     "EFFECT",
+    "ENCODEURL",
     "EOMONTH",
     "ERF",
     "ERF.PRECISE",

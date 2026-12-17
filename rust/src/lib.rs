@@ -4128,7 +4128,7 @@ fn family_handler(name: &str) -> Option<FamilyHandler> {
         "PROB" => Some(family_prob),
         "SUMPRODUCT" => Some(family_sumproduct),
         "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
-        | "CODE" | "UNICHAR" | "UNICODE" => Some(worksheet_functions::text_call),
+        | "CODE" | "ENCODEURL" | "UNICHAR" | "UNICODE" => Some(worksheet_functions::text_call),
         "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
             Some(worksheet_functions::text_format_call)
         }

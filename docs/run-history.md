@@ -62,6 +62,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Dual-engine structure only. No `schema_version` /
   `model_version` bump. No mega-collector unification (follow-up). No REGEX or
   AMOR semantic churn.
+## 2026-12-17 — ENCODEURL (UTF-8 percent-encoding)
+
+- **Change:** Dual-engine `ENCODEURL(text)` percent-encodes UTF-8 octets
+  outside the RFC 3986 unreserved set `A–Z a–z 0–9 - . _ ~` with uppercase
+  hex. Hand-rolled kernels in `worksheet_functions` (no `urllib` / URL crate).
+  Coverage 469→470 implemented; catalog-only 52→51; fixtures 4,723→4,734;
+  sources 499→500; semantic specs 469→470. Removed from
+  `tools/compiler_coverage.py` `_UNSUPPORTED_BY_NAME` (was incorrectly lumped
+  as "Web / network"; encoding is pure calc).
+- **Expected values:** Microsoft Support printed SharePoint example
+  (`http%3A%2F%2F…Profit%20and%20Loss…`) and independent RFC 3986 arithmetic
+  (space → `%20`, unreserved kept, UTF-8 multi-byte) — never either engine.
+- **Profiles:** shared text coercion; scalar range `#VALUE!`; 32,767 UTF-16
+  result bound. Not an Excel Desktop / Windows `UrlEscape` observation.
+- **Boundary:** No `schema_version` / `model_version` bump. `FILTERXML` /
+  `WEBSERVICE` stay catalog-only (true network).
 
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
