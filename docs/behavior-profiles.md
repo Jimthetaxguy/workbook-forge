@@ -493,10 +493,15 @@ groups (a group that contains a quantifier and is itself quantified — refused
 so Python `re` cannot catastrophically backtrack), recursion/verbs, Unicode
 property escapes, and empty patterns are refused with `#VALUE!`. Refuse-list
 scans are escape- and character-class-aware so patterns such as `\++` and
-`[?+]` stay usable. `REGEXEXTRACT` return_mode `1`/`2` return a bounded `1×n`
-`ArrayValue` (no spill); no match is `#N/A`; mode `2` with no capturing groups
-is `#N/A` (Workbook Forge profile). Expected values come from Microsoft REGEX*
-pages or independent match arithmetic.
+`[?+]` stay usable. Match iteration includes an empty match immediately after a
+nonempty match (Python `re.finditer` / PCRE-like), so both engines agree on
+`REGEXREPLACE("a","a*","x")` → `xx` and on `REGEXEXTRACT` return_mode `1`
+widths. `REGEXREPLACE` tracks UTF-16 length while building and refuses with
+`#VALUE!` before the result would exceed 32,767 units. `REGEXEXTRACT`
+return_mode `1`/`2` return a bounded `1×n` `ArrayValue` (no spill); no match is
+`#N/A`; mode `2` with no capturing groups is `#N/A` (Workbook Forge profile).
+Expected values come from Microsoft REGEX* pages or independent match
+arithmetic.
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples

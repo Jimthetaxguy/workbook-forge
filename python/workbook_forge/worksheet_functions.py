@@ -1161,14 +1161,27 @@ def _regex_call(
         selected_indexes = {index}
     parts: list[str] = []
     cursor = 0
+    units = 0
     for index, match in enumerate(matches):
         if index not in selected_indexes:
             continue
-        parts.append(text[cursor:match.start()])
-        parts.append(_expand_excel_regex_replacement(replacement, match))
+        prefix = text[cursor : match.start()]
+        units += _excel_text_length_units(prefix)
+        if units > MAX_TEXT_LENGTH_UNITS:
+            return _text_length_error("REGEXREPLACE")
+        parts.append(prefix)
+        expanded = _expand_excel_regex_replacement(replacement, match)
+        units += _excel_text_length_units(expanded)
+        if units > MAX_TEXT_LENGTH_UNITS:
+            return _text_length_error("REGEXREPLACE")
+        parts.append(expanded)
         cursor = match.end()
-    parts.append(text[cursor:])
-    return _bounded_text("".join(parts), "REGEXREPLACE")
+    suffix = text[cursor:]
+    units += _excel_text_length_units(suffix)
+    if units > MAX_TEXT_LENGTH_UNITS:
+        return _text_length_error("REGEXREPLACE")
+    parts.append(suffix)
+    return "".join(parts)
 
 
 def _text_call(

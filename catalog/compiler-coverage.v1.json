@@ -6,9 +6,9 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "3df53d7f9bb52e67e17eaf1de3be4e8e63c8ae506b7e8aa3b1e421f6cf6bbd0e",
-  "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",  "target_build": "Microsoft 365 desktop; build/channel availability unverified",
-  "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
+  "formula_fixture_sha256": "7e90724a540966294b0c6184b98c2caae96126b6e7c4aa1d7e59786ab8643260",
+  "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
+  "target_build": "Microsoft 365 desktop; build/channel availability unverified",  "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
   "function_count": 521,
   "functions": [
     {
@@ -15782,6 +15782,7 @@
       "introduced_version_marker": "Microsoft 365",
       "shared_case_ids": [
         "regex-lookaround-refused-profile",
+        "regexextract-adjacent-empty-mode1",
         "regexextract-all-names-microsoft",
         "regexextract-capture-groups-mode2",
         "regexextract-digits-exceljet",
@@ -15821,12 +15822,14 @@
       "availability": "unknown",
       "introduced_version_marker": "Microsoft 365",
       "shared_case_ids": [
+        "regexreplace-adjacent-empty-star",
         "regexreplace-all-digits-occurrence0",
         "regexreplace-dollar-n-adjacent-letter",
         "regexreplace-escaped-plus-quantifier",
         "regexreplace-first-occurrence",
         "regexreplace-groups-microsoft",
         "regexreplace-last-occurrence",
+        "regexreplace-output-utf16-bound",
         "regexreplace-phone-prefix-microsoft"
       ],
       "languages": {
@@ -16023,6 +16026,7 @@
       "shared_case_ids": [
         "concatenate-result-at-text-limit",
         "concatenate-result-over-text-limit-profile",
+        "regexreplace-output-utf16-bound",
         "replace-result-over-text-limit-profile",
         "rept-at-length-limit",
         "rept-empty-text-any-count-profile",

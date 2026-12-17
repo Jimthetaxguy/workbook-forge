@@ -1557,6 +1557,68 @@ fn compile_excel_regex(pattern: &str, case_insensitive: bool) -> Result<regex::R
         .map_err(|_| FormulaError::Value)
 }
 
+/// Advance one Unicode scalar after an empty match (Python `finditer` style).
+fn excel_regex_advance_past_empty(text: &str, end: usize) -> Option<usize> {
+    if end >= text.len() {
+        return None;
+    }
+    text[end..]
+        .chars()
+        .next()
+        .map(|ch| end + ch.len_utf8())
+}
+
+/// Match iteration that includes an empty match immediately after a nonempty
+/// match (Python `re.finditer` / PCRE-like). Rust's default iterators suppress
+/// that adjacent empty, which diverged REGEXREPLACE / REGEXEXTRACT widths.
+fn excel_regex_captures<'t>(
+    compiled: &regex::Regex,
+    text: &'t str,
+) -> Vec<regex::Captures<'t>> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos <= text.len() {
+        let Some(caps) = compiled.captures_at(text, pos) else {
+            break;
+        };
+        let matched = caps.get(0).expect("whole match");
+        let start = matched.start();
+        let end = matched.end();
+        out.push(caps);
+        if start == end {
+            match excel_regex_advance_past_empty(text, end) {
+                Some(next) => pos = next,
+                None => break,
+            }
+        } else {
+            pos = end;
+        }
+    }
+    out
+}
+
+fn excel_regex_find_texts(compiled: &regex::Regex, text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos <= text.len() {
+        let Some(matched) = compiled.find_at(text, pos) else {
+            break;
+        };
+        let start = matched.start();
+        let end = matched.end();
+        out.push(matched.as_str().to_string());
+        if start == end {
+            match excel_regex_advance_past_empty(text, end) {
+                Some(next) => pos = next,
+                None => break,
+            }
+        } else {
+            pos = end;
+        }
+    }
+    out
+}
+
 fn regex_optional_flag(
     args: &[Expr],
     index: usize,
@@ -1606,10 +1668,7 @@ pub(super) fn regex_call(
                     Ok(scalar(bounded_text(matched.as_str().to_string())?))
                 }
                 1 => {
-                    let matches: Vec<String> = compiled
-                        .find_iter(&text)
-                        .map(|item| item.as_str().to_string())
-                        .collect();
+                    let matches = excel_regex_find_texts(&compiled, &text);
                     if matches.is_empty() {
                         return Err(FormulaError::NA);
                     }
@@ -1663,7 +1722,7 @@ pub(super) fn regex_call(
             let pattern = to_text(&values[1])?;
             let replacement = to_text(&values[2])?;
             let compiled = compile_excel_regex(&pattern, case_sensitivity == 1)?;
-            let captures: Vec<_> = compiled.captures_iter(&text).collect();
+            let captures = excel_regex_captures(&compiled, &text);
             if captures.is_empty() {
                 return Ok(scalar(bounded_text(text)?));
             }
@@ -1684,18 +1743,28 @@ pub(super) fn regex_call(
             };
             let selected_set: HashSet<usize> = selected.into_iter().collect();
             let mut parts = String::new();
-            let mut cursor = 0;
+            let mut cursor = 0usize;
+            let mut units = 0usize;
             for (index, caps) in captures.iter().enumerate() {
                 if !selected_set.contains(&index) {
                     continue;
                 }
                 let matched = caps.get(0).expect("whole match");
-                parts.push_str(&text[cursor..matched.start()]);
-                parts.push_str(&expand_excel_regex_replacement(&replacement, caps));
+                let prefix = &text[cursor..matched.start()];
+                units = units.saturating_add(utf16_text_units(prefix));
+                check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+                parts.push_str(prefix);
+                let expanded = expand_excel_regex_replacement(&replacement, caps);
+                units = units.saturating_add(utf16_text_units(&expanded));
+                check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+                parts.push_str(&expanded);
                 cursor = matched.end();
             }
-            parts.push_str(&text[cursor..]);
-            Ok(scalar(bounded_text(parts)?))
+            let suffix = &text[cursor..];
+            units = units.saturating_add(utf16_text_units(suffix));
+            check_text_units(units, MAX_TEXT_LENGTH_UNITS)?;
+            parts.push_str(suffix);
+            Ok(scalar(Value::Text(parts)))
         }
         _ => Err(FormulaError::Name),
     }
@@ -11981,5 +12050,16 @@ mod excel_regex_profile_tests {
         assert_eq!(expand_excel_regex_replacement("$1x", &caps), "ax");
         assert_eq!(expand_excel_regex_replacement("$$", &caps), "$");
         assert_eq!(expand_excel_regex_replacement("${1}", &caps), "${1}");
+    }
+
+    #[test]
+    fn includes_adjacent_empty_matches_like_python_finditer() {
+        let compiled = Regex::new("a*").unwrap();
+        let texts = super::excel_regex_find_texts(&compiled, "a");
+        assert_eq!(texts, vec!["a".to_string(), String::new()]);
+        let caps = super::excel_regex_captures(&compiled, "a");
+        assert_eq!(caps.len(), 2);
+        assert_eq!(caps[0].get(0).unwrap().as_str(), "a");
+        assert_eq!(caps[1].get(0).unwrap().as_str(), "");
     }
 }

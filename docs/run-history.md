@@ -32,11 +32,15 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `REGEXEXTRACT` modes 1/2 return bounded `1×n` arrays (no spill).
 - **Deps:** Rust `regex` 1.13.2 (MIT OR Apache-2.0) plus reviewed transitive
   crates in `catalog/dependency-licenses.json`.
-- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,439
-  (+35), sources 496→499, semantic specs 466→469.
+- **Coverage:** implemented 466→469, catalog-only 55→52, fixtures 4,404→4,442
+  (+38), sources 496→499, semantic specs 466→469.
 - **Codex tip fix (`40674f4` follow-up):** ReDoS nested-group refuse; Rust
   `$1x` expander parity; `$` trailing-newline absolute-end; `\++` / `[?+]`
   false-refuse fixed with shared fixtures.
+- **Codex tip fix (`fd22394` follow-up):** Bound `REGEXREPLACE` UTF-16 length
+  while building; normalize adjacent empty matches (Python/PCRE-like) for
+  replace/extract; fixtures for `a*`/`xx`, extract mode-1 width, and
+  oversized replace `#VALUE!`.
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
 - **Base:** Restacked onto `main` after #288 (`123a1d2`).
@@ -68,7 +72,6 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   helper still shared with TEXTSPLIT).
 - **Docs:** P1-B1 advanced; insights audit regenerated.
 - **Restack note:** Rebased onto `main` through #287 (`33824d1`).
-
 
 ## 2026-12-16 — Docs hygiene (insights ranks / leftovers narrative)
 
