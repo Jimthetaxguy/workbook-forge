@@ -7481,11 +7481,7 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
         Err(error) => return Some(Err(error)),
     };
     let meridiem = if full_ampm {
-        if is_pm {
-            "PM"
-        } else {
-            "AM"
-        }
+        if is_pm { "PM" } else { "AM" }
     } else if is_pm {
         "P"
     } else {
