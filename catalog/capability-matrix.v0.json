@@ -8,7 +8,8 @@
     },
     {
       "path": "catalog/formulas.json",
-      "sha256": "7ae5f9e7468bc6ce4566fcf978283e1adc4c79046428f8fb7f920e81f578c717"    },
+      "sha256": "7ae5f9e7468bc6ce4566fcf978283e1adc4c79046428f8fb7f920e81f578c717"
+    },
     {
       "path": "catalog/workbook-capabilities.json",
       "sha256": "8834bfe18919d1e160333427939271814ccf7ddc893e7439565b4f958a10cfb9"

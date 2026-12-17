@@ -45,7 +45,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   shorthands in both engines (Python `re.ASCII`; Rust `unicode(false)`).
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
-- **Base:** Restacked onto `main` after #288 (`123a1d2`).
+- **Base:** Restacked onto `main` after #289 (`8a2c886`).
 
 ## 2026-12-16 — INDEX typed-vs-reference second mark
 
