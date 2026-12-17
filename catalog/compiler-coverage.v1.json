@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "6617bb9a2ac5a831eb421e247c207af0d71790d74343783ae2fe9d84a1a2fbe8",
+  "formula_fixture_sha256": "3929e3bb3a8499a247dccf5b198632ead1d4f905e18c88f4173e46f3fa1987d2",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -3950,7 +3950,13 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "covar-matches-covariance-p",
-        "covariance-p-microsoft-example"
+        "covariance-p-empty-div0",
+        "covariance-p-independent-perfect-negative",
+        "covariance-p-independent-perfect-positive",
+        "covariance-p-independent-zeros-included",
+        "covariance-p-microsoft-example",
+        "covariance-p-mismatch-na",
+        "covariance-p-on-pearson-ms-pack"
       ],
       "languages": {
         "python": {
@@ -3982,7 +3988,13 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "covariance-s-independent"
+        "covariance-s-empty-div0",
+        "covariance-s-independent",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
+        "covariance-s-mismatch-na",
+        "covariance-s-on-pearson-ms-pack",
+        "covariance-s-one-point-div0"
       ],
       "languages": {
         "python": {
@@ -16511,6 +16523,8 @@
         "cot-microsoft-thirty",
         "coth-identity-reciprocal-tanh",
         "coth-microsoft-two",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
         "csc-identity-reciprocal-sin",
         "csc-microsoft-fifteen",
         "csch-identity-reciprocal-sinh",

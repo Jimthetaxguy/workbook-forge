@@ -20,6 +20,23 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — COVARIANCE.P / COVARIANCE.S thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine population / sample
+  covariance leftovers `COVARIANCE.P` / `COVARIANCE.S` left at two / one cases
+  after #355 (CORREL/SLOPE densify left them thin). Fixtures 4,747→4,759
+  (+12; 6+6). Stacked on CORREL/SLOPE densify tip (`6a889f7` /
+  `cursor/correl-slope-densify-444d`). Does not touch `COVAR`, CORREL/SLOPE,
+  PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*, LINEST/LOGEST/TREND/GROWTH, SKEW*,
+  DEVSQ, or other densify lanes.
+- **Names:** `COVARIANCE.P`, `COVARIANCE.S` only. Case ids avoid existing tip
+  `covariance-*` / `covar-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft COVARIANCE.P/S published remarks / example
+  digits and independent `/n` vs `/n−1` covariance arithmetic — never either
+  engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-17 — CORREL / SLOPE thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine regression leftovers
