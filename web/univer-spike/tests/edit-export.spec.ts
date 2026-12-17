@@ -1299,7 +1299,7 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   await expect(page.locator('#function-count')).toHaveText(`1 of ${total} functions`);
   await expect(page.locator('#function-list .fn:visible')).toHaveCount(1);
   await expect(page.locator('#function-list .fn:visible')).toContainText('XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode])');
-  await expect(page.locator('#function-list .fn:visible')).toContainText('Exact match only');
+  await expect(page.locator('#function-list .fn:visible')).toContainText('Binary search (±2) requires an exact match on sorted inputs');
   await page.locator('#function-search').fill('no such function');
   await expect(page.locator('#function-count')).toHaveText(`0 of ${total} functions`);
   await expect(page.locator('#function-empty')).toBeVisible();
@@ -1310,10 +1310,10 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   await expect(page.locator('#panel')).toBeHidden();
   await expect(page.locator('#functions-toggle')).toHaveAttribute('aria-expanded', 'false');
 
-  // Typing a formula: XLOOKUP is offered with Forge's summary. The BESSEL
+  // Typing a formula: XLOOKUP is offered with Forge's summary. The CUBE
   // functions, which Univer knows and Forge does not implement, are not
   // offered at all.
-  expect(catalog.functions.filter((f) => f.name.startsWith('BESSEL'))).toEqual([]);
+  expect(catalog.functions.filter((f) => f.name.startsWith('CUBE'))).toEqual([]);
   const suggestions = page.locator('[data-u-comp="sheets-formula-editor"]');
   await clickCell(page, 'C3');
   await page.keyboard.type('=xl', { delay: 30 });
@@ -1328,7 +1328,7 @@ test('functions: the panel lists the catalog, search narrows it, and suggestions
   // Independent: 10 is A1, so the lookup returns A1 = 10.
   await expect.poll(() => page.evaluate(() => (window as any).__spike.then((s: any) => s.adapter.cell('Sheet1', 'C3').raw))).toBe(10);
   await clickCell(page, 'C4');
-  await page.keyboard.type('=bessel', { delay: 30 });
+  await page.keyboard.type('=cube', { delay: 30 });
   await page.waitForTimeout(500);
   await expect(suggestions).toHaveCount(0);
   await page.keyboard.press('Escape');
