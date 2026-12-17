@@ -3,9 +3,10 @@
 //! predicates, clock parts, cash-flow finance, TVM payment components
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
 //! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, positional text/date
-//! (LEFT…EOMONTH), simple closed-form financial leftovers,
-//! discount/maturity securities, coupon-bond pricing/duration/accrued
-//! interest, and SUBTOTAL/AGGREGATE.
+//! (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared delimiter matches used by
+//! TEXTSPLIT), simple closed-form financial leftovers, discount/maturity
+//! securities, coupon-bond pricing/duration/accrued interest, and
+//! SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -1289,6 +1290,26 @@ fn replace_text(old: &str, start: f64, count: f64, new: &str) -> Result<Value, F
 /// CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR
 /// and UNICODE.
 #[inline(never)]
+fn encode_url(text: &str) -> String {
+    // RFC 3986 unreserved; Microsoft's printed ENCODEURL example matches
+    // percent-encoding every other UTF-8 octet with uppercase hex.
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        match character {
+            'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '.' | '_' | '~' => out.push(character),
+            _ => {
+                let mut buf = [0u8; 4];
+                for octet in character.encode_utf8(&mut buf).as_bytes() {
+                    out.push('%');
+                    out.push(char::from(b"0123456789ABCDEF"[(octet >> 4) as usize]));
+                    out.push(char::from(b"0123456789ABCDEF"[(octet & 0x0f) as usize]));
+                }
+            }
+        }
+    }
+    out
+}
+
 pub(super) fn text_call(
     name: &str,
     args: &[Expr],
@@ -1309,6 +1330,7 @@ pub(super) fn text_call(
         }
         "EXACT" => Ok(Value::Bool(to_text(&values[0])? == to_text(&values[1])?)),
         "PROPER" => bounded_text(proper_case(&to_text(&values[0])?)),
+        "ENCODEURL" => bounded_text(encode_url(&to_text(&values[0])?)),
         "REPT" => {
             let text = to_text(&values[0])?;
             let times = to_number(&values[1])?.trunc();
@@ -1923,6 +1945,537 @@ pub(super) fn regex_call(
         }
         _ => Err(FormulaError::Name),
     }
+}
+
+/// FILTERXML(xml, xpath) under the local XML + bounded XPath profile.
+/// Twin of ``_filterxml_call`` in python/workbook_forge/worksheet_functions.py.
+#[inline(never)]
+pub(super) fn filterxml_call(
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<CalcValue, FormulaError> {
+    arity("FILTERXML", args, 2, 2)?;
+    let values = scalar_arguments(args, env)?;
+    let xml_text = to_text(&values[0])?;
+    let xpath_text = to_text(&values[1])?;
+    let steps = filterxml_parse_xpath(&xpath_text)?;
+    let root = filterxml_parse_xml(&xml_text)?;
+    let matched = filterxml_eval(&root, &steps)?;
+    if matched.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let mut bounded = Vec::with_capacity(matched.len());
+    for item in matched {
+        match bounded_text(item)? {
+            Value::Text(text_item) => bounded.push(text_item),
+            other => {
+                // bounded_text returns Text or propagates; keep the type closed.
+                return Ok(scalar(other));
+            }
+        }
+    }
+    if bounded.len() == 1 {
+        return Ok(scalar(Value::Text(bounded.remove(0))));
+    }
+    if bounded.len() > MAX_ARRAY_CELLS {
+        return Err(FormulaError::Num);
+    }
+    let rows = bounded
+        .into_iter()
+        .map(|text| vec![Value::Text(text)])
+        .collect();
+    ArrayValue::new(rows).map(CalcValue::Array)
+}
+
+#[derive(Clone, Debug)]
+struct FilterXmlStep {
+    axis: FilterXmlAxis,
+    kind: FilterXmlKind,
+    name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterXmlAxis {
+    Child,
+    Descendant,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterXmlKind {
+    Elem,
+    Attr,
+}
+
+#[derive(Clone, Debug)]
+struct FilterXmlNode {
+    name: String,
+    attrs: Vec<(String, String)>,
+    children: Vec<FilterXmlNode>,
+    string_value: String,
+}
+
+fn filterxml_name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+fn filterxml_parse_xpath(xpath: &str) -> Result<Vec<FilterXmlStep>, FormulaError> {
+    if xpath.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    const REFUSED: &[&str] = &[
+        "[", "]", "(", ")", "::", "*", "|", "'", "\"", "=", " ", "\t", "\n", "\r",
+    ];
+    if REFUSED.iter().any(|token| xpath.contains(token)) {
+        return Err(FormulaError::Value);
+    }
+    let bytes = xpath.as_bytes();
+    let mut index = 0;
+    let mut steps = Vec::new();
+    while index < bytes.len() {
+        let axis = if xpath[index..].starts_with("//") {
+            index += 2;
+            FilterXmlAxis::Descendant
+        } else if bytes[index] == b'/' {
+            index += 1;
+            FilterXmlAxis::Child
+        } else if index == 0 {
+            FilterXmlAxis::Child
+        } else {
+            return Err(FormulaError::Value);
+        };
+        if index >= bytes.len() {
+            return Err(FormulaError::Value);
+        }
+        let kind = if bytes[index] == b'@' {
+            index += 1;
+            FilterXmlKind::Attr
+        } else {
+            FilterXmlKind::Elem
+        };
+        let start = index;
+        while index < bytes.len() && bytes[index] != b'/' {
+            index += 1;
+        }
+        let name = &xpath[start..index];
+        if !filterxml_name_ok(name) {
+            return Err(FormulaError::Value);
+        }
+        steps.push(FilterXmlStep {
+            axis,
+            kind,
+            name: name.to_string(),
+        });
+    }
+    if steps.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    Ok(steps)
+}
+
+fn filterxml_attach_child(
+    stack: &mut [FilterXmlNode],
+    root: &mut Option<FilterXmlNode>,
+    node: FilterXmlNode,
+) -> Result<(), FormulaError> {
+    if let Some(parent) = stack.last_mut() {
+        parent.string_value.push_str(&node.string_value);
+        parent.children.push(node);
+        Ok(())
+    } else if root.is_some() {
+        Err(FormulaError::Value)
+    } else {
+        *root = Some(node);
+        Ok(())
+    }
+}
+
+/// XML 1.0 Char production (excluding the surrogate range already refused by `char::from_u32`).
+fn filterxml_char_ok(code: u32) -> bool {
+    matches!(
+        code,
+        0x9 | 0xA | 0xD | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF
+    )
+}
+
+fn filterxml_is_xml_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+fn filterxml_skip_xml_ws(input: &str) -> &str {
+    input.trim_start_matches(filterxml_is_xml_ws)
+}
+
+fn filterxml_decode_entities(text: &str) -> Result<String, FormulaError> {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp + 1..];
+        let Some(end) = rest.find(';') else {
+            return Err(FormulaError::Value);
+        };
+        let entity = &rest[..end];
+        rest = &rest[end + 1..];
+        let decoded = match entity {
+            "lt" => '<',
+            "gt" => '>',
+            "amp" => '&',
+            "quot" => '"',
+            "apos" => '\'',
+            _ if entity.starts_with('#') => {
+                let code = if let Some(hex) = entity
+                    .strip_prefix("#x")
+                    .or_else(|| entity.strip_prefix("#X"))
+                {
+                    u32::from_str_radix(hex, 16).map_err(|_| FormulaError::Value)?
+                } else if let Some(dec) = entity.strip_prefix('#') {
+                    dec.parse::<u32>().map_err(|_| FormulaError::Value)?
+                } else {
+                    return Err(FormulaError::Value);
+                };
+                // Being a Unicode scalar is not enough: XML forbids NUL, most
+                // controls, and U+FFFE/U+FFFF (Python/ElementTree → #VALUE!).
+                if !filterxml_char_ok(code) {
+                    return Err(FormulaError::Value);
+                }
+                char::from_u32(code).ok_or(FormulaError::Value)?
+            }
+            _ => return Err(FormulaError::Value),
+        };
+        out.push(decoded);
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+fn filterxml_parse_name(input: &str) -> Result<(&str, &str), FormulaError> {
+    let bytes = input.as_bytes();
+    if bytes.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    let first = bytes[0];
+    if !(first.is_ascii_alphabetic() || first == b'_') {
+        return Err(FormulaError::Value);
+    }
+    let mut index = 1;
+    while index < bytes.len()
+        && (bytes[index].is_ascii_alphanumeric()
+            || matches!(bytes[index], b'_' | b'.' | b'-' | b':'))
+    {
+        index += 1;
+    }
+    let name = &input[..index];
+    if name.contains(':') || !filterxml_name_ok(name) {
+        return Err(FormulaError::Value);
+    }
+    Ok((name, &input[index..]))
+}
+
+type FilterXmlAttrParse<'a> = Result<(Vec<(String, String)>, &'a str), FormulaError>;
+
+fn filterxml_parse_attrs(mut rest: &str) -> FilterXmlAttrParse<'_> {
+    let mut attrs = Vec::new();
+    loop {
+        let after_ws = filterxml_skip_xml_ws(rest);
+        if after_ws.is_empty() || after_ws.starts_with('/') || after_ws.starts_with('>') {
+            // `>` / `/>` may follow a name or value with no further whitespace.
+            return Ok((attrs, after_ws));
+        }
+        // Each attribute (including the first after the element name) needs XML
+        // whitespace; `<r a="1"b="2"/>` is malformed (Python → #VALUE!).
+        if after_ws.len() == rest.len() {
+            return Err(FormulaError::Value);
+        }
+        rest = after_ws;
+        let (key, after_key) = filterxml_parse_name(rest)?;
+        if key == "xmlns" || key.starts_with("xmlns") {
+            return Err(FormulaError::Value);
+        }
+        rest = filterxml_skip_xml_ws(after_key);
+        if !rest.starts_with('=') {
+            return Err(FormulaError::Value);
+        }
+        rest = filterxml_skip_xml_ws(&rest[1..]);
+        let quote = rest.chars().next().ok_or(FormulaError::Value)?;
+        if quote != '"' && quote != '\'' {
+            return Err(FormulaError::Value);
+        }
+        rest = &rest[quote.len_utf8()..];
+        let Some(end) = rest.find(quote) else {
+            return Err(FormulaError::Value);
+        };
+        let raw = &rest[..end];
+        rest = &rest[end + quote.len_utf8()..];
+        // Literal '<' in an attribute value is malformed XML (Python/ElementTree).
+        if raw.contains('<') {
+            return Err(FormulaError::Value);
+        }
+        if attrs.iter().any(|(existing, _)| existing == key) {
+            return Err(FormulaError::Value);
+        }
+        // XML 1.0 attribute-value normalization: literal #x9/#xA/#xD → #x20
+        // before entity expansion so character references keep their whitespace.
+        let normalized: String = raw
+            .chars()
+            .map(|c| match c {
+                '\t' | '\n' | '\r' => ' ',
+                other => other,
+            })
+            .collect();
+        attrs.push((key.to_string(), filterxml_decode_entities(&normalized)?));
+    }
+}
+
+fn filterxml_skip_until<'a>(input: &'a str, marker: &str) -> Result<&'a str, FormulaError> {
+    let Some(index) = input.find(marker) else {
+        return Err(FormulaError::Value);
+    };
+    Ok(&input[index + marker.len()..])
+}
+
+/// Match Python `xml_patterns.MAX_XML_DEPTH` so deep nests refuse with `#VALUE!`
+/// during construction instead of overflowing the host stack on traversal.
+const FILTERXML_MAX_DEPTH: usize = 128;
+
+/// Tiny DOM builder for FILTERXML (no XPath crate; evaluator must not call quick-xml).
+fn filterxml_parse_xml(xml_text: &str) -> Result<FilterXmlNode, FormulaError> {
+    let mut rest = xml_text;
+    let mut stack: Vec<FilterXmlNode> = Vec::new();
+    let mut root: Option<FilterXmlNode> = None;
+    while !rest.is_empty() {
+        if rest.starts_with("<?") {
+            rest = filterxml_skip_until(rest, "?>")?;
+            continue;
+        }
+        if rest.starts_with("<!--") {
+            rest = filterxml_skip_until(rest, "-->")?;
+            continue;
+        }
+        if rest.starts_with("<![CDATA[") {
+            rest = &rest["<![CDATA[".len()..];
+            let Some(end) = rest.find("]]>") else {
+                return Err(FormulaError::Value);
+            };
+            let text = &rest[..end];
+            rest = &rest[end + 3..];
+            if let Some(parent) = stack.last_mut() {
+                parent.string_value.push_str(text);
+            } else if !text.trim().is_empty() {
+                return Err(FormulaError::Value);
+            }
+            continue;
+        }
+        if rest.starts_with("<!DOCTYPE") || rest.starts_with("<!ENTITY") {
+            return Err(FormulaError::Value);
+        }
+        if rest.starts_with("</") {
+            rest = &rest[2..];
+            let (name, after_name) = filterxml_parse_name(rest)?;
+            rest = filterxml_skip_xml_ws(after_name);
+            if !rest.starts_with('>') {
+                return Err(FormulaError::Value);
+            }
+            rest = &rest[1..];
+            let finished = stack.pop().ok_or(FormulaError::Value)?;
+            if finished.name != name {
+                return Err(FormulaError::Value);
+            }
+            filterxml_attach_child(&mut stack, &mut root, finished)?;
+            continue;
+        }
+        if rest.starts_with('<') {
+            rest = &rest[1..];
+            let (name, after_name) = filterxml_parse_name(rest)?;
+            let (attrs, after_attrs) = filterxml_parse_attrs(after_name)?;
+            rest = after_attrs;
+            let empty = if rest.starts_with("/>") {
+                rest = &rest[2..];
+                true
+            } else if rest.starts_with('>') {
+                rest = &rest[1..];
+                false
+            } else {
+                return Err(FormulaError::Value);
+            };
+            // Depth of this element is open-parents + 1 (root counts as 1).
+            if stack.len() + 1 > FILTERXML_MAX_DEPTH {
+                return Err(FormulaError::Value);
+            }
+            let node = FilterXmlNode {
+                name: name.to_string(),
+                attrs,
+                children: Vec::new(),
+                string_value: String::new(),
+            };
+            if empty {
+                filterxml_attach_child(&mut stack, &mut root, node)?;
+            } else {
+                stack.push(node);
+            }
+            continue;
+        }
+        let Some(next_tag) = rest.find('<') else {
+            if !rest.trim().is_empty() {
+                return Err(FormulaError::Value);
+            }
+            break;
+        };
+        let text = filterxml_decode_entities(&rest[..next_tag])?;
+        rest = &rest[next_tag..];
+        if let Some(parent) = stack.last_mut() {
+            parent.string_value.push_str(&text);
+        } else if !text.trim().is_empty() {
+            return Err(FormulaError::Value);
+        }
+    }
+    if !stack.is_empty() {
+        return Err(FormulaError::Value);
+    }
+    root.ok_or(FormulaError::Value)
+}
+
+fn filterxml_attr<'a>(node: &'a FilterXmlNode, name: &str) -> Option<&'a str> {
+    node.attrs
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.as_str())
+}
+
+fn filterxml_descendants_or_self<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+    out.push(node);
+    for child in &node.children {
+        filterxml_descendants_or_self(child, out);
+    }
+}
+
+fn filterxml_proper_descendants<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+    for child in &node.children {
+        filterxml_descendants_or_self(child, out);
+    }
+}
+
+fn filterxml_dedupe_elems(elements: Vec<&FilterXmlNode>) -> Vec<&FilterXmlNode> {
+    let mut seen = HashSet::new();
+    let mut unique = Vec::with_capacity(elements.len());
+    for element in elements {
+        let marker = element as *const FilterXmlNode;
+        if !seen.insert(marker) {
+            continue;
+        }
+        unique.push(element);
+    }
+    unique
+}
+
+enum FilterXmlCursor<'a> {
+    Document,
+    Elem(&'a FilterXmlNode),
+    Attr(&'a str),
+}
+
+fn filterxml_eval(
+    root: &FilterXmlNode,
+    steps: &[FilterXmlStep],
+) -> Result<Vec<String>, FormulaError> {
+    let mut nodes = vec![FilterXmlCursor::Document];
+    for step in steps {
+        let mut next = Vec::new();
+        for node in nodes {
+            match node {
+                FilterXmlCursor::Attr(_) => continue,
+                FilterXmlCursor::Document => match step.kind {
+                    FilterXmlKind::Attr => {
+                        if step.axis == FilterXmlAxis::Descendant {
+                            let mut elements = Vec::new();
+                            filterxml_descendants_or_self(root, &mut elements);
+                            for element in elements {
+                                if let Some(value) = filterxml_attr(element, &step.name) {
+                                    next.push(FilterXmlCursor::Attr(value));
+                                }
+                            }
+                        }
+                    }
+                    FilterXmlKind::Elem => {
+                        // From the document, //name includes the root element.
+                        let sources: Vec<&FilterXmlNode> = match step.axis {
+                            FilterXmlAxis::Child => vec![root],
+                            FilterXmlAxis::Descendant => {
+                                let mut elements = Vec::new();
+                                filterxml_descendants_or_self(root, &mut elements);
+                                elements
+                            }
+                        };
+                        for element in sources {
+                            if element.name == step.name {
+                                next.push(FilterXmlCursor::Elem(element));
+                            }
+                        }
+                    }
+                },
+                FilterXmlCursor::Elem(element) => match step.kind {
+                    FilterXmlKind::Attr => {
+                        if step.axis == FilterXmlAxis::Descendant {
+                            let mut elements = Vec::new();
+                            filterxml_descendants_or_self(element, &mut elements);
+                            for candidate in elements {
+                                if let Some(value) = filterxml_attr(candidate, &step.name) {
+                                    next.push(FilterXmlCursor::Attr(value));
+                                }
+                            }
+                        } else if let Some(value) = filterxml_attr(element, &step.name) {
+                            next.push(FilterXmlCursor::Attr(value));
+                        }
+                    }
+                    FilterXmlKind::Elem => {
+                        // //name excludes the context element (XPath abbreviated).
+                        let sources: Vec<&FilterXmlNode> = match step.axis {
+                            FilterXmlAxis::Child => element.children.iter().collect(),
+                            FilterXmlAxis::Descendant => {
+                                let mut elements = Vec::new();
+                                filterxml_proper_descendants(element, &mut elements);
+                                elements
+                            }
+                        };
+                        for candidate in sources {
+                            if candidate.name == step.name {
+                                next.push(FilterXmlCursor::Elem(candidate));
+                            }
+                        }
+                    }
+                },
+            }
+        }
+        if step.kind == FilterXmlKind::Elem {
+            let elems: Vec<&FilterXmlNode> = next
+                .iter()
+                .filter_map(|cursor| match cursor {
+                    FilterXmlCursor::Elem(element) => Some(*element),
+                    _ => None,
+                })
+                .collect();
+            next = filterxml_dedupe_elems(elems)
+                .into_iter()
+                .map(FilterXmlCursor::Elem)
+                .collect();
+        }
+        nodes = next;
+    }
+    let mut values = Vec::new();
+    for node in nodes {
+        match node {
+            FilterXmlCursor::Attr(value) => values.push(value.to_string()),
+            FilterXmlCursor::Elem(element) => values.push(element.string_value.clone()),
+            FilterXmlCursor::Document => {}
+        }
+    }
+    Ok(values)
 }
 
 /// CHOOSE: evaluate only the selected value and keep it a reference when it
@@ -5361,7 +5914,11 @@ fn security_days_in_year(start: i64, end: i64) -> Result<f64, FormulaError> {
     Ok(tot_days as f64 / tot_years as f64)
 }
 
-fn security_day_count(start: i64, end: i64, basis: i32) -> Result<(f64, f64), FormulaError> {
+pub(super) fn security_day_count(
+    start: i64,
+    end: i64,
+    basis: i32,
+) -> Result<(f64, f64), FormulaError> {
     match basis {
         0 | 4 => Ok((days_360_between(start, end, basis == 4) as f64, 360.0)),
         1 => Ok(((end - start) as f64, security_days_in_year(start, end)?)),
@@ -5593,7 +6150,12 @@ pub(super) fn discount_maturity_call(
 const YIELD_NEWTON_MAX_ITERATIONS: usize = 100;
 const YIELD_NEWTON_TOLERANCE: f64 = 1e-10;
 
-fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
+pub(super) fn coupon_period_days(
+    previous: i64,
+    next_coupon: i64,
+    frequency: i64,
+    basis: i32,
+) -> f64 {
     if basis == 1 {
         (next_coupon - previous) as f64
     } else if basis == 3 {
@@ -5603,7 +6165,7 @@ fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i3
     }
 }
 
-fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
+pub(super) fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
     if basis == 0 || basis == 4 {
         days_360_between(previous, settlement, basis == 4) as f64
     } else {
@@ -7542,7 +8104,8 @@ fn text_format_forbidden(format_text: &str) -> bool {
     // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, bare
     // scientific `E` (handled by `text_scientific_format` first), condition/
     // color brackets. AM/PM / A/P stay forbidden on number/date/fraction
-    // paths; the clock path handles them separately.
+    // paths; the clock path handles them separately. Brackets stay forbidden
+    // here — the elapsed path claims `[h]` / `[mm]` / `[ss]`.
     let upper = format_text.to_ascii_uppercase();
     upper.contains('E')
         || format_text.contains('?')
@@ -7596,7 +8159,7 @@ fn time_token_len(lower: &str) -> usize {
     }
 }
 
-fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), FormulaError> {
+fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, u32, bool), FormulaError> {
     if !serial.is_finite() {
         return Err(FormulaError::Num);
     }
@@ -7620,25 +8183,57 @@ fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), Formula
     if hour12 == 0 {
         hour12 = 12;
     }
-    Ok((hour12, minute, second, is_pm))
+    Ok((hour24, hour12, minute, second, is_pm))
 }
 
 fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
-    // 12-hour TEXT clocks with AM/PM or A/P. None when no meridiem so other
-    // paths refuse 24-hour clocks. Meridiem spelling is uppercase (Forge
-    // profile matching Microsoft's 1:29 PM overview shape).
-    let (meridiem_start, meridiem_end, full_ampm) = find_meridiem(format_text)?;
-    let before = &format_text[..meridiem_start];
-    let after = &format_text[meridiem_end..];
-    let remainder = format!("{before}{after}");
-    if find_meridiem(&remainder).is_some() || text_format_forbidden(&remainder) {
-        return Some(Err(FormulaError::Value));
-    }
-    let (hour12, minute, second, is_pm) = match clock_parts_from_serial(serial) {
+    // TEXT clocks: 12-hour with AM/PM or A/P, or 24-hour without meridiem.
+    // Meridiem spelling is uppercase (Forge profile matching Microsoft's
+    // 1:29 PM overview shape). None when there is no hour token or unrelated
+    // codes claim the format.
+    let meridiem = find_meridiem(format_text);
+    let (use_24h, meridiem_start, meridiem_end, full_ampm) =
+        if let Some((start, end, full)) = meridiem {
+            let before = &format_text[..start];
+            let after = &format_text[end..];
+            let remainder = format!("{before}{after}");
+            if find_meridiem(&remainder).is_some() || text_format_forbidden(&remainder) {
+                return Some(Err(FormulaError::Value));
+            }
+            (false, start, end, full)
+        } else {
+            if text_format_forbidden(format_text) {
+                return None;
+            }
+            let mut probe = 0usize;
+            let mut has_hour = false;
+            let lowercase = format_text.to_ascii_lowercase();
+            while probe < format_text.len() {
+                let lower = &lowercase[probe..];
+                let len = time_token_len(lower);
+                if len == 0 {
+                    probe += format_text[probe..].chars().next().unwrap().len_utf8();
+                    continue;
+                }
+                if &lower[..len] == "h" || &lower[..len] == "hh" {
+                    has_hour = true;
+                    break;
+                }
+                probe += len;
+            }
+            if !has_hour {
+                return None;
+            }
+            (true, 0usize, 0usize, false)
+        };
+    let (hour24, hour12, minute, second, is_pm) = match clock_parts_from_serial(serial) {
         Ok(parts) => parts,
         Err(error) => return Some(Err(error)),
     };
-    let meridiem = if full_ampm {
+    let hour = if use_24h { hour24 } else { hour12 };
+    let meridiem_text = if use_24h {
+        ""
+    } else if full_ampm {
         if is_pm { "PM" } else { "AM" }
     } else if is_pm {
         "P"
@@ -7650,8 +8245,8 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
     let lowercase = format_text.to_ascii_lowercase();
     let mut index = 0usize;
     while index < format_text.len() {
-        if index == meridiem_start {
-            output.push_str(meridiem);
+        if !use_24h && index == meridiem_start {
+            output.push_str(meridiem_text);
             index = meridiem_end;
             continue;
         }
@@ -7671,11 +8266,11 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
         match token {
             "hh" => {
                 saw_hour = true;
-                output.push_str(&format!("{hour12:02}"));
+                output.push_str(&format!("{hour:02}"));
             }
             "h" => {
                 saw_hour = true;
-                output.push_str(&hour12.to_string());
+                output.push_str(&hour.to_string());
             }
             "mm" => output.push_str(&format!("{minute:02}")),
             "m" => output.push_str(&minute.to_string()),
@@ -7686,6 +8281,166 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
     }
     if !saw_hour {
         return Some(Err(FormulaError::Value));
+    }
+    Some(Ok(output))
+}
+
+fn find_elapsed_bracket(format_text: &str) -> Option<(usize, usize, &'static str)> {
+    // Exactly one `[h]` / `[mm]` / `[ss]` (case-insensitive). None when the
+    // string has no brackets so other paths keep ownership.
+    if !format_text.contains('[') && !format_text.contains(']') {
+        return None;
+    }
+    let bytes = format_text.as_bytes();
+    let mut index = 0usize;
+    let mut found: Option<(usize, usize, &'static str)> = None;
+    while index < bytes.len() {
+        if bytes[index] != b'[' {
+            if bytes[index] == b']' {
+                return Some((0, 0, "")); // sentinel: malformed / non-elapsed
+            }
+            index += 1;
+            continue;
+        }
+        let start = index;
+        index += 1;
+        let content_start = index;
+        while index < bytes.len() && bytes[index] != b']' {
+            index += 1;
+        }
+        if index >= bytes.len() {
+            return Some((0, 0, ""));
+        }
+        let content = format_text[content_start..index].to_ascii_lowercase();
+        let end = index + 1;
+        index = end;
+        let unit = match content.as_str() {
+            "h" => "h",
+            "mm" => "mm",
+            "ss" => "ss",
+            _ => return Some((0, 0, "")),
+        };
+        if found.is_some() {
+            return Some((0, 0, ""));
+        }
+        found = Some((start, end, unit));
+    }
+    Some(found.unwrap_or((0, 0, "")))
+}
+
+fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    // Elapsed TEXT clocks with [h] / [mm] / [ss]. Claims any bracketed format:
+    // one elapsed unit family plus residual mm/ss (or unpadded m/s); colour /
+    // condition / locale brackets, fractional seconds, meridiem, section
+    // separators, and mixed units return #VALUE!. Full-serial arithmetic
+    // (no 24-hour wrap); positive and zero only.
+    let (bracket_start, bracket_end, unit) = find_elapsed_bracket(format_text)?;
+    if unit.is_empty() {
+        return Some(Err(FormulaError::Value));
+    }
+    if find_meridiem(format_text).is_some()
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || format_text.contains('?')
+        || format_text.contains('.')
+        || format_text.to_ascii_uppercase().contains('E')
+    {
+        return Some(Err(FormulaError::Value));
+    }
+    let before = &format_text[..bracket_start];
+    let after = &format_text[bracket_end..];
+    let remainder = format!("{before}{after}");
+    if remainder
+        .to_ascii_lowercase()
+        .chars()
+        .any(|c| c == 'y' || c == 'd')
+    {
+        return Some(Err(FormulaError::Value));
+    }
+    if !serial.is_finite() {
+        return Some(Err(FormulaError::Num));
+    }
+    if serial < 0.0 {
+        return Some(Err(FormulaError::Value));
+    }
+    // Day→second in serial units (same half-second tie rule as
+    // `clock_parts_from_serial`). Product half-away on serial*86400 loses
+    // exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    let day = serial.floor();
+    // Refuse before i64 conversion when day*86400 cannot fit signed 64-bit
+    // (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if day.abs() >= (i64::MAX as f64) / 86400.0 {
+        return Some(Err(FormulaError::Num));
+    }
+    let fraction = serial - day;
+    let whole = (fraction * 86400.0) as i64;
+    let half = (whole as f64 + 0.5) / 86400.0;
+    let round_up = if (0.0..=MAX_EXCEL_DATE_SERIAL as f64).contains(&day) {
+        serial >= day + half
+    } else {
+        fraction >= half
+    };
+    let total_seconds = (day as i64) * 86400 + whole + i64::from(round_up);
+    let (hours, minutes, seconds) = match unit {
+        "h" => {
+            let hours = total_seconds / 3600;
+            let rem = total_seconds % 3600;
+            (hours, rem / 60, rem % 60)
+        }
+        "mm" => (0, total_seconds / 60, total_seconds % 60),
+        _ => (0, 0, total_seconds),
+    };
+    let mut output = String::new();
+    let lowercase = format_text.to_ascii_lowercase();
+    let mut index = 0usize;
+    while index < format_text.len() {
+        if index == bracket_start {
+            match unit {
+                "h" => output.push_str(&hours.to_string()),
+                "mm" => output.push_str(&minutes.to_string()),
+                _ => output.push_str(&seconds.to_string()),
+            }
+            index = bracket_end;
+            continue;
+        }
+        let rest = &format_text[index..];
+        let lower = &lowercase[index..];
+        let len = time_token_len(lower);
+        if len == 0 {
+            let character = rest.chars().next().unwrap();
+            if character.is_alphabetic() {
+                return Some(Err(FormulaError::Value));
+            }
+            output.push(character);
+            index += character.len_utf8();
+            continue;
+        }
+        let token = &lower[..len];
+        match token {
+            "h" | "hh" => return Some(Err(FormulaError::Value)),
+            "mm" | "m" => {
+                if unit != "h" {
+                    return Some(Err(FormulaError::Value));
+                }
+                if token == "mm" {
+                    output.push_str(&format!("{minutes:02}"));
+                } else {
+                    output.push_str(&minutes.to_string());
+                }
+            }
+            "ss" | "s" => {
+                if unit == "ss" {
+                    return Some(Err(FormulaError::Value));
+                }
+                if token == "ss" {
+                    output.push_str(&format!("{seconds:02}"));
+                } else {
+                    output.push_str(&seconds.to_string());
+                }
+            }
+            _ => return Some(Err(FormulaError::Value)),
+        }
+        index += len;
     }
     Some(Ok(output))
 }
@@ -8244,6 +8999,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
         },
         Value::Error(error) => return Err(error.clone()),
     };
+    if let Some(elapsed) = text_elapsed_format(number, format_text) {
+        return elapsed;
+    }
     if let Some(clock) = text_time_format(number, format_text) {
         return clock;
     }
@@ -9921,12 +10679,15 @@ pub(super) fn distribution_call(
             }
         }
         "BESSELI" | "BESSELK" | "BESSELY" => bessel_call(name, args, env),
-        "NORM.S.DIST" => {
+        "NORM.S.DIST" | "NORMSDIST" => {
             let z = to_number(&scalar_value(&args[0], env)?)?;
-            let cum = truthy(&scalar_value(&args[1], env)?)?;
+            let cum = if name == "NORMSDIST" {
+                true
+            } else {
+                truthy(&scalar_value(&args[1], env)?)?
+            };
             finite_number(if cum { normal_cdf(z) } else { normal_pdf(z) })
         }
-        "NORMSDIST" => finite_number(normal_cdf(to_number(&scalar_value(&args[0], env)?)?)),
         "NORM.S.INV" | "NORMSINV" => {
             let p = to_number(&scalar_value(&args[0], env)?)?;
             if !(0.0 < p && p < 1.0) {
@@ -13972,6 +14733,162 @@ pub(super) fn positional_text_date_call(
         }
         _ => Err(FormulaError::Unsupported(format!("function {name}"))),
     }
+}
+
+// TEXTBEFORE / TEXTAFTER extract (peeled from lib.rs). TEXTSPLIT keeps its
+// early Call arm in lib.rs and calls text_delimiter_matches here.
+
+pub(super) fn text_extract(
+    name: &str,
+    args: &[Expr],
+    env: &Environment<'_>,
+) -> Result<Value, FormulaError> {
+    arity(name, args, 2, 6)?;
+    // An omitted text or delimiter argument is blank, which converts to empty
+    // text (catalog empty_text / empty_delimiter profiles). A missing optional
+    // later argument stays optional; only these two required slots use blank.
+    let text_value = match &args[0] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
+    let delimiter_value = match &args[1] {
+        Expr::Missing => Value::Blank,
+        expression => eval_scalar(expression, env)?,
+    };
+    propagate_value_error(&text_value)?;
+    propagate_value_error(&delimiter_value)?;
+    let text = to_text(&text_value)?;
+    let delimiter = to_text(&delimiter_value)?;
+
+    let instance_value = optional_scalar(args, 2, env)?;
+    let instance = match instance_value {
+        None => 1.0,
+        Some(value) => to_number(&value)?,
+    };
+    if !instance.is_finite() || instance.fract() != 0.0 || instance == 0.0 {
+        return Err(FormulaError::Value);
+    }
+
+    let match_mode_value = optional_scalar(args, 3, env)?;
+    let match_mode = match match_mode_value {
+        None => 0,
+        Some(value) => match to_number(&value)? {
+            0.0 => 0,
+            1.0 => 1,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+    let match_end_value = optional_scalar(args, 4, env)?;
+    let match_end = match match_end_value {
+        None => false,
+        Some(value) => match to_number(&value)? {
+            0.0 => false,
+            1.0 => true,
+            _ => return Err(FormulaError::Value),
+        },
+    };
+
+    let text_chars: Vec<char> = text.chars().collect();
+    if text_chars.is_empty() {
+        return Ok(Value::Text(String::new()));
+    }
+    if instance.abs() > text_chars.len() as f64 {
+        return Err(FormulaError::Value);
+    }
+
+    if delimiter.is_empty() {
+        if instance.abs() != 1.0 {
+            return text_extract_fallback(args, env);
+        }
+        return Ok(Value::Text(match (name, instance.is_sign_positive()) {
+            ("TEXTBEFORE", true) | ("TEXTAFTER", false) => String::new(),
+            _ => text,
+        }));
+    }
+
+    let mut matches = text_delimiter_matches(&text, &delimiter, match_mode == 1);
+    if match_end && !matches.iter().any(|(_, end)| *end == text_chars.len()) {
+        matches.push((text_chars.len(), text_chars.len()));
+    }
+    let occurrence = instance.abs() as usize;
+    let match_index = if instance > 0.0 {
+        occurrence.checked_sub(1)
+    } else {
+        matches.len().checked_sub(occurrence)
+    };
+    let Some((start, end)) = match_index.and_then(|index| matches.get(index)).copied() else {
+        return text_extract_fallback(args, env);
+    };
+    let result = if name == "TEXTBEFORE" {
+        text_chars[..start].iter().collect()
+    } else {
+        text_chars[end..].iter().collect()
+    };
+    Ok(Value::Text(result))
+}
+
+fn text_extract_fallback(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
+    match args.get(5) {
+        None | Some(Expr::Missing) => Ok(Value::Error(FormulaError::NA)),
+        Some(expression) => eval_scalar(expression, env),
+    }
+}
+
+pub(super) fn text_delimiter_matches(
+    text: &str,
+    delimiter: &str,
+    case_insensitive: bool,
+) -> Vec<(usize, usize)> {
+    let source_chars: Vec<char> = text.chars().collect();
+    let delimiter_chars: Vec<char> = if case_insensitive {
+        excel_casefold(delimiter).chars().collect()
+    } else {
+        delimiter.chars().collect()
+    };
+    if !case_insensitive {
+        let mut matches = Vec::new();
+        let mut start = 0;
+        while start + delimiter_chars.len() <= source_chars.len() {
+            if source_chars[start..].starts_with(&delimiter_chars) {
+                let end = start + delimiter_chars.len();
+                matches.push((start, end));
+                start = end;
+            } else {
+                start += 1;
+            }
+        }
+        return matches;
+    }
+
+    let mut folded_chars = Vec::new();
+    let mut source_starts = Vec::new();
+    let mut source_ends = Vec::new();
+    for (source_index, character) in source_chars.iter().enumerate() {
+        let folded: Vec<char> = excel_casefold(&character.to_string()).chars().collect();
+        folded_chars.extend(folded.iter().copied());
+        source_starts.extend(std::iter::repeat_n(source_index, folded.len()));
+        source_ends.extend(std::iter::repeat_n(source_index + 1, folded.len()));
+    }
+    let mut matches = Vec::new();
+    let mut cursor = 0;
+    while cursor + delimiter_chars.len() <= folded_chars.len() {
+        if folded_chars[cursor..].starts_with(&delimiter_chars) {
+            let folded_end = cursor + delimiter_chars.len();
+            let starts_at_boundary =
+                cursor == 0 || source_starts[cursor] != source_starts[cursor - 1];
+            let ends_at_boundary = folded_end == source_starts.len()
+                || source_starts[folded_end - 1] != source_starts[folded_end];
+            if starts_at_boundary && ends_at_boundary {
+                matches.push((source_starts[cursor], source_ends[folded_end - 1]));
+                cursor = folded_end;
+            } else {
+                cursor += 1;
+            }
+        } else {
+            cursor += 1;
+        }
+    }
+    matches
 }
 
 #[cfg(test)]

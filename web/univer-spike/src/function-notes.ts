@@ -317,6 +317,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   DOLLARDE: { args: 'fractional_dollar, fraction', summary: 'Converts a fractional dollar price into a decimal price.' },
   DOLLARFR: { args: 'decimal_dollar, fraction', summary: 'Converts a decimal dollar price into a fractional price.' },
   EFFECT: { args: 'nominal_rate, npery', summary: 'The effective annual rate for a nominal rate and compounding frequency.' },
+  ENCODEURL: { args: 'text', summary: 'URL-encodes text as percent-encoded UTF-8 octets.', limit: 'Unreserved A–Z a–z 0–9 - . _ ~ stay literal; matches Microsoft\'s printed SharePoint example.' },
   FV: { args: 'rate, nper, pmt, [pv], [type]', summary: 'The future value of an investment with level payments.' },
   FVSCHEDULE: { args: 'principal, schedule', summary: 'Future value after applying a series of compound interest rates.' },
   INTRATE: { args: 'settlement, maturity, investment, redemption, [basis]', summary: 'The interest rate for a fully invested security.' },
@@ -411,7 +412,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
   REGEXTEST: { args: 'text, pattern, [case_sensitivity]', summary: 'TRUE when any part of the text matches the regex pattern (Workbook Forge Excel-regex subset, not full PCRE).' },
   REGEXEXTRACT: { args: 'text, pattern, [return_mode], [case_sensitivity]', summary: 'Extracts the first match, all matches, or capturing groups from a regex pattern.', limit: ARRAY_LIMIT },
   REGEXREPLACE: { args: 'text, pattern, replacement, [occurrence], [case_sensitivity]', summary: 'Replaces regex matches; occurrence 0 replaces all, negative counts from the end.' },
-  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, 0.00E+00/##0.0E+0 scientific, # ?/? fractions, and Y/M/D plus English mmm/dddd names; 12-hour AM/PM and A/P clocks are supported; 24-hour clocks without meridiem and elapsed [h] remain refused.' },
+  TEXT: { args: 'value, format_text', summary: 'Formats a number as text.', limit: 'Bounded codes: 0/#/./,/$/%, mixed 0/# trim, 0.00E+00/##0.0E+0 scientific, # ?/? fractions, Y/M/D plus English mmm/dddd names, 12-hour AM/PM and A/P clocks, 24-hour H/HH clocks without meridiem, and elapsed [h]/[mm]/[ss] with residual mm/ss; colour brackets, fractional-second elapsed, section ; and @ remain refused.' },
   TRIM: { args: 'text', summary: 'Removes extra spaces.' },
   UPPER: { args: 'text', summary: 'Text in upper case.' },
 
@@ -458,6 +459,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
 
   // Lookup
   FILTER: { args: 'array, include, [if_empty]', summary: 'The rows or columns that meet a condition.', limit: ARRAY_LIMIT },
+  FILTERXML: { args: 'xml, xpath', summary: 'Values selected from XML by a bounded xpath.', limit: 'Local XML only (no WEBSERVICE). XPath is limited to `/`, `//`, and `@attr` name tests; several matches stay an array without spill.' },
   INDEX: { args: 'array, row_num, [column_num], [area_num]', summary: 'The value at a row and column of a range.' },
   MATCH: { args: 'lookup_value, lookup_array, [match_type]', summary: 'The position of a value in a row or column.' },
   SORT: { args: 'array, [sort_index], [sort_order], [by_col]', summary: 'A range sorted by one of its columns or rows.', limit: ARRAY_LIMIT },

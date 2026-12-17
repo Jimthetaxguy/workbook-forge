@@ -10,12 +10,13 @@ published tables, or hand arithmetic — never from either engine.
 | Family | Python | Rust | Used by |
 | --- | --- | --- | --- |
 | Left-to-right scalar error precedence | `_scalar_arguments` / `_number_arguments` (+ `_with_omitted`) in `__init__.py` | `scalar_arguments` / `number_arguments` (+ `_with_omitted`) in `worksheet_functions.rs` | Scalar math; TVM / IPMT / PPMT / CUM*; coupon; NPER / depreciation / VDB; WORKDAY* scalar slots |
-| Positional text/date (`LEFT`…`EOMONTH`) | still in `__init__.py` `_function` (Python follow-up) | `positional_text_date_call` in `worksheet_functions.rs` (gate stays in `lib.rs`) | Text + date positionals after eager flatten |
+| Positional text/date (`LEFT`…`EOMONTH`) | `_positional_text_date_call` in `worksheet_functions.py` (gate stays in `_function`) | `positional_text_date_call` in `worksheet_functions.rs` (gate stays in `lib.rs`) | Text + date positionals after eager flatten |
+| Text extract (`TEXTBEFORE`/`TEXTAFTER`) + delimiter matches | `_text_extract_call` / `_text_delimiter_matches` in `worksheet_functions.py` (gate stays in `_eval`; TEXTSPLIT calls delimiter helper) | `text_extract` / `text_delimiter_matches` in `worksheet_functions.rs` (gate stays in `eval_call`; TEXTSPLIT calls delimiter helper) | `TEXTBEFORE`/`TEXTAFTER`; TEXTSPLIT delimiter scan |
 | SUM-like number flatten | `_collect_numbers` in `worksheet_functions.py` | `collect_numbers` in `worksheet_functions.rs` | Aggregates, `PERCENTOF`, cash flows |
 | A-coercion flatten | `_collect_a_numbers` (`text_in_ref="skip"`\|`"zero"`) | `collect_a_numbers` (`TextInRef::Skip`\|`Zero`) | `MAXA` / `MINA` / `STDEV*A` / `VAR*A` (`skip`); `AVERAGEA` (`zero`) |
 | Reference-only numbers | `_collect_reference_numbers` | `collect_reference_numbers` | Percentile / rank / regression inputs |
-| Variance / stdev | `_variance_or_stdev` | `variance_or_stdev` | `SUBTOTAL` / `AGGREGATE` cores, `STDEV*` / `VAR*` / `*A`, `DSTDEV*` / `DVAR*` |
-| Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, `_optional_basis` | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, `parse_basis` | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT (ACCRINT and odd coupons call the same period / accrued helpers) |
+| Variance / stdev | `_variance_or_stdev` | `variance_or_stdev` | `SUBTOTAL` / `AGGREGATE` cores, `STDEV*` / `VAR*` / `*A`, `DSTDEV*` / `DVAR*`; `DEVSQ` uses the same `delta * delta` overflow → `#NUM!` path in its descriptive arm (not the shared helper) |
+| Day-count / coupon | `_security_day_count`, `_coupon_period_days`, `_coupon_days_bs`, `_optional_basis` | `security_day_count`, `coupon_period_days`, `coupon_days_bs`, `parse_basis` | Discount / maturity / PRICE / YIELD / `ODDF*` / `ODDL*` / ACCRINT; worksheet `COUPDAYBS` / `COUPDAYS` (same period / accrued helpers); `YEARFRAC` bases 0/2/3/4 via `_security_day_count` (basis 1 stays segmented Actual/Actual) |
 | Yield Newton | `_newton_yield` (+ thin `_yield_newton` / `_oddf_yield_newton`) | `newton_yield` (+ thin `yield_newton` / `oddf_yield_newton`) | `YIELD`, `ODDFYIELD` |
 | ERF / incomplete gamma / beta | `_special_erf` … `_betai`, `_binom_pmf` | `special_erf` … `betai`, `binom_pmf` | Stat distributions, ERF, `BINOM.DIST` / `BINOM.INV` |
 | Bessel I / K / Y | `_bessel_*` next to ERF | `bessel_*` next to ERF | `BESSELI`, `BESSELK`, `BESSELY` |
@@ -31,13 +32,19 @@ Language-construct evaluation (lazy `IF` family, `LET` name bindings) lives in
 `python/workbook_forge/__init__.py` and `rust/src/lib.rs`, not in the worksheet
 helper module.
 
+- **Dispatch registry (Rank 13):** table-keyed worksheet families route through
+  `_FAMILY_DISPATCH` in Python `_eval` and `family_handler` in Rust `eval_call`.
+  Early array/lazy/REGEX/`TEXTBEFORE`/`TEXTAFTER` arms stay explicit; extract
+  kernels live in `worksheet_functions.*`.
+
 ## How to add a function to both engines
 
 1. Implement the kernel in `python/workbook_forge/worksheet_functions.py` and
    `rust/src/worksheet_functions.rs` (or the `__init__.py` / `lib.rs` specials
    path when arguments must stay lazy, as with `LET` / `IF`).
-2. Wire dispatch in both languages; add the name to
-   `rust/src/toolkit.rs` `SUPPORTED_FUNCTIONS`.
+2. Register the name in both language dispatch maps (`_FAMILY_DISPATCH` /
+   `family_handler`, or the explicit early/lazy arm when required); add the name
+   to `rust/src/toolkit.rs` `SUPPORTED_FUNCTIONS`.
 3. Add a `catalog/formulas.json` function row + `semantic_specs` entry and a
    Microsoft (or independent) `sources` record.
 4. Append shared cases to `fixtures/formula-cases.jsonl`. Expected values must

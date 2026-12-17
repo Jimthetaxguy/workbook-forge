@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d38d9d3260006aa9fb77f82a9f4e0c64817fc05113a511a773d866d85c0e69c2",
+  "formula_fixture_sha256": "bb8c58874d38d8908466b62be3795e32f6294259ae14345c42f89a8fc62fc006",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -27,7 +27,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -37,7 +37,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -1012,7 +1012,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -1022,7 +1022,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -1558,9 +1558,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "bin2oct-independent-1-places-3",
+        "bin2oct-independent-1010",
         "bin2oct-microsoft-1001-3",
         "bin2oct-microsoft-1100100",
-        "bin2oct-microsoft-ten-ones"
+        "bin2oct-microsoft-ten-ones",
+        "bin2oct-rejects-bad-digit",
+        "bin2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -2098,10 +2102,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "ceiling-precise-independent-7-1-2-5",
         "ceiling-precise-microsoft-4-3",
+        "ceiling-precise-microsoft-neg-neg-sig",
+        "ceiling-precise-microsoft-neg-pos-sig",
         "ceiling-precise-microsoft-negative",
         "ceiling-precise-microsoft-negative-significance",
-        "ceiling-precise-microsoft-significance"
+        "ceiling-precise-microsoft-significance",
+        "ceiling-precise-microsoft-zero-significance"
       ],
       "languages": {
         "python": {
@@ -3241,7 +3249,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "correl-empty-div0",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-mismatch-na",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "correl-zero-variance"
       ],
       "languages": {
@@ -3293,7 +3307,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -3303,7 +3317,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -3944,7 +3958,13 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "covar-matches-covariance-p",
-        "covariance-p-microsoft-example"
+        "covariance-p-empty-div0",
+        "covariance-p-independent-perfect-negative",
+        "covariance-p-independent-perfect-positive",
+        "covariance-p-independent-zeros-included",
+        "covariance-p-microsoft-example",
+        "covariance-p-mismatch-na",
+        "covariance-p-on-pearson-ms-pack"
       ],
       "languages": {
         "python": {
@@ -3976,7 +3996,13 @@
       "availability": "unknown",
       "introduced_version_marker": "2010",
       "shared_case_ids": [
-        "covariance-s-independent"
+        "covariance-s-empty-div0",
+        "covariance-s-independent",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
+        "covariance-s-mismatch-na",
+        "covariance-s-on-pearson-ms-pack",
+        "covariance-s-one-point-div0"
       ],
       "languages": {
         "python": {
@@ -5541,7 +5567,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -5551,7 +5577,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -5638,7 +5664,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "devsq-microsoft-example"
+        "devsq-constant-zero",
+        "devsq-independent-four",
+        "devsq-independent-three",
+        "devsq-microsoft-array-example",
+        "devsq-microsoft-example",
+        "devsq-overflow-num"
       ],
       "languages": {
         "python": {
@@ -6299,31 +6330,42 @@
       "category": "Web",
       "availability": "unknown",
       "introduced_version_marker": "2013",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "encodeurl-error-propagates",
+        "encodeurl-independent-bool-true",
+        "encodeurl-independent-empty",
+        "encodeurl-independent-number",
+        "encodeurl-independent-space",
+        "encodeurl-independent-unreserved",
+        "encodeurl-independent-utf8-cafe",
+        "encodeurl-independent-utf8-nihao",
+        "encodeurl-microsoft-sharepoint",
+        "encodeurl-no-arguments-profile",
+        "encodeurl-range-argument-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "explicit_provider_binding_planned",
-      "unsupported_reason": "Web / network surface"
+      "runtime_contract": "explicit_provider_binding_planned"
     },
     {
       "name": "EOMONTH",
@@ -6689,7 +6731,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -6699,7 +6741,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -7221,31 +7263,49 @@
       "category": "Web",
       "availability": "unknown",
       "introduced_version_marker": "2013",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "filterxml-arity-profile",
+        "filterxml-attr-lt-literal-profile",
+        "filterxml-attr-no-whitespace-profile",
+        "filterxml-attr-whitespace-norm-profile",
+        "filterxml-depth-limit-profile",
+        "filterxml-descendant-dedupe-profile",
+        "filterxml-descendant-excludes-self-profile",
+        "filterxml-dup-attr-profile",
+        "filterxml-error-xml-precedes",
+        "filterxml-forbidden-char-ref-profile",
+        "filterxml-ms-attr-one-title",
+        "filterxml-ms-attr-titles-array",
+        "filterxml-ms-invalid-prefix",
+        "filterxml-ms-invalid-xml",
+        "filterxml-ms-lastprice-path",
+        "filterxml-no-match-profile",
+        "filterxml-range-xml-profile",
+        "filterxml-refuse-predicate-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "explicit_provider_binding_planned",
-      "unsupported_reason": "Web / network surface"
+      "runtime_contract": "explicit_provider_binding_planned"
     },
     {
       "name": "FIND",
@@ -7555,9 +7615,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "floor-precise-independent-7-1-2-5",
         "floor-precise-microsoft-default",
+        "floor-precise-microsoft-neg-pos-sig",
         "floor-precise-microsoft-negative",
-        "floor-precise-microsoft-positive"
+        "floor-precise-microsoft-pos-neg-sig",
+        "floor-precise-microsoft-positive",
+        "floor-precise-microsoft-zero-number"
       ],
       "languages": {
         "python": {
@@ -8584,9 +8648,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "hex2oct-independent-1-places-3",
+        "hex2oct-independent-10",
+        "hex2oct-independent-ff",
         "hex2oct-microsoft-3b4e",
         "hex2oct-microsoft-f-3",
-        "hex2oct-microsoft-ffffffff00"
+        "hex2oct-microsoft-ffffffff00",
+        "hex2oct-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -8943,7 +9011,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -8953,7 +9021,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -8989,6 +9057,7 @@
         "sum-iferror-fallback-direct-logical-profile",
         "sum-iferror-fallback-reference-profile",
         "sum-iferror-selected-reference-profile",
+        "text-elapsed-overflow-iferror",
         "text-scientific-group-overflow-iferror",
         "worksheet-comparison-v4-literal-14"
       ],
@@ -8997,7 +9066,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -9007,7 +9076,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10437,7 +10506,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10447,7 +10516,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10663,7 +10732,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10673,7 +10742,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10856,7 +10925,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "not_implemented",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10866,7 +10935,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "not_implemented",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10964,7 +11033,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10974,7 +11043,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -10989,8 +11058,12 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "iso-ceiling-independent-7-1-2-5",
         "iso-ceiling-microsoft-4-3",
+        "iso-ceiling-microsoft-neg-pos-sig",
+        "iso-ceiling-microsoft-negative-default",
         "iso-ceiling-microsoft-negative-significance",
+        "iso-ceiling-microsoft-pos-neg-sig",
         "iso-ceiling-microsoft-positive-significance"
       ],
       "languages": {
@@ -11226,7 +11299,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -11236,7 +11309,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -11750,7 +11823,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -11760,7 +11833,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -11837,7 +11910,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -11847,7 +11920,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -12090,6 +12163,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "lower",
+        "lower-independent-already-lower",
+        "lower-independent-mixed-alnum",
+        "lower-microsoft-apt",
+        "lower-microsoft-cummings",
         "textfn-err-lower-cell"
       ],
       "languages": {
@@ -13717,6 +13794,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "not",
+        "not-independent-double-negation",
+        "not-independent-gt-false",
+        "not-independent-gt-true",
+        "not-microsoft-a2-gt-100",
+        "not-microsoft-one-plus-one",
+        "not-microsoft-true",
         "scalar-range-not-refused"
       ],
       "languages": {
@@ -13950,9 +14033,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "oct2bin-independent-10",
+        "oct2bin-independent-7-places-4",
         "oct2bin-microsoft-3-3",
         "oct2bin-microsoft-7777777000",
-        "oct2bin-rejects-above-777"
+        "oct2bin-rejects-above-777",
+        "oct2bin-rejects-bad-digit",
+        "oct2bin-rejects-places-too-small"
       ],
       "languages": {
         "python": {
@@ -14297,6 +14384,12 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "or",
+        "or-independent-three-args",
+        "or-microsoft-a2-between",
+        "or-microsoft-a2-outside",
+        "or-microsoft-both-false",
+        "or-range-ignores-text-and-blanks-microsoft",
+        "or-range-without-logicals-microsoft",
         "sequence-or-array-consumer-profile"
       ],
       "languages": {
@@ -14858,7 +14951,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -14868,7 +14961,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -15582,7 +15675,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -15592,7 +15685,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -16477,7 +16570,11 @@
         "confidence-alias",
         "confidence-norm-ms",
         "confidence-t-ms",
+        "correl-independent-perfect-negative",
+        "correl-independent-perfect-positive",
         "correl-microsoft-digits-independent-pairs",
+        "correl-on-pearson-ms-pack",
+        "correl-rsq-identity-slope-pack",
         "cos-microsoft-1-047",
         "cos-microsoft-60-degrees",
         "cos-microsoft-radians-60",
@@ -16489,6 +16586,8 @@
         "cot-microsoft-thirty",
         "coth-identity-reciprocal-tanh",
         "coth-microsoft-two",
+        "covariance-s-microsoft-array-example",
+        "covariance-s-microsoft-range-example",
         "csc-identity-reciprocal-sin",
         "csc-microsoft-fifteen",
         "csch-identity-reciprocal-sinh",
@@ -16823,8 +16922,12 @@
         "sinh-identity-negation",
         "sinh-microsoft-probability",
         "skew-independent",
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
         "skew-p-independent",
+        "skew-p-microsoft-example",
         "slope-microsoft-example",
+        "slope-on-intercept-pairs",
         "sqrt-two-rounded",
         "standardize-ms",
         "stdev-p-microsoft-example",
@@ -16833,7 +16936,10 @@
         "stdeva-logicals-independent",
         "stdeva-ms",
         "stdeva-text-in-range-ignored",
+        "stdevpa-bools-in-range-independent",
         "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example",
         "steyx-independent",
         "steyx-ms",
         "syd-fractional-life-and-period-profile",
@@ -16885,6 +16991,7 @@
         "var-p-microsoft-var-s-page-example",
         "var-s-microsoft-example",
         "var-s-microsoft-var-p-page-example",
+        "vara-microsoft-example",
         "vara-ms",
         "varpa-independent",
         "vdb-blank-no-switch-coercion-profile",
@@ -17699,7 +17806,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -17709,7 +17816,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -17744,7 +17851,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -17754,7 +17861,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -17813,7 +17920,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "skew-independent",
-        "skew-needs-three"
+        "skew-independent-right-tail",
+        "skew-microsoft-example",
+        "skew-needs-three",
+        "skew-symmetric-zero",
+        "skew-zero-variance"
       ],
       "languages": {
         "python": {
@@ -17845,7 +17956,11 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
-        "skew-p-independent"
+        "skew-p-independent",
+        "skew-p-microsoft-example",
+        "skew-p-needs-three",
+        "skew-p-symmetric-zero",
+        "skew-p-zero-variance"
       ],
       "languages": {
         "python": {
@@ -17921,7 +18036,13 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "slope-collinear-div0",
-        "slope-microsoft-example"
+        "slope-independent-perfect-2",
+        "slope-independent-perfect-neg-2",
+        "slope-independent-sales",
+        "slope-independent-two-point",
+        "slope-microsoft-example",
+        "slope-mismatch-na",
+        "slope-on-intercept-pairs"
       ],
       "languages": {
         "python": {
@@ -18116,7 +18237,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -18126,7 +18247,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -18404,7 +18525,11 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
-        "stdevpa-independent"
+        "stdevpa-bools-in-range-independent",
+        "stdevpa-constant-zero",
+        "stdevpa-independent",
+        "stdevpa-logicals-independent",
+        "stdevpa-microsoft-example"
       ],
       "languages": {
         "python": {
@@ -18647,7 +18772,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -18657,7 +18782,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -19569,6 +19694,15 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "text-24h-case-insensitive-format",
+        "text-24h-midnight",
+        "text-24h-ms-shape-1329",
+        "text-24h-noon",
+        "text-24h-noon-unpadded",
+        "text-24h-quarter-day",
+        "text-24h-quarter-day-pad",
+        "text-24h-three-quarter",
+        "text-24h-with-seconds",
         "text-ampm-after-half",
         "text-ampm-before-half",
         "text-ampm-case-insensitive-format",
@@ -19590,6 +19724,21 @@
         "text-ampm-with-seconds",
         "text-ap-noon",
         "text-date-d-mmm-yy",
+        "text-elapsed-case-insensitive",
+        "text-elapsed-h-corpus-175",
+        "text-elapsed-h-half-day",
+        "text-elapsed-h-one-day",
+        "text-elapsed-h-one-hour-one-sec",
+        "text-elapsed-h-with-seconds",
+        "text-elapsed-h-zero",
+        "text-elapsed-half-second-tie",
+        "text-elapsed-mm-ss-half-day",
+        "text-elapsed-mm-ss-time",
+        "text-elapsed-overflow-iferror",
+        "text-elapsed-overflow-num",
+        "text-elapsed-ss-90",
+        "text-elapsed-ss-eleven",
+        "text-elapsed-ss-five",
         "text-fraction-large-magnitude-1e19",
         "text-fraction-large-magnitude-above-i64",
         "text-fraction-large-magnitude-negative",
@@ -19623,12 +19772,13 @@
         "text-scientific-subnormal-imprecise-scale-half",
         "text-scientific-underflow-scale-1e-309",
         "text-scientific-zero",
-        "text-unsupported-24h-clock-profile",
         "text-unsupported-bare-e-profile",
         "text-unsupported-date-at-placeholder-profile",
         "text-unsupported-date-closing-bracket-profile",
         "text-unsupported-date-fraction-placeholder-profile",
         "text-unsupported-date-section-separator-profile",
+        "text-unsupported-elapsed-color-profile",
+        "text-unsupported-elapsed-fractional-ss-profile",
         "text-weekday-abbrev-ddd",
         "text-weekday-full-dddd"
       ],
@@ -19846,8 +19996,14 @@
         "networkdays-floors-date-time-fractions-profile",
         "second-date-time-high-boundary",
         "second-time-function-last-second",
+        "text-24h-ms-shape-1329",
+        "text-24h-with-seconds",
         "text-ampm-ms-shape-1329",
         "text-ampm-with-seconds",
+        "text-elapsed-h-one-hour-one-sec",
+        "text-elapsed-mm-ss-time",
+        "text-elapsed-ss-eleven",
+        "text-elapsed-ss-five",
         "time-coerces-logical-arguments-profile",
         "time-day-wraps-to-midnight",
         "time-fractional-arguments-truncate-profile",
@@ -20197,7 +20353,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "text-microsoft-fraction-trimmed",
-        "trim"
+        "trim",
+        "trim-independent-all-spaces",
+        "trim-independent-internal-spaces",
+        "trim-microsoft-first-quarter",
+        "trim-microsoft-sales-report"
       ],
       "languages": {
         "python": {
@@ -20356,7 +20516,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -20366,7 +20526,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -20590,7 +20750,11 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "textfn-err-upper-cell",
-        "upper"
+        "upper",
+        "upper-independent-already-upper",
+        "upper-independent-mixed-hyphen",
+        "upper-microsoft-total",
+        "upper-microsoft-yield"
       ],
       "languages": {
         "python": {
@@ -20853,6 +21017,10 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "vara-constant-zero",
+        "vara-independent-three",
+        "vara-logicals-independent",
+        "vara-microsoft-example",
         "vara-ms"
       ],
       "languages": {
@@ -20919,8 +21087,12 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "varpa-bools-in-range-independent",
+        "varpa-constant-zero",
         "varpa-independent",
-        "varpa-logicals-independent"
+        "varpa-independent-three",
+        "varpa-logicals-independent",
+        "varpa-microsoft-example"
       ],
       "languages": {
         "python": {
@@ -21602,7 +21774,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -21612,7 +21784,7 @@
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
-          "translated_source": "graph_source_subset_v22",
+          "translated_source": "graph_source_subset_v24",
           "executable": "implemented_profile",
           "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
@@ -22202,8 +22374,8 @@
   "grammar_evidence_note": "existing catalog statuses, not newly verified translation coverage",
   "reference_evidence_note": "fixture expected values include documented examples, independent arithmetic and local profiles; case membership or engine agreement is not an Excel oracle",
   "source_translation": {
-    "rust_to_python": "graph_source_subset_v22",
-    "python_to_rust": "graph_source_subset_v22",
+    "rust_to_python": "graph_source_subset_v24",
+    "python_to_rust": "graph_source_subset_v24",
     "functions": [
       "SUM",
       "IF",
@@ -22225,9 +22397,10 @@
       "SIN",
       "ISNUMBER",
       "ISTEXT",
-      "ISBLANK"
+      "ISBLANK",
+      "ISLOGICAL"
     ],
-    "function_count": 21,
+    "function_count": 22,
     "comparison_operators": [
       "=",
       "<>",
@@ -22254,7 +22427,7 @@
       "#VALUE!"
     ],
     "remaining_error_codes": [],
-    "subset": "multiple sheets, + - * /, SUM/AVERAGE ranges, lazy IF/IFERROR, XLOOKUP with exact one-dimensional reference arrays and forward/reverse linear search, scalar ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI, COS, SIN, ISNUMBER, ISTEXT and ISBLANK, six typed comparison operators, mixed/absolute/quoted references and nine typed scalar errors; numeric-v1 and graph-v2 through graph-v22 remain supported",
+    "subset": "multiple sheets, + - * /, SUM/AVERAGE ranges, lazy IF/IFERROR, XLOOKUP with exact/approximate/wildcard match_mode (-1/0/1/2) over one-dimensional reference arrays and forward/reverse linear search (binary search_mode ±2 refused), scalar ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI, COS, SIN, ISNUMBER, ISTEXT, ISBLANK and ISLOGICAL, six typed comparison operators, mixed/absolute/quoted references and nine typed scalar errors; numeric-v1 and graph-v2 through graph-v24 remain supported",
     "arbitrary_source_programs": "refused outside versioned scaffold; no restoration of embedded XML"
   }
 }

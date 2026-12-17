@@ -20,6 +20,267 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Evaluator peel (TEXTBEFORE/TEXTAFTER + delimiter)
+
+- **Change:** Behavior-preserving dual-engine move of `TEXTBEFORE` /
+  `TEXTAFTER` bodies into `worksheet_functions._text_extract_call` /
+  `worksheet_functions::text_extract`, plus shared
+  `_text_delimiter_matches` / `text_delimiter_matches` so TEXTSPLIT keeps
+  calling the relocated helper. Thin `_eval` / `eval_call` arms stay in the
+  entry modules; TEXTSPLIT early/array wiring stays put. No fixture /
+  catalog / version churn; neighbors (positional LEFT…EOMONTH, TEXT format,
+  REGEX*, COUP*, YEARFRAC) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Python positional peel (#412).
+
+## 2026-12-17 — Evaluator peel (Python positional text/date)
+
+- **Change:** Behavior-preserving Python-only move of `_function` bodies for
+  positional text/date (`LEFT`/`RIGHT`/`MID`/`LEN`/`UPPER`/`LOWER`/`TRIM`/
+  `SUBSTITUTE`/`FIND`/`SEARCH`/`DATE`/`MONTH`/`DAY`/`YEAR`/`DAYS`/`EDATE`/
+  `EOMONTH`) into `worksheet_functions._positional_text_date_call`. The
+  arity / first-error / flatten gate stays in `__init__._function`. Deleted
+  the unreachable post-DATE `DAY`/`YEAR` arm. Rust twin already landed (#387).
+  No fixture / catalog / version churn; neighbors (`MOD`/`QUOTIENT`/
+  `TEXTJOIN`/`DAYS360`/`YEARFRAC`/`COUP*`) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Rank 13 family dispatch (#393).
+
+## 2026-12-16 — Rank 13 family dispatch registry (structure only)
+
+- **Change:** Replaced table-keyed `if name in FAMILY → family_call` / `eval_call`
+  match arms with an explicit name→handler registry in each engine
+  (`_FAMILY_DISPATCH` in Python `_eval`; `family_handler` in Rust `eval_call`).
+  Kernels stay in `worksheet_functions.*`. Early array/lazy/REGEX/
+  `TEXTBEFORE`/`TEXTAFTER`/`TRUNC` arms and Rust positional tails stay explicit.
+- **Expected values:** unchanged — Microsoft / independent / Excel only; no
+  fixture edits; no engine-derived expecteds.
+- **Boundary:** Dual-engine structure only. No `schema_version` /
+  `model_version` bump. No mega-collector unification (follow-up). No REGEX or
+  AMOR semantic churn.
+## 2026-12-17 — ENCODEURL (UTF-8 percent-encoding)
+
+- **Change:** Dual-engine `ENCODEURL(text)` percent-encodes UTF-8 octets
+  outside the RFC 3986 unreserved set `A–Z a–z 0–9 - . _ ~` with uppercase
+  hex. Hand-rolled kernels in `worksheet_functions` (no `urllib` / URL crate).
+  Coverage 469→470 implemented; catalog-only 52→51; fixtures 4,723→4,734;
+  sources 499→500; semantic specs 469→470. Removed from
+  `tools/compiler_coverage.py` `_UNSUPPORTED_BY_NAME` (was incorrectly lumped
+  as "Web / network"; encoding is pure calc).
+- **Expected values:** Microsoft Support printed SharePoint example
+  (`http%3A%2F%2F…Profit%20and%20Loss…`) and independent RFC 3986 arithmetic
+  (space → `%20`, unreserved kept, UTF-8 multi-byte) — never either engine.
+- **Profiles:** shared text coercion; scalar range `#VALUE!`; 32,767 UTF-16
+  result bound. Not an Excel Desktop / Windows `UrlEscape` observation.
+- **Boundary:** No `schema_version` / `model_version` bump. `FILTERXML` /
+  `WEBSERVICE` stay catalog-only (true network).
+## 2026-12-16 — TEXT 24-hour clocks (no meridiem)
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft 24-hour clocks: `H`/`HH` plus optional `M`/`MM` minutes /
+  `S`/`SS` and **no** `AM/PM` or `A/P`. Reuses the shared day-fraction →
+  clock arithmetic from the 12-hour path (serial half-second ties). Flips
+  former `text-unsupported-24h-clock-profile` to a hit; elapsed
+  `[h]`/`[mm]`/`[ss]` stay refused. Fixtures 4,723→4,732 (+9 on post-#396
+  `origin/main` @ `b8d74dc`). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT times prose + independent day-fraction /
+  TIME arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. 12-hour AM/PM subset unchanged from #394/#396.
+## 2026-12-17 — TEXT elapsed clocks `[h]` / `[mm]` / `[ss]`
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft elapsed clocks: exactly one of `[h]` / `[mm]` / `[ss]`
+  (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/
+  `s`). Full-serial day→second arithmetic (no 24-hour wrap); day→second uses
+  serial-unit half-second ties (same rule as TEXT AM/PM clocks) so ULP-low
+  products and exact halves such as `59.5/86400` do not lose a second;
+  day magnitudes that cannot fit signed-64-bit second totals return `#NUM!`
+  (IFERROR-catchable) in both engines. Elapsed unit unpadded; residual minutes/seconds
+  zero-padded. Colour/condition/locale brackets, fractional-second elapsed,
+  section `;`, `@`, and mixing with AM/PM stay refused. Fixtures use exact
+  binary64 day counts / `TIME(...)` / `n/86400` (avoid non-dyadic `n/1440`),
+  plus near-miss `TIME(0,0,11)` / `TIME(1,0,1)` pins and an overflow
+  `#NUM!` / `IFERROR` pair. Fixtures 4,723→4,740 (+17 on `origin/main` @
+  `b8d74dc`). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT / number-format elapsed shape tables +
+  independent full-serial / `TIME(...)` arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. Compatible with 12-hour AM/PM on main and with the open 24h tip
+  (#398) when restacked.
+## 2026-12-16 — LOWER / UPPER / TRIM thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine text-case / whitespace
+  helpers `LOWER` / `UPPER` / `TRIM`. Fixtures 4,723→4,735 (+12). Based on
+  post-#396 `main` (integrate #381–#387 / #394); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, MINA/COUNTBLANK, MULTINOMIAL/SERIESSUM, or TEXT
+  format-code name sets beyond this case/trim pack.
+- **Names:** `LOWER`, `UPPER`, `TRIM` only. Case ids avoid the six existing tip
+  `lower*` / `upper*` / `trim*` / nested-TRIM rows and sibling densify lanes.
+- **Expected values:** Microsoft LOWER/UPPER/TRIM published examples / remarks
+  (cell case transforms; ASCII-space trim; non-letters unchanged; internal space
+  collapse) and independent exact string transforms — never either engine.
+## 2026-12-16 — HEX2OCT / BIN2OCT / OCT2BIN thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine cross-base converters
+  `HEX2OCT` / `BIN2OCT` / `OCT2BIN`. Fixtures 4,723→4,735 (+12). Based on
+  post-#396 `main` (`b8d74dc`; integrate #381–#387 + AM/PM #394); does not
+  stack on open LOWER/UPPER/TRIM #392; does not touch IM*/database,
+  PERCENTRANK-info, BIT*/OCT2DEC/DEC2OCT/OCT2HEX, regression, securities,
+  ISERR*, CONVERT, SUMX*, DELTA/GESTEP, MINA/COUNTBLANK,
+  MULTINOMIAL/SERIESSUM, LOWER/UPPER/TRIM, or TEXT format-code name sets.
+- **Names:** `HEX2OCT`, `BIN2OCT`, `OCT2BIN` only. Case ids avoid the nine
+  existing tip `hex2oct*` / `bin2oct*` / `oct2bin*` rows and sibling densify
+  lanes.
+- **Expected values:** Independent exact octal/binary/hex convert text plus
+  Microsoft-remark `#NUM!` rejects (bad digit / places too small) — never
+  either engine. Returns are text or `#NUM!` only (no float `General`).
+## 2026-12-17 — FLOOR.PRECISE / CEILING.PRECISE / ISO.CEILING thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine absolute-significance
+  floor/ceiling names `FLOOR.PRECISE` / `CEILING.PRECISE` / `ISO.CEILING`.
+  Fixtures 4,723→4,735 (+12). Based on post-#396 `main` (`b8d74dc`); does not
+  stack on open LOWER/UPPER/TRIM #392 or HEX2OCT/BIN2OCT/OCT2BIN #397; does not
+  touch classic `FLOOR` / `CEILING` / `FLOOR.MATH` / `CEILING.MATH`, IM*/database,
+  PERCENTRANK-info, BIT*, regression, securities, ISERR*, CONVERT, SUMX*,
+  DELTA/GESTEP, MINA/COUNTBLANK, MULTINOMIAL/SERIESSUM, LOWER/UPPER/TRIM,
+  HEX2*/BIN2OCT/OCT2BIN, TEXT format-code, Spec12, Rank13, or ISLOGICAL surfaces.
+- **Names:** `FLOOR.PRECISE`, `CEILING.PRECISE`, `ISO.CEILING` only. Case ids
+  avoid the ten existing tip `floor-precise-*` / `ceiling-precise-*` /
+  `iso-ceiling-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft Support published table rows and zero remarks,
+  plus independent absolute-significance floor/ceiling-of-multiple arithmetic
+  (`s * floor(number/s)` / `s * ceil(number/s)` with `s = |significance|`) —
+  never either engine. Exact integers and `.5` multiples only (no float
+  `General` without an Excel pin).
+## 2026-12-17 — STDEVPA / VARA / VARPA thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine A-aggregate
+  population / sample stdev and variance leftovers `STDEVPA` / `VARA` /
+  `VARPA` left at one / one / two cases after #355 (and still thin after
+  SKEW densify). Fixtures 4,771→4,783 (+12; 4+4+4). Stacked on
+  SKEW/SKEW.P/DEVSQ densify tip (`a77b3c2` /
+  `cursor/skew-skew-p-devsq-densify-9170`). Does not touch `STDEVA`,
+  `AVERAGEA`, `MAXA`, `MINA`, SKEW*, DEVSQ, COVARIANCE*, CORREL/SLOPE, or
+  other densify lanes.
+- **Names:** `STDEVPA`, `VARA`, `VARPA` only. Case ids avoid existing tip
+  `stdevpa-*` / `vara-*` / `varpa-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft STDEVPA / VARA / VARPA published remarks /
+  example digits and independent A-aggregate arithmetic (TRUE→1, FALSE→0;
+  text in refs ignored) — never either engine. Floats wrapped in `ROUND`
+  to published digit counts where needed.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — SKEW / SKEW.P / DEVSQ thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine sample / population
+  skewness and sum-of-squared-deviations leftovers `SKEW` / `SKEW.P` /
+  `DEVSQ` left at two / one / one cases after #355 (and still thin after
+  COVARIANCE densify). Fixtures 4,759→4,771 (+12; 4+4+4). Stacked on
+  COVARIANCE.P/S densify tip (`e910498` /
+  `cursor/covariance-p-s-densify-447b`). Does not touch `AVEDEV`, `KURT`,
+  `COVAR`, COVARIANCE*, CORREL/SLOPE, PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*,
+  or DEVSQ evaluator multiply simplify.
+- **Names:** `SKEW`, `SKEW.P`, `DEVSQ` only. Case ids avoid existing tip
+  `skew-*` / `skew-p-*` / `devsq-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft SKEW / SKEW.P / DEVSQ published remarks /
+  example digits and independent skewness / Σ(x−x̄)² arithmetic — never
+  either engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — COVARIANCE.P / COVARIANCE.S thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine population / sample
+  covariance leftovers `COVARIANCE.P` / `COVARIANCE.S` left at two / one cases
+  after #355 (CORREL/SLOPE densify left them thin). Fixtures 4,747→4,759
+  (+12; 6+6). Stacked on CORREL/SLOPE densify tip (`6a889f7` /
+  `cursor/correl-slope-densify-444d`). Does not touch `COVAR`, CORREL/SLOPE,
+  PEARSON/RSQ/INTERCEPT/STEYX/FORECAST*, LINEST/LOGEST/TREND/GROWTH, SKEW*,
+  DEVSQ, or other densify lanes.
+- **Names:** `COVARIANCE.P`, `COVARIANCE.S` only. Case ids avoid existing tip
+  `covariance-*` / `covar-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft COVARIANCE.P/S published remarks / example
+  digits and independent `/n` vs `/n−1` covariance arithmetic — never either
+  engine. Floats wrapped in `ROUND` to published digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — CORREL / SLOPE thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine regression leftovers
+  `CORREL` / `SLOPE` left at two cases each after #355. Fixtures 4,735→4,747
+  (+12; 6+6). Stacked on NOT/OR densify tip (`2c14963` /
+  `cursor/not-or-densify-001d`). Does not touch PEARSON/RSQ/INTERCEPT/STEYX/
+  FORECAST*, LINEST/LOGEST/TREND/GROWTH, COVAR*, or other densify lanes.
+- **Names:** `CORREL`, `SLOPE` only. Case ids avoid existing tip
+  `correl-*` / `slope-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft CORREL/SLOPE published remarks / example
+  digits and independent Pearson product-moment / OLS slope arithmetic —
+  never either engine. Floats wrapped in `ROUND` to published or stated
+  independent digit counts.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
+## 2026-12-17 — NOT / OR thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine logicals `NOT` /
+  `OR`. Fixtures 4,723→4,735 (+12; 6+6). Based on post-#396 `main`
+  (`b8d74dc`); parallel with in-flight FLOOR.PRECISE densify (restack if
+  `formula-cases.jsonl` conflicts). Does not stack on open LOWER/UPPER/TRIM
+  #392, HEX2 #397, TEXT 24h #398, Spec12 #388, Rank13 #393, or ISLOGICAL
+  #390; does not touch XOR (already dense), AND/TRUE/FALSE/IF, IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, MINA/COUNTBLANK, or MULTINOMIAL/SERIESSUM.
+- **Names:** `NOT`, `OR` only. Case ids avoid existing tip `not` / `or` /
+  `scalar-range-not-refused` / `sequence-or-array-consumer-profile` rows and
+  sibling densify lanes.
+- **Expected values:** Microsoft NOT/OR published remarks / example tables
+  and independent exact boolean truth-table arithmetic — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+## 2026-12-17 — Source compiler profile 24 XLOOKUP approx / wildcard
+
+- **Change:** Widened generated-source XLOOKUP modes as profile 24
+  (`FUNCTIONS_BY_VERSION[24]` same names through ISLOGICAL). Profiles 2–23 stay
+  frozen — profile 6 remains exact-linear. Packaged CLI default moves to
+  `graph-v24`. New `source_runtime_v24` accepts `match_mode` `-1/0/1/2` with
+  linear `search_mode` `1/-1`; binary `±2` stays `unsupported_formula`; invalid
+  other modes → `#VALUE!`. Approx + wildcard helpers are self-contained in the
+  generated stdlib (no engine / Call-arm / `worksheet_functions` peels).
+- **Expected values:** Microsoft XLOOKUP/XMATCH examples + independent
+  arithmetic on range-backed fixtures
+  (`fixtures/xlookup-modes-source-cases.v1.json`) — never either engine.
+  Equivalence probe removes approx/wildcard/`search_mode_zero` divergences;
+  binary rows stay pinned refusals on the generated route.
+- **Boundary:** No `schema_version` / `model_version` bump. No new function
+  name. Binary search, 2-D return / spill, and `XMATCH` source stay deferred.
+
+## 2026-12-16 — Source compiler profile 23 ISLOGICAL
+
+- **Change:** Added scalar `ISLOGICAL` to generated-source profile 23 for
+  independent Rust and Python runtimes. Profiles 2–22 stay frozen; packaged CLI
+  default moves to `graph-v23` (later tip moves default again). Runtime
+  type-tests the evaluated value (no shared `number()` coercer): TRUE for
+  Boolean `TRUE`/`FALSE` (`b` / `V::B`); numbers, text (including `"TRUE"` /
+  `"FALSE"`), blanks, and errors → FALSE (errors do not propagate). Ranges
+  refused at compile time (`unsupported_shape`); wrong arity →
+  `unsupported_formula`. Continues the info batch after ISBLANK.
+- **Expected values:** Microsoft IS functions + catalog type_profile exact
+  booleans only (`ISLOGICAL(TRUE)`/`ISLOGICAL(FALSE)` = TRUE;
+  `ISLOGICAL("TRUE")` / numbers / blanks / `#N/A` → FALSE) — never either
+  engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT/LN/EXP/DEGREES/RADIANS/TRUNC/PI/COS/SIN/ISNUMBER/ISTEXT/ISBLANK/ISLOGICAL
+  remain `translated_source: not_implemented`. Profile 6 XLOOKUP stays
+  exact-linear in generated source until profile 24.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries
@@ -196,6 +457,29 @@ one profile 22 runtime per language.
   independent arithmetic (often via `ROUND`) only — never from either engine.
   Array preview only (no spill). Did not edit `__init__.py` / `lib.rs` Call
   early arms.
+
+## 2026-12-17 — FILTERXML dual-engine
+
+- **Change:** Dual-engine `FILTERXML(xml, xpath)` for local XML text and a
+  bounded XPath profile (unprefixed name tests, `/` child, `//` descendant,
+  `@attr` only). No `WEBSERVICE` / network. Invalid XML and undeclared namespace
+  prefixes return `#VALUE!` per Microsoft. Zero matches and out-of-profile
+  xpath (predicates, axes, functions, namespaces, wildcards) return `#VALUE!`
+  as Workbook Forge profiles. One match is scalar text; two or more are a
+  column `ArrayValue` without worksheet spill. Python parses via
+  `xml_patterns`/ElementTree; Rust uses a hand-rolled DOM in the evaluator
+  (no `quick-xml` / no XPath crate). Abbreviated `//name` excludes the
+  context element; element matches are unique by node identity; Rust rejects
+  duplicate attrs and literal `<` in attribute values and normalizes
+  attribute whitespace like XML 1.0 / Python. Rust DOM construction caps
+  nesting at `xml_patterns.MAX_XML_DEPTH` (128), rejects XML-forbidden
+  character references, and requires whitespace between attributes.
+- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,741
+  (+18), sources 499→500, semantic specs 469→470.
+- **Expecteds:** Microsoft FILTERXML page rules plus independent XPath on fixed
+  XML literals (never either engine).
+- **Deferred:** `WEBSERVICE`, `ENCODEURL`, full XPath 1.0, Excel Desktop
+  observation, worksheet spill.
 
 ## 2026-12-16 — REGEXEXTRACT / REGEXREPLACE / REGEXTEST
 

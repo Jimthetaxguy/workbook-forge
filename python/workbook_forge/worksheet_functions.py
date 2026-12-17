@@ -2,10 +2,12 @@
 discount/maturity, coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers,
 base conversion, array-shaping, scalar math (including trigonometry),
 bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
-TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC.
+TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), AMORLINC/AMORDEGRC,
+positional text/date (LEFT…EOMONTH), and TEXTBEFORE/TEXTAFTER (+ shared
+delimiter matches used by TEXTSPLIT).
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
-FILTER/SORT/UNIQUE/SEQUENCE stay in ``__init__``; TRANSPOSE and the
+FILTER/SORT/UNIQUE/SEQUENCE/TEXTSPLIT stay in ``__init__``; TRANSPOSE and the
 dynamic-array shaping family (including WRAP*/SORTBY/TRIMRANGE) live here.
 Public evaluate APIs remain on the package root.
 """
@@ -14,12 +16,18 @@ from __future__ import annotations
 
 import decimal
 from bisect import bisect_left, bisect_right
+from datetime import date
 import math
 import re
 import sys
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from .xml_patterns import XMLPatternError, parse_xml
 
 from . import (
+    ARRAY_VALUE_ELEMENTS,
     ArrayValue,
     ErrorValue,
     FormulaReference,
@@ -42,11 +50,13 @@ from . import (
     _BOUNDARY_STEPS,
     _canonical_function_name,
     _cell_value,
+    _check_text_result,
     _column_name,
     _coordinate,
     _coupon_schedule,
     _criterion_matches,
     _date_time_text_call,
+    _date_to_excel_serial,
     _day_count_serial,
     _days360_serials,
     _days_in_month,
@@ -76,11 +86,14 @@ from . import (
     _round_to_precision,
     _scalar_argument,
     _scalar_arguments,
+    _substitute_bounded,
     _text,
     _text_length_error,
     _truth,
+    _whole_number,
     _wildcard_matches,
     _wildcard_pattern,
+    _wildcard_search,
     _type_code,
     _error_type_code,
     _n_value,
@@ -111,9 +124,15 @@ _TEXT_FUNCTION_ARITY = {
     "CHAR": (1, 1),
     "CLEAN": (1, 1),
     "CODE": (1, 1),
+    "ENCODEURL": (1, 1),
     "UNICHAR": (1, 1),
     "UNICODE": (1, 1),
 }
+# RFC 3986 unreserved set; Microsoft's printed ENCODEURL example matches
+# percent-encoding every other UTF-8 octet with uppercase hex.
+_ENCODEURL_UNRESERVED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+)
 _REGEX_FUNCTION_ARITY = {
     "REGEXTEST": (2, 3),
     "REGEXEXTRACT": (2, 4),
@@ -317,12 +336,17 @@ _ASCII_SORT_LOWER = str.maketrans(
 _DATE_FORMAT_TOKEN = re.compile(
     r"(?i)(yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d)"
 )
-# 12-hour TEXT clocks: H/HH, optional M/MM minutes and S/SS, plus AM/PM or A/P.
+# TEXT clocks: H/HH, optional M/MM minutes and S/SS; AM/PM or A/P → 12-hour,
+# omit meridiem → 24-hour.
 _TIME_FORMAT_TOKEN = re.compile(r"(?ai)(hh|h|mm|m|ss|s)")
 _MERIDIEM_AMPM = re.compile(r"(?i)AM/PM")
 _MERIDIEM_AP = re.compile(r"(?i)A/P")
+# Elapsed clocks: exactly one of [h] / [mm] / [ss] (case-insensitive).
+_ELAPSED_BRACKET = re.compile(r"\[([^\]]*)\]")
+_ELAPSED_UNITS = frozenset({"h", "mm", "ss"})
 # Number/date paths still refuse bare E; scientific formats are handled first.
 # AM/PM and A/P stay forbidden here — the clock path handles them separately.
+# Brackets stay forbidden here — the elapsed path claims [h]/[mm]/[ss].
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
 # Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
@@ -911,8 +935,10 @@ def _text_date_format(serial: float, format_text: str) -> str | ErrorValue:
     return "".join(output)
 
 
-def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | ErrorValue:
-    """Independent day-fraction → 12-hour clock parts (hour12, minute, second, is_pm)."""
+def _clock_parts_from_serial(
+    serial: float,
+) -> tuple[int, int, int, int, bool] | ErrorValue:
+    """Independent day-fraction → clock parts (hour24, hour12, minute, second, is_pm)."""
     if not math.isfinite(serial):
         return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
     day = math.floor(serial)
@@ -930,39 +956,71 @@ def _clock_parts_from_serial(serial: float) -> tuple[int, int, int, bool] | Erro
     hour12 = hour24 % 12
     if hour12 == 0:
         hour12 = 12
-    return hour12, minute, second, is_pm
+    return hour24, hour12, minute, second, is_pm
 
 
 def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | None:
-    """12-hour TEXT clocks with ``AM/PM`` or ``A/P`` (Microsoft times subset).
+    """TEXT clocks: 12-hour with ``AM/PM``/``A/P``, or 24-hour without meridiem.
 
-    Returns ``None`` when the format has no meridiem marker so other paths
-    refuse 24-hour clocks and unrelated codes. With a meridiem, only ``H``/
-    ``HH``, optional ``M``/``MM`` minutes, optional ``S``/``SS``, and
-    non-letter literals are accepted. Meridiem spelling is uppercase
-    (Workbook Forge profile matching Microsoft's ``1:29 PM`` overview shape).
+    With a meridiem, only ``H``/``HH``, optional ``M``/``MM`` minutes, optional
+    ``S``/``SS``, and non-letter literals are accepted; meridiem spelling is
+    uppercase (Workbook Forge profile matching Microsoft's ``1:29 PM``
+    overview shape). Without a meridiem, the same hour/minute/second tokens
+    emit ``hour24`` (Microsoft 24-hour times subset). Returns ``None`` when
+    the format has no hour token or is claimed by unrelated codes.
     """
     marker = _MERIDIEM_AMPM.search(format_text) or _MERIDIEM_AP.search(format_text)
-    if marker is None:
-        return None
-    remainder = format_text[:marker.start()] + format_text[marker.end():]
-    if _NUMBER_FORMAT_FORBIDDEN.search(remainder):
-        return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    if marker is not None:
+        remainder = format_text[: marker.start()] + format_text[marker.end() :]
+        if _NUMBER_FORMAT_FORBIDDEN.search(remainder):
+            return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+        use_24h = False
+        meridiem_start = marker.start()
+        meridiem_end = marker.end()
+        if marker.re is _MERIDIEM_AMPM:
+            meridiem_kind = "AMPM"
+        else:
+            meridiem_kind = "AP"
+    else:
+        if _NUMBER_FORMAT_FORBIDDEN.search(format_text):
+            return None
+        probe = 0
+        has_hour = False
+        while probe < len(format_text):
+            match = _TIME_FORMAT_TOKEN.match(format_text, probe)
+            if match is None:
+                probe += 1
+                continue
+            if match.group(1).lower() in {"h", "hh"}:
+                has_hour = True
+                break
+            probe = match.end()
+        if not has_hour:
+            return None
+        use_24h = True
+        meridiem_start = -1
+        meridiem_end = -1
+        meridiem_kind = ""
     parts = _clock_parts_from_serial(serial)
     if isinstance(parts, ErrorValue):
         return parts
-    hour12, minute, second, is_pm = parts
-    if marker.re is _MERIDIEM_AMPM:
-        meridiem = "PM" if is_pm else "AM"
+    hour24, hour12, minute, second, is_pm = parts
+    if use_24h:
+        hour = hour24
+        meridiem = ""
     else:
-        meridiem = "P" if is_pm else "A"
+        hour = hour12
+        if meridiem_kind == "AMPM":
+            meridiem = "PM" if is_pm else "AM"
+        else:
+            meridiem = "P" if is_pm else "A"
     output: list[str] = []
     index = 0
     saw_hour = False
     while index < len(format_text):
-        if index == marker.start():
+        if not use_24h and index == meridiem_start:
             output.append(meridiem)
-            index = marker.end()
+            index = meridiem_end
             continue
         match = _TIME_FORMAT_TOKEN.match(format_text, index)
         if match is None:
@@ -976,13 +1034,117 @@ def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | Non
         index = match.end()
         if token in {"h", "hh"}:
             saw_hour = True
-            output.append(f"{hour12:02d}" if token == "hh" else str(hour12))
+            output.append(f"{hour:02d}" if token == "hh" else str(hour))
         elif token in {"m", "mm"}:
             output.append(f"{minute:02d}" if token == "mm" else str(minute))
         else:
             output.append(f"{second:02d}" if token == "ss" else str(second))
     if not saw_hour:
         return ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    return "".join(output)
+
+
+def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue | None:
+    """Elapsed TEXT clocks with ``[h]`` / ``[mm]`` / ``[ss]`` (Microsoft times).
+
+    Returns ``None`` when the format has no ``[`` / ``]`` so other paths keep
+    ownership. Any bracketed format is claimed here: exactly one elapsed unit
+    family plus residual ``mm``/``ss`` (or unpadded ``m``/``s``) is accepted;
+    colour/condition/locale brackets, fractional seconds, meridiem, section
+    separators, and mixed elapsed units return ``#VALUE!``. Full-serial
+    arithmetic (no 24-hour wrap); positive and zero only.
+    """
+    if "[" not in format_text and "]" not in format_text:
+        return None
+    unsupported = ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    brackets = list(_ELAPSED_BRACKET.finditer(format_text))
+    remainder = _ELAPSED_BRACKET.sub("", format_text)
+    if "[" in remainder or "]" in remainder or not brackets:
+        return unsupported
+    units = [match.group(1).lower() for match in brackets]
+    if len(units) != 1 or units[0] not in _ELAPSED_UNITS:
+        return unsupported
+    unit = units[0]
+    if (
+        _MERIDIEM_AMPM.search(format_text) is not None
+        or _MERIDIEM_AP.search(format_text) is not None
+        or ";" in format_text
+        or "@" in format_text
+        or "?" in format_text
+        or "." in format_text
+        or "E" in format_text.upper()
+    ):
+        return unsupported
+    # Date-only name tokens stay on the date path; refuse them beside elapsed.
+    if re.search(r"(?i)[yd]", remainder):
+        return unsupported
+    if not math.isfinite(serial):
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    if serial < 0:
+        return unsupported
+    # Day→second in serial units (same half-second tie rule as
+    # `_clock_parts_from_serial`). Product half-away on serial*86400 loses
+    # exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    day = math.floor(serial)
+    # Refuse before int conversion when day*86400 cannot fit signed 64-bit
+    # (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if abs(day) >= 2.0**63 / 86400.0:
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    fraction = serial - day
+    whole = int(fraction * 86400.0)
+    half = (whole + 0.5) / 86400.0
+    round_up = (
+        serial >= day + half
+        if 0 <= day <= _MAX_EXCEL_DATE_SERIAL
+        else fraction >= half
+    )
+    total_seconds = int(day) * 86400 + whole + int(round_up)
+    if unit == "h":
+        hours = total_seconds // 3600
+        rem = total_seconds % 3600
+        minutes = rem // 60
+        seconds = rem % 60
+    elif unit == "mm":
+        hours = 0
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+    else:
+        hours = 0
+        minutes = 0
+        seconds = total_seconds
+    bracket = brackets[0]
+    output: list[str] = []
+    index = 0
+    while index < len(format_text):
+        if index == bracket.start():
+            if unit == "h":
+                output.append(str(hours))
+            elif unit == "mm":
+                output.append(str(minutes))
+            else:
+                output.append(str(seconds))
+            index = bracket.end()
+            continue
+        match = _TIME_FORMAT_TOKEN.match(format_text, index)
+        if match is None:
+            character = format_text[index]
+            if character.isalpha():
+                return unsupported
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"h", "hh"}:
+            return unsupported
+        if token in {"m", "mm"}:
+            if unit != "h":
+                return unsupported
+            output.append(f"{minutes:02d}" if token == "mm" else str(minutes))
+        else:
+            if unit == "ss":
+                return unsupported
+            output.append(f"{seconds:02d}" if token == "ss" else str(seconds))
     return "".join(output)
 
 
@@ -1003,6 +1165,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
         number = float(parsed)  # type: ignore[arg-type]
     else:
         return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
+    elapsed = _text_elapsed_format(float(number), format_text)
+    if elapsed is not None:
+        return elapsed
     clock = _text_time_format(float(number), format_text)
     if clock is not None:
         return clock
@@ -1419,6 +1584,239 @@ def _regex_call(
     return "".join(parts)
 
 
+def _encode_url(text: str) -> str:
+    """Percent-encode text the way Microsoft's ENCODEURL example prints.
+
+    Unreserved characters (A–Z, a–z, 0–9, ``-``, ``.``, ``_``, ``~``) stay
+    literal; every other Unicode scalar is UTF-8 encoded and each octet is
+    written as ``%HH`` with uppercase hex. Hand-rolled so the evaluator stays
+    free of ``urllib``.
+    """
+    parts: list[str] = []
+    for character in text:
+        if character in _ENCODEURL_UNRESERVED:
+            parts.append(character)
+            continue
+        for octet in character.encode("utf-8"):
+            parts.append(f"%{octet:02X}")
+    return "".join(parts)
+# Twin of ``filterxml_call`` in rust/src/worksheet_functions.rs.
+# Bounded XPath only: unprefixed name tests, `/` child, `//` descendant, `@attr`.
+_FILTERXML_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+
+
+@dataclass(frozen=True)
+class _FilterXmlStep:
+    axis: str  # "child" | "descendant"
+    kind: str  # "elem" | "attr"
+    name: str
+
+
+def _filterxml_local_name(tag: str) -> str | None:
+    """Return an unprefixed local name, or None when namespaces are present."""
+    if tag.startswith("{") or ":" in tag:
+        return None
+    return tag
+
+
+def _filterxml_parse_xpath(xpath: str) -> list[_FilterXmlStep] | ErrorValue:
+    """Parse the Workbook Forge FILTERXML xpath profile into steps."""
+    if not xpath:
+        return ErrorValue("#VALUE!", "FILTERXML xpath is empty")
+    refused = ("[", "]", "(", ")", "::", "*", "|", "'", '"', "=", " ", "\t", "\n", "\r")
+    if any(token in xpath for token in refused):
+        return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+    steps: list[_FilterXmlStep] = []
+    index = 0
+    length = len(xpath)
+    while index < length:
+        if xpath.startswith("//", index):
+            axis = "descendant"
+            index += 2
+        elif xpath[index] == "/":
+            axis = "child"
+            index += 1
+        elif index == 0:
+            axis = "child"
+        else:
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        if index >= length:
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        if xpath[index] == "@":
+            index += 1
+            kind = "attr"
+        else:
+            kind = "elem"
+        start = index
+        while index < length and xpath[index] not in "/":
+            index += 1
+        name = xpath[start:index]
+        if not name or not _FILTERXML_NAME.fullmatch(name):
+            # Colon / non-profile names (including namespace prefixes) are #VALUE!.
+            return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+        steps.append(_FilterXmlStep(axis=axis, kind=kind, name=name))
+    if not steps:
+        return ErrorValue("#VALUE!", "FILTERXML xpath is outside the bounded profile")
+    return steps
+
+
+def _filterxml_reject_namespaces(root: Any) -> ErrorValue | None:
+    """Refuse Clark/prefixed names and xmlns* attributes (bounded profile)."""
+    for element in root.iter():
+        if not isinstance(element.tag, str) or _filterxml_local_name(element.tag) is None:
+            return ErrorValue("#VALUE!", "FILTERXML xml uses namespaces")
+        for key in element.attrib:
+            if key.startswith("{") or ":" in key or key == "xmlns" or key.startswith("xmlns"):
+                return ErrorValue("#VALUE!", "FILTERXML xml uses namespaces")
+    return None
+
+
+def _filterxml_child_elements(node: Any | None, root: Any) -> list[Any]:
+    if node is None:
+        return [root]
+    return [child for child in list(node) if isinstance(child.tag, str)]
+
+
+def _filterxml_descendant_or_self(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered elements on the descendant-or-self axis (incl. root)."""
+    if node is None:
+        return [element for element in root.iter() if isinstance(element.tag, str)]
+    return [element for element in node.iter() if isinstance(element.tag, str)]
+
+
+def _filterxml_proper_descendants(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered proper descendants (exclude the context element).
+
+    Abbreviated ``//name`` is ``descendant-or-self::node()/child::name``, so an
+    element-name step never selects the context element itself. From the
+    document node, the tree root remains reachable as a child of the document.
+    """
+    if node is None:
+        return _filterxml_descendant_or_self(None, root)
+    return [
+        element
+        for element in node.iter()
+        if element is not node and isinstance(element.tag, str)
+    ]
+
+
+def _filterxml_dedupe_elements(elements: list[Any]) -> list[Any]:
+    """Keep first occurrence of each element identity (document-order walks)."""
+    seen: set[int] = set()
+    unique: list[Any] = []
+    for element in elements:
+        marker = id(element)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        unique.append(element)
+    return unique
+
+
+def _filterxml_eval(
+    root: Any,
+    steps: list[_FilterXmlStep],
+) -> list[str] | ErrorValue:
+    """Walk the bounded xpath; return attribute or element string-values.
+
+    Context starts at a virtual document node whose only child is ``root``.
+    """
+    # None = document node; element = ElementTree node; str = attribute value.
+    nodes: list[Any] = [None]
+    for step in steps:
+        next_nodes: list[Any] = []
+        for node in nodes:
+            if isinstance(node, str):
+                continue
+            if step.kind == "attr":
+                # //@attr walks descendant-or-self (attributes of self count).
+                if node is None:
+                    sources = (
+                        _filterxml_descendant_or_self(None, root)
+                        if step.axis == "descendant"
+                        else []
+                    )
+                elif step.axis == "descendant":
+                    sources = _filterxml_descendant_or_self(node, root)
+                else:
+                    sources = [node]
+                for element in sources:
+                    if step.name in element.attrib:
+                        next_nodes.append(element.attrib[step.name])
+                continue
+            sources = (
+                _filterxml_proper_descendants(node, root)
+                if step.axis == "descendant"
+                else _filterxml_child_elements(node, root)
+            )
+            for element in sources:
+                if _filterxml_local_name(element.tag) == step.name:
+                    next_nodes.append(element)
+        # Overlapping descendant walks can rediscover the same element.
+        if step.kind == "elem":
+            next_nodes = _filterxml_dedupe_elements(next_nodes)
+        nodes = next_nodes
+    if not nodes:
+        return ErrorValue("#VALUE!", "FILTERXML matched no nodes")
+    values: list[str] = []
+    for node in nodes:
+        if isinstance(node, str):
+            values.append(node)
+        elif node is None:
+            continue
+        else:
+            values.append("".join(node.itertext()))
+    if not values:
+        return ErrorValue("#VALUE!", "FILTERXML matched no nodes")
+    return values
+
+
+def _filterxml_call(
+    children: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """FILTERXML(xml, xpath) under the local XML + bounded XPath profile."""
+    arity_error = _arity_range("FILTERXML", 2, 2, len(children))
+    if arity_error is not None:
+        return arity_error
+    values = _scalar_arguments(children, cells, sheet_name, budget)
+    if isinstance(values, ErrorValue):
+        return values
+    xml_text = _text(values[0])
+    if isinstance(xml_text, ErrorValue):
+        return xml_text
+    xpath_text = _text(values[1])
+    if isinstance(xpath_text, ErrorValue):
+        return xpath_text
+    steps = _filterxml_parse_xpath(xpath_text)
+    if isinstance(steps, ErrorValue):
+        return steps
+    try:
+        root = parse_xml(xml_text.encode("utf-8"))
+    except XMLPatternError:
+        return ErrorValue("#VALUE!", "FILTERXML xml is not valid")
+    refused = _filterxml_reject_namespaces(root)
+    if refused is not None:
+        return refused
+    matched = _filterxml_eval(root, steps)
+    if isinstance(matched, ErrorValue):
+        return matched
+    bounded: list[str] = []
+    for item in matched:
+        text_item = _bounded_text(item, "FILTERXML")
+        if isinstance(text_item, ErrorValue):
+            return text_item
+        bounded.append(text_item)
+    if len(bounded) == 1:
+        return bounded[0]
+    if len(bounded) > ARRAY_VALUE_ELEMENTS:
+        return ErrorValue("#NUM!", "FILTERXML exceeds the 100000-cell evaluation limit")
+    # Column array (Microsoft spill examples are vertical); no worksheet spill.
+    return ArrayValue(tuple((item,) for item in bounded))
+
+
 def _text_call(
     name: str,
     children: tuple[_Node, ...],
@@ -1426,7 +1824,7 @@ def _text_call(
     sheet_name: str,
     budget: _WildcardBudget,
 ) -> object:
-    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, UNICHAR and UNICODE."""
+    """CONCATENATE, EXACT, PROPER, REPT, REPLACE, VALUE, CHAR, CLEAN, CODE, ENCODEURL, UNICHAR and UNICODE."""
     low, high = _TEXT_FUNCTION_ARITY[name]
     arity_error = _arity_range(name, low, high, len(children))
     if arity_error is not None:
@@ -1486,6 +1884,8 @@ def _text_call(
         # Microsoft: the first 32 nonprinting ASCII characters (0 through 31).
         cleaned = "".join(character for character in texts[0] if ord(character) >= 32)
         return _bounded_text(cleaned, "CLEAN")
+    if name == "ENCODEURL":
+        return _bounded_text(_encode_url(texts[0]), "ENCODEURL")
     first = texts[0][:1]
     if name == "UNICODE":
         if not first:
@@ -5777,7 +6177,12 @@ def _aggregate_call(
         if not numbers:
             return ErrorValue("#NUM!", "DEVSQ has no numbers")
         mean = sum(numbers) / len(numbers)
-        return _finite_number(sum((number - mean) ** 2 for number in numbers))
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
+        return _finite_number(squares)
     if name == "AVEDEV":
         if not numbers:
             return ErrorValue("#NUM!", "AVEDEV has no numbers")
@@ -7602,6 +8007,23 @@ def _inv_monotone(
     return 0.5 * (lo + hi)
 
 
+def _cumulative_at(
+    children: tuple[_Node, ...],
+    index: int,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    name: str,
+) -> bool | ErrorValue:
+    """Eval a cumulative/flag child as a scalar bool for distribution arms."""
+    value = _eval_value(children[index], cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} cumulative must be scalar")
+    return _truth(value)
+
+
 def _stat_dist_call(
     name: str,
     children: tuple[_Node, ...],
@@ -7632,30 +8054,18 @@ def _stat_dist_call(
     if name in {"BESSELI", "BESSELK", "BESSELY"}:
         return _bessel_call(name, children, cells, sheet_name, budget)
 
-    # ---- helpers for cumulative bool ----
-    def cumulative_at(index: int) -> bool | ErrorValue:
-        value = _eval_value(children[index], cells, sheet_name, budget)
-        if isinstance(value, ErrorValue):
-            return value
-        if isinstance(value, (_Range, ArrayValue)):
-            return ErrorValue("#VALUE!", f"{name} cumulative must be scalar")
-        return _truth(value)
-
     # ---- Normal / standardize / gauss / phi ----
-    if name == "NORM.S.DIST":
+    if name in {"NORM.S.DIST", "NORMSDIST"}:
         numbers = _number_arguments(children[:1], cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
             return numbers
-        cum = cumulative_at(1)
-        if isinstance(cum, ErrorValue):
-            return cum
+        cum: bool | ErrorValue = True
+        if name == "NORM.S.DIST":
+            cum = _cumulative_at(children, 1, cells, sheet_name, budget, name)
+            if isinstance(cum, ErrorValue):
+                return cum
         z = numbers[0]
         return _finite_number(_normal_cdf(z) if cum else _normal_pdf(z))
-    if name == "NORMSDIST":
-        numbers = _number_arguments(children, cells, sheet_name, budget)
-        if isinstance(numbers, ErrorValue):
-            return numbers
-        return _finite_number(_normal_cdf(numbers[0]))
     if name in {"NORM.S.INV", "NORMSINV"}:
         numbers = _number_arguments(children, cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
@@ -7682,7 +8092,7 @@ def _stat_dist_call(
         x, mean, sd = numbers
         if sd <= 0:
             return ErrorValue("#NUM!", f"{name} standard_dev must be positive")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         z = (x - mean) / sd
@@ -7721,7 +8131,7 @@ def _stat_dist_call(
             if isinstance(numbers, ErrorValue):
                 return numbers
             x, mean, sd = numbers
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
         if x <= 0 or sd <= 0:
@@ -7748,7 +8158,7 @@ def _stat_dist_call(
         x, lam = numbers
         if x < 0 or lam <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(2)
+        cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -7763,7 +8173,7 @@ def _stat_dist_call(
         x, alpha, beta = numbers
         if x < 0 or alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         xb = (x / beta) ** alpha
@@ -7803,7 +8213,7 @@ def _stat_dist_call(
         x, alpha, beta = numbers
         if x < 0 or alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         y = x / beta
@@ -7839,7 +8249,7 @@ def _stat_dist_call(
         if alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} alpha and beta must be positive")
         if name == "BETA.DIST":
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             a = 0.0
@@ -7928,7 +8338,7 @@ def _stat_dist_call(
         prob = numbers[2]
         if ks > trials or not (0.0 <= prob <= 1.0):
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -7972,7 +8382,7 @@ def _stat_dist_call(
         lam = numbers[1]
         if lam < 0:
             return ErrorValue("#NUM!", f"{name} mean must be non-negative")
-        cum = cumulative_at(2)
+        cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -7994,7 +8404,7 @@ def _stat_dist_call(
             df = _truncate_df(df_raw, name, max_df=1.0e10)
             if isinstance(df, ErrorValue):
                 return df
-            cum = cumulative_at(2)
+            cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             if cum:
@@ -8051,7 +8461,7 @@ def _stat_dist_call(
             df = _truncate_df(df_raw, name)
             if isinstance(df, ErrorValue):
                 return df
-            cum = cumulative_at(2)
+            cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             # CDF via regularized beta
@@ -8144,7 +8554,7 @@ def _stat_dist_call(
             df2 = _truncate_df(df2_raw, name)
             if isinstance(df2, ErrorValue):
                 return df2
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             # CDF = I_{df1*x/(df1*x+df2)}(df1/2, df2/2)
@@ -8314,7 +8724,7 @@ def _stat_dist_call(
             return ErrorValue("#NUM!", f"{name} sample_s is out of domain")
         cum = False
         if name == "HYPGEOM.DIST":
-            cum = cumulative_at(4)
+            cum = _cumulative_at(children, 4, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
 
@@ -8354,7 +8764,7 @@ def _stat_dist_call(
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
         cum = False
         if name == "NEGBINOM.DIST":
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
 
@@ -11570,3 +11980,355 @@ def _log1mexp_negative(value: float) -> float:
     if value <= math.log(2.0):
         return math.log(-math.expm1(-value))
     return math.log1p(-math.exp(-value))
+
+
+def _positional_text_date_call(
+    name: str, args: tuple[object, ...], budget: _WildcardBudget
+) -> object:
+    """Positional text and date helpers after eager flatten (twin of Rust).
+
+    Name set: LEFT RIGHT MID LEN UPPER LOWER TRIM SUBSTITUTE FIND SEARCH
+    DATE MONTH DAY YEAR DAYS EDATE EOMONTH. Arity / first-error / flatten
+    stay in ``__init__._function``.
+    """
+    if name in {"MONTH", "DAY", "YEAR"}:
+        serial = _number(args[0])
+        if isinstance(serial, ErrorValue):
+            return serial
+        try:
+            floored = math.floor(float(serial))
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        # Engine's serial-0 profile (MONTH 1, DAY 0, YEAR 1900), not an Excel observation.
+        if floored == 0:
+            return {"MONTH": 1, "DAY": 0, "YEAR": 1900}[name]
+        try:
+            year, month, day = _excel_serial_ymd(float(serial))
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        return {"MONTH": month, "DAY": day, "YEAR": year}[name]
+    if name == "DAYS":
+        end_date, start_date = (_number(value) for value in args)
+        if isinstance(end_date, ErrorValue):
+            return end_date
+        if isinstance(start_date, ErrorValue):
+            return start_date
+        try:
+            end_number, start_number = float(end_date), float(start_date)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        if not math.isfinite(end_number) or not math.isfinite(start_number):
+            return ErrorValue("#NUM!", "date serial must be finite")
+        try:
+            _excel_serial_ymd(end_number)
+            _excel_serial_ymd(start_number)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "date serial is outside supported range")
+        return end_number - start_number
+    if name in {"EDATE", "EOMONTH"}:
+        start_number, months_number = (_number(value) for value in args)
+        if isinstance(start_number, ErrorValue):
+            return start_number
+        if isinstance(months_number, ErrorValue):
+            return months_number
+        try:
+            serial = float(start_number)
+            months_value = float(months_number)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "date arguments are outside supported range")
+        if not math.isfinite(serial) or not math.isfinite(months_value):
+            return ErrorValue("#NUM!", "date arguments must be finite")
+        try:
+            year, month, day = _excel_serial_ymd(serial)
+        except (OverflowError, ValueError):
+            code = "#VALUE!" if name == "EDATE" else "#NUM!"
+            return ErrorValue(code, "start_date is outside the supported date range")
+        month_offset = math.trunc(months_value)
+        target_index = year * 12 + (month - 1) + month_offset
+        target_year, target_month_zero = divmod(target_index, 12)
+        target_month = target_month_zero + 1
+        if not 1 <= target_year <= 9999:
+            return ErrorValue("#NUM!", "target month is outside the supported date range")
+        if name == "EDATE":
+            last_day = _days_in_month(target_year, target_month)
+            target_day = min(day, last_day)
+        else:
+            target_day = _days_in_month(target_year, target_month)
+        try:
+            target_serial = _excel_ymd_to_serial(target_year, target_month, target_day)
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "target date is outside the supported date range")
+        # Dates before 1899-12-31 (serial 0) have no serial in the 1900 date
+        # system; the year check above does not catch them.
+        if not 0 <= target_serial <= _MAX_EXCEL_DATE_SERIAL:
+            return ErrorValue("#NUM!", "target date is outside the supported date range")
+        return target_serial
+    if name in {"LEFT", "RIGHT"}:
+        text = _text(args[0])
+        if isinstance(text, ErrorValue):
+            return text
+        count = 1 if len(args) == 1 else _whole_number(args[1])
+        if isinstance(count, ErrorValue):
+            return count
+        if not isinstance(count, int) or count < 0:
+            return ErrorValue("#VALUE!", "character count must be a non-negative integer")
+        return text[:count] if name == "LEFT" else (text[-count:] if count else "")
+    if name == "MID":
+        text = _text(args[0])
+        if isinstance(text, ErrorValue):
+            return text
+        start, count = _whole_number(args[1]), _whole_number(args[2])
+        if isinstance(start, ErrorValue):
+            return start
+        if isinstance(count, ErrorValue):
+            return count
+        if not isinstance(start, int) or not isinstance(count, int) or start < 1 or count < 0:
+            return ErrorValue("#VALUE!", "MID start must be at least 1 and length non-negative")
+        return text[start - 1 : start - 1 + count]
+    if name == "LEN":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else len(text)
+    if name == "UPPER":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else _check_text_result(text.upper())
+    if name == "LOWER":
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else _check_text_result(text.lower())
+    if name == "TRIM":
+        # Excel TRIM removes ASCII spaces at the ends and collapses runs of
+        # ASCII spaces internally; it does not normalize every Unicode space.
+        text = _text(args[0])
+        return text if isinstance(text, ErrorValue) else re.sub(r" +", " ", text.strip(" "))
+    if name == "SUBSTITUTE":
+        text, old, new = (_text(value) for value in args[:3])
+        for value in (text, old, new):
+            if isinstance(value, ErrorValue):
+                return value
+        if len(args) == 3:
+            return _substitute_bounded(text, old, new)
+        instance = _whole_number(args[3])
+        if isinstance(instance, ErrorValue):
+            return instance
+        if not isinstance(instance, int) or instance < 1:
+            return ErrorValue("#VALUE!", "SUBSTITUTE instance_num must be a positive integer")
+        return _substitute_bounded(text, old, new, instance)
+    if name in {"FIND", "SEARCH"}:
+        needle, haystack = _text(args[0]), _text(args[1])
+        if isinstance(needle, ErrorValue):
+            return needle
+        if isinstance(haystack, ErrorValue):
+            return haystack
+        start = 1 if len(args) < 3 else _whole_number(args[2])
+        if isinstance(start, ErrorValue):
+            return start
+        if not isinstance(start, int) or start < 1 or start > len(haystack) + 1:
+            return ErrorValue(
+                "#VALUE!", f"{name} start_num must be from 1 through text length plus 1"
+            )
+        if name == "SEARCH":
+            # Microsoft: SEARCH accepts ? (one character), * (any run) and ~
+            # to escape either; the result is where the earliest match starts.
+            pattern = _wildcard_pattern(needle)
+            if isinstance(pattern, ErrorValue):
+                return pattern
+            if pattern is not None:
+                found = _wildcard_search(pattern, haystack, start - 1, budget)
+                if isinstance(found, ErrorValue):
+                    return found
+                return (
+                    found + 1
+                    if found is not None
+                    else ErrorValue("#VALUE!", "SEARCH text was not found")
+                )
+            needle, haystack = needle.casefold(), haystack.casefold()
+        found = haystack.find(needle, start - 1)
+        return found + 1 if found >= 0 else ErrorValue("#VALUE!", f"{name} text was not found")
+    if name == "DATE":
+        numbers = [_number(value) for value in args]
+        for value in numbers:
+            if isinstance(value, ErrorValue):
+                return value
+        # ECMA-376 Part 1 18.17.7.74 truncates year, month and day to
+        # integers; MS-OI29500 lists no Office exception to that.
+        year, month, day = (math.trunc(value) for value in numbers)
+        if year < 0 or year > 9999:
+            return ErrorValue("#NUM!", "DATE year is outside Excel's supported range")
+        # Excel maps years 0..1899 to 1900..3799 and normalizes month overflow.
+        year = year + 1900 if year < 1900 else year
+        year += (month - 1) // 12
+        month = (month - 1) % 12 + 1
+        try:
+            month_start = date(year, month, 1)
+            # Add the day offset in Excel serial space so serial 60 remains
+            # the fictional 1900-02-29 during DATE overflow normalization.
+            serial = _date_to_excel_serial(month_start) + day - 1
+            if not 0 <= serial <= _MAX_EXCEL_DATE_SERIAL:
+                return ErrorValue("#NUM!", "DATE result is outside Excel's supported range")
+            return serial
+        except (OverflowError, ValueError):
+            return ErrorValue("#NUM!", "DATE result is outside supported date range")
+    return ErrorValue("#NAME?", f"unsupported function {name}")
+
+
+def _text_extract_call(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    """TEXTBEFORE / TEXTAFTER extract (twin of Rust ``text_extract``).
+
+    Arity and early ``_eval`` dispatch stay in ``__init__``. Shared delimiter
+    matching lives beside this helper so TEXTSPLIT can call it too.
+    """
+    if not 2 <= len(arguments) <= 6:
+        return _arity(name, "2 through 6", len(arguments))
+
+    def read(index: int) -> tuple[object, bool] | ErrorValue:
+        if index >= len(arguments) or arguments[index].kind == "missing":
+            return None, False
+        value = _eval_value(arguments[index], cells, sheet_name, budget)
+        if isinstance(value, _Range):
+            return ErrorValue("#VALUE!", f"{name} arguments must be scalar in this evaluator")
+        return value, True
+
+    text_arg = read(0)
+    delimiter_arg = read(1)
+    if isinstance(text_arg, ErrorValue):
+        return text_arg
+    if isinstance(delimiter_arg, ErrorValue):
+        return delimiter_arg
+    text_value, _ = text_arg
+    delimiter_value, _ = delimiter_arg
+    if isinstance(text_value, ErrorValue):
+        return text_value
+    if isinstance(delimiter_value, ErrorValue):
+        return delimiter_value
+    text = _text(text_value)
+    if isinstance(text, ErrorValue):
+        return text
+    delimiter = _text(delimiter_value)
+    if isinstance(delimiter, ErrorValue):
+        return delimiter
+
+    instance_arg = read(2)
+    if isinstance(instance_arg, ErrorValue):
+        return instance_arg
+    instance_value, instance_present = instance_arg
+    instance_number = 1
+    if instance_present:
+        number = _number(instance_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if isinstance(number, float):
+            if not math.isfinite(number) or not number.is_integer():
+                return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
+            number = int(number)
+        if not isinstance(number, int) or number == 0:
+            return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
+        instance_number = number
+
+    match_arg = read(3)
+    if isinstance(match_arg, ErrorValue):
+        return match_arg
+    match_value, match_present = match_arg
+    match_mode = 0
+    if match_present:
+        number = _number(match_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if number not in (0, 1):
+            return ErrorValue("#VALUE!", f"{name} match_mode must be 0 or 1")
+        match_mode = int(number)
+
+    end_arg = read(4)
+    if isinstance(end_arg, ErrorValue):
+        return end_arg
+    end_value, end_present = end_arg
+    match_end = 0
+    if end_present:
+        number = _number(end_value)
+        if isinstance(number, ErrorValue):
+            return number
+        if number not in (0, 1):
+            return ErrorValue("#VALUE!", f"{name} match_end must be 0 or 1")
+        match_end = int(number)
+
+    if text == "":
+        return ""
+    if abs(instance_number) > len(text):
+        return ErrorValue("#VALUE!", f"{name} instance_num exceeds the text length")
+
+    if delimiter == "":
+        if abs(instance_number) != 1:
+            return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
+        if name == "TEXTBEFORE":
+            return "" if instance_number > 0 else text
+        return text if instance_number > 0 else ""
+
+    matches = _text_delimiter_matches(text, delimiter, match_mode == 1)
+    if match_end and not any(end == len(text) for _, end in matches):
+        matches.append((len(text), len(text)))
+    match_index = instance_number - 1 if instance_number > 0 else instance_number
+    if match_index < 0:
+        match_index += len(matches)
+    if not 0 <= match_index < len(matches):
+        return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
+    start, end = matches[match_index]
+    return text[:start] if name == "TEXTBEFORE" else text[end:]
+
+
+def _text_extract_fallback(
+    name: str,
+    arguments: tuple[_Node, ...],
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+) -> object:
+    if len(arguments) < 6 or arguments[5].kind == "missing":
+        return ErrorValue("#N/A", f"{name} delimiter was not found")
+    fallback = _eval_value(arguments[5], cells, sheet_name, budget)
+    if isinstance(fallback, _Range):
+        return ErrorValue("#VALUE!", f"{name} if_not_found must be scalar in this evaluator")
+    return fallback
+
+
+def _text_delimiter_matches(
+    text: str, delimiter: str, case_insensitive: bool
+) -> list[tuple[int, int]]:
+    if not case_insensitive:
+        matches: list[tuple[int, int]] = []
+        cursor = 0
+        while (found := text.find(delimiter, cursor)) >= 0:
+            matches.append((found, found + len(delimiter)))
+            cursor = found + len(delimiter)
+        return matches
+
+    folded_parts: list[str] = []
+    source_starts: list[int] = []
+    source_ends: list[int] = []
+    for source_index, character in enumerate(text):
+        folded = character.casefold()
+        folded_parts.append(folded)
+        source_starts.extend([source_index] * len(folded))
+        source_ends.extend([source_index + 1] * len(folded))
+    folded_text = "".join(folded_parts)
+    folded_delimiter = delimiter.casefold()
+    matches = []
+    cursor = 0
+    while (found := folded_text.find(folded_delimiter, cursor)) >= 0:
+        end_offset = found + len(folded_delimiter)
+        begins_at_character_boundary = (
+            found == 0 or source_starts[found] != source_starts[found - 1]
+        )
+        ends_at_character_boundary = (
+            end_offset == len(source_starts)
+            or source_starts[end_offset - 1] != source_starts[end_offset]
+        )
+        if begins_at_character_boundary and ends_at_character_boundary:
+            matches.append((source_starts[found], source_ends[end_offset - 1]))
+            cursor = end_offset
+        else:
+            cursor = found + 1
+    return matches

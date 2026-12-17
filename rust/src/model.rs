@@ -4,7 +4,9 @@
 //! are hydrated from those bytes. `schema_version` is the wire shape.
 //! `model_version` is the semantic interpretation.
 
-use crate::toolkit::{Expression, SUPPORTED_FUNCTIONS};
+use crate::toolkit::{
+    Expression, MAX_WORKBOOK_CELLS, SUPPORTED_FUNCTIONS, workbook_populated_cells_message,
+};
 use crate::volatile::CalcContext;
 use crate::{
     DefinedName, DefinedNames, FormulaError, FormulaResult, Value, evaluate_result_with_names,
@@ -17,6 +19,16 @@ use std::fmt;
 const MAX_ROW: u64 = 1_048_576;
 const MAX_COLUMN: u64 = 16_384;
 const MAX_RANGE_CELLS: u64 = 100_000;
+// Synthetic populated-cell base for boundary tests.
+//
+// Canonical JSON stores one object key per cell, so a real million-cell
+// document would allocate the map this limit exists to refuse. Hydration adds
+// this base to the parsed cell-map lengths. It stays zero unless a test sets
+// it, and builds without `cfg(test)` do not include it.
+#[cfg(test)]
+thread_local! {
+    static POPULATED_CELL_SEED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 /// Excel's documented cell text limit, counted in UTF-16 code units.
 /// Spec 03 limit name: `cell_text_utf16` (message token; not a schema field).
 const MAX_TEXT_LENGTH_UNITS: usize = 32_767;
@@ -796,6 +808,17 @@ fn split_key(key: &str) -> (&str, &str) {
     key.rsplit_once('!').unwrap_or((key, ""))
 }
 
+fn populated_cell_seed() -> usize {
+    #[cfg(test)]
+    {
+        POPULATED_CELL_SEED.with(|slot| slot.get())
+    }
+    #[cfg(not(test))]
+    {
+        0
+    }
+}
+
 fn parse_workbook(data: &Map<String, JsonValue>) -> Result<Workbook, ModelError> {
     check_fields(
         data,
@@ -841,8 +864,9 @@ fn parse_workbook(data: &Map<String, JsonValue>) -> Result<Workbook, ModelError>
         .as_array()
         .ok_or_else(|| ModelError::new("invalid_model", "sheets must be an array"))?;
     let mut sheets = Vec::new();
+    let mut populated = populated_cell_seed();
     for (index, item) in sheets_raw.iter().enumerate() {
-        sheets.push(parse_sheet(item, index)?);
+        sheets.push(parse_sheet(item, index, &mut populated)?);
     }
     let mut seen = BTreeSet::new();
     for sheet in &sheets {
@@ -865,7 +889,7 @@ fn parse_workbook(data: &Map<String, JsonValue>) -> Result<Workbook, ModelError>
     })
 }
 
-fn parse_sheet(data: &JsonValue, index: usize) -> Result<Sheet, ModelError> {
+fn parse_sheet(data: &JsonValue, index: usize, populated: &mut usize) -> Result<Sheet, ModelError> {
     let path = format!("sheets[{index}]");
     let object = object(data, &path)?;
     check_fields(
@@ -890,6 +914,13 @@ fn parse_sheet(data: &JsonValue, index: usize) -> Result<Sheet, ModelError> {
     let cells_raw = object["cells"].as_object().ok_or_else(|| {
         ModelError::new("invalid_model", format!("{path}.cells must be an object"))
     })?;
+    *populated = populated.saturating_add(cells_raw.len());
+    if *populated > MAX_WORKBOOK_CELLS {
+        return Err(ModelError::new(
+            "resource_limit",
+            workbook_populated_cells_message(*populated),
+        ));
+    }
     let mut cells = BTreeMap::new();
     let mut keys: Vec<_> = cells_raw.keys().cloned().collect();
     keys.sort();
@@ -2360,6 +2391,113 @@ mod tests {
             workbook.sheets[0].cells.get("A1").unwrap().value,
             Scalar::Text(body)
         );
+    }
+
+    struct PopulatedSeed(usize);
+
+    impl PopulatedSeed {
+        fn set(seed: usize) -> Self {
+            let previous = super::POPULATED_CELL_SEED.with(|slot| slot.replace(seed));
+            Self(previous)
+        }
+    }
+
+    impl Drop for PopulatedSeed {
+        fn drop(&mut self) {
+            let previous = self.0;
+            super::POPULATED_CELL_SEED.with(|slot| slot.set(previous));
+        }
+    }
+
+    fn populated_bounds() -> (usize, usize, Vec<String>) {
+        let root: serde_json::Value =
+            serde_json::from_str(include_str!("../../fixtures/limit-boundaries.v1.json")).unwrap();
+        let block = &root["workbook_populated_cells"];
+        let limit = block["limit"].as_u64().unwrap() as usize;
+        let over = block["over_limit"]["observed"].as_u64().unwrap() as usize;
+        let fragments = block["message_contains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(limit, crate::toolkit::MAX_WORKBOOK_CELLS);
+        assert_eq!(over, limit + 1);
+        (limit, over, fragments)
+    }
+
+    fn one_cell_canonical() -> &'static str {
+        r#"{"schema_version":1,"model_version":1,"metadata":{},"sheets":[{"name":"Data","cells":{"A1":{"address":"A1","value":1,"data_type":"number"}}}]}"#
+    }
+
+    fn two_sheet_canonical() -> &'static str {
+        r#"{"schema_version":1,"model_version":1,"metadata":{},"sheets":[{"name":"One","cells":{"A1":{"address":"A1","value":1,"data_type":"number"}}},{"name":"Two","cells":{"A1":{"address":"A1","value":2,"data_type":"number"}}}]}"#
+    }
+
+    fn assert_populated_refusal(error: &ModelError, observed: usize, fragments: &[String]) {
+        assert_eq!(error.code, "resource_limit");
+        for fragment in fragments {
+            assert!(
+                error.message.contains(fragment),
+                "{} missing {fragment}",
+                error.message
+            );
+        }
+        assert!(
+            error.message.contains(&format!("observed {observed}")),
+            "{}",
+            error.message
+        );
+        assert!(
+            error
+                .message
+                .starts_with("workbook_populated_cells exceeded:"),
+            "{}",
+            error.message
+        );
+    }
+
+    #[test]
+    fn canonical_hydrate_populated_cells_at_limit_loads() {
+        let (limit, _over, _fragments) = populated_bounds();
+        // One real cell plus a synthetic base stands in for a million-cell map.
+        let _guard = PopulatedSeed::set(limit - 1);
+        let workbook = hydrate(one_cell_canonical().as_bytes()).unwrap();
+        assert_eq!(
+            workbook.sheets[0].cells.get("A1").unwrap().value,
+            Scalar::Number(serde_json::Number::from(1))
+        );
+    }
+
+    #[test]
+    fn canonical_hydrate_populated_cells_over_limit_is_resource_limit() {
+        let (limit, over, fragments) = populated_bounds();
+        let _guard = PopulatedSeed::set(limit);
+        let error = hydrate(one_cell_canonical().as_bytes()).unwrap_err();
+        assert_populated_refusal(&error, over, &fragments);
+    }
+
+    #[test]
+    fn canonical_hydrate_populated_cells_sum_to_limit_loads() {
+        let (limit, _over, _fragments) = populated_bounds();
+        let _guard = PopulatedSeed::set(limit - 2);
+        let workbook = hydrate(two_sheet_canonical().as_bytes()).unwrap();
+        assert_eq!(
+            workbook.sheets[0].cells.get("A1").unwrap().value,
+            Scalar::Number(serde_json::Number::from(1))
+        );
+        assert_eq!(
+            workbook.sheets[1].cells.get("A1").unwrap().value,
+            Scalar::Number(serde_json::Number::from(2))
+        );
+    }
+
+    #[test]
+    fn canonical_hydrate_populated_cells_sum_across_sheets_is_resource_limit() {
+        let (limit, over, fragments) = populated_bounds();
+        let _guard = PopulatedSeed::set(limit - 1);
+        let error = hydrate(two_sheet_canonical().as_bytes()).unwrap_err();
+        assert_populated_refusal(&error, over, &fragments);
     }
 
     #[test]

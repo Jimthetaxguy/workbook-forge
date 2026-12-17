@@ -424,6 +424,76 @@ def test_workbook_populated_cells_over_limit_is_resource_limit():
     assert "!" not in message.split("exceeded")[0]  # workbook-wide: no sheet!address
 
 
+def _canonical_populated_document(*sheet_sizes: int) -> dict:
+    """Parsed canonical workbook whose cell maps report synthetic lengths.
+
+    ``hydrate`` builds the workbook through ``_workbook`` after JSON parsing.
+    ``_SizedCells`` reports the populated-cell budget without allocating it,
+    the same stand-in the toolkit normalize tests use.
+    """
+    sheets = []
+    for index, size in enumerate(sheet_sizes, start=1):
+        sheets.append(
+            {
+                "name": f"Sheet{index}",
+                "cells": _SizedCells(
+                    size,
+                    {
+                        "A1": {
+                            "address": "A1",
+                            "value": index,
+                            "data_type": "number",
+                        }
+                    },
+                ),
+            }
+        )
+    return {
+        "schema_version": 1,
+        "model_version": 1,
+        "metadata": {},
+        "sheets": sheets,
+    }
+
+
+def test_canonical_hydrate_populated_cells_at_limit_loads():
+    observed = LIMIT_BOUNDARIES["workbook_populated_cells"]["at_limit"]["observed"]
+    book = model._workbook(_canonical_populated_document(observed))
+    assert book.sheets[0].cells["A1"].value == 1
+
+
+def test_canonical_hydrate_populated_cells_over_limit_is_resource_limit():
+    observed = LIMIT_BOUNDARIES["workbook_populated_cells"]["over_limit"]["observed"]
+    with pytest.raises(ModelError) as caught:
+        model._workbook(_canonical_populated_document(observed))
+    assert caught.value.code == "resource_limit"
+    message = caught.value.message
+    for fragment in LIMIT_BOUNDARIES["workbook_populated_cells"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {observed}" in message
+    assert "!" not in message.split("exceeded")[0]  # workbook-wide: no sheet!address
+
+
+def test_canonical_hydrate_populated_cells_sum_to_limit_loads():
+    limit = LIMIT_BOUNDARIES["workbook_populated_cells"]["limit"]
+    book = model._workbook(_canonical_populated_document(limit - 1, 1))
+    assert book.sheets[0].cells["A1"].value == 1
+    assert book.sheets[1].cells["A1"].value == 2
+
+
+def test_canonical_hydrate_populated_cells_sum_across_sheets_is_resource_limit():
+    limit = LIMIT_BOUNDARIES["workbook_populated_cells"]["limit"]
+    observed = limit + 1
+    with pytest.raises(ModelError) as caught:
+        model._workbook(_canonical_populated_document(limit - 1, 2))
+    assert caught.value.code == "resource_limit"
+    message = caught.value.message
+    for fragment in LIMIT_BOUNDARIES["workbook_populated_cells"]["message_contains"]:
+        assert fragment in message
+    assert f"observed {observed}" in message
+    assert "!" not in message.split("exceeded")[0]
+
+
 def test_intake_workbook_populated_cells_over_limit_is_resource_limit(tmp_path, monkeypatch):
     """Intake refuses past the cap via the Spec 03 helper (synthetic counter; no 1M-cell xlsx)."""
     path = tmp_path / "tiny.xlsx"

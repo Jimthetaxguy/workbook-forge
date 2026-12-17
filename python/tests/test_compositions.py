@@ -1065,6 +1065,7 @@ def test_place_scopes_set_form_occurrences_to_source_member_on_relocate():
             envelope = member
             break
     assert envelope is not None
+    assert envelope.get("source_cell") == "S!B1", envelope
     edits = C.place(envelope, {}, "S!D1:D2", extraction=ext)
     assert len(edits) == 2, edits
     first = edits[0]["formula"].upper().replace(" ", "")
@@ -1074,6 +1075,145 @@ def test_place_scopes_set_form_occurrences_to_source_member_on_relocate():
     for item in ext["intermediates"]:
         item.pop("member_expression")
     assert C.place(envelope, {}, "S!D1:D2", extraction=ext) == edits
+
+
+def test_place_preflight_deep_source_cell_without_envelope_rebuild():
+    # Codex P2: _composition_root must not rebuild before Expression.from_dict.
+    node: dict = {"kind": "literal", "value": -1}
+    for _ in range(64):
+        node = {"kind": "call", "function": "ABS", "arguments": [node]}
+    composition = {
+        "schema_version": 1,
+        "expression": node,
+        "source_cell": "S!B1",
+    }
+    with pytest.raises(Exception) as raised:
+        C.place(composition, {}, "S!D1")
+    assert getattr(raised.value, "code", None) == "resource_limit"
+
+
+def test_set_member_with_source_cell_loads_as_expression():
+    # Codex P2: source_cell must not break Expression.from_dict on set members.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                    "C1": {"value": None, "formula": "=B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    member = result["composition"]["members"]["b1"]
+    assert member.get("source_cell") == "S!B1", member
+    expression = Expression.from_dict(member)
+    assert expression.evaluate({"a": 1}) == 2.0
+    # Unknown extras still refuse.
+    with pytest.raises(Exception):
+        Expression.from_dict({**member, "extra": True})
+
+
+def test_place_disambiguates_same_shape_set_members_by_source_cell():
+    # B1=$A$1+1 and B2=A1+2 share input-ref counts; place b2 must keep relative A1.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=$A$1+1"},
+                    "B2": {"value": None, "formula": "=A1+2"},
+                    "C1": {"value": None, "formula": "=B1+B2"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    envelope = result["composition"]["members"]["b2"]
+    assert envelope.get("source_cell") == "S!B2", envelope
+    edits = C.place(envelope, {}, "S!D1:D2", extraction=ext)
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert first == "=(A1+2.0)", first
+    assert second == "=(A2+2.0)", second
+    # Identical lowered trees ($A$1+1 vs A1+1) still resolve via source_cell.
+    same = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=$A$1+1"},
+                    "B2": {"value": None, "formula": "=A1+1"},
+                    "C1": {"value": None, "formula": "=B1+B2"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result2 = C.extract(same, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result2, result2
+    ext2 = result2["extraction"]
+    b2 = result2["composition"]["members"]["b2"]
+    edits2 = C.place(b2, {}, "S!D1:D2", extraction=ext2)
+    assert edits2[0]["formula"].upper().replace(" ", "") == "=(A1+1.0)"
+    assert edits2[1]["formula"].upper().replace(" ", "") == "=(A2+1.0)"
+
+
+def test_place_scopes_flattened_range_restore_to_source_set_member():
+    # Placing b2 must restore B2's relative SUM, not B1's absolute $A$1:$A$2.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=SUM($A$1:$A$2)"},
+                    "B2": {"value": None, "formula": "=SUM(A1:A2)+A1"},
+                    "C1": {"value": None, "formula": "=B1+B2"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a1": "S!A1", "a2": "S!A2"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    envelope = result["composition"]["members"]["b2"]
+    assert envelope.get("source_cell") == "S!B2", envelope
+    edits = C.place(envelope, {}, "S!D1:D2", extraction=ext)
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert "SUM(A1:A2)" in first and "+A1" in first, first
+    assert "$A$1:$A$2" not in first and "$A$1:$A$2" not in second, (first, second)
+    assert "SUM(A2:A3)" in second and second.endswith("+A2)"), second
 
 
 def test_place_preserves_reversed_range_input_endpoints():
