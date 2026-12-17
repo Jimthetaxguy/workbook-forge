@@ -2,15 +2,16 @@
 
 Profile 12 extends the versioned generated-source dialect with `LN` while
 leaving profiles 2–11 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v12`; the compatibility launcher `tools/source_compiler.py`
-keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=12` is supplied.
+defaults to `graph-v13` after profile 13; pass `--profile graph-v12` for this
+profile. The compatibility launcher `tools/source_compiler.py` keeps its
+numeric-v1 default. The Python library's `compile_workbook()` API still selects
+graph-v2 unless `version=12` is supplied. Current tip: [source profile 13](source-graph-v13.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
-template. Profiles 3–12 are stored as unified diffs layered on profile 2 and
+template. Profiles 3–13 are stored as unified diffs layered on profile 2 and
 assembled by `source_graph.template`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
@@ -26,6 +27,7 @@ assembled by `source_graph.template`.
 | 10 | `source_runtime_v10.py.udiff` | `source_runtime_v10.rs.udiff` | [source-graph-v10.md](source-graph-v10.md) | Scalar LOG10 |
 | 11 | `source_runtime_v11.py.udiff` | `source_runtime_v11.rs.udiff` | [source-graph-v11.md](source-graph-v11.md) | Scalar INT |
 | 12 | `source_runtime_v12.py.udiff` | `source_runtime_v12.rs.udiff` | this page | Scalar LN |
+| 13 | `source_runtime_v13.py.udiff` | `source_runtime_v13.rs.udiff` | [source-graph-v13.md](source-graph-v13.md) | Scalar EXP |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v12
@@ -60,10 +62,10 @@ here. Nested `LN(EXP(…))` waits until EXP is translated.
 Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` / `SIGN` / `SQRT` /
 `LOG10` / `INT` / `LN` still has `translated_source: not_implemented` in
-`catalog/compiler-coverage.v1.json` (both language rows). Profile 6 XLOOKUP
-remains exact-linear only in generated source (engines may implement additional
-match modes). `MIN`/`MAX`/`LEN`/`EXP`/`TRUNC` and other dual-engine functions
-are still deferred to later profiles.
+`catalog/compiler-coverage.v1.json` (both language rows) on this profile's
+freeze. Profile 13 adds `EXP`. Profile 6 XLOOKUP remains exact-linear only in
+generated source (engines may implement additional match modes).
+`MIN`/`MAX`/`LEN`/`TRUNC` and other dual-engine functions are still deferred.
 
 ## Evidence
 
