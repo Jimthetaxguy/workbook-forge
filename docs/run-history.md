@@ -205,10 +205,14 @@ one profile 22 runtime per language.
   prefixes return `#VALUE!` per Microsoft. Zero matches and out-of-profile
   xpath (predicates, axes, functions, namespaces, wildcards) return `#VALUE!`
   as Workbook Forge profiles. One match is scalar text; two or more are a
-  column `ArrayValue` without worksheet spill. Python uses stdlib ElementTree;
-  Rust builds a tiny DOM with existing `quick-xml` (no new XPath crate).
-- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,733
-  (+10), sources 499→500, semantic specs 469→470.
+  column `ArrayValue` without worksheet spill. Python parses via
+  `xml_patterns`/ElementTree; Rust uses a hand-rolled DOM in the evaluator
+  (no `quick-xml` / no XPath crate). Abbreviated `//name` excludes the
+  context element; element matches are unique by node identity; Rust rejects
+  duplicate attrs and literal `<` in attribute values and normalizes
+  attribute whitespace like XML 1.0 / Python.
+- **Coverage:** implemented 469→470, catalog-only 52→51, fixtures 4,723→4,738
+  (+15), sources 499→500, semantic specs 469→470.
 - **Expecteds:** Microsoft FILTERXML page rules plus independent XPath on fixed
   XML literals (never either engine).
 - **Deferred:** `WEBSERVICE`, `ENCODEURL`, full XPath 1.0, Excel Desktop

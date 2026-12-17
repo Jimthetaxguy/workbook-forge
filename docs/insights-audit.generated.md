@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **470**
 - Catalog-only: **51**
 - Semantic specs: **470**
-- Shared fixture cases: **4733**
+- Shared fixture cases: **4738**
 - Evidence grades: `{'dual_engine': 460, 'expected_value': 10}`
 - Profile classes: `{'semantic': 466, 'cosmetic': 4}`
 
@@ -43,7 +43,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 6343 | `rust/src/lib.rs` | 9301 | 0.682 |
-| `python/workbook_forge/worksheet_functions.py` | 11760 | `rust/src/worksheet_functions.rs` | 14497 | 0.811 |
+| `python/workbook_forge/worksheet_functions.py` | 11794 | `rust/src/worksheet_functions.rs` | 14547 | 0.811 |
 | `python/workbook_forge/model.py` | 1309 | `rust/src/model.rs` | 2396 | 0.546 |
 | `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -60,7 +60,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 11760 | `python/workbook_forge/worksheet_functions.py` |
+| 11794 | `python/workbook_forge/worksheet_functions.py` |
 | 6343 | `python/workbook_forge/__init__.py` |
 | 2458 | `python/workbook_forge/workbook.py` |
 | 2170 | `python/workbook_forge/compositions.py` |
@@ -80,7 +80,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 14497 | `rust/src/worksheet_functions.rs` |
+| 14547 | `rust/src/worksheet_functions.rs` |
 | 9301 | `rust/src/lib.rs` |
 | 5204 | `rust/src/toolkit.rs` |
 | 2934 | `rust/src/compositions.rs` |

@@ -1501,10 +1501,40 @@ def _filterxml_child_elements(node: Any | None, root: Any) -> list[Any]:
     return [child for child in list(node) if isinstance(child.tag, str)]
 
 
-def _filterxml_descendant_elements(node: Any | None, root: Any) -> list[Any]:
+def _filterxml_descendant_or_self(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered elements on the descendant-or-self axis (incl. root)."""
     if node is None:
         return [element for element in root.iter() if isinstance(element.tag, str)]
     return [element for element in node.iter() if isinstance(element.tag, str)]
+
+
+def _filterxml_proper_descendants(node: Any | None, root: Any) -> list[Any]:
+    """Document-ordered proper descendants (exclude the context element).
+
+    Abbreviated ``//name`` is ``descendant-or-self::node()/child::name``, so an
+    element-name step never selects the context element itself. From the
+    document node, the tree root remains reachable as a child of the document.
+    """
+    if node is None:
+        return _filterxml_descendant_or_self(None, root)
+    return [
+        element
+        for element in node.iter()
+        if element is not node and isinstance(element.tag, str)
+    ]
+
+
+def _filterxml_dedupe_elements(elements: list[Any]) -> list[Any]:
+    """Keep first occurrence of each element identity (document-order walks)."""
+    seen: set[int] = set()
+    unique: list[Any] = []
+    for element in elements:
+        marker = id(element)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        unique.append(element)
+    return unique
 
 
 def _filterxml_eval(
@@ -1523,14 +1553,15 @@ def _filterxml_eval(
             if isinstance(node, str):
                 continue
             if step.kind == "attr":
+                # //@attr walks descendant-or-self (attributes of self count).
                 if node is None:
                     sources = (
-                        _filterxml_descendant_elements(None, root)
+                        _filterxml_descendant_or_self(None, root)
                         if step.axis == "descendant"
                         else []
                     )
                 elif step.axis == "descendant":
-                    sources = _filterxml_descendant_elements(node, root)
+                    sources = _filterxml_descendant_or_self(node, root)
                 else:
                     sources = [node]
                 for element in sources:
@@ -1538,13 +1569,16 @@ def _filterxml_eval(
                         next_nodes.append(element.attrib[step.name])
                 continue
             sources = (
-                _filterxml_descendant_elements(node, root)
+                _filterxml_proper_descendants(node, root)
                 if step.axis == "descendant"
                 else _filterxml_child_elements(node, root)
             )
             for element in sources:
                 if _filterxml_local_name(element.tag) == step.name:
                     next_nodes.append(element)
+        # Overlapping descendant walks can rediscover the same element.
+        if step.kind == "elem":
+            next_nodes = _filterxml_dedupe_elements(next_nodes)
         nodes = next_nodes
     if not nodes:
         return ErrorValue("#VALUE!", "FILTERXML matched no nodes")

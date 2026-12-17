@@ -2163,7 +2163,23 @@ fn filterxml_parse_attrs(mut rest: &str) -> FilterXmlAttrParse<'_> {
         };
         let raw = &rest[..end];
         rest = &rest[end + quote.len_utf8()..];
-        attrs.push((key.to_string(), filterxml_decode_entities(raw)?));
+        // Literal '<' in an attribute value is malformed XML (Python/ElementTree).
+        if raw.contains('<') {
+            return Err(FormulaError::Value);
+        }
+        if attrs.iter().any(|(existing, _)| existing == key) {
+            return Err(FormulaError::Value);
+        }
+        // XML 1.0 attribute-value normalization: literal #x9/#xA/#xD → #x20
+        // before entity expansion so character references keep their whitespace.
+        let normalized: String = raw
+            .chars()
+            .map(|c| match c {
+                '\t' | '\n' | '\r' => ' ',
+                other => other,
+            })
+            .collect();
+        attrs.push((key.to_string(), filterxml_decode_entities(&normalized)?));
     }
 }
 
@@ -2274,11 +2290,30 @@ fn filterxml_attr<'a>(node: &'a FilterXmlNode, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
-fn filterxml_descendants<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+fn filterxml_descendants_or_self<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
     out.push(node);
     for child in &node.children {
-        filterxml_descendants(child, out);
+        filterxml_descendants_or_self(child, out);
     }
+}
+
+fn filterxml_proper_descendants<'a>(node: &'a FilterXmlNode, out: &mut Vec<&'a FilterXmlNode>) {
+    for child in &node.children {
+        filterxml_descendants_or_self(child, out);
+    }
+}
+
+fn filterxml_dedupe_elems(elements: Vec<&FilterXmlNode>) -> Vec<&FilterXmlNode> {
+    let mut seen = HashSet::new();
+    let mut unique = Vec::with_capacity(elements.len());
+    for element in elements {
+        let marker = element as *const FilterXmlNode;
+        if !seen.insert(marker) {
+            continue;
+        }
+        unique.push(element);
+    }
+    unique
 }
 
 enum FilterXmlCursor<'a> {
@@ -2301,7 +2336,7 @@ fn filterxml_eval(
                     FilterXmlKind::Attr => {
                         if step.axis == FilterXmlAxis::Descendant {
                             let mut elements = Vec::new();
-                            filterxml_descendants(root, &mut elements);
+                            filterxml_descendants_or_self(root, &mut elements);
                             for element in elements {
                                 if let Some(value) = filterxml_attr(element, &step.name) {
                                     next.push(FilterXmlCursor::Attr(value));
@@ -2310,11 +2345,12 @@ fn filterxml_eval(
                         }
                     }
                     FilterXmlKind::Elem => {
+                        // From the document, //name includes the root element.
                         let sources: Vec<&FilterXmlNode> = match step.axis {
                             FilterXmlAxis::Child => vec![root],
                             FilterXmlAxis::Descendant => {
                                 let mut elements = Vec::new();
-                                filterxml_descendants(root, &mut elements);
+                                filterxml_descendants_or_self(root, &mut elements);
                                 elements
                             }
                         };
@@ -2329,7 +2365,7 @@ fn filterxml_eval(
                     FilterXmlKind::Attr => {
                         if step.axis == FilterXmlAxis::Descendant {
                             let mut elements = Vec::new();
-                            filterxml_descendants(element, &mut elements);
+                            filterxml_descendants_or_self(element, &mut elements);
                             for candidate in elements {
                                 if let Some(value) = filterxml_attr(candidate, &step.name) {
                                     next.push(FilterXmlCursor::Attr(value));
@@ -2340,11 +2376,12 @@ fn filterxml_eval(
                         }
                     }
                     FilterXmlKind::Elem => {
+                        // //name excludes the context element (XPath abbreviated).
                         let sources: Vec<&FilterXmlNode> = match step.axis {
                             FilterXmlAxis::Child => element.children.iter().collect(),
                             FilterXmlAxis::Descendant => {
                                 let mut elements = Vec::new();
-                                filterxml_descendants(element, &mut elements);
+                                filterxml_proper_descendants(element, &mut elements);
                                 elements
                             }
                         };
@@ -2356,6 +2393,19 @@ fn filterxml_eval(
                     }
                 },
             }
+        }
+        if step.kind == FilterXmlKind::Elem {
+            let elems: Vec<&FilterXmlNode> = next
+                .iter()
+                .filter_map(|cursor| match cursor {
+                    FilterXmlCursor::Elem(element) => Some(*element),
+                    _ => None,
+                })
+                .collect();
+            next = filterxml_dedupe_elems(elems)
+                .into_iter()
+                .map(FilterXmlCursor::Elem)
+                .collect();
         }
         nodes = next;
     }

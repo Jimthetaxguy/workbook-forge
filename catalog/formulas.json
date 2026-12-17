@@ -12332,11 +12332,11 @@
       "semantics": {
         "definition": "Returns data from XML content selected by xpath.",
         "documented_behavior": "Microsoft documents FILTERXML(xml, xpath). Invalid xml returns #VALUE!. An xml namespace with an invalid prefix returns #VALUE!. Documented xpath shapes include //rc/@title, //rc/@timestamp, and //QuoteApiModel/Data/LastPrice. Microsoft examples couple WEBSERVICE; Workbook Forge fixtures use local XML literals only.",
-        "xpath_profile": "Workbook Forge bounded XPath profile: unprefixed name tests, `/` child steps, `//` descendant-or-self shortcuts, and `@attr` attribute steps only. Predicates, axes, functions, namespaces, and wildcards refuse with #VALUE!.",
+        "xpath_profile": "Workbook Forge bounded XPath profile: unprefixed name tests, `/` child steps, `//` descendant-or-self shortcuts, and `@attr` attribute steps only. Predicates, axes, functions, namespaces, and wildcards refuse with #VALUE!. Abbreviated //name excludes the context element (proper descendants only); attribute //@attr still walks descendant-or-self. Element matches are unique by node identity in document order.",
         "result_profile": "Attribute or element string-values are returned as text (no silent number coercion). One match is scalar text; two or more are a column ArrayValue through evaluate_result without worksheet spill. Zero matches return #VALUE! (Forge profile; Microsoft page silent).",
         "engine_limits": [
           "no network / no WEBSERVICE",
-          "stdlib ElementTree (Python) / quick-xml DOM (Rust); no XPath crate",
+          "Python parses via xml_patterns/ElementTree; Rust uses a hand-rolled DOM in the evaluator (no quick-xml / no XPath crate)",
           "scalar xml and xpath only",
           "no Excel Desktop observation yet"
         ]
