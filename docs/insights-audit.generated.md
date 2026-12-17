@@ -44,15 +44,15 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | --- | ---: | --- | ---: | ---: |
 | `python/workbook_forge/__init__.py` | 6220 | `rust/src/lib.rs` | 9272 | 0.671 |
 | `python/workbook_forge/worksheet_functions.py` | 9899 | `rust/src/worksheet_functions.rs` | 11622 | 0.852 |
-| `python/workbook_forge/model.py` | 1284 | `rust/src/model.rs` | 2342 | 0.548 |
-| `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2825 | 0.69 |
+| `python/workbook_forge/model.py` | 1301 | `rust/src/model.rs` | 2386 | 0.545 |
+| `python/workbook_forge/xlsx.py` | 1950 | `rust/src/xlsx/mod.rs` | 2869 | 0.68 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
 | `python/workbook_forge/agent.py` | 557 | `rust/src/agent.rs` | 1477 | 0.377 |
 | `python/workbook_forge/convert.py` | 374 | `rust/src/convert.rs` | 566 | 0.661 |
 | `python/workbook_forge/primitives.py` | 512 | `rust/src/primitives.rs` | 1411 | 0.363 |
 | `python/workbook_forge/evidence.py` | 430 | `rust/src/evidence.rs` | 977 | 0.44 |
 | `python/workbook_forge/python_engine.py` | 1335 | `rust/src/toolkit.rs` | 5098 | 0.262 |
-| `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2825 | 0.236 |
+| `python/workbook_forge/canonical_xlsx.py` | 668 | `rust/src/xlsx/mod.rs` | 2869 | 0.233 |
 
 ## Largest modules by area
 
@@ -62,10 +62,10 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 9899 | `python/workbook_forge/worksheet_functions.py` |
 | 6220 | `python/workbook_forge/__init__.py` |
-| 2401 | `python/workbook_forge/workbook.py` |
+| 2432 | `python/workbook_forge/workbook.py` |
 | 1950 | `python/workbook_forge/xlsx.py` |
 | 1335 | `python/workbook_forge/python_engine.py` |
-| 1284 | `python/workbook_forge/model.py` |
+| 1301 | `python/workbook_forge/model.py` |
 | 1080 | `python/workbook_forge/source_graph.py` |
 | 771 | `python/workbook_forge/xlsx_features.py` |
 | 668 | `python/workbook_forge/canonical_xlsx.py` |
@@ -83,8 +83,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 11622 | `rust/src/worksheet_functions.rs` |
 | 9272 | `rust/src/lib.rs` |
 | 5098 | `rust/src/toolkit.rs` |
-| 2825 | `rust/src/xlsx/mod.rs` |
-| 2342 | `rust/src/model.rs` |
+| 2869 | `rust/src/xlsx/mod.rs` |
+| 2386 | `rust/src/model.rs` |
 | 1513 | `rust/src/browser_contract.rs` |
 | 1477 | `rust/src/agent.rs` |
 | 1411 | `rust/src/primitives.rs` |
