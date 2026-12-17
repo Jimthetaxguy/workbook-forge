@@ -4858,6 +4858,7 @@ from .worksheet_functions import (  # noqa: E402
     _order_statistic_call,
     _rank_call,
     _row_column_call,
+    _security_day_count,
     _simple_financial_call,
     _subtotal_call,
     _sumproduct_call,
@@ -5486,12 +5487,13 @@ def _function(
         basis = math.trunc(basis_number)
         if not 0 <= basis <= 4:
             return ErrorValue("#NUM!", "YEARFRAC basis must be from 0 through 4")
-        if basis in (0, 4):
-            return _days360_serials(start_serial, end_serial, european=(basis == 4)) / 360.0
-        actual_days = end_serial - start_serial
         if basis == 1:
             return _yearfrac_actual_actual(start_serial, end_serial)
-        return actual_days / (360.0 if basis == 2 else 365.0)
+        factors = _security_day_count(start_serial, end_serial, basis)
+        if isinstance(factors, ErrorValue):
+            return factors
+        days, days_in_year = factors
+        return days / days_in_year
     if name in {"COUPDAYBS", "COUPDAYS", "COUPDAYSNC", "COUPNCD", "COUPNUM", "COUPPCD"}:
         if len(args) < 3 or len(args) > 4:
             return _arity(name, "3 or 4", len(args))
@@ -5520,18 +5522,16 @@ def _function(
         if settlement >= maturity:
             return ErrorValue("#NUM!", "settlement must be earlier than maturity")
 
+        from .worksheet_functions import _coupon_days_bs, _coupon_period_days
+
         schedule = _coupon_schedule(settlement, maturity, frequency)
-        days_bs = (
-            _days360_serials(schedule.previous, settlement, european=(basis == 4))
-            if basis in (0, 4)
-            else settlement - schedule.previous
-        )
+        days_bs = _coupon_days_bs(schedule.previous, settlement, basis)
         if name == "COUPDAYBS":
             return days_bs
         if name == "COUPDAYS":
-            if basis == 1:
-                return schedule.next - schedule.previous
-            return 365.0 / frequency if basis == 3 else 360 // frequency
+            return _coupon_period_days(
+                schedule.previous, schedule.next, frequency, basis
+            )
         if name == "COUPDAYSNC":
             if basis == 0:
                 period_days = 360 // frequency

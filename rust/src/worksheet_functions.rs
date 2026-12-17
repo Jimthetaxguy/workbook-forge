@@ -5362,7 +5362,11 @@ fn security_days_in_year(start: i64, end: i64) -> Result<f64, FormulaError> {
     Ok(tot_days as f64 / tot_years as f64)
 }
 
-fn security_day_count(start: i64, end: i64, basis: i32) -> Result<(f64, f64), FormulaError> {
+pub(super) fn security_day_count(
+    start: i64,
+    end: i64,
+    basis: i32,
+) -> Result<(f64, f64), FormulaError> {
     match basis {
         0 | 4 => Ok((days_360_between(start, end, basis == 4) as f64, 360.0)),
         1 => Ok(((end - start) as f64, security_days_in_year(start, end)?)),
@@ -5594,7 +5598,12 @@ pub(super) fn discount_maturity_call(
 const YIELD_NEWTON_MAX_ITERATIONS: usize = 100;
 const YIELD_NEWTON_TOLERANCE: f64 = 1e-10;
 
-fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
+pub(super) fn coupon_period_days(
+    previous: i64,
+    next_coupon: i64,
+    frequency: i64,
+    basis: i32,
+) -> f64 {
     if basis == 1 {
         (next_coupon - previous) as f64
     } else if basis == 3 {
@@ -5604,7 +5613,7 @@ fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i3
     }
 }
 
-fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
+pub(super) fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
     if basis == 0 || basis == 4 {
         days_360_between(previous, settlement, basis == 4) as f64
     } else {
@@ -9922,12 +9931,15 @@ pub(super) fn distribution_call(
             }
         }
         "BESSELI" | "BESSELK" | "BESSELY" => bessel_call(name, args, env),
-        "NORM.S.DIST" => {
+        "NORM.S.DIST" | "NORMSDIST" => {
             let z = to_number(&scalar_value(&args[0], env)?)?;
-            let cum = truthy(&scalar_value(&args[1], env)?)?;
+            let cum = if name == "NORMSDIST" {
+                true
+            } else {
+                truthy(&scalar_value(&args[1], env)?)?
+            };
             finite_number(if cum { normal_cdf(z) } else { normal_pdf(z) })
         }
-        "NORMSDIST" => finite_number(normal_cdf(to_number(&scalar_value(&args[0], env)?)?)),
         "NORM.S.INV" | "NORMSINV" => {
             let p = to_number(&scalar_value(&args[0], env)?)?;
             if !(0.0 < p && p < 1.0) {

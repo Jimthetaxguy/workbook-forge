@@ -5785,7 +5785,12 @@ def _aggregate_call(
         if not numbers:
             return ErrorValue("#NUM!", "DEVSQ has no numbers")
         mean = sum(numbers) / len(numbers)
-        return _finite_number(sum((number - mean) ** 2 for number in numbers))
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
+        return _finite_number(squares)
     if name == "AVEDEV":
         if not numbers:
             return ErrorValue("#NUM!", "AVEDEV has no numbers")
@@ -7610,6 +7615,23 @@ def _inv_monotone(
     return 0.5 * (lo + hi)
 
 
+def _cumulative_at(
+    children: tuple[_Node, ...],
+    index: int,
+    cells: Mapping[str, Scalar],
+    sheet_name: str,
+    budget: _WildcardBudget,
+    name: str,
+) -> bool | ErrorValue:
+    """Eval a cumulative/flag child as a scalar bool for distribution arms."""
+    value = _eval_value(children[index], cells, sheet_name, budget)
+    if isinstance(value, ErrorValue):
+        return value
+    if isinstance(value, (_Range, ArrayValue)):
+        return ErrorValue("#VALUE!", f"{name} cumulative must be scalar")
+    return _truth(value)
+
+
 def _stat_dist_call(
     name: str,
     children: tuple[_Node, ...],
@@ -7640,30 +7662,18 @@ def _stat_dist_call(
     if name in {"BESSELI", "BESSELK", "BESSELY"}:
         return _bessel_call(name, children, cells, sheet_name, budget)
 
-    # ---- helpers for cumulative bool ----
-    def cumulative_at(index: int) -> bool | ErrorValue:
-        value = _eval_value(children[index], cells, sheet_name, budget)
-        if isinstance(value, ErrorValue):
-            return value
-        if isinstance(value, (_Range, ArrayValue)):
-            return ErrorValue("#VALUE!", f"{name} cumulative must be scalar")
-        return _truth(value)
-
     # ---- Normal / standardize / gauss / phi ----
-    if name == "NORM.S.DIST":
+    if name in {"NORM.S.DIST", "NORMSDIST"}:
         numbers = _number_arguments(children[:1], cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
             return numbers
-        cum = cumulative_at(1)
-        if isinstance(cum, ErrorValue):
-            return cum
+        cum: bool | ErrorValue = True
+        if name == "NORM.S.DIST":
+            cum = _cumulative_at(children, 1, cells, sheet_name, budget, name)
+            if isinstance(cum, ErrorValue):
+                return cum
         z = numbers[0]
         return _finite_number(_normal_cdf(z) if cum else _normal_pdf(z))
-    if name == "NORMSDIST":
-        numbers = _number_arguments(children, cells, sheet_name, budget)
-        if isinstance(numbers, ErrorValue):
-            return numbers
-        return _finite_number(_normal_cdf(numbers[0]))
     if name in {"NORM.S.INV", "NORMSINV"}:
         numbers = _number_arguments(children, cells, sheet_name, budget)
         if isinstance(numbers, ErrorValue):
@@ -7690,7 +7700,7 @@ def _stat_dist_call(
         x, mean, sd = numbers
         if sd <= 0:
             return ErrorValue("#NUM!", f"{name} standard_dev must be positive")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         z = (x - mean) / sd
@@ -7729,7 +7739,7 @@ def _stat_dist_call(
             if isinstance(numbers, ErrorValue):
                 return numbers
             x, mean, sd = numbers
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
         if x <= 0 or sd <= 0:
@@ -7756,7 +7766,7 @@ def _stat_dist_call(
         x, lam = numbers
         if x < 0 or lam <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(2)
+        cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -7771,7 +7781,7 @@ def _stat_dist_call(
         x, alpha, beta = numbers
         if x < 0 or alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         xb = (x / beta) ** alpha
@@ -7811,7 +7821,7 @@ def _stat_dist_call(
         x, alpha, beta = numbers
         if x < 0 or alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         y = x / beta
@@ -7847,7 +7857,7 @@ def _stat_dist_call(
         if alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} alpha and beta must be positive")
         if name == "BETA.DIST":
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             a = 0.0
@@ -7936,7 +7946,7 @@ def _stat_dist_call(
         prob = numbers[2]
         if ks > trials or not (0.0 <= prob <= 1.0):
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
-        cum = cumulative_at(3)
+        cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -7980,7 +7990,7 @@ def _stat_dist_call(
         lam = numbers[1]
         if lam < 0:
             return ErrorValue("#NUM!", f"{name} mean must be non-negative")
-        cum = cumulative_at(2)
+        cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
         if isinstance(cum, ErrorValue):
             return cum
         if cum:
@@ -8002,7 +8012,7 @@ def _stat_dist_call(
             df = _truncate_df(df_raw, name, max_df=1.0e10)
             if isinstance(df, ErrorValue):
                 return df
-            cum = cumulative_at(2)
+            cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             if cum:
@@ -8059,7 +8069,7 @@ def _stat_dist_call(
             df = _truncate_df(df_raw, name)
             if isinstance(df, ErrorValue):
                 return df
-            cum = cumulative_at(2)
+            cum = _cumulative_at(children, 2, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             # CDF via regularized beta
@@ -8152,7 +8162,7 @@ def _stat_dist_call(
             df2 = _truncate_df(df2_raw, name)
             if isinstance(df2, ErrorValue):
                 return df2
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
             # CDF = I_{df1*x/(df1*x+df2)}(df1/2, df2/2)
@@ -8322,7 +8332,7 @@ def _stat_dist_call(
             return ErrorValue("#NUM!", f"{name} sample_s is out of domain")
         cum = False
         if name == "HYPGEOM.DIST":
-            cum = cumulative_at(4)
+            cum = _cumulative_at(children, 4, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
 
@@ -8362,7 +8372,7 @@ def _stat_dist_call(
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
         cum = False
         if name == "NEGBINOM.DIST":
-            cum = cumulative_at(3)
+            cum = _cumulative_at(children, 3, cells, sheet_name, budget, name)
             if isinstance(cum, ErrorValue):
                 return cum
 
