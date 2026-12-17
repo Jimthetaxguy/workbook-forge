@@ -90,7 +90,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   so tiny finite y cannot underflow into a false perfect fit. Wide-range y
   (const TRUE/FALSE), huge finite y, canceling anchors, and tiny unused
   predictors cannot drop or overflow representable coeffs. Coverage/catalog
-  counts unchanged (`LINEST` already conformance-tested); fixtures 4,418→4,469 (restacked onto main through Formula Lab #293 and crate license-file checksums #301 / `54947f1`).
+  counts unchanged (`LINEST` already conformance-tested); fixtures continued
+  through densify packs on main, then +1 wide-xp-cancel → 4,672.
   Displayed multi-IV SS restore uses range-safe `value·scale·scale` (no
   materialized `y_scale²`) so scales near `1e154` keep representable ssreg /
   ssresid. Multi-IV `X'y` uses compensated product sums so canceling huge y
@@ -103,7 +104,9 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   response-scale restore frexp-folds `working·response_scale/x_scale` so a
   nonzero working slope cannot underflow through `/x_scale` before units are
   restored. Full-array scale-before-y-mean fixture `{0,1.7e308,0}`; combine
-  response/x-scale underflow guard.
+  response/x-scale underflow guard. Frexp product sums fold exponent groups
+  high→low so canceling ±1e200 cross-products cannot underflow ±1e-200 terms
+  (`{5e199,5e-201,0}` wide-xp-cancel fixture).
 - **Deferred / skipped:** Multi-x `LOGEST`/`TREND`/`GROWTH`; Microsoft
   collinear-column dropping; `FORECAST.ETS*`; worksheet spill.
 - **Boundary:** No `schema_version`/`model_version` bump. Expected values from

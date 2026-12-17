@@ -6708,6 +6708,64 @@ fn linest_sum_of_products_scaled(factors: &[(f64, f64)], scale_left: f64, scale_
     linest_scaled_dot(factors, scale_left, scale_right, 1.0)
 }
 
+fn linest_fold_exponent_terms(mantissas: &[f64], exponents: &[i32]) -> f64 {
+    // Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
+    // Same-exponent mantissas are compensated-summed so canceling large products
+    // collapse before lower-exponent contributions are shifted. Buckets then fold
+    // high→low with renormalization so a canceled high bucket does not underflow
+    // smaller terms (e.g. ±1e200 canceling before ±1e-200 in an X'y cross-product).
+    if mantissas.is_empty() {
+        return 0.0;
+    }
+    let mut buckets: std::collections::BTreeMap<i32, Vec<f64>> = std::collections::BTreeMap::new();
+    for (&mantissa, &exponent) in mantissas.iter().zip(exponents.iter()) {
+        buckets.entry(exponent).or_default().push(mantissa);
+    }
+    let mut sum_m = 0.0;
+    let mut sum_e = 0;
+    let mut have = false;
+    for (&exponent, values) in buckets.iter().rev() {
+        let bucket = linest_compensated_sum(values);
+        if bucket == 0.0 {
+            continue;
+        }
+        if !have {
+            let (mantissa, exp_adj) = linest_frexp(bucket);
+            sum_m = mantissa;
+            sum_e = exponent + exp_adj;
+            have = true;
+            continue;
+        }
+        let (mantissa, exp_adj) = linest_frexp(sum_m);
+        sum_m = mantissa;
+        sum_e += exp_adj;
+        if sum_m == 0.0 {
+            let (mantissa, exp_adj) = linest_frexp(bucket);
+            sum_m = mantissa;
+            sum_e = exponent + exp_adj;
+            continue;
+        }
+        let gap = sum_e - exponent;
+        if gap >= 1024 {
+            continue;
+        }
+        if gap <= -1024 {
+            let (mantissa, exp_adj) = linest_frexp(bucket);
+            sum_m = mantissa;
+            sum_e = exponent + exp_adj;
+            continue;
+        }
+        sum_m += linest_ldexp(bucket, -gap);
+        let (mantissa, exp_adj) = linest_frexp(sum_m);
+        sum_m = mantissa;
+        sum_e += exp_adj;
+    }
+    if !have {
+        return 0.0;
+    }
+    linest_ldexp(sum_m, sum_e)
+}
+
 fn linest_scaled_dot(
     factors: &[(f64, f64)],
     scale_left: f64,
@@ -6718,6 +6776,8 @@ fn linest_scaled_dot(
     // Folding both scales into the shared exponent avoids materializing
     // scale_left*scale_right (can overflow) and avoids materializing
     // a/scale (can underflow a tiny predictor before multiplying by b).
+    // Exponent groups fold high→low so canceling large products do not
+    // underflow smaller contributions before the sum.
     if scale_left == 0.0 || scale_right == 0.0 {
         return f64::NAN;
     }
@@ -6742,20 +6802,13 @@ fn linest_scaled_dot(
             exponents.push(exp);
         }
     }
-    if mantissas.is_empty() {
-        return 0.0;
+    let folded = linest_fold_exponent_terms(&mantissas, &exponents);
+    if multiplier == 1.0 || folded == 0.0 {
+        return folded;
     }
-    let exp_max = *exponents.iter().max().unwrap_or(&0);
-    let aligned: Vec<f64> = mantissas
-        .iter()
-        .zip(exponents.iter())
-        .map(|(mantissa, exponent)| linest_ldexp(*mantissa, *exponent - exp_max))
-        .collect();
-    let (mantissa, exponent) = linest_frexp(multiplier);
-    linest_ldexp(
-        linest_compensated_sum(&aligned) * mantissa,
-        exp_max + exponent,
-    )
+    let (mantissa_fold, exp_fold) = linest_frexp(folded);
+    let (mantissa_mul, exp_mul) = linest_frexp(multiplier);
+    linest_ldexp(mantissa_fold * mantissa_mul, exp_fold + exp_mul)
 }
 
 fn linest_anchor_shift(values: &[f64]) -> (f64, Vec<f64>) {

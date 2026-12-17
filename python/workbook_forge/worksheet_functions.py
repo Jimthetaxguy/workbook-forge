@@ -3799,6 +3799,55 @@ def _linest_sum_of_products_divided(
     return _linest_sum_of_products_scaled(factors, divisor, 1.0)
 
 
+def _linest_fold_exponent_terms(
+    mantissas: list[float], exponents: list[int]
+) -> float:
+    """Sum frexp mantissa·2^exp terms without aligning all terms to exp_max first.
+
+    Same-exponent mantissas are ``fsum``'d so canceling large products collapse
+    before lower-exponent contributions are shifted. Buckets then fold high→low
+    with renormalization: after high terms cancel, the running total's exponent
+    drops so small terms are not underflowed away (e.g. ±1e200 canceling before
+    ±1e-200 in an ``X'y`` cross-product).
+    """
+    if not mantissas:
+        return 0.0
+    buckets: dict[int, list[float]] = {}
+    for mantissa, exponent in zip(mantissas, exponents, strict=True):
+        buckets.setdefault(exponent, []).append(mantissa)
+    sum_m = 0.0
+    sum_e = 0
+    have = False
+    for exponent in sorted(buckets.keys(), reverse=True):
+        bucket = math.fsum(buckets[exponent])
+        if bucket == 0.0:
+            continue
+        if not have:
+            mantissa, exp_adj = math.frexp(bucket)
+            sum_m, sum_e = mantissa, exponent + exp_adj
+            have = True
+            continue
+        mantissa, exp_adj = math.frexp(sum_m)
+        sum_m, sum_e = mantissa, sum_e + exp_adj
+        if sum_m == 0.0:
+            mantissa, exp_adj = math.frexp(bucket)
+            sum_m, sum_e = mantissa, exponent + exp_adj
+            continue
+        gap = sum_e - exponent
+        if gap >= 1024:
+            continue
+        if gap <= -1024:
+            mantissa, exp_adj = math.frexp(bucket)
+            sum_m, sum_e = mantissa, exponent + exp_adj
+            continue
+        sum_m = sum_m + _linest_ldexp(bucket, -gap)
+        mantissa, exp_adj = math.frexp(sum_m)
+        sum_m, sum_e = mantissa, sum_e + exp_adj
+    if not have:
+        return 0.0
+    return _linest_ldexp(sum_m, sum_e)
+
+
 def _linest_sum_of_products_scaled(
     factors: list[tuple[float, float]], scale_left: float, scale_right: float,
     multiplier: float = 1.0,
@@ -3808,6 +3857,9 @@ def _linest_sum_of_products_scaled(
     Folding both scales into the shared exponent avoids materializing
     ``scale_left*scale_right`` (can overflow) and avoids materializing
     ``a/scale`` (can underflow a tiny predictor before multiplying by ``b``).
+    Exponent groups fold high→low so canceling large products do not
+    underflow smaller contributions before the sum (see
+    ``_linest_fold_exponent_terms``).
     """
     if scale_left == 0.0 or scale_right == 0.0:
         return math.nan
@@ -3829,15 +3881,12 @@ def _linest_sum_of_products_scaled(
         if product_lo != 0.0:
             mantissas.append(product_lo / mantissa_divisor)
             exponents.append(exp)
-    if not mantissas:
-        return 0.0
-    exp_max = max(exponents)
-    aligned = [
-        _linest_ldexp(mantissa, exponent - exp_max)
-        for mantissa, exponent in zip(mantissas, exponents, strict=True)
-    ]
-    mantissa, exponent = math.frexp(multiplier)
-    return _linest_ldexp(math.fsum(aligned) * mantissa, exp_max + exponent)
+    folded = _linest_fold_exponent_terms(mantissas, exponents)
+    if multiplier == 1.0 or folded == 0.0:
+        return folded
+    mantissa_fold, exp_fold = math.frexp(folded)
+    mantissa_mul, exp_mul = math.frexp(multiplier)
+    return _linest_ldexp(mantissa_fold * mantissa_mul, exp_fold + exp_mul)
 
 
 def _linest_anchor_shift(values: list[float]) -> tuple[float, list[float]]:
