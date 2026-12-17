@@ -20,6 +20,464 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — IM*/database densify (twenty-sixth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DCOUNTA`. Fixtures 4,392→4,404.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-25 tip (no optional swaps); batch-25
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(14,14)→`"0"` / IMDIV(14,14)→`"1"` /
+  IMSQRT(784)→`"28"` / IMPOWER(24,0)→`"1"` / IMLOG2(134217728)→`"27"` /
+  IMPRODUCT(14,14)→`"196"` / IMSUM(14,14)→`"28"` / IMLOG2(268435456)→`"28"` /
+  IMLOG10(1000000000000000)→`"15"` / IMSQRT(841)→`"29"` / IMPOWER(25,0)→`"1"`;
+  independent DCOUNTA of Apple-or-Pear Ages `{20,12,15,8,9}` = 5 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twenty-fifth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DCOUNT`. Fixtures 4,380→4,392.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-24 tip (no optional swaps); batch-24
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(13,13)→`"0"` / IMDIV(13,13)→`"1"` /
+  IMSQRT(676)→`"26"` / IMPOWER(22,0)→`"1"` / IMLOG2(33554432)→`"25"` /
+  IMPRODUCT(13,13)→`"169"` / IMSUM(13,13)→`"26"` / IMLOG2(67108864)→`"26"` /
+  IMLOG10(100000000000000)→`"14"` / IMSQRT(729)→`"27"` / IMPOWER(23,0)→`"1"`;
+  independent DCOUNT of Apple-or-Pear Ages `{20,12,15,8,9}` = 5 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twenty-fourth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DMIN`. Fixtures 4,368→4,380.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-23 tip (no optional swaps); batch-23
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(12,12)→`"0"` / IMDIV(12,12)→`"1"` /
+  IMSQRT(576)→`"24"` / IMPOWER(20,0)→`"1"` / IMLOG2(8388608)→`"23"` /
+  IMPRODUCT(12,12)→`"144"` / IMSUM(12,12)→`"24"` / IMLOG2(16777216)→`"24"` /
+  IMLOG10(10000000000000)→`"13"` / IMSQRT(625)→`"25"` / IMPOWER(21,0)→`"1"`;
+  independent DMIN of Apple-or-Pear Ages `{20,12,15,8,9}` = 8 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twenty-third slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DMAX`. Fixtures 4,356→4,368.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-22 tip (no optional swaps); batch-22
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(11,11)→`"0"` / IMDIV(11,11)→`"1"` /
+  IMSQRT(484)→`"22"` / IMPOWER(18,0)→`"1"` / IMLOG2(2097152)→`"21"` /
+  IMPRODUCT(11,11)→`"121"` / IMSUM(11,11)→`"22"` / IMLOG2(4194304)→`"22"` /
+  IMLOG10(1000000000000)→`"12"` / IMSQRT(529)→`"23"` / IMPOWER(19,0)→`"1"`;
+  independent DMAX of Apple-or-Pear Ages `{20,12,15,8,9}` = 20 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twenty-second slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DSUM`. Fixtures 4,344→4,356.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-21 tip (no optional swaps); batch-21
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(10,10)→`"0"` / IMDIV(10,10)→`"1"` /
+  IMSQRT(400)→`"20"` / IMPOWER(16,0)→`"1"` / IMLOG2(524288)→`"19"` /
+  IMPRODUCT(10,10)→`"100"` / IMSUM(10,10)→`"20"` / IMLOG2(1048576)→`"20"` /
+  IMLOG10(100000000000)→`"11"` / IMSQRT(441)→`"21"` / IMPOWER(17,0)→`"1"`;
+  independent DSUM of Apple-or-Pear Ages `{20,12,15,8,9}` = 64 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twenty-first slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DPRODUCT`. Fixtures 4,332→4,344.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-20 tip (no optional swaps); batch-20
+  optional identities `#1–7` / `#12` were unused on that tip and are promoted
+  here.
+- **Expected values:** Independent IMSUB(9,9)→`"0"` / IMDIV(9,9)→`"1"` /
+  IMSQRT(324)→`"18"` / IMPOWER(14,0)→`"1"` / IMLOG2(131072)→`"17"` /
+  IMPRODUCT(9,9)→`"81"` / IMSUM(9,9)→`"18"` / IMLOG2(262144)→`"18"` /
+  IMLOG10(10000000000)→`"10"` / IMSQRT(361)→`"19"` / IMPOWER(15,0)→`"1"`;
+  independent DPRODUCT of Apple-or-Pear Heights 18×12×14×9×8=217728 — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twentieth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DCOUNTA`. Fixtures 4,320→4,332.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-19 tip (no optional swaps).
+- **Expected values:** Independent IMSUB(8,8)→`"0"` / IMDIV(8,8)→`"1"` /
+  IMSQRT(256)→`"16"` / IMPOWER(12,0)→`"1"` / IMLOG2(32768)→`"15"` /
+  IMPRODUCT(8,8)→`"64"` / IMSUM(8,8)→`"16"` / IMLOG2(65536)→`"16"` /
+  IMLOG10(1000000000)→`"9"` / IMSQRT(289)→`"17"` / IMPOWER(13,0)→`"1"`;
+  independent DCOUNTA of Apple-or-Pear Heights is 5 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (nineteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DCOUNT`. Fixtures 4,308→4,320.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-18 tip (no optional swaps).
+- **Expected values:** Independent IMSUB(7,7)→`"0"` / IMDIV(7,7)→`"1"` /
+  IMSQRT(196)→`"14"` / IMPOWER(10,0)→`"1"` / IMLOG2(8192)→`"13"` /
+  IMPRODUCT(7,7)→`"49"` / IMSUM(7,7)→`"14"` / IMLOG2(16384)→`"14"` /
+  IMLOG10(100000000)→`"8"` / IMSQRT(225)→`"15"` / IMPOWER(11,0)→`"1"`;
+  independent DCOUNT of Apple-or-Pear Heights is 5 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (eighteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DMIN`. Fixtures 4,296→4,308.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-17 tip (no optional swaps).
+- **Expected values:** Independent IMSUB(6,6)→`"0"` / IMDIV(6,6)→`"1"` /
+  IMSQRT(144)→`"12"` / IMPOWER(8,0)→`"1"` / IMLOG2(2048)→`"11"` /
+  IMPRODUCT(6,6)→`"36"` / IMSUM(6,6)→`"12"` / IMLOG2(4096)→`"12"` /
+  IMLOG10(10000000)→`"7"` / IMSQRT(169)→`"13"` / IMPOWER(9,0)→`"1"`;
+  independent DMIN of Apple-or-Pear Heights is 8 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (seventeenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSQRT`, `IMPOWER`, `IMLOG2`,
+  `IMPRODUCT`, `IMSUM`, `IMLOG10`, `DMAX`. Fixtures 4,284→4,296.
+  Excel-blocked float `IM*` densify stays deferred. All twelve plan backlog
+  ids were free on the densify batch-16 tip (no optional swaps).
+- **Expected values:** Independent IMSUB(5,5)→`"0"` / IMDIV(5,5)→`"1"` /
+  IMSQRT(121)→`"11"` / IMPOWER(7,0)→`"1"` / IMLOG2(1024)→`"10"` /
+  IMPRODUCT(5,5)→`"25"` / IMSUM(5,5)→`"10"` / IMLOG2(512)→`"9"` /
+  IMLOG10(1000000)→`"6"` / IMSQRT(100)→`"10"` / IMPOWER(6,0)→`"1"`;
+  independent DMAX of Apple-or-Pear Heights is 18 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (sixteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMPRODUCT`, `IMSUM`, `IMLOG2`, `IMLOG10`,
+  `IMSQRT`, `IMPOWER`, `DSUM`, `IMSUB`, `IMDIV`. Fixtures 4,272→4,284.
+  Excel-blocked float `IM*` densify stays deferred. Plan cases
+  `imsub-three-minus-three`, `imdiv-three-over-three`, `imsqrt-of-thirty-six`,
+  `impower-four-to-zero`, and `imlog2-of-sixty-four` were already on the densify
+  batch-15 tip, so optionals `imsub-four-minus-four`,
+  `imdiv-four-over-four`, `imsqrt-of-eighty-one`, `impower-minus-one-to-zero`,
+  and `imlog2-of-two-fifty-six` replaced them.
+- **Expected values:** Independent IMPRODUCT(4,4)→`"16"` / IMSUM(4,4)→`"8"` /
+  IMLOG2(128)→`"7"` / IMLOG10(100000)→`"5"` / IMSQRT(49)→`"7"` /
+  IMPOWER(5,0)→`"1"`; independent DSUM of Apple-or-Pear Heights is 61;
+  independent IMSUB(4,4)→`"0"` / IMDIV(4,4)→`"1"` / IMSQRT(81)→`"9"` /
+  IMPOWER(-1,0)→`"1"` / IMLOG2(256)→`"8"` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (fifteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMLOG2`, `IMLOG10`, `IMSQRT`, `IMPOWER`,
+  `IMPRODUCT`, `IMSUM`, `DGET`, `IMSUB`, `IMDIV`. Fixtures 4,260→4,272.
+  Excel-blocked float `IM*` densify stays deferred. Plan cases
+  `imsub-two-minus-two`, `imdiv-two-over-two`, `imsqrt-of-sixteen`,
+  `impower-i-to-zero`, and `imlog2-of-sixteen` were already on the densify
+  batch-14 tip, so optionals `imsub-three-minus-three`,
+  `imdiv-three-over-three`, `imsqrt-of-thirty-six`, `impower-four-to-zero`,
+  and `imlog2-of-sixty-four` replaced them.
+- **Expected values:** Independent IMLOG2(32)→`"5"` / IMLOG10(10000)→`"4"` /
+  IMSQRT(25)→`"5"`; independent IMPOWER(3,0)→`"1"`; independent
+  IMPRODUCT(3,3)→`"9"` / IMSUM(3,3)→`"6"`; independent DGET of Apple-or-Pear
+  Profits is `#NUM!` (multi-match); independent IMSUB(3,3)→`"0"` /
+  IMDIV(3,3)→`"1"` / IMSQRT(36)→`"6"` / IMPOWER(4,0)→`"1"` /
+  IMLOG2(64)→`"6"` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (fourteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMLOG2`, `IMLOG10`, `IMSQRT`, `IMPOWER`,
+  `IMPRODUCT`, `IMSUM`, `DCOUNTA`, `IMSUB`, `IMDIV`. Fixtures 4,248→4,260.
+  Excel-blocked float `IM*` densify stays deferred. Plan cases
+  `imcosh-of-zero`, `imsinh-of-zero`, `imsech-of-zero`, `imsec-of-zero`, and
+  `imtan-of-zero` were already on the densify batch-13 tip, so optionals
+  `imsub-two-minus-two`, `imdiv-two-over-two`, `imsqrt-of-sixteen`,
+  `impower-i-to-zero`, and `imlog2-of-sixteen` replaced them.
+- **Expected values:** Independent IMLOG2(4)→`"2"` / IMLOG10(1000)→`"3"` /
+  IMSQRT(9)→`"3"`; independent IMPOWER(2,0)→`"1"`; independent
+  IMPRODUCT(2,2)→`"4"` / IMSUM(2,2)→`"4"`; independent DCOUNTA of
+  Apple-or-Pear Profits is 5; independent IMSUB(2,2)→`"0"` / IMDIV(2,2)→`"1"`
+  / IMSQRT(16)→`"4"` / IMPOWER("i",0)→`"1"` / IMLOG2(16)→`"4"` — never either
+  engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (thirteenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMABS`, `IMSUM`, `IMSUB`, `IMPRODUCT`, `IMDIV`,
+  `DPRODUCT`, `IMPOWER`, `IMCOSH`, `IMSINH`, `IMSECH`, `IMSEC`, `IMTAN`.
+  Fixtures 4,236→4,248. Excel-blocked float `IM*` densify stays deferred.
+  Plan cases `imconjugate-of-minus-one` and `imaginary-of-minus-one` were
+  already on the densify batch-12 tip; `imreal-of-minus-one`, `imexp-of-zero`,
+  and `imsqrt-of-one` were also already present (and plan optionals
+  `imcos-of-zero` / `imsin-of-zero` were taken earlier), so optionals
+  `imcosh-of-zero`, `imsinh-of-zero`, `imsech-of-zero`, `imsec-of-zero`, and
+  `imtan-of-zero` replaced them.
+- **Expected values:** Independent IMABS(−1)→1; independent IMSUM(0,0)→`"0"` /
+  IMSUB(0,0)→`"0"` / IMPRODUCT(0,1)→`"0"` / IMDIV(0,1)→`"0"`; independent
+  DPRODUCT of Apple-or-Pear Profits `{105,96,75,77,45}` is 2619540000;
+  independent IMPOWER(1,0)→`"1"`; independent IMCOSH(0)→`"1"` / IMSINH(0)→`"0"`
+  / IMSECH(0)→`"1"` / IMSEC(0)→`"1"` / IMTAN(0)→`"0"` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (twelfth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMAGINARY`, `IMCONJUGATE`, `IMLOG10`, `IMLOG2`,
+  `IMABS`, `IMPRODUCT`, `IMDIV`, `IMSUB`, `DCOUNT`, `IMSUM`. Fixtures
+  4,224→4,236. Excel-blocked float `IM*` densify stays deferred. Plan cases
+  `imlog10-of-one` and `imlog2-of-one` were already on the densify batch-11
+  tip, so optionals `imaginary-of-minus-one` and `imconjugate-of-minus-one`
+  replaced them.
+- **Expected values:** Independent IMAGINARY(−1)→0; independent
+  IMCONJUGATE(−1)→`"-1"`; independent IMLOG10(10)→`"1"` / IMLOG2(2)→`"1"`;
+  independent IMABS(`-i`)→1; independent IMCONJUGATE(`i`)→`"-i"`; independent
+  IMPRODUCT(1,1)→`"1"` / IMDIV(1,1)→`"1"` / IMSUB(1,1)→`"0"`; independent
+  DCOUNT of five numeric Apple-or-Pear Profits; independent IMSUM(1,−1)→`"0"`
+  / IMPRODUCT(−1,−1)→`"1"` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (eleventh slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMABS`, `IMCONJUGATE`, `DMAX`, `IMREAL`,
+  `IMAGINARY`, `DSUM`, `IMLOG10`, `IMLOG2`. Fixtures 4,212→4,224.
+  Excel-blocked float `IM*` densify stays deferred. Plan case
+  `imdiv-minus-i-over-i` was already on the densify batch-10 tip (optional
+  `imlog10-of-one`); plan `imsqrt-of-minus-one` swapped for optional
+  `imlog2-of-one` because polar √(−1) currently emits a float real residue
+  (same deferred class as `impower-i-squared`).
+- **Expected values:** Independent IMSUB `i-0`→`"i"`; independent IMABS
+  `|0|=0` / `|1|=1` / `|i|=1`; independent IMCONJUGATE(1)→`"1"`; independent
+  max of Apple-or-Pear Profits `{105,96,75,77,45}` is 105; independent
+  IMREAL(1)→1 / IMREAL(0)→0 / IMAGINARY(1)→0; independent sum of those
+  Profits is 398; independent IMLOG10(1)→`"0"` / IMLOG2(1)→`"0"` — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (tenth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMPOWER`, `DCOUNT`, `IMDIV`, `IMABS`, `IMSQRT`,
+  `IMSUM`, `IMPRODUCT`, `IMREAL`, `IMAGINARY`, `DMIN`. Fixtures 4,200→4,212.
+  Excel-blocked float `IM*` densify stays deferred. Plan case
+  `impower-minus-one-squared` swapped for optional `imdiv-minus-i-over-i`
+  because polar `(-1)^2` currently emits a float imag residue (same deferred
+  class as `impower-i-squared`); expected values stay independent arithmetic.
+- **Expected values:** Microsoft IMPOWER logical `#VALUE!` (same refuse as
+  IMABS / IMCOS); independent DCOUNT of five numeric Apple-or-Pear Yields;
+  independent IMDIV `i/i`→`"1"`; independent IMABS `|3+4i|=5`; independent
+  IMSQRT(0)→`"0"` / IMSQRT(1)→`"1"`; independent IMSUM / IMPRODUCT of unit
+  minus-imag →`"-i"`; independent IMREAL(`-1`)→−1 / IMAGINARY(0)→0;
+  independent IMDIV `-i/i`→`"-1"`; independent min of Apple-or-Pear
+  Profits `{105,96,75,77,45}` is 45 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (ninth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMPRODUCT`, `IMABS`, `IMSUB`, `DCOUNTA`, `IMSIN`,
+  `IMCOS`, `IMSUM`, `IMREAL`, `IMAGINARY`, `IMCONJUGATE`. Fixtures 4,188→4,200.
+  Excel-blocked float `IM*` densify stays deferred.
+- **Expected values:** Independent IMPRODUCT non-complex text `#NUM!` (same
+  parse rule as IMABS / prior densify); independent IMABS `|4|=4`; independent
+  IMSUB `z-0`→`"3+4i"`; independent DCOUNTA of five nonblank Apple-or-Pear
+  Yields; independent IMSIN(0)→`"0"` / IMCOS(0)→`"1"`; independent IMSUM /
+  IMPRODUCT of unit imag →`"i"`; independent IMSUB `i-i`→`"0"`; independent
+  IMREAL(`"i"`)→0 / IMAGINARY(`"i"`)→1; independent IMCONJUGATE(`"-i"`)→`"i"`
+  — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (eighth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSUB`, `IMDIV`, `IMSUM`, `IMPRODUCT`, `IMPOWER`,
+  `DMIN`. Fixtures 4,176→4,188. Excel-blocked float `IM*` densify stays
+  deferred.
+- **Expected values:** Independent logical `#VALUE!` for IMSUB/IMDIV/IMSUM/
+  IMPRODUCT and non-complex text `#NUM!` for IMSUB/IMDIV/IMSUM (same
+  parse/refuse rules as IMABS / prior densify); independent IMPOWER `1^5`→`"1"`;
+  independent IMDIV `z/1`→`"3+4i"`; independent IMSUM of `-1`→`"-1"`;
+  independent IMPRODUCT of `-1`→`"-1"`; independent min of Apple-or-Pear Yields
+  `{14,10,6,10,8}` is 6 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (seventh slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMARGUMENT`, `IMCONJUGATE`, `IMSUM`, `IMREAL`,
+  `IMAGINARY`, `IMPRODUCT`, `DMAX`. Fixtures 4,164→4,176. Excel-blocked float
+  `IM*` densify stays deferred.
+- **Expected values:** Independent logical `#VALUE!` for
+  IMARGUMENT/IMCONJUGATE/IMAGINARY and non-complex text `#NUM!` for
+  IMCONJUGATE/IMREAL/IMAGINARY (same parse/refuse rules as IMABS / prior densify);
+  independent IMCONJUGATE of `0`→`"0"`; independent IMSUM of `1`→`"1"`;
+  independent IMSUM `i+(-i)`→`"0"`; independent IMPRODUCT of `0`→`"0"`;
+  independent IMREAL of `-i` is 0; independent max of Apple-or-Pear Yields
+  `{14,10,6,10,8}` is 14 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (sixth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMSIN`, `IMEXP`, `IMLN`, `IMSQRT`, `IMLOG10`,
+  `IMLOG2`, `IMARGUMENT`, `IMREAL`, `IMDIV`, `IMAGINARY`, `IMPOWER`,
+  `DPRODUCT`. Fixtures 4,152→4,164. Excel-blocked float `IM*` densify stays
+  deferred.
+- **Expected values:** Independent logical `#VALUE!` for
+  IMSIN/IMEXP/IMLN/IMSQRT/IMLOG10/IMLOG2/IMREAL and non-complex text `#NUM!`
+  for IMARGUMENT (same parse/refuse rules as IMABS / prior densify);
+  independent IMDIV `(10+20i)/2`→`"5+10i"`; independent imag part of `4` is 0;
+  independent IMPOWER `2^3`→`"8"`; independent product of Apple-or-Pear Yields
+  `{14,10,6,10,8}` is 67200 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (fifth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMCOSH`, `IMSINH`, `IMSECH`, `IMCSCH`, `IMCOT`,
+  `IMCSC`, `IMTAN`, `IMSEC`, `IMLOG10`, `IMLOG2`, `IMPRODUCT`, `DSUM`. Fixtures
+  4,140→4,152. Excel-blocked float `IM*` densify stays deferred.
+- **Expected values:** Independent non-complex text `#NUM!` for
+  IMCOSH/IMCSCH/IMCSC/IMTAN/IMLOG10/IMLOG2 and logical `#VALUE!` for
+  IMSINH/IMSECH/IMCOT/IMSEC (same parse/refuse rules as IMABS / prior densify);
+  independent IMPRODUCT `i*i`→`"-1"`; independent sum of Apple-or-Pear Yields
+  `{14,10,6,10,8}` is 48 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (fourth slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMCOSH`, `IMSINH`, `IMSECH`, `IMCSCH`, `IMCOT`,
+  `IMCSC`, `IMPRODUCT`, `IMSUM`, `IMAGINARY`, `DAVERAGE`. Fixtures
+  4,128→4,140. Excel-blocked float `IM*` densify stays deferred.
+- **Expected values:** Independent logical `#VALUE!` for IMCOSH/IMCSCH/IMCSC
+  and non-complex text `#NUM!` for IMSINH/IMSECH/IMCOT (same parse/refuse
+  rules as IMABS / batch-1 IMCOS); independent IMPRODUCT/IMSUM identities
+  (`"1"`, `"0"`); independent imag part of `-i` is −1; independent mean of
+  Apple-or-Pear Yields `{14,10,6,10,8}` is 48/5=9.6 — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (third slice)
+
+- **Change:** Added 12 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMARGUMENT`, `IMREAL`, `IMCONJUGATE`, `IMDIV`,
+  `IMSUB`, `IMCOS`, `IMLN`, `IMSQRT`, `IMTAN`, `IMSEC`, `DCOUNT`, `DSTDEV`.
+  Fixtures 4,116→4,128. Excel-blocked float `IM*` densify stays deferred.
+- **Expected values:** Independent exact argument/real/conjugate/div/sub edges
+  (`0`, `7`, `"5"`, `"1"`, `"0"`); independent non-complex text `#NUM!` for
+  IMCOS/IMLN/IMSQRT/IMSEC and logical `#VALUE!` for IMTAN (same parse/refuse
+  rules as IMABS / batch-1 IMCOS); Microsoft DCOUNT height-band Age count 1;
+  independent sample stdev of Apple-or-Pear Yields `{14,10,6,10,8}` as
+  `ROUND(√8.8,8)=2.96647939` — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (second slice)
+
+- **Change:** Added 6 shared fixture cases densifying remaining ready-now
+  `IM*` / database names: `IMLOG10`, `IMLOG2`, `DVARP`, `DSTDEVP`, `IMSIN`,
+  `IMEXP`. Fixtures 4,110→4,116. Excel-blocked float `IM*` densify stays
+  deferred.
+- **Expected values:** Independent exact complex text (`"2"`, `"3"`);
+  independent population variance / stdev of Apple-or-Pear Yields
+  `{14,10,6,10,8}` (7.04 and `ROUND(√7.04,8)=2.65329983`); independent
+  non-complex text `#NUM!` for IMSIN/IMEXP (same parse rule as IMABS) —
+  never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — IM*/database densify (first slice)
+
+- **Change:** Added 12 shared fixture cases densifying 1-mention `IM*` /
+  database names: `IMCONJUGATE`, `IMSUB`, `IMCOS`, `IMPOWER`, `IMSQRT`,
+  `IMEXP`, `IMLN`, `DMAX`, `DMIN`, `DPRODUCT`, `DVAR`, `DCOUNTA` (IMPOWER via
+  nonnumeric `#VALUE!`; polar `i^2` deferred). Fixtures 4,098→4,110.
+  Excel-blocked float `IM*` densify and ready-now `DVARP`/`DSTDEVP` Yield
+  backlog stay for a later pass.
+- **Expected values:** Microsoft IMCOS logical `#VALUE!` remark; Microsoft
+  IMPOWER nonnumeric power `#VALUE!` (substituted for polar `i^2`→`"-1"`, which
+  needs an Excel pin / near-zero imag peel); independent exact complex text
+  (`"-i"`, `"3+2i"`, `"2"`, `"1"`, `"0"`); Microsoft tree-table
+  DMAX/DMIN/DPRODUCT/DVAR/DCOUNTA examples (96 / 75 / 800 / 8.8 / 1) — never
+  either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump; no REGEX.
+
+## 2026-12-16 — Thin-fixture densification (1-mention aliases)
+
+- **Change:** Added 89 shared fixture cases lifting 1-mention compatibility
+  aliases (`BETAINV`, `BINOMDIST`, `CHIDIST`, `CHITEST`, `CONFIDENCE`, `COVAR`,
+  `CRITBINOM`, `EXPONDIST`, `FTEST`, `HYPGEOMDIST`, `MODE`, `NEGBINOMDIST`,
+  `NORMDIST`, `NORMSDIST`, `NORMSINV`, `PERCENTILE`, `PERCENTRANK`, `POISSON`,
+  `QUARTILE`, `STDEV`, `STDEVP`, `TDIST`, `TTEST`, `VAR`, `VARP`, `WEIBULL`,
+  `ZTEST`) and cheap statistical/engineering names (`GAUSS`, `PHI`,
+  `STANDARDIZE`, `CHISQ.INV`, `CONFIDENCE.NORM`/`T`, `GAMMALN.PRECISE`,
+  `FISHERINV`, `T.DIST.2T`, `NORMINV`, `BITOR`, `BITXOR`, `ERFC.PRECISE`).
+  Fixtures 4,009→4,098. The twelve formerly zero-`shared_case_ids` names were
+  already densified on 2026-12-15.
+- **Expected values:** Microsoft function pages (via `ROUND` when printed
+  digits are truncated), alias identity against modern counterparts, and
+  independent arithmetic / MS domain `#NUM!` / `#N/A` / `#DIV/0!` remarks —
+  never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
+  no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
+  (no alias-identity fixture against it).
 ## 2026-12-16 — Evidence / profile_class expand batch 6
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).
