@@ -1349,7 +1349,11 @@ def extract(
                 # Keep member trees in `_cache` for IFERROR blank resolution when
                 # a later member references this intermediate by name.
                 lowering._cache[key] = lowered
-                members[intermediate_names[key]] = _node_to_expression(lowered).to_dict()
+                envelope = _node_to_expression(lowered).to_dict()
+                # Explicit source identity so place can disambiguate members that
+                # lower to the same expression tree (e.g. $A$1+1 vs A1+1).
+                envelope["source_cell"] = key
+                members[intermediate_names[key]] = envelope
             blockers.extend(lowering.blockers)
             if blockers:
                 return {"blockers": _unique_blockers(blockers)}
@@ -1521,7 +1525,9 @@ def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
         raise ToolkitError("invalid_expression", "composition must be an expression envelope")
     if composition.get("form") == "set":
         raise ToolkitError("invalid_input", "place a set member, not the whole set")
-    return Expression.from_dict(dict(composition))._root
+    # Strip set-form place metadata; Expression envelopes are schema-exact.
+    data = {k: v for k, v in composition.items() if k != "source_cell"}
+    return Expression.from_dict(data)._root
 
 
 def _occurrences_for_member(
@@ -1547,10 +1553,17 @@ def _member_source(
     extraction: Mapping[str, Any] | None,
     destination: str | None,
 ) -> str | None:
-    """Find the original member before applying a destination or a fill offset."""
+    """Find the original member before applying a destination or a fill offset.
+
+    Prefer an explicit ``source_cell`` stamped at extract time so members that
+    lower to the same expression (``$A$1+1`` vs ``A1+1``) stay distinct.
+    """
     if not extraction or extraction.get("form") != "set":
         return destination
     doc = composition.to_dict() if isinstance(composition, Expression) else composition
+    explicit = doc.get("source_cell") if isinstance(doc, Mapping) else None
+    if isinstance(explicit, str) and explicit:
+        return explicit
     expression = json.dumps(doc["expression"], sort_keys=True)
     matches = [
         item["cell"] for item in extraction.get("intermediates", [])

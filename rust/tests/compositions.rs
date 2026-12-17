@@ -2095,6 +2095,146 @@ fn place_scopes_set_form_occurrences_to_source_member_on_relocate() {
 }
 
 #[test]
+fn place_disambiguates_same_shape_set_members_by_source_cell() {
+    // B1=$A$1+1 and B2=A1+2: place b2 must keep relative A1, not borrow $A$1.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=$A$1+1"},
+                "B2": {"value": null, "formula": "=A1+2"},
+                "C1": {"value": null, "formula": "=B1+B2"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let ext = &result["extraction"];
+    let envelope = &result["composition"]["members"]["b2"];
+    assert_eq!(
+        envelope.get("source_cell").and_then(|v| v.as_str()),
+        Some("S!B2"),
+        "{envelope}"
+    );
+    let edits = place(envelope, &json!({}), "S!D1:D2", Some(ext)).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(first.starts_with("=(A1+2"), "{first}");
+    assert!(second.starts_with("=(A2+2"), "{second}");
+    // Identical lowered trees still resolve via source_cell.
+    let same: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=$A$1+1"},
+                "B2": {"value": null, "formula": "=A1+1"},
+                "C1": {"value": null, "formula": "=B1+B2"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let result2 = extract(&same, "S!C1", &inputs, "set", None, None);
+    let ext2 = &result2["extraction"];
+    let b2 = &result2["composition"]["members"]["b2"];
+    let edits2 = place(b2, &json!({}), "S!D1:D2", Some(ext2)).unwrap();
+    let first2 = edits2[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second2 = edits2[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(first2.starts_with("=(A1+1"), "{first2}");
+    assert!(second2.starts_with("=(A2+1"), "{second2}");
+}
+
+#[test]
+fn place_scopes_flattened_range_restore_to_source_set_member() {
+    // Placing b2 must restore B2's relative SUM, not B1's absolute $A$1:$A$2.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=SUM($A$1:$A$2)"},
+                "B2": {"value": null, "formula": "=SUM(A1:A2)+A1"},
+                "C1": {"value": null, "formula": "=B1+B2"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a1".into(), "S!A1".into());
+    inputs.insert("a2".into(), "S!A2".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let ext = &result["extraction"];
+    let envelope = &result["composition"]["members"]["b2"];
+    assert_eq!(
+        envelope.get("source_cell").and_then(|v| v.as_str()),
+        Some("S!B2"),
+        "{envelope}"
+    );
+    let edits = place(envelope, &json!({}), "S!D1:D2", Some(ext)).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(
+        first.contains("SUM(A1:A2)") && first.contains("+A1"),
+        "{first}"
+    );
+    assert!(
+        !first.contains("$A$1:$A$2") && !second.contains("$A$1:$A$2"),
+        "{first} {second}"
+    );
+    assert!(
+        second.contains("SUM(A2:A3)") && second.ends_with("+A2)"),
+        "{second}"
+    );
+}
+
+#[test]
 fn place_preserves_reversed_range_input_endpoints() {
     // Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy → SUM(A$2:A2)=3.
     let model: WorkbookModel = serde_json::from_value(json!({

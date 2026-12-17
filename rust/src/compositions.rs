@@ -1651,7 +1651,12 @@ pub fn extract(
             lowering.cache.insert(key.clone(), lowered.clone());
             let name = intermediate_names.get(key).cloned().unwrap_or(key.clone());
             match lowered.to_primitive().and_then(|e| e.to_dict()) {
-                Ok(doc) => {
+                Ok(mut doc) => {
+                    // Explicit source identity so place can disambiguate members
+                    // that lower to the same expression tree ($A$1+1 vs A1+1).
+                    if let Some(obj) = doc.as_object_mut() {
+                        obj.insert("source_cell".into(), json!(key));
+                    }
                     members.insert(name, doc);
                 }
                 Err(error) => {
@@ -2007,7 +2012,12 @@ fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
             "place a set member, not the whole set",
         ));
     }
-    let expr = PrimitiveExpression::from_dict(composition)
+    // Strip set-form place metadata; Expression envelopes are schema-exact.
+    let mut cleaned = composition.clone();
+    if let Some(obj) = cleaned.as_object_mut() {
+        obj.remove("source_cell");
+    }
+    let expr = PrimitiveExpression::from_dict(&cleaned)
         .map_err(|e| ToolkitError::new(e.code, e.message))?;
     Ok(primitive_to_comp(&expr))
 }
@@ -2737,13 +2747,19 @@ fn collect_input_ref_counts(node: &CompNode, counts: &mut BTreeMap<String, usize
 
 fn member_source<'a>(
     root: &CompNode,
-    composition: &Json,
+    composition: &'a Json,
     extraction: Option<&'a Json>,
     destination: Option<&'a str>,
 ) -> Result<Option<&'a str>, ToolkitError> {
     let Some(record) = extraction.filter(|e| e["form"] == "set") else {
         return Ok(destination);
     };
+    // Prefer explicit source_cell stamped at extract time.
+    if let Some(explicit) = composition.get("source_cell").and_then(|v| v.as_str()) {
+        if !explicit.is_empty() {
+            return Ok(Some(explicit));
+        }
+    }
     let members = record["intermediates"].as_array().into_iter().flatten();
     let matches: Vec<&str> = if members
         .clone()
