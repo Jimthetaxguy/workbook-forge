@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — TEXT 24-hour clocks (no meridiem)
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft 24-hour clocks: `H`/`HH` plus optional `M`/`MM` minutes /
+  `S`/`SS` and **no** `AM/PM` or `A/P`. Reuses the shared day-fraction →
+  clock arithmetic from the 12-hour path (serial half-second ties). Flips
+  former `text-unsupported-24h-clock-profile` to a hit; elapsed
+  `[h]`/`[mm]`/`[ss]` stay refused. Fixtures 4,723→4,732 (+9 on post-#396
+  `origin/main` @ `b8d74dc`). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT times prose + independent day-fraction /
+  TIME arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. 12-hour AM/PM subset unchanged from #394/#396.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries

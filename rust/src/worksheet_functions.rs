@@ -7596,7 +7596,7 @@ fn time_token_len(lower: &str) -> usize {
     }
 }
 
-fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), FormulaError> {
+fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, u32, bool), FormulaError> {
     if !serial.is_finite() {
         return Err(FormulaError::Num);
     }
@@ -7620,25 +7620,57 @@ fn clock_parts_from_serial(serial: f64) -> Result<(u32, u32, u32, bool), Formula
     if hour12 == 0 {
         hour12 = 12;
     }
-    Ok((hour12, minute, second, is_pm))
+    Ok((hour24, hour12, minute, second, is_pm))
 }
 
 fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
-    // 12-hour TEXT clocks with AM/PM or A/P. None when no meridiem so other
-    // paths refuse 24-hour clocks. Meridiem spelling is uppercase (Forge
-    // profile matching Microsoft's 1:29 PM overview shape).
-    let (meridiem_start, meridiem_end, full_ampm) = find_meridiem(format_text)?;
-    let before = &format_text[..meridiem_start];
-    let after = &format_text[meridiem_end..];
-    let remainder = format!("{before}{after}");
-    if find_meridiem(&remainder).is_some() || text_format_forbidden(&remainder) {
-        return Some(Err(FormulaError::Value));
-    }
-    let (hour12, minute, second, is_pm) = match clock_parts_from_serial(serial) {
+    // TEXT clocks: 12-hour with AM/PM or A/P, or 24-hour without meridiem.
+    // Meridiem spelling is uppercase (Forge profile matching Microsoft's
+    // 1:29 PM overview shape). None when there is no hour token or unrelated
+    // codes claim the format.
+    let meridiem = find_meridiem(format_text);
+    let (use_24h, meridiem_start, meridiem_end, full_ampm) =
+        if let Some((start, end, full)) = meridiem {
+            let before = &format_text[..start];
+            let after = &format_text[end..];
+            let remainder = format!("{before}{after}");
+            if find_meridiem(&remainder).is_some() || text_format_forbidden(&remainder) {
+                return Some(Err(FormulaError::Value));
+            }
+            (false, start, end, full)
+        } else {
+            if text_format_forbidden(format_text) {
+                return None;
+            }
+            let mut probe = 0usize;
+            let mut has_hour = false;
+            let lowercase = format_text.to_ascii_lowercase();
+            while probe < format_text.len() {
+                let lower = &lowercase[probe..];
+                let len = time_token_len(lower);
+                if len == 0 {
+                    probe += format_text[probe..].chars().next().unwrap().len_utf8();
+                    continue;
+                }
+                if &lower[..len] == "h" || &lower[..len] == "hh" {
+                    has_hour = true;
+                    break;
+                }
+                probe += len;
+            }
+            if !has_hour {
+                return None;
+            }
+            (true, 0usize, 0usize, false)
+        };
+    let (hour24, hour12, minute, second, is_pm) = match clock_parts_from_serial(serial) {
         Ok(parts) => parts,
         Err(error) => return Some(Err(error)),
     };
-    let meridiem = if full_ampm {
+    let hour = if use_24h { hour24 } else { hour12 };
+    let meridiem_text = if use_24h {
+        ""
+    } else if full_ampm {
         if is_pm { "PM" } else { "AM" }
     } else if is_pm {
         "P"
@@ -7650,8 +7682,8 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
     let lowercase = format_text.to_ascii_lowercase();
     let mut index = 0usize;
     while index < format_text.len() {
-        if index == meridiem_start {
-            output.push_str(meridiem);
+        if !use_24h && index == meridiem_start {
+            output.push_str(meridiem_text);
             index = meridiem_end;
             continue;
         }
@@ -7671,11 +7703,11 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
         match token {
             "hh" => {
                 saw_hour = true;
-                output.push_str(&format!("{hour12:02}"));
+                output.push_str(&format!("{hour:02}"));
             }
             "h" => {
                 saw_hour = true;
-                output.push_str(&hour12.to_string());
+                output.push_str(&hour.to_string());
             }
             "mm" => output.push_str(&format!("{minute:02}")),
             "m" => output.push_str(&minute.to_string()),
