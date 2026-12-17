@@ -66,13 +66,15 @@ profile 6 and widen accepted modes:
 | other `search_mode` | — | `#VALUE!` |
 
 Approximate profile (parity with dual engines): set extreme (not MATCH
-ordered-scan); same-type compare only; skip errors / mixed types;
-case-insensitive text; ties follow search direction. Anchor: Microsoft
-`XMATCH(4.5,{5,4,3,2,1},1)=1` → XLOOKUP next-larger over an equivalent range
-returns the paired return cell for `5`. Wildcard matching uses the same
-Workbook Forge work-budget profile the engines document (`5_000_000` steps;
-pattern length capped at Excel's 32,767 UTF-16 units), re-implemented inside
-the generated stdlib — not imported from Forge evaluator helpers.
+ordered-scan); same-type compare only; skip errors / mixed types / blanks
+(blank↔blank is not an approximate hit); case-insensitive text; ties follow
+search direction. Anchor: Microsoft `XMATCH(4.5,{5,4,3,2,1},1)=1` → XLOOKUP
+next-larger over an equivalent range returns the paired return cell for `5`.
+Wildcard matching uses the same Workbook Forge work-budget profile the engines
+document (`5_000_000` steps per formula evaluation, shared across every
+wildcard call inside that evaluation; pattern length capped at Excel's 32,767
+UTF-16 units), re-implemented inside the generated stdlib — not imported from
+Forge evaluator helpers.
 
 Profiles 6–23 remain exact-linear only for generated XLOOKUP. Array constants,
 computed arrays, 2-D returns, spill, and `XMATCH` source lowering stay outside

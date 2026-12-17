@@ -146,3 +146,48 @@ def test_packaged_compiler_defaults_to_graph_v24(tmp_path):
     )
     assert json.loads((bundle / "manifest.json").read_text())["source_subset_version"] == 24
     assert (bundle / "program.py").read_text().startswith(g.template("python", 24))
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+def test_approx_skips_blank_blank(tmp_path, language):
+    # Codex P2: blank lookup vs blank lookup-array cell is not an approximate hit.
+    node = g.from_excel(
+        g.parse_expression("=XLOOKUP(C1,A1:A2,B1:B2,99,1)"), "Calc", version=24
+    )
+    program = g.Program(
+        "Calc",
+        {
+            "'Calc'!A1": g.scalar(None),
+            "'Calc'!A2": g.scalar(None),
+            "'Calc'!B1": g.scalar(10),
+            "'Calc'!B2": g.scalar(20),
+            "'Calc'!C1": g.scalar(None),
+        },
+        {"'Calc'!D1": node},
+        ("Calc",),
+        24,
+    )
+    source = tmp_path / ("program.py" if language == "python" else "program.rs")
+    source.write_text(g.generate(program, language))
+    values = g.execute(source, language, {}, tmp_path / "bin")
+    assert values["'Calc'!D1"] == 99
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+def test_wildcard_budget_shared_across_calls_in_one_formula(tmp_path, language):
+    # Codex P2: two heavy wildcard XLOOKUPs in one formula share the 5e6 budget.
+    pattern = "z" + ("?" * 98) + "*"
+    formula = (
+        f'=XLOOKUP("{pattern}",A1:A30,B1:B30,1,2)'
+        f'+XLOOKUP("{pattern}",A1:A30,B1:B30,1,2)'
+    )
+    node = g.from_excel(g.parse_expression(formula), "Calc", version=24)
+    defaults = {}
+    for index in range(1, 31):
+        defaults[f"'Calc'!A{index}"] = g.scalar("a" * 1000)
+        defaults[f"'Calc'!B{index}"] = g.scalar(1)
+    program = g.Program("Calc", defaults, {"'Calc'!D1": node}, ("Calc",), 24)
+    source = tmp_path / ("program.py" if language == "python" else "program.rs")
+    source.write_text(g.generate(program, language))
+    values = g.execute(source, language, {}, tmp_path / "bin")
+    assert g.typed(values["'Calc'!D1"]) == g.typed({"error": "#VALUE!"})

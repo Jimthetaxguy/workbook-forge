@@ -6,7 +6,7 @@
  import math
  import re
  import sys
-@@ -444,6 +444,147 @@
+@@ -444,6 +444,145 @@
      return int(numeric)
  
  
@@ -31,8 +31,6 @@
 +        if candidate[1] is lookup[1]:
 +            return 0
 +        return -1 if (not candidate[1] and lookup[1]) else 1
-+    if candidate[0] == "z":
-+        return 0
 +    return None
 +
 +
@@ -154,7 +152,7 @@
  def xlookup(lookup, lookup_array, return_array, engine, if_not_found, match_mode, search_mode):
      lookup = blank() if lookup[0] == "m" else unref(lookup)
      if lookup[0] == "e":
-@@ -463,18 +604,33 @@
+@@ -463,18 +602,33 @@
          return match_mode
      if isinstance(search_mode, tuple):
          return search_mode
@@ -182,7 +180,7 @@
 +            return unref(return_values[found])
 +    else:
 +        indices = range(len(lookup_values)) if search_mode == 1 else range(len(lookup_values) - 1, -1, -1)
-+        budget = [5_000_000]
++        budget = engine.wildcard_work_remaining
 +        pattern_cache = [False]
 +        for index in indices:
 +            candidate = unref(lookup_values[index])
@@ -199,3 +197,22 @@
  
      fallback = unref(if_not_found(engine))
      if fallback[0] == "m":
+@@ -545,3 +699,4 @@
+         self.active = set()
+         self.cache_bytes = 0
+         self.materialized_bytes = 0
++        self.wildcard_work_remaining = [5_000_000]
+@@ -562,10 +717,13 @@
+             raise ValueError("resource_limit: dependency depth exceeds 96")
+         self.active.add(key)
+         previous = self.context
++        previous_wildcard = self.wildcard_work_remaining[0]
+         self.context = key.rsplit("!",1)[0] + "!"
++        self.wildcard_work_remaining[0] = 5_000_000
+         try:
+             value = unref(self.formulas[key](self))
+         finally:
+             self.context = previous
++            self.wildcard_work_remaining[0] = previous_wildcard
+         if value[0] == "z":
+             value = num(0.0)
