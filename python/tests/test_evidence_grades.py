@@ -489,3 +489,20 @@ def test_fixture_cases_accept_an_optional_evidence_grade(tmp_path):
     assert validate_case_evidence({
         "id": "x", "evidence": {"grade": "excel_observed", "excel_observation": observation.to_record()},
     }) == "excel_observed"
+
+
+def test_strict_export_gates_cosmetic_call_outside_its_arity(tmp_path):
+    """NA(1) calculates a Forge #VALUE! profile, so cosmetic does not exempt it."""
+    import dataclasses
+
+    workbook = _workbook()
+    sheet = next(item for item in workbook.sheets if item.name == "Forecast")
+    cell = sheet.cells["F4"]
+    expression = cell.formula.expression.replace("NA()", "NA(1)")
+    sheet.cells["F4"] = dataclasses.replace(cell, formula=dataclasses.replace(cell.formula, expression=expression))
+    with pytest.raises(EvidenceGateRefused) as caught:
+        export_canonical(workbook, tmp_path / "strict.xlsx", strict_evidence=True)
+    arity = [item for item in caught.value.refusals if item.function == "NA"]
+    assert [(item.address, item.profile_class, item.reason) for item in arity] == [
+        ("F4", "cosmetic", "arity_profile"),
+    ]
