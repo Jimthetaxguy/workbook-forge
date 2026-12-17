@@ -1,0 +1,23 @@
+--- source_runtime_v13.py
++++ source_runtime_v14.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v13."""
++"""Embedded independent Python runtime for generated source profile v14."""
+ import math
+ import re
+ import sys
+@@ -211,6 +211,15 @@
+         return error("#NUM!")
+ 
+ 
++def degrees_value(value):
++    value = number(value)
++    if value[0] == "e":
++        return value
++    factor = 180.0 / math.pi
++    return num(value[1] * factor)
++
++
+ def if_value(condition, engine, yes, no):
+     condition = unref(condition)
+     if condition[0] == "e":
