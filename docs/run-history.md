@@ -20,6 +20,21 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Evaluator peel (TEXTBEFORE/TEXTAFTER + delimiter)
+
+- **Change:** Behavior-preserving dual-engine move of `TEXTBEFORE` /
+  `TEXTAFTER` bodies into `worksheet_functions._text_extract_call` /
+  `worksheet_functions::text_extract`, plus shared
+  `_text_delimiter_matches` / `text_delimiter_matches` so TEXTSPLIT keeps
+  calling the relocated helper. Thin `_eval` / `eval_call` arms stay in the
+  entry modules; TEXTSPLIT early/array wiring stays put. No fixture /
+  catalog / version churn; neighbors (positional LEFT…EOMONTH, TEXT format,
+  REGEX*, COUP*, YEARFRAC) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked after
+  Python positional peel (#412).
+
 ## 2026-12-17 — Evaluator peel (Python positional text/date)
 
 - **Change:** Behavior-preserving Python-only move of `_function` bodies for

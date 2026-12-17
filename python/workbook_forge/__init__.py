@@ -2966,7 +2966,7 @@ def _eval(
         if name == "UNIQUE":
             return _unique_call(node.children, cells, sheet_name, budget)
         if name in {"TEXTBEFORE", "TEXTAFTER"}:
-            return _text_extract(name, node.children, cells, sheet_name, budget)
+            return _text_extract_call(name, node.children, cells, sheet_name, budget)
         if name == "TEXTSPLIT":
             return _textsplit_call(node.children, cells, sheet_name, budget)
         if name in _REGEX_FUNCTION_ARITY:
@@ -3638,165 +3638,6 @@ def _as_reference_argument(child: _Node, value: object, *, primitive: bool) -> o
     if primitive or _returns_reference(child):
         return _Range((value,), 1, 1)
     return value
-
-
-def _text_extract(
-    name: str,
-    arguments: tuple[_Node, ...],
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> object:
-    if not 2 <= len(arguments) <= 6:
-        return _arity(name, "2 through 6", len(arguments))
-
-    def read(index: int) -> tuple[object, bool] | ErrorValue:
-        if index >= len(arguments) or arguments[index].kind == "missing":
-            return None, False
-        value = _eval_value(arguments[index], cells, sheet_name, budget)
-        if isinstance(value, _Range):
-            return ErrorValue("#VALUE!", f"{name} arguments must be scalar in this evaluator")
-        return value, True
-
-    text_arg = read(0)
-    delimiter_arg = read(1)
-    if isinstance(text_arg, ErrorValue):
-        return text_arg
-    if isinstance(delimiter_arg, ErrorValue):
-        return delimiter_arg
-    text_value, _ = text_arg
-    delimiter_value, _ = delimiter_arg
-    if isinstance(text_value, ErrorValue):
-        return text_value
-    if isinstance(delimiter_value, ErrorValue):
-        return delimiter_value
-    text = _text(text_value)
-    if isinstance(text, ErrorValue):
-        return text
-    delimiter = _text(delimiter_value)
-    if isinstance(delimiter, ErrorValue):
-        return delimiter
-
-    instance_arg = read(2)
-    if isinstance(instance_arg, ErrorValue):
-        return instance_arg
-    instance_value, instance_present = instance_arg
-    instance_number = 1
-    if instance_present:
-        number = _number(instance_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if isinstance(number, float):
-            if not math.isfinite(number) or not number.is_integer():
-                return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
-            number = int(number)
-        if not isinstance(number, int) or number == 0:
-            return ErrorValue("#VALUE!", f"{name} instance_num must be a non-zero integer")
-        instance_number = number
-
-    match_arg = read(3)
-    if isinstance(match_arg, ErrorValue):
-        return match_arg
-    match_value, match_present = match_arg
-    match_mode = 0
-    if match_present:
-        number = _number(match_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if number not in (0, 1):
-            return ErrorValue("#VALUE!", f"{name} match_mode must be 0 or 1")
-        match_mode = int(number)
-
-    end_arg = read(4)
-    if isinstance(end_arg, ErrorValue):
-        return end_arg
-    end_value, end_present = end_arg
-    match_end = 0
-    if end_present:
-        number = _number(end_value)
-        if isinstance(number, ErrorValue):
-            return number
-        if number not in (0, 1):
-            return ErrorValue("#VALUE!", f"{name} match_end must be 0 or 1")
-        match_end = int(number)
-
-    if text == "":
-        return ""
-    if abs(instance_number) > len(text):
-        return ErrorValue("#VALUE!", f"{name} instance_num exceeds the text length")
-
-    if delimiter == "":
-        if abs(instance_number) != 1:
-            return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
-        if name == "TEXTBEFORE":
-            return "" if instance_number > 0 else text
-        return text if instance_number > 0 else ""
-
-    matches = _text_delimiter_matches(text, delimiter, match_mode == 1)
-    if match_end and not any(end == len(text) for _, end in matches):
-        matches.append((len(text), len(text)))
-    match_index = instance_number - 1 if instance_number > 0 else instance_number
-    if match_index < 0:
-        match_index += len(matches)
-    if not 0 <= match_index < len(matches):
-        return _text_extract_fallback(name, arguments, cells, sheet_name, budget)
-    start, end = matches[match_index]
-    return text[:start] if name == "TEXTBEFORE" else text[end:]
-
-
-def _text_extract_fallback(
-    name: str,
-    arguments: tuple[_Node, ...],
-    cells: Mapping[str, Scalar],
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> object:
-    if len(arguments) < 6 or arguments[5].kind == "missing":
-        return ErrorValue("#N/A", f"{name} delimiter was not found")
-    fallback = _eval_value(arguments[5], cells, sheet_name, budget)
-    if isinstance(fallback, _Range):
-        return ErrorValue("#VALUE!", f"{name} if_not_found must be scalar in this evaluator")
-    return fallback
-
-
-def _text_delimiter_matches(
-    text: str, delimiter: str, case_insensitive: bool
-) -> list[tuple[int, int]]:
-    if not case_insensitive:
-        matches: list[tuple[int, int]] = []
-        cursor = 0
-        while (found := text.find(delimiter, cursor)) >= 0:
-            matches.append((found, found + len(delimiter)))
-            cursor = found + len(delimiter)
-        return matches
-
-    folded_parts: list[str] = []
-    source_starts: list[int] = []
-    source_ends: list[int] = []
-    for source_index, character in enumerate(text):
-        folded = character.casefold()
-        folded_parts.append(folded)
-        source_starts.extend([source_index] * len(folded))
-        source_ends.extend([source_index + 1] * len(folded))
-    folded_text = "".join(folded_parts)
-    folded_delimiter = delimiter.casefold()
-    matches = []
-    cursor = 0
-    while (found := folded_text.find(folded_delimiter, cursor)) >= 0:
-        end_offset = found + len(folded_delimiter)
-        begins_at_character_boundary = (
-            found == 0 or source_starts[found] != source_starts[found - 1]
-        )
-        ends_at_character_boundary = (
-            end_offset == len(source_starts)
-            or source_starts[end_offset - 1] != source_starts[end_offset]
-        )
-        if begins_at_character_boundary and ends_at_character_boundary:
-            matches.append((source_starts[found], source_ends[end_offset - 1]))
-            cursor = end_offset
-        else:
-            cursor = found + 1
-    return matches
 
 
 def _textsplit_call(
@@ -5036,6 +4877,8 @@ from .worksheet_functions import (  # noqa: E402
     _payment_component_call,
     _cumulative_payment_call,
     _positional_text_date_call,
+    _text_extract_call,
+    _text_delimiter_matches,
 )
 
 # Rank 13: table-keyed worksheet families share one name→handler map.
