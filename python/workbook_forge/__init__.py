@@ -5673,18 +5673,16 @@ def _function(
         if settlement >= maturity:
             return ErrorValue("#NUM!", "settlement must be earlier than maturity")
 
+        from .worksheet_functions import _coupon_days_bs, _coupon_period_days
+
         schedule = _coupon_schedule(settlement, maturity, frequency)
-        days_bs = (
-            _days360_serials(schedule.previous, settlement, european=(basis == 4))
-            if basis in (0, 4)
-            else settlement - schedule.previous
-        )
+        days_bs = _coupon_days_bs(schedule.previous, settlement, basis)
         if name == "COUPDAYBS":
             return days_bs
         if name == "COUPDAYS":
-            if basis == 1:
-                return schedule.next - schedule.previous
-            return 365.0 / frequency if basis == 3 else 360 // frequency
+            return _coupon_period_days(
+                schedule.previous, schedule.next, frequency, basis
+            )
         if name == "COUPDAYSNC":
             if basis == 0:
                 period_days = 360 // frequency

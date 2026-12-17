@@ -5593,7 +5593,12 @@ pub(super) fn discount_maturity_call(
 const YIELD_NEWTON_MAX_ITERATIONS: usize = 100;
 const YIELD_NEWTON_TOLERANCE: f64 = 1e-10;
 
-fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i32) -> f64 {
+pub(super) fn coupon_period_days(
+    previous: i64,
+    next_coupon: i64,
+    frequency: i64,
+    basis: i32,
+) -> f64 {
     if basis == 1 {
         (next_coupon - previous) as f64
     } else if basis == 3 {
@@ -5603,7 +5608,7 @@ fn coupon_period_days(previous: i64, next_coupon: i64, frequency: i64, basis: i3
     }
 }
 
-fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
+pub(super) fn coupon_days_bs(previous: i64, settlement: i64, basis: i32) -> f64 {
     if basis == 0 || basis == 4 {
         days_360_between(previous, settlement, basis == 4) as f64
     } else {

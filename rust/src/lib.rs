@@ -4607,25 +4607,18 @@ fn coupon_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value
     }
 
     let schedule = coupon_schedule(settlement, maturity, frequency)?;
-    let days_bs = if basis == 0 || basis == 4 {
-        days_360_between(schedule.previous, settlement, basis == 4)
-    } else {
-        settlement - schedule.previous
-    };
+    let days_bs = worksheet_functions::coupon_days_bs(schedule.previous, settlement, basis as i32);
     let result = match name {
-        "COUPDAYBS" => days_bs as f64,
-        "COUPDAYS" => {
-            if basis == 1 {
-                (schedule.next - schedule.previous) as f64
-            } else if basis == 3 {
-                365.0 / frequency as f64
-            } else {
-                (360 / frequency) as f64
-            }
-        }
+        "COUPDAYBS" => days_bs,
+        "COUPDAYS" => worksheet_functions::coupon_period_days(
+            schedule.previous,
+            schedule.next,
+            frequency,
+            basis as i32,
+        ),
         "COUPDAYSNC" => {
             if basis == 0 {
-                (360 / frequency - days_bs) as f64
+                (360 / frequency) as f64 - days_bs
             } else if basis == 4 {
                 days_360_between(settlement, schedule.next, true) as f64
             } else {
