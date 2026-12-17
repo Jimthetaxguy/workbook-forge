@@ -1,0 +1,44 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/int-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's INT examples and the shared Forge scalar numeric coercer documented in catalog/formulas.json. These are implementation fixtures, not Excel observations. INT floors toward negative infinity (negative fractions move away from zero).",
+  "sheet": "Calc",
+  "values": {
+    "A1": 2.7,
+    "A2": null,
+    "A3": true,
+    "A4": "8.9",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=INT(8.9)",
+    "B2": "=INT(-8.9)",
+    "B3": "=INT(8)",
+    "B4": "=INT(-8)",
+    "B5": "=INT(0.5)",
+    "B6": "=INT(-0.5)",
+    "B7": "=INT(A1)",
+    "B8": "=INT(A2)",
+    "B9": "=INT(A3)",
+    "B10": "=INT(A4)",
+    "B11": "=INT(A5)",
+    "B12": "=INT(A6)"
+  },
+  "expected": {
+    "B1": 8,
+    "B2": -9,
+    "B3": 8,
+    "B4": -8,
+    "B5": 0,
+    "B6": -1,
+    "B7": 2,
+    "B8": 0,
+    "B9": 1,
+    "B10": 8,
+    "B11": {"error": "#VALUE!"},
+    "B12": {"error": "#N/A"}
+  }
+}

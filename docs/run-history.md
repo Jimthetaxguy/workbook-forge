@@ -821,6 +821,20 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   `semantic` pilot names; insights appendix regenerated.
 - **Left unclassified:** all other implemented functions; still zero
   `excel_observed`.
+## 2026-12-16 — Source compiler profile 11 INT
+
+- **Change:** Added scalar `INT` to generated-source profile 11 for independent
+  Rust and Python runtimes. Profiles 2–10 stay frozen; packaged CLI default
+  moves to `graph-v11`. Exactly one scalar argument; shared Forge numeric
+  coercer (blank/Boolean/numeric text); floor toward −∞; ranges refused at
+  compile time.
+- **Expected values:** Microsoft INT examples (`INT(8.9)=8`, `INT(-8.9)=-9`)
+  plus independent coercion arithmetic — never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Inventory names
+  outside SUM/IF/IFERROR/AVERAGE/XLOOKUP/ABS/SIGN/SQRT/LOG10/INT remain
+  `translated_source: not_implemented`. Profile 6 XLOOKUP stays exact-linear
+  in generated source.
+
 ## 2026-12-16 — Source compiler profile 10 LOG10
 
 - **Change:** Added scalar `LOG10` to generated-source profile 10 for independent

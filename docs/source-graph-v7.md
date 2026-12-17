@@ -2,10 +2,10 @@
 
 Profile 7 extends the versioned generated-source dialect with `ABS` while
 leaving profiles 2–6 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v10` after profile 10; pass `--profile graph-v7` for this
+defaults to `graph-v11` after profile 11; pass `--profile graph-v7` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=7` is supplied. Current tip: [source profile 10](source-graph-v10.md).
+graph-v2 unless `version=7` is supplied. Current tip: [source profile 11](source-graph-v11.md).
 
 ## Source runtime version matrix
 
@@ -25,6 +25,7 @@ assembled by `source_graph.template`.
 | 8 | `source_runtime_v8.py.udiff` | `source_runtime_v8.rs.udiff` | [source-graph-v8.md](source-graph-v8.md) | Scalar SIGN |
 | 9 | `source_runtime_v9.py.udiff` | `source_runtime_v9.rs.udiff` | [source-graph-v9.md](source-graph-v9.md) | Scalar SQRT |
 | 10 | `source_runtime_v10.py.udiff` | `source_runtime_v10.rs.udiff` | [source-graph-v10.md](source-graph-v10.md) | Scalar LOG10 |
+| 11 | `source_runtime_v11.py.udiff` | `source_runtime_v11.rs.udiff` | [source-graph-v11.md](source-graph-v11.md) | Scalar INT |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v7
@@ -57,7 +58,8 @@ here.
 Every inventory name outside
 `SUM` / `IF` / `IFERROR` / `AVERAGE` / `XLOOKUP` / `ABS` still has
 `translated_source: not_implemented` in `catalog/compiler-coverage.v1.json`
-for this profile; profile 8 adds `SIGN`, profile 9 adds `SQRT`, and profile 10 adds `LOG10`. Profile 6 XLOOKUP remains exact-linear
+for this profile; profile 8 adds `SIGN`, profile 9 adds `SQRT`, profile 10 adds
+`LOG10`, and profile 11 adds `INT`. Profile 6 XLOOKUP remains exact-linear
 only in generated source (engines may implement additional match modes).
 `MIN`/`MAX`/`LEN` and other dual-engine functions are still deferred to later
 profiles.
