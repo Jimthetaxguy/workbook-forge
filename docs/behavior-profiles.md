@@ -148,15 +148,15 @@ Boundaries that this rule does not change, and limits of the rule itself:
 - `IFNA` does not do the same in either engine. Microsoft's [IFNA page](https://support.microsoft.com/en-us/excel/functions/ifna-function) says "If value or value_if_na is an empty cell, IFNA treats it as an empty string value ("")." Both engines instead keep the empty cell as an empty reference: `=ISBLANK(IFNA(A1,1))` is TRUE while `=ISBLANK(IFERROR(A1,1))` is FALSE. That is older than this rule and was not changed. One result that depends on it did move: `=AVERAGE(IFNA(A1,0),10)` with `A1` empty was 5 and is now 10 in both engines. Neither value follows from Microsoft's sentence, under which the result would be `#VALUE!` as for `IFERROR`, so no fixture pins it.
 - Nothing here was observed in Excel. The `IFERROR` and `IFNA` cases are the first to check there: it is a judgement that has not been verified, not a fact, that these two functions may hand back a value and not a reference in Excel, in which case `=SUM(IFERROR(A1,0))` with `A1` holding TRUE would be 1 there and not 0.
 - `INDEX` accepts one cell or a typed value as its first argument in both engines. One cell is a reference of one row and one column, as on Microsoft's INDEX page, so `=INDEX(A1,1)` is the value of `A1`, `=INDEX(A1,2)` is `#REF!`, and directly inside `SUM` or `AVERAGE` the result is a reference: `=SUM(INDEX(A1,1),2)` with `A1` holding TRUE is 2. A typed value is an array of one element and stays typed: `=SUM(INDEX(TRUE,1))` is 1, `=SUM(INDEX("5",1))` is 5 and `=AVERAGE(INDEX(TRUE,1),10)` is 5.5, the same as the typed values without `INDEX`. The typed-value half was not observed in Excel. Until 2026-12-08 the Python engine returned `#VALUE!` for both forms, and Rust read `INDEX` over one cell inside `SUM` and `AVERAGE` as a typed value.
-- The same Rust `INDEX` result placed behind `IF`, `IFERROR`, `IFNA`, `IFS`, `SWITCH`, `CHOOSE` or `XLOOKUP` is not covered by the item above. The selecting function marks every `INDEX` result as a reference, and `SUM` and `AVERAGE` now honor that mark, so `=SUM(IF(TRUE,INDEX(TRUE,1)))` is 0 in Rust (it was 1) and `=SUM(IF(TRUE,INDEX(A1,1)),2)` with `A1` holding the text `bad` is 2 in Rust (it was `#VALUE!`). Python returned `#VALUE!` for both until its `INDEX` accepted one cell and a typed value on 2026-12-08, and now gives the Rust results. Telling the two kinds of `INDEX` result apart behind a selecting function needs a second mark, or a change to what `COUNT`, `AND` and `OR` read, and neither was made. The mark reaches further than `SUM` and `AVERAGE`. With `A1` empty, the Rust `INDEX(A1,1)` behind a selecting function is now an empty reference to the functions listed above for a selected empty cell: in Rust `=COUNTIF(IF(TRUE,INDEX(A1,1)),"")` is 1, `=SUMIF(IF(TRUE,INDEX(A1,1)),"<>zz")` and `=SUMIFS(IF(TRUE,INDEX(A1,1)),IF(TRUE,INDEX(A1,1)),"<>zz")` are 0, `=AVERAGEIF(IF(TRUE,INDEX(A1,1)),"<>zz")` is `#DIV/0!`, and `=RANK(4,IF(TRUE,INDEX(A1,1)))`, `=RANK.EQ(4,IF(TRUE,INDEX(A1,1)))` and `=HLOOKUP(4,IF(TRUE,INDEX(A1,1)),1)` are `#N/A`. Python returned `#VALUE!` for each until 2026-12-08 and now agrees with Rust, and a second review found Rust returned `#VALUE!` for each before this rule. The counts that follow describe the engines before that Python change. That review ran 440,660 formulas built around `INDEX` and counted 5,259 new differences between the engines of this kind (`SUM` 2,263, `AVERAGE` 2,068, `COUNTIF` 232, and 116 each for `SUMIF`, `SUMIFS`, `AVERAGEIF`, `RANK`, `RANK.EQ` and `HLOOKUP`), every one with `INDEX` over a typed value, one cell or a selected cell. Most lost an agreement on `#VALUE!`. A few lost an agreement on a number: `=AVERAGE(IFERROR(INDEX(A1,1),0),10)` with `A1` holding FALSE was 5 in both engines and became 10 in Rust while Python stayed at 5; both give 10 since 2026-12-08.
+- `INDEX` carries a second mark so typed and reference results stay distinct behind selecting functions and for `COUNT`/`AND`/`OR`. Over a range, cell, or always-reference expression such as one-cell `OFFSET` (which returns a bare scalar and relies on AST `returns_reference`), `INDEX` returns reference provenance (`_Referenced` / `CalcValue::Referenced`); over a typed value or computed array it stays typed. Selecting functions (`IF`, `IFERROR`, `IFNA`, `IFS`, `SWITCH`, `CHOOSE`, `XLOOKUP`) pass that mark through instead of treating every `INDEX` as a reference. So `=SUM(IF(TRUE,INDEX(TRUE,1)))` is 1, `=COUNT(INDEX(OFFSET(A1,0,0),1))` with `A1` holding TRUE is 0 like `=COUNT(OFFSET(A1,0,0))`, and `=SUM(IF(TRUE,INDEX(A1,1)),2)` with `A1` holding the text `bad` is 2. With `A1` empty, `INDEX(A1,1)` behind a selecting function is still an empty reference: `=COUNTIF(IF(TRUE,INDEX(A1,1)),"")` is 1, and the `SUMIF`/`SUMIFS`/`AVERAGEIF`/`RANK`/`RANK.EQ`/`HLOOKUP` empty-reference cases stay as listed for selected empty cells. Until the second mark, selecting functions marked every `INDEX` result as a reference, so `=SUM(IF(TRUE,INDEX(TRUE,1)))` was 0. The typed half was not observed in Excel.
 - `XLOOKUP` accepts one cell or a typed value as `lookup_array` and `return_array` in both engines: Microsoft's XLOOKUP page calls each "the array or range", and one cell is a range of one cell. `=XLOOKUP(1,A1,B1)` is the value of `B1` when `A1` holds 1 and `#N/A` otherwise. A cell found in a one-cell return range is a reference, so with `C1` holding 1 and `A1` holding the text `bad`, `=SUM(XLOOKUP(1,C1,A1))` is 0 and `=AVERAGE(XLOOKUP(1,C1,A1),10)` is 10. A typed value as `return_array` stays typed: `=SUM(XLOOKUP(1,1,TRUE))` is 1. The typed-value half was not observed in Excel. Until 2026-12-09 the Python engine returned `#VALUE!` for all of these. A one-dimensional computed array is the same array: `=XLOOKUP(2,{1,2,3},{10,20,30})` is 20, a miss is `#N/A` unless `if_not_found` is supplied, and `search_mode` -1 starts at the last item. `XMATCH` uses that lookup array too, so `=XMATCH(2,{1,2,3})` is 2. The found array item is a value, not a cell, so `=SUM(XLOOKUP(1,{1},{TRUE}))` is 1. A two-dimensional lookup array stays `#VALUE!`. A multi-column (or multi-row) return aligned on a one-dimensional lookup returns a bounded `ArrayValue` row or column without worksheet spill: `=XLOOKUP(2,{1;2;3},{10,100;20,200;30,300})` is the 1×2 array `{20,200}`.
 - `XLOOKUP`/`XMATCH` match modes: exact (`0`, default), approximate next-smaller (`-1`) and next-larger (`1`), and wildcard (`2`) with linear `search_mode` `1`/`-1`. Approximate picks the extreme qualifying same-type value (Microsoft's `XMATCH(4.5,{5,4,3,2,1},1)` → 1); ties follow search direction; error cells and mixed types are skipped; text order is case-insensitive. This is not MATCH's ordered-scan approximate profile. Binary `search_mode` `±2` is a typed `unsupported_formula` refusal. None of these modes was observed in Excel.
 - `MATCH`, `XMATCH` and `VLOOKUP` accept the same typed-scalar one-element array profile in both engines: `=MATCH(1,1,0)` and `=XMATCH(1,1)` are 1, and `=VLOOKUP(1,1,1,FALSE)` is 1. Rust already flattened scalars; Python previously returned `#VALUE!` for those forms while XLOOKUP already wrapped them. A miss stays `#N/A` (`=MATCH(1,TRUE,0)`), and a column past a one-cell VLOOKUP table stays `#REF!`. `HLOOKUP` still refuses a typed scalar table (`=HLOOKUP(1,1,1)` is `#VALUE!` in both). The typed-scalar half was not observed in Excel.
 - Approximate `MATCH` type 1 and `VLOOKUP` TRUE scan left to right for the last value ≤ the lookup among same-type cells, and stop at the first same-type value that is greater (Microsoft requires an ascending array/column). Exact hits do not end the scan early, so duplicate keys and unsorted tails that stay ≤ the lookup keep the last qualifying row (same rule in both engines). Type -1 scans for the last value ≥ the lookup and stops at the first smaller value (descending required). Microsoft's MATCH example `=MATCH(40,B2:B5,-1)` on ascending 25/38/40/41 is `#N/A` in both engines. Rust previously took the last qualifying value without that stop (wrong-order ranges could disagree with Python); Python VLOOKUP previously broke on the first exact hit. Logical values among numbers are skipped (same-type profile; Python must not treat `TRUE` as `1`). `HLOOKUP` approximate still takes the rightmost qualifying value regardless of row order; Microsoft warns unsorted rows may be wrong, so those results stay unasserted as Excel fact.
 - `INDEX` over an array constant selects from it in both engines. Microsoft's array form says the array is a range of cells or an array constant, and the example `=INDEX({1,2;3,4},0,2)` returns 2 and 4. `=INDEX({1,2},1,2)` is 2, the value in row 1 and column 2. The result is a value, not a reference, so `=SUM(INDEX({TRUE},1,1))` is 1. An error in `row_num`, `column_num` or `area_num` is still returned first: `=INDEX({1,2},1/0)` is `#DIV/0!`. A position outside the array is `#REF!`. With one row and no `column_num`, the single position is the column, as in Excel: `=INDEX({1,2},2)` is 2 and `=INDEX(A1:C1,2)` is `B1`. Microsoft's `WorksheetFunction.Index` page gives `INDEX(reference,column_num)` for a single row reference; the array-constant case was reported from Excel and has no committed receipt. A position past the last column is `#REF!`, so `=INDEX({1,2},3)` is `#REF!`. Leaving the row blank selects the same column: `=INDEX(A1:C1,,2)` and `=INDEX({1,2},,2)` are column 2. The same page makes `column_num` optional for a one-column reference, and returns the whole area when both positions are omitted.
-- `COUNT`, `AND`, `OR`, `XOR` and the range statistics still read every `INDEX` result as a reference in Rust, as they did before this rule, including `INDEX` over a typed value: `=COUNT(INDEX(TRUE,1))` is 0 while `=COUNT(TRUE)` is 1, and `=AND(INDEX("x",1),TRUE)` is TRUE while `=AND("x",TRUE)` is `#VALUE!`. Python gives the same results since its `INDEX` accepted a typed value on 2026-12-08.
+- `COUNT`, `AND`, `OR`, `XOR` and the range statistics honor the INDEX second mark: `=COUNT(INDEX(TRUE,1))` is 1 like `=COUNT(TRUE)`, and `=AND(INDEX("x",1),TRUE)` is `#VALUE!` like `=AND("x",TRUE)`, while `=COUNT(INDEX(A1,1))` with `A1` holding TRUE is 0 and `=AND(INDEX(A1,1),TRUE)` with `A1` holding `x` is TRUE. Before the second mark every `INDEX` was read as a reference, so typed forms disagreed with the bare typed values.
 - `MIN` and `MAX` ignore every value that is not a number, typed or referenced, so `=MIN(TRUE,5)` and `=MAX("7",5)` are 5. Microsoft's [MIN page](https://support.microsoft.com/en-us/office/min-function-61635d12-920f-4ce2-a70f-96f202dcc152) says "Logical values and text representations of numbers that you type directly into the list of arguments are counted." That older gap is not a selected-reference question and is left as it was.
-- A one-cell reference returned by `INDEX` is not accepted as an `HLOOKUP` table (`=HLOOKUP(1,INDEX(A1:A2,1),1)` is `#VALUE!` in both engines). Criteria ranges accept that same one-cell `INDEX` (and `OFFSET`) in both engines: with `A1` holding 1, `=COUNTIF(INDEX(A1:A2,1),1)` is 1. Rust previously returned `#VALUE!` for that form because `criteria_grid` only treated a direct `Ref` as a one-cell range; it now uses the same reference-expression rule as `SUM`/`AVERAGE` (`returns_reference`). A typed literal where a criteria or sum range belongs is `#VALUE!` in both engines (`=COUNTIF(1,1)`, `=SUMIF(A1,1,2)`): Microsoft's COUNTIF/SUMIF pages ask for a range of cells. Python wraps worksheet cells, INDEX/OFFSET, and IF-family selected references into a one-cell range before `_function` strips `_Referenced`; bare typed scalars are refused. `=COUNTIF(IF(TRUE,A1),1)` stays 1; `=COUNTIF(IF(TRUE,1),1)` is `#VALUE!`.
+- A one-cell `INDEX` keeps reference provenance, so `HLOOKUP` accepts it as a one-by-one table the same way as a direct cell: with `A1` holding 1, `=HLOOKUP(1,INDEX(A1:A2,1),1)` is 1 like `=HLOOKUP(1,A1,1)`. Typed `INDEX` is not a table (`=HLOOKUP(1,INDEX(TRUE,1),1)` is `#VALUE!`). Criteria ranges accept that same one-cell `INDEX` (and `OFFSET`): `=COUNTIF(INDEX(A1:A2,1),1)` is 1. A typed literal or typed `INDEX` where a criteria or sum range belongs is `#VALUE!` (`=COUNTIF(1,1)`, `=COUNTIF(INDEX(TRUE,1),1)`, `=SUMIF(A1,1,2)`): Microsoft's COUNTIF/SUMIF pages ask for a range of cells. Python wraps worksheet cells, reference-marked INDEX/OFFSET, and IF-family selected references into a one-cell range before `_function` strips `_Referenced`; bare typed scalars stay refused. `=COUNTIF(IF(TRUE,A1),1)` stays 1; `=COUNTIF(IF(TRUE,1),1)` is `#VALUE!`.
 - The source compiler runtimes (profiles 3 to 6) read a selected cell as a value, so compiled `SUM(IF(TRUE,A1))` still counts a logical value in `A1`. Those runtimes are versioned and were not changed.
 
 ### Criteria and conditional aggregation
@@ -526,18 +526,26 @@ kernels from the distributions batch. Paired actual/expected cells for
 Microsoft's paired / two-sample equal-variance / unequal-variance forms;
 `tails` is 1 or 2. `PERCENTILE.INC`/`EXC` and `QUARTILE.INC`/`EXC` use the
 documented inclusive vs exclusive rank formulas; exclusive `k` must satisfy
-`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Linear regression helpers
+`1/(n+1) ≤ k ≤ n/(n+1)` (endpoints return min/max) or `#NUM!`. Compatibility
+aliases `PERCENTILE`/`QUARTILE` dispatch to the inclusive forms.
+`STDEV`/`STDEVP`/`VAR`/`VARP` are the compatibility aliases of
+`STDEV.S`/`STDEV.P`/`VAR.S`/`VAR.P` under the same typed-arg vs ref/array
+ignore and sample-size floor rules. Linear regression helpers
 (`SLOPE`/`INTERCEPT`/`FORECAST.LINEAR`/`STEYX`/`RSQ`) and
 `CORREL`/`PEARSON`/`COVARIANCE.*` pair only numeric cells at matching
 positions. `MODE.MULT` returns every mode that shares the highest frequency
 as a column array (no spill placement). `KURT` uses Microsoft's sample excess
-kurtosis formula. `PROB` sums matching probabilities and requires the
+kurtosis formula. Descriptive / moment siblings `AVEDEV`/`DEVSQ`/`GEOMEAN`/
+`HARMEAN`/`TRIMMEAN`/`SKEW`/`SKEW.P`/`FISHER`/`FISHERINV` share the same
+range-statistics collector profiles (dual-engine hand kernels; Microsoft
+sample pins where published). `PROB` sums matching probabilities and requires the
 probability range to total 1 within a 1e-9 tolerance. `FREQUENCY` returns a
 vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
 (and compatibility PMF forms) truncate count arguments toward zero.
 `MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA` count logicals in references
 and ignore text there; empty `MAXA`/`MINA` return 0. `LOGINV` is the
-compatibility alias of `LOGNORM.INV`. Database `D*` functions match criteria
+compatibility alias of `LOGNORM.INV`. Database `D*` functions (`DSUM`…`DPRODUCT`, plus variance
+remainders `DSTDEV`/`DSTDEVP`/`DVAR`/`DVARP`) match criteria
 rows with OR across rows and AND within a row; bare text criteria are
 begins-with matches; blank criteria cells are unconstrained; computed criteria
 formulas are not evaluated. `LINEST`/`LOGEST`/`TREND`/`GROWTH` cover the
@@ -553,12 +561,50 @@ warns they may be wrong) and skips error cells in the lookup vector.
 `BESSELI`/`BESSELK`/`BESSELY` are dual-engine via independent series (Microsoft
 examples compared after `ROUND`). `BESSELJ` stays catalog-only: Microsoft's
 printed `BESSELJ(1.9,2)=0.329925829` disagrees with independent
-`J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it. `LET`
+`J_2(1.9)≈0.329925728` at ~1e-7 until an Excel observation settles it.
+`PHI`/`GAUSS` share the normal special-function kernels beside
+`STANDARDIZE`/`NORM.S.*`. `GAMMALN`/`GAMMALN.PRECISE` use the Lanczos
+\(\ln|\Gamma|\) path already profiled with the gamma / ERF family;
+`GAMMA` is the matching \(\Gamma\) surface on that path. Compatibility
+`CHIDIST`/`CHIINV` alias `CHISQ.DIST.RT`/`CHISQ.INV.RT` (same truncated-df
+/ refuse kernels). `RANK.AVG` averages tied ranks on the same collector as `RANK.EQ`;
+`PERCENTRANK.INC`/`EXC` (and compatibility `PERCENTRANK`) follow the
+inclusive/exclusive percent-rank formulas beside the percentile/quartile
+family. `CONVERT` uses the shared Microsoft unit table with metric/binary
+prefixes (unknown or mismatched units refuse); `DELTA`/`GESTEP` are the
+exact Kronecker / unit-step engineering predicates (optional second
+argument defaults to 0). `SQRTPI` uses the shared scalar numeric coercer
+(`#NUM!` for `number < 0`) with independent \(\sqrt{n\pi}\). `ARABIC`/
+`ROMAN` convert Roman↔Arabic (ROMAN concise-form replacement tables;
+ARABIC trim/case/minus refuse). `MULTINOMIAL` truncates args toward zero
+and uses an exact-integer factorial ratio. `SERIESSUM` is the power-series
+sum; a negative base with a non-integer exponent returns `#NUM!` (Forge;
+no complex leak). `SUMX2MY2`/`SUMX2PY2`/`SUMXMY2` are pairwise array sums
+(length mismatch → `#N/A`; ignore text/logical/blank, keep zeros). `LET`
 binds names at runtime (not LAMBDA closures); name values that are Excel
 errors are stored as values so `IFERROR`/`IFNA` in a later pair or the
 calculation can catch them, and an unused error binding does not poison the
 result. `VALUETOTEXT` General digits use uppercase `E` exponents (shared with
-`COMPLEX` / `xlsx_features.general_text`). `ARRAYTOTEXT`, `FORECAST.ETS*`,
-cube, web, and LAMBDA runtime remain catalog-only. None of this has been
-spot-checked in Excel.
+`COMPLEX` / `xlsx_features.general_text`). Beyond `COMPLEX`/`IMABS`, the
+remaining `IM*` arithmetic/parts/trig/log surfaces (`IMSUM`/`IMPRODUCT`/
+`IMSUB`/`IMDIV`, `IMREAL`/`IMAGINARY`/`IMCONJUGATE`/`IMARGUMENT`,
+`IMSQRT`/`IMEXP`/`IMLN`/`IMLOG10`/`IMLOG2`/`IMPOWER`, `IMSIN`/`IMCOS`/
+`IMTAN`) and hyperbolic/reciprocal siblings (`IMCOSH`/`IMSINH`,
+`IMCOT`/`IMCSC`/`IMSEC`, `IMCSCH`/`IMSECH`) share that inumber
+parse/format path (unit-imag spelling; `IMARGUMENT` of zero → `#DIV/0!`;
+`IMSUM`/`IMPRODUCT` flatten ranges/arrays). Compatibility aliases
+(`BETADIST`, `GAMMAINV`, `CRITBINOM`, `BINOM.INV`, `HYPGEOMDIST`,
+`NEGBINOMDIST`, `CHITEST`, `FTEST`, `TTEST`, `ZTEST`, `CONFIDENCE`,
+`COVAR`, `MODE`, …) dispatch to the same kernels already profiled above.
+Workbook-metadata helpers `FORMULATEXT`/`ISFORMULA`/`ISREF`/`SHEET`/
+`SHEETS` use the authored-formula and sheet-order pack documented in
+[run-history.md](run-history.md) (evaluate `formulas=` / `sheet_names=`;
+authored `cell.formula` casing/spacing; out-of-grid `ISREF` false under
+standalone evaluate; single-sheet `SHEETS`; 3-D `SHEETS` spans unparsed).
+Zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/`RANDBETWEEN` (and shaped
+`RANDARRAY`) follow the pass-context clock and seed rules in
+[volatile-functions.md](volatile-functions.md); those rules can change
+calculated values, so their `profile_class` is `semantic`.
+`ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, and LAMBDA runtime remain
+catalog-only. None of this has been spot-checked in Excel.
 

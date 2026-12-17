@@ -3,7 +3,7 @@ author: Codex
 created: 2026-09-24
 agent: claude-code/Claude Fable 5.2
 date: '2026-11-14'
-updated: '2026-12-15'
+updated: '2026-12-16'
 editor: Codex
 type: project-context
 task: Build an SDK for Excel in agent-ready formats using independent Python and Rust implementations
@@ -75,7 +75,7 @@ Build an **SDK for Excel in agent-ready formats**: expose supported workbook dat
 - **Python engine:** the hand-written Python expression, validation, graph-calculation and session implementation; default for Python APIs, with no native execution dependency.
 - **Native backend:** optional Python interoperability bridge selecting the separately implemented Rust engine through PyO3. It is not the Python implementation.
 - **Evidence grade:** per function (and optionally per fixture case), one of `profile` (declared by a Workbook Forge rule), `dual_engine` (Python and Rust agree; not evidence against Excel), `expected_value` (matches a Microsoft example or independent arithmetic) or `excel_observed` (Excel Desktop produced it; cites a receipt with the saved workbook sha256, Excel version and `event_time`). An observation whose workbook hash changed is stale and does not count. See `docs/evidence-grades.md`.
-- **Profile class:** `semantic` when a function's profile rule can change a calculated value, `cosmetic` when it cannot, `unclassified` (every function today) until reviewed. Opt-in strict export (`export_canonical(..., strict_evidence=True)`) refuses with `evidence_insufficient` any cell calling a semantic, unclassified or uncatalogued function without a current Excel observation.
+- **Profile class:** `semantic` when a function's profile rule can change a calculated value, `cosmetic` when it cannot, `unclassified` until reviewed. A reviewed set is classified: four hundred sixty-two `semantic` (prior expand batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, whose pass-context clock and seed rules can change calculated values per `docs/volatile-functions.md`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Opt-in strict export (`export_canonical(..., strict_evidence=True)`) refuses with `evidence_insufficient` any cell calling a semantic, unclassified or uncatalogued function without a current Excel observation; `cosmetic` calls pass.
 - **Catalogued:** a formula feature or function has an entry with provenance and compatibility metadata.
 - **Parsed:** the engine recognizes the construct and produces a typed representation.
 - **Evaluated:** the engine calculates the construct for its documented input domain.
@@ -109,7 +109,7 @@ The native primitive interface adds nine functions and ten binary operators, typ
 At the 2026-09-28 toolkit checkpoint (`32f49e2`), coverage was 115 implemented functions, 85 detailed semantic specs, 110 source records and 1,371 shared fixtures, and the suite ran 923 Python and 88 Rust tests. Those are checkpoint figures, not the tree today and not Excel-wide compatibility. Catalog numbers after function batch 1 of 2026-11-12 and its review fixes of the same day, which together added 48 functions, 48 semantic specs, 53 source records and 874 fixture cases to the `main` `c506165` figures of 123, 86, 116 and 1,691 (those are derived in `docs/history/coverage-and-test-counts-2026-11-06.md`):
 - `catalog/formulas.json`: 466 implemented functions of the 521-entry inventory (55 catalog-only), 466 detailed semantic specs, 496 source records. That continues the prior 465/56/495 counts after the workbook-metadata pack, plus `TEXTSPLIT` (2026-12-15; array result, no spill). `BESSELJ` stays deferred (Microsoft printed digits disagree with independent J series at ~1e-7). `ARRAYTOTEXT`, `FORECAST.ETS*`, cube, web, LAMBDA closures (LET is separate), locale/DBCS text, and other host/runtime surfaces stay catalog-only (each with an explicit `unsupported_reason` in `compiler-coverage.v1.json`).
 
-- `fixtures/formula-cases.jsonl`: 4,009 cases. That continues the prior 3,997 after TEXTSPLIT, plus twelve XLOOKUP/XMATCH mode cases (approximate, wildcard, multi-column return arrays; binary search still refused).
+- `fixtures/formula-cases.jsonl`: 4,418 cases. That continues the prior 4,404 after the twenty-sixth IM*/database densify slice, plus fourteen INDEX second-mark cases (`COUNT`/`AND`/`OR`, selectors, criteria refuse, `HLOOKUP`, and one-cell `INDEX(OFFSET(…))` provenance).
 
 - Test totals are for the tree at the function batch 1 review fixes of 2026-11-12, the commit that follows `fed40c0` on `builder/function-batch-1`, not a later gate: 5,115 Python tests, 263 Rust tests plus 1 ignored release benchmark, 24 forge-engine Node tests. The clean-tree gate of `fed40c0` itself ran 5,091, 263 plus 1 ignored, and 24; the 24 added Python tests are the 24 added fixture cases.
 FILTER, SORT, UNIQUE, SEQUENCE, and TEXTSPLIT return bounded, shape-preserving arrays; worksheet spill projection remains unsupported.

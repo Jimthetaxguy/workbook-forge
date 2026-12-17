@@ -5,7 +5,8 @@ library. Unsupported syntax and functions return :class:`ErrorValue`.
 
 Text, lookup, type-information, aggregate/stat, iterative cash-flow,
 scalar math (including trigonometry), bitwise/BASE helpers, XOR, NPER,
-depreciation/VDB, and WORKINGDAY*/NETWORKDAYS* live in
+depreciation/VDB, WORKINGDAY*/NETWORKDAYS*, TVM payment family
+(FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC live in
 :mod:`workbook_forge.worksheet_functions`, mirroring
 ``rust/src/worksheet_functions.rs``.
 """
@@ -111,12 +112,14 @@ class _Range:
 class _Referenced:
     """A scalar that still carries one-cell reference provenance.
 
-    Successful XLOOKUP over a referenced return array, and a branch that IF,
+    Successful XLOOKUP over a referenced return array, INDEX over a range,
+    cell, or always-reference expression such as OFFSET, and a branch that IF,
     IFERROR, IFNA, IFS, SWITCH or CHOOSE selects from a reference, keep this
-    marker. SUM, AVERAGE, COUNT, AND, OR, XOR and the range statistics honor
-    it. Value contexts unwrap it. A scalar ``if_not_found`` literal never
-    receives the marker. See docs/behavior-profiles.md ("Selected references
-    in SUM and AVERAGE"); nothing there was observed in Excel.
+    marker. INDEX over a typed value does not (second mark). SUM, AVERAGE,
+    COUNT, AND, OR, XOR and the range statistics honor it. Value contexts
+    unwrap it. A scalar ``if_not_found`` literal never receives the marker.
+    See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE");
+    nothing there was observed in Excel.
     """
 
     value: Scalar
@@ -3213,28 +3216,16 @@ def _eval(
             else _eval(child, cells, sheet_name, budget)
             for index, child in enumerate(node.children)
         )
-        if name in {"SUM", "AVERAGE"}:
-            # Microsoft: text and logical values typed directly are converted,
-            # while those held in a cell reference are ignored. A cell, INDEX,
-            # and a one-cell reference selected by IF, IFERROR, IFNA, IFS,
-            # SWITCH, CHOOSE or XLOOKUP are all references here, as they are
-            # for COUNT. The separate native primitive API retains its
-            # documented legacy aggregate profile. Its cells=None sentinel
-            # never enters formula APIs.
-            # INDEX over a typed value hands that value back as typed, so
-            # SUM(INDEX(TRUE,1)) is 1 like SUM(TRUE); over a cell or a range
-            # it returns a reference.
-            args = tuple(
-                value
-                if _index_over_typed_value(child, cells, sheet_name, budget)
-                else _as_reference_argument(child, value, primitive=cells is None)
-                for child, value in zip(node.children, args)
-            )
-        elif name == "COUNT":
-            # Microsoft: COUNT counts logical values and numeric text typed
-            # directly into the argument list, but only numbers held in a
-            # reference. The primitive API keeps its documented legacy
-            # profile, where every argument is coerced like a reference.
+        if name in {"SUM", "AVERAGE", "COUNT"}:
+            # Microsoft: text and logical values typed directly are converted
+            # (SUM/AVERAGE) or counted (COUNT), while those held in a cell
+            # reference are ignored for the numeric aggregate / counted only
+            # when numbers. A cell, INDEX over a range or cell, and a one-cell
+            # reference selected by IF, IFERROR, IFNA, IFS, SWITCH, CHOOSE or
+            # XLOOKUP are references here. INDEX over a typed value carries no
+            # reference mark, so SUM(INDEX(TRUE,1)) is 1 and COUNT(INDEX(TRUE,1))
+            # is 1 like the typed value without INDEX. The native primitive API
+            # keeps its documented legacy aggregate profile (cells=None).
             args = tuple(
                 _as_reference_argument(child, value, primitive=cells is None)
                 for child, value in zip(node.children, args)
@@ -3242,23 +3233,38 @@ def _eval(
         elif name in {"AND", "OR"}:
             # Microsoft: text and empty cells in an array or reference
             # argument are ignored; a single-cell reference is a reference.
+            # INDEX over a typed value stays typed (second mark).
             args = tuple(
                 _as_reference_argument(child, value, primitive=False)
                 for child, value in zip(node.children, args)
             )
-        elif name == "INDEX" and args and node.children[0].kind == "cell":
-            # Excel: one cell is a reference of one cell, so INDEX selects
-            # from it and an error it holds is a selected value, not an
-            # argument error.
-            if not isinstance(args[0], (_Range, ArrayValue)):
-                args = (_Range((args[0],), 1, 1), *args[1:])
+        index_source_is_reference = False
+        if name == "INDEX" and args:
+            first = args[0]
+            # One cell is a reference of one cell; a range, a selected
+            # reference (_Referenced), or an always-reference expression such
+            # as OFFSET (which returns a bare scalar for one cell) is too. A
+            # typed value or computed array stays typed — that is the INDEX
+            # second mark.
+            if (
+                node.children[0].kind in {"cell", "range"}
+                or isinstance(first, (_Range, _Referenced))
+                or _returns_reference(node.children[0])
+            ):
+                index_source_is_reference = True
+            if node.children[0].kind == "cell" and not isinstance(first, (_Range, ArrayValue)):
+                # Excel: one cell is a reference of one cell, so INDEX selects
+                # from it and an error it holds is a selected value, not an
+                # argument error.
+                args = (_Range((first,), 1, 1), *args[1:])
         elif name in _CRITERIA_FUNCTIONS:
             # Criteria/sum positions need a range before `_function` strips
             # `_Referenced`. A direct cell (including one holding an error) is
-            # a one-cell range matched against the criterion. INDEX/OFFSET and
-            # IF-family selected references wrap the same way. INDEX/OFFSET of
-            # an error cell stays a computed error and propagates. Typed
-            # literals stay bare so `_as_range` returns `#VALUE!` (Rust
+            # a one-cell range matched against the criterion. INDEX over a
+            # range/cell and OFFSET / IF-family selected references wrap the
+            # same way via `_Referenced` or `_returns_reference`. INDEX of an
+            # error cell stays a computed error and propagates. Typed literals
+            # and typed INDEX stay bare so `_as_range` returns `#VALUE!` (Rust
             # criteria_grid profile; Microsoft asks for a range of cells).
             converted: list[object] = []
             for index, (child, value) in enumerate(zip(node.children, args)):
@@ -3279,7 +3285,16 @@ def _eval(
                     continue
                 converted.append(value)
             args = tuple(converted)
-        return _function(name, args, budget)
+        result = _function(name, args, budget)
+        if (
+            name == "INDEX"
+            and index_source_is_reference
+            and not isinstance(result, (_Range, ArrayValue, ErrorValue, _Referenced))
+        ):
+            # Non-error scalar from a reference source keeps provenance so
+            # COUNT/AND/OR and selecting functions can tell it from typed INDEX.
+            return _Referenced(result)
+        return result
     return ErrorValue("#VALUE!", f"unsupported syntax node {node.kind!r}")
 
 
@@ -3619,44 +3634,16 @@ def _datedif_call(args: tuple[object, ...], budget: _WildcardBudget) -> object:
 def _returns_reference(node: _Node) -> bool:
     """Whether this expression always carries reference provenance.
 
-    A cell reference and INDEX over a range do. XLOOKUP and the IF family do
-    not: a hit or a selected reference does, and a scalar fallback does not.
-    That distinction travels on the value as :class:`_Referenced`.
-    See docs/behavior-profiles.md ("Selected references in SUM and AVERAGE").
-    Nothing there was observed in Excel.
+    A cell reference and OFFSET do. INDEX does not always: over a range or
+    cell it returns :class:`_Referenced`, and over a typed value it stays
+    typed (the INDEX second mark). XLOOKUP and the IF family also mark only
+    when the selected value is a reference. See docs/behavior-profiles.md
+    ("Selected references in SUM and AVERAGE"). Nothing there was observed in
+    Excel.
     """
     return node.kind == "cell" or (
-        node.kind == "call" and _canonical_function_name(str(node.value)) in {"INDEX", "OFFSET"}
+        node.kind == "call" and _canonical_function_name(str(node.value)) == "OFFSET"
     )
-
-
-def _index_over_typed_value(
-    node: _Node,
-    cells: Mapping[str, Scalar] | None,
-    sheet_name: str,
-    budget: _WildcardBudget,
-) -> bool:
-    """Whether ``node`` is INDEX selecting from a typed value, not a reference.
-
-    Only SUM and AVERAGE ask. COUNT, AND, OR and the range statistics read
-    every INDEX result as a reference (docs/behavior-profiles.md).
-    """
-    if (
-        cells is None
-        or node.kind != "call"
-        or _canonical_function_name(str(node.value)) != "INDEX"
-        or not node.children
-        or node.children[0].kind in {"cell", "range", "missing"}
-    ):
-        return False
-    try:
-        selected = _eval(node.children[0], cells, sheet_name, budget)
-    except _FormulaRefusal:
-        return False
-    # An array constant or other computed array is a value, like a value typed
-    # directly: SUM(INDEX({TRUE},1,1)) counts TRUE. A cell or a range stays a
-    # reference.
-    return not isinstance(selected, (_Range, _Referenced, ErrorValue))
 
 
 def _with_reference(node: _Node, value: object) -> object:
@@ -3683,8 +3670,8 @@ def _as_reference_argument(child: _Node, value: object, *, primitive: bool) -> o
 
     XOR and the range statistics read the same provenance through
     :func:`_keeps_reference` in their own argument readers. INDEX over a range
-    counts as a reference here. SUM and AVERAGE leave a typed value or a
-    computed array typed; see :func:`_index_over_typed_value`.
+    or cell returns :class:`_Referenced` and counts as a reference here;
+    INDEX over a typed value stays typed (second mark).
     """
     if isinstance(value, _Referenced):
         return _Range((value.value,), 1, 1)
@@ -5028,6 +5015,10 @@ from .worksheet_functions import (  # noqa: E402
     _nper_call,
     _depreciation_call,
     _working_day_call,
+    _amor_depreciation_call,
+    _tvm_call,
+    _payment_component_call,
+    _cumulative_payment_call,
 )
 
 # Minimum and maximum argument counts for functions that share the
@@ -6036,446 +6027,6 @@ def _function(
             return _Range(picked, len(rows), len(columns))
         return values[(row - 1) * width + column - 1]
     raise _FormulaRefusal(ErrorValue("#NAME?", f"unsupported function {name}"))
-
-
-def _round_half_away_from_zero(value: float) -> float:
-    """Round a finite number to an integer, resolving exact halves away from zero."""
-    rounded = math.floor(abs(value) + 0.5)
-    return math.copysign(float(rounded), value)
-
-
-def _amor_stub_day_count(purchase: int, first_period: int, basis: int) -> tuple[int, int]:
-    """Return stub days and the basis denominator, counting serial 60 as 1900-02-29."""
-    if basis in (0, 4):
-        return _days360_serials(purchase, first_period, european=(basis == 4)), 360
-    actual_days = first_period - purchase
-    if basis == 1:
-        purchase_year, _, _ = _excel_serial_ymd(purchase)
-        first_year, _, _ = _excel_serial_ymd(first_period)
-        # Serial 60 is the Excel 1900-system phantom February 29 in this profile.
-        includes_february_29 = purchase <= 60 <= first_period or any(
-            purchase <= _excel_ymd_to_serial(year, 2, 29) <= first_period
-            for year in range(purchase_year, first_year + 1)
-            if year != 1900 and _is_excel_leap_year(year)
-        )
-        return actual_days, 366 if includes_february_29 else 365
-    return actual_days, 365
-
-
-def _capped_positive_product(limit: float, factors: tuple[float, ...]) -> float:
-    """Multiply positive factors without overflow, saturating the result at limit."""
-    if limit <= 0.0 or any(factor == 0.0 for factor in factors):
-        return 0.0
-    if not math.isfinite(limit):
-        return 0.0
-    if any(math.isnan(factor) or factor < 0.0 for factor in factors):
-        return 0.0
-    if any(math.isinf(factor) for factor in factors):
-        return limit
-
-    product = 1.0
-    for factor in factors:
-        product *= factor
-        if math.isinf(product):
-            log_product = math.fsum(math.log(item) for item in factors)
-            if log_product >= math.log(limit):
-                return limit
-            try:
-                recovered = math.exp(log_product)
-            except OverflowError:
-                return limit
-            return min(recovered, limit) if math.isfinite(recovered) else limit
-        if product == 0.0:
-            return 0.0
-    return min(product, limit)
-
-
-def _amor_depreciation_call(name: str, args: tuple[object, ...]) -> float | ErrorValue:
-    """Evaluate AMORLINC or AMORDEGRC under the bounded day-count profile."""
-    cost_value = _number(args[0])
-    if isinstance(cost_value, ErrorValue):
-        return cost_value
-    purchase = _day_count_serial(args[1], error_code="#VALUE!")
-    if isinstance(purchase, ErrorValue):
-        return purchase
-    first_period = _day_count_serial(args[2], error_code="#VALUE!")
-    if isinstance(first_period, ErrorValue):
-        return first_period
-    salvage_value = _number(args[3])
-    if isinstance(salvage_value, ErrorValue):
-        return salvage_value
-    period_value = _number(args[4])
-    if isinstance(period_value, ErrorValue):
-        return period_value
-    rate_value = _number(args[5])
-    if isinstance(rate_value, ErrorValue):
-        return rate_value
-    basis_value: object = 0 if len(args) < 7 or args[6] is _OPTIONAL_OMITTED else args[6]
-    basis_number = _number(basis_value)
-    if isinstance(basis_number, ErrorValue):
-        return basis_number
-
-    try:
-        cost = float(cost_value)
-        salvage = float(salvage_value)
-        rate = float(rate_value)
-    except (OverflowError, TypeError, ValueError):
-        return ErrorValue("#NUM!", "depreciation argument is outside the supported numeric range")
-    if not all(math.isfinite(value) for value in (cost, salvage, rate)):
-        return ErrorValue("#NUM!", "depreciation arguments must be finite")
-    if isinstance(period_value, float) and not math.isfinite(period_value):
-        return ErrorValue("#NUM!", "period must be finite")
-    if isinstance(basis_number, float) and not math.isfinite(basis_number):
-        return ErrorValue("#NUM!", "basis must be finite")
-    period = math.trunc(period_value)
-    basis = math.trunc(basis_number)
-
-    if cost <= 0.0 or not 0.0 <= salvage < cost or rate <= 0.0:
-        return ErrorValue("#NUM!", "profile requires cost>0, 0<=salvage<cost, and rate>0")
-    if purchase >= first_period:
-        return ErrorValue("#NUM!", "purchase date must precede first_period")
-    if not 0 <= period <= 100_000:
-        return ErrorValue("#NUM!", "period must be from 0 through 100000")
-    if basis not in (0, 1, 3, 4):
-        return ErrorValue("#NUM!", "basis must be 0, 1, 3, or 4")
-
-    try:
-        raw_life = 1.0 / rate
-    except (OverflowError, ZeroDivisionError):
-        return ErrorValue("#NUM!", "depreciation life is outside the supported range")
-    if not math.isfinite(raw_life) or raw_life > _MAX_EXACT_DEPRECIATION_PERIOD:
-        return ErrorValue("#NUM!", "depreciation life exceeds the supported exact-period range")
-    effective_life = math.ceil(raw_life)
-    if name == "AMORDEGRC" and (raw_life <= 3.0 or 4.0 <= raw_life <= 5.0):
-        return ErrorValue("#NUM!", "raw life is outside the AMORDEGRC supported profile")
-
-    if name == "AMORDEGRC":
-        if 3 <= effective_life <= 4:
-            coefficient = 1.5
-        elif 5 <= effective_life <= 6:
-            coefficient = 2.0
-        elif effective_life > 6:
-            coefficient = 2.5
-        else:
-            coefficient = 1.0
-        effective_rate = rate * coefficient
-        if not math.isfinite(effective_rate):
-            return ErrorValue("#NUM!", "effective depreciation rate must be finite")
-    else:
-        effective_rate = rate
-
-    if period > effective_life:
-        return 0.0
-    stub_days, days_in_year = _amor_stub_day_count(purchase, first_period, basis)
-    stub_fraction = stub_days / days_in_year
-    depreciable_basis = cost - salvage
-    if not math.isfinite(stub_fraction):
-        return ErrorValue("#NUM!", "stub fraction must be finite")
-    prorated_stub_product = _capped_positive_product(
-        depreciable_basis, (cost, effective_rate, stub_fraction)
-    )
-
-    if name == "AMORLINC":
-        stub = prorated_stub_product
-        if stub == 0.0:
-            stub = _capped_positive_product(depreciable_basis, (cost, rate, 1.0))
-        if period == 0:
-            return stub
-        first_period_basis = max(depreciable_basis - stub, 0.0)
-        amount_per_period = _capped_positive_product(depreciable_basis, (cost, rate, 1.0))
-        prior_amount = _capped_positive_product(
-            first_period_basis, (amount_per_period, float(period - 1), 1.0)
-        )
-        remaining = max(first_period_basis - prior_amount, 0.0)
-        return min(amount_per_period, remaining)
-
-    stub_product = prorated_stub_product
-    if stub_product == 0.0:
-        stub_product = _capped_positive_product(depreciable_basis, (cost, effective_rate, 1.0))
-    stub = (
-        depreciable_basis
-        if stub_product >= depreciable_basis
-        else min(_round_half_away_from_zero(stub_product), depreciable_basis)
-    )
-    if period == 0:
-        return stub
-    remaining = cost - stub
-    depreciation_rate = effective_rate
-    # Reference-derived profile extends only calc_t; period eligibility uses base life above.
-    terminal_life = effective_life + int(prorated_stub_product > 0.0)
-    amount = 0.0
-    for counted_period in range(2, period + 2):
-        calc_t = terminal_life - counted_period
-        if calc_t == 2:
-            amount = remaining * 0.5
-            depreciation_rate = 1.0
-        else:
-            amount = remaining * depreciation_rate
-        if not math.isfinite(amount):
-            return ErrorValue("#NUM!", "period depreciation must be finite")
-        if remaining < salvage:
-            amount = min(amount, max(remaining - salvage, 0.0))
-        amount = _round_half_away_from_zero(amount)
-        remaining -= amount
-        if not math.isfinite(remaining):
-            return ErrorValue("#NUM!", "remaining depreciation must be finite")
-    return amount
-
-
-def _tvm_call(name: str, args: tuple[object, ...]) -> object:
-    """Evaluate scalar time-value-of-money functions under a shared rate profile."""
-    values: list[float] = []
-    for argument in args:
-        number = _number(argument)
-        if isinstance(number, ErrorValue):
-            return number
-        try:
-            numeric = float(number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
-        if not math.isfinite(numeric):
-            return ErrorValue("#NUM!", "financial arguments must be finite")
-        values.append(numeric)
-
-    rate, nper, cash_input = values[:3]
-    optional = values[3:] + [0.0] * (2 - len(values[3:]))
-    endpoint_value, payment_type = optional
-    if rate <= -1.0:
-        return ErrorValue("#NUM!", "rate at or below -100% is outside this evaluator profile")
-    if nper < 0.0:
-        return ErrorValue("#NUM!", "negative payment periods are outside this evaluator profile")
-    if payment_type not in (0.0, 1.0):
-        return ErrorValue("#NUM!", "type must be 0 or 1 in this evaluator")
-
-    if rate == 0.0:
-        if name == "FV":
-            result = -(endpoint_value + cash_input * nper)
-        elif name == "PV":
-            result = -(endpoint_value + cash_input * nper)
-        else:
-            if nper == 0.0:
-                return ErrorValue("#DIV/0!", "PMT has zero payment periods")
-            result = -(cash_input + endpoint_value) / nper
-    else:
-        exponent = nper * math.log1p(rate)
-        if not math.isfinite(exponent):
-            return ErrorValue("#NUM!", "rate and nper exceed the supported numeric range")
-        payment_factor = 1.0 + rate * payment_type
-        if not math.isfinite(payment_factor):
-            return ErrorValue("#NUM!", "payment timing factor is outside the supported range")
-        try:
-            if name == "FV":
-                growth = math.exp(exponent)
-                annuity = math.expm1(exponent) / rate
-                result = -(endpoint_value * growth + cash_input * payment_factor * annuity)
-            else:
-                discount = math.exp(-exponent)
-                annuity = -math.expm1(-exponent) / rate * payment_factor
-                if name == "PV":
-                    result = -(endpoint_value * discount + cash_input * annuity)
-                else:
-                    if annuity == 0.0:
-                        return ErrorValue("#DIV/0!", "PMT annuity factor is zero")
-                    result = -(cash_input + endpoint_value * discount) / annuity
-        except OverflowError:
-            return ErrorValue("#NUM!", "financial result exceeds the supported numeric range")
-
-    if not math.isfinite(result):
-        return ErrorValue("#NUM!", "financial result must be finite")
-    return result
-
-
-def _payment_component_call(name: str, args: tuple[object, ...]) -> object:
-    """Split a periodic payment into interest and principal under a scalar profile."""
-    values: list[float] = []
-    for argument in args:
-        number = _number(argument)
-        if isinstance(number, ErrorValue):
-            return number
-        try:
-            numeric = float(number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
-        if not math.isfinite(numeric):
-            return ErrorValue("#NUM!", "financial arguments must be finite")
-        values.append(numeric)
-
-    rate, period, nper, present_value = values[:4]
-    optional = values[4:] + [0.0] * (2 - len(values[4:]))
-    future_value, payment_type = optional
-    if rate <= -1.0:
-        return ErrorValue("#NUM!", "rate at or below -100% is outside this evaluator profile")
-    if payment_type not in (0.0, 1.0):
-        return ErrorValue("#NUM!", "type must be 0 or 1 in this evaluator")
-    if period < 1.0 or period > nper:
-        return ErrorValue("#NUM!", "period must be within 1 through nper in this evaluator")
-
-    payment_due = _tvm_call("PMT", (rate, nper, present_value, future_value, payment_type))
-    if isinstance(payment_due, ErrorValue):
-        return payment_due
-    if rate == 0.0:
-        return 0.0 if name == "IPMT" else payment_due
-
-    payment_end = payment_due
-    if payment_type == 1.0:
-        payment_end = _tvm_call("PMT", (rate, nper, present_value, future_value, 0.0))
-        if isinstance(payment_end, ErrorValue):
-            return payment_end
-
-    exponent = (period - 1.0) * math.log1p(rate)
-    if not math.isfinite(exponent):
-        return ErrorValue("#NUM!", "period growth exceeds the supported numeric range")
-    try:
-        previous_growth = math.exp(exponent)
-        previous_growth_delta = math.expm1(exponent)
-    except OverflowError:
-        return ErrorValue("#NUM!", "period growth exceeds the supported numeric range")
-
-    interest_end = -(present_value * rate * previous_growth + payment_end * previous_growth_delta)
-    if payment_type == 1.0:
-        interest = 0.0 if period == 1.0 else interest_end / (1.0 + rate)
-    else:
-        interest = interest_end
-    result = interest if name == "IPMT" else payment_due - interest
-    if not math.isfinite(result):
-        return ErrorValue("#NUM!", "payment component must be finite")
-    return result
-
-
-def _cumulative_payment_call(name: str, args: tuple[object, ...]) -> object:
-    """Evaluate cumulative loan components with a closed-form period sum.
-
-    Fractional range endpoints select the integer payment periods they enclose;
-    an end period beyond nper is rejected as an explicit evaluator profile.
-    """
-    values: list[float] = []
-    for argument in args:
-        number = _number(argument)
-        if isinstance(number, ErrorValue):
-            return number
-        try:
-            numeric = float(number)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "financial argument is outside the supported numeric range")
-        if not math.isfinite(numeric):
-            return ErrorValue("#NUM!", "financial arguments must be finite")
-        values.append(numeric)
-
-    rate, nper, present_value, start_period, end_period, payment_type = values
-    if rate <= 0.0 or nper <= 0.0 or present_value <= 0.0:
-        return ErrorValue("#NUM!", "rate, nper, and pv must be positive")
-    if start_period < 1.0 or end_period < 1.0 or start_period > end_period:
-        return ErrorValue("#NUM!", "period range must be ordered and start at 1 or later")
-    if payment_type not in (0.0, 1.0):
-        return ErrorValue("#NUM!", "type must be 0 or 1")
-    max_exact_period = float(2**53)
-    if end_period > nper or end_period > max_exact_period:
-        return ErrorValue("#NUM!", "end_period must not exceed nper or the exact period limit")
-
-    first_period = math.ceil(start_period)
-    last_period = math.floor(end_period)
-    if first_period > last_period:
-        return 0.0
-    period_count = float(last_period - first_period + 1)
-
-    log_growth = math.log1p(rate)
-    horizon = nper * rate
-    interest_first = max(first_period, 2) if payment_type == 1.0 else first_period
-    if name != "CUMIPMT" or interest_first > last_period:
-        cumulative_interest = 0.0
-    else:
-        interest_count = float(last_period - interest_first + 1)
-        if horizon < 1e-12:
-            # The exact closed form approaches a simple average balance as the
-            # whole loan's rate tends to zero. This branch avoids subtracting
-            # log terms whose true sum can be smaller than one ULP.
-            midpoint_before_payment = (interest_first - 1.0) + (interest_count - 1.0) / 2.0
-            remaining_fraction = (nper - midpoint_before_payment) / nper
-            interest_factor = interest_count * remaining_fraction
-            cumulative_interest = -present_value * rate * interest_factor
-        else:
-            first_exponent = (interest_first - 1.0 - nper) * log_growth
-            range_log = interest_count * log_growth
-            denominator_log = -math.expm1(-nper * log_growth)
-            log_average = first_exponent + _log_exprel(range_log) + _log_log1p_over_rate(rate)
-            # Each selected period contributes 1 - q**(period-1-nper).
-            # Computing the complement through expm1 preserves small values.
-            interest_weight = -interest_count * math.expm1(log_average)
-            cumulative_interest = -present_value * rate * interest_weight / denominator_log
-        if payment_type == 1.0:
-            cumulative_interest /= 1.0 + rate
-        if not math.isfinite(cumulative_interest):
-            return ErrorValue("#NUM!", "cumulative interest must be finite")
-
-    if name != "CUMPRINC":
-        cumulative_principal = 0.0
-    elif horizon < 1e-12:
-        cumulative_principal = -present_value * (period_count / nper)
-    else:
-        principal_first = max(first_period, 2) if payment_type == 1.0 else first_period
-        cumulative_principal = 0.0
-        if principal_first <= last_period:
-            principal_count = float(last_period - principal_first + 1)
-            principal_range_log = principal_count * log_growth
-            log_principal_magnitude = (
-                math.log(present_value)
-                + (last_period - nper) * log_growth
-                + _log1mexp_negative(principal_range_log)
-                - _log1mexp_negative(nper * log_growth)
-            )
-            try:
-                cumulative_principal = -math.exp(log_principal_magnitude)
-            except OverflowError:
-                return ErrorValue(
-                    "#NUM!", "cumulative principal exceeds the supported numeric range"
-                )
-            if payment_type == 1.0:
-                cumulative_principal /= 1.0 + rate
-        if payment_type == 1.0 and first_period <= 1.0 <= last_period:
-            payment_due = _tvm_call("PMT", (rate, nper, present_value, 0.0, 1.0))
-            if isinstance(payment_due, ErrorValue):
-                return payment_due
-            cumulative_principal += float(payment_due)
-
-    result = cumulative_interest if name == "CUMIPMT" else cumulative_principal
-    if not math.isfinite(result):
-        return ErrorValue("#NUM!", "cumulative payment component must be finite")
-    return result
-
-
-def _log_exprel(value: float) -> float:
-    """Return log((exp(value)-1)/value) without losing small values."""
-    if value < 1e-4:
-        square = value * value
-        return (
-            value / 2.0
-            + square / 24.0
-            - square * square / 2880.0
-            + square * square * square / 181440.0
-        )
-    if value > 50.0:
-        return value + math.log1p(-math.exp(-value)) - math.log(value)
-    return math.log(math.expm1(value) / value)
-
-
-def _log_log1p_over_rate(rate: float) -> float:
-    """Return log(log1p(rate)/rate), including its small-rate series."""
-    if rate < 1e-4:
-        square = rate * rate
-        return (
-            -rate / 2.0
-            + 5.0 * square / 24.0
-            - square * rate / 8.0
-            + 251.0 * square * square / 2880.0
-        )
-    return math.log(math.log1p(rate) / rate)
-
-
-def _log1mexp_negative(value: float) -> float:
-    """Return log(1-exp(-value)) for a positive value without cancellation."""
-    if value <= math.log(2.0):
-        return math.log(-math.expm1(-value))
-    return math.log1p(-math.exp(-value))
 
 
 def _number_random_sites(root: _Node, sites: dict[int, int]) -> None:
