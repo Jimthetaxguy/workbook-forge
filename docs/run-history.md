@@ -20,6 +20,19 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — Rank 13 family dispatch registry (structure only)
+
+- **Change:** Replaced table-keyed `if name in FAMILY → family_call` / `eval_call`
+  match arms with an explicit name→handler registry in each engine
+  (`_FAMILY_DISPATCH` in Python `_eval`; `family_handler` in Rust `eval_call`).
+  Kernels stay in `worksheet_functions.*`. Early array/lazy/REGEX/
+  `TEXTBEFORE`/`TEXTAFTER`/`TRUNC` arms and Rust positional tails stay explicit.
+- **Expected values:** unchanged — Microsoft / independent / Excel only; no
+  fixture edits; no engine-derived expecteds.
+- **Boundary:** Dual-engine structure only. No `schema_version` /
+  `model_version` bump. No mega-collector unification (follow-up). No REGEX or
+  AMOR semantic churn.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries

@@ -4048,6 +4048,156 @@ fn truthy(v: &Value) -> Result<bool, FormulaError> {
     }
 }
 
+type FamilyHandler =
+    fn(&str, &[Expr], &Environment<'_>) -> Result<Value, FormulaError>;
+
+macro_rules! family_ignore_name {
+    ($wrapper:ident, $inner:path) => {
+        fn $wrapper(
+            _name: &str,
+            args: &[Expr],
+            env: &Environment<'_>,
+        ) -> Result<Value, FormulaError> {
+            $inner(args, env)
+        }
+    };
+}
+
+family_ignore_name!(family_sum, worksheet_functions::sum_call);
+family_ignore_name!(family_average, worksheet_functions::average_call);
+family_ignore_name!(family_nper, worksheet_functions::nper_call);
+family_ignore_name!(family_vdb, worksheet_functions::vdb_call);
+family_ignore_name!(family_xor, worksheet_functions::xor_call);
+family_ignore_name!(family_averagea, worksheet_functions::averagea_call);
+family_ignore_name!(family_prob, worksheet_functions::prob_call);
+family_ignore_name!(family_sumproduct, worksheet_functions::sumproduct_call);
+family_ignore_name!(family_address, worksheet_functions::address_call);
+family_ignore_name!(family_areas, worksheet_functions::areas_call);
+family_ignore_name!(family_isref, worksheet_functions::isref_call);
+family_ignore_name!(family_formulatext, worksheet_functions::formulatext_call);
+family_ignore_name!(family_isformula, worksheet_functions::isformula_call);
+family_ignore_name!(family_sheet, worksheet_functions::sheet_call);
+family_ignore_name!(family_sheets, worksheet_functions::sheets_call);
+family_ignore_name!(family_hlookup, worksheet_functions::hlookup_call);
+family_ignore_name!(family_lookup, worksheet_functions::lookup_call);
+family_ignore_name!(family_percentof, worksheet_functions::percentof_call);
+family_ignore_name!(family_subtotal, worksheet_functions::subtotal_call);
+family_ignore_name!(family_aggregate_excel, worksheet_functions::aggregate_excel_call);
+family_ignore_name!(family_countblank, worksheet_functions::countblank_call);
+
+/// Rank 13: name→handler map for worksheet_functions forwards in `eval_call`.
+/// Early `eval` Call arms (array/lazy/REGEX/OFFSET/CHOOSE/FREQUENCY/…) stay
+/// outside this registry. Local helpers (week/day-count/coupon/integer/NA/
+/// TEXTBEFORE/TEXTAFTER/DATEDIF) stay as explicit `eval_call` match arms.
+fn family_handler(name: &str) -> Option<FamilyHandler> {
+    match name {
+        "SUM" => Some(family_sum),
+        "AVERAGE" => Some(family_average),
+        "FV" | "PV" | "PMT" => Some(worksheet_functions::tvm_call),
+        "NPER" => Some(family_nper),
+        "SLN" | "SYD" | "DB" | "DDB" => Some(worksheet_functions::depreciation_call),
+        "VDB" => Some(family_vdb),
+        "AMORLINC" | "AMORDEGRC" => Some(worksheet_functions::amortization_call),
+        "IPMT" | "PPMT" => Some(worksheet_functions::payment_component_call),
+        "CUMIPMT" | "CUMPRINC" => Some(worksheet_functions::cumulative_payment_call),
+        "WORKDAY" | "NETWORKDAYS" | "WORKDAY.INTL" | "NETWORKDAYS.INTL" => {
+            Some(worksheet_functions::working_day_call)
+        }
+        "SQRT" | "POWER" | "EXP" | "LN" | "LOG" | "LOG10" | "PI" | "SIGN" | "SIN" | "COS"
+        | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH" | "ACOSH"
+        | "ATANH" | "COT" | "CSC" | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH"
+        | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH"
+        | "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" | "MROUND" | "TRUE" | "FALSE" => {
+            Some(worksheet_functions::scalar_math_call)
+        }
+        "BITAND" | "BITOR" | "BITXOR" | "BITLSHIFT" | "BITRSHIFT" | "BASE" | "DECIMAL" => {
+            Some(worksheet_functions::bit_base_call)
+        }
+        "XOR" => Some(family_xor),
+        "PRODUCT" | "SUMSQ" | "MEDIAN" | "MODE.SNGL" | "MODE" | "STDEV.S" | "STDEV.P" | "STDEV"
+        | "STDEVP" | "VAR.S" | "VAR.P" | "VAR" | "VARP" | "DEVSQ" | "AVEDEV" | "GEOMEAN"
+        | "HARMEAN" | "SKEW" | "SKEW.P" | "KURT" => Some(worksheet_functions::aggregate_call),
+        "LARGE" | "SMALL" => Some(worksheet_functions::order_statistic_call),
+        "RANK.EQ" | "RANK" | "RANK.AVG" => Some(worksheet_functions::rank_call),
+        "AVERAGEA" => Some(family_averagea),
+        "MAXA" | "MINA" | "STDEVA" | "STDEVPA" | "VARA" | "VARPA" => {
+            Some(worksheet_functions::a_aggregate_call)
+        }
+        "PROB" => Some(family_prob),
+        "SUMPRODUCT" => Some(family_sumproduct),
+        "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
+        | "CODE" | "UNICHAR" | "UNICODE" => Some(worksheet_functions::text_call),
+        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
+            Some(worksheet_functions::text_format_call)
+        }
+        "ROWS" | "COLUMNS" => Some(worksheet_functions::dimension_call),
+        "ROW" | "COLUMN" => Some(worksheet_functions::row_column_call),
+        "ADDRESS" => Some(family_address),
+        "AREAS" => Some(family_areas),
+        "ISREF" => Some(family_isref),
+        "FORMULATEXT" => Some(family_formulatext),
+        "ISFORMULA" => Some(family_isformula),
+        "SHEET" => Some(family_sheet),
+        "SHEETS" => Some(family_sheets),
+        "HLOOKUP" => Some(family_hlookup),
+        "LOOKUP" => Some(family_lookup),
+        "PERCENTOF" => Some(family_percentof),
+        "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
+            Some(worksheet_functions::cash_flow_call)
+        }
+        "EFFECT" | "NOMINAL" | "RRI" | "PDURATION" | "FVSCHEDULE" | "DOLLARDE" | "DOLLARFR"
+        | "ISPMT" => Some(worksheet_functions::simple_financial_call),
+        "TBILLPRICE" | "TBILLYIELD" | "TBILLEQ" | "DISC" | "INTRATE" | "RECEIVED" | "PRICEDISC"
+        | "YIELDDISC" | "PRICEMAT" | "YIELDMAT" => {
+            Some(worksheet_functions::discount_maturity_call)
+        }
+        "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
+            Some(worksheet_functions::coupon_bond_call)
+        }
+        "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
+        | "SUMXMY2" | "DELTA" | "GESTEP" => Some(worksheet_functions::math_engineering_call),
+        "BIN2DEC" | "BIN2HEX" | "BIN2OCT" | "DEC2BIN" | "DEC2HEX" | "DEC2OCT" | "HEX2BIN"
+        | "HEX2DEC" | "HEX2OCT" | "OCT2BIN" | "OCT2DEC" | "OCT2HEX" => {
+            Some(worksheet_functions::base_conversion_call)
+        }
+        "COMPLEX" | "IMABS" | "IMAGINARY" | "IMARGUMENT" | "IMCONJUGATE" | "IMCOS" | "IMCOSH"
+        | "IMCOT" | "IMCSC" | "IMCSCH" | "IMDIV" | "IMEXP" | "IMLN" | "IMLOG10" | "IMLOG2"
+        | "IMPOWER" | "IMPRODUCT" | "IMREAL" | "IMSEC" | "IMSECH" | "IMSIN" | "IMSINH"
+        | "IMSQRT" | "IMSUB" | "IMSUM" | "IMTAN" => Some(worksheet_functions::complex_call),
+        "CONVERT" => Some(worksheet_functions::convert_call),
+        "SUBTOTAL" => Some(family_subtotal),
+        "AGGREGATE" => Some(family_aggregate_excel),
+        "HOUR" | "MINUTE" | "SECOND" | "TIME" => Some(worksheet_functions::clock_call),
+        "TRUNC" | "EVEN" | "ODD" | "ISEVEN" | "ISODD" => {
+            Some(worksheet_functions::trunc_parity_call)
+        }
+        "ISBLANK" | "ISNUMBER" | "ISNONTEXT" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR"
+        | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => Some(worksheet_functions::type_info_call),
+        "COUNTBLANK" => Some(family_countblank),
+        "AND" | "OR" => Some(worksheet_functions::and_or_call),
+        "COUNT" => Some(worksheet_functions::count_call),
+        _ if worksheet_functions::is_percentile_function(name) => {
+            Some(worksheet_functions::percentile_call)
+        }
+        _ if worksheet_functions::is_regression_function(name) => {
+            Some(worksheet_functions::regression_call)
+        }
+        _ if worksheet_functions::is_database_function(name) => {
+            Some(worksheet_functions::database_call)
+        }
+        _ if worksheet_functions::is_hypothesis_function(name) => {
+            Some(worksheet_functions::hypothesis_call)
+        }
+        _ if worksheet_functions::is_odd_coupon_function(name) => {
+            Some(worksheet_functions::odd_coupon_call)
+        }
+        _ if worksheet_functions::is_distribution_function(name) => {
+            Some(worksheet_functions::distribution_call)
+        }
+        _ => None,
+    }
+}
+
 #[allow(clippy::needless_return)]
 fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     match name {
@@ -4067,26 +4217,10 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             }
             return Ok(Value::Number(serial as f64));
         }
-        "SUM" => return worksheet_functions::sum_call(args, env),
-        "AVERAGE" => return worksheet_functions::average_call(args, env),
         "WEEKDAY" | "WEEKNUM" | "ISOWEEKNUM" => return week_call(name, args, env),
         "DAYS360" | "YEARFRAC" => return day_count_call(name, args, env),
-        "FV" | "PV" | "PMT" => return worksheet_functions::tvm_call(name, args, env),
-        "NPER" => return worksheet_functions::nper_call(args, env),
-        "SLN" | "SYD" | "DB" | "DDB" => {
-            return worksheet_functions::depreciation_call(name, args, env);
-        }
-        "VDB" => return worksheet_functions::vdb_call(args, env),
-        "AMORLINC" | "AMORDEGRC" => return worksheet_functions::amortization_call(name, args, env),
-        "IPMT" | "PPMT" => return worksheet_functions::payment_component_call(name, args, env),
-        "CUMIPMT" | "CUMPRINC" => {
-            return worksheet_functions::cumulative_payment_call(name, args, env);
-        }
         "COUPDAYBS" | "COUPDAYS" | "COUPDAYSNC" | "COUPNCD" | "COUPNUM" | "COUPPCD" => {
             return coupon_call(name, args, env);
-        }
-        "WORKDAY" | "NETWORKDAYS" | "WORKDAY.INTL" | "NETWORKDAYS.INTL" => {
-            return worksheet_functions::working_day_call(name, args, env);
         }
         "GCD" | "LCM" | "FACT" | "FACTDOUBLE" | "COMBIN" | "COMBINA" | "PERMUT"
         | "PERMUTATIONA" => {
@@ -4096,114 +4230,12 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
             arity(name, args, 0, 0)?;
             return Ok(Value::Error(FormulaError::NA));
         }
-        "SQRT" | "POWER" | "EXP" | "LN" | "LOG" | "LOG10" | "PI" | "SIGN" | "SIN" | "COS"
-        | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH" | "TANH" | "ASINH" | "ACOSH"
-        | "ATANH" | "COT" | "CSC" | "SEC" | "ACOT" | "COTH" | "CSCH" | "SECH" | "ACOTH"
-        | "ATAN2" | "DEGREES" | "RADIANS" | "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH"
-        | "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" | "MROUND" | "TRUE" | "FALSE" => {
-            return worksheet_functions::scalar_math_call(name, args, env);
-        }
-        "BITAND" | "BITOR" | "BITXOR" | "BITLSHIFT" | "BITRSHIFT" | "BASE" | "DECIMAL" => {
-            return worksheet_functions::bit_base_call(name, args, env);
-        }
-        "XOR" => return worksheet_functions::xor_call(args, env),
-        "PRODUCT" | "SUMSQ" | "MEDIAN" | "MODE.SNGL" | "MODE" | "STDEV.S" | "STDEV.P" | "STDEV"
-        | "STDEVP" | "VAR.S" | "VAR.P" | "VAR" | "VARP" | "DEVSQ" | "AVEDEV" | "GEOMEAN"
-        | "HARMEAN" | "SKEW" | "SKEW.P" | "KURT" => {
-            return worksheet_functions::aggregate_call(name, args, env);
-        }
-        "LARGE" | "SMALL" => return worksheet_functions::order_statistic_call(name, args, env),
-        "RANK.EQ" | "RANK" | "RANK.AVG" => return worksheet_functions::rank_call(name, args, env),
-        _ if worksheet_functions::is_percentile_function(name) => {
-            return worksheet_functions::percentile_call(name, args, env);
-        }
-        _ if worksheet_functions::is_regression_function(name) => {
-            return worksheet_functions::regression_call(name, args, env);
-        }
-        _ if worksheet_functions::is_database_function(name) => {
-            return worksheet_functions::database_call(name, args, env);
-        }
-        _ if worksheet_functions::is_hypothesis_function(name) => {
-            return worksheet_functions::hypothesis_call(name, args, env);
-        }
-        "AVERAGEA" => return worksheet_functions::averagea_call(args, env),
-        "MAXA" | "MINA" | "STDEVA" | "STDEVPA" | "VARA" | "VARPA" => {
-            return worksheet_functions::a_aggregate_call(name, args, env);
-        }
-        "PROB" => return worksheet_functions::prob_call(args, env),
-        "SUMPRODUCT" => return worksheet_functions::sumproduct_call(args, env),
-        "CONCATENATE" | "EXACT" | "PROPER" | "REPT" | "REPLACE" | "VALUE" | "CHAR" | "CLEAN"
-        | "CODE" | "UNICHAR" | "UNICODE" => {
-            return worksheet_functions::text_call(name, args, env);
-        }
-        "FIXED" | "DOLLAR" | "NUMBERVALUE" | "TEXT" | "VALUETOTEXT" => {
-            return worksheet_functions::text_format_call(name, args, env);
-        }
-        "ROWS" | "COLUMNS" => return worksheet_functions::dimension_call(name, args, env),
-        "ROW" | "COLUMN" => return worksheet_functions::row_column_call(name, args, env),
-        "ADDRESS" => return worksheet_functions::address_call(args, env),
-        "AREAS" => return worksheet_functions::areas_call(args, env),
-        "ISREF" => return worksheet_functions::isref_call(args, env),
-        "FORMULATEXT" => return worksheet_functions::formulatext_call(args, env),
-        "ISFORMULA" => return worksheet_functions::isformula_call(args, env),
-        "SHEET" => return worksheet_functions::sheet_call(args, env),
-        "SHEETS" => return worksheet_functions::sheets_call(args, env),
-        "HLOOKUP" => return worksheet_functions::hlookup_call(args, env),
-        "LOOKUP" => return worksheet_functions::lookup_call(args, env),
-        "PERCENTOF" => return worksheet_functions::percentof_call(args, env),
-        "NPV" | "IRR" | "XNPV" | "XIRR" | "RATE" | "MIRR" => {
-            return worksheet_functions::cash_flow_call(name, args, env);
-        }
-        "EFFECT" | "NOMINAL" | "RRI" | "PDURATION" | "FVSCHEDULE" | "DOLLARDE" | "DOLLARFR"
-        | "ISPMT" => {
-            return worksheet_functions::simple_financial_call(name, args, env);
-        }
-        "TBILLPRICE" | "TBILLYIELD" | "TBILLEQ" | "DISC" | "INTRATE" | "RECEIVED" | "PRICEDISC"
-        | "YIELDDISC" | "PRICEMAT" | "YIELDMAT" => {
-            return worksheet_functions::discount_maturity_call(name, args, env);
-        }
-        "PRICE" | "YIELD" | "DURATION" | "MDURATION" | "ACCRINTM" | "ACCRINT" => {
-            return worksheet_functions::coupon_bond_call(name, args, env);
-        }
-        _ if worksheet_functions::is_odd_coupon_function(name) => {
-            return worksheet_functions::odd_coupon_call(name, args, env);
-        }
-        "SQRTPI" | "ARABIC" | "ROMAN" | "MULTINOMIAL" | "SERIESSUM" | "SUMX2MY2" | "SUMX2PY2"
-        | "SUMXMY2" | "DELTA" | "GESTEP" => {
-            return worksheet_functions::math_engineering_call(name, args, env);
-        }
-        "BIN2DEC" | "BIN2HEX" | "BIN2OCT" | "DEC2BIN" | "DEC2HEX" | "DEC2OCT" | "HEX2BIN"
-        | "HEX2DEC" | "HEX2OCT" | "OCT2BIN" | "OCT2DEC" | "OCT2HEX" => {
-            return worksheet_functions::base_conversion_call(name, args, env);
-        }
-        "COMPLEX" | "IMABS" | "IMAGINARY" | "IMARGUMENT" | "IMCONJUGATE" | "IMCOS" | "IMCOSH"
-        | "IMCOT" | "IMCSC" | "IMCSCH" | "IMDIV" | "IMEXP" | "IMLN" | "IMLOG10" | "IMLOG2"
-        | "IMPOWER" | "IMPRODUCT" | "IMREAL" | "IMSEC" | "IMSECH" | "IMSIN" | "IMSINH"
-        | "IMSQRT" | "IMSUB" | "IMSUM" | "IMTAN" => {
-            return worksheet_functions::complex_call(name, args, env);
-        }
-        "CONVERT" => return worksheet_functions::convert_call(name, args, env),
-        _ if worksheet_functions::is_distribution_function(name) => {
-            return worksheet_functions::distribution_call(name, args, env);
-        }
-        "SUBTOTAL" => return worksheet_functions::subtotal_call(args, env),
-        "AGGREGATE" => return worksheet_functions::aggregate_excel_call(args, env),
-        "HOUR" | "MINUTE" | "SECOND" | "TIME" => {
-            return worksheet_functions::clock_call(name, args, env);
-        }
-        "TRUNC" | "EVEN" | "ODD" | "ISEVEN" | "ISODD" => {
-            return worksheet_functions::trunc_parity_call(name, args, env);
-        }
         "TEXTBEFORE" | "TEXTAFTER" => return text_extract(name, args, env),
-        "ISBLANK" | "ISNUMBER" | "ISNONTEXT" | "ISTEXT" | "ISLOGICAL" | "ISERR" | "ISERROR"
-        | "ISNA" | "TYPE" | "ERROR.TYPE" | "N" | "T" => {
-            return worksheet_functions::type_info_call(name, args, env);
-        }
-        "COUNTBLANK" => return worksheet_functions::countblank_call(args, env),
-        "AND" | "OR" => return worksheet_functions::and_or_call(name, args, env),
-        "COUNT" => return worksheet_functions::count_call(name, args, env),
         "DATEDIF" => return datedif_call(args, env),
         _ => {}
+    }
+    if let Some(handler) = family_handler(name) {
+        return handler(name, args, env);
     }
     let mut values = Vec::with_capacity(args.len());
     for argument in args {
@@ -6986,6 +7018,81 @@ fn civil_from_days(z: i64) -> (i32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn family_handler_covers_eval_call_worksheet_families() {
+        for name in [
+            "SUM",
+            "AVERAGE",
+            "PRODUCT",
+            "STDEV.S",
+            "LARGE",
+            "RANK.EQ",
+            "PERCENTILE.INC",
+            "SLOPE",
+            "DSUM",
+            "T.TEST",
+            "AVERAGEA",
+            "MAXA",
+            "PROB",
+            "SUMPRODUCT",
+            "CONCATENATE",
+            "TEXT",
+            "ROWS",
+            "ADDRESS",
+            "HLOOKUP",
+            "NPV",
+            "EFFECT",
+            "TBILLPRICE",
+            "PRICE",
+            "ODDFPRICE",
+            "SQRTPI",
+            "BIN2DEC",
+            "IMSUM",
+            "CONVERT",
+            "NORM.DIST",
+            "SUBTOTAL",
+            "AGGREGATE",
+            "XOR",
+            "BITAND",
+            "FV",
+            "WORKDAY",
+            "TRUNC",
+            "AND",
+            "COUNT",
+        ] {
+            assert!(
+                family_handler(name).is_some(),
+                "{name} should be on the eval_call family map"
+            );
+        }
+        for name in [
+            "NOW",
+            "TODAY",
+            "WEEKDAY",
+            "DAYS360",
+            "COUPDAYBS",
+            "GCD",
+            "NA",
+            "TEXTBEFORE",
+            "TEXTAFTER",
+            "DATEDIF",
+            "LEFT",
+            "IF",
+            "LET",
+            "REGEXTEST",
+            "SEQUENCE",
+            "FREQUENCY",
+            "OFFSET",
+            "CHOOSE",
+            "MMULT",
+        ] {
+            assert!(
+                family_handler(name).is_none(),
+                "{name} must stay outside the eval_call family map"
+            );
+        }
+    }
 
     #[test]
     fn parity_lifting_refuses_an_unsupported_xlookup_mode_across_an_array() {

@@ -2970,12 +2970,6 @@ def _eval(
             return _sort_call(node.children, cells, sheet_name, budget)
         if name == "UNIQUE":
             return _unique_call(node.children, cells, sheet_name, budget)
-        if name in _ARRAY_SHAPING_NAMES:
-            return _array_shaping_call(name, node.children, cells, sheet_name, budget)
-        if name in {"NETWORKDAYS", "WORKDAY", "NETWORKDAYS.INTL", "WORKDAY.INTL"}:
-            return _working_day_call(name, node.children, cells, sheet_name, budget)
-        if name in {"WEEKDAY", "WEEKNUM", "ISOWEEKNUM"}:
-            return _week_call(name, node.children, cells, sheet_name, budget)
         if name in {"TEXTBEFORE", "TEXTAFTER"}:
             return _text_extract(name, node.children, cells, sheet_name, budget)
         if name == "TEXTSPLIT":
@@ -2984,96 +2978,9 @@ def _eval(
             return _regex_call(name, node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
-        if name in _SCALAR_MATH_ARITY:
-            return _scalar_math_call(name, node.children, cells, sheet_name, budget)
-        if name == "XOR":
-            return _xor_call(node.children, cells, sheet_name, budget)
-        if name in _AGGREGATE_FUNCTIONS:
-            return _aggregate_call(name, node.children, cells, sheet_name, budget)
-        if name in {"LARGE", "SMALL"}:
-            return _order_statistic_call(name, node.children, cells, sheet_name, budget)
-        if name in {"RANK.EQ", "RANK", "RANK.AVG"}:
-            return _rank_call(name, node.children, cells, sheet_name, budget)
-        if name in _PERCENTILE_FUNCTIONS:
-            return _percentile_call(name, node.children, cells, sheet_name, budget)
-        if name in _REGRESSION_FUNCTIONS:
-            return _regression_call(name, node.children, cells, sheet_name, budget)
-        if name in _REGRESSION_ARRAY_FUNCTIONS:
-            return _regression_array_call(name, node.children, cells, sheet_name, budget)
-        if name in _DATABASE_FUNCTIONS:
-            return _database_call(name, node.children, cells, sheet_name, budget)
-        if name in _HYPOTHESIS_FUNCTIONS:
-            return _hypothesis_call(name, node.children, cells, sheet_name, budget)
-        if name in _FISHER_TRIM_MODE_NAMES:
-            return _fisher_trimmean_mode_mult_call(name, node.children, cells, sheet_name, budget)
-        if name == "AVERAGEA":
-            return _averagea_call(node.children, cells, sheet_name, budget)
-        if name in _A_AGGREGATE_FUNCTIONS:
-            return _a_aggregate_call(name, node.children, cells, sheet_name, budget)
-        if name == "PROB":
-            return _prob_call(node.children, cells, sheet_name, budget)
-        if name == "FREQUENCY":
-            return _frequency_call(node.children, cells, sheet_name, budget)
-        if name == "SUMPRODUCT":
-            return _sumproduct_call(node.children, cells, sheet_name, budget)
-        if name in _TEXT_FUNCTION_ARITY:
-            return _text_call(name, node.children, cells, sheet_name, budget)
-        if name in _TEXT_FORMAT_ARITY:
-            return _text_format_call(name, node.children, cells, sheet_name, budget)
-        if name == "CHOOSE":
-            return _choose_call(node.children, cells, sheet_name, budget)
-        if name in {"ROWS", "COLUMNS"}:
-            return _dimension_call(name, node.children, cells, sheet_name, budget)
-        if name in {"ROW", "COLUMN"}:
-            return _row_column_call(name, node.children, cells, sheet_name, budget)
-        if name == "ADDRESS":
-            return _address_call(node.children, cells, sheet_name, budget)
-        if name == "AREAS":
-            return _areas_call(node.children, cells, sheet_name, budget)
-        if name == "ISREF":
-            return _isref_call(node.children, cells, sheet_name, budget)
-        if name == "FORMULATEXT":
-            return _formulatext_call(node.children, cells, sheet_name, budget)
-        if name == "ISFORMULA":
-            return _isformula_call(node.children, cells, sheet_name, budget)
-        if name == "SHEET":
-            return _sheet_call(node.children, cells, sheet_name, budget)
-        if name == "SHEETS":
-            return _sheets_call(node.children, cells, sheet_name, budget)
-        if name == "OFFSET":
-            return _offset_call(node.children, cells, sheet_name, budget)
-        if name == "HLOOKUP":
-            return _hlookup_call(node.children, cells, sheet_name, budget)
-        if name == "LOOKUP":
-            return _lookup_call(node.children, cells, sheet_name, budget)
-        if name == "PERCENTOF":
-            return _percentof_call(node.children, cells, sheet_name, budget)
-        if name in _MATRIX_FUNCTIONS:
-            return _matrix_call(name, node.children, cells, sheet_name, budget)
-        if name in _ODD_COUPON_ARITY:
-            return _odd_coupon_call(name, node.children, cells, sheet_name, budget)
-        if name in _CASH_FLOW_ARITY:
-            return _cash_flow_call(name, node.children, cells, sheet_name, budget)
-        if name in _SIMPLE_FINANCIAL_ARITY:
-            return _simple_financial_call(name, node.children, cells, sheet_name, budget)
-        if name in _DISCOUNT_MATURITY_ARITY:
-            return _discount_maturity_call(name, node.children, cells, sheet_name, budget)
-        if name in _COUPON_BOND_ARITY:
-            return _coupon_bond_call(name, node.children, cells, sheet_name, budget)
-        if name in _MATH_ENGINEERING_ARITY:
-            return _math_engineering_call(name, node.children, cells, sheet_name, budget)
-        if name in _BASE_CONVERSION_ARITY:
-            return _base_conversion_call(name, node.children, cells, sheet_name, budget)
-        if name in _COMPLEX_ARITY:
-            return _complex_call(name, node.children, cells, sheet_name, budget)
-        if name == "CONVERT":
-            return _convert_call(name, node.children, cells, sheet_name, budget)
-        if name in _STAT_DIST_ARITY:
-            return _stat_dist_call(name, node.children, cells, sheet_name, budget)
-        if name == "SUBTOTAL":
-            return _subtotal_call(node.children, cells, sheet_name, budget)
-        if name == "AGGREGATE":
-            return _aggregate_excel_call(node.children, cells, sheet_name, budget)
+        family_handler = _FAMILY_DISPATCH.get(name)
+        if family_handler is not None:
+            return family_handler(name, node.children, cells, sheet_name, budget)
         if name == "LET":
             children = node.children
             if len(children) < 3 or len(children) % 2 == 0:
@@ -5133,6 +5040,121 @@ from .worksheet_functions import (  # noqa: E402
     _tvm_call,
     _payment_component_call,
     _cumulative_payment_call,
+)
+
+# Rank 13: table-keyed worksheet families share one name→handler map.
+# Early specials (NOW/TODAY, RAND*, FILTER/SORT/UNIQUE/SEQUENCE, TEXTSPLIT,
+# REGEX*, TEXTBEFORE/TEXTAFTER, TRUNC) and lazy/lookup arms (LET/IF*/XLOOKUP…)
+# stay as explicit `_eval` branches. Kernels stay in worksheet_functions.
+_FamilyHandler = Callable[
+    [str, tuple[object, ...], Mapping[str, Scalar] | None, str, _WildcardBudget],
+    object,
+]
+
+
+def _family_ignore_name(call: Callable[..., object]) -> _FamilyHandler:
+    def handler(
+        name: str,
+        children: tuple[object, ...],
+        cells: Mapping[str, Scalar] | None,
+        sheet_name: str,
+        budget: _WildcardBudget,
+    ) -> object:
+        del name
+        return call(children, cells, sheet_name, budget)
+
+    handler.__name__ = getattr(call, "__name__", "family_handler")
+    handler.__qualname__ = handler.__name__
+    return handler
+
+
+def _build_family_dispatch() -> dict[str, _FamilyHandler]:
+    dispatch: dict[str, _FamilyHandler] = {}
+
+    def register(names: Iterable[str], handler: _FamilyHandler) -> None:
+        for function_name in names:
+            dispatch[function_name] = handler
+
+    register(_ARRAY_SHAPING_NAMES, _array_shaping_call)
+    register(
+        ("NETWORKDAYS", "WORKDAY", "NETWORKDAYS.INTL", "WORKDAY.INTL"),
+        _working_day_call,
+    )
+    register(("WEEKDAY", "WEEKNUM", "ISOWEEKNUM"), _week_call)
+    register(_SCALAR_MATH_ARITY, _scalar_math_call)
+    dispatch["XOR"] = _family_ignore_name(_xor_call)
+    register(_AGGREGATE_FUNCTIONS, _aggregate_call)
+    register(("LARGE", "SMALL"), _order_statistic_call)
+    register(("RANK.EQ", "RANK", "RANK.AVG"), _rank_call)
+    register(_PERCENTILE_FUNCTIONS, _percentile_call)
+    register(_REGRESSION_FUNCTIONS, _regression_call)
+    register(_REGRESSION_ARRAY_FUNCTIONS, _regression_array_call)
+    register(_DATABASE_FUNCTIONS, _database_call)
+    register(_HYPOTHESIS_FUNCTIONS, _hypothesis_call)
+    register(_FISHER_TRIM_MODE_NAMES, _fisher_trimmean_mode_mult_call)
+    dispatch["AVERAGEA"] = _family_ignore_name(_averagea_call)
+    register(_A_AGGREGATE_FUNCTIONS, _a_aggregate_call)
+    dispatch["PROB"] = _family_ignore_name(_prob_call)
+    dispatch["FREQUENCY"] = _family_ignore_name(_frequency_call)
+    dispatch["SUMPRODUCT"] = _family_ignore_name(_sumproduct_call)
+    register(_TEXT_FUNCTION_ARITY, _text_call)
+    register(_TEXT_FORMAT_ARITY, _text_format_call)
+    dispatch["CHOOSE"] = _family_ignore_name(_choose_call)
+    register(("ROWS", "COLUMNS"), _dimension_call)
+    register(("ROW", "COLUMN"), _row_column_call)
+    dispatch["ADDRESS"] = _family_ignore_name(_address_call)
+    dispatch["AREAS"] = _family_ignore_name(_areas_call)
+    dispatch["ISREF"] = _family_ignore_name(_isref_call)
+    dispatch["FORMULATEXT"] = _family_ignore_name(_formulatext_call)
+    dispatch["ISFORMULA"] = _family_ignore_name(_isformula_call)
+    dispatch["SHEET"] = _family_ignore_name(_sheet_call)
+    dispatch["SHEETS"] = _family_ignore_name(_sheets_call)
+    dispatch["OFFSET"] = _family_ignore_name(_offset_call)
+    dispatch["HLOOKUP"] = _family_ignore_name(_hlookup_call)
+    dispatch["LOOKUP"] = _family_ignore_name(_lookup_call)
+    dispatch["PERCENTOF"] = _family_ignore_name(_percentof_call)
+    register(_MATRIX_FUNCTIONS, _matrix_call)
+    register(_ODD_COUPON_ARITY, _odd_coupon_call)
+    register(_CASH_FLOW_ARITY, _cash_flow_call)
+    register(_SIMPLE_FINANCIAL_ARITY, _simple_financial_call)
+    register(_DISCOUNT_MATURITY_ARITY, _discount_maturity_call)
+    register(_COUPON_BOND_ARITY, _coupon_bond_call)
+    register(_MATH_ENGINEERING_ARITY, _math_engineering_call)
+    register(_BASE_CONVERSION_ARITY, _base_conversion_call)
+    register(_COMPLEX_ARITY, _complex_call)
+    dispatch["CONVERT"] = _convert_call
+    register(_STAT_DIST_ARITY, _stat_dist_call)
+    dispatch["SUBTOTAL"] = _family_ignore_name(_subtotal_call)
+    dispatch["AGGREGATE"] = _family_ignore_name(_aggregate_excel_call)
+    return dispatch
+
+
+_FAMILY_DISPATCH = _build_family_dispatch()
+
+# Membership tables that must appear in `_FAMILY_DISPATCH` (completeness tests).
+_FAMILY_DISPATCH_MEMBERSHIP_TABLES: tuple[Iterable[str], ...] = (
+    _ARRAY_SHAPING_NAMES,
+    _SCALAR_MATH_ARITY,
+    _AGGREGATE_FUNCTIONS,
+    _PERCENTILE_FUNCTIONS,
+    _REGRESSION_FUNCTIONS,
+    _REGRESSION_ARRAY_FUNCTIONS,
+    _DATABASE_FUNCTIONS,
+    _HYPOTHESIS_FUNCTIONS,
+    _FISHER_TRIM_MODE_NAMES,
+    _A_AGGREGATE_FUNCTIONS,
+    _TEXT_FUNCTION_ARITY,
+    _TEXT_FORMAT_ARITY,
+    _MATRIX_FUNCTIONS,
+    _ODD_COUPON_ARITY,
+    _CASH_FLOW_ARITY,
+    _SIMPLE_FINANCIAL_ARITY,
+    _DISCOUNT_MATURITY_ARITY,
+    _COUPON_BOND_ARITY,
+    _MATH_ENGINEERING_ARITY,
+    _BASE_CONVERSION_ARITY,
+    _COMPLEX_ARITY,
+    _STAT_DIST_ARITY,
 )
 
 # Minimum and maximum argument counts for functions that share the

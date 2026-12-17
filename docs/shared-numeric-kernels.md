@@ -31,13 +31,19 @@ Language-construct evaluation (lazy `IF` family, `LET` name bindings) lives in
 `python/workbook_forge/__init__.py` and `rust/src/lib.rs`, not in the worksheet
 helper module.
 
+- **Dispatch registry (Rank 13):** table-keyed worksheet families route through
+  `_FAMILY_DISPATCH` in Python `_eval` and `family_handler` in Rust `eval_call`.
+  Early array/lazy/REGEX/`TEXTBEFORE`/`TEXTAFTER` arms stay explicit; kernels do
+  not move.
+
 ## How to add a function to both engines
 
 1. Implement the kernel in `python/workbook_forge/worksheet_functions.py` and
    `rust/src/worksheet_functions.rs` (or the `__init__.py` / `lib.rs` specials
    path when arguments must stay lazy, as with `LET` / `IF`).
-2. Wire dispatch in both languages; add the name to
-   `rust/src/toolkit.rs` `SUPPORTED_FUNCTIONS`.
+2. Register the name in both language dispatch maps (`_FAMILY_DISPATCH` /
+   `family_handler`, or the explicit early/lazy arm when required); add the name
+   to `rust/src/toolkit.rs` `SUPPORTED_FUNCTIONS`.
 3. Add a `catalog/formulas.json` function row + `semantic_specs` entry and a
    Microsoft (or independent) `sources` record.
 4. Append shared cases to `fixtures/formula-cases.jsonl`. Expected values must
