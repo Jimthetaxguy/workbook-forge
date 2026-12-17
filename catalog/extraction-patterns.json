@@ -1353,8 +1353,8 @@
       "name": "FILTERXML",
       "known": true,
       "category": "Web",
-      "python": "catalogued",
-      "rust": "catalogued"
+      "python": "conformance-tested",
+      "rust": "conformance-tested"
     },
     "FIND": {
       "name": "FIND",

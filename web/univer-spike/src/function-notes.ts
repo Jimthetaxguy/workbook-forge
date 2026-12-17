@@ -458,6 +458,7 @@ export const FUNCTION_NOTES: Record<string, FunctionNote> = {
 
   // Lookup
   FILTER: { args: 'array, include, [if_empty]', summary: 'The rows or columns that meet a condition.', limit: ARRAY_LIMIT },
+  FILTERXML: { args: 'xml, xpath', summary: 'Values selected from XML by a bounded xpath.', limit: 'Local XML only (no WEBSERVICE). XPath is limited to `/`, `//`, and `@attr` name tests; several matches stay an array without spill.' },
   INDEX: { args: 'array, row_num, [column_num], [area_num]', summary: 'The value at a row and column of a range.' },
   MATCH: { args: 'lookup_value, lookup_array, [match_type]', summary: 'The position of a value in a row or column.' },
   SORT: { args: 'array, [sort_index], [sort_order], [by_col]', summary: 'A range sorted by one of its columns or rows.', limit: ARRAY_LIMIT },

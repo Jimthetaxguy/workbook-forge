@@ -14,14 +14,14 @@ probes and Excel-observation items below stay hand-authored: they need a
 dual-engine run or Desktop session. `python tools/insights_audit.py --check`
 and `python/tests/test_insights_audit.py` keep the appendix current.
 
-**Scope snapshot (from the appendix).** 469 implemented / 52 catalog-only of
+**Scope snapshot (from the appendix).** 470 implemented / 51 catalog-only of
 521 inventory functions; shared fixture cases and semantic specs match the
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
 prior batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/
-`RANDBETWEEN` and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`,
-`cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with nothing left
-`unclassified`; zero `excel_observed`.
+`RANDBETWEEN`, Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`, and
+`FILTERXML`, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with nothing
+left `unclassified`; zero `excel_observed`.
 
 ---
 
@@ -126,8 +126,8 @@ Nothing here invents an Excel result.
 
 ## 2. Unimplemented catalog functions (value rank)
 
-52 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
-`ARRAYTOTEXT`. `REGEXEXTRACT`/`REGEXREPLACE`/`REGEXTEST` shipped 2026-12-16
+51 catalog-only names. **Skipped families** from the appendix: `BESSELJ`,
+`ARRAYTOTEXT`. `FILTERXML` shipped 2026-12-17; `REGEXEXTRACT`/`REGEXREPLACE`/`REGEXTEST` shipped 2026-12-16
 (Excel-regex profile, not full PCRE). `TEXTSPLIT` shipped 2026-12-15 (array
 result, no spill). `LET`, `VALUETOTEXT`, and `BESSELI`/`BESSELK`/`BESSELY`
 shipped 2026-12-15 (feasibility re-audit). Odd coupon (`ODDF*`/`ODDL*`), matrix
@@ -230,7 +230,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set closed on the live catalog: four hundred sixty-five `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set closed on the live catalog: four hundred sixty-six `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`, and `FILTERXML`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
 | **Impact** | Strict export passes pure cosmetic calls; semantic names still need Excel receipts for `excel_observed`. Further growth only arrives with new catalog names or Excel receipts. |
 | **Effort** | `S` per new catalog family or Excel observation. |

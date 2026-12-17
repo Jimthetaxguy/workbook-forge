@@ -280,6 +280,7 @@ pub const SUPPORTED_FUNCTIONS: &[&str] = &[
     "FALSE",
     "FDIST",
     "FILTER",
+    "FILTERXML",
     "FIND",
     "FINV",
     "FISHER",

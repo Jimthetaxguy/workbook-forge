@@ -62,7 +62,6 @@ _UNSUPPORTED_BY_NAME: dict[str, str] = {
     "EUROCONVERT": "Add-in / provider binding",
     "REGISTER.ID": "Add-in / automation runtime",
     "ENCODEURL": "Web / network surface",
-    "FILTERXML": "Web / network surface",
     "WEBSERVICE": "Web / network surface",
     "ASC": "Locale / DBCS text",
     "BAHTTEXT": "Locale text",

@@ -2982,6 +2982,8 @@ def _eval(
             return _textsplit_call(node.children, cells, sheet_name, budget)
         if name in _REGEX_FUNCTION_ARITY:
             return _regex_call(name, node.children, cells, sheet_name, budget)
+        if name == "FILTERXML":
+            return _filterxml_call(node.children, cells, sheet_name, budget)
         if name == "TRUNC":
             return _trunc_call(node.children, cells, sheet_name, budget)
         if name in _SCALAR_MATH_ARITY:
@@ -5121,6 +5123,7 @@ from .worksheet_functions import (  # noqa: E402
     _text_call,
     _text_format_call,
     _regex_call,
+    _filterxml_call,
     _type_info_call,
     _SCALAR_MATH_ARITY,
     _bit_base_call,

@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "d38d9d3260006aa9fb77f82a9f4e0c64817fc05113a511a773d866d85c0e69c2",
+  "formula_fixture_sha256": "f6d9452a55c3246de0ad4882e1310fd9d8e9a58d37c7432b464f9a5dbf5a3609",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -7221,31 +7221,41 @@
       "category": "Web",
       "availability": "unknown",
       "introduced_version_marker": "2013",
-      "shared_case_ids": [],
+      "shared_case_ids": [
+        "filterxml-arity-profile",
+        "filterxml-error-xml-precedes",
+        "filterxml-ms-attr-one-title",
+        "filterxml-ms-attr-titles-array",
+        "filterxml-ms-invalid-prefix",
+        "filterxml-ms-invalid-xml",
+        "filterxml-ms-lastprice-path",
+        "filterxml-no-match-profile",
+        "filterxml-range-xml-profile",
+        "filterxml-refuse-predicate-profile"
+      ],
       "languages": {
         "python": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         },
         "rust": {
           "recognized": "catalogued",
           "parsed_syntax_probe": true,
           "preserved": "generic_normal_formula_path; per_function_unverified",
           "translated_source": "not_implemented",
-          "executable": "planned",
-          "tested_against_reference": "not_established",
+          "executable": "implemented_profile",
+          "tested_against_reference": "shared_expected_fixtures",
           "excel_observed": "not_established_by_this_mapping",
-          "unsupported_now": true
+          "unsupported_now": false
         }
       },
-      "runtime_contract": "explicit_provider_binding_planned",
-      "unsupported_reason": "Web / network surface"
+      "runtime_contract": "explicit_provider_binding_planned"
     },
     {
       "name": "FIND",
