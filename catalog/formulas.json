@@ -3729,7 +3729,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "BINOM.DIST.RANGE",
@@ -3969,7 +3969,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "CHISQ.DIST.RT",
@@ -4321,7 +4321,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "COS",
@@ -4481,7 +4481,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "COUPDAYS",
@@ -4497,7 +4497,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "COUPDAYSNC",
@@ -4513,7 +4513,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "COUPNCD",
@@ -4593,7 +4593,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "COVARIANCE.S",
@@ -4817,7 +4817,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DCOUNT",
@@ -4865,7 +4865,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DEC2BIN",
@@ -5009,7 +5009,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "DMAX",
@@ -5457,7 +5457,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "F.DIST.RT",
@@ -6692,7 +6692,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "INTRATE",
@@ -8132,7 +8132,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PERCENTILE",
@@ -8164,7 +8164,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PERCENTILE.INC",
@@ -8180,7 +8180,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PERCENTOF",
@@ -8356,7 +8356,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "POWER",
@@ -8404,7 +8404,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PRICEDISC",
@@ -8420,7 +8420,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "PRICEMAT",
@@ -8532,7 +8532,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "QUARTILE.INC",
@@ -8548,7 +8548,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "QUOTIENT",
@@ -9108,7 +9108,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SLOPE",
@@ -9124,7 +9124,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "SMALL",
@@ -9527,7 +9527,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "T",
@@ -9559,7 +9559,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "T.DIST.2T",
@@ -9703,7 +9703,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "TBILLPRICE",
@@ -9719,7 +9719,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "TBILLYIELD",
@@ -9735,7 +9735,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "TDIST",
@@ -10279,7 +10279,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "VLOOKUP",
@@ -10567,7 +10567,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "YIELDDISC",
@@ -10583,7 +10583,7 @@
         "rust": "conformance-tested"
       },
       "evidence_grade": "dual_engine",
-      "profile_class": "unclassified"
+      "profile_class": "semantic"
     },
     {
       "name": "YIELDMAT",
