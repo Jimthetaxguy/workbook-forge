@@ -1856,3 +1856,27 @@ def test_inline_refuses_to_lose_formula_blank_to_zero(aggregate, argument):
     }
     result = C.extract(document, "S!C1", {"a": "S!A1"}, "inline")
     assert result["blockers"][0]["detail"] == "profile_difference"
+
+
+def test_inline_allows_blank_under_sum_and_direct_count():
+    # Independent/Excel: A1 blank, B1=A1 stores 0 on the grid; COUNT(B1,3)=2 and
+    # AVERAGE(B1,3)=1.5. Inlining to COUNT(x,3)/AVERAGE(x,3) with x=None yields
+    # 1 and 3 — refused above. Direct COUNT(A1,3) and SUM(B1,3) still extract:
+    # SUM(None)=0 matches sheet formula blank→0 under SUM.
+    direct = {
+        "schema_version": 1, "inputs": {}, "outputs": {},
+        "sheets": [{"id": "s", "name": "S", "column_widths": {}, "cells": {
+            "A1": {"value": None},
+            "C1": {"value": None, "formula": "=COUNT(A1,3)"},
+        }}],
+    }
+    assert "composition" in C.extract(direct, "S!C1", {"x": "S!A1"}, "inline")
+    sum_ok = {
+        "schema_version": 1, "inputs": {}, "outputs": {},
+        "sheets": [{"id": "s", "name": "S", "column_widths": {}, "cells": {
+            "A1": {"value": None},
+            "B1": {"value": None, "formula": "=A1"},
+            "C1": {"value": None, "formula": "=SUM(B1,3)"},
+        }}],
+    }
+    assert "composition" in C.extract(sum_ok, "S!C1", {"x": "S!A1"}, "inline")

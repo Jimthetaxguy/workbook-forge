@@ -22,6 +22,10 @@ const ARITHMETIC: &[&str] = &["+", "-", "*", "/"];
 const COMPARISONS: &[&str] = &["=", "<>", "<", "<=", ">", ">="];
 const AGGREGATES: &[&str] = &["SUM", "AVERAGE", "MIN", "MAX", "COUNT"];
 const PROFILE_LITERAL_HOSTS: &[&str] = &["SUM", "AVERAGE", "COUNT"];
+// Worksheet formula cells store blank results as 0.0. Inlining a bare chosen
+// input under COUNT/AVERAGE therefore drops a counted zero (COUNT/AVERAGE skip
+// blank). SUM(None) already matches SUM(0), so it stays allowed.
+const BLANK_ZERO_INLINE_HOSTS: &[&str] = &["AVERAGE", "COUNT"];
 const MAX_COMPOSITION_NODES: usize = 1024;
 
 fn arity_bounds(name: &str) -> Option<(usize, usize)> {
@@ -1096,9 +1100,13 @@ impl<'a> Lowering<'a> {
                     }
                     let tree = self.lower_cell(&cell_key);
                     // Inlining bool/text under SUM/AVERAGE/COUNT changes ref-origin coercion.
+                    // Inlining blank passthrough (B1=A1) under COUNT/AVERAGE: the
+                    // formula cell stores 0.0 on the grid and is counted; the inlined
+                    // input stays blank and is skipped.
                     if under_aggregate.is_some_and(|h| PROFILE_LITERAL_HOSTS.contains(&h))
                         && (tree_has_bool_or_text_literal(&tree)
-                            || (matches!(under_aggregate, Some("AVERAGE" | "COUNT"))
+                            || (under_aggregate
+                                .is_some_and(|h| BLANK_ZERO_INLINE_HOSTS.contains(&h))
                                 && has_blank_result_passthrough(&tree, &self.input_kinds)))
                     {
                         return self.add(
@@ -1445,7 +1453,7 @@ impl<'a> Lowering<'a> {
             let tree = self.lower_cell(cell);
             if PROFILE_LITERAL_HOSTS.contains(&aggregate)
                 && (tree_has_bool_or_text_literal(&tree)
-                    || (matches!(aggregate, "AVERAGE" | "COUNT")
+                    || (BLANK_ZERO_INLINE_HOSTS.contains(&aggregate)
                         && has_blank_result_passthrough(&tree, &self.input_kinds)))
             {
                 self.add(
