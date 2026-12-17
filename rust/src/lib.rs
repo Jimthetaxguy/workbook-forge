@@ -4048,8 +4048,7 @@ fn truthy(v: &Value) -> Result<bool, FormulaError> {
     }
 }
 
-type FamilyHandler =
-    fn(&str, &[Expr], &Environment<'_>) -> Result<Value, FormulaError>;
+type FamilyHandler = fn(&str, &[Expr], &Environment<'_>) -> Result<Value, FormulaError>;
 
 macro_rules! family_ignore_name {
     ($wrapper:ident, $inner:path) => {
@@ -4082,7 +4081,10 @@ family_ignore_name!(family_hlookup, worksheet_functions::hlookup_call);
 family_ignore_name!(family_lookup, worksheet_functions::lookup_call);
 family_ignore_name!(family_percentof, worksheet_functions::percentof_call);
 family_ignore_name!(family_subtotal, worksheet_functions::subtotal_call);
-family_ignore_name!(family_aggregate_excel, worksheet_functions::aggregate_excel_call);
+family_ignore_name!(
+    family_aggregate_excel,
+    worksheet_functions::aggregate_excel_call
+);
 family_ignore_name!(family_countblank, worksheet_functions::countblank_call);
 
 /// Rank 13: name→handler map for worksheet_functions forwards in `eval_call`.
