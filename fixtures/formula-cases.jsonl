@@ -4721,3 +4721,15 @@
 {"id":"text-ampm-dated-minute-tie","formula":"=TEXT(45000+59.5/86400,\"HH:MM:SS AM/PM\")","cells":{},"expected":{"text":"12:01:00 AM"},"source_refs":["ms-text"],"note":"Independent: the date portion preserves the same minute carry at a half-second tie."}
 {"id":"text-ampm-dated-before-tie","formula":"=TEXT(45000+59.499999/86400,\"HH:MM:SS AM/PM\")","cells":{},"expected":{"text":"12:00:59 AM"},"source_refs":["ms-text"],"note":"Independent: a representable instant below the tie stays in the original minute."}
 {"id":"text-ampm-dated-midnight-tie","formula":"=TEXT(1+86399.5/86400,\"HH:MM:SS AM/PM\")","cells":{},"expected":{"text":"12:00:00 AM"},"source_refs":["ms-text"],"note":"Independent: the next day begins after carrying 23:59:59.5."}
+{"id":"lower-microsoft-cummings","formula":"=LOWER(A1)","cells":{"A1":"E. E. Cummings"},"expected":{"text":"e. e. cummings"},"source_refs":["ms-lower"],"note":"Microsoft example: LOWER of E. E. Cummings is e. e. cummings."}
+{"id":"lower-microsoft-apt","formula":"=LOWER(A1)","cells":{"A1":"Apt. 2B"},"expected":{"text":"apt. 2b"},"source_refs":["ms-lower"],"note":"Microsoft example: LOWER of Apt. 2B is apt. 2b; digits and punctuation are unchanged."}
+{"id":"lower-independent-already-lower","formula":"=LOWER(\"already lower\")","cells":{},"expected":{"text":"already lower"},"note":"Independent: already-lowercase text is unchanged."}
+{"id":"lower-independent-mixed-alnum","formula":"=LOWER(\"ABC123XyZ\")","cells":{},"expected":{"text":"abc123xyz"},"note":"Independent / Microsoft remark: letters lowercased; non-letters unchanged."}
+{"id":"upper-microsoft-total","formula":"=UPPER(A1)","cells":{"A1":"total"},"expected":{"text":"TOTAL"},"source_refs":["ms-upper"],"note":"Microsoft example: UPPER of total is TOTAL."}
+{"id":"upper-microsoft-yield","formula":"=UPPER(A1)","cells":{"A1":"Yield"},"expected":{"text":"YIELD"},"source_refs":["ms-upper"],"note":"Microsoft example: UPPER of Yield is YIELD."}
+{"id":"upper-independent-already-upper","formula":"=UPPER(\"ALREADY\")","cells":{},"expected":{"text":"ALREADY"},"note":"Independent: already-uppercase text is unchanged."}
+{"id":"upper-independent-mixed-hyphen","formula":"=UPPER(\"abc-Def\")","cells":{},"expected":{"text":"ABC-DEF"},"note":"Independent: letters uppercased; hyphen unchanged."}
+{"id":"trim-microsoft-first-quarter","formula":"=TRIM(\" First Quarter Earnings \")","cells":{},"expected":{"text":"First Quarter Earnings"},"source_refs":["ms-trim"],"note":"Microsoft example: TRIM removes leading and trailing ASCII spaces."}
+{"id":"trim-microsoft-sales-report","formula":"=TRIM(\" Sales report \")","cells":{},"expected":{"text":"Sales report"},"source_refs":["ms-trim"],"note":"Microsoft TRIM Example 1: TRIM of \" Sales report \" is Sales report."}
+{"id":"trim-independent-internal-spaces","formula":"=TRIM(\"a  b   c\")","cells":{},"expected":{"text":"a b c"},"note":"Independent / Microsoft: internal ASCII space runs collapse to a single space."}
+{"id":"trim-independent-all-spaces","formula":"=TRIM(\"   \")","cells":{},"expected":{"text":""},"note":"Independent: text of only ASCII spaces trims to empty text."}

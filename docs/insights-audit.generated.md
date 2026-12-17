@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **469**
 - Catalog-only: **52**
 - Semantic specs: **469**
-- Shared fixture cases: **4723**
+- Shared fixture cases: **4735**
 - Evidence grades: `{'dual_engine': 459, 'expected_value': 10}`
 - Profile classes: `{'semantic': 465, 'cosmetic': 4}`
 
@@ -142,7 +142,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (187)
+## Implemented functions with fewer than 5 fixture mentions (184)
 
 | Mentions | Function |
 | ---: | --- |
@@ -165,7 +165,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FORECAST` |
 | 2 | `GAMMA` |
 | 2 | `GAMMA.INV` |
-| 2 | `LOWER` |
 | 2 | `MDURATION` |
 | 2 | `MODE.MULT` |
 | 2 | `NOT` |
@@ -179,8 +178,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `SLOPE` |
 | 2 | `T.INV` |
 | 2 | `TOROW` |
-| 2 | `TRIM` |
-| 2 | `UPPER` |
 | 2 | `VARPA` |
 | 2 | `VSTACK` |
 | 2 | `WRAPROWS` |

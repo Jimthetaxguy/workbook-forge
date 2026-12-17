@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-16 — LOWER / UPPER / TRIM thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine text-case / whitespace
+  helpers `LOWER` / `UPPER` / `TRIM`. Fixtures 4,723→4,735 (+12). Based on
+  post-#396 `main` (integrate #381–#387 / #394); does not touch IM*/database,
+  PERCENTRANK-info, BIT*/octal, regression, securities, ISERR*, CONVERT,
+  SUMX*, DELTA/GESTEP, MINA/COUNTBLANK, MULTINOMIAL/SERIESSUM, or TEXT
+  format-code name sets beyond this case/trim pack.
+- **Names:** `LOWER`, `UPPER`, `TRIM` only. Case ids avoid the six existing tip
+  `lower*` / `upper*` / `trim*` / nested-TRIM rows and sibling densify lanes.
+- **Expected values:** Microsoft LOWER/UPPER/TRIM published examples / remarks
+  (cell case transforms; ASCII-space trim; non-letters unchanged; internal space
+  collapse) and independent exact string transforms — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-16 — Combined clock, regression and source profile checks
 
 The combined corpus has 4,723 cases. Both engines compare clock boundaries
