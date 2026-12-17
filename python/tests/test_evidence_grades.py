@@ -121,7 +121,8 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
     assert {item.evidence_grade for item in graded.values()} <= set(EVIDENCE_GRADES)
     # No Excel receipt is committed for any function yet, so nothing is excel_observed.
     assert all(item.evidence_grade != "excel_observed" for item in graded.values())
-    # Reviewed set: pilot + expand batches + volatile drain; nothing left unclassified.
+    # Reviewed set: pilot + expand batches + volatile drain + REGEX* batch 16;
+    # nothing left unclassified.
     classes = {item.profile_class for item in graded.values()}
     assert classes == {"semantic", "cosmetic"}
     for name in (
@@ -147,6 +148,7 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
         "IMCOSH", "CHIDIST", "DATEDIF", "AVEDEV", "SQRTPI", "RANDARRAY",
         "DSTDEV", "STDEV", "PERCENTILE", "FORMULATEXT", "SHEETS",
         "NOW", "TODAY", "RAND", "RANDBETWEEN",
+        "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE",
     ):
         assert catalog.function_evidence(name).profile_class == "semantic"
     for name in ("TRUE", "FALSE", "NA", "PI"):

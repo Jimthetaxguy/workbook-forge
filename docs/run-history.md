@@ -656,6 +656,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** Fixtures/docs/coverage regen only; no engine behavior changes;
   no `schema_version` / `model_version` bump. `BETA.INV` remains unimplemented
   (no alias-identity fixture against it).
+## 2026-12-16 — Evidence / profile_class expand batch 16 (REGEX* drain)
+
+- **Change:** Docs + evidence count pins only (no engine, fixture, catalog
+  flip, or version bump). The REGEX\* catalog growth (#286) landed
+  `REGEXTEST` / `REGEXEXTRACT` / `REGEXREPLACE` already `semantic` under the
+  Excel-regex profile in `docs/behavior-profiles.md` (claimed subset versus
+  refuse list; extract modes; occurrence / `$n` / `$$` replacement). This
+  batch records that post-volatile free-set drain and reconciles
+  count-bearing prose to the live catalog: unclassified 0 / semantic 465 /
+  cosmetic 4 on n 469 (volatile tip was 462 semantic on n 466; +3 REGEX\*).
+  No reclaim; no new `cosmetic`; did not retouch volatiles or batches 1–15.
+- **Docs / tests:** `CONTEXT.md`, `docs/evidence-grades.md`, `docs/insights.md`,
+  evidence module docstring, evidence-grade tests (named REGEX\* pins) and the
+  Rust catalog check comment updated.
+- **Left unclassified:** none; still zero `excel_observed`.
+
 ## 2026-12-16 — Evidence / profile_class volatile drain (NOW/TODAY/RAND/RANDBETWEEN)
 
 - **Change:** Catalog + docs only (no engine, fixture, or version bump).

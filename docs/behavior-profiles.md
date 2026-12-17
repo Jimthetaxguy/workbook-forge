@@ -532,7 +532,8 @@ refuses with `#VALUE!` before the result would exceed 32,767 units.
 `REGEXEXTRACT` return_mode `1`/`2` return a bounded `1×n` `ArrayValue` (no
 spill); no match is `#N/A`; mode `2` with no capturing groups is `#N/A`
 (Workbook Forge profile). Expected values come from Microsoft REGEX* pages or
-independent match arithmetic.
+independent match arithmetic. Catalog `profile_class` for these three names is
+`semantic` (value-changing Forge rules; see [evidence grades](evidence-grades.md)).
 `ARRAYTOTEXT` remains catalog-only: concise format needs locale General
 rendering including thousands separators (Microsoft maps a currency-formatted
 1123 to `1,123`). Expected array-shaping values come from Microsoft examples

@@ -19,8 +19,9 @@ and `python/tests/test_insights_audit.py` keep the appendix current.
 appendix; most remain `evidence_grade: dual_engine` with a small
 `expected_value` set; a reviewed set carries `profile_class` (`semantic` for
 prior batches plus zero-arg / scalar volatiles `NOW`/`TODAY`/`RAND`/
-`RANDBETWEEN`, `cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with
-nothing left `unclassified`; zero `excel_observed`.
+`RANDBETWEEN` and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`,
+`cosmetic` for zero-arg `TRUE`/`FALSE`/`NA`/`PI`) with nothing left
+`unclassified`; zero `excel_observed`.
 
 ---
 
@@ -229,11 +230,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Reviewed set: four hundred forty-three `semantic` (prior expand plus complex hyperbolic/reciprocal `IM*` remainders, chi compatibility aliases, `DATEDIF`, descriptive/moment remainders, engineering/`SUMX*`/`SERIESSUM`/`ROMAN` leftovers, and shaped `RANDARRAY`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Remaining implemented functions stay `unclassified`. Still zero `excel_observed`. |
+| **Status** | Reviewed set closed on the live catalog: four hundred sixty-five `semantic` (prior expand batches, volatile drain `NOW`/`TODAY`/`RAND`/`RANDBETWEEN`, and Excel-regex `REGEXTEST`/`REGEXEXTRACT`/`REGEXREPLACE`) and four `cosmetic` zero-arg constants (`TRUE`, `FALSE`, `NA`, `PI`). Nothing remains `unclassified`. Still zero `excel_observed`. |
 | **Evidence** | `catalog/formulas.json` `profile_class`; `docs/evidence-grades.md`; appendix profile-class counts. |
-| **Impact** | Strict export passes pure cosmetic calls; semantic/unclassified still need Excel receipts. Further families can be classified the same way as profiles/fixtures support. |
-| **Effort** | `S` per follow-up family. |
-| **PR slice** | Classify the next small family the same way; attach `excel_observed` only with a committed receipt. |
+| **Impact** | Strict export passes pure cosmetic calls; semantic names still need Excel receipts for `excel_observed`. Further growth only arrives with new catalog names or Excel receipts. |
+| **Effort** | `S` per new catalog family or Excel observation. |
+| **PR slice** | Attach `excel_observed` only with a committed receipt; classify new dual-engine names when catalog growth lands. |
 
 ### P2-D3 — Public export / module mention gaps ~~(closed)~~
 
