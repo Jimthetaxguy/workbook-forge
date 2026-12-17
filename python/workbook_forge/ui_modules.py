@@ -263,8 +263,6 @@ def check_view_composition_modules(
                 path,
                 f"panel {panel} requires kind {expected}, got {child_kind}",
             )
-        if child_kind == VIEW_COMPOSITION_KIND:
-            _refuse("incompatible_module", path, "view-composition cannot nest another composition")
 
 
 def validate_ui_module_manifest(

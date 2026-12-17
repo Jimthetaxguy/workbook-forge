@@ -431,6 +431,26 @@ test('the generator refuses a name that is both an input and an output', () => {
   );
 });
 
+test('the generator refuses inputs and outputs that are not objects', () => {
+  for (const bad of [null, [], 1]) {
+    for (const side of ['inputs', 'outputs']) {
+      const bindings = { inputs: {}, outputs: {} };
+      bindings[side] = bad;
+      assert.throws(
+        () => generateBoundForm({ bindings }),
+        (error) => {
+          assert.equal(error instanceof ViewModuleError, true);
+          assert.equal(error.code, 'invalid_manifest');
+          assert.equal(error.path, 'bindings');
+          assert.equal(error.message, 'inputs and outputs must be objects');
+          return true;
+        },
+        `${side} ${JSON.stringify(bad)}`,
+      );
+    }
+  }
+});
+
 function emptyHosts() {
   return {
     'function-reference': { coverage: { textContent: null }, list: { replaceChildren() {}, append() {} } },

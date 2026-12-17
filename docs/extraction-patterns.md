@@ -18,7 +18,7 @@ new calculation semantics, external links or macro execution is introduced.
 The existing readers use the same bounded XML parsing/path primitives where
 appropriate. A worksheet cell must occur directly under worksheet/sheetData/row;
 cell-shaped XML under extensions is opaque content. XML parts remain at most
-32 MiB, with at most 1,000,000 elements and depth 128. Existing package limits stay
+256 MiB, with at most 4,000,000 elements and depth 128. Existing package limits stay
 in force. Formula text, literals and cached results remain distinct. Python retains the
 XML encodings accepted by its existing adapter; Rust retains its UTF-8 profile.
 Neither engine claims full OOXML schema validation. Duplicate direct f/v/is

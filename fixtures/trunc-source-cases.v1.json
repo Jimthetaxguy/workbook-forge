@@ -1,0 +1,52 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/trunc-function"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's TRUNC toward-zero examples (TRUNC(8.9)=8, TRUNC(-8.9)=-8), independent arithmetic with explicit num_digits 0 (TRUNC(8.9,0)=8), and the shared Forge boundary rule in docs/behavior-profiles.md for nonzero precision (TRUNC(19.99,2)=19.99 and TRUNC(0.29,2)=0.29 from written decimals, never scale-then-trunc of binary64). TRUNC(10,308)=10 preserves a finite value with nothing stored below the place. Coercion follows catalog/formulas.json. These are implementation fixtures, not Excel observations.",
+  "sheet": "Calc",
+  "values": {
+    "A1": 2.9,
+    "A2": null,
+    "A3": true,
+    "A4": "8.9",
+    "A5": "abc",
+    "A6": {"error": "#N/A"}
+  },
+  "formulas": {
+    "B1": "=TRUNC(8.9)",
+    "B2": "=TRUNC(-8.9)",
+    "B3": "=TRUNC(8)",
+    "B4": "=TRUNC(-8)",
+    "B5": "=TRUNC(0.5)",
+    "B6": "=TRUNC(-0.5)",
+    "B7": "=TRUNC(8.9,0)",
+    "B8": "=TRUNC(19.99,2)",
+    "B9": "=TRUNC(0.29,2)",
+    "B10": "=TRUNC(10,308)",
+    "B11": "=TRUNC(A1)",
+    "B12": "=TRUNC(A2)",
+    "B13": "=TRUNC(A3)",
+    "B14": "=TRUNC(A4)",
+    "B15": "=TRUNC(A5)",
+    "B16": "=TRUNC(A6)"
+  },
+  "expected": {
+    "B1": 8,
+    "B2": -8,
+    "B3": 8,
+    "B4": -8,
+    "B5": 0,
+    "B6": 0,
+    "B7": 8,
+    "B8": 19.99,
+    "B9": 0.29,
+    "B10": 10,
+    "B11": 2,
+    "B12": 0,
+    "B13": 1,
+    "B14": 8,
+    "B15": {"error": "#VALUE!"},
+    "B16": {"error": "#N/A"}
+  }
+}
