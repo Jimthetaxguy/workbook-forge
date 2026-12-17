@@ -8104,7 +8104,8 @@ fn text_format_forbidden(format_text: &str) -> bool {
     // Mirrors Python `_NUMBER_FORMAT_FORBIDDEN`: section separators, bare
     // scientific `E` (handled by `text_scientific_format` first), condition/
     // color brackets. AM/PM / A/P stay forbidden on number/date/fraction
-    // paths; the clock path handles them separately.
+    // paths; the clock path handles them separately. Brackets stay forbidden
+    // here — the elapsed path claims `[h]` / `[mm]` / `[ss]`.
     let upper = format_text.to_ascii_uppercase();
     upper.contains('E')
         || format_text.contains('?')
@@ -8280,6 +8281,166 @@ fn text_time_format(serial: f64, format_text: &str) -> Option<Result<String, For
     }
     if !saw_hour {
         return Some(Err(FormulaError::Value));
+    }
+    Some(Ok(output))
+}
+
+fn find_elapsed_bracket(format_text: &str) -> Option<(usize, usize, &'static str)> {
+    // Exactly one `[h]` / `[mm]` / `[ss]` (case-insensitive). None when the
+    // string has no brackets so other paths keep ownership.
+    if !format_text.contains('[') && !format_text.contains(']') {
+        return None;
+    }
+    let bytes = format_text.as_bytes();
+    let mut index = 0usize;
+    let mut found: Option<(usize, usize, &'static str)> = None;
+    while index < bytes.len() {
+        if bytes[index] != b'[' {
+            if bytes[index] == b']' {
+                return Some((0, 0, "")); // sentinel: malformed / non-elapsed
+            }
+            index += 1;
+            continue;
+        }
+        let start = index;
+        index += 1;
+        let content_start = index;
+        while index < bytes.len() && bytes[index] != b']' {
+            index += 1;
+        }
+        if index >= bytes.len() {
+            return Some((0, 0, ""));
+        }
+        let content = format_text[content_start..index].to_ascii_lowercase();
+        let end = index + 1;
+        index = end;
+        let unit = match content.as_str() {
+            "h" => "h",
+            "mm" => "mm",
+            "ss" => "ss",
+            _ => return Some((0, 0, "")),
+        };
+        if found.is_some() {
+            return Some((0, 0, ""));
+        }
+        found = Some((start, end, unit));
+    }
+    Some(found.unwrap_or((0, 0, "")))
+}
+
+fn text_elapsed_format(serial: f64, format_text: &str) -> Option<Result<String, FormulaError>> {
+    // Elapsed TEXT clocks with [h] / [mm] / [ss]. Claims any bracketed format:
+    // one elapsed unit family plus residual mm/ss (or unpadded m/s); colour /
+    // condition / locale brackets, fractional seconds, meridiem, section
+    // separators, and mixed units return #VALUE!. Full-serial arithmetic
+    // (no 24-hour wrap); positive and zero only.
+    let (bracket_start, bracket_end, unit) = find_elapsed_bracket(format_text)?;
+    if unit.is_empty() {
+        return Some(Err(FormulaError::Value));
+    }
+    if find_meridiem(format_text).is_some()
+        || format_text.contains(';')
+        || format_text.contains('@')
+        || format_text.contains('?')
+        || format_text.contains('.')
+        || format_text.to_ascii_uppercase().contains('E')
+    {
+        return Some(Err(FormulaError::Value));
+    }
+    let before = &format_text[..bracket_start];
+    let after = &format_text[bracket_end..];
+    let remainder = format!("{before}{after}");
+    if remainder
+        .to_ascii_lowercase()
+        .chars()
+        .any(|c| c == 'y' || c == 'd')
+    {
+        return Some(Err(FormulaError::Value));
+    }
+    if !serial.is_finite() {
+        return Some(Err(FormulaError::Num));
+    }
+    if serial < 0.0 {
+        return Some(Err(FormulaError::Value));
+    }
+    // Day→second in serial units (same half-second tie rule as
+    // `clock_parts_from_serial`). Product half-away on serial*86400 loses
+    // exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    let day = serial.floor();
+    // Refuse before i64 conversion when day*86400 cannot fit signed 64-bit
+    // (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if day.abs() >= (i64::MAX as f64) / 86400.0 {
+        return Some(Err(FormulaError::Num));
+    }
+    let fraction = serial - day;
+    let whole = (fraction * 86400.0) as i64;
+    let half = (whole as f64 + 0.5) / 86400.0;
+    let round_up = if (0.0..=MAX_EXCEL_DATE_SERIAL as f64).contains(&day) {
+        serial >= day + half
+    } else {
+        fraction >= half
+    };
+    let total_seconds = (day as i64) * 86400 + whole + i64::from(round_up);
+    let (hours, minutes, seconds) = match unit {
+        "h" => {
+            let hours = total_seconds / 3600;
+            let rem = total_seconds % 3600;
+            (hours, rem / 60, rem % 60)
+        }
+        "mm" => (0, total_seconds / 60, total_seconds % 60),
+        _ => (0, 0, total_seconds),
+    };
+    let mut output = String::new();
+    let lowercase = format_text.to_ascii_lowercase();
+    let mut index = 0usize;
+    while index < format_text.len() {
+        if index == bracket_start {
+            match unit {
+                "h" => output.push_str(&hours.to_string()),
+                "mm" => output.push_str(&minutes.to_string()),
+                _ => output.push_str(&seconds.to_string()),
+            }
+            index = bracket_end;
+            continue;
+        }
+        let rest = &format_text[index..];
+        let lower = &lowercase[index..];
+        let len = time_token_len(lower);
+        if len == 0 {
+            let character = rest.chars().next().unwrap();
+            if character.is_alphabetic() {
+                return Some(Err(FormulaError::Value));
+            }
+            output.push(character);
+            index += character.len_utf8();
+            continue;
+        }
+        let token = &lower[..len];
+        match token {
+            "h" | "hh" => return Some(Err(FormulaError::Value)),
+            "mm" | "m" => {
+                if unit != "h" {
+                    return Some(Err(FormulaError::Value));
+                }
+                if token == "mm" {
+                    output.push_str(&format!("{minutes:02}"));
+                } else {
+                    output.push_str(&minutes.to_string());
+                }
+            }
+            "ss" | "s" => {
+                if unit == "ss" {
+                    return Some(Err(FormulaError::Value));
+                }
+                if token == "ss" {
+                    output.push_str(&format!("{seconds:02}"));
+                } else {
+                    output.push_str(&seconds.to_string());
+                }
+            }
+            _ => return Some(Err(FormulaError::Value)),
+        }
+        index += len;
     }
     Some(Ok(output))
 }
@@ -8838,6 +8999,9 @@ fn text_format_value(value: &Value, format_text: &str) -> Result<String, Formula
         },
         Value::Error(error) => return Err(error.clone()),
     };
+    if let Some(elapsed) = text_elapsed_format(number, format_text) {
+        return elapsed;
+    }
     if let Some(clock) = text_time_format(number, format_text) {
         return clock;
     }

@@ -91,6 +91,27 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   TIME arithmetic — never either engine.
 - **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
   peels. 12-hour AM/PM subset unchanged from #394/#396.
+## 2026-12-17 — TEXT elapsed clocks `[h]` / `[mm]` / `[ss]`
+
+- **Change:** Dual-engine `TEXT` format helpers deepen the ledger subset with
+  Microsoft elapsed clocks: exactly one of `[h]` / `[mm]` / `[ss]`
+  (case-insensitive) plus residual unbracketed `mm`/`ss` (or unpadded `m`/
+  `s`). Full-serial day→second arithmetic (no 24-hour wrap); day→second uses
+  serial-unit half-second ties (same rule as TEXT AM/PM clocks) so ULP-low
+  products and exact halves such as `59.5/86400` do not lose a second;
+  day magnitudes that cannot fit signed-64-bit second totals return `#NUM!`
+  (IFERROR-catchable) in both engines. Elapsed unit unpadded; residual minutes/seconds
+  zero-padded. Colour/condition/locale brackets, fractional-second elapsed,
+  section `;`, `@`, and mixing with AM/PM stay refused. Fixtures use exact
+  binary64 day counts / `TIME(...)` / `n/86400` (avoid non-dyadic `n/1440`),
+  plus near-miss `TIME(0,0,11)` / `TIME(1,0,1)` pins and an overflow
+  `#NUM!` / `IFERROR` pair. Fixtures 4,723→4,740 (+17 on `origin/main` @
+  `b8d74dc`). No `schema_version` / `model_version` bump.
+- **Expected values:** Microsoft TEXT / number-format elapsed shape tables +
+  independent full-serial / `TIME(...)` arithmetic — never either engine.
+- **Boundary:** Format helpers only (`worksheet_functions.*`); no Call-arm
+  peels. Compatible with 12-hour AM/PM on main and with the open 24h tip
+  (#398) when restacked.
 
 ## 2026-12-16 — Combined clock, regression and source profile checks
 

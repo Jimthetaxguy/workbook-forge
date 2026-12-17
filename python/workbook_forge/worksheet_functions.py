@@ -341,8 +341,12 @@ _DATE_FORMAT_TOKEN = re.compile(
 _TIME_FORMAT_TOKEN = re.compile(r"(?ai)(hh|h|mm|m|ss|s)")
 _MERIDIEM_AMPM = re.compile(r"(?i)AM/PM")
 _MERIDIEM_AP = re.compile(r"(?i)A/P")
+# Elapsed clocks: exactly one of [h] / [mm] / [ss] (case-insensitive).
+_ELAPSED_BRACKET = re.compile(r"\[([^\]]*)\]")
+_ELAPSED_UNITS = frozenset({"h", "mm", "ss"})
 # Number/date paths still refuse bare E; scientific formats are handled first.
 # AM/PM and A/P stay forbidden here — the clock path handles them separately.
+# Brackets stay forbidden here — the elapsed path claims [h]/[mm]/[ss].
 _NUMBER_FORMAT_FORBIDDEN = re.compile(r"[Ee?\[\];@]|AM/PM|A/P", re.IGNORECASE)
 _FRACTION_FORMAT_FORBIDDEN = re.compile(r"[Ee.\[\];@%]|AM/PM|A/P", re.IGNORECASE)
 # Mantissa 0/# placeholders, optional fraction, then E/e with required +/- and
@@ -1040,6 +1044,110 @@ def _text_time_format(serial: float, format_text: str) -> str | ErrorValue | Non
     return "".join(output)
 
 
+def _text_elapsed_format(serial: float, format_text: str) -> str | ErrorValue | None:
+    """Elapsed TEXT clocks with ``[h]`` / ``[mm]`` / ``[ss]`` (Microsoft times).
+
+    Returns ``None`` when the format has no ``[`` / ``]`` so other paths keep
+    ownership. Any bracketed format is claimed here: exactly one elapsed unit
+    family plus residual ``mm``/``ss`` (or unpadded ``m``/``s``) is accepted;
+    colour/condition/locale brackets, fractional seconds, meridiem, section
+    separators, and mixed elapsed units return ``#VALUE!``. Full-serial
+    arithmetic (no 24-hour wrap); positive and zero only.
+    """
+    if "[" not in format_text and "]" not in format_text:
+        return None
+    unsupported = ErrorValue("#VALUE!", "TEXT format is outside the supported subset")
+    brackets = list(_ELAPSED_BRACKET.finditer(format_text))
+    remainder = _ELAPSED_BRACKET.sub("", format_text)
+    if "[" in remainder or "]" in remainder or not brackets:
+        return unsupported
+    units = [match.group(1).lower() for match in brackets]
+    if len(units) != 1 or units[0] not in _ELAPSED_UNITS:
+        return unsupported
+    unit = units[0]
+    if (
+        _MERIDIEM_AMPM.search(format_text) is not None
+        or _MERIDIEM_AP.search(format_text) is not None
+        or ";" in format_text
+        or "@" in format_text
+        or "?" in format_text
+        or "." in format_text
+        or "E" in format_text.upper()
+    ):
+        return unsupported
+    # Date-only name tokens stay on the date path; refuse them beside elapsed.
+    if re.search(r"(?i)[yd]", remainder):
+        return unsupported
+    if not math.isfinite(serial):
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    if serial < 0:
+        return unsupported
+    # Day→second in serial units (same half-second tie rule as
+    # `_clock_parts_from_serial`). Product half-away on serial*86400 loses
+    # exact halves such as 59.5/86400 → 59.4999… and wrongly stays at 59.
+    day = math.floor(serial)
+    # Refuse before int conversion when day*86400 cannot fit signed 64-bit
+    # (also covers 1E308*86400 overflow that used to escape IFERROR).
+    if abs(day) >= 2.0**63 / 86400.0:
+        return ErrorValue("#NUM!", "TEXT time serial is outside the supported range")
+    fraction = serial - day
+    whole = int(fraction * 86400.0)
+    half = (whole + 0.5) / 86400.0
+    round_up = (
+        serial >= day + half
+        if 0 <= day <= _MAX_EXCEL_DATE_SERIAL
+        else fraction >= half
+    )
+    total_seconds = int(day) * 86400 + whole + int(round_up)
+    if unit == "h":
+        hours = total_seconds // 3600
+        rem = total_seconds % 3600
+        minutes = rem // 60
+        seconds = rem % 60
+    elif unit == "mm":
+        hours = 0
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+    else:
+        hours = 0
+        minutes = 0
+        seconds = total_seconds
+    bracket = brackets[0]
+    output: list[str] = []
+    index = 0
+    while index < len(format_text):
+        if index == bracket.start():
+            if unit == "h":
+                output.append(str(hours))
+            elif unit == "mm":
+                output.append(str(minutes))
+            else:
+                output.append(str(seconds))
+            index = bracket.end()
+            continue
+        match = _TIME_FORMAT_TOKEN.match(format_text, index)
+        if match is None:
+            character = format_text[index]
+            if character.isalpha():
+                return unsupported
+            output.append(character)
+            index += 1
+            continue
+        token = match.group(1).lower()
+        index = match.end()
+        if token in {"h", "hh"}:
+            return unsupported
+        if token in {"m", "mm"}:
+            if unit != "h":
+                return unsupported
+            output.append(f"{minutes:02d}" if token == "mm" else str(minutes))
+        else:
+            if unit == "ss":
+                return unsupported
+            output.append(f"{seconds:02d}" if token == "ss" else str(seconds))
+    return "".join(output)
+
+
 def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
     """TEXT(value, format_text) under the ledger format subset."""
     if isinstance(value, bool):
@@ -1057,6 +1165,9 @@ def _text_format_value(value: object, format_text: str) -> str | ErrorValue:
         number = float(parsed)  # type: ignore[arg-type]
     else:
         return ErrorValue("#VALUE!", "TEXT value must be a number or number text")
+    elapsed = _text_elapsed_format(float(number), format_text)
+    if elapsed is not None:
+        return elapsed
     clock = _text_time_format(float(number), format_text)
     if clock is not None:
         return clock
