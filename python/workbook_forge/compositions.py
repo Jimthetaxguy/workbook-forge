@@ -1525,8 +1525,9 @@ def _composition_root(composition: Mapping[str, Any] | Expression) -> _Node:
         raise ToolkitError("invalid_expression", "composition must be an expression envelope")
     if composition.get("form") == "set":
         raise ToolkitError("invalid_input", "place a set member, not the whole set")
-    # Strip set-form place metadata; Expression envelopes are schema-exact.
-    data = {k: v for k, v in composition.items() if k != "source_cell"}
+    # Expression.from_dict already ignores optional source_cell; pass through
+    # without rebuilding the envelope (keeps the expression tree shared).
+    data = composition if type(composition) is dict else dict(composition)
     return Expression.from_dict(data)._root
 
 

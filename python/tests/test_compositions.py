@@ -1077,6 +1077,21 @@ def test_place_scopes_set_form_occurrences_to_source_member_on_relocate():
     assert C.place(envelope, {}, "S!D1:D2", extraction=ext) == edits
 
 
+def test_place_preflight_deep_source_cell_without_envelope_rebuild():
+    # Codex P2: _composition_root must not rebuild before Expression.from_dict.
+    node: dict = {"kind": "literal", "value": -1}
+    for _ in range(64):
+        node = {"kind": "call", "function": "ABS", "arguments": [node]}
+    composition = {
+        "schema_version": 1,
+        "expression": node,
+        "source_cell": "S!B1",
+    }
+    with pytest.raises(Exception) as raised:
+        C.place(composition, {}, "S!D1")
+    assert getattr(raised.value, "code", None) == "resource_limit"
+
+
 def test_set_member_with_source_cell_loads_as_expression():
     # Codex P2: source_cell must not break Expression.from_dict on set members.
     document = {

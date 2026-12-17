@@ -2095,6 +2095,23 @@ fn place_scopes_set_form_occurrences_to_source_member_on_relocate() {
 }
 
 #[test]
+fn place_and_count_nodes_preflight_deep_source_cell_without_clone() {
+    // Codex P2: comp_from_dict must not deep-clone before Expression::from_dict.
+    let mut node = json!({"kind": "literal", "value": -1});
+    for _ in 0..64 {
+        node = json!({"kind": "call", "function": "ABS", "arguments": [node]});
+    }
+    let composition = json!({
+        "schema_version": 1,
+        "expression": node,
+        "source_cell": "S!B1"
+    });
+    assert_eq!(count_nodes_in_composition(&composition), None);
+    let err = place(&composition, &json!({}), "S!D1", None).unwrap_err();
+    assert_eq!(err.code, "resource_limit", "{err:?}");
+}
+
+#[test]
 fn set_member_with_source_cell_loads_as_expression() {
     // Codex P2: source_cell must not break Expression::from_dict on set members.
     let model: WorkbookModel = serde_json::from_value(json!({

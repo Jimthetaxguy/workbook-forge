@@ -2012,12 +2012,10 @@ fn comp_from_dict(composition: &Json) -> Result<CompNode, ToolkitError> {
             "place a set member, not the whole set",
         ));
     }
-    // Strip set-form place metadata; Expression envelopes are schema-exact.
-    let mut cleaned = composition.clone();
-    if let Some(obj) = cleaned.as_object_mut() {
-        obj.remove("source_cell");
-    }
-    let expr = PrimitiveExpression::from_dict(&cleaned)
+    // Expression::from_dict already ignores optional source_cell on the
+    // borrowed envelope; do not clone/strip here (deep trees must hit
+    // iterative resource_limit, not a recursive clone overflow).
+    let expr = PrimitiveExpression::from_dict(composition)
         .map_err(|e| ToolkitError::new(e.code, e.message))?;
     Ok(primitive_to_comp(&expr))
 }
