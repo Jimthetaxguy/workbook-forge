@@ -128,13 +128,14 @@ def test_every_catalog_function_has_a_first_class_grade_and_none_claims_excel():
         "SUM", "IF", "DATE", "LEFT", "MID", "SUBSTITUTE", "LEN", "TRIM", "EXACT",
         "AVERAGE", "RIGHT", "ROUND", "INDEX", "COUNT", "MIN", "CONCAT",
         "XLOOKUP", "MATCH", "VLOOKUP", "COUNTIF", "DAYS", "TRUNC", "XOR",
+        "OFFSET", "PRODUCT", "SQRT", "CEILING", "VALUE", "ISERROR",
     ):
         assert catalog.function_evidence(name).profile_class == "semantic"
     for name in ("TRUE", "FALSE", "NA", "PI"):
         assert catalog.function_evidence(name).profile_class == "cosmetic"
-    assert sum(1 for item in graded.values() if item.profile_class == "semantic") == 80
+    assert sum(1 for item in graded.values() if item.profile_class == "semantic") == 114
     assert sum(1 for item in graded.values() if item.profile_class == "cosmetic") == 4
-    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 84
+    assert sum(1 for item in graded.values() if item.profile_class != "unclassified") == 118
     assert not any(catalog.is_excel_compatible(name) for name in graded)
     assert catalog.function_evidence("SUM").evidence_grade == "dual_engine"
 

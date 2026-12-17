@@ -24,10 +24,11 @@ Each catalog function also carries ``profile_class``: ``semantic`` when a
 Workbook Forge profile rule can change a calculated value, ``cosmetic`` when it
 cannot, and ``unclassified`` until someone has looked. A reviewed set is
 classified (prior expand batches covering selection, rounding, dates,
-lookups, criteria, calendars, and related names as ``semantic``; zero-arg
-``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). The rest remain
-``unclassified``. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+lookups, criteria, calendars, range stats, scalar math, and related names
+as ``semantic``; zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``).
+The rest remain ``unclassified``. The strict export gate treats
+``unclassified`` like ``semantic``, because an unreviewed rule may change a
+value.
 """
 
 from __future__ import annotations

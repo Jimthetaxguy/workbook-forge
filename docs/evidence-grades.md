@@ -44,24 +44,24 @@ is `excel_observed`: no Excel receipt for a function family is committed (the
 targeted observations in [excel-observations.md](excel-observations.md) have
 no committed receipt). `catalog.is_excel_compatible(name)` is therefore false
 for every function. A reviewed set carries `profile_class` beyond the pilot.
-Eighty functions are `semantic`, including the prior batches (`SUM`, `IF`,
-`DATE`, text helpers, selection, rounding, date parts, aggregates,
-`INDEX`, `LARGE`/`SMALL`, and related names) and a third batch where
+One hundred fourteen functions are `semantic`, including the prior batches
+(`SUM`, `IF`, `DATE`, text helpers, selection, rounding, date parts,
+aggregates, lookups/criteria/calendars, `INDEX`, `LARGE`/`SMALL`, and
+related names) and a fourth batch where
 [behavior profiles](behavior-profiles.md) show a Forge rule can change a
-value: lookups / selection siblings (`XLOOKUP`, `XMATCH`, `MATCH`,
-`VLOOKUP`, `HLOOKUP`, `XOR`), criteria / conditional aggregates (`COUNTIF`,
-`COUNTIFS`, `SUMIF`, `SUMIFS`, `AVERAGEIF`, `AVERAGEIFS`, `MINIFS`,
-`MAXIFS`, `AVERAGEA`), date/time extractors and week numbers (`DAYS`,
-`HOUR`, `MINUTE`, `SECOND`, `TIME`, `WEEKDAY`, `WEEKNUM`, `ISOWEEKNUM`),
-business calendars (`WORKDAY`, `NETWORKDAYS`, `WORKDAY.INTL`,
-`NETWORKDAYS.INTL`), rounding siblings (`TRUNC`, `EVEN`, `ODD`), text
-slot/split helpers (`REPT`, `REPLACE`, `TEXTBEFORE`, `TEXTAFTER`), and
-rank over selected references (`RANK`, `RANK.EQ`). Four zero-arg constants
-are `cosmetic` (`TRUE`, `FALSE`, `NA`, `PI`): no Forge profile can change
-their calculated value. Everything else remains `unclassified`. Promoting a
-function to `expected_value` or `excel_observed`, or classifying further
-functions `cosmetic` or `semantic`, is a reviewed change, not something a
-tool infers.
+value: remaining lookups / blanks (`OFFSET`, `COUNTBLANK`), range
+statistics (`PRODUCT`, `SUMSQ`, `SUMPRODUCT`, `MEDIAN`, `STDEV.S`,
+`STDEV.P`, `VAR.S`, `VAR.P`, `MODE.SNGL`), scalar math domain/coercers
+(`SQRT`, `SIGN`, `POWER`, `EXP`, `LN`, `LOG10`, `LOG`), rounding
+multiples (`CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`),
+text/type helpers (`PROPER`, `VALUE`, `CONCATENATE`, `TYPE`, `N`, `T`),
+and information predicates (`ERROR.TYPE`, `ISNONTEXT`, `ISNA`, `ISERR`,
+`ISERROR`). Four zero-arg constants are `cosmetic` (`TRUE`, `FALSE`,
+`NA`, `PI`): no Forge profile can change their calculated value.
+Everything else remains `unclassified`. Promoting a function to
+`expected_value` or `excel_observed`, or classifying further functions
+`cosmetic` or `semantic`, is a reviewed change, not something a tool
+infers.
 
 The catalog grade is the function's *floor*: its weakest claim across its
 cases. A function whose Microsoft example cases match but whose profile cases
