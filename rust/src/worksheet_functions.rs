@@ -5361,7 +5361,11 @@ fn security_days_in_year(start: i64, end: i64) -> Result<f64, FormulaError> {
     Ok(tot_days as f64 / tot_years as f64)
 }
 
-fn security_day_count(start: i64, end: i64, basis: i32) -> Result<(f64, f64), FormulaError> {
+pub(super) fn security_day_count(
+    start: i64,
+    end: i64,
+    basis: i32,
+) -> Result<(f64, f64), FormulaError> {
     match basis {
         0 | 4 => Ok((days_360_between(start, end, basis == 4) as f64, 360.0)),
         1 => Ok(((end - start) as f64, security_days_in_year(start, end)?)),

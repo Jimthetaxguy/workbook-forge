@@ -4565,13 +4565,11 @@ fn day_count_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Va
             truncated as i32
         }
     };
-    let year_fraction = match basis {
-        0 => days_360_between(start, end, false) as f64 / 360.0,
-        1 => actual_actual_fraction(start, end),
-        2 => (end - start) as f64 / 360.0,
-        3 => (end - start) as f64 / 365.0,
-        4 => days_360_between(start, end, true) as f64 / 360.0,
-        _ => unreachable!("basis was checked above"),
+    let year_fraction = if basis == 1 {
+        actual_actual_fraction(start, end)
+    } else {
+        let (days, days_in_year) = worksheet_functions::security_day_count(start, end, basis)?;
+        days / days_in_year
     };
     Ok(Value::Number(year_fraction))
 }
