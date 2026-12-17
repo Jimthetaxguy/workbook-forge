@@ -22,9 +22,44 @@ changed, the observation is *stale* and no longer counts.
 
 Each catalog function also carries ``profile_class``: ``semantic`` when a
 Workbook Forge profile rule can change a calculated value, ``cosmetic`` when it
-cannot, and ``unclassified`` until someone has looked. Every function is
-``unclassified`` today. The strict export gate treats ``unclassified`` like
-``semantic``, because an unreviewed rule may change a value.
+cannot, and ``unclassified`` until someone has looked. A reviewed set is
+classified (prior expand batches covering selection, rounding, dates,
+lookups, criteria, calendars, range stats, scalar math, dimensions,
+bitwise/base, locale formatters, trigonometry families, text formats,
+rate/dollar and cash-flow finance, engineering base conversion,
+aggregate maps, distribution kernels, array shaping, TVM/payment
+components, complex parse, depreciation/securities/coupons,
+percentile/regression, hypothesis tests, confidence/standardize,
+accrual/French depreciation, A-variants/array modes, distribution
+remainders/inverses, matrix/LOOKUP/PERCENTOF, combinatorics/forecast/
+odd-coupon, inverse/odd-coupon remainders, normal/gamma-ln/Bessel/
+engineering reserves, single-IV regression, percent-rank, array
+generators, compatibility distribution aliases, Student-t/F/chi-square
+RT remainders, database ``D*`` criteria family, exact-integer
+``GCD``/``LCM``/``FACTDOUBLE``, ``LET``, complex ``IM*`` remainders
+beyond ``COMPLEX``/``IMABS``, compatibility / PMF aliases
+(``BETADIST``/``GAMMAINV``/``CRITBINOM``/``BINOM.INV``/``HYPGEOMDIST``/
+``NEGBINOMDIST``/``CHITEST``/``FTEST``/``TTEST``/``ZTEST``/
+``CONFIDENCE``/``COVAR``/``MODE``), complex hyperbolic/reciprocal
+``IM*`` (``IMCOSH``/``IMSINH``/``IMCOT``/``IMCSC``/``IMSEC``/
+``IMCSCH``/``IMSECH``), chi compatibility aliases (``CHIDIST``/
+``CHIINV``), ``DATEDIF``, descriptive/moment remainders
+(``AVEDEV``/``DEVSQ``/``GEOMEAN``/``HARMEAN``/``TRIMMEAN``/``SKEW``/
+``SKEW.P``/``FISHER``/``FISHERINV``/``GAMMA``), engineering /
+series / ``SUMX*`` / Roman leftovers (``SQRTPI``/``ARABIC``/``ROMAN``/
+``MULTINOMIAL``/``SERIESSUM``/``SUMX2MY2``/``SUMX2PY2``/``SUMXMY2``),
+shaped ``RANDARRAY``, database ``D*`` variance remainders
+(``DSTDEV``/``DSTDEVP``/``DVAR``/``DVARP``), compatibility stats /
+percentile aliases (``STDEV``/``STDEVP``/``VAR``/``VARP``/
+``PERCENTILE``/``QUARTILE``), workbook-metadata info pack
+(``FORMULATEXT``/``ISFORMULA``/``ISREF``/``SHEET``/``SHEETS``),
+zero-arg / scalar volatiles (``NOW``/``TODAY``/``RAND``/
+``RANDBETWEEN``; pass-context clock and seed rules in
+``docs/volatile-functions.md``), and related names as ``semantic``;
+zero-arg ``TRUE``/``FALSE``/``NA``/``PI`` as ``cosmetic``). Nothing
+remains ``unclassified``. The strict export gate treats
+``unclassified`` like ``semantic``, because an unreviewed rule may
+change a value.
 """
 
 from __future__ import annotations
