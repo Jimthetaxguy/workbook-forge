@@ -986,6 +986,96 @@ def test_place_preserves_set_form_intermediate_occurrence_anchors():
     assert second == "=($B$1+B2)", second
 
 
+def test_place_records_flattened_set_form_intermediate_occurrences():
+    # Flattened SUM(B1:B2) must record intermediate occs so fold_consume does
+    # not steal anchors from later explicit $B$1+B1 refs.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "A2": {"value": 2},
+                    "B1": {"value": None, "formula": "=A1+1"},
+                    "B2": {"value": None, "formula": "=A2+1"},
+                    "D1": {"value": None, "formula": "=SUM(B1:B2)+$B$1+B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!D1", {"a1": "S!A1", "a2": "S!A2"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    b1 = next(i for i in ext["intermediates"] if i["cell"] == "S!B1")
+    assert len(b1.get("occurrences") or []) == 3, b1
+    envelope = None
+    for name, member in result["composition"]["members"].items():
+        cell = ext["output"]["cell"]
+        for item in ext["intermediates"]:
+            if item.get("name") == name:
+                cell = item["cell"]
+                break
+        if cell == "S!D1":
+            envelope = member
+            break
+    assert envelope is not None
+    edits = C.place(envelope, {}, "S!D1:D2", extraction=ext)
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert "$B$1" in first and first.endswith("+B1)"), first
+    assert "$B$1" in second and second.endswith("+B2)"), second
+
+
+def test_place_scopes_set_form_occurrences_to_source_member_on_relocate():
+    # Relocating member b1 must keep $A$1; must not borrow C1's relative A1 occ.
+    document = {
+        "schema_version": 1,
+        "sheets": [
+            {
+                "id": "s1",
+                "name": "S",
+                "cells": {
+                    "A1": {"value": 1},
+                    "B1": {"value": None, "formula": "=$A$1+1"},
+                    "C1": {"value": None, "formula": "=A1+B1"},
+                },
+                "column_widths": {},
+            }
+        ],
+        "inputs": {},
+        "outputs": {},
+    }
+    result = C.extract(document, "S!C1", {"a": "S!A1"}, "set")
+    assert "composition" in result, result
+    ext = result["extraction"]
+    envelope = None
+    for name, member in result["composition"]["members"].items():
+        cell = ext["output"]["cell"]
+        for item in ext["intermediates"]:
+            if item.get("name") == name:
+                cell = item["cell"]
+                break
+        if cell == "S!B1":
+            envelope = member
+            break
+    assert envelope is not None
+    edits = C.place(envelope, {}, "S!D1:D2", extraction=ext)
+    assert len(edits) == 2, edits
+    first = edits[0]["formula"].upper().replace(" ", "")
+    second = edits[1]["formula"].upper().replace(" ", "")
+    assert first == "=($A$1+1.0)", first
+    assert second == "=($A$1+1.0)", second
+    for item in ext["intermediates"]:
+        item.pop("member_expression")
+    assert C.place(envelope, {}, "S!D1:D2", extraction=ext) == edits
+
+
 def test_place_preserves_reversed_range_input_endpoints():
     # Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy to B2 →
     # SUM(A$2:A2)=3. Wrong orientation SUM(A$1:A3)=12.

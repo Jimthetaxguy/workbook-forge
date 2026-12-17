@@ -1953,6 +1953,148 @@ fn place_preserves_set_form_intermediate_occurrence_anchors() {
 }
 
 #[test]
+fn place_records_flattened_set_form_intermediate_occurrences() {
+    // Flattened SUM(B1:B2) must record intermediate occs so fold_consume does
+    // not steal anchors from later explicit $B$1+B1 refs.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "A2": {"value": 2},
+                "B1": {"value": null, "formula": "=A1+1"},
+                "B2": {"value": null, "formula": "=A2+1"},
+                "D1": {"value": null, "formula": "=SUM(B1:B2)+$B$1+B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a1".into(), "S!A1".into());
+    inputs.insert("a2".into(), "S!A2".into());
+    let result = extract(&model, "S!D1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let ext = &result["extraction"];
+    let b1 = ext["intermediates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["cell"].as_str() == Some("S!B1"))
+        .unwrap();
+    assert_eq!(
+        b1["occurrences"].as_array().map(|a| a.len()).unwrap_or(0),
+        3,
+        "{b1}"
+    );
+    let mut envelope = None;
+    for (name, member) in result["composition"]["members"].as_object().unwrap() {
+        let mut cell = ext["output"]["cell"].as_str().unwrap().to_string();
+        if let Some(items) = ext["intermediates"].as_array() {
+            for item in items {
+                if item.get("name").and_then(|v| v.as_str()) == Some(name) {
+                    cell = item["cell"].as_str().unwrap().to_string();
+                }
+            }
+        }
+        if cell == "S!D1" {
+            envelope = Some(member);
+            break;
+        }
+    }
+    let envelope = envelope.expect("D1 member");
+    let edits = place(envelope, &json!({}), "S!D1:D2", Some(ext)).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(first.contains("$B$1") && first.ends_with("+B1)"), "{first}");
+    assert!(
+        second.contains("$B$1") && second.ends_with("+B2)"),
+        "{second}"
+    );
+}
+
+#[test]
+fn place_scopes_set_form_occurrences_to_source_member_on_relocate() {
+    // Relocating member b1 must keep $A$1; must not borrow C1's relative A1 occ.
+    let model: WorkbookModel = serde_json::from_value(json!({
+        "schema_version": 1,
+        "sheets": [{
+            "id": "s1",
+            "name": "S",
+            "cells": {
+                "A1": {"value": 1},
+                "B1": {"value": null, "formula": "=$A$1+1"},
+                "C1": {"value": null, "formula": "=A1+B1"}
+            },
+            "column_widths": {}
+        }],
+        "inputs": {},
+        "outputs": {}
+    }))
+    .unwrap();
+    let mut inputs = BTreeMap::new();
+    inputs.insert("a".into(), "S!A1".into());
+    let result = extract(&model, "S!C1", &inputs, "set", None, None);
+    assert!(result.get("composition").is_some(), "{result}");
+    let ext = &result["extraction"];
+    let mut envelope = None;
+    for (name, member) in result["composition"]["members"].as_object().unwrap() {
+        let mut cell = ext["output"]["cell"].as_str().unwrap().to_string();
+        if let Some(items) = ext["intermediates"].as_array() {
+            for item in items {
+                if item.get("name").and_then(|v| v.as_str()) == Some(name) {
+                    cell = item["cell"].as_str().unwrap().to_string();
+                }
+            }
+        }
+        if cell == "S!B1" {
+            envelope = Some(member);
+            break;
+        }
+    }
+    let envelope = envelope.expect("B1 member");
+    let edits = place(envelope, &json!({}), "S!D1:D2", Some(ext)).unwrap();
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    let first = edits[0]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    let second = edits[1]["formula"]
+        .as_str()
+        .unwrap()
+        .to_ascii_uppercase()
+        .replace(' ', "");
+    assert!(first.starts_with("=($A$1+1"), "{first}");
+    assert!(second.starts_with("=($A$1+1"), "{second}");
+    assert!(
+        !first.contains("=(A1+") && !second.contains("=(A2+"),
+        "{first} {second}"
+    );
+    let mut legacy = ext.clone();
+    for item in legacy["intermediates"].as_array_mut().unwrap() {
+        item.as_object_mut().unwrap().remove("member_expression");
+    }
+    assert_eq!(
+        place(envelope, &json!({}), "S!D1:D2", Some(&legacy)).unwrap(),
+        edits
+    );
+}
+
+#[test]
 fn place_preserves_reversed_range_input_endpoints() {
     // Independent: A1=2, A2=3, A3=7. B1=SUM(A$2:A1)=5; copy → SUM(A$2:A2)=3.
     let model: WorkbookModel = serde_json::from_value(json!({
