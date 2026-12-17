@@ -140,6 +140,24 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Expected values:** Independent exact octal/binary/hex convert text plus
   Microsoft-remark `#NUM!` rejects (bad digit / places too small) — never
   either engine. Returns are text or `#NUM!` only (no float `General`).
+## 2026-12-17 — FLOOR.PRECISE / CEILING.PRECISE / ISO.CEILING thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine absolute-significance
+  floor/ceiling names `FLOOR.PRECISE` / `CEILING.PRECISE` / `ISO.CEILING`.
+  Fixtures 4,723→4,735 (+12). Based on post-#396 `main` (`b8d74dc`); does not
+  stack on open LOWER/UPPER/TRIM #392 or HEX2OCT/BIN2OCT/OCT2BIN #397; does not
+  touch classic `FLOOR` / `CEILING` / `FLOOR.MATH` / `CEILING.MATH`, IM*/database,
+  PERCENTRANK-info, BIT*, regression, securities, ISERR*, CONVERT, SUMX*,
+  DELTA/GESTEP, MINA/COUNTBLANK, MULTINOMIAL/SERIESSUM, LOWER/UPPER/TRIM,
+  HEX2*/BIN2OCT/OCT2BIN, TEXT format-code, Spec12, Rank13, or ISLOGICAL surfaces.
+- **Names:** `FLOOR.PRECISE`, `CEILING.PRECISE`, `ISO.CEILING` only. Case ids
+  avoid the ten existing tip `floor-precise-*` / `ceiling-precise-*` /
+  `iso-ceiling-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft Support published table rows and zero remarks,
+  plus independent absolute-significance floor/ceiling-of-multiple arithmetic
+  (`s * floor(number/s)` / `s * ceil(number/s)` with `s = |significance|`) —
+  never either engine. Exact integers and `.5` multiples only (no float
+  `General` without an Excel pin).
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
 

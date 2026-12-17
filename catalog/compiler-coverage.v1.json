@@ -2102,10 +2102,14 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "ceiling-precise-independent-7-1-2-5",
         "ceiling-precise-microsoft-4-3",
+        "ceiling-precise-microsoft-neg-neg-sig",
+        "ceiling-precise-microsoft-neg-pos-sig",
         "ceiling-precise-microsoft-negative",
         "ceiling-precise-microsoft-negative-significance",
-        "ceiling-precise-microsoft-significance"
+        "ceiling-precise-microsoft-significance",
+        "ceiling-precise-microsoft-zero-significance"
       ],
       "languages": {
         "python": {
@@ -7588,9 +7592,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "floor-precise-independent-7-1-2-5",
         "floor-precise-microsoft-default",
+        "floor-precise-microsoft-neg-pos-sig",
         "floor-precise-microsoft-negative",
-        "floor-precise-microsoft-positive"
+        "floor-precise-microsoft-pos-neg-sig",
+        "floor-precise-microsoft-positive",
+        "floor-precise-microsoft-zero-number"
       ],
       "languages": {
         "python": {
@@ -11027,8 +11035,12 @@
       "availability": "unknown",
       "introduced_version_marker": "2013",
       "shared_case_ids": [
+        "iso-ceiling-independent-7-1-2-5",
         "iso-ceiling-microsoft-4-3",
+        "iso-ceiling-microsoft-neg-pos-sig",
+        "iso-ceiling-microsoft-negative-default",
         "iso-ceiling-microsoft-negative-significance",
+        "iso-ceiling-microsoft-pos-neg-sig",
         "iso-ceiling-microsoft-positive-significance"
       ],
       "languages": {
