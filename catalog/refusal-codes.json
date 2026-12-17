@@ -75,6 +75,7 @@
       "code": "package_limit",
       "phrases": [
         "size limit",
+        "exceeds 256 mib",
         "exceeds 130 mib",
         "exceeds 128 mib",
         "exceeds 32 mib",

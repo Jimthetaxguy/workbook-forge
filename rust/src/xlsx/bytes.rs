@@ -1,7 +1,7 @@
 //! Package ZIP read/write and path/bytes publish helpers.
 use super::{
-    MAX_COMPRESSED, MAX_ENTRIES, MAX_PACKAGE, MAX_XML, Result, TEMP_ID, XlsxError, check_xml_part,
-    err,
+    MAX_CENTRAL_DIRECTORY, MAX_COMPRESSED, MAX_ENTRIES, MAX_PACKAGE, MAX_XML, Result, TEMP_ID,
+    XlsxError, check_xml_part, err,
 };
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -43,11 +43,14 @@ impl Package {
             .ok_or_else(|| err("ZIP end record missing"))?;
         let u16at = |i| u16::from_le_bytes([bytes[offset + i], bytes[offset + i + 1]]);
         let u32at = |i| u32::from_le_bytes(bytes[offset + i..offset + i + 4].try_into().unwrap());
+        // `>` matches Python: a directory of exactly 32 MiB is still accepted.
+        if u32at(12) as usize > MAX_CENTRAL_DIRECTORY {
+            return Err(err("ZIP directory exceeds size limit"));
+        }
         if u16at(4) != 0
             || u16at(6) != 0
             || u16at(8) != u16at(10)
             || usize::from(u16at(10)) > MAX_ENTRIES
-            || u32at(12) as usize > MAX_XML
             || u32at(16) == u32::MAX
         {
             return Err(err("ZIP directory exceeds bounded single-volume profile"));
@@ -216,4 +219,52 @@ pub(super) fn encode_checked(package: &Package) -> Result<Vec<u8>> {
     let bytes = package.encode()?;
     Package::from_bytes(&bytes)?;
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ZIP end-of-central-directory record (APPNOTE 4.3.16) with no comment.
+    /// Only the central-directory size field is set; the directory bytes are
+    /// not included, so the check does not need a multi-megabyte archive.
+    fn end_of_central_directory(directory_size: u32) -> Vec<u8> {
+        let mut record = vec![0u8; 22];
+        record[..4].copy_from_slice(b"PK\x05\x06");
+        record[12..16].copy_from_slice(&directory_size.to_le_bytes());
+        record
+    }
+
+    #[test]
+    fn central_directory_over_32_mib_is_a_package_limit() {
+        // One byte over Python's MAX_CENTRAL_DIRECTORY_BYTES (32 MiB), and
+        // still under the 256 MiB XML part cap.
+        const LIMIT: u32 = 32 * 1024 * 1024;
+        let over_limit = LIMIT + 1;
+
+        let error = match Package::from_bytes(&end_of_central_directory(over_limit)) {
+            Err(error) => error,
+            Ok(_) => panic!("a central directory of {over_limit} bytes was accepted"),
+        };
+        assert_eq!(
+            error.code(),
+            "package_limit",
+            "a central directory of {over_limit} bytes must be refused as package_limit, got {error}"
+        );
+
+        // Exactly 32 MiB stays inside the cap (`>`, matching Python). The
+        // crafted record then fails a later layout check, which is not a
+        // size-limit refusal.
+        let at_limit = match Package::from_bytes(&end_of_central_directory(LIMIT)) {
+            Err(error) => error,
+            Ok(_) => panic!("a central directory of exactly 32 MiB was accepted"),
+        };
+        assert!(
+            !at_limit
+                .to_string()
+                .to_ascii_lowercase()
+                .contains("size limit"),
+            "exactly 32 MiB is inside the directory cap, got {at_limit}"
+        );
+    }
 }
