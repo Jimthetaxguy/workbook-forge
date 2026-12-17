@@ -482,14 +482,27 @@ def _text_fraction_format(number: float, format_text: str) -> str | ErrorValue |
     return sign + prefix + body + suffix
 
 
+def _decimal_pow10(exp: int) -> float:
+    """Binary64 of ``10**exp`` via decimal literal rounding (not int-power helpers).
+
+    Matches the Rust scientific TEXT scale path: decimal ``1eN`` parsing keeps
+    half-boundary mantissas (e.g. ``1.675E57`` → ``1.68E+57``) inside the shared
+    two-ULP snap, whereas some integer-power implementations drift by ULPs.
+    """
+    try:
+        return float(f"1e{exp}")
+    except OverflowError:
+        return math.inf if exp > 0 else 0.0
+
+
 def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue | None:
     """Scientific TEXT formats such as ``0.00E+00`` / ``##0.0E+0``.
 
     Returns ``None`` when the format is not scientific so other paths refuse.
     Mantissa/exponent use independent decimal scaling (prefer
-    ``magnitude / 10**raw_exp``, fractional log10 only when that scale
-    underflows). Exponent width and mandatory ``+``/``-`` follow the format
-    code; ``E``/``e`` case is preserved from the format string.
+    ``magnitude / decimal_pow10(raw_exp)``, fractional log10 only when that
+    scale underflows). Exponent width and mandatory ``+``/``-`` follow the
+    format code; ``E``/``e`` case is preserved from the format string.
     """
     match = _SCIENTIFIC_FORMAT.fullmatch(format_text)
     if match is None:
@@ -521,16 +534,17 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         exponent = 0
         mantissa_value = 0.0
     else:
-        # Prefer magnitude / 10**raw_exp when that scale is a finite normal
-        # so decimal rounding boundaries stay exact (e.g. 10050 → 1.005).
-        # When the scale is zero, non-finite, or subnormal (precision-
-        # depleted), use 10^(log10 - floor(log10)) instead — dividing by a
-        # subnormal power of ten can distort the mantissa (e.g. 1E-322).
+        # Prefer magnitude / decimal_pow10(raw_exp) when that scale is a finite
+        # normal so decimal rounding boundaries stay exact (e.g. 10050 → 1.005,
+        # 1.675E57 → 1.675). When the scale is zero, non-finite, or subnormal
+        # (precision-depleted), use 10^(log10 - floor(log10)) instead —
+        # dividing by a subnormal power of ten can distort the mantissa
+        # (e.g. 1E-322).
         log10 = math.log10(magnitude)
         if not math.isfinite(log10):
             return ErrorValue("#NUM!", "TEXT scientific magnitude is outside the supported range")
         raw_exp = math.floor(log10 + 1e-12)
-        scale = 10.0**raw_exp
+        scale = _decimal_pow10(raw_exp)
         if math.isfinite(scale) and scale >= sys.float_info.min:
             mantissa_value = magnitude / scale
         else:
@@ -546,13 +560,7 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
         shift = raw_exp % group_size
         exponent = raw_exp - shift
         if shift:
-            try:
-                factor = 10.0**shift
-            except OverflowError:
-                return ErrorValue(
-                    "#NUM!",
-                    "TEXT scientific magnitude is outside the supported range",
-                )
+            factor = _decimal_pow10(shift)
             if not math.isfinite(factor):
                 return ErrorValue(
                     "#NUM!",
@@ -565,13 +573,7 @@ def _text_scientific_format(number: float, format_text: str) -> str | ErrorValue
     if isinstance(rounded, ErrorValue):
         return rounded
     mantissa_value = abs(float(rounded))
-    try:
-        limit = 10.0**group_size
-    except OverflowError:
-        return ErrorValue(
-            "#NUM!",
-            "TEXT scientific integer-placeholder group is outside the supported range",
-        )
+    limit = _decimal_pow10(group_size)
     if not math.isfinite(limit):
         return ErrorValue(
             "#NUM!",

@@ -1045,7 +1045,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 
 - **Change:** Dual-engine `TEXT` format deepen for scientific codes
   (`0.00E+00`, `##0.0E+0`, and the same mantissa/`E`/`e`/`+/-`/exponent-width
-  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,433 on restack onto main (+15 scientific TEXT, including underflow/subnormal/rounding/group-overflow guards). No `schema_version` / `model_version` bump.
+  grammar). AM/PM clocks stay refused. Fixtures 4,418→4,435 on restack onto main (+17 scientific TEXT, including underflow/subnormal/rounding/group-overflow/large-boundary guards). No `schema_version` / `model_version` bump.
 - **Expected values:** Microsoft TEXT page
   (`TEXT(12200000,"0.00E+00")=1.22E+07`) and independent mantissa/exponent
   arithmetic (including Excel built-in `##0.0E+0` engineering-style exponent
@@ -1061,7 +1061,8 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   subnormal so precision-depleted powers of ten cannot distort the mantissa
   (`1E-322` → `9.88E-323`). Integer-placeholder groups above 308 (where
   `10**group` is not finite in binary64) return `#NUM!` so IFERROR can
-  catch them.
+  catch them. Decimal `1eN` powers of ten (not integer `powi`) keep large
+  half-boundaries inside the two-ULP snap (`1.675E57` → `1.68E+57`).
 - **Boundary:** Section separators, colour/condition brackets, `@`, and AM/PM
   remain `#VALUE!`. Excel Desktop not observed; grades stay `dual_engine`.
 
