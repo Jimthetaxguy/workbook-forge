@@ -43,6 +43,7 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   oversized replace `#VALUE!`.
 - **Codex tip fix (`9df7243` follow-up):** ASCII-only `\w`/`\d`/`\s`/`\b`
   shorthands in both engines (Python `re.ASCII`; Rust ASCII rewrite with Unicode mode on so `.`/`[^…]`/`\W` stay UTF-8-safe).
+- **Restack:** onto `main` @ `bafe82e` (through PI #348 / COS #358 and intervening source-compiler profiles).
 - **Deferred:** full PCRE2 parity; Excel Desktop observation; ARRAYTOTEXT /
   BESSELJ / FORECAST.ETS* / LAMBDA / spill / INDIRECT remain out of scope.
 - **Base:** Restacked onto `main` after #289 (`8a2c886`).
