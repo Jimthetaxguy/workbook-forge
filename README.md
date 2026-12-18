@@ -483,12 +483,12 @@ Contract tests check the embedded copies for drift.
 |---|---|
 | Functions implemented and conformance-tested in both engines | 471 |
 | Inventory functions that are still catalog-only | 50 of 521 |
-| Shared fixture cases | 4,874 |
+| Shared fixture cases | 4,881 |
 | Native primitive interface | 9 functions and 10 binary operators in each language |
 | Agent workbook operations | 9 |
 | XML extraction patterns | 10 |
 | Detailed semantic specs | 471 |
-| Formula and compatibility source records | 501 |
+| Formula and compatibility source records | 502 |
 | Committed Excel Desktop observations for the scenario | 0 |
 
 ### How to interpret coverage
@@ -504,7 +504,7 @@ closer look.
 | `NOW`, `TODAY`, `RAND`, `RANDBETWEEN`, `RANDARRAY` | [Calculation context](docs/volatile-functions.md) controls time and randomness for one pass. |
 | `IRR`, `XIRR`, `RATE` | Both engines use Newton's method under the [cash-flow profile](docs/behavior-profiles.md#cash-flow-finance). |
 | `SEQUENCE`, `FILTER`, `SORT`, `UNIQUE`, `TEXTSPLIT` | [Formula results](#python-quick-start) retain their shape in memory. Worksheet spills and [Excel in-cell arrays](docs/in-cell-arrays.md) have separate limits. |
-| `OFFSET` and `AREAS` | `OFFSET` needs a written cell or range. The parser rejects union references. |
+| `OFFSET` and `AREAS` | `OFFSET` needs a written cell or range. A reference union such as `(A1,B1)` is calculated only as the whole argument of `AREAS`; anywhere else it is refused as `unsupported_formula`. A space intersection works wherever a reference does; both sides must name the same sheet, or both be unqualified. |
 | Conditional aggregation, text or numeric conversions | Check [criteria rules](docs/behavior-profiles.md#criteria-and-conditional-aggregation) and [text limits](docs/behavior-profiles.md#text-limits-and-number-to-text-conversion) against your inputs. |
 
 ### Excel evidence

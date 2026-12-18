@@ -2139,6 +2139,13 @@ edits; no version bump.
 
 ## Project activity
 
+### 2026-12-18 — claude-code/Claude — reference union and intersection operators
+- Changed: both engines parse Excel's reference operators. A space between two references is their intersection (it binds tighter than negation and percent, looser than `:`): an overlapping intersection is an ordinary cell or range everywhere a reference works, and a non-overlapping one is `#NULL!`. A comma inside extra parentheses is a union; `AREAS` counts it, and anywhere else it is refused as `unsupported_formula` (`reference union (A1,B1) is only calculated by AREAS`). Intersections whose sides name different sheets (or one qualified, one not) are refused (`reference intersection across worksheets is not calculated`). The parse tree keeps both operands, so rendering, formula copy and dependencies see them; evaluation replaces each intersection with the cells it names. Seven shared fixtures (4,874 → 4,881) and one source record (`ms-correct-null-error`, 501 → 502). No `schema_version` / `model_version` bump.
+- Why: an external eval (the CC BY 4.0 "Can I Spreadsheet?" dataset) failed Microsoft's `AREAS((B2:D4,E5,F6:I9))`, `AREAS(B2:D4 B2)` and an `ERROR.TYPE` of a `#NULL!` intersection with `parse_error` in both engines.
+- Evidence: Microsoft's AREAS examples (3 and 1), ERROR.TYPE table (`#NULL!` is 1), the "Correct a #NULL! error" and "Detect formula errors" pages (`=SUM(C2:C3 E4:E6)` is `#NULL!`), the operator precedence page, and hand arithmetic (`SUM(A1:C3 B2:B5)` reads B2:B3). Never from either engine. Python and Rust tests hold both engines, through the native bridge, to the same values and refusal messages.
+- Boundaries: a union is calculated only as the whole argument of `AREAS`; nested unions and unions used outside `AREAS` are refused, and an intersection with a computed reference (`INDEX(...) B2`), a LET-bound name or a value is a parse error. Excel Desktop not observed; grades stay `dual_engine`.
+- Next/remaining: union semantics for other reference-taking functions (`SUM((A1,B1))`, `INDEX` area_num) if a workbook needs them.
+
 - **2026-12-14 (America/New_York) — PR #268 independent review:** IMSUM/IMPRODUCT now flatten ranges/arrays in both engines (was `#VALUE!`). Added 16 edge fixtures (mixed i/j suffix, IMDIV by zero → `#NUM!`, Kelvin, case-sensitive `KM`, scientific complex text, bool/empty/bad parse). Fixture count 3,558→3,574. Local gate PASS; squash-merged after review.
 
 

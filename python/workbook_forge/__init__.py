@@ -129,6 +129,9 @@ class _Token:
     kind: str
     value: str
     position: int
+    # Whitespace came right before this token. Only the reference
+    # intersection operator (a space between two references) reads it.
+    spaced: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,8 +291,111 @@ def _is_unsupported_formula_message(message: str) -> bool:
             "defined name",
             "spill range operator ",
             "unknown or unsupported error literal",
+            "reference union ",
+            "reference intersection ",
         )
     )
+
+
+# Excel's reference operators (Microsoft, "Calculation operators and precedence
+# in Excel"): a space between two references is their intersection, and a
+# comma inside extra parentheses joins references into a union. Shared with
+# Rust (``reference_union_message`` and friends in ``rust/src/lib.rs``); a test
+# holds both to the same messages.
+_REFERENCE_KINDS = frozenset({"cell", "range", "intersect"})
+_REFERENCE_UNION_SPAN_LIMIT = 40
+_INTERSECTION_SHEETS_MESSAGE = "reference intersection across worksheets is not calculated"
+
+
+def _reference_union_message(span: str) -> str:
+    if len(span) > _REFERENCE_UNION_SPAN_LIMIT:
+        span = span[:_REFERENCE_UNION_SPAN_LIMIT] + "..."
+    return f"reference union {span} is only calculated by AREAS"
+
+
+def _reference_sheet(node: _Node) -> str | None:
+    """The sheet a reference node names (None when unqualified)."""
+    while node.kind == "intersect":
+        node = node.children[0]
+    return node.value[1] if node.kind == "cell" else node.value[2]  # type: ignore[index]
+
+
+def _reference_rectangle(node: _Node) -> tuple[int, int, int, int] | None:
+    """Top row, left column, bottom row, right column of a cell, range or
+    intersection node; None for an empty intersection. Iterative: a long
+    intersection chain is a deep tree."""
+    top, first, bottom, last = 1, 1, float("inf"), float("inf")
+    pending = [node]
+    while pending:
+        item = pending.pop()
+        if item.kind == "intersect":
+            pending.extend(item.children)
+            continue
+        if item.kind == "cell":
+            row, column = _coordinate(item.value[0])  # type: ignore[index]
+            corners = (row, column, row, column)
+        else:
+            start_row, start_column = _coordinate(item.value[0])  # type: ignore[index]
+            end_row, end_column = _coordinate(item.value[1])  # type: ignore[index]
+            corners = (
+                min(start_row, end_row),
+                min(start_column, end_column),
+                max(start_row, end_row),
+                max(start_column, end_column),
+            )
+        top, first = max(top, corners[0]), max(first, corners[1])
+        bottom, last = min(bottom, corners[2]), min(last, corners[3])
+    if top > bottom or first > last:
+        return None
+    return top, first, int(bottom), int(last)
+
+
+def _intersection_target(node: _Node) -> _Node:
+    """The reference an intersection names: a cell, a range, or ``#NULL!``
+    when its references do not overlap (Microsoft, ERROR.TYPE)."""
+    rectangle = _reference_rectangle(node)
+    if rectangle is None:
+        return _Node("literal", ErrorValue("#NULL!", "the intersected references do not overlap"))
+    top, first, bottom, last = rectangle
+    sheet = _reference_sheet(node)
+    start = f"{_column_name(first)}{top}"
+    if (top, first) == (bottom, last):
+        return _Node("cell", (start, sheet))
+    return _Node("range", (start, f"{_column_name(last)}{bottom}", sheet))
+
+
+def _resolve_intersections(root: _Node) -> _Node:
+    """``root`` with every intersection replaced by the reference it names, so
+    the evaluator and each function see an ordinary cell, range or ``#NULL!``.
+    Iterative: a flat operator chain is a deep tree."""
+    pending = [root]
+    found = False
+    while pending and not found:
+        node = pending.pop()
+        found = node.kind == "intersect"
+        pending.extend(node.children)
+    if not found:
+        return root
+    rebuilt: dict[int, _Node] = {}
+    stack: list[tuple[_Node, bool]] = [(root, False)]
+    while stack:
+        node, expanded = stack.pop()
+        if node.kind == "intersect":
+            rebuilt[id(node)] = _intersection_target(node)
+            continue
+        if not node.children:
+            rebuilt[id(node)] = node
+            continue
+        if not expanded:
+            stack.append((node, True))
+            stack.extend((child, False) for child in node.children)
+            continue
+        children = tuple(rebuilt[id(child)] for child in node.children)
+        if all(new is old for new, old in zip(children, node.children, strict=True)):
+            rebuilt[id(node)] = node
+        else:
+            rebuilt[id(node)] = _Node(node.kind, node.value, children)
+    return rebuilt[id(root)]
 
 
 # ----------------------------------------------------------- defined names
@@ -682,6 +788,7 @@ def _tokenize(source: str) -> list[_Token]:
     tokens: list[_Token] = []
     position = 0
     in_array = False
+    spaced = False
     while position < len(source):
         match = _LEX_RE.match(source, position)
         if match is None or (not in_array and match.group() in ("}", ";")):
@@ -693,9 +800,10 @@ def _tokenize(source: str) -> list[_Token]:
         if value in ("{", "}"):
             in_array = value == "{"
         if kind != "SPACE":
-            tokens.append(_Token(kind or "", value, position))
+            tokens.append(_Token(kind or "", value, position, spaced))
+        spaced = kind == "SPACE"
         position = match.end()
-    tokens.append(_Token("EOF", "", len(source)))
+    tokens.append(_Token("EOF", "", len(source), spaced))
     return tokens
 
 
@@ -713,6 +821,10 @@ def _stray_hash_message(source: str, position: int) -> str:
 class _Parser:
     def __init__(self, source: str, names: _NameScope | None = None) -> None:
         self.names = names
+        self.source = source
+        # Token index where the argument of the AREAS call being parsed
+        # starts; a reference union is calculated only as that whole argument.
+        self.areas_argument: int | None = None
         # Uppercase names bound by an enclosing LET while this parse is inside
         # that LET's value/calculation arguments (see ``_parse_let_call``).
         self.let_names: set[str] = set()
@@ -871,11 +983,64 @@ class _Parser:
         return node
 
     def parse_postfix(self) -> _Node:
-        node = self.parse_primary()
+        node = self.parse_intersection()
         while self.current.value == "%":
             self.consume("%")
             node = _Node("postfix", "%", (node,))
         return node
+
+    def parse_intersection(self) -> _Node:
+        """Excel's intersection operator: a space between two references.
+        It binds tighter than negation and percent, looser than ``:``."""
+        node = self.parse_primary()
+        while self._at_intersection(node):
+            position = self.current.position
+            right = self.parse_primary()
+            if node.kind not in _REFERENCE_KINDS or right.kind not in _REFERENCE_KINDS:
+                raise _FormulaSyntaxError(
+                    f"intersection operand must be a cell or range reference at offset {position}"
+                )
+            left_sheet, right_sheet = _reference_sheet(node), _reference_sheet(right)
+            if (left_sheet is None) != (right_sheet is None) or (
+                left_sheet is not None
+                and right_sheet is not None
+                and left_sheet.translate(_ASCII_LOWER_TABLE)
+                != right_sheet.translate(_ASCII_LOWER_TABLE)
+            ):
+                raise _FormulaSyntaxError(_INTERSECTION_SHEETS_MESSAGE)
+            node = _Node("intersect", None, (node, right))
+        return node
+
+    def _at_intersection(self, left: _Node) -> bool:
+        """Whitespace followed by the start of a reference (a cell, a sheet
+        qualifier, a name that is not a call, or a parenthesized operand after
+        a reference) continues an intersection."""
+        token = self.current
+        if not token.spaced:
+            return False
+        if token.kind in ("CELL", "SHEET"):
+            return True
+        if token.value == "(":
+            return left.kind in _REFERENCE_KINDS
+        return token.kind == "IDENT" and self.tokens[self.index + 1].value != "("
+
+    def _parse_union(self, open_index: int, first: _Node) -> _Node:
+        """``(ref, ref, ...)``: a reference union, counted only by AREAS."""
+        items = [first]
+        while self.current.value == ",":
+            self.consume(",")
+            position = self.current.position
+            item = self.parse_comparison()
+            if item.kind not in _REFERENCE_KINDS:
+                raise _FormulaSyntaxError(
+                    f"union item must be a cell or range reference at offset {position}"
+                )
+            items.append(item)
+        close = self.consume(")")
+        if self.areas_argument != open_index or self.current.value != ")":
+            span = self.source[self.tokens[open_index].position : close.position + 1]
+            raise _FormulaSyntaxError(_reference_union_message(span))
+        return _Node("union", None, tuple(items))
 
     def parse_power(self) -> _Node:
         # Excel applies unary negation before exponentiation and evaluates
@@ -1000,6 +1165,8 @@ class _Parser:
                         if self.current.value in (",", ")"):
                             arguments.append(_Node("missing"))
                         else:
+                            if _canonical_function_name(upper) == "AREAS":
+                                self.areas_argument = self.index
                             arguments.append(self.parse_comparison())
                         if self.current.value != ",":
                             break
@@ -1037,8 +1204,11 @@ class _Parser:
                 return _Node("range", (address, self.consume().value, None))
             return _Node("cell", (address, None))
         if token.value == "(":
+            open_index = self.index
             self.consume("(")
             node = self.parse_comparison()
+            if self.current.value == "," and node.kind in _REFERENCE_KINDS:
+                return self._parse_union(open_index, node)
             self.consume(")")
             return node
         raise _FormulaSyntaxError(f"expected a value at offset {token.position}")
@@ -1074,6 +1244,12 @@ def analyze_formula(
     pending = [root]
     while pending:
         node = pending.pop()
+        if node.kind == "intersect":
+            # The rectangle an intersection reads is its dependency, not its
+            # operands: C3: =SUM(A1:C3 B2:B3) reads B2:B3 and is not circular.
+            # One with no overlap (#NULL!) reads nothing.
+            pending.append(_intersection_target(node))
+            continue
         if node.kind == "cell":
             address, sheet = node.value
             references.append(FormulaReference(address, None, sheet))
@@ -2899,6 +3075,14 @@ def _eval(
     if node.kind == "range":
         start, end, sheet = node.value  # type: ignore[misc]
         return _range_value(start, end, cells, sheet, sheet_name, budget)
+    if node.kind == "intersect":
+        return _eval(_intersection_target(node), cells, sheet_name, budget)
+    if node.kind == "union":
+        # The parser admits a union only as the whole argument of AREAS,
+        # which counts it without evaluating it.
+        raise _FormulaRefusal(
+            ErrorValue("#VALUE!", "reference union is only calculated by AREAS")
+        )
     if node.kind in {"unary", "postfix"}:
         operations: list[tuple[str, object]] = []
         current = node
@@ -5964,6 +6148,7 @@ def evaluate_result(
             sheet_names=ordered_sheets,
             formula_source=formula if formula.strip().startswith("=") else "=" + formula.strip(),
         )
+        tree = _resolve_intersections(tree)
         _number_random_sites(tree, budget.random_sites)
         value = _dereference(_eval(tree, normalized, sheet_name, budget))
         if isinstance(value, _Range):

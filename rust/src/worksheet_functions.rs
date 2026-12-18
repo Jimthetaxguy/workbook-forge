@@ -2678,13 +2678,25 @@ pub(super) fn address_call(args: &[Expr], env: &Environment<'_>) -> Result<Value
 
 /// AREAS: how many contiguous blocks a reference names.
 ///
-/// A cell or range written in the formula is one area and is not read. Union
-/// references are not parsed. A successful INDEX or OFFSET result counts as
-/// one area. A typed value or computed array is `#VALUE!`.
+/// A cell or range written in the formula is one area and is not read. A
+/// reference union in extra parentheses counts its references, so Microsoft's
+/// `AREAS((B2:D4,E5,F6:I9))` is 3. An intersection is one area, or `#NULL!`
+/// when its references do not overlap (`AREAS(B2:D4 B2)` is 1). A successful
+/// INDEX or OFFSET result counts as one area. A typed value or computed array
+/// is `#VALUE!`.
 #[inline(never)]
 pub(super) fn areas_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity("AREAS", args, 1, 1)?;
     match &args[0] {
+        // An item that resolved to an error (an intersection with no overlap
+        // is #NULL!) is returned rather than counted; references are not read.
+        Expr::Union(items) => match items.iter().find_map(|item| match item {
+            Expr::Error(error) => Some(error.clone()),
+            _ => None,
+        }) {
+            Some(error) => Err(error),
+            None => Ok(Value::Number(items.len() as f64)),
+        },
         Expr::Ref(_, _) | Expr::Range(_, _, _) => Ok(Value::Number(1.0)),
         expression => match eval(expression, env) {
             Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Number(1.0)),

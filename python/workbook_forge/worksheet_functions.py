@@ -63,6 +63,7 @@ from . import (
     _dereference,
     _eval,
     _eval_value,
+    _intersection_target,
     _excel_text_length_units,
     _excel_ymd_to_serial,
     _excel_sunday_zero_weekday,
@@ -2138,16 +2139,24 @@ def _areas_call(
 ) -> object:
     """AREAS: how many contiguous blocks a reference names.
 
-    A cell or range written in the formula is one area and is not read. Union
-    references and space intersection are not parsed, so Microsoft's
-    AREAS((B2:D4,E5,F6:I9))=3 example cannot be entered. A successful INDEX or
-    OFFSET result counts as one area. A computed error that is not a selected
-    cell is returned. A typed value or computed array is #VALUE!.
+    A cell or range written in the formula is one area and is not read. A
+    reference union in extra parentheses counts its references, so Microsoft's
+    AREAS((B2:D4,E5,F6:I9)) is 3. An intersection is one area, or #NULL! when
+    its references do not overlap (AREAS(B2:D4 B2) is 1). A successful INDEX
+    or OFFSET result counts as one area. A computed error that is not a
+    selected cell is returned. A typed value or computed array is #VALUE!.
     """
     arity_error = _arity_range("AREAS", 1, 1, len(children))
     if arity_error is not None:
         return arity_error
     child = children[0]
+    if child.kind == "union":
+        # An item that resolved to an error (an intersection with no overlap
+        # is #NULL!) is returned rather than counted; references are not read.
+        for item in child.children:
+            if item.kind == "literal" and isinstance(item.value, ErrorValue):
+                return item.value
+        return float(len(child.children))
     if child.kind in {"cell", "range"}:
         return 1.0
     value = _eval(child, cells, sheet_name, budget)
@@ -2474,7 +2483,12 @@ def _offset_static_target(node: _Node) -> FormulaReference | None:
     children = node.children
     if not 3 <= len(children) <= 5:
         return None
-    origin = _offset_origin(children[0])
+    first = children[0]
+    if first.kind == "intersect":
+        # OFFSET(A1:C3 B2,5,0) reads B7: the origin is the cell the
+        # intersection names, not either operand.
+        first = _intersection_target(first)
+    origin = _offset_origin(first)
     if isinstance(origin, ErrorValue):
         return None
     sheet, row, column, height, width = origin

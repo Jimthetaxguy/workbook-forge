@@ -1084,10 +1084,11 @@ fn validate_expression_depth(expr: &Expr) -> Result<(), ToolkitError> {
         }
         match e {
             Expr::Unary(_, child) => pending.push((child, depth + 1)),
-            Expr::Binary(_, left, right) => {
+            Expr::Binary(_, left, right) | Expr::Intersect(left, right) => {
                 pending.push((left, depth + 1));
                 pending.push((right, depth + 1));
             }
+            Expr::Union(items) => pending.extend(items.iter().map(|item| (item, depth + 1))),
             Expr::Call(_, args) => pending.extend(args.iter().map(|arg| (arg, depth + 1))),
             _ => {}
         }
@@ -1296,6 +1297,20 @@ pub(crate) fn render_expr(expr: &Expr, dr: i32, dc: i32) -> Result<String, Toolk
             let rows: Vec<String> = items.chunks(*columns).map(|row| row.join(",")).collect();
             format!("{{{}}}", rows.join(";"))
         }
+        // Excel's intersection operator is a space between references.
+        Expr::Intersect(left, right) => format!(
+            "{} {}",
+            render_expr(left, dr, dc)?,
+            render_expr(right, dr, dc)?
+        ),
+        Expr::Union(items) => format!(
+            "({})",
+            items
+                .iter()
+                .map(|item| render_expr(item, dr, dc))
+                .collect::<Result<Vec<_>, _>>()?
+                .join(",")
+        ),
     })
 }
 fn static_trunc_int(expr: &Expr) -> Option<i64> {
@@ -1311,7 +1326,16 @@ fn offset_static_target(args: &[Expr]) -> Option<FormulaReference> {
     if !(3..=5).contains(&args.len()) {
         return None;
     }
-    let (sheet, row, column, mut height, mut width) = match &args[0] {
+    // OFFSET(A1:C3 B2,5,0) reads B7: the origin is the cell the
+    // intersection names, not either operand.
+    let resolved;
+    let origin = if matches!(args[0], Expr::Intersect(_, _)) {
+        resolved = crate::intersection_target(&args[0]);
+        &resolved
+    } else {
+        &args[0]
+    };
+    let (sheet, row, column, mut height, mut width) = match origin {
         Expr::Ref(sheet, address) => {
             let (c, r) = crate::decode_ref(address).ok()?;
             (sheet.clone(), r as i64, c as i64, 1_i64, 1_i64)
@@ -1423,6 +1447,17 @@ fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
                 pending.push(right);
                 pending.push(left);
             }
+            // An intersection contributes the rectangle it reads, not its
+            // operands, so `C3: =SUM(A1:C3 B2:B3)` depends on B2:B3 only and
+            // is not circular. One with no overlap (`#NULL!`) reads nothing.
+            Expr::Intersect(_, _) => {
+                let target = crate::intersection_target(expr);
+                if matches!(target, Expr::Ref(..) | Expr::Range(..)) {
+                    result.extend(references(&target)?);
+                }
+            }
+            // Every reference a union joins is a dependency.
+            Expr::Union(items) => pending.extend(items.iter().rev()),
             Expr::Call(name, args) => {
                 if crate::canonical_function_name(name) == "OFFSET"
                     && let Some(target) = offset_static_target(args)
@@ -4128,6 +4163,247 @@ mod tests {
             }),
             "{:?}",
             report.diagnostics
+        );
+    }
+    /// Excel's reference operators (Microsoft, "Calculation operators and
+    /// precedence in Excel"); expected values from Microsoft's AREAS and
+    /// ERROR.TYPE examples and hand arithmetic. Python:
+    /// `python/tests/test_reference_operators.py`.
+    fn reference_operator_workbook() -> WorkbookModel {
+        model(
+            &[
+                ("A1", number(1.0)),
+                ("A2", number(2.0)),
+                ("C1", number(3.0)),
+                ("C2", number(4.0)),
+                ("B2", number(5.0)),
+                ("B3", number(7.0)),
+                ("K1", Cell::formula("=AREAS((B2:D4,E5,F6:I9))")),
+                ("K2", Cell::formula("=AREAS(B2:D4 B2)")),
+                ("K3", Cell::formula("=ERROR.TYPE(A1:A2 C1:C2)")),
+                ("K4", Cell::formula("=SUM(A1:C3 B2:B5)")),
+                ("K5", Cell::formula("=A1:A2 C1:C2")),
+                ("K6", Cell::formula("=SUM((A1,C1))")),
+                ("K7", Cell::formula("=-A1:C3 B2%")),
+                ("K8", Cell::formula("=ROW(A1:C3 B2:B5)")),
+            ],
+            &[],
+        )
+    }
+    #[test]
+    fn reference_union_and_intersection_follow_microsoft_examples() {
+        let report = calculate(&reference_operator_workbook(), 1);
+        assert_eq!(report.values["Data!K1"], scalar(3.0));
+        assert_eq!(report.values["Data!K2"], scalar(1.0));
+        assert_eq!(report.values["Data!K3"], scalar(1.0));
+        // B2:B3, the overlap of A1:C3 and B2:B5: 5 + 7.
+        assert_eq!(report.values["Data!K4"], scalar(12.0));
+        assert!(
+            matches!(
+                &report.values["Data!K5"],
+                CalculatedValue::Scalar(CellValue::Error { error, .. }) if error == "#NULL!"
+            ),
+            "{:?}",
+            report.values["Data!K5"]
+        );
+        // Intersection binds tighter than negation and percent: -(B2)%.
+        assert_eq!(report.values["Data!K7"], scalar(-0.05));
+        assert_eq!(report.values["Data!K8"], scalar(2.0));
+        assert!(
+            report.diagnostics.iter().any(|d| {
+                d.address.as_deref() == Some("K6")
+                    && d.code == "unsupported_formula"
+                    && d.message == "reference union (A1,C1) is only calculated by AREAS"
+            }),
+            "{:?}",
+            report.diagnostics
+        );
+    }
+    #[test]
+    fn grouped_intersection_operands_and_prefixed_areas_calculate() {
+        let cases = [
+            // Redundant parentheses keep the intersection B2:B3: 5 + 7.
+            ("=SUM((A1:C3) (B2:B3))", 12.0),
+            ("=SUM(A1:C3 (B2:B3))", 12.0),
+            ("=SUM((A1:C3) B2:B3)", 12.0),
+            // The compatibility prefix names the same AREAS function.
+            ("=_xlfn.AREAS((B2:D4,E5,F6:I9))", 3.0),
+            ("=AREAS((A1,B2))", 2.0),
+            ("=_xlfn.AREAS((A1,B2))", 2.0),
+            // A listed function name shaped like a cell is still a call.
+            ("=LOG10 (100)", 2.0),
+        ];
+        for (formula, expected) in cases {
+            let workbook = model(
+                &[
+                    ("A1", number(1.0)),
+                    ("C1", number(3.0)),
+                    ("B2", number(5.0)),
+                    ("B3", number(7.0)),
+                    ("K1", Cell::formula(formula)),
+                ],
+                &[],
+            );
+            let report = calculate(&workbook, 1);
+            assert_eq!(
+                report.values.get("Data!K1"),
+                Some(&scalar(expected)),
+                "{formula}: {:?}",
+                report.diagnostics
+            );
+        }
+    }
+    #[test]
+    fn reference_operators_refuse_what_they_do_not_calculate() {
+        let cases = [
+            (
+                "=AREAS((A1,B1)+1)",
+                "reference union (A1,B1) is only calculated by AREAS",
+            ),
+            (
+                "=AREAS((A1,B1) C1)",
+                "reference union (A1,B1) is only calculated by AREAS",
+            ),
+            (
+                "=ISREF((A1,B1))",
+                "reference union (A1,B1) is only calculated by AREAS",
+            ),
+            (
+                "=AREAS(SUM((A1:A2,B1:B2,C1:C2,D1:D2,E1:E2,F1:F2,G1:G2)))",
+                // The span is cut at 40 characters, as in Python.
+                "reference union (A1:A2,B1:B2,C1:C2,D1:D2,E1:E2,F1:F2,G1:... is only calculated by AREAS",
+            ),
+            (
+                "=A1 Other!A1",
+                "reference intersection across worksheets is not calculated",
+            ),
+        ];
+        for (formula, message) in cases {
+            let report = calculate(&model(&[("A1", Cell::formula(formula))], &[]), 1);
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "unsupported_formula" && d.message == message),
+                "{formula}: {:?}",
+                report.diagnostics
+            );
+        }
+        for formula in ["=1 A1", "=SUM((A1,1))", "=(1,2)"] {
+            let report = calculate(&model(&[("A1", Cell::formula(formula))], &[]), 1);
+            assert!(
+                report.diagnostics.iter().any(|d| d.code == "parse_error"),
+                "{formula}: {:?}",
+                report.diagnostics
+            );
+        }
+        // Spaces elsewhere keep their meaning.
+        let report = calculate(
+            &model(
+                &[
+                    ("A1", number(1.0)),
+                    ("A2", number(2.0)),
+                    ("B1", Cell::formula("= 1 + 2")),
+                    ("B2", Cell::formula("=SUM( A1 , A2 )")),
+                    ("B3", Cell::formula("=SUM (A1:A2) * 2")),
+                ],
+                &[],
+            ),
+            1,
+        );
+        assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
+        assert_eq!(report.values["Data!B1"], scalar(3.0));
+        assert_eq!(report.values["Data!B2"], scalar(3.0));
+        assert_eq!(report.values["Data!B3"], scalar(6.0));
+    }
+    #[test]
+    fn intersection_reads_are_dependencies_and_recalculate() {
+        let session = Session::new(reference_operator_workbook()).unwrap();
+        let context = CalcContext::capture(0);
+        assert_eq!(
+            session.calculate_with(1, &context).values["Data!K4"],
+            scalar(12.0)
+        );
+        session
+            .apply(
+                vec![Edit::value("Data", "B3", CellValue::Number(100.0))],
+                None,
+            )
+            .unwrap();
+        let report = session.calculate_with(1, &context);
+        assert_eq!(report.values["Data!K4"], scalar(105.0));
+        assert_eq!(
+            report.values,
+            calculate_with(&session.snapshot(), 1, &context).values
+        );
+        // An intersection depends on the rectangle it reads: B2:B3.
+        let references = Expression::parse("=SUM(A1:C3 B2:B5)")
+            .unwrap()
+            .references()
+            .unwrap();
+        assert_eq!(references.len(), 1);
+        let end = references[0].end.as_ref().unwrap();
+        assert_eq!(
+            (references[0].start.column, references[0].start.row),
+            (2, 2)
+        );
+        assert_eq!((end.column, end.row), (2, 3));
+        assert!(
+            Expression::parse("=SUM(A1:A2 C1:C2)")
+                .unwrap()
+                .references()
+                .unwrap()
+                .is_empty()
+        );
+        // The intersection reads B2:B3, so a formula in C3 is not circular.
+        let inside = Session::new(model(
+            &[
+                ("B2", number(5.0)),
+                ("B3", number(7.0)),
+                ("C3", Cell::formula("=SUM(A1:C3 B2:B3)")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        let report = inside.calculate_with(1, &context);
+        assert_eq!(report.values["Data!C3"], scalar(12.0));
+        assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
+        // The intersection of A1:C3 and B2 is B2; five rows down is B7.
+        let offset = Session::new(model(
+            &[
+                ("B7", number(4.0)),
+                ("K1", Cell::formula("=OFFSET(A1:C3 B2,5,0)")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        assert_eq!(
+            offset.calculate_with(1, &context).values["Data!K1"],
+            scalar(4.0)
+        );
+        offset
+            .apply(
+                vec![Edit::value("Data", "B7", CellValue::Number(9.0))],
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            offset.calculate_with(1, &context).values["Data!K1"],
+            scalar(9.0)
+        );
+        // Normalized equality compares the operators' operands in order.
+        use crate::compositions::formulas_equal_under_n as equal;
+        assert!(equal("=SUM(A1:C3 B2)", "=SUM(A1:C3 B2)").unwrap());
+        assert!(equal("=AREAS((A1,B2))", "=AREAS((A1,B2))").unwrap());
+        assert!(!equal("=SUM(A1:C3 B2)", "=SUM(A1:C3 B3)").unwrap());
+        assert!(!equal("=AREAS((A1,B2))", "=AREAS((A1,B3))").unwrap());
+        assert!(!equal("=AREAS((A1,B2))", "=AREAS((A1,B2,C3))").unwrap());
+        let union = Expression::parse("=AREAS((A1,B2:C3))").unwrap();
+        assert_eq!(union.references().unwrap().len(), 2);
+        assert_eq!(union.render().unwrap(), "=AREAS((A1,B2:C3))");
+        assert_eq!(
+            copy_formula("=SUM($A$1:$C$3 B2:B5)", 3, 0).unwrap(),
+            "=SUM($A$1:$C$3 B5:B8)"
         );
     }
     #[test]

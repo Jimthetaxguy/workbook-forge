@@ -19,8 +19,10 @@ from . import (
     _Node,
     _Parser,
     _canonical_function_name,
+    _intersection_target,
     _offset_static_target,
 )
+from .catalog import lookup_function
 
 _REFERENCE = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]*)\Z")
 _A1_PARTS = re.compile(r"\$?([A-Za-z]*)\$?([0-9]*)\Z")
@@ -144,10 +146,20 @@ class _ExpressionParser(_Parser):
     def __init__(self, source: str, names: Any = None) -> None:
         super().__init__(source, names)
         # A cell-shaped token followed by ! is a sheet name; followed by (
-        # it is a function name. Reclassify only these unambiguous contexts.
+        # it is a function name, unless whitespace separates them and the
+        # name is no listed function: ``A1:C3 (B2:B3)`` intersects a
+        # parenthesized reference. Reclassify only these contexts.
         for index, token in enumerate(self.tokens[:-1]):
-            if token.kind == "CELL" and self.tokens[index + 1].value in {"!", "("}:
-                self.tokens[index] = replace(token, kind="IDENT")
+            following = self.tokens[index + 1]
+            if token.kind != "CELL" or following.value not in {"!", "("}:
+                continue
+            if (
+                following.value == "("
+                and following.spaced
+                and lookup_function(_canonical_function_name(token.value)) is None
+            ):
+                continue
+            self.tokens[index] = replace(token, kind="IDENT")
 
     def parse_primary(self) -> _Node:
         if self.current.kind == "NUMBER":
@@ -194,11 +206,19 @@ def parse_expression(formula: str, names: Any = None) -> _Node:
 
 
 def expression_references(root: _Node) -> list[dict[str, Any]]:
-    """Inspect references in source order, preserving both copy anchors."""
+    """Inspect references in source order, preserving both copy anchors.
+
+    An intersection contributes the rectangle it reads, not its operands, so
+    ``C3: =SUM(A1:C3 B2:B3)`` depends on B2:B3 only and is not circular. An
+    intersection with no overlap (``#NULL!``) reads nothing.
+    """
     references = []
     pending = [root]
     while pending:
         node = pending.pop()
+        if node.kind == "intersect":
+            pending.append(_intersection_target(node))
+            continue
         if node.kind == "cell":
             address, sheet = node.value
             references.append({"start": CellReference.parse(address, sheet).to_dict()})
@@ -298,6 +318,16 @@ def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
                 if index:
                     pending.append(",")
             pending.append(str(node.value) + "(")
+        elif node.kind == "intersect":
+            # Excel's intersection operator is a space between references.
+            pending.extend([node.children[1], " ", node.children[0]])
+        elif node.kind == "union":
+            pending.append(")")
+            for index in range(len(node.children) - 1, -1, -1):
+                pending.append(node.children[index])
+                if index:
+                    pending.append(",")
+            pending.append("(")
         else:
             raise ValueError(f"unsupported expression node: {node.kind}")
     return "=" + "".join(pieces)

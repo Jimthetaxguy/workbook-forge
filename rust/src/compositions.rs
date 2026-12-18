@@ -1353,6 +1353,10 @@ impl<'a> Lowering<'a> {
             }
             Expr::Ident(_) => self.add("unsupported_operation", Some(at), Some("defined_name")),
             Expr::Native(_) => self.add("unsupported_operation", Some(at), Some("native")),
+            // Reference operators are not lowered to primitives; the detail
+            // is the node kind, as in Python's `lower_node`.
+            Expr::Intersect(_, _) => self.add("unsupported_operation", Some(at), Some("intersect")),
+            Expr::Union(_) => self.add("unsupported_operation", Some(at), Some("union")),
         }
     }
 
@@ -2935,6 +2939,13 @@ fn expr_equal_under_n(left: &Expr, right: &Expr) -> bool {
             na == nb
                 && aa.len() == bb.len()
                 && aa.iter().zip(bb).all(|(a, b)| expr_equal_under_n(a, b))
+        }
+        // Reference intersection and union: operands compared in order.
+        (Expr::Intersect(a1, a2), Expr::Intersect(b1, b2)) => {
+            expr_equal_under_n(a1, b1) && expr_equal_under_n(a2, b2)
+        }
+        (Expr::Union(aa), Expr::Union(bb)) => {
+            aa.len() == bb.len() && aa.iter().zip(bb).all(|(a, b)| expr_equal_under_n(a, b))
         }
         _ => false,
     }

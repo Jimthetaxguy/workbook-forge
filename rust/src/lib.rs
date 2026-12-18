@@ -272,10 +272,11 @@ pub fn evaluate_result_with_workbook_meta(
     sheet_names: Option<&[String]>,
 ) -> Result<FormulaResult, FormulaError> {
     let mut parser = Parser::with_names(formula, names.map(|names| names.scope(sheet_name)))?;
-    let expression = parser.parse_expression(0)?;
+    let mut expression = parser.parse_expression(0)?;
     if parser.peek().is_some() {
         return Err(FormulaError::Parse("unexpected trailing input".into()));
     }
+    resolve_intersections(&mut expression);
     let mut random_sites = HashMap::new();
     number_random_sites(&expression, &mut random_sites);
     // A private cache still helps multiple lookups inside one formula when the
@@ -377,6 +378,13 @@ pub(crate) enum Expr {
     Call(String, Vec<Expr>),
     /// An array constant: its column count and its items in row-major order.
     Array(usize, Vec<Expr>),
+    /// Excel's intersection operator, a space between two references
+    /// (`A1:C3 B2:B5`). Each side is a `Ref`, `Range` or `Intersect` on one
+    /// sheet; [`intersection_target`] names the cells it refers to.
+    Intersect(Box<Expr>, Box<Expr>),
+    /// A reference union in extra parentheses (`(B2:D4,E5)`). The parser
+    /// admits it only as the whole argument of AREAS, which counts it.
+    Union(Vec<Expr>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -493,6 +501,11 @@ struct Lexer<'a> {
     pos: usize,
     in_array: bool,
     _source: &'a str,
+    /// Where the last token started, in characters.
+    start: usize,
+    /// Whitespace came right before the last token. Only the reference
+    /// intersection operator (a space between two references) reads it.
+    spaced: bool,
 }
 
 impl<'a> Lexer<'a> {
@@ -502,13 +515,18 @@ impl<'a> Lexer<'a> {
             pos: 0,
             in_array: false,
             _source: source,
+            start: 0,
+            spaced: false,
         }
     }
 
     fn next(&mut self) -> Result<Token, FormulaError> {
+        let before = self.pos;
         while self.peek_char().is_some_and(char::is_whitespace) {
             self.pos += 1;
         }
+        self.spaced = self.pos > before;
+        self.start = self.pos;
         let Some(ch) = self.peek_char() else {
             return Ok(Token::Eof);
         };
@@ -676,6 +694,13 @@ impl<'a> Lexer<'a> {
 
 struct Parser<'n> {
     tokens: Vec<Token>,
+    /// Each token's start in `chars`, and whether whitespace preceded it.
+    starts: Vec<usize>,
+    spaced: Vec<bool>,
+    chars: Vec<char>,
+    /// Token index where the argument of the AREAS call being parsed starts;
+    /// a reference union is calculated only as that whole argument.
+    areas_argument: Option<usize>,
     pos: usize,
     names: Option<names::NameScope<'n>>,
     /// Uppercase names bound by an enclosing LET during value/calc parse.
@@ -701,16 +726,24 @@ impl<'n> Parser<'n> {
         }
         let mut lexer = Lexer::new(source);
         let mut tokens = Vec::new();
+        let mut starts = Vec::new();
+        let mut spaced = Vec::new();
         loop {
             let token = lexer.next()?;
             let done = token == Token::Eof;
             tokens.push(token);
+            starts.push(lexer.start);
+            spaced.push(lexer.spaced);
             if done {
                 break;
             }
         }
         let parser = Self {
             tokens,
+            starts,
+            spaced,
+            chars: lexer.chars,
+            areas_argument: None,
             pos: 0,
             names,
             let_names: HashSet::new(),
@@ -786,9 +819,14 @@ impl<'n> Parser<'n> {
                 operand
             }
             Token::LParen => {
+                let open = self.pos - 1;
                 let e = self.parse_expression(0)?;
-                self.expect(Token::RParen)?;
-                e
+                if self.peek() == Some(&Token::Comma) && is_reference_expr(&e) {
+                    self.parse_union(open, e)?
+                } else {
+                    self.expect(Token::RParen)?;
+                    e
+                }
             }
             Token::LBrace => self.parse_array_constant()?,
             // TRUE and FALSE are logical constants; TRUE() and FALSE() are the
@@ -819,6 +857,31 @@ impl<'n> Parser<'n> {
                 }
                 self.take();
                 lhs = Expr::Unary('%', Box::new(lhs));
+                continue;
+            }
+            // Excel's intersection operator binds tighter than negation and
+            // percent and looser than ':' (Microsoft, "Calculation operators
+            // and precedence in Excel").
+            if self.at_intersection(&lhs) {
+                if 33 < min_bp {
+                    break;
+                }
+                let position = self.starts[self.pos];
+                let rhs = self.parse_expression(34)?;
+                if !is_reference_expr(&lhs) || !is_reference_expr(&rhs) {
+                    return Err(FormulaError::Parse(format!(
+                        "intersection operand must be a cell or range reference at offset {position}"
+                    )));
+                }
+                let (left_sheet, right_sheet) = (reference_sheet(&lhs), reference_sheet(&rhs));
+                if left_sheet.is_empty() != right_sheet.is_empty()
+                    || !left_sheet.eq_ignore_ascii_case(right_sheet)
+                {
+                    return Err(FormulaError::Unsupported(
+                        INTERSECTION_SHEETS_MESSAGE.into(),
+                    ));
+                }
+                lhs = Expr::Intersect(Box::new(lhs), Box::new(rhs));
                 continue;
             }
             let Some((op, left_bp, right_bp)) = self.infix_binding() else {
@@ -858,6 +921,55 @@ impl<'n> Parser<'n> {
             }
         }
         Ok(lhs)
+    }
+
+    /// Whitespace followed by the start of a reference (a cell, a sheet
+    /// qualifier, a name that is not a call, or a parenthesized operand after
+    /// a reference) continues an intersection.
+    fn at_intersection(&self, lhs: &Expr) -> bool {
+        if !self.spaced.get(self.pos).copied().unwrap_or(false) {
+            return false;
+        }
+        match self.peek() {
+            Some(Token::QuotedSheet(_)) => true,
+            Some(Token::LParen) => is_reference_expr(lhs),
+            Some(Token::Ident(_)) => self.tokens.get(self.pos + 1) != Some(&Token::LParen),
+            _ => false,
+        }
+    }
+
+    /// A cell-shaped name, then whitespace and `(`, is a cell whose
+    /// intersection with a parenthesized reference follows (`A1:C3 (B2:B3)`),
+    /// unless the name is a listed function such as `LOG10`.
+    fn cell_before_spaced_group(&self, name: &str, quoted: bool) -> bool {
+        !quoted
+            && self.spaced.get(self.pos).copied().unwrap_or(false)
+            && validate_cell_ref(name).is_ok()
+            && !function_inventory().contains(canonical_function_name(&name.to_ascii_uppercase()))
+    }
+
+    /// `(ref, ref, ...)`: a reference union, counted only by AREAS. `open`
+    /// is the token index of its opening parenthesis.
+    fn parse_union(&mut self, open: usize, first: Expr) -> Result<Expr, FormulaError> {
+        let mut items = vec![first];
+        while self.peek() == Some(&Token::Comma) {
+            self.take();
+            let position = self.starts[self.pos];
+            let item = self.parse_expression(0)?;
+            if !is_reference_expr(&item) {
+                return Err(FormulaError::Parse(format!(
+                    "union item must be a cell or range reference at offset {position}"
+                )));
+            }
+            items.push(item);
+        }
+        self.expect(Token::RParen)?;
+        let close = self.pos - 1;
+        if self.areas_argument != Some(open) || self.peek() != Some(&Token::RParen) {
+            let span = &self.chars[self.starts[open]..=self.starts[close]];
+            return Err(FormulaError::Unsupported(reference_union_message(span)));
+        }
+        Ok(Expr::Union(items))
     }
 
     /// An array constant (ECMA-376 Part 1, 18.17.2.1): rows of equal length
@@ -972,7 +1084,7 @@ impl<'n> Parser<'n> {
             validate_cell_ref(&address)?;
             return Ok(Expr::Ref(sheet, address));
         }
-        if self.peek() == Some(&Token::LParen) {
+        if self.peek() == Some(&Token::LParen) && !self.cell_before_spaced_group(&name, quoted) {
             let upper = name.to_ascii_uppercase();
             if upper == "LET" {
                 return self.parse_let_call();
@@ -984,6 +1096,9 @@ impl<'n> Parser<'n> {
                     if matches!(self.peek(), Some(Token::Comma | Token::RParen)) {
                         args.push(Expr::Missing);
                     } else {
+                        if canonical_function_name(&upper) == "AREAS" {
+                            self.areas_argument = Some(self.pos);
+                        }
                         args.push(self.parse_expression(0)?);
                     }
                     if self.peek() != Some(&Token::Comma) {
@@ -1109,6 +1224,104 @@ impl<'n> Parser<'n> {
             Err(FormulaError::Parse(format!(
                 "expected {expected:?}, found {actual:?}"
             )))
+        }
+    }
+}
+
+/// Shared with Python (`workbook_forge._INTERSECTION_SHEETS_MESSAGE`).
+const INTERSECTION_SHEETS_MESSAGE: &str =
+    "reference intersection across worksheets is not calculated";
+const REFERENCE_UNION_SPAN_LIMIT: usize = 40;
+
+/// Shared with Python (`workbook_forge._reference_union_message`).
+fn reference_union_message(span: &[char]) -> String {
+    let mut text: String = span.iter().take(REFERENCE_UNION_SPAN_LIMIT).collect();
+    if span.len() > REFERENCE_UNION_SPAN_LIMIT {
+        text.push_str("...");
+    }
+    format!("reference union {text} is only calculated by AREAS")
+}
+
+/// A cell, range or intersection: what Excel's reference operators join.
+fn is_reference_expr(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Ref(_, _) | Expr::Range(_, _, _) | Expr::Intersect(_, _)
+    )
+}
+
+/// The sheet a reference names (empty when unqualified).
+fn reference_sheet(expr: &Expr) -> &str {
+    let mut current = expr;
+    loop {
+        match current {
+            Expr::Intersect(left, _) => current = left,
+            Expr::Ref(sheet, _) | Expr::Range(sheet, _, _) => return sheet,
+            _ => return "",
+        }
+    }
+}
+
+/// The reference an intersection names: a cell, a range, or `#NULL!` when
+/// its references do not overlap (Microsoft, ERROR.TYPE). Iterative: a long
+/// intersection chain is a deep tree.
+pub(crate) fn intersection_target(expr: &Expr) -> Expr {
+    let (mut top, mut first, mut bottom, mut last) = (1usize, 1usize, usize::MAX, usize::MAX);
+    let mut pending = vec![expr];
+    while let Some(item) = pending.pop() {
+        let corners = match item {
+            Expr::Intersect(left, right) => {
+                pending.push(left);
+                pending.push(right);
+                continue;
+            }
+            Expr::Ref(_, address) => {
+                decode_ref(address).map(|(column, row)| (row, column, row, column))
+            }
+            Expr::Range(_, start, end) => decode_ref(start).and_then(|(c1, r1)| {
+                decode_ref(end).map(|(c2, r2)| (r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2)))
+            }),
+            _ => Err(FormulaError::Value),
+        };
+        let Ok((row1, column1, row2, column2)) = corners else {
+            return Expr::Error(FormulaError::Ref);
+        };
+        top = top.max(row1);
+        first = first.max(column1);
+        bottom = bottom.min(row2);
+        last = last.min(column2);
+    }
+    if top > bottom || first > last {
+        return Expr::Error(FormulaError::Null);
+    }
+    let sheet = reference_sheet(expr).to_string();
+    let start = encode_ref(first, top);
+    if (top, first) == (bottom, last) {
+        Expr::Ref(sheet, start)
+    } else {
+        Expr::Range(sheet, start, encode_ref(last, bottom))
+    }
+}
+
+/// Replace every intersection in `root` with the reference it names, so the
+/// evaluator and each function see an ordinary cell, range or `#NULL!`.
+fn resolve_intersections(root: &mut Expr) {
+    let mut pending: Vec<&mut Expr> = vec![root];
+    while let Some(expr) = pending.pop() {
+        if matches!(expr, Expr::Intersect(_, _)) {
+            *expr = intersection_target(expr);
+            continue;
+        }
+        match expr {
+            Expr::Unary(_, inner) => pending.push(inner),
+            Expr::Binary(_, left, right) => {
+                pending.push(left);
+                pending.push(right);
+            }
+            Expr::Call(_, items) | Expr::Array(_, items) | Expr::Union(items) => {
+                pending.extend(items.iter_mut());
+            }
+            _ => {}
         }
     }
 }
@@ -1344,6 +1557,19 @@ fn validate_cell_ref(address: &str) -> Result<(), FormulaError> {
 /// Excel compatibility prefixes affect dispatch, not the original formula or
 /// copied expression text. Only recognized prefix forms and inventory names
 /// normalize; unknown/repeated/reversed prefixes remain unsupported.
+/// The listed function names, upper case.
+fn function_inventory() -> &'static HashSet<String> {
+    static INVENTORY: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
+    INVENTORY.get_or_init(|| {
+        crate::extraction::pattern_catalog()["functions"]
+            .as_object()
+            .expect("function inventory")
+            .keys()
+            .cloned()
+            .collect()
+    })
+}
+
 fn canonical_function_name(name: &str) -> &str {
     let suffix = name
         .strip_prefix("_XLFN._XLWS.")
@@ -1352,16 +1578,7 @@ fn canonical_function_name(name: &str) -> &str {
     let Some(suffix) = suffix else {
         return name;
     };
-    static INVENTORY: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
-    let inventory = INVENTORY.get_or_init(|| {
-        crate::extraction::pattern_catalog()["functions"]
-            .as_object()
-            .expect("function inventory")
-            .keys()
-            .cloned()
-            .collect()
-    });
-    if inventory.contains(suffix) {
+    if function_inventory().contains(suffix) {
         suffix
     } else {
         name
@@ -1394,6 +1611,12 @@ fn eval(expr: &Expr, env: &Environment<'_>) -> Result<CalcValue, FormulaError> {
         }
         Expr::Ref(sheet, addr) => Ok(scalar(read_cell(env, sheet, addr))),
         Expr::Range(sheet, start, end) => Ok(CalcValue::Range(read_range(env, sheet, start, end)?)),
+        Expr::Intersect(_, _) => eval(&intersection_target(expr), env),
+        // The parser admits a union only as the whole argument of AREAS,
+        // which counts it without evaluating it.
+        Expr::Union(_) => Err(FormulaError::Unsupported(
+            "reference union is only calculated by AREAS".into(),
+        )),
         Expr::Unary(_, _) => {
             let mut operations = Vec::new();
             let mut current = expr;
