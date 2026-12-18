@@ -46,9 +46,10 @@ export async function gridOrigin(page: Page) {
       .map((canvas) => canvas.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0);
     // Before Univer renders (or in modes without a grid) fall back to the
-    // default 1280x800 layout, where the grid canvas starts at y=76 (a 48px
-    // app bar and Univer's 28px formula bar).
-    if (rects.length === 0) return { x: 0, y: 76 };
+    // default 1280x800 layout, where the grid canvas starts at about y=86 (a
+    // 58px app bar with the status on its own row, and Univer's 28px formula
+    // bar).
+    if (rects.length === 0) return { x: 0, y: 86 };
     const grid = rects.reduce((a, b) => (a.width * a.height >= b.width * b.height ? a : b));
     return { x: grid.x, y: grid.y };
   });
@@ -247,7 +248,7 @@ export async function expectStatusFits(page: Page, widths: number[], height: num
 /**
  * Above 720px the status used to share a row with the buttons, and the version
  * and `Not downloaded` were clipped on a tablet. They sit on the next row
- * through 1279px. One load, then each width, as a tablet rotating would.
+ * through 1439px. One load, then each width, as a tablet rotating would.
  */
 export async function expectWideStatusFits(page: Page, widths: number[], height: number) {
   await page.setViewportSize({ width: widths[0], height });

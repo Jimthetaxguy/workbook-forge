@@ -1561,10 +1561,10 @@ The default URL is the user view and always runs `not-execute`.
   refuse. `univer-default` keeps Univer's list.
 
 Below 720 px the side panel covers the grid; below 480 px it is full width and
-the button labels collapse to icons. From 721 px to 1279 px the file name,
+the button labels collapse to icons. From 721 px to 1439 px the file name,
 calculation state, version and Not downloaded mark are on their own row under
-the buttons, so a tablet does not clip them. At 1280 px and wider they share
-the button row, which has room. On a touch screen each formula-issue row is at
+the buttons, so a tablet or a 1280 px laptop does not clip them. At 1440 px and
+wider they share the button row, which has room. On a touch screen each formula-issue row is at
 least 44 px tall with 8 px before the next row, and the name box is at least
 44 px tall.
 
