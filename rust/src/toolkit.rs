@@ -1443,9 +1443,18 @@ fn references(expr: &Expr) -> Result<Vec<FormulaReference>, ToolkitError> {
                 )?),
             }),
             Expr::Unary(_, e) => pending.push(e),
-            Expr::Binary(_, left, right) | Expr::Intersect(left, right) => {
+            Expr::Binary(_, left, right) => {
                 pending.push(right);
                 pending.push(left);
+            }
+            // An intersection contributes the rectangle it reads, not its
+            // operands, so `C3: =SUM(A1:C3 B2:B3)` depends on B2:B3 only and
+            // is not circular. One with no overlap (`#NULL!`) reads nothing.
+            Expr::Intersect(_, _) => {
+                let target = crate::intersection_target(expr);
+                if matches!(target, Expr::Ref(..) | Expr::Range(..)) {
+                    result.extend(references(&target)?);
+                }
             }
             // Every reference a union joins is a dependency.
             Expr::Union(items) => pending.extend(items.iter().rev()),
@@ -4274,7 +4283,7 @@ mod tests {
         assert_eq!(report.values["Data!B3"], scalar(6.0));
     }
     #[test]
-    fn intersection_operands_are_dependencies_and_recalculate() {
+    fn intersection_reads_are_dependencies_and_recalculate() {
         let session = Session::new(reference_operator_workbook()).unwrap();
         let context = CalcContext::capture(0);
         assert_eq!(
@@ -4293,11 +4302,38 @@ mod tests {
             report.values,
             calculate_with(&session.snapshot(), 1, &context).values
         );
+        // An intersection depends on the rectangle it reads: B2:B3.
         let references = Expression::parse("=SUM(A1:C3 B2:B5)")
             .unwrap()
             .references()
             .unwrap();
-        assert_eq!(references.len(), 2);
+        assert_eq!(references.len(), 1);
+        let end = references[0].end.as_ref().unwrap();
+        assert_eq!(
+            (references[0].start.column, references[0].start.row),
+            (2, 2)
+        );
+        assert_eq!((end.column, end.row), (2, 3));
+        assert!(
+            Expression::parse("=SUM(A1:A2 C1:C2)")
+                .unwrap()
+                .references()
+                .unwrap()
+                .is_empty()
+        );
+        // The intersection reads B2:B3, so a formula in C3 is not circular.
+        let inside = Session::new(model(
+            &[
+                ("B2", number(5.0)),
+                ("B3", number(7.0)),
+                ("C3", Cell::formula("=SUM(A1:C3 B2:B3)")),
+            ],
+            &[],
+        ))
+        .unwrap();
+        let report = inside.calculate_with(1, &context);
+        assert_eq!(report.values["Data!C3"], scalar(12.0));
+        assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
         // The intersection of A1:C3 and B2 is B2; five rows down is B7.
         let offset = Session::new(model(
             &[

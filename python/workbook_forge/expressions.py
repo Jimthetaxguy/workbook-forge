@@ -19,6 +19,7 @@ from . import (
     _Node,
     _Parser,
     _canonical_function_name,
+    _intersection_target,
     _offset_static_target,
 )
 
@@ -194,11 +195,19 @@ def parse_expression(formula: str, names: Any = None) -> _Node:
 
 
 def expression_references(root: _Node) -> list[dict[str, Any]]:
-    """Inspect references in source order, preserving both copy anchors."""
+    """Inspect references in source order, preserving both copy anchors.
+
+    An intersection contributes the rectangle it reads, not its operands, so
+    ``C3: =SUM(A1:C3 B2:B3)`` depends on B2:B3 only and is not circular. An
+    intersection with no overlap (``#NULL!``) reads nothing.
+    """
     references = []
     pending = [root]
     while pending:
         node = pending.pop()
+        if node.kind == "intersect":
+            pending.append(_intersection_target(node))
+            continue
         if node.kind == "cell":
             address, sheet = node.value
             references.append({"start": CellReference.parse(address, sheet).to_dict()})

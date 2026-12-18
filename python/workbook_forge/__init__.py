@@ -1241,6 +1241,12 @@ def analyze_formula(
     pending = [root]
     while pending:
         node = pending.pop()
+        if node.kind == "intersect":
+            # The rectangle an intersection reads is its dependency, not its
+            # operands: C3: =SUM(A1:C3 B2:B3) reads B2:B3 and is not circular.
+            # One with no overlap (#NULL!) reads nothing.
+            pending.append(_intersection_target(node))
+            continue
         if node.kind == "cell":
             address, sheet = node.value
             references.append(FormulaReference(address, None, sheet))

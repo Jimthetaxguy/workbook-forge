@@ -140,15 +140,25 @@ def test_workbook_calculates_and_refuses_reference_operators(engine):
     ]
 
 
-def test_intersection_operands_are_dependencies_and_recalculate(engine):
+def test_intersection_reads_are_dependencies_and_recalculate(engine):
     session = engine.Session(workbook())
     assert json.loads(session.calculate(1))["outputs"]["k4"] == 12
     session.apply(json.dumps([{"sheet": "Data", "address": "B3", "value": 100}]), None)
     updated = json.loads(session.calculate(1))
     assert updated["outputs"]["k4"] == 105
     assert updated["outputs"] == json.loads(engine.calculate(session.snapshot()))["outputs"]
+    # An intersection depends on the rectangle it reads, B2:B3, not its operands.
     references = analyze_formula("=SUM(A1:C3 B2:B5)").references
-    assert [(item.start, item.end) for item in references] == [("A1", "C3"), ("B2", "B5")]
+    assert [(item.start, item.end) for item in references] == [("B2", "B3")]
+    assert analyze_formula("=SUM(A1:A2 C1:C2)").references == ()
+
+
+def test_intersection_inside_its_own_operand_is_not_circular(engine):
+    # C3 sits inside A1:C3 but the intersection reads only B2:B3 (5 + 7).
+    cells = {"B2": {"value": 5}, "B3": {"value": 7}, "C3": {"formula": "=SUM(A1:C3 B2:B3)"}}
+    result = json.loads(engine.calculate(model(cells, {"out": "C3"})))
+    assert result["outputs"]["out"] == 12
+    assert result["diagnostics"] == []
     assert len(analyze_formula("=AREAS((A1,B2:C3))").references) == 2
 
 
@@ -166,7 +176,7 @@ def test_rendering_and_copying_keep_the_operators(engine):
     assert analyze_expression("=SUM(A1:C3 B2:B5)")["rendered"] == "=SUM(A1:C3 B2:B5)"
     analysis = json.loads(engine.analyze_formula("=SUM(A1:C3 B2:B5)"))
     assert analysis["rendered"] == "=SUM(A1:C3 B2:B5)"
-    assert len(analysis["references"]) == 2
+    assert len(analysis["references"]) == 1
     # Each operand moves by its own anchors, as Excel copies it.
     assert copy_formula("=SUM($A$1:$C$3 B2:B5)", 3, 0) == "=SUM($A$1:$C$3 B5:B8)"
     assert engine.copy_formula("=SUM($A$1:$C$3 B2:B5)", 3, 0) == "=SUM($A$1:$C$3 B5:B8)"
