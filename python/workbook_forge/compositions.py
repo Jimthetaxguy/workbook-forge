@@ -2155,7 +2155,9 @@ def trees_equal_under_n(left: _Node, right: _Node) -> bool:
         return left.value == right.value
     if left.kind == "range":
         return left.value == right.value
-    if left.kind in {"unary", "postfix", "call", "binary"}:
+    # Reference intersection and union nodes carry no value; their operands are
+    # compared in order.
+    if left.kind in {"unary", "postfix", "call", "binary", "intersect", "union"}:
         if left.value != right.value:
             return False
         if len(left.children) != len(right.children):

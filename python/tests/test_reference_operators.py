@@ -16,6 +16,7 @@ import pytest
 from workbook_forge import ErrorValue, analyze_formula, evaluate
 from workbook_forge.expressions import analyze_formula as analyze_expression
 from workbook_forge.expressions import copy_formula
+from workbook_forge.compositions import formulas_equal_under_n
 
 ENGINE_MODULES = {"python": "workbook_forge.python_engine", "rust": "workbook_forge._native"}
 
@@ -180,3 +181,11 @@ def test_rendering_and_copying_keep_the_operators(engine):
     # Each operand moves by its own anchors, as Excel copies it.
     assert copy_formula("=SUM($A$1:$C$3 B2:B5)", 3, 0) == "=SUM($A$1:$C$3 B5:B8)"
     assert engine.copy_formula("=SUM($A$1:$C$3 B2:B5)", 3, 0) == "=SUM($A$1:$C$3 B5:B8)"
+
+
+def test_normalized_equality_compares_reference_operators():
+    assert formulas_equal_under_n("=SUM(A1:C3 B2)", "=SUM(A1:C3 B2)")
+    assert formulas_equal_under_n("=AREAS((A1,B2))", "=AREAS((A1,B2))")
+    assert not formulas_equal_under_n("=SUM(A1:C3 B2)", "=SUM(A1:C3 B3)")
+    assert not formulas_equal_under_n("=AREAS((A1,B2))", "=AREAS((A1,B3))")
+    assert not formulas_equal_under_n("=AREAS((A1,B2))", "=AREAS((A1,B2,C3))")

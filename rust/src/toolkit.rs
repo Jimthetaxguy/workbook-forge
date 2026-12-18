@@ -4357,6 +4357,13 @@ mod tests {
             offset.calculate_with(1, &context).values["Data!K1"],
             scalar(9.0)
         );
+        // Normalized equality compares the operators' operands in order.
+        use crate::compositions::formulas_equal_under_n as equal;
+        assert!(equal("=SUM(A1:C3 B2)", "=SUM(A1:C3 B2)").unwrap());
+        assert!(equal("=AREAS((A1,B2))", "=AREAS((A1,B2))").unwrap());
+        assert!(!equal("=SUM(A1:C3 B2)", "=SUM(A1:C3 B3)").unwrap());
+        assert!(!equal("=AREAS((A1,B2))", "=AREAS((A1,B3))").unwrap());
+        assert!(!equal("=AREAS((A1,B2))", "=AREAS((A1,B2,C3))").unwrap());
         let union = Expression::parse("=AREAS((A1,B2:C3))").unwrap();
         assert_eq!(union.references().unwrap().len(), 2);
         assert_eq!(union.render().unwrap(), "=AREAS((A1,B2:C3))");

@@ -2940,6 +2940,13 @@ fn expr_equal_under_n(left: &Expr, right: &Expr) -> bool {
                 && aa.len() == bb.len()
                 && aa.iter().zip(bb).all(|(a, b)| expr_equal_under_n(a, b))
         }
+        // Reference intersection and union: operands compared in order.
+        (Expr::Intersect(a1, a2), Expr::Intersect(b1, b2)) => {
+            expr_equal_under_n(a1, b1) && expr_equal_under_n(a2, b2)
+        }
+        (Expr::Union(aa), Expr::Union(bb)) => {
+            aa.len() == bb.len() && aa.iter().zip(bb).all(|(a, b)| expr_equal_under_n(a, b))
+        }
         _ => false,
     }
 }
