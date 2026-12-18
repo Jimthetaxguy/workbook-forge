@@ -86,6 +86,15 @@ def test_non_overlapping_intersection_is_null():
     assert isinstance(result, ErrorValue) and result.code == "#NULL!"
 
 
+def test_union_returns_an_empty_intersection_instead_of_counting_it(engine):
+    # A non-overlapping intersection is #NULL! (Microsoft, "Correct a #NULL!
+    # error"); a union holding one returns that error rather than an area count.
+    cells = {address: {"value": value} for address, value in CELLS.items()}
+    cells["K1"] = {"formula": "=AREAS((A1:A2 C1:C2,B1))"}
+    result = json.loads(engine.calculate(model(cells, {"out": "K1"})))
+    assert result["outputs"]["out"] == {"error": "#NULL!"}
+
+
 def test_spaces_elsewhere_keep_their_meaning():
     assert evaluate("= 1 + 2", CELLS) == 3
     assert evaluate("=SUM( A1 , A2 )", CELLS) == 3

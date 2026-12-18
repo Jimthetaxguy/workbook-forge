@@ -2151,6 +2151,11 @@ def _areas_call(
         return arity_error
     child = children[0]
     if child.kind == "union":
+        # An item that resolved to an error (an intersection with no overlap
+        # is #NULL!) is returned rather than counted; references are not read.
+        for item in child.children:
+            if item.kind == "literal" and isinstance(item.value, ErrorValue):
+                return item.value
         return float(len(child.children))
     if child.kind in {"cell", "range"}:
         return 1.0

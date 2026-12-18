@@ -2688,7 +2688,15 @@ pub(super) fn address_call(args: &[Expr], env: &Environment<'_>) -> Result<Value
 pub(super) fn areas_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, FormulaError> {
     arity("AREAS", args, 1, 1)?;
     match &args[0] {
-        Expr::Union(items) => Ok(Value::Number(items.len() as f64)),
+        // An item that resolved to an error (an intersection with no overlap
+        // is #NULL!) is returned rather than counted; references are not read.
+        Expr::Union(items) => match items.iter().find_map(|item| match item {
+            Expr::Error(error) => Some(error.clone()),
+            _ => None,
+        }) {
+            Some(error) => Err(error),
+            None => Ok(Value::Number(items.len() as f64)),
+        },
         Expr::Ref(_, _) | Expr::Range(_, _, _) => Ok(Value::Number(1.0)),
         expression => match eval(expression, env) {
             Ok(CalcValue::Range(_) | CalcValue::Referenced(_)) => Ok(Value::Number(1.0)),
