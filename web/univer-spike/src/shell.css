@@ -1126,11 +1126,12 @@ select:focus-visible {
   }
 }
 
-/* 721px to 1279px used to put the status on the button row, which clipped the
+/* 721px to 1439px used to put the status on the button row, which clipped the
    version and `Not downloaded` on a tablet. The status takes the next row
-   until 1280px, where one row has room for both. A phone at 720px and below
-   keeps its own rules. */
-@media (min-width: 721px) and (max-width: 1279px) {
+   until 1440px, where one row has room for both: with the Bindings button the
+   buttons need 728px, so 1280px left the status 23px short. A phone at 720px
+   and below keeps its own rules. */
+@media (min-width: 721px) and (max-width: 1439px) {
   .appbar {
     flex-wrap: wrap;
     row-gap: 2px;

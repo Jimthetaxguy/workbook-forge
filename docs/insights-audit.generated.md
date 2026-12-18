@@ -108,7 +108,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 579 | `web/univer-spike/tests/touch.spec.ts` |
 | 577 | `web/forge-engine/src/engine.ts` |
 | 558 | `web/univer-spike/src/function-notes.ts` |
-| 528 | `web/univer-spike/tests/acceptance-helpers.ts` |
+| 529 | `web/univer-spike/tests/acceptance-helpers.ts` |
 | 490 | `web/forge-engine/src/protocol.ts` |
 | 335 | `web/univer-spike/src/view-modules/validate.ts` |
 | 322 | `web/univer-spike/src/range-edits.ts` |

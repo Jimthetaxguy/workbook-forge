@@ -35,7 +35,7 @@ test('narrow screen: the status line keeps the version and the Not downloaded ma
 });
 
 test('tablet widths: the status line keeps the file name, version and Not downloaded mark in view', async ({ page }) => {
-  await expectWideStatusFits(page, [721, 768, 834, 1024, 1180, 1280], 1024);
+  await expectWideStatusFits(page, [721, 768, 834, 1024, 1180, 1280, 1439, 1440], 1024);
 });
 
 test('narrow screen: controls stay reachable at 375px and the panel overlays the grid', async ({ page }) => {
