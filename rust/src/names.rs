@@ -230,12 +230,12 @@ fn check_references(entry: &DefinedName, root: &Expr) -> Result<(), FormulaError
                 pending.push(child);
                 continue;
             }
-            Expr::Binary(_, left, right) => {
+            Expr::Binary(_, left, right) | Expr::Intersect(left, right) => {
                 pending.push(right);
                 pending.push(left);
                 continue;
             }
-            Expr::Call(_, args) => {
+            Expr::Call(_, args) | Expr::Union(args) => {
                 pending.extend(args.iter().rev());
                 continue;
             }
@@ -342,6 +342,8 @@ impl NameScope<'_> {
                     "defined name",
                     "spill range operator ",
                     "unknown or unsupported error literal",
+                    "reference union ",
+                    "reference intersection ",
                 ]
                 .iter()
                 .any(|prefix| message.starts_with(prefix)) =>

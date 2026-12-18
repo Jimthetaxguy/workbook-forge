@@ -1353,6 +1353,10 @@ impl<'a> Lowering<'a> {
             }
             Expr::Ident(_) => self.add("unsupported_operation", Some(at), Some("defined_name")),
             Expr::Native(_) => self.add("unsupported_operation", Some(at), Some("native")),
+            // Reference operators are not lowered to primitives; the detail
+            // is the node kind, as in Python's `lower_node`.
+            Expr::Intersect(_, _) => self.add("unsupported_operation", Some(at), Some("intersect")),
+            Expr::Union(_) => self.add("unsupported_operation", Some(at), Some("union")),
         }
     }
 

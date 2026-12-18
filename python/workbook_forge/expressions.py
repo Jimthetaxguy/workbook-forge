@@ -298,6 +298,16 @@ def _render(root: _Node, rows: int = 0, columns: int = 0) -> str:
                 if index:
                     pending.append(",")
             pending.append(str(node.value) + "(")
+        elif node.kind == "intersect":
+            # Excel's intersection operator is a space between references.
+            pending.extend([node.children[1], " ", node.children[0]])
+        elif node.kind == "union":
+            pending.append(")")
+            for index in range(len(node.children) - 1, -1, -1):
+                pending.append(node.children[index])
+                if index:
+                    pending.append(",")
+            pending.append("(")
         else:
             raise ValueError(f"unsupported expression node: {node.kind}")
     return "=" + "".join(pieces)

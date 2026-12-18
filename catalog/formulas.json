@@ -576,6 +576,12 @@
       "retrieved": "2026-12-14"
     },
     {
+      "id": "ms-correct-null-error",
+      "url": "https://support.microsoft.com/en-us/excel/correct-a-null-error",
+      "kind": "operator-semantics",
+      "retrieved": "2026-12-18"
+    },
+    {
       "id": "ms-correl",
       "url": "https://support.microsoft.com/en-us/excel/functions/correl-function",
       "kind": "function-semantics",
@@ -18139,7 +18145,7 @@
       "semantics": {
         "definition": "Returns the number of areas in a reference. An area is a range of contiguous cells or a single cell.",
         "documented_behavior": "Microsoft documents one required argument that is a reference to a cell or range of cells and can refer to multiple areas; extra parentheses are required so a comma is not read as a field separator. Examples: AREAS(B2:D4)=1, AREAS((B2:D4,E5,F6:I9))=3, AREAS(B2:D4 B2)=1.",
-        "reference_profile": "A cell or range written in the formula is one area and is measured from its addresses without reading its cells, so an error value in one of them does not matter. A successful INDEX or OFFSET result, including a one-cell selection, counts as one area. An error produced while evaluating the argument, including INDEX selecting an error cell or a bad position, is returned. A typed value or computed array returns #VALUE!. Union references and space intersection are not parsed, so Microsoft's multi-area and intersection examples cannot be entered.",
+        "reference_profile": "A cell or range written in the formula is one area and is measured from its addresses without reading its cells, so an error value in one of them does not matter. A successful INDEX or OFFSET result, including a one-cell selection, counts as one area. An error produced while evaluating the argument, including INDEX selecting an error cell or a bad position, is returned. A typed value or computed array returns #VALUE!. A reference union in extra parentheses counts its references, so Microsoft's AREAS((B2:D4,E5,F6:I9)) is 3; a union is calculated only as the whole argument of AREAS and is refused (unsupported_formula) anywhere else. A space intersection is one area, or #NULL! when its references do not overlap, so AREAS(B2:D4 B2) is 1.",
         "argument_profile": "An explicitly empty argument and an argument count other than one return #VALUE!. Microsoft does not specify these mixed-error rules; they are unverified Workbook Forge profiles.",
         "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
       },
@@ -26775,7 +26781,7 @@
         "definition": "Returns TRUE when the value is a reference.",
         "documented_behavior": "Microsoft IS functions document ISREF(value). Examples: ISREF(G8)=TRUE and ISREF(XYZ1)=FALSE. Values are not converted: a text address is not a reference. Workbook Forge treats an A1 token outside the Excel grid (past XFD / row 1048576) as not a reference, matching the XYZ1 example.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "Union references are not parsed. No behaviour of this function has been spot-checked in Excel."
+        "compatibility_limit": "A reference union such as ISREF((A1,B1)) is refused as unsupported_formula; Workbook Forge calculates a union only as the whole argument of AREAS. A space intersection such as ISREF(A1:C3 B2) is an ordinary reference. No behaviour of this function has been spot-checked in Excel."
       },
       "source_refs": [
         "ms-isref"
