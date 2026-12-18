@@ -4220,6 +4220,40 @@ mod tests {
         );
     }
     #[test]
+    fn grouped_intersection_operands_and_prefixed_areas_calculate() {
+        let cases = [
+            // Redundant parentheses keep the intersection B2:B3: 5 + 7.
+            ("=SUM((A1:C3) (B2:B3))", 12.0),
+            ("=SUM(A1:C3 (B2:B3))", 12.0),
+            ("=SUM((A1:C3) B2:B3)", 12.0),
+            // The compatibility prefix names the same AREAS function.
+            ("=_xlfn.AREAS((B2:D4,E5,F6:I9))", 3.0),
+            ("=AREAS((A1,B2))", 2.0),
+            ("=_xlfn.AREAS((A1,B2))", 2.0),
+            // A listed function name shaped like a cell is still a call.
+            ("=LOG10 (100)", 2.0),
+        ];
+        for (formula, expected) in cases {
+            let workbook = model(
+                &[
+                    ("A1", number(1.0)),
+                    ("C1", number(3.0)),
+                    ("B2", number(5.0)),
+                    ("B3", number(7.0)),
+                    ("K1", Cell::formula(formula)),
+                ],
+                &[],
+            );
+            let report = calculate(&workbook, 1);
+            assert_eq!(
+                report.values.get("Data!K1"),
+                Some(&scalar(expected)),
+                "{formula}: {:?}",
+                report.diagnostics
+            );
+        }
+    }
+    #[test]
     fn reference_operators_refuse_what_they_do_not_calculate() {
         let cases = [
             (

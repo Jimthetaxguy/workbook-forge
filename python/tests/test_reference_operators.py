@@ -189,3 +189,27 @@ def test_normalized_equality_compares_reference_operators():
     assert not formulas_equal_under_n("=SUM(A1:C3 B2)", "=SUM(A1:C3 B3)")
     assert not formulas_equal_under_n("=AREAS((A1,B2))", "=AREAS((A1,B3))")
     assert not formulas_equal_under_n("=AREAS((A1,B2))", "=AREAS((A1,B2,C3))")
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        # Redundant parentheses around an operand keep the intersection:
+        # B2:B3 again, 5 + 7.
+        ("=SUM((A1:C3) (B2:B3))", 12),
+        ("=SUM(A1:C3 (B2:B3))", 12),
+        ("=SUM((A1:C3) B2:B3)", 12),
+        # The OOXML compatibility prefix names the same AREAS function:
+        # Microsoft's three-area union.
+        ("=_xlfn.AREAS((B2:D4,E5,F6:I9))", 3),
+        ("=AREAS((A1,B2))", 2),
+        ("=_xlfn.AREAS((A1,B2))", 2),
+        # A listed function name shaped like a cell is still a call.
+        ("=LOG10 (100)", 2),
+    ],
+)
+def test_grouped_operands_and_prefixed_areas(engine, formula, expected):
+    cells = {address: {"value": value} for address, value in CELLS.items()}
+    cells["K1"] = {"formula": formula}
+    result = json.loads(engine.calculate(model(cells, {"out": "K1"})))
+    assert result["outputs"]["out"] == pytest.approx(expected), result

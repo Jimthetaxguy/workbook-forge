@@ -993,7 +993,7 @@ class _Parser:
         """Excel's intersection operator: a space between two references.
         It binds tighter than negation and percent, looser than ``:``."""
         node = self.parse_primary()
-        while self._at_intersection():
+        while self._at_intersection(node):
             position = self.current.position
             right = self.parse_primary()
             if node.kind not in _REFERENCE_KINDS or right.kind not in _REFERENCE_KINDS:
@@ -1011,14 +1011,17 @@ class _Parser:
             node = _Node("intersect", None, (node, right))
         return node
 
-    def _at_intersection(self) -> bool:
+    def _at_intersection(self, left: _Node) -> bool:
         """Whitespace followed by the start of a reference (a cell, a sheet
-        qualifier or a name that is not a call) continues an intersection."""
+        qualifier, a name that is not a call, or a parenthesized operand after
+        a reference) continues an intersection."""
         token = self.current
         if not token.spaced:
             return False
         if token.kind in ("CELL", "SHEET"):
             return True
+        if token.value == "(":
+            return left.kind in _REFERENCE_KINDS
         return token.kind == "IDENT" and self.tokens[self.index + 1].value != "("
 
     def _parse_union(self, open_index: int, first: _Node) -> _Node:
@@ -1162,7 +1165,7 @@ class _Parser:
                         if self.current.value in (",", ")"):
                             arguments.append(_Node("missing"))
                         else:
-                            if upper == "AREAS":
+                            if _canonical_function_name(upper) == "AREAS":
                                 self.areas_argument = self.index
                             arguments.append(self.parse_comparison())
                         if self.current.value != ",":

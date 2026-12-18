@@ -862,7 +862,7 @@ impl<'n> Parser<'n> {
             // Excel's intersection operator binds tighter than negation and
             // percent and looser than ':' (Microsoft, "Calculation operators
             // and precedence in Excel").
-            if self.at_intersection() {
+            if self.at_intersection(&lhs) {
                 if 33 < min_bp {
                     break;
                 }
@@ -924,16 +924,28 @@ impl<'n> Parser<'n> {
     }
 
     /// Whitespace followed by the start of a reference (a cell, a sheet
-    /// qualifier or a name that is not a call) continues an intersection.
-    fn at_intersection(&self) -> bool {
+    /// qualifier, a name that is not a call, or a parenthesized operand after
+    /// a reference) continues an intersection.
+    fn at_intersection(&self, lhs: &Expr) -> bool {
         if !self.spaced.get(self.pos).copied().unwrap_or(false) {
             return false;
         }
         match self.peek() {
             Some(Token::QuotedSheet(_)) => true,
+            Some(Token::LParen) => is_reference_expr(lhs),
             Some(Token::Ident(_)) => self.tokens.get(self.pos + 1) != Some(&Token::LParen),
             _ => false,
         }
+    }
+
+    /// A cell-shaped name, then whitespace and `(`, is a cell whose
+    /// intersection with a parenthesized reference follows (`A1:C3 (B2:B3)`),
+    /// unless the name is a listed function such as `LOG10`.
+    fn cell_before_spaced_group(&self, name: &str, quoted: bool) -> bool {
+        !quoted
+            && self.spaced.get(self.pos).copied().unwrap_or(false)
+            && validate_cell_ref(name).is_ok()
+            && !function_inventory().contains(canonical_function_name(&name.to_ascii_uppercase()))
     }
 
     /// `(ref, ref, ...)`: a reference union, counted only by AREAS. `open`
@@ -1072,7 +1084,7 @@ impl<'n> Parser<'n> {
             validate_cell_ref(&address)?;
             return Ok(Expr::Ref(sheet, address));
         }
-        if self.peek() == Some(&Token::LParen) {
+        if self.peek() == Some(&Token::LParen) && !self.cell_before_spaced_group(&name, quoted) {
             let upper = name.to_ascii_uppercase();
             if upper == "LET" {
                 return self.parse_let_call();
@@ -1084,7 +1096,7 @@ impl<'n> Parser<'n> {
                     if matches!(self.peek(), Some(Token::Comma | Token::RParen)) {
                         args.push(Expr::Missing);
                     } else {
-                        if upper == "AREAS" {
+                        if canonical_function_name(&upper) == "AREAS" {
                             self.areas_argument = Some(self.pos);
                         }
                         args.push(self.parse_expression(0)?);
@@ -1545,6 +1557,19 @@ fn validate_cell_ref(address: &str) -> Result<(), FormulaError> {
 /// Excel compatibility prefixes affect dispatch, not the original formula or
 /// copied expression text. Only recognized prefix forms and inventory names
 /// normalize; unknown/repeated/reversed prefixes remain unsupported.
+/// The listed function names, upper case.
+fn function_inventory() -> &'static HashSet<String> {
+    static INVENTORY: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
+    INVENTORY.get_or_init(|| {
+        crate::extraction::pattern_catalog()["functions"]
+            .as_object()
+            .expect("function inventory")
+            .keys()
+            .cloned()
+            .collect()
+    })
+}
+
 fn canonical_function_name(name: &str) -> &str {
     let suffix = name
         .strip_prefix("_XLFN._XLWS.")
@@ -1553,16 +1578,7 @@ fn canonical_function_name(name: &str) -> &str {
     let Some(suffix) = suffix else {
         return name;
     };
-    static INVENTORY: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
-    let inventory = INVENTORY.get_or_init(|| {
-        crate::extraction::pattern_catalog()["functions"]
-            .as_object()
-            .expect("function inventory")
-            .keys()
-            .cloned()
-            .collect()
-    });
-    if inventory.contains(suffix) {
+    if function_inventory().contains(suffix) {
         suffix
     } else {
         name
