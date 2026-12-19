@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-18 — Evaluator peel (coupon day-count)
+
+- **Change:** Behavior-preserving dual-engine move of `DAYS360` / `YEARFRAC` /
+  `COUPDAYBS`…`COUPPCD` bodies and private schedule / serial / DAYS360 /
+  Actual/Actual helpers into `worksheet_functions._day_count_coupon_call` /
+  `worksheet_functions::day_count_call` + `coupon_call`. Thin `_function` /
+  `eval_call` arms keep arity / first-error / flatten in the entry modules.
+  Closes `worksheet_functions` → `__init__` backward imports for coupon
+  schedule helpers. No fixture / catalog / version churn; neighbors
+  (`MOD`/`QUOTIENT`, `TEXTJOIN`/`CONCAT`, positional LEFT…EOMONTH,
+  TEXTBEFORE/TEXTAFTER, `join_values_bounded` in `lib.rs`) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Stacked on MOD/QUOTIENT
+  peel (#424).
+
 ## 2026-12-17 — Evaluator peel (MOD/QUOTIENT)
 
 - **Change:** Behavior-preserving dual-engine move of `MOD` / `QUOTIENT`
