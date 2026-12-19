@@ -2388,137 +2388,6 @@ def _excel_serial_ymd(serial: float) -> tuple[int, int, int]:
     return value.year, value.month, value.day
 
 
-def _day_count_serial(value: object, *, error_code: str) -> int | ErrorValue:
-    """Truncate a day-count date toward zero and validate the Excel serial range."""
-    number = _number(value)
-    if isinstance(number, ErrorValue):
-        return number
-    if isinstance(number, float):
-        if not math.isfinite(number):
-            return ErrorValue(error_code, "date serial must be finite")
-        serial = math.trunc(number)
-    else:
-        serial = int(number)
-    if not 0 <= serial <= _MAX_EXCEL_DATE_SERIAL:
-        return ErrorValue(error_code, "date serial is outside the supported range")
-    return serial
-
-
-def _coupon_serial_ymd(serial: int) -> tuple[int, int, int]:
-    """Convert an Excel day serial to Y-M-D, including prior coupon dates below zero."""
-    if serial >= 0:
-        return _excel_serial_ymd(serial)
-    value = date(1899, 12, 31) + timedelta(days=serial)
-    return value.year, value.month, value.day
-
-
-def _coupon_ymd_serial(year: int, month: int, day: int) -> int:
-    """Convert an internal coupon date to a serial without the public lower bound."""
-    if (year, month, day) == (1900, 2, 29):
-        return 60
-    value = date(year, month, day)
-    serial = (value - date(1899, 12, 31)).days
-    return serial + (1 if value >= date(1900, 3, 1) else 0)
-
-
-@dataclass(frozen=True, slots=True)
-class _CouponSchedule:
-    previous: int
-    previous_strict: int
-    next: int
-    coupons_remaining: int
-
-
-def _coupon_schedule(settlement: int, maturity: int, frequency: int) -> _CouponSchedule:
-    """Build a maturity-anchored coupon schedule under Workbook Forge' date profile."""
-    settlement_year, settlement_month, _ = _excel_serial_ymd(settlement)
-    maturity_year, maturity_month, maturity_day = _excel_serial_ymd(maturity)
-    period_months = 12 // frequency
-    maturity_month_index = maturity_year * 12 + maturity_month - 1
-    settlement_month_index = settlement_year * 12 + settlement_month - 1
-    maturity_is_month_end = maturity_day == _days_in_month(maturity_year, maturity_month)
-
-    def coupon_date(periods_back: int) -> int:
-        month_index = maturity_month_index - periods_back * period_months
-        year, month_zero = divmod(month_index, 12)
-        month = month_zero + 1
-        last_day = _days_in_month(year, month)
-        day = last_day if maturity_is_month_end else min(maturity_day, last_day)
-        return _coupon_ymd_serial(year, month, day)
-
-    periods_back = (maturity_month_index - settlement_month_index) // period_months
-    if coupon_date(periods_back) > settlement:
-        periods_back += 1
-    previous = coupon_date(periods_back)
-    return _CouponSchedule(
-        previous=previous,
-        previous_strict=coupon_date(periods_back + 1) if previous == settlement else previous,
-        next=coupon_date(periods_back - 1),
-        coupons_remaining=periods_back,
-    )
-
-
-def _days360_serials(start_serial: int, end_serial: int, *, european: bool) -> int:
-    """Apply the DAYS360 US/NASD or European endpoint adjustments."""
-    sign = 1
-    if start_serial > end_serial:
-        start_serial, end_serial = end_serial, start_serial
-        sign = -1
-    start_year, start_month, start_day = _coupon_serial_ymd(start_serial)
-    end_year, end_month, end_day = _coupon_serial_ymd(end_serial)
-    if european:
-        if start_day == 31:
-            start_day = 30
-        if end_day == 31:
-            end_day = 30
-    else:
-        if start_day == _days_in_month(start_year, start_month):
-            start_day = 30
-        if end_day == _days_in_month(end_year, end_month):
-            if start_day < 30:
-                if end_month == 12:
-                    end_year, end_month = end_year + 1, 1
-                else:
-                    end_month += 1
-                end_day = 1
-            else:
-                end_day = 30
-    result = 360 * (end_year - start_year) + 30 * (end_month - start_month) + end_day - start_day
-    return sign * result
-
-
-def _yearfrac_actual_actual(start_serial: int, end_serial: int) -> float:
-    """Sum signed day segments over their Excel calendar-year denominators."""
-    if start_serial == end_serial:
-        return 0.0
-    sign = 1.0
-    if start_serial > end_serial:
-        start_serial, end_serial = end_serial, start_serial
-        sign = -1.0
-    total = 0.0
-    cursor = start_serial
-    while cursor < end_serial:
-        year, _, _ = _excel_serial_ymd(cursor)
-        if year == 1899:
-            next_year = 1900
-            year_length = 365
-        elif year == 1900:
-            next_year = 1901
-            year_length = 366
-        else:
-            next_year = year + 1
-            year_length = 366 if _is_excel_leap_year(year) else 365
-        boundary = (
-            _date_to_excel_serial(date(next_year, 1, 1))
-            if next_year <= 9999
-            else _MAX_EXCEL_DATE_SERIAL + 1
-        )
-        segment_end = min(end_serial, boundary)
-        total += (segment_end - cursor) / year_length
-        cursor = segment_end
-    return sign * total
-
-
 def _is_excel_leap_year(year: int) -> bool:
     """Return the Gregorian leap-year rule, with Excel's fictional 1900 leap day."""
     return year == 1900 or (year % 4 == 0 and (year % 100 != 0 or year % 400 == 0))
@@ -5044,7 +4913,6 @@ from .worksheet_functions import (  # noqa: E402
     _order_statistic_call,
     _rank_call,
     _row_column_call,
-    _security_day_count,
     _simple_financial_call,
     _subtotal_call,
     _sumproduct_call,
@@ -5066,6 +4934,7 @@ from .worksheet_functions import (  # noqa: E402
     _cumulative_payment_call,
     _positional_text_date_call,
     _mod_quotient_call,
+    _day_count_coupon_call,
     _text_extract_call,
     _text_delimiter_matches,
 )
@@ -5644,94 +5513,15 @@ def _function(
         "EOMONTH",
     }:
         return _positional_text_date_call(name, args, budget)
-    if name in {"DAYS360", "YEARFRAC"}:
-        date_error_code = "#NUM!" if name == "DAYS360" else "#VALUE!"
-        start_serial = _day_count_serial(args[0], error_code=date_error_code)
-        if isinstance(start_serial, ErrorValue):
-            return start_serial
-        end_serial = _day_count_serial(args[1], error_code=date_error_code)
-        if isinstance(end_serial, ErrorValue):
-            return end_serial
-        if name == "DAYS360":
-            method = 0 if len(args) < 3 or args[2] is None else args[2]
-            if isinstance(method, bool):
-                european = method
-            elif isinstance(method, (int, float)):
-                if isinstance(method, float) and not math.isfinite(method):
-                    return ErrorValue("#VALUE!", "DAYS360 method must be FALSE/0 or TRUE/1")
-                if method not in (0, 1):
-                    return ErrorValue("#VALUE!", "DAYS360 method must be FALSE/0 or TRUE/1")
-                european = method == 1
-            else:
-                return ErrorValue("#VALUE!", "DAYS360 method must be FALSE/0 or TRUE/1")
-            return _days360_serials(start_serial, end_serial, european=european)
-
-        basis_value: object = 0 if len(args) < 3 else args[2]
-        basis_number = _number(basis_value)
-        if isinstance(basis_number, ErrorValue):
-            return basis_number
-        if isinstance(basis_number, float) and not math.isfinite(basis_number):
-            return ErrorValue("#NUM!", "YEARFRAC basis must be from 0 through 4")
-        basis = math.trunc(basis_number)
-        if not 0 <= basis <= 4:
-            return ErrorValue("#NUM!", "YEARFRAC basis must be from 0 through 4")
-        if basis == 1:
-            return _yearfrac_actual_actual(start_serial, end_serial)
-        factors = _security_day_count(start_serial, end_serial, basis)
-        if isinstance(factors, ErrorValue):
-            return factors
-        days, days_in_year = factors
-        return days / days_in_year
-    if name in {"COUPDAYBS", "COUPDAYS", "COUPDAYSNC", "COUPNCD", "COUPNUM", "COUPPCD"}:
-        if len(args) < 3 or len(args) > 4:
-            return _arity(name, "3 or 4", len(args))
-        settlement = _day_count_serial(args[0], error_code="#VALUE!")
-        if isinstance(settlement, ErrorValue):
-            return settlement
-        maturity = _day_count_serial(args[1], error_code="#VALUE!")
-        if isinstance(maturity, ErrorValue):
-            return maturity
-        frequency_value = _number(args[2])
-        if isinstance(frequency_value, ErrorValue):
-            return frequency_value
-        if isinstance(frequency_value, float) and not math.isfinite(frequency_value):
-            return ErrorValue("#NUM!", "coupon frequency must be 1, 2, or 4")
-        frequency = math.trunc(frequency_value)
-        if frequency not in (1, 2, 4):
-            return ErrorValue("#NUM!", "coupon frequency must be 1, 2, or 4")
-        basis_value = 0 if len(args) < 4 or args[3] is None else _number(args[3])
-        if isinstance(basis_value, ErrorValue):
-            return basis_value
-        if isinstance(basis_value, float) and not math.isfinite(basis_value):
-            return ErrorValue("#NUM!", "coupon basis must be from 0 through 4")
-        basis = math.trunc(basis_value)
-        if not 0 <= basis <= 4:
-            return ErrorValue("#NUM!", "coupon basis must be from 0 through 4")
-        if settlement >= maturity:
-            return ErrorValue("#NUM!", "settlement must be earlier than maturity")
-
-        from .worksheet_functions import _coupon_days_bs, _coupon_period_days
-
-        schedule = _coupon_schedule(settlement, maturity, frequency)
-        days_bs = _coupon_days_bs(schedule.previous, settlement, basis)
-        if name == "COUPDAYBS":
-            return days_bs
-        if name == "COUPDAYS":
-            return _coupon_period_days(
-                schedule.previous, schedule.next, frequency, basis
-            )
-        if name == "COUPDAYSNC":
-            if basis == 0:
-                period_days = 360 // frequency
-                return period_days - days_bs
-            if basis == 4:
-                return _days360_serials(settlement, schedule.next, european=True)
-            return schedule.next - settlement
-        if name == "COUPNCD":
-            return schedule.next
-        if name == "COUPNUM":
-            return schedule.coupons_remaining
-        return schedule.previous_strict
+    if name in {"DAYS360", "YEARFRAC"} or name in {
+        "COUPDAYBS",
+        "COUPDAYS",
+        "COUPDAYSNC",
+        "COUPNCD",
+        "COUPNUM",
+        "COUPPCD",
+    }:
+        return _day_count_coupon_call(name, args)
     if name in {"MOD", "QUOTIENT"}:
         return _mod_quotient_call(name, args)
     if name == "TEXTJOIN":
