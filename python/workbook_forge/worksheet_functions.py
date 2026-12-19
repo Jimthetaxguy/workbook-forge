@@ -9310,7 +9310,12 @@ def _hypothesis_call(
         else:
             if count < 2:
                 return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-            variance = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / DEVSQ / Rust.
+            squares = 0.0
+            for number in numbers:
+                delta = number - mean
+                squares += delta * delta
+            variance = squares / (count - 1)
             if variance <= 0:
                 return ErrorValue("#DIV/0!", f"{name} sample variance is zero")
             sigma = math.sqrt(variance)
