@@ -78,6 +78,8 @@ from .workbook import (
     _validate_xml_text,
     _zip_parts,
     link_new,
+    require_safe_zip_info,
+    require_safe_zip_member_name,
 )
 from .xml_patterns import encode_ooxml_escapes
 
@@ -1715,6 +1717,7 @@ def _export_baseline_surgical(
             for info in baseline.infos:
                 if info.filename in removed:
                     continue
+                require_safe_zip_info(info)
                 archive.writestr(info, parts[info.filename])
     return changed_parts
 
@@ -1915,6 +1918,7 @@ def export_xlsx(
                         parts = dict(baseline.parts)
                         archive.comment = baseline.comment
                         for info in baseline.infos:
+                            require_safe_zip_info(info)
                             archive.writestr(info, parts[info.filename])
                 with Workbook.open(seed) as workbook:
                     with phase(EXPORT_SERIALIZE):
@@ -1935,6 +1939,7 @@ def export_xlsx(
             with phase(EXPORT_ZIP_WRITE):
                 with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                     for part, data in fresh.items():
+                        require_safe_zip_member_name(part)
                         archive.writestr(part, data)
             with Workbook.open(seed) as workbook:
                 with phase(EXPORT_SERIALIZE):

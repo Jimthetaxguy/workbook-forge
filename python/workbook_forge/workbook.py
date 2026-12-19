@@ -70,6 +70,9 @@ XML_NS = "http://www.w3.org/XML/1998/namespace"
 NS = {"m": MAIN, "r": REL_DOC}
 # Shared with Rust (xlsx::POSITIONAL_CELLS_MESSAGE): the same words, the same code.
 OUTPUT_EXISTS_MESSAGE = "output path already exists"
+# Shared with Rust (`xlsx/bytes.rs`): the same words, and no member path.
+UNSAFE_ZIP_ENTRY_MESSAGE = "unsafe, encrypted, or directory ZIP entry"
+_ZIP_ENCRYPT_FLAG = 0x1
 
 
 def os_error_message(error: OSError) -> str:
@@ -363,6 +366,38 @@ def _safe_xml(data: bytes, part: str) -> ET.Element:
         raise UnsupportedWorkbook(f"{exc}: {part}") from exc
     except XMLPatternError as exc:
         raise WorkbookError(f"invalid XML in {part}: {exc}") from exc
+
+
+def zip_member_name_is_unsafe(name: str) -> bool:
+    """True when a ZIP member name is outside the package reader's path rules.
+
+    Matches the Rust reader: a leading ``/``, a backslash, or a ``.``, ``..``,
+    or empty path segment (including ``//`` and a trailing slash) is refused.
+    A NUL byte is refused because this runtime truncates the stored name there.
+    """
+    return (
+        not isinstance(name, str)
+        or "\x00" in name
+        or name.startswith("/")
+        or "\\" in name
+        or any(segment in {".", "..", ""} for segment in name.split("/"))
+    )
+
+
+def require_safe_zip_member_name(name: str) -> None:
+    """Refuse an unsafe ZIP member name without putting a path in the message."""
+    if zip_member_name_is_unsafe(name):
+        raise UnsupportedWorkbook(UNSAFE_ZIP_ENTRY_MESSAGE)
+
+
+def require_safe_zip_info(info: zipfile.ZipInfo) -> None:
+    """Refuse an encrypted ZIP member or an unsafe stored member name."""
+    if info.flag_bits & _ZIP_ENCRYPT_FLAG:
+        raise UnsupportedWorkbook(UNSAFE_ZIP_ENTRY_MESSAGE)
+    raw = getattr(info, "orig_filename", None)
+    require_safe_zip_member_name(raw if isinstance(raw, str) else info.filename)
+    if info.filename != raw:
+        require_safe_zip_member_name(info.filename)
 
 
 def _read_archive_part(
@@ -784,6 +819,8 @@ def _zip_parts(source_stream: BinaryIO, entry_count: int) -> tuple[zipfile.ZipFi
         infos = archive.infolist()
         if len(infos) != entry_count:
             raise WorkbookError("workbook ZIP directory changed after preflight")
+        for info in infos:
+            require_safe_zip_info(info)
         names = [info.filename for info in infos]
         if len(names) != len(set(names)):
             raise UnsupportedWorkbook("duplicate package part names are not supported")
@@ -2449,6 +2486,7 @@ class Workbook:
                     for info in self._archive.infolist():
                         if info.filename in self._removed_parts:
                             continue
+                        require_safe_zip_info(info)
                         destination.writestr(
                             info, changed.get(info.filename, self._parts[info.filename])
                         )
