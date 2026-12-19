@@ -1,0 +1,22 @@
+--- source_runtime_v25.py
++++ source_runtime_v26.py
+@@ -1,4 +1,4 @@
+-"""Embedded independent Python runtime for generated source profile v25."""
++"""Embedded independent Python runtime for generated source profile v26."""
+ import math
+ import re
+ import sys
+@@ -341,6 +341,13 @@
+         return boolean(True)
+     return boolean(False)
+ 
++
++def iserr_value(value):
++    value = unref(value)
++    if value[0] == "e" and value[1] in {"#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#CALC!", "#NULL!", "#SPILL!"}:
++        return boolean(True)
++    return boolean(False)
++
+ 
+ def if_value(condition, engine, yes, no):
+     condition = unref(condition)

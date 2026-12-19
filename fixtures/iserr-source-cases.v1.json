@@ -1,0 +1,52 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISERR"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISERR is TRUE for any error value except #N/A) and catalog semantic_specs.ISERR ('matches: all supported Excel error values except #N/A'). #N/A, numbers, text, blanks, and logicals return FALSE rather than propagating (IS-family pattern). Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary. Cell-held errors cover the MS Example 2 sheet without compiling NA() on this profile. ISERR(A4) on #REF! follows the MS taxonomy (any error except #N/A) and the existing densify row iserr-ms-ref.",
+  "sheet": "Calc",
+  "values": {
+    "A2": "Gold",
+    "A3": "Region1",
+    "A4": {"error": "#REF!"},
+    "A5": 330.92,
+    "A6": {"error": "#N/A"},
+    "A7": true,
+    "A8": "",
+    "A9": "abc",
+    "A10": null
+  },
+  "formulas": {
+    "B1": "=ISERR(A4)",
+    "B2": "=ISERR(A6)",
+    "B3": "=ISERR(#VALUE!)",
+    "B4": "=ISERR(#N/A)",
+    "B5": "=ISERR(42)",
+    "B6": "=ISERR(A5)",
+    "B7": "=ISERR(TRUE)",
+    "B8": "=ISERR(A7)",
+    "B9": "=ISERR(\"abc\")",
+    "B10": "=ISERR(\"\")",
+    "B11": "=ISERR(A10)",
+    "B12": "=ISERR(A8)",
+    "B13": "=ISERR(#NAME?)",
+    "B14": "=ISERR(#NUM!)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": false,
+    "B3": true,
+    "B4": false,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false,
+    "B13": true,
+    "B14": true
+  }
+}
