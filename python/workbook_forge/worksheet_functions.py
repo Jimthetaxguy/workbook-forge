@@ -4,8 +4,9 @@ base conversion, array-shaping, scalar math (including trigonometry),
 bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
 TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), AMORLINC/AMORDEGRC,
 positional text/date (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared
-delimiter matches used by TEXTSPLIT), and MOD/QUOTIENT, and coupon day-count (`DAYS360`/`YEARFRAC`/`COUP*` + schedule /
-serial helpers).
+delimiter matches used by TEXTSPLIT), MOD/QUOTIENT, coupon day-count
+(`DAYS360`/`YEARFRAC`/`COUP*` + schedule / serial helpers), and
+TEXTJOIN/CONCAT plus the shared bounded join kernel.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
 FILTER/SORT/UNIQUE/SEQUENCE/TEXTSPLIT stay in ``__init__``; TRANSPOSE and the
@@ -21,7 +22,7 @@ from datetime import date, timedelta
 import math
 import re
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -73,7 +74,6 @@ from . import (
     _FormulaRefusal,
     _formula_array_result,
     _is_excel_leap_year,
-    _join_text_bounded,
     _keeps_reference,
     _number_argument,
     _number_arguments,
@@ -1815,6 +1815,70 @@ def _filterxml_call(
         return ErrorValue("#NUM!", "FILTERXML exceeds the 100000-cell evaluation limit")
     # Column array (Microsoft spill examples are vertical); no worksheet spill.
     return ArrayValue(tuple((item,) for item in bounded))
+
+
+def _join_text_bounded(
+    pieces: Iterable[str | ErrorValue],
+    delimiter: str | Sequence[str] = "",
+    operation: str = "formula text result",
+) -> str | ErrorValue:
+    """Check the final UTF-16 size before allocating a joined string.
+
+    A sequence of delimiters is used in order, one per gap, and starts again
+    at the first when it runs out.
+    """
+    delimiters = (delimiter,) if isinstance(delimiter, str) else tuple(delimiter) or ("",)
+    delimiter_units = [_excel_text_length_units(item) for item in delimiters]
+    output: list[str] = []
+    units = 0
+    for piece in pieces:
+        if isinstance(piece, ErrorValue):
+            return piece
+        if output:
+            gap = (len(output) // 2) % len(delimiters)
+            units += delimiter_units[gap]
+            output.append(delimiters[gap])
+        units += _excel_text_length_units(piece)
+        if units > MAX_TEXT_LENGTH_UNITS:
+            return _text_length_error(operation)
+        output.append(piece)
+    return "".join(output)
+
+
+def _text_join_concat_call(
+    name: str, args: tuple[object, ...], flat: list[object]
+) -> object:
+    """TEXTJOIN / CONCAT bodies after eager flatten (twin of Rust).
+
+    Arity / first-error / flatten stay in ``__init__._function``.
+    """
+    if name == "TEXTJOIN":
+        # Microsoft's example 3 joins with a range of delimiters, used in
+        # order and started again at the first when they run out.
+        delimiters: list[str] = []
+        for value in _flatten((args[0],)):
+            delimiter = _text(value)
+            if isinstance(delimiter, ErrorValue):
+                return delimiter
+            delimiters.append(delimiter)
+        if isinstance(args[1], (_Range, ArrayValue)):
+            return ErrorValue("#VALUE!", "TEXTJOIN ignore_empty must be one value")
+        ignore_empty = _truth(args[1])
+        if isinstance(ignore_empty, ErrorValue):
+            return ignore_empty
+
+        def pieces() -> Iterable[str | ErrorValue]:
+            for value in _flatten(args[2:]):
+                piece = _text(value)
+                if isinstance(piece, ErrorValue) or not (ignore_empty and piece == ""):
+                    yield piece
+
+        return _join_text_bounded(pieces(), delimiters, "TEXTJOIN result")
+    if name == "CONCAT":
+        return _join_text_bounded(
+            (_text(value) for value in flat if value is not None), operation="CONCAT result"
+        )
+    return ErrorValue("#NAME?", f"unsupported function {name}")
 
 
 def _text_call(
