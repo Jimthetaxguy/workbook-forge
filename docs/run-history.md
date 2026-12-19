@@ -20,6 +20,22 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-19 — Evaluator peel (TEXTJOIN/CONCAT)
+
+- **Change:** Behavior-preserving dual-engine move of `TEXTJOIN` / `CONCAT`
+  bodies and the shared bounded join kernel (`_join_text_bounded` /
+  `join_values_bounded`) into `worksheet_functions._text_join_concat_call` /
+  `textjoin_call` + `concat_call` + `join_values_bounded`. Thin `_function` /
+  `eval_call` arms keep arity / first-error / flatten / range-array gates in
+  the entry modules. `CONCATENATE` and `&` call the relocated kernel. No
+  fixture / catalog / version churn; neighbors (coupon day-count,
+  `MOD`/`QUOTIENT`, positional LEFT…EOMONTH, TEXTBEFORE/TEXTAFTER, TEXTSPLIT,
+  WEEK*, DATEVALUE, MATCH/VLOOKUP) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Branched from
+  `main` after coupon peel (#431) and source profile 26 (#429).
+
 ## 2026-12-18 — Evaluator peel (coupon day-count)
 
 - **Change:** Behavior-preserving dual-engine move of `DAYS360` / `YEARFRAC` /
