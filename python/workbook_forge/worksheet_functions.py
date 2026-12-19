@@ -6218,14 +6218,19 @@ def _aggregate_call(
         if count < 3:
             return ErrorValue("#DIV/0!", f"{name} needs more numbers")
         mean = sum(numbers) / count
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / DEVSQ / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
         if name == "SKEW":
-            sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            sample_var = squares / (count - 1)
             if sample_var <= 0:
                 return ErrorValue("#DIV/0!", "SKEW requires positive variance")
             stdev = math.sqrt(sample_var)
             cubed = sum(((number - mean) / stdev) ** 3 for number in numbers)
             return _finite_number(count / ((count - 1) * (count - 2)) * cubed)
-        pop_var = sum((number - mean) ** 2 for number in numbers) / count
+        pop_var = squares / count
         if pop_var <= 0:
             return ErrorValue("#DIV/0!", "SKEW.P requires positive variance")
         stdev = math.sqrt(pop_var)
@@ -6236,7 +6241,12 @@ def _aggregate_call(
         if count < 4:
             return ErrorValue("#DIV/0!", "KURT needs at least four numbers")
         mean = sum(numbers) / count
-        sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / DEVSQ / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
+        sample_var = squares / (count - 1)
         if sample_var <= 0:
             return ErrorValue("#DIV/0!", "KURT requires positive variance")
         stdev = math.sqrt(sample_var)
