@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISERROR"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISERROR is TRUE for any error value, including #N/A, #VALUE!, #REF!, #DIV/0!, #NUM!, #NAME?, or #NULL!) and catalog semantic_specs.ISERROR ('matches: all supported Excel error values'). Numbers, text, blanks, and logicals return FALSE rather than propagating (IS-family pattern). Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary. Cell-held errors cover the MS Example 2 sheet without compiling NA() on this profile. ISERROR(A4) on #REF! is Microsoft's printed Example 2 result. ISERROR(A6) on #N/A follows the published taxonomy table (Example 2 does not print that cell for ISERROR).",
+  "sheet": "Calc",
+  "values": {
+    "A2": "Gold",
+    "A3": "Region1",
+    "A4": {"error": "#REF!"},
+    "A5": 330.92,
+    "A6": {"error": "#N/A"},
+    "A7": true,
+    "A8": "",
+    "A9": "abc",
+    "A10": null
+  },
+  "formulas": {
+    "B1": "=ISERROR(A4)",
+    "B2": "=ISERROR(A6)",
+    "B3": "=ISERROR(#VALUE!)",
+    "B4": "=ISERROR(#N/A)",
+    "B5": "=ISERROR(42)",
+    "B6": "=ISERROR(A5)",
+    "B7": "=ISERROR(TRUE)",
+    "B8": "=ISERROR(A7)",
+    "B9": "=ISERROR(\"abc\")",
+    "B10": "=ISERROR(\"\")",
+    "B11": "=ISERROR(A10)",
+    "B12": "=ISERROR(A8)",
+    "B13": "=ISERROR(#NAME?)",
+    "B14": "=ISERROR(#NUM!)",
+    "B15": "=ISERROR(#NULL!)",
+    "B16": "=ISERROR(1/0)",
+    "B17": "=ISERROR(#DIV/0!)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": true,
+    "B3": true,
+    "B4": true,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false,
+    "B13": true,
+    "B14": true,
+    "B15": true,
+    "B16": true,
+    "B17": true
+  }
+}
