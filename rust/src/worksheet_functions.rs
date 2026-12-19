@@ -4,9 +4,9 @@
 //! (FV/PV/PMT/IPMT/PPMT/CUMIPMT/CUMPRINC), NPER/depreciation/VDB,
 //! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, positional text/date
 //! (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared delimiter matches used by
-//! TEXTSPLIT), simple closed-form financial leftovers, discount/maturity
-//! securities, coupon-bond pricing/duration/accrued interest, and
-//! SUBTOTAL/AGGREGATE.
+//! TEXTSPLIT), MOD/QUOTIENT, simple closed-form financial leftovers,
+//! discount/maturity securities, coupon-bond pricing/duration/accrued
+//! interest, and SUBTOTAL/AGGREGATE.
 //!
 //! Each function here states its Workbook Forge profile in the catalog's
 //! semantic spec. The Python twin keeps matching helpers in
@@ -14501,6 +14501,51 @@ pub(super) fn amortization_call(
         return Err(FormulaError::Num);
     }
     Ok(Value::Number(result))
+}
+
+// MOD / QUOTIENT (peeled from lib.rs eval_call match arms). Caller keeps
+// arity / positional range-refuse / first-error / flatten in lib.rs.
+
+pub(super) fn mod_quotient_call(name: &str, flat: &[Value]) -> Result<Value, FormulaError> {
+    match name {
+        "MOD" => {
+            let number = to_number(&flat[0])?;
+            let divisor = to_number(&flat[1])?;
+            if !number.is_finite() || !divisor.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            if divisor == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            let quotient = number / divisor;
+            if !quotient.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            let result = number - divisor * quotient.floor();
+            if result.is_finite() {
+                Ok(Value::Number(result))
+            } else {
+                Err(FormulaError::Num)
+            }
+        }
+        "QUOTIENT" => {
+            let number = to_number(&flat[0])?;
+            let divisor = to_number(&flat[1])?;
+            if !number.is_finite() || !divisor.is_finite() {
+                return Err(FormulaError::Num);
+            }
+            if divisor == 0.0 {
+                return Err(FormulaError::Div0);
+            }
+            let quotient = number / divisor;
+            if quotient.is_finite() {
+                Ok(Value::Number(round_to_whole(quotient, "toward-zero")))
+            } else {
+                Err(FormulaError::Num)
+            }
+        }
+        _ => Err(FormulaError::Unsupported(format!("function {name}"))),
+    }
 }
 
 // Positional text/date family (peeled from lib.rs eval_call match arms).

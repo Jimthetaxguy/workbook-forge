@@ -5065,6 +5065,7 @@ from .worksheet_functions import (  # noqa: E402
     _payment_component_call,
     _cumulative_payment_call,
     _positional_text_date_call,
+    _mod_quotient_call,
     _text_extract_call,
     _text_delimiter_matches,
 )
@@ -5731,43 +5732,8 @@ def _function(
         if name == "COUPNUM":
             return schedule.coupons_remaining
         return schedule.previous_strict
-    if name == "MOD":
-        number, divisor = _number(args[0]), _number(args[1])
-        if isinstance(number, ErrorValue):
-            return number
-        if isinstance(divisor, ErrorValue):
-            return divisor
-        try:
-            numerator, denominator = float(number), float(divisor)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "MOD arguments are outside the supported numeric range")
-        if not math.isfinite(numerator) or not math.isfinite(denominator):
-            return ErrorValue("#NUM!", "MOD arguments must be finite")
-        if denominator == 0:
-            return ErrorValue("#DIV/0!", "MOD divisor is zero")
-        quotient = numerator / denominator
-        if not math.isfinite(quotient):
-            return ErrorValue("#NUM!", "MOD quotient is outside the supported numeric range")
-        result = numerator - denominator * math.floor(quotient)
-        return result if math.isfinite(result) else ErrorValue("#NUM!", "MOD result is not finite")
-    if name == "QUOTIENT":
-        number, divisor = _number(args[0]), _number(args[1])
-        if isinstance(number, ErrorValue):
-            return number
-        if isinstance(divisor, ErrorValue):
-            return divisor
-        try:
-            numerator, denominator = float(number), float(divisor)
-        except (OverflowError, TypeError, ValueError):
-            return ErrorValue("#NUM!", "QUOTIENT arguments are outside the supported numeric range")
-        if not math.isfinite(numerator) or not math.isfinite(denominator):
-            return ErrorValue("#NUM!", "QUOTIENT arguments must be finite")
-        if denominator == 0:
-            return ErrorValue("#DIV/0!", "QUOTIENT divisor is zero")
-        quotient = numerator / denominator
-        if not math.isfinite(quotient):
-            return ErrorValue("#NUM!", "QUOTIENT result is outside the supported numeric range")
-        return int(_round_to_whole(quotient, "toward-zero"))
+    if name in {"MOD", "QUOTIENT"}:
+        return _mod_quotient_call(name, args)
     if name == "TEXTJOIN":
         # Microsoft's example 3 joins with a range of delimiters, used in
         # order and started again at the first when they run out.
