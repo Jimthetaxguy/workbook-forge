@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "c83d861641915f3372d76968c0d71818168a430ec56303d2e994a472f48251f5",
+  "formula_fixture_sha256": "56f7a2eec8c395c6f1789a3995fc32f431e688f0b77f146e898fb0e1f22e308f",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -14508,7 +14508,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "percentile-alias-k-nonnumeric",
+        "percentile-alias-k-one",
+        "percentile-alias-k-zero",
+        "percentile-alias-median",
         "percentile-alias-microsoft",
+        "percentile-alias-on-quartile-ms-pack",
+        "percentile-alias-three-quarters",
         "percentile-k-out-of-range",
         "percentile-matches-percentile-inc"
       ],
@@ -15537,7 +15543,13 @@
       "availability": "unknown",
       "introduced_version_marker": null,
       "shared_case_ids": [
+        "quartile-alias-empty-num",
+        "quartile-alias-independent-small-q1",
+        "quartile-alias-max",
+        "quartile-alias-median",
         "quartile-alias-microsoft",
+        "quartile-alias-min",
+        "quartile-alias-third",
         "quartile-matches-quartile-inc",
         "quartile-quart-out-of-range"
       ],
