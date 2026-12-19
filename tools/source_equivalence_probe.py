@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 24
+SOURCE_PROFILE = 25
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -656,6 +656,21 @@ CASES = [
          "catalog type_profile: blanks return FALSE"),
     Case("ISLOGICAL", "error_is_false", "=ISLOGICAL(A7)", {"A7": error("#N/A")}, False,
          "catalog type_profile: errors return FALSE rather than propagating"),
+    # ISNA (profile 25) — #N/A only; other errors/values return FALSE (do not propagate)
+    Case("ISNA", "ms_na_cell_true", "=ISNA(A6)", {"A4": error("#REF!"), "A6": error("#N/A")}, True,
+         "Microsoft IS functions Example 2: ISNA on #N/A is TRUE"),
+    Case("ISNA", "ms_ref_false", "=ISNA(A4)", {"A4": error("#REF!"), "A6": error("#N/A")}, False,
+         "Microsoft IS functions Example 2: ISNA on #REF! is FALSE"),
+    Case("ISNA", "error_literal_na", "=ISNA(#N/A)", {}, True,
+         "Microsoft / catalog: ISNA on #N/A literal is TRUE"),
+    Case("ISNA", "value_error_false", "=ISNA(#VALUE!)", {}, False,
+         "Microsoft IS taxonomy: ISNA is TRUE only for #N/A"),
+    Case("ISNA", "number_false", "=ISNA(42)", {}, False,
+         "Microsoft IS functions: non-error values return FALSE"),
+    Case("ISNA", "logical_false", "=ISNA(TRUE)", {}, False,
+         "independent / IS-family: logicals are not #N/A"),
+    Case("ISNA", "blank_false", "=ISNA(A1)", {"A1": None}, False,
+         "independent / IS-family: blanks are not #N/A"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

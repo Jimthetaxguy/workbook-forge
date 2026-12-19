@@ -3,9 +3,11 @@
 Profile 24 extends the versioned generated-source dialect by widening XLOOKUP
 `match_mode` while leaving profiles 2–23 unchanged (including profile 6's
 exact-linear dialect). The packaged `workbook-forge-compile` command defaults
-to `graph-v24`; the compatibility launcher `tools/source_compiler.py` keeps its
-numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=24` is supplied.
+to `graph-v25` after profile 25; pass `--profile graph-v24` for this dialect.
+The compatibility launcher `tools/source_compiler.py` keeps its numeric-v1
+default. The Python library's `compile_workbook()` API still selects graph-v2
+unless `version=24` is supplied. Current tip:
+[source profile 25](source-graph-v25.md).
 
 ## Source runtime version matrix
 
@@ -39,6 +41,7 @@ assembled by `source_graph.template`.
 | 22 | `source_runtime_v22.py.udiff` | `source_runtime_v22.rs.udiff` | [source-graph-v22.md](source-graph-v22.md) | Scalar ISBLANK |
 | 23 | `source_runtime_v23.py.udiff` | `source_runtime_v23.rs.udiff` | [source-graph-v23.md](source-graph-v23.md) | Scalar ISLOGICAL |
 | 24 | `source_runtime_v24.py.udiff` | `source_runtime_v24.rs.udiff` | this page | XLOOKUP approx / wildcard modes |
+| 25 | `source_runtime_v25.py.udiff` | `source_runtime_v25.rs.udiff` | [source-graph-v25.md](source-graph-v25.md) | Scalar ISNA |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v24

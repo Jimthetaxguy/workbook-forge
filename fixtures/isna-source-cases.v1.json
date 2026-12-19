@@ -1,0 +1,48 @@
+{
+  "fixture_version": 1,
+  "primary_sources": [
+    "https://support.microsoft.com/en-us/excel/functions/is-functions",
+    "catalog/formulas.json semantic_specs.ISNA"
+  ],
+  "expectation_basis": "Expected values follow Microsoft's IS functions page (ISNA is TRUE only when value is #N/A) and catalog semantic_specs.ISNA ('matches: #N/A only'). Other errors, numbers, text, blanks, and logicals return FALSE rather than propagating (IS-family pattern). Exact booleans only — never either engine. Scalar-only; array/range predicates are a Forge local #VALUE! / unsupported_shape boundary. Cell-held errors cover the MS Example 2 sheet without compiling NA() on this profile.",
+  "sheet": "Calc",
+  "values": {
+    "A2": "Gold",
+    "A3": "Region1",
+    "A4": {"error": "#REF!"},
+    "A5": 330.92,
+    "A6": {"error": "#N/A"},
+    "A7": true,
+    "A8": "",
+    "A9": "abc",
+    "A10": null
+  },
+  "formulas": {
+    "B1": "=ISNA(A6)",
+    "B2": "=ISNA(A4)",
+    "B3": "=ISNA(#N/A)",
+    "B4": "=ISNA(#VALUE!)",
+    "B5": "=ISNA(42)",
+    "B6": "=ISNA(A5)",
+    "B7": "=ISNA(TRUE)",
+    "B8": "=ISNA(A7)",
+    "B9": "=ISNA(\"abc\")",
+    "B10": "=ISNA(\"\")",
+    "B11": "=ISNA(A10)",
+    "B12": "=ISNA(A8)"
+  },
+  "expected": {
+    "B1": true,
+    "B2": false,
+    "B3": true,
+    "B4": false,
+    "B5": false,
+    "B6": false,
+    "B7": false,
+    "B8": false,
+    "B9": false,
+    "B10": false,
+    "B11": false,
+    "B12": false
+  }
+}
