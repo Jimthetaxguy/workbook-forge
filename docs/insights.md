@@ -183,11 +183,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Tenth extract: dual-engine coupon day-count (`DAYS360`/`YEARFRAC`/`COUP*` + schedule/serial helpers) into `worksheet_functions._day_count_coupon_call` / `day_count_call` + `coupon_call`. Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, Rust+Python positional text/date (`LEFT`…`EOMONTH`), TEXTBEFORE/TEXTAFTER (+ delimiter matches), MOD/QUOTIENT, and Rank 13 family dispatch. Remaining debt: optional TEXTJOIN/CONCAT; mega-collector unification is a follow-up. |
+| **Status** | Eleventh extract: dual-engine `TEXTJOIN`/`CONCAT` plus the shared bounded join kernel (`_join_text_bounded` / `join_values_bounded`) into `worksheet_functions`. Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, Rust+Python positional text/date (`LEFT`…`EOMONTH`), TEXTBEFORE/TEXTAFTER (+ delimiter matches), MOD/QUOTIENT, coupon day-count, and Rank 13 family dispatch. Remaining debt: `WEEK*` / `DATEDIF` / `DATEVALUE`/`TIMEVALUE`; integer formulas (`GCD`…); TEXTSPLIT; lookup/criteria; Python collector catch-up; leftover `NOT`/`ABS`/`ROUND*`/`INT`; mega-collector unification is a follow-up. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | Coupon day-count entry helpers aligned in `worksheet_functions`; backward `__init__` imports closed. |
+| **Impact** | TEXTJOIN/CONCAT and the join kernel live in `worksheet_functions`; `CONCATENATE` and `&` call the relocated kernel. |
 | **Effort** | Remaining program `S`. |
-| **PR slice** | Optional TEXTJOIN/CONCAT arms; mega-collector mode-flagged unification (Rank 13 PR2). |
+| **PR slice** | Next dual leftover ≈ `WEEK*`; mega-collector mode-flagged unification (Rank 13 PR2). |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
@@ -267,7 +267,7 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 2. **Excel observation pack** for closed P0 profiles and P1-8 (Mac session; sanitize receipts).
 3. ~~**P0-6**~~ financial precedence closed (shared helper + profile fixtures). ~~**P0-7**~~ closed (criteria INDEX, typed-scalar lookups, typed-literal criteria refuse).
 4. ~~**ROW/COLUMN/ADDRESS**~~ and array-shaping batches closed on `main`.
-5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, AMOR*, Rust+Python LEFT…EOMONTH, TEXTBEFORE/TEXTAFTER, and MOD/QUOTIENT peels landed; optional TEXTJOIN/CONCAT / coupon peels remain.
+5. ~~**Python `worksheet_functions` extract**~~ — text/lookup/type-info, aggregates/cash-flow, scalar math/XOR/bit, TVM (both engines), NPER/depreciation/WORKINGDAY*, AMOR*, Rust+Python LEFT…EOMONTH, TEXTBEFORE/TEXTAFTER, MOD/QUOTIENT, coupon day-count, and TEXTJOIN/CONCAT (+ join kernel) peels landed; remaining ≈ `WEEK*`, date-text/`DATEDIF`, integer formulas, TEXTSPLIT, lookup/criteria.
 6. Further catalog families only after observation capacity and spec 14 decisions.
 
 ---

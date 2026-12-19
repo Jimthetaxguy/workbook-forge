@@ -6,9 +6,12 @@ library. Unsupported syntax and functions return :class:`ErrorValue`.
 Text, lookup, type-information, aggregate/stat, iterative cash-flow,
 scalar math (including trigonometry), bitwise/BASE helpers, XOR, NPER,
 depreciation/VDB, WORKINGDAY*/NETWORKDAYS*, TVM payment family
-(FV/PV/PMT/IPMT/PPMT/CUM*), and AMORLINC/AMORDEGRC live in
+(FV/PV/PMT/IPMT/PPMT/CUM*), AMORLINC/AMORDEGRC, positional text/date,
+TEXTBEFORE/TEXTAFTER, MOD/QUOTIENT, coupon day-count, and TEXTJOIN/CONCAT
+(with the shared bounded join kernel) live in
 :mod:`workbook_forge.worksheet_functions`, mirroring
-``rust/src/worksheet_functions.rs``.
+``rust/src/worksheet_functions.rs``. The ``&`` operator stays here and
+calls the relocated join kernel.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import decimal
 import math
 import re
 import struct
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from typing import TypeAlias
 
 from .lookup_index import LookupCaches, index_key as _lookup_index_key
@@ -2241,34 +2244,6 @@ def _text_length_error(operation: str) -> ErrorValue:
         "#VALUE!",
         f"{operation} exceeds Excel's {MAX_TEXT_LENGTH_UNITS}-UTF-16-unit text limit",
     )
-
-
-def _join_text_bounded(
-    pieces: Iterable[str | ErrorValue],
-    delimiter: str | Sequence[str] = "",
-    operation: str = "formula text result",
-) -> str | ErrorValue:
-    """Check the final UTF-16 size before allocating a joined string.
-
-    A sequence of delimiters is used in order, one per gap, and starts again
-    at the first when it runs out.
-    """
-    delimiters = (delimiter,) if isinstance(delimiter, str) else tuple(delimiter) or ("",)
-    delimiter_units = [_excel_text_length_units(item) for item in delimiters]
-    output: list[str] = []
-    units = 0
-    for piece in pieces:
-        if isinstance(piece, ErrorValue):
-            return piece
-        if output:
-            gap = (len(output) // 2) % len(delimiters)
-            units += delimiter_units[gap]
-            output.append(delimiters[gap])
-        units += _excel_text_length_units(piece)
-        if units > MAX_TEXT_LENGTH_UNITS:
-            return _text_length_error(operation)
-        output.append(piece)
-    return "".join(output)
 
 
 def _unsigned_zero(value: object) -> object:
@@ -4937,6 +4912,8 @@ from .worksheet_functions import (  # noqa: E402
     _day_count_coupon_call,
     _text_extract_call,
     _text_delimiter_matches,
+    _join_text_bounded,
+    _text_join_concat_call,
 )
 
 # Rank 13: table-keyed worksheet families share one name→handler map.
@@ -5524,32 +5501,8 @@ def _function(
         return _day_count_coupon_call(name, args)
     if name in {"MOD", "QUOTIENT"}:
         return _mod_quotient_call(name, args)
-    if name == "TEXTJOIN":
-        # Microsoft's example 3 joins with a range of delimiters, used in
-        # order and started again at the first when they run out.
-        delimiters: list[str] = []
-        for value in _flatten((args[0],)):
-            delimiter = _text(value)
-            if isinstance(delimiter, ErrorValue):
-                return delimiter
-            delimiters.append(delimiter)
-        if isinstance(args[1], (_Range, ArrayValue)):
-            return ErrorValue("#VALUE!", "TEXTJOIN ignore_empty must be one value")
-        ignore_empty = _truth(args[1])
-        if isinstance(ignore_empty, ErrorValue):
-            return ignore_empty
-
-        def pieces() -> Iterable[str | ErrorValue]:
-            for value in _flatten(args[2:]):
-                piece = _text(value)
-                if isinstance(piece, ErrorValue) or not (ignore_empty and piece == ""):
-                    yield piece
-
-        return _join_text_bounded(pieces(), delimiters, "TEXTJOIN result")
-    if name == "CONCAT":
-        return _join_text_bounded(
-            (_text(value) for value in flat if value is not None), operation="CONCAT result"
-        )
+    if name in {"TEXTJOIN", "CONCAT"}:
+        return _text_join_concat_call(name, args, flat)
     if name == "MATCH":
         lookup = args[0]
         source = args[1]
