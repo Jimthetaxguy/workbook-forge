@@ -486,7 +486,7 @@ Contract tests check the embedded copies for drift.
 |---|---|
 | Functions implemented and conformance-tested in both engines | 471 |
 | Inventory functions that are still catalog-only | 50 of 521 |
-| Shared fixture cases | 4,917 |
+| Shared fixture cases | 4,919 |
 | Native primitive interface | 9 functions and 10 binary operators in each language |
 | Agent workbook operations | 9 |
 | XML extraction patterns | 10 |
