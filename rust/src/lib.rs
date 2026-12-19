@@ -4617,42 +4617,9 @@ fn eval_call(name: &str, args: &[Expr], env: &Environment<'_>) -> Result<Value, 
                 Err(FormulaError::Num)
             };
         }
-        "MOD" => {
+        "MOD" | "QUOTIENT" => {
             arity(name, args, 2, 2)?;
-            let number = to_number(&flat[0])?;
-            let divisor = to_number(&flat[1])?;
-            if !number.is_finite() || !divisor.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            if divisor == 0.0 {
-                return Err(FormulaError::Div0);
-            }
-            let quotient = number / divisor;
-            if !quotient.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            let result = number - divisor * quotient.floor();
-            return if result.is_finite() {
-                Ok(Value::Number(result))
-            } else {
-                Err(FormulaError::Num)
-            };
-        }
-        "QUOTIENT" => {
-            arity(name, args, 2, 2)?;
-            let number = to_number(&flat[0])?;
-            let divisor = to_number(&flat[1])?;
-            if !number.is_finite() || !divisor.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            if divisor == 0.0 {
-                return Err(FormulaError::Div0);
-            }
-            let quotient = number / divisor;
-            if quotient.is_finite() {
-                return Ok(Value::Number(round_to_whole(quotient, "toward-zero")));
-            }
-            return Err(FormulaError::Num);
+            return worksheet_functions::mod_quotient_call(name, &flat);
         }
         "LEFT" | "RIGHT" | "MID" | "LEN" | "UPPER" | "LOWER" | "TRIM" | "SUBSTITUTE" | "FIND"
         | "SEARCH" | "DATE" | "MONTH" | "DAY" | "YEAR" | "DAYS" | "EDATE" | "EOMONTH" => {

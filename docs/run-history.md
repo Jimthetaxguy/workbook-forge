@@ -20,6 +20,20 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-17 — Evaluator peel (MOD/QUOTIENT)
+
+- **Change:** Behavior-preserving dual-engine move of `MOD` / `QUOTIENT`
+  bodies into `worksheet_functions._mod_quotient_call` /
+  `worksheet_functions::mod_quotient_call`. Thin `_function` / `eval_call`
+  arms keep arity / first-error / flatten in the entry modules. No fixture /
+  catalog / version churn; neighbors (`TEXTJOIN`/`CONCAT`, `COUP*`,
+  `YEARFRAC`/`DAYS360`, positional LEFT…EOMONTH, TEXTBEFORE/TEXTAFTER)
+  untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Landed on `main`
+  after TEXTBEFORE/TEXTAFTER peel (#420).
+
 ## 2026-12-18 — MODE.MULT / MODE thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine mode leftovers
