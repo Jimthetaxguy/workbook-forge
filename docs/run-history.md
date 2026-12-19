@@ -34,6 +34,24 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** No `schema_version` / `model_version` bump. Landed on `main`
   after TEXTBEFORE/TEXTAFTER peel (#420).
 
+## 2026-12-18 — MODE.MULT / MODE thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine mode leftovers
+  `MODE.MULT` / `MODE` left at two / three cases on the PERCENTILE.INC /
+  QUARTILE.INC densify tip (`89e6f27`, #425). Fixtures 4,893→4,905
+  (+12; 6+6). Does not touch `MODE.SNGL`, `PERCENTILE*` / `QUARTILE*`,
+  `STDEVA`, or other lanes.
+- **Names:** `MODE.MULT`, `MODE` only. Case ids avoid existing
+  `mode-mult-*` / `mode-alias-*` / `mode-matches-*` / `mode-no-duplicates`
+  rows and sibling densify lanes.
+- **Expected values:** Microsoft Support MODE.MULT / MODE / MODE.SNGL
+  published remarks, table examples and notes, plus independent
+  mode-frequency arithmetic (count occurrences; every value tied at the
+  maximum frequency for `MODE.MULT`; the unique most-frequent scalar for
+  `MODE`) — never either engine.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-18 — PERCENTILE.INC / QUARTILE.INC thin-fixture densify
 
 - **Change:** Fixtures-only densify for thin dual-engine inclusive percentile /
