@@ -2,10 +2,10 @@
 
 Profile 7 extends the versioned generated-source dialect with `ABS` while
 leaving profiles 2–6 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v24` after profile 24; pass `--profile graph-v7` for this
+defaults to `graph-v25` after profile 25; pass `--profile graph-v7` for this
 dialect. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=7` is supplied. Current tip: [source profile 24](source-graph-v24.md).
+graph-v2 unless `version=7` is supplied. Current tip: [source profile 25](source-graph-v25.md).
 
 ## Source runtime version matrix
 

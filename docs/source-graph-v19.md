@@ -2,10 +2,10 @@
 
 Profile 19 extends the versioned generated-source dialect with `SIN` while
 leaving profiles 2–18 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v24` after profile 24; pass `--profile graph-v19` for this
+defaults to `graph-v25` after profile 25; pass `--profile graph-v19` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 24](source-graph-v24.md).
+still selects graph-v2 unless `version=19` is supplied. Current tip: [source profile 25](source-graph-v25.md).
 
 ## Source runtime version matrix
 

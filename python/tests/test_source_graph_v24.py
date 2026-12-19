@@ -134,12 +134,15 @@ def test_prior_profiles_still_refuse_non_exact_modes(tmp_path, language, version
     assert error.value.code == "unsupported_formula"
 
 
-def test_packaged_compiler_defaults_to_graph_v24(tmp_path):
+def test_packaged_compiler_still_accepts_explicit_graph_v24(tmp_path):
     source = tmp_path / "source.xlsx"
     make_workbook(source)
     bundle = tmp_path / "bundle"
     subprocess.run(
-        [sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle), "--language", "python"],
+        [
+            sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle),
+            "--language", "python", "--profile", "graph-v24",
+        ],
         check=True,
         capture_output=True,
         text=True,

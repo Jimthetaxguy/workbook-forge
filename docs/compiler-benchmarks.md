@@ -14,7 +14,7 @@ version 1 does not describe the newer source bundle version.
 
 | Product | Adoption boundary | Present foundation | Missing acceptance |
 | --- | --- | --- | --- |
-| Standalone compiler CLI/library | Workbook to executable Rust/Python to workbook, including source-language translation; no UI/server/agent required | OOXML adapters, typed models, intake CLI; older numeric-v1 lane; graph profiles 2-24 source-translating SUM, IF, IFERROR, AVERAGE, XLOOKUP (exact-linear through v23; approx/wildcard modes from v24), ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI, COS, SIN, ISNUMBER, ISTEXT, ISBLANK and ISLOGICAL across all four source routes; packaged `workbook-forge-compile` defaults to graph-v24 | General function coverage beyond those twenty-two profiles, and wider receipts |
+| Standalone compiler CLI/library | Workbook to executable Rust/Python to workbook, including source-language translation; no UI/server/agent required | OOXML adapters, typed models, intake CLI; older numeric-v1 lane; graph profiles 2-25 source-translating SUM, IF, IFERROR, AVERAGE, XLOOKUP (exact-linear through v23; approx/wildcard modes from v24), ABS, SIGN, SQRT, LOG10, INT, LN, EXP, DEGREES, RADIANS, TRUNC, PI, COS, SIN, ISNUMBER, ISTEXT, ISBLANK, ISLOGICAL and ISNA across all four source routes; packaged `workbook-forge-compile` defaults to graph-v25 | General function coverage beyond those twenty-three profiles, and wider receipts |
 | Embeddable runtime engine | Independent Rust crate or Python library with versioned values, errors, shapes, dependency edits and diagnostics | Native independent evaluators and toolkit sessions, JSON-lines operations | Full language coverage, canonical/toolkit convergence, wider fidelity and conformance evidence |
 | TypeScript integration and optional spreadsheet UI | A typed client/runtime interface over either engine | Existing [operation contract](agent-protocol.md) with request IDs, revisions, pagination and limits, and the typed client in [typescript/](../typescript/README.md) | Transport adapters beyond the Node JSON-lines process, and equivalent visible/edit/export acceptance tests |
 
@@ -112,8 +112,8 @@ on profile 12, EXP on profile 13, DEGREES on profile 14, RADIANS on
 profile 15, TRUNC on profile 16, PI on profile 17, COS on profile 18, SIN on
 profile 19, ISNUMBER on profile 20, ISTEXT on profile 21, ISBLANK on
 profile 22, and ISLOGICAL on profile 23. The packaged command
-`workbook-forge-compile` defaults to graph-v24. See
-[source profile 24](source-graph-v24.md).
+`workbook-forge-compile` defaults to graph-v25. See
+[source profile 25](source-graph-v25.md).
 
 ## Older lane: numeric-v1 executable-source slice
 
