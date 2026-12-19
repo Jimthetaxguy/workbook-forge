@@ -34,6 +34,23 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
 - **Boundary:** No `schema_version` / `model_version` bump. Landed on `main`
   after TEXTBEFORE/TEXTAFTER peel (#420).
 
+## 2026-12-18 — PERCENTILE.INC / QUARTILE.INC thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine inclusive percentile /
+  quartile leftovers `PERCENTILE.INC` / `QUARTILE.INC` left at two / two cases
+  after #355 (still thin on post–#420 integration `main`). Fixtures 4,881→4,893
+  (+12; 6+6). Based on `origin/main` @ `298c56f` (reference union/intersection
+  #422). Does not touch compatibility `PERCENTILE` / `QUARTILE`, exclusive
+  `.EXC`, `RANK.AVG`, `STDEVA`, MODE*, or other lanes.
+- **Names:** `PERCENTILE.INC`, `QUARTILE.INC` only. Case ids avoid existing
+  `percentile-inc-*` / `quartile-inc-*` rows and sibling densify lanes.
+- **Expected values:** Microsoft PERCENTILE.INC / QUARTILE.INC published
+  remarks / parameter tables and independent inclusive interpolation
+  (`pos = k·(n−1)`; `QUARTILE.INC(array,q) ≡ PERCENTILE.INC(array,q/4)`) —
+  never either engine. Prefer exact terminating values.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-17 — Evaluator peel (TEXTBEFORE/TEXTAFTER + delimiter)
 
 - **Change:** Behavior-preserving dual-engine move of `TEXTBEFORE` /
