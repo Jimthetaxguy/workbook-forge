@@ -1,4 +1,4 @@
-"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v26.
+"""Installed source compiler CLI for numeric-v1 and graph-v2 through graph-v27.
 
 Generated code has no Forge runtime dependency. Source import accepts only the
 declared versioned scaffold/dialect, never arbitrary programs. Graph-v2 adds
@@ -228,14 +228,14 @@ def _reported_failure(error: BaseException) -> tuple[str, str]:
     return code, str(error)
 
 
-def main(argv=None, *, default_profile="graph-v26"):
-    parser = argparse.ArgumentParser(description=__doc__,epilog="Graph-v5/v6/v7/v8/v9/v10/v11/v12/v13/v14/v15/v16/v17/v18/v19/v20/v21/v22/v23/v24/v25/v26 AVERAGE direct coercion is provisional: Microsoft sources conflict. Graph-v6 XLOOKUP is exact matching with forward/reverse linear search over one-dimensional referenced arrays; graph-v24 widens match_mode to -1/0/1/2 with linear search_mode 1/-1 while binary ±2 stays refused; Excel observation is unavailable. Graph-v7 adds scalar ABS; graph-v8 adds scalar SIGN; graph-v9 adds scalar SQRT; graph-v10 adds scalar LOG10; graph-v11 adds scalar INT; graph-v12 adds scalar LN; graph-v13 adds scalar EXP; graph-v14 adds scalar DEGREES; graph-v15 adds scalar RADIANS; graph-v16 adds scalar TRUNC; graph-v17 adds nullary PI; graph-v18 adds scalar COS; graph-v19 adds scalar SIN; graph-v20 adds scalar ISNUMBER; graph-v21 adds scalar ISTEXT; graph-v22 adds scalar ISBLANK; graph-v23 adds scalar ISLOGICAL; graph-v25 adds scalar ISNA; graph-v26 adds scalar ISERR. Rust emission needs an explicit writer adapter.")
+def main(argv=None, *, default_profile="graph-v27"):
+    parser = argparse.ArgumentParser(description=__doc__,epilog="Graph-v5/v6/v7/v8/v9/v10/v11/v12/v13/v14/v15/v16/v17/v18/v19/v20/v21/v22/v23/v24/v25/v26/v27 AVERAGE direct coercion is provisional: Microsoft sources conflict. Graph-v6 XLOOKUP is exact matching with forward/reverse linear search over one-dimensional referenced arrays; graph-v24 widens match_mode to -1/0/1/2 with linear search_mode 1/-1 while binary ±2 stays refused; Excel observation is unavailable. Graph-v7 adds scalar ABS; graph-v8 adds scalar SIGN; graph-v9 adds scalar SQRT; graph-v10 adds scalar LOG10; graph-v11 adds scalar INT; graph-v12 adds scalar LN; graph-v13 adds scalar EXP; graph-v14 adds scalar DEGREES; graph-v15 adds scalar RADIANS; graph-v16 adds scalar TRUNC; graph-v17 adds nullary PI; graph-v18 adds scalar COS; graph-v19 adds scalar SIN; graph-v20 adds scalar ISNUMBER; graph-v21 adds scalar ISTEXT; graph-v22 adds scalar ISBLANK; graph-v23 adds scalar ISLOGICAL; graph-v25 adds scalar ISNA; graph-v26 adds scalar ISERR; graph-v27 adds scalar ISERROR. Rust emission needs an explicit writer adapter.")
     commands = parser.add_subparsers(dest="command", required=True)
     compile_ = commands.add_parser("compile")
     compile_.add_argument("input", type=Path)
     compile_.add_argument("directory", type=Path)
     compile_.add_argument("--language", choices=SCAFFOLDS, required=True)
-    compile_.add_argument("--profile", choices=["numeric-v1", "graph-v2", "graph-v3", "graph-v4", "graph-v5", "graph-v6", "graph-v7", "graph-v8", "graph-v9", "graph-v10", "graph-v11", "graph-v12", "graph-v13", "graph-v14", "graph-v15", "graph-v16", "graph-v17", "graph-v18", "graph-v19", "graph-v20", "graph-v21", "graph-v22", "graph-v23", "graph-v24", "graph-v25", "graph-v26"], default=default_profile, help="versioned source dialect (default: %(default)s)")
+    compile_.add_argument("--profile", choices=["numeric-v1", "graph-v2", "graph-v3", "graph-v4", "graph-v5", "graph-v6", "graph-v7", "graph-v8", "graph-v9", "graph-v10", "graph-v11", "graph-v12", "graph-v13", "graph-v14", "graph-v15", "graph-v16", "graph-v17", "graph-v18", "graph-v19", "graph-v20", "graph-v21", "graph-v22", "graph-v23", "graph-v24", "graph-v25", "graph-v26", "graph-v27"], default=default_profile, help="versioned source dialect (default: %(default)s)")
     transfer = commands.add_parser("translate")
     transfer.add_argument("input", type=Path)
     transfer.add_argument("output", type=Path)

@@ -5,7 +5,8 @@
 //! WORKINGDAY*/NETWORKDAYS*, AMORLINC/AMORDEGRC, positional text/date
 //! (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared delimiter matches used by
 //! TEXTSPLIT), MOD/QUOTIENT, coupon day-count (`DAYS360`/`YEARFRAC`/`COUP*` +
-//! schedule/serial helpers), simple closed-form financial leftovers,
+//! schedule/serial helpers), TEXTJOIN/CONCAT plus the shared bounded join
+//! kernel, simple closed-form financial leftovers,
 //! discount/maturity securities, coupon-bond pricing/duration/accrued
 //! interest, and SUBTOTAL/AGGREGATE.
 //!
@@ -1309,6 +1310,78 @@ fn encode_url(text: &str) -> String {
         }
     }
     out
+}
+
+/// Joins `values` with `delimiters` used in order, one per gap, starting
+/// again at the first when they run out.
+pub(super) fn join_values_bounded(
+    values: &[&Value],
+    delimiters: &[&str],
+    ignore_empty: bool,
+    limit: usize,
+) -> Result<String, FormulaError> {
+    let delimiters = if delimiters.is_empty() {
+        &[""][..]
+    } else {
+        delimiters
+    };
+    let delimiter_units: Vec<usize> = delimiters
+        .iter()
+        .map(|delimiter| utf16_text_units(delimiter))
+        .collect();
+    let mut units = 0usize;
+    let mut included = 0usize;
+    for value in values {
+        if ignore_empty && value_is_empty_text(value) {
+            continue;
+        }
+        if included > 0 {
+            units = units.saturating_add(delimiter_units[(included - 1) % delimiters.len()]);
+        }
+        units = units.saturating_add(value_text_units(value));
+        check_text_units(units, limit)?;
+        included += 1;
+    }
+
+    let mut output = String::new();
+    let mut written = 0usize;
+    for value in values {
+        if ignore_empty && value_is_empty_text(value) {
+            continue;
+        }
+        if written > 0 {
+            output.push_str(delimiters[(written - 1) % delimiters.len()]);
+        }
+        push_value_text(&mut output, value)?;
+        written += 1;
+    }
+    Ok(output)
+}
+
+// TEXTJOIN / CONCAT (peeled from lib.rs eval_call match arms). Caller keeps
+// arity / flatten / first-error / range-array gates in lib.rs.
+
+pub(super) fn textjoin_call(values: &[CalcValue]) -> Result<Value, FormulaError> {
+    // Microsoft's example 3 joins with a range of delimiters, used in
+    // order and started again at the first when they run out.
+    let delimiters = flatten(values[0].clone())
+        .iter()
+        .map(to_text)
+        .collect::<Result<Vec<_>, _>>()?;
+    let delimiters: Vec<&str> = delimiters.iter().map(String::as_str).collect();
+    let ignore_empty = match &values[1] {
+        CalcValue::Scalar(value) | CalcValue::Referenced(value) => truthy(value)?,
+        CalcValue::Range(_) | CalcValue::Array(_) => return Err(FormulaError::Value),
+    };
+    let parts: Vec<Value> = values[2..].iter().cloned().flat_map(flatten).collect();
+    let parts: Vec<&Value> = parts.iter().collect();
+    let result = join_values_bounded(&parts, &delimiters, ignore_empty, MAX_TEXT_LENGTH_UNITS)?;
+    Ok(Value::Text(result))
+}
+
+pub(super) fn concat_call(flat: &[Value]) -> Result<Value, FormulaError> {
+    let values: Vec<&Value> = flat.iter().collect();
+    join_values_bounded(&values, &[""], false, MAX_TEXT_LENGTH_UNITS).map(Value::Text)
 }
 
 pub(super) fn text_call(

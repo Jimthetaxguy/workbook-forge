@@ -20,6 +20,40 @@ The 2026-09-28 documentation review removed personal conversation references and
 
 Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch loop (the 65-function baseline). Slice *N* for *N* from 11 to 23 is Run *N*−10. From Run 14 onward the notes use run numbers only.
 
+## 2026-12-19 — Evaluator peel (TEXTJOIN/CONCAT)
+
+- **Change:** Behavior-preserving dual-engine move of `TEXTJOIN` / `CONCAT`
+  bodies and the shared bounded join kernel (`_join_text_bounded` /
+  `join_values_bounded`) into `worksheet_functions._text_join_concat_call` /
+  `textjoin_call` + `concat_call` + `join_values_bounded`. Thin `_function` /
+  `eval_call` arms keep arity / first-error / flatten / range-array gates in
+  the entry modules. `CONCATENATE` and `&` call the relocated kernel. No
+  fixture / catalog / version churn; neighbors (coupon day-count,
+  `MOD`/`QUOTIENT`, positional LEFT…EOMONTH, TEXTBEFORE/TEXTAFTER, TEXTSPLIT,
+  WEEK*, DATEVALUE, MATCH/VLOOKUP) untouched.
+- **Expected values:** Unchanged — Microsoft / Excel / independent arithmetic
+  only; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. Branched from
+  `main` after coupon peel (#431) and source profile 26 (#429).
+
+## 2026-12-19 — PERCENTILE / QUARTILE thin-fixture densify
+
+- **Change:** Fixtures-only densify for thin dual-engine inclusive-cutoff
+  compatibility aliases `PERCENTILE` / `QUARTILE` left at three / three cases
+  on `origin/main` @ `ac703a0` (ISERR profile 26 #429 / coupon peel #431).
+  Fixtures 4,905→4,917 (+12; 6+6). Does not touch `PERCENTILE.INC` / `QUARTILE.INC`,
+  exclusive `.EXC` names, `RANK*`, `STDEVA`, or other lanes.
+- **Names:** `PERCENTILE`, `QUARTILE` only. Case ids avoid existing
+  `percentile-alias-*` / `percentile-matches-*` / `percentile-k-out-of-range`
+  / `quartile-alias-*` / `quartile-matches-*` / `quartile-quart-out-of-range`
+  rows and sibling densify lanes.
+- **Expected values:** Microsoft Support PERCENTILE / QUARTILE published
+  remarks, parameter tables and example digits, plus independent inclusive
+  interpolation (`pos = k·(n−1)`; `QUARTILE(array,q) ≡ PERCENTILE(array,q/4)`
+  for `q∈{0,1,2,3,4}`) — never either engine. Prefer exact terminating values.
+- **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
+  `schema_version` / `model_version` bump.
+
 ## 2026-12-18 — Evaluator peel (coupon day-count)
 
 - **Change:** Behavior-preserving dual-engine move of `DAYS360` / `YEARFRAC` /
@@ -310,6 +344,22 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   and independent exact boolean truth-table arithmetic — never either engine.
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
+
+## 2026-12-19 — Source compiler profile 27 ISERROR
+
+- **Change:** Added scalar `ISERROR` to generated-source profile 27 for
+  independent Rust and Python runtimes. Profiles 2–26 stay frozen (including
+  ISERR, ISNA and XLOOKUP mode widening). Packaged CLI default moves to
+  `graph-v27`. `iserror_value` type-tests the evaluated value after `unref`:
+  TRUE for every supported Excel error, including `#N/A`; numbers, text,
+  blanks, and logicals → FALSE (errors do not propagate). Ranges refused at
+  compile time (`unsupported_shape`); wrong arity → `unsupported_formula`.
+  Third `ISERR*` step on the source route; leaves `NA()` for a later profile.
+- **Expected values:** Microsoft IS functions Example 2 + catalog
+  `semantic_specs.ISERROR` on `fixtures/iserror-source-cases.v1.json` — exact
+  booleans from cell-held errors and error literals; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. No engine /
+  densify / simplify / Rank 13 edits.
 
 ## 2026-12-18 — Source compiler profile 26 ISERR
 

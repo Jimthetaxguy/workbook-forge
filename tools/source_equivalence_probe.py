@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 26.
+"""Engine versus generated-runtime equivalence matrix for source profile 27.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 26
+SOURCE_PROFILE = 27
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -688,6 +688,27 @@ CASES = [
          "independent / IS-family: blanks are not errors"),
     Case("ISERR", "name_error_true", "=ISERR(#NAME?)", {}, True,
          "Microsoft IS taxonomy / catalog: ISERR matches #NAME?"),
+    # ISERROR (profile 27) — any supported error including #N/A; other values return FALSE
+    Case("ISERROR", "ms_ref_true", "=ISERROR(A4)", {"A4": error("#REF!"), "A6": error("#N/A")}, True,
+         "Microsoft IS functions Example 2: ISERROR on #REF! is TRUE"),
+    Case("ISERROR", "ms_na_cell_true", "=ISERROR(A6)", {"A4": error("#REF!"), "A6": error("#N/A")}, True,
+         "Microsoft IS taxonomy: ISERROR matches #N/A; Example 2 does not print this cell"),
+    Case("ISERROR", "value_error_true", "=ISERROR(#VALUE!)", {}, True,
+         "Microsoft IS taxonomy / catalog: ISERROR matches #VALUE!"),
+    Case("ISERROR", "error_literal_na", "=ISERROR(#N/A)", {}, True,
+         "Microsoft / catalog: ISERROR matches #N/A"),
+    Case("ISERROR", "null_error_true", "=ISERROR(#NULL!)", {}, True,
+         "Microsoft IS taxonomy / catalog: ISERROR matches #NULL!"),
+    Case("ISERROR", "div0_calculation_true", "=ISERROR(1/0)", {}, True,
+         "independent: division by zero yields #DIV/0!, which ISERROR matches"),
+    Case("ISERROR", "number_false", "=ISERROR(42)", {}, False,
+         "Microsoft IS functions: non-error values return FALSE"),
+    Case("ISERROR", "logical_false", "=ISERROR(TRUE)", {}, False,
+         "independent / IS-family: logicals are not errors"),
+    Case("ISERROR", "blank_false", "=ISERROR(A1)", {"A1": None}, False,
+         "independent / IS-family: blanks are not errors"),
+    Case("ISERROR", "name_error_true", "=ISERROR(#NAME?)", {}, True,
+         "Microsoft IS taxonomy / catalog: ISERROR matches #NAME?"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

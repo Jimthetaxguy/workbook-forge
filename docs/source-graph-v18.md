@@ -2,10 +2,10 @@
 
 Profile 18 extends the versioned generated-source dialect with `COS` while
 leaving profiles 2–17 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v26` after profile 26; pass `--profile graph-v18` for this
+defaults to `graph-v27` after profile 27; pass `--profile graph-v18` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=18` is supplied. Current tip: [source profile 26](source-graph-v26.md).
+still selects graph-v2 unless `version=18` is supplied. Current tip: [source profile 27](source-graph-v27.md).
 
 ## Source runtime version matrix
 

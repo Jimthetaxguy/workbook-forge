@@ -2,10 +2,10 @@
 
 Profile 10 extends the versioned generated-source dialect with `LOG10` while
 leaving profiles 2–9 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v26` after profile 26; pass `--profile graph-v10` for this
+defaults to `graph-v27` after profile 27; pass `--profile graph-v10` for this
 profile. The compatibility launcher `tools/source_compiler.py` keeps its
 numeric-v1 default. The Python library's `compile_workbook()` API still selects
-graph-v2 unless `version=10` is supplied. Current tip: [source profile 26](source-graph-v26.md).
+graph-v2 unless `version=10` is supplied. Current tip: [source profile 27](source-graph-v27.md).
 
 ## Source runtime version matrix
 
