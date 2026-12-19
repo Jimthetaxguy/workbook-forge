@@ -9310,7 +9310,16 @@ def _hypothesis_call(
         else:
             if count < 2:
                 return ErrorValue("#DIV/0!", f"{name} needs more numbers")
-            variance = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            # delta * delta (not ** 2): multiply overflows to infinity rather than
+            # OverflowError. A non-finite sample variance is #NUM!, matching
+            # _variance_or_stdev; variance <= 0 stays #DIV/0!.
+            squares = 0.0
+            for number in numbers:
+                delta = number - mean
+                squares += delta * delta
+            variance = squares / (count - 1)
+            if not math.isfinite(variance):
+                return ErrorValue("#NUM!", "result is outside the supported numeric range")
             if variance <= 0:
                 return ErrorValue("#DIV/0!", f"{name} sample variance is zero")
             sigma = math.sqrt(variance)

@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "c83d861641915f3372d76968c0d71818168a430ec56303d2e994a472f48251f5",
+  "formula_fixture_sha256": "2f6cd5e2a37779036121bfc4322038f4663d856106da8dc90b2b31e18c93ee96",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -22178,6 +22178,7 @@
         "z-test-microsoft-mean-4",
         "z-test-microsoft-mean-6",
         "z-test-microsoft-two-tail-4",
+        "z-test-overflow-num",
         "z-test-sigma-arg",
         "ztest-matches-z-test"
       ],
@@ -22213,7 +22214,8 @@
       "shared_case_ids": [
         "ztest-alias-microsoft",
         "ztest-matches-z-test",
-        "ztest-ms-mean-6"
+        "ztest-ms-mean-6",
+        "ztest-overflow-num"
       ],
       "languages": {
         "python": {
