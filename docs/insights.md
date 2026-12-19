@@ -183,11 +183,11 @@ Measured sizes: [`insights-audit.generated.md`](insights-audit.generated.md).
 
 | | |
 | --- | --- |
-| **Status** | Ninth extract: dual-engine `MOD`/`QUOTIENT` into `worksheet_functions._mod_quotient_call` / `mod_quotient_call`. Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, Rust+Python positional text/date (`LEFT`…`EOMONTH`), TEXTBEFORE/TEXTAFTER (+ delimiter matches), and Rank 13 family dispatch. Remaining debt: coupon day-count helpers (after simplify ladder); optional TEXTJOIN/CONCAT; mega-collector unification is a follow-up. |
+| **Status** | Tenth extract: dual-engine coupon day-count (`DAYS360`/`YEARFRAC`/`COUP*` + schedule/serial helpers) into `worksheet_functions._day_count_coupon_call` / `day_count_call` + `coupon_call`. Earlier peels covered scalar math/XOR/bit, TVM, NPER/depreciation/VDB, `WORKDAY*`/`NETWORKDAYS*`, AMOR*, Rust+Python positional text/date (`LEFT`…`EOMONTH`), TEXTBEFORE/TEXTAFTER (+ delimiter matches), MOD/QUOTIENT, and Rank 13 family dispatch. Remaining debt: optional TEXTJOIN/CONCAT; mega-collector unification is a follow-up. |
 | **Evidence** | Appendix paired sizes for `__init__.py`/`lib.rs` and `worksheet_functions.py`/`worksheet_functions.rs`. |
-| **Impact** | MOD/QUOTIENT bodies aligned in `worksheet_functions`; further family extracts still available. |
-| **Effort** | Remaining program `S`–`M`. |
-| **PR slice** | Next optional: coupon day-count helpers from entry modules (after `#403` ladder); optional TEXTJOIN/CONCAT; mega-collector mode-flagged unification (Rank 13 PR2). |
+| **Impact** | Coupon day-count entry helpers aligned in `worksheet_functions`; backward `__init__` imports closed. |
+| **Effort** | Remaining program `S`. |
+| **PR slice** | Optional TEXTJOIN/CONCAT arms; mega-collector mode-flagged unification (Rank 13 PR2). |
 
 ### P1-B2 — Toolkit / XLSX twins oversized and skewed ~~(xlsx seam split landed)~~
 
