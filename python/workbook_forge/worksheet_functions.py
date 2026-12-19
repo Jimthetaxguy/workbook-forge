@@ -3,8 +3,8 @@ discount/maturity, coupon-bond, SUBTOTAL/AGGREGATE, math/engineering leftovers,
 base conversion, array-shaping, scalar math (including trigonometry),
 bitwise/BASE helpers, XOR, NPER, depreciation/VDB, WORKINGDAY*/NETWORKDAYS*,
 TVM payment family (FV/PV/PMT/IPMT/PPMT/CUM*), AMORLINC/AMORDEGRC,
-positional text/date (LEFT…EOMONTH), and TEXTBEFORE/TEXTAFTER (+ shared
-delimiter matches used by TEXTSPLIT).
+positional text/date (LEFT…EOMONTH), TEXTBEFORE/TEXTAFTER (+ shared
+delimiter matches used by TEXTSPLIT), and MOD/QUOTIENT.
 
 Twin of the matching slice in ``rust/src/worksheet_functions.rs``.
 FILTER/SORT/UNIQUE/SEQUENCE/TEXTSPLIT stay in ``__init__``; TRANSPOSE and the
@@ -85,6 +85,7 @@ from . import (
     _decimal_digits,
     _excel_serial_ymd,
     _round_to_precision,
+    _round_to_whole,
     _scalar_argument,
     _scalar_arguments,
     _substitute_bounded,
@@ -6217,14 +6218,19 @@ def _aggregate_call(
         if count < 3:
             return ErrorValue("#DIV/0!", f"{name} needs more numbers")
         mean = sum(numbers) / count
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / DEVSQ / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
         if name == "SKEW":
-            sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+            sample_var = squares / (count - 1)
             if sample_var <= 0:
                 return ErrorValue("#DIV/0!", "SKEW requires positive variance")
             stdev = math.sqrt(sample_var)
             cubed = sum(((number - mean) / stdev) ** 3 for number in numbers)
             return _finite_number(count / ((count - 1) * (count - 2)) * cubed)
-        pop_var = sum((number - mean) ** 2 for number in numbers) / count
+        pop_var = squares / count
         if pop_var <= 0:
             return ErrorValue("#DIV/0!", "SKEW.P requires positive variance")
         stdev = math.sqrt(pop_var)
@@ -6235,7 +6241,12 @@ def _aggregate_call(
         if count < 4:
             return ErrorValue("#DIV/0!", "KURT needs at least four numbers")
         mean = sum(numbers) / count
-        sample_var = sum((number - mean) ** 2 for number in numbers) / (count - 1)
+        # delta * delta (not ** 2): same overflow → #NUM! path as _variance_or_stdev / DEVSQ / Rust.
+        squares = 0.0
+        for number in numbers:
+            delta = number - mean
+            squares += delta * delta
+        sample_var = squares / (count - 1)
         if sample_var <= 0:
             return ErrorValue("#DIV/0!", "KURT requires positive variance")
         stdev = math.sqrt(sample_var)
@@ -11994,6 +12005,51 @@ def _log1mexp_negative(value: float) -> float:
     if value <= math.log(2.0):
         return math.log(-math.expm1(-value))
     return math.log1p(-math.exp(-value))
+
+
+def _mod_quotient_call(name: str, args: tuple[object, ...]) -> object:
+    """MOD / QUOTIENT bodies after eager flatten (twin of Rust).
+
+    Arity / first-error / flatten stay in ``__init__._function``.
+    """
+    if name == "MOD":
+        number, divisor = _number(args[0]), _number(args[1])
+        if isinstance(number, ErrorValue):
+            return number
+        if isinstance(divisor, ErrorValue):
+            return divisor
+        try:
+            numerator, denominator = float(number), float(divisor)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "MOD arguments are outside the supported numeric range")
+        if not math.isfinite(numerator) or not math.isfinite(denominator):
+            return ErrorValue("#NUM!", "MOD arguments must be finite")
+        if denominator == 0:
+            return ErrorValue("#DIV/0!", "MOD divisor is zero")
+        quotient = numerator / denominator
+        if not math.isfinite(quotient):
+            return ErrorValue("#NUM!", "MOD quotient is outside the supported numeric range")
+        result = numerator - denominator * math.floor(quotient)
+        return result if math.isfinite(result) else ErrorValue("#NUM!", "MOD result is not finite")
+    if name == "QUOTIENT":
+        number, divisor = _number(args[0]), _number(args[1])
+        if isinstance(number, ErrorValue):
+            return number
+        if isinstance(divisor, ErrorValue):
+            return divisor
+        try:
+            numerator, denominator = float(number), float(divisor)
+        except (OverflowError, TypeError, ValueError):
+            return ErrorValue("#NUM!", "QUOTIENT arguments are outside the supported numeric range")
+        if not math.isfinite(numerator) or not math.isfinite(denominator):
+            return ErrorValue("#NUM!", "QUOTIENT arguments must be finite")
+        if denominator == 0:
+            return ErrorValue("#DIV/0!", "QUOTIENT divisor is zero")
+        quotient = numerator / denominator
+        if not math.isfinite(quotient):
+            return ErrorValue("#NUM!", "QUOTIENT result is outside the supported numeric range")
+        return int(_round_to_whole(quotient, "toward-zero"))
+    return ErrorValue("#NAME?", f"unsupported function {name}")
 
 
 def _positional_text_date_call(
