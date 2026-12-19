@@ -11886,6 +11886,9 @@ pub(super) fn hypothesis_call(
                 })
                 .sum::<f64>()
                 / (count - 1.0);
+            if !variance.is_finite() {
+                return Err(FormulaError::Num);
+            }
             if variance <= 0.0 {
                 return Err(FormulaError::Div0);
             }
