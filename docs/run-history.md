@@ -310,6 +310,23 @@ Earlier notes counted "evaluator slices". Slices 2–10 predate the autoresearch
   and independent exact boolean truth-table arithmetic — never either engine.
 - **Boundary:** Fixtures/docs/coverage regen only. No engine edits; no
   `schema_version` / `model_version` bump.
+
+## 2026-12-18 — Source compiler profile 26 ISERR
+
+- **Change:** Added scalar `ISERR` to generated-source profile 26 for
+  independent Rust and Python runtimes. Profiles 2–25 stay frozen (including
+  ISNA and XLOOKUP mode widening). Packaged CLI default moves to `graph-v26`.
+  `iserr_value` type-tests the evaluated value after `unref`: TRUE for every
+  supported Excel error except `#N/A`; `#N/A`, numbers, text, blanks, and
+  logicals → FALSE (errors do not propagate). Ranges refused at compile time
+  (`unsupported_shape`); wrong arity → `unsupported_formula`. Second `ISERR*`
+  step on the source route; leaves `ISERROR` / `NA()` for later profiles.
+- **Expected values:** Microsoft IS functions Example 2 + catalog
+  `semantic_specs.ISERR` on `fixtures/iserr-source-cases.v1.json` — exact
+  booleans from cell-held errors and error literals; never either engine.
+- **Boundary:** No `schema_version` / `model_version` bump. No engine /
+  densify / simplify / Rank 13 edits.
+
 ## 2026-12-18 — Source compiler profile 25 ISNA
 
 - **Change:** Added scalar `ISNA` to generated-source profile 25 for

@@ -2,17 +2,18 @@
 
 Profile 25 extends the versioned generated-source dialect with `ISNA` while
 leaving profiles 2–24 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v25`; pass `--profile graph-v25` explicitly when needed.
-The compatibility launcher `tools/source_compiler.py` keeps its numeric-v1
-default. The Python library's `compile_workbook()` API still selects graph-v2
-unless `version=25` is supplied.
+defaults to `graph-v26` after profile 26; pass `--profile graph-v25` for this
+dialect. The compatibility launcher `tools/source_compiler.py` keeps its
+numeric-v1 default. The Python library's `compile_workbook()` API still selects
+graph-v2 unless `version=25` is supplied. Current tip:
+[source profile 26](source-graph-v26.md).
 
 ## Source runtime version matrix
 
 Each profile embeds an independent stdlib runtime template. Profiles are
 additive and frozen once shipped; prefer a new profile over editing an older
 template. Profiles 3–25 are stored as unified diffs layered on profile 2 and
-assembled by `source_graph.template`.
+assembled by `source_graph.template`. Later profile 26 adds scalar `ISERR`.
 
 | Profile | Python template | Rust template | Doc | Notable dialect |
 | --- | --- | --- | --- | --- |
@@ -40,6 +41,7 @@ assembled by `source_graph.template`.
 | 23 | `source_runtime_v23.py.udiff` | `source_runtime_v23.rs.udiff` | [source-graph-v23.md](source-graph-v23.md) | Scalar ISLOGICAL |
 | 24 | `source_runtime_v24.py.udiff` | `source_runtime_v24.rs.udiff` | [source-graph-v24.md](source-graph-v24.md) | XLOOKUP approx / wildcard |
 | 25 | `source_runtime_v25.py.udiff` | `source_runtime_v25.rs.udiff` | this page | Scalar ISNA |
+| 26 | `source_runtime_v26.py.udiff` | `source_runtime_v26.rs.udiff` | [source-graph-v26.md](source-graph-v26.md) | Scalar ISERR |
 
 ```sh
 workbook-forge-compile compile input.xlsx bundle --language rust --profile graph-v25

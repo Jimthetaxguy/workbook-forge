@@ -118,12 +118,15 @@ def test_packaged_compiler_still_accepts_explicit_graph_v24_for_xlookup_modes(tm
     assert json.loads((bundle / "manifest.json").read_text())["source_subset_version"] == 24
 
 
-def test_packaged_compiler_defaults_to_graph_v25(tmp_path):
+def test_packaged_compiler_still_accepts_explicit_graph_v25(tmp_path):
     source = tmp_path / "source.xlsx"
     make_workbook(source)
     bundle = tmp_path / "bundle"
     subprocess.run(
-        [sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle), "--language", "python"],
+        [
+            sys.executable, "-m", "workbook_forge.source_cli", "compile", str(source), str(bundle),
+            "--language", "python", "--profile", "graph-v25",
+        ],
         check=True,
         capture_output=True,
         text=True,

@@ -1,4 +1,4 @@
-"""Engine versus generated-runtime equivalence matrix for source profile 24.
+"""Engine versus generated-runtime equivalence matrix for source profile 26.
 
 Nobody had measured whether the generated profile runtimes agree with the
 engines. This module holds the case table, runs every case through each
@@ -65,7 +65,7 @@ from workbook_forge.xlsx import export_xlsx
 
 SHEET = "Calc"
 TARGET = "D1"
-SOURCE_PROFILE = 25
+SOURCE_PROFILE = 26
 UNAVAILABLE = "unavailable"
 CELL_COLUMNS = ("python_session", "rust_engine", "generated_python", "generated_rust")
 COLUMNS = ("python_engine", *CELL_COLUMNS)
@@ -671,6 +671,23 @@ CASES = [
          "independent / IS-family: logicals are not #N/A"),
     Case("ISNA", "blank_false", "=ISNA(A1)", {"A1": None}, False,
          "independent / IS-family: blanks are not #N/A"),
+    # ISERR (profile 26) — any supported error except #N/A; other values return FALSE
+    Case("ISERR", "ms_ref_true", "=ISERR(A4)", {"A4": error("#REF!"), "A6": error("#N/A")}, True,
+         "Microsoft IS taxonomy: ISERR is TRUE for any supported error except #N/A; #REF! qualifies"),
+    Case("ISERR", "ms_na_cell_false", "=ISERR(A6)", {"A4": error("#REF!"), "A6": error("#N/A")}, False,
+         "Microsoft IS functions Example 2: ISERR on #N/A is FALSE"),
+    Case("ISERR", "value_error_true", "=ISERR(#VALUE!)", {}, True,
+         "Microsoft IS taxonomy / catalog: ISERR matches #VALUE!"),
+    Case("ISERR", "error_literal_na", "=ISERR(#N/A)", {}, False,
+         "Microsoft / catalog: ISERR excludes #N/A"),
+    Case("ISERR", "number_false", "=ISERR(42)", {}, False,
+         "Microsoft IS functions: non-error values return FALSE"),
+    Case("ISERR", "logical_false", "=ISERR(TRUE)", {}, False,
+         "independent / IS-family: logicals are not errors"),
+    Case("ISERR", "blank_false", "=ISERR(A1)", {"A1": None}, False,
+         "independent / IS-family: blanks are not errors"),
+    Case("ISERR", "name_error_true", "=ISERR(#NAME?)", {}, True,
+         "Microsoft IS taxonomy / catalog: ISERR matches #NAME?"),
     # Operators of the profile dialect: + - * / unary signs and the six comparisons
     Case("OPERATORS", "arithmetic_precedence", "=1+2*3-8/4", {}, 5.0,
          "1 + 6 - 2 = 5"),

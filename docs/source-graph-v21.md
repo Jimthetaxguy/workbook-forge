@@ -2,10 +2,10 @@
 
 Profile 21 extends the versioned generated-source dialect with `ISTEXT` while
 leaving profiles 2–20 unchanged. The packaged `workbook-forge-compile` command
-defaults to `graph-v25` after profile 25; pass `--profile graph-v21` for this
+defaults to `graph-v26` after profile 26; pass `--profile graph-v21` for this
 profile. The compatibility launcher `tools/source_compiler.py`
 keeps its numeric-v1 default. The Python library's `compile_workbook()` API
-still selects graph-v2 unless `version=21` is supplied. Current tip: [source profile 25](source-graph-v25.md).
+still selects graph-v2 unless `version=21` is supplied. Current tip: [source profile 26](source-graph-v26.md).
 
 ## Source runtime version matrix
 
