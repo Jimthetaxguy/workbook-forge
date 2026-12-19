@@ -1,0 +1,16 @@
+--- source_runtime_v26.rs
++++ source_runtime_v27.rs
+@@ -1,4 +1,4 @@
+-// Embedded independent Rust runtime for generated source profile v26.
++// Embedded independent Rust runtime for generated source profile v27.
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+ #[derive(Clone, Debug)]
+@@ -161,6 +161,7 @@
+ fn islogical_value(value: V) -> V { match unref(value) { V::B(_) => boolean(true), _ => boolean(false) } }
+ fn isna_value(value: V) -> V { match unref(value) { V::E(ref code) if code == "#N/A" => boolean(true), _ => boolean(false) } }
+ fn iserr_value(value: V) -> V { match unref(value) { V::E(ref code) if matches!(code.as_str(), "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#CALC!" | "#NULL!" | "#SPILL!") => boolean(true), _ => boolean(false) } }
++fn iserror_value(value: V) -> V { match unref(value) { V::E(ref code) if matches!(code.as_str(), "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#CALC!" | "#NULL!" | "#SPILL!") => boolean(true), _ => boolean(false) } }
+ fn if_value<Y,N>(condition: V, engine: &mut Engine, yes:Y, no:N) -> V
+ where Y:FnOnce(&mut Engine)->V, N:FnOnce(&mut Engine)->V {
+     let truth=match unref(condition) {

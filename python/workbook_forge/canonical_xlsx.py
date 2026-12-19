@@ -39,6 +39,7 @@ from workbook_forge.workbook import (
     _cell_position,
     _q,
     link_new,
+    require_safe_zip_member_name,
 )
 from workbook_forge.xlsx import _fresh_parts, _styles, _xml
 
@@ -128,6 +129,7 @@ def export_canonical(
         seed, staged = Path(folder) / "seed.xlsx", Path(folder) / "result.xlsx"
         with zipfile.ZipFile(seed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for part, data in parts.items():
+                require_safe_zip_member_name(part)
                 archive.writestr(part, data)
         with Package.open(seed) as package:
             for (sheet, address), value in caches.items():
