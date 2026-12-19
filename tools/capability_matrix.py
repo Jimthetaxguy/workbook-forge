@@ -57,8 +57,8 @@ Rules, in the order the code applies them:
    ``supported`` evaluate rows and is ``none`` on ``untested``,
    ``not-applicable`` and emit-source rows.
    ``emit-source`` on the source routes is ``supported`` for
-   ``FUNCTIONS_BY_VERSION[26]`` and otherwise the refusal source_graph.py raises
-  for any other call; ``evaluate`` there is ``untested`` for those twenty-four and
+   ``FUNCTIONS_BY_VERSION[27]`` and otherwise the refusal source_graph.py raises
+  for any other call; ``evaluate`` there is ``untested`` for those twenty-five and
   ``not-applicable`` for the rest. Package operations are claims about corpus
   categories, so they are ``not-applicable`` for a function.
 3. Categories take each engine's outcome from the report: ``py_toolkit`` is
@@ -145,7 +145,7 @@ ENGINE_ROUTES = {
 }
 FUNCTION_STATUS_LANGUAGE = {"python-toolkit": "python", "python-canonical": "python", "rust": "rust"}
 SOURCE_ROUTES = ("source-python", "source-rust")
-SOURCE_PROFILE = 26
+SOURCE_PROFILE = 27
 # Agent operation `effect` -> matrix operation (catalog/agent-operations.json).
 AGENT_EFFECTS = {"read": "inspect", "preview": "edit", "edit": "edit", "write_file": "export"}
 # Browser command -> matrix operation. None marks session lifecycle commands
