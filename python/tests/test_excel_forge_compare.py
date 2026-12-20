@@ -37,6 +37,16 @@ def test_builtin_cases_validate_and_include_the_index_row_case():
     "=INFO(\"directory\")",
     "=[Book1.xlsx]Sheet1!A1",
     "=SUM(A1)\n",
+    # Excel's parser accepts the storage spelling of a function name.
+    '=_xlfn.WEBSERVICE("https://example.com")',
+    "=_xlfn._xlws.FILTERXML(1,2)",
+    # LAMBDA helpers take a function as a value, with no parenthesis after its name.
+    '=MAP({"https://example.com"},WEBSERVICE)',
+    '=LET(w,WEBSERVICE,w("https://example.com"))',
+    # A workbook link written without brackets, and a reference built from text at run time.
+    "=Budget.xlsx!Total",
+    "='Budget.xlsm'!Total",
+    '=INDIRECT(CHAR(91)&"Budget.xlsx"&CHAR(93)&"Sheet1!A1")',
 ])
 def test_cases_that_reach_outside_the_workbook_are_refused(formula):
     with pytest.raises(ValueError):
@@ -127,7 +137,11 @@ def test_typed_comparison_rules():
     assert not eq({"type": "number", "value": 1.0}, {"type": "boolean", "value": True})
     assert eq({"type": "number", "value": 1.0}, {"type": "number", "value": 1.0 + 1e-12})
     assert not eq({"type": "number", "value": 0.692951913}, {"type": "number", "value": 0.692951912})
-    assert compare._typed("#N/A") == {"type": "error", "value": "#N/A"}
+    # Forge marks errors; a plain "#N/A" string is the text ="#N/A" returns.
+    assert compare._typed({"error": "#N/A"}) == {"type": "error", "value": "#N/A"}
+    assert compare._typed("#N/A") == {"type": "text", "value": "#N/A"}
+    # Case files and the Excel web results write an error as its bare name.
+    assert compare._authored("#N/A") == {"type": "error", "value": "#N/A"}
     one, two = {"type": "number", "value": 1.0}, {"type": "number", "value": 2.0}
     na = {"type": "error", "value": "#N/A"}
     # A single row broadcasts down; past the end of a longer result is #N/A.
@@ -168,3 +182,105 @@ def test_evals_cases_keep_the_web_value_and_scoreboard_status(tmp_path):
     assert [case["id"] for case in cases] == ["POWER_zero_to_zero"]
     assert cases[0]["excel_web"] == [[{"type": "error", "value": "#NUM!"}]]
     assert cases[0]["source"]["scoreboard_status"] == {"python": "mismatch", "rust": "mismatch"}
+
+
+def _fake_excel(monkeypatch, entered, saved):
+    """Stand in for osascript and the saved workbook, so the observed path runs without Excel."""
+    class Done:
+        returncode = 0
+        stderr = ""
+        stdout = ("excel_version=16.0\ncalculation_version=1\ndate_1904=false\n"
+                  "precision_as_displayed=false\nowned_workbook_closed=true\nENTERED\n"
+                  + "".join(f"{sheet}\t{formula}\n" for sheet, formula in entered.items()))
+    monkeypatch.setattr(compare.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(compare, "read_saved_results", lambda path, cases, mode: {
+        case["id"]: dict(saved[case["id"]]) for case in cases})
+    monkeypatch.setattr(compare, "_bundle_version", lambda: "16.0 (test)")
+    monkeypatch.setattr(compare, "forge_provenance", lambda: {"version": None, "commit": "abc"})
+
+
+def _saved(value, unchanged=True):
+    return {"inputs_unchanged": unchanged, "saved_formula": None, "array_ref": None,
+            "dynamic_array": False, "cells": [[value]]}
+
+
+def test_observed_run_judges_acceptance_by_the_placeholder_not_the_text(tmp_path, monkeypatch):
+    cases = [_case(id="normalized", formula="=SUM(A1:A2)+.5"),
+             _case(id="refused", formula="=SUM(A1:A2"),
+             _case(id="moved", formula="=A1")]
+    three_and_half = {"type": "number", "value": 3.5}
+    _fake_excel(monkeypatch,
+                {"c001": "=SUM(A1:A2)+0.5", "c002": "=0." + compare.PLACEHOLDER, "c003": "=A1"},
+                {"normalized": _saved(three_and_half), "refused": _saved({"type": "number", "value": 0.9}),
+                 "moved": _saved({"type": "number", "value": 1.0}, unchanged=False)})
+    _, receipt = compare.run_compare(cases, tmp_path, mode="dynamic", run_excel=True)
+    by_id = {item["id"]: item for item in receipt["results"]}
+    # Excel rewrote .5 as 0.5: still accepted, and Forge's 3.5 agrees.
+    assert by_id["normalized"]["excel"]["formula_accepted"]
+    assert not by_id["normalized"]["excel"]["formula_text_matches"]
+    assert set(by_id["normalized"]["verdict"].values()) == {"agree"}
+    assert set(by_id["refused"]["verdict"].values()) <= {"both_reject", "excel_rejected_formula"}
+    assert set(by_id["moved"]["verdict"].values()) == {"excel_inputs_changed"}
+    assert receipt["status"] == "failed" and receipt["cases_with_changed_inputs"] == ["moved"]
+    assert receipt["safety"]["global_settings_written"] is True
+
+
+def test_metadata_without_a_close_confirmation_is_refused():
+    with pytest.raises(ValueError, match="owned_workbook_closed"):
+        compare.parse_script_output("excel_version=1\ncalculation_version=1\ndate_1904=false\n"
+                                    "precision_as_displayed=false\nENTERED\n")
+
+
+def _receipt(mode, verdicts, excel_value, forge_value=3.0):
+    cells = [[{"type": "number", "value": excel_value}]] if excel_value is not None else None
+    return {
+        "mode": mode, "recorded_at_utc": "2026-12-20T00:00:00+00:00",
+        "os": {"macos_version": "27.2"}, "forge": {"commit": "abc"},
+        "excel": {"app_bundle_version": "16.0 (test)", "calculation_version": "1"},
+        "results": [{
+            "id": case_id, "formula": "=X()", "setup_cells": {}, "source": {"kind": "builtin"},
+            "excel": {"cells": cells, "saved_formula": None, "dynamic_array": False},
+            "forge": {"python": {"status": "value", "cells": [[{"type": "number", "value": forge_value}]]}},
+            "verdict": {"python": verdict},
+        } for case_id, verdict in verdicts.items()],
+    }
+
+
+def test_fixture_merge_keeps_other_keys_and_labels_only_real_agreement(tmp_path):
+    fixture = tmp_path / "cases.json"
+    fixture.write_text(json.dumps({"schema_version": 1, "cases": [{"id": "kept"}]}))
+    compare.update_fixture(fixture, [
+        _receipt("dynamic", {"a": "disagree", "b": "disagree"}, 4.0),
+        _receipt("legacy", {"a": "agree", "b": "excel_rejected_formula"}, 3.0),
+    ], tmp_path / "outside")
+    data = json.loads(fixture.read_text())
+    assert data["cases"] == [{"id": "kept"}]
+    entries = {entry["id"]: entry for entry in data["excel_forge_conflicts"]["cases"]}
+    assert entries["a"]["excel"] == {"dynamic": "4", "legacy": "3 (agrees)"}
+    assert entries["b"]["excel"]["legacy"] == "3 (excel_rejected_formula)"
+    assert entries["a"]["conflict_in"] == ["dynamic"]
+    # A folder outside the checkout is not written into a committed file.
+    assert "receipts" not in data["excel_forge_conflicts"]["observed_with"]
+
+
+def test_fixture_merge_keeps_conflicts_a_later_run_did_not_observe(tmp_path):
+    fixture = tmp_path / "cases.json"
+    fixture.write_text("{}")
+    compare.update_fixture(fixture, [_receipt("dynamic", {"a": "disagree", "b": "disagree"}, 4.0),
+                                     _receipt("legacy", {"a": "disagree"}, 4.0)], None)
+    first = fixture.read_text()
+    # A later legacy-only run that sees "a" agree drops legacy from it but keeps both dynamic conflicts.
+    compare.update_fixture(fixture, [_receipt("legacy", {"a": "agree"}, 3.0)], None)
+    entries = {entry["id"]: entry for entry in json.loads(fixture.read_text())["excel_forge_conflicts"]["cases"]}
+    assert set(entries) == {"a", "b"}
+    assert entries["a"]["conflict_in"] == ["dynamic"] and entries["a"]["excel"]["legacy"] == "3 (agrees)"
+    # Resolving the last conflicting mode removes the case.
+    compare.update_fixture(fixture, [_receipt("dynamic", {"a": "agree"}, 3.0)], None)
+    entries = {entry["id"] for entry in json.loads(fixture.read_text())["excel_forge_conflicts"]["cases"]}
+    assert entries == {"b"}
+    # The same receipts twice give the same file.
+    fixture.write_text("{}")
+    for _ in range(2):
+        compare.update_fixture(fixture, [_receipt("dynamic", {"a": "disagree", "b": "disagree"}, 4.0),
+                                         _receipt("legacy", {"a": "disagree"}, 4.0)], None)
+    assert fixture.read_text() == first

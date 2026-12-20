@@ -13,8 +13,10 @@ Two entry modes match the two ways a formula reaches a worksheet:
 ``dynamic``
     Range.Formula2 (dynamic-array Excel, what typing a formula does today).
     Excel's AppleScript dictionary has no ``formula2`` property, so the harness
-    enters ``=7`` and replaces ``7`` with the formula using ``formula version
-    using formula2``. An array result spills; the saved ``ref`` gives its shape.
+    enters a unique numeric placeholder and replaces it with the formula using
+    ``formula version using formula2``. An array result spills; the saved
+    ``ref`` gives its shape. Range.Replace leaves its options as Excel's next
+    Find and Replace defaults, and the receipt says so.
 ``legacy``
     Range.Formula (implicit intersection, as in a pre-365 file), or
     Range.FormulaArray over ``check_range`` for an array case.
@@ -106,9 +108,17 @@ def range_cells(reference: str) -> tuple[str, int, int]:
     return oracle._column_name(left) + str(top), bottom - top + 1, right - left + 1
 
 
+_STORAGE_PREFIX = re.compile(r"(?:_xlfn\.|_xlws\.|_xludf\.|_xlpm\.)+", re.IGNORECASE)
+
+
+def _without_strings(formula: str) -> str:
+    return re.sub(r'"(?:[^"]|"")*"', '""', formula)
+
+
 def _function_names(formula: str) -> set[str]:
-    text = re.sub(r'"(?:[^"]|"")*"', '""', formula)
-    return {name.upper() for name in re.findall(r"\b([A-Za-z_][A-Za-z0-9_.]*)\s*\(", text)}
+    """Every name token, called or not: LAMBDA helpers such as MAP and LET take a function as a value."""
+    text = _STORAGE_PREFIX.sub("", _without_strings(formula))
+    return {name.upper() for name in re.findall(r"(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_.]*)", text)}
 
 
 def _check_formula(formula: Any, where: str) -> None:
@@ -116,9 +126,16 @@ def _check_formula(formula: Any, where: str) -> None:
         raise ValueError(f"{where}: formula must be text starting with = (at most 8192 characters)")
     if any(char in formula for char in "[]|\r\n\x00"):
         raise ValueError(f"{where}: external references, DDE and line breaks are not comparison cases")
-    denied = sorted(_function_names(formula) & DENIED_FUNCTIONS)
+    names = _function_names(formula)
+    denied = sorted(names & DENIED_FUNCTIONS)
     if denied:
         raise ValueError(f"{where}: functions that reach outside the workbook are refused: {', '.join(denied)}")
+    # A sheet reference written as Book.xlsx!Name links to another workbook even without brackets.
+    if re.search(r"\.xl[a-z]*'?!", _without_strings(formula), re.IGNORECASE):
+        raise ValueError(f"{where}: references to other workbooks are refused")
+    # INDIRECT builds references from text at run time, so no static check can bound it.
+    if "INDIRECT" in names:
+        raise ValueError(f"{where}: INDIRECT is refused because its target is only known at run time")
 
 
 def validate_cases(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -207,9 +224,11 @@ def _web_cells(record: dict[str, Any], case: dict[str, Any]) -> list[list[Any]] 
         if values is None:
             return None
         _, rows, columns = range_cells(case["check_range"])
-        return [[_typed(values[r * columns + c]) for c in range(columns)] for r in range(rows)]
-    value = record.get("error") or record.get("value")
-    return [[_typed(value)]]
+        # The web results store spilled errors as their bare names, like authored values.
+        return [[_authored(values[r * columns + c]) for c in range(columns)] for r in range(rows)]
+    if record.get("error"):
+        return [[{"type": "error", "value": record["error"]}]]
+    return [[_typed(record.get("value"))]]
 
 
 # --------------------------------------------------------------------------
@@ -229,10 +248,16 @@ def _typed(value: Any) -> dict[str, Any]:
     if isinstance(value, (int, float)):
         return {"type": "number", "value": float(value)}
     if isinstance(value, str):
-        if value in ERRORS:
-            return {"type": "error", "value": value}
+        # Forge marks errors as {"error": ...}; a plain "#N/A" string is text, as in ="#N/A".
         return {"type": "text", "value": value}
     return {"type": "other", "value": repr(value)}
+
+
+def _authored(value: Any) -> dict[str, Any]:
+    """A case file or Excel-web value, where an error is written as its bare name."""
+    if isinstance(value, str) and value in ERRORS:
+        return {"type": "error", "value": value}
+    return _typed(value)
 
 
 def _grid(value: Any) -> list[list[dict[str, Any]]]:
@@ -517,7 +542,7 @@ def read_saved_results(path: Path, cases: list[dict[str, Any]], mode: str) -> di
             if isinstance(value, str) and value.startswith("="):
                 continue
             saved = oracle.normalize_cell(cells.get(address), shared)
-            if not scalar_equal(saved, _typed(value)):
+            if not scalar_equal(saved, _authored(value)):
                 changed_inputs.append(address)
         results[case["id"]] = {
             "inputs_unchanged": not changed_inputs,
@@ -595,7 +620,10 @@ def run_compare(cases: list[dict[str, Any]], output_root: Path, *, mode: str, ru
         "cases_sha256": hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest(),
         "workbook": path.name, "generated_workbook_sha256": oracle._hash(path),
         "safety": {"synthetic_only": True, "formulas_entered_by_excel": True, "calculation_scope": "owned worksheet used ranges",
-                   "global_settings_written": False, "user_workbooks_opened_or_closed": False},
+                   "global_settings_written": mode == "dynamic", "user_workbooks_opened_or_closed": False,
+                   **({"find_replace_options_left_set": "Range.Replace keeps look at part and formula version formula2 "
+                       "as Excel's next Find and Replace defaults; no cell or workbook outside the run is changed"}
+                      if mode == "dynamic" else {})},
     }
     excel_results: dict[str, dict[str, Any]] = {}
     if run_excel:
@@ -638,8 +666,11 @@ def run_compare(cases: list[dict[str, Any]], output_root: Path, *, mode: str, ru
         forge = {engine: forge_result(module, case) for engine, module in engines.items()}
         excel = excel_results.get(case["id"])
         if excel is not None:
-            # A formula Excel refused to parse leaves the placeholder behind.
-            accepted = _formula_key(excel.get("entered_formula")) == _formula_key(case["formula"])
+            # A formula Excel refused to parse leaves the placeholder (or nothing) behind. Excel may
+            # rewrite accepted text (=.5 becomes =0.5), so the text itself is not compared.
+            entered = excel.get("entered_formula") or ""
+            accepted = entered.startswith("=") and PLACEHOLDER not in entered and len(entered) > 1
+            excel["formula_text_matches"] = _formula_key(entered) == _formula_key(case["formula"])
             excel["formula_accepted"] = accepted
             if not excel["inputs_unchanged"]:
                 receipt.setdefault("cases_with_changed_inputs", []).append(case["id"])
@@ -667,7 +698,9 @@ def run_compare(cases: list[dict[str, Any]], output_root: Path, *, mode: str, ru
             if mode == "legacy" or case.get("check_range"):
                 entry["desktop_matches_web"] = web is not None and grids_equal(desk, web)
             else:
+                # Without a check range Excel web recorded only the anchor, so only that can be compared.
                 entry["desktop_matches_web"] = web is not None and grids_equal([[desk[0][0]]], [[web[0][0]]])
+                entry["desktop_matches_web_scope"] = "anchor cell"
         results.append(entry)
     if receipt.get("cases_with_changed_inputs"):
         receipt["status"] = "failed"
@@ -803,44 +836,83 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if all(r["status"] in {"prepared", "observed"} for r in receipts) else 2
 
 
+def _mode_note(item: dict[str, Any]) -> str:
+    """How one mode's observation reads in the fixture when it is not a disagreement."""
+    verdicts = set(item["verdict"].values())
+    excel = item.get("excel") or {}
+    value = describe(excel["cells"]) if excel.get("cells") is not None else "not observed"
+    if verdicts == {"agree"}:
+        return f"{value} (agrees)"
+    return f"{value} ({', '.join(sorted(verdicts))})"
+
+
+def _fixture_receipt_path(receipt_dir: Path | None) -> str | None:
+    """The receipt folder relative to the checkout, or nothing: a local path must not be committed."""
+    if receipt_dir is None:
+        return None
+    resolved = (receipt_dir if receipt_dir.is_absolute() else Path.cwd() / receipt_dir).resolve()
+    try:
+        return resolved.relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
 def update_fixture(path: Path, receipts: list[dict[str, Any]], receipt_dir: Path | None) -> None:
-    """Record Excel-vs-Forge conflicts beside, not inside, the oracle's observation corpus."""
+    """Merge Excel-vs-Forge conflicts beside, not inside, the oracle's observation corpus.
+
+    Entries are merged per case id and mode: a run updates only the modes and cases it observed,
+    so a later single-mode or --limit run never drops conflicts it did not look at. A case whose
+    every recorded mode no longer disagrees is removed.
+    """
     data = json.loads(path.read_text(encoding="utf-8"))
     first = receipts[0]
-    merged: dict[str, dict[str, Any]] = {}
+    previous = data.get("excel_forge_conflicts") or {}
+    merged: dict[str, dict[str, Any]] = {entry["id"]: entry for entry in previous.get("cases", [])}
+    for entry in merged.values():
+        # Older entries carry no conflict list: a mode without a parenthesized note was a conflict.
+        entry.setdefault("conflict_in", sorted(mode for mode, text in entry.get("excel", {}).items()
+                                               if not str(text).endswith(")")))
+    date = first["recorded_at_utc"][:10]
     for receipt in receipts:
         for item in conflicts(receipt):
-            entry = merged.setdefault(item["id"], {
-                "id": item["id"], "formula": item["formula"],
+            entry = merged.setdefault(item["id"], {"id": item["id"], "excel": {}, "conflict_in": []})
+            entry.update({
+                "formula": item["formula"],
                 **({"setup_cells": item["setup_cells"]} if item["setup_cells"] else {}),
                 **({"check_range": item["check_range"]} if "check_range" in item else {}),
-                "forge": item["forge"], "excel": {},
+                "forge": item["forge"],
                 **({"excel_web": item["excel_web"]} if "excel_web" in item else {}),
                 "source": item["source"].get("kind") if isinstance(item["source"], dict) else item["source"],
+                "observed_utc": date,
             })
             entry["excel"][item["mode"]] = item["excel"]
-    # Record agreement in a mode too, so a case that conflicts only in one mode says so.
+            entry["conflict_in"] = sorted(set(entry["conflict_in"]) | {item["mode"]})
     for receipt in receipts:
+        mode = receipt["mode"]
         for item in receipt["results"]:
-            if item["id"] in merged and receipt["mode"] not in merged[item["id"]]["excel"] and item.get("excel"):
-                merged[item["id"]]["excel"][receipt["mode"]] = describe(item["excel"]["cells"]) + " (agrees)"
-    entries = list(merged.values())
+            entry = merged.get(item["id"])
+            if entry is None or "disagree" in item["verdict"].values():
+                continue
+            entry["excel"][mode] = _mode_note(item)
+            entry["conflict_in"] = [m for m in entry["conflict_in"] if m != mode]
+    entries = [entry for entry in merged.values() if entry["conflict_in"]]
+    receipts_path = _fixture_receipt_path(receipt_dir)
     data["excel_forge_conflicts"] = {
         "description": ("Cases where Microsoft Excel Desktop's saved result differs from a Workbook Forge engine. "
                         "Each value is Excel's observation, not an expectation: it does not say which side is right. "
+                        "conflict_in names the modes that disagree; other modes carry their verdict in parentheses. "
                         "tools/excel_oracle.py does not run these; tools/excel_forge_compare.py produced them."),
         "observed_with": {
             "excel": first.get("excel", {}).get("app_bundle_version") or first.get("excel", {}).get("excel_version"),
             "calculation_version": first.get("excel", {}).get("calculation_version"),
             "os": f"macOS {first['os'].get('macos_version')}",
-            "date_utc": first["recorded_at_utc"][:10],
+            "date_utc": date,
             "forge_commit": first["forge"].get("commit"),
-            **({"receipts": str(receipt_dir.relative_to(ROOT)) if receipt_dir.is_absolute() and ROOT in receipt_dir.parents else str(receipt_dir)} if receipt_dir else {}),
+            **({"receipts": receipts_path} if receipts_path else {}),
         },
-        "cases": entries,
+        "cases": sorted(entries, key=lambda entry: entry["id"]),
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
 
 if __name__ == "__main__":
     sys.exit(main())
