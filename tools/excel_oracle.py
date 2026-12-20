@@ -26,6 +26,10 @@ import xml.sax.saxutils
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+# The observed receipt imports workbook_forge.evidence; make a plain
+# `python3 -m tools.excel_oracle` from the checkout find it, as the other tools do.
+if str(ROOT / "python") not in sys.path:
+    sys.path.insert(0, str(ROOT / "python"))
 DEFAULT_CASES = ROOT / "fixtures" / "excel-observation-cases.json"
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

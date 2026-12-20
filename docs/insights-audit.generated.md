@@ -120,8 +120,9 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 1572 | `tools/excel_oracle.py` |
+| 1576 | `tools/excel_oracle.py` |
 | 1025 | `tools/source_equivalence_probe.py` |
+| 918 | `tools/excel_forge_compare.py` |
 | 817 | `tools/corpus/shapes.py` |
 | 706 | `tools/corpus_check.py` |
 | 684 | `tools/corpus/handbuilt.py` |
@@ -134,7 +135,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 388 | `tools/bench/suites/scale.py` |
 | 327 | `tools/bench/fixtures.py` |
 | 316 | `tools/bench/suites/xlsx_write.py` |
-| 307 | `tools/accounting_corpus/evaluate.py` |
 
 ## Source-compiler runtime modules
 
