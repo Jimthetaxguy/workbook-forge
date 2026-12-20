@@ -3,15 +3,15 @@
 - Excel: 16.118 (16.118.26121439) (calculation version 191029)
 - OS: macOS 27.2 (arm64)
 - Date (UTC): 2026-12-20
-- Forge: 0.2.0 at `572c07e1f198`, engines python, rust
+- Forge: 0.2.0 at `7cad4a6c2764`, engines python, rust
 - Harness: `excel_forge_compare_v1` (`tools/excel_forge_compare.py`); formulas entered by Excel's parser, values read from Excel's saved caches.
 
 ## Mode: dynamic (observed, 61 cases)
 
 | engine | agree | both_reject | disagree |
 |---|---|---|---|
-| python | 4 | 1 | 56 |
-| rust | 4 | 1 | 56 |
+| python | 5 | 1 | 55 |
+| rust | 5 | 1 | 55 |
 
 Excel Desktop vs Excel for the web (evals oracle): 53 same, 5 different.
 
@@ -70,7 +70,6 @@ Excel Desktop vs Excel for the web (evals oracle): 53 same, 5 different.
 | TRANSPOSE_blank_cell_becomes_zero | `=TRANSPOSE(A1:B1)` | {5;0} | {5;blank} / {5;blank} | {5;0} |
 | TRIM_nonbreaking_space_not_removed | `=TRIM(CHAR(160)&"Hello"&CHAR(160))` | "†Hello†" | #VALUE! / #VALUE! | " Hello " |
 | TYPE_array | `=TYPE(A1:A3)` | 64 | #VALUE! / #VALUE! | 1 |
-| VALUETOTEXT_error_value_row_not_asserted | `=VALUETOTEXT(A5,0)` | "#VALUE!" | #VALUE! / #VALUE! | #VALUE! |
 | VARA_counts_text_as_zero | `=VARA(A1:A3)` | 4 | 2 / 2 | 4 |
 | VARPA_text_counted_as_zero | `=ROUND(VARPA(A1:A4),4)` | 1.25 | 0.6667 / 0.6667 | 1.25 |
 
@@ -78,8 +77,8 @@ Excel Desktop vs Excel for the web (evals oracle): 53 same, 5 different.
 
 | engine | agree | both_reject | disagree |
 |---|---|---|---|
-| python | 5 | 1 | 55 |
-| rust | 5 | 1 | 55 |
+| python | 6 | 1 | 54 |
+| rust | 6 | 1 | 54 |
 
 Excel Desktop vs Excel for the web (evals oracle): 54 same, 4 different.
 
@@ -137,6 +136,5 @@ Excel Desktop vs Excel for the web (evals oracle): 54 same, 4 different.
 | TRANSPOSE_blank_cell_becomes_zero | `=TRANSPOSE(A1:B1)` | {5;0} | {5;blank} / {5;blank} | {5;0} |
 | TRIM_nonbreaking_space_not_removed | `=TRIM(CHAR(160)&"Hello"&CHAR(160))` | "†Hello†" | #VALUE! / #VALUE! | " Hello " |
 | TYPE_array | `=TYPE(A1:A3)` | 1 | #VALUE! / #VALUE! | 1 |
-| VALUETOTEXT_error_value_row_not_asserted | `=VALUETOTEXT(A5,0)` | "#VALUE!" | #VALUE! / #VALUE! | #VALUE! |
 | VARA_counts_text_as_zero | `=VARA(A1:A3)` | 4 | 2 / 2 | 4 |
 | VARPA_text_counted_as_zero | `=ROUND(VARPA(A1:A4),4)` | 1.25 | 0.6667 / 0.6667 | 1.25 |

@@ -3,7 +3,7 @@
   "harness": "excel_forge_compare_v1",
   "mode": "legacy",
   "status": "observed",
-  "recorded_at_utc": "2026-12-20T19:14:35.718412+00:00",
+  "recorded_at_utc": "2026-12-20T19:20:44.800001+00:00",
   "os": {
     "system": "Darwin",
     "macos_version": "27.2",
@@ -11,8 +11,8 @@
   },
   "forge": {
     "version": "0.2.0",
-    "commit": "572c07e1f198ab419995176946cb8ddc404925ab",
-    "dirty": true,
+    "commit": "7cad4a6c2764b526f6eca06f2554b8277b3fcde3",
+    "dirty": false,
     "engines": [
       "python",
       "rust"
@@ -20,8 +20,8 @@
   },
   "case_count": 61,
   "cases_sha256": "0c3a35e2c719ec44225ccc12a14dd3a82857e51c78278b098f7586d91e51dd22",
-  "workbook": "workbook-forge-compare-legacy-9ti_bsqm.xlsx",
-  "generated_workbook_sha256": "0efba8fac12691359009c78aafb7cf68ce227e7a7bd5d4478925d776ec9d1b52",
+  "workbook": "workbook-forge-compare-legacy-sqxbukl_.xlsx",
+  "generated_workbook_sha256": "890b12b2d00e2acb45847025787bce0dbad650f1fe5c7b2ce10e263be8a99901",
   "safety": {
     "synthetic_only": true,
     "formulas_entered_by_excel": true,
@@ -39,8 +39,8 @@
     "owned_workbook_closed": "true",
     "app_bundle_version": "16.118 (16.118.26121439)"
   },
-  "saved_workbook_sha256": "b5ed33924b027a981630a86a3f35689fb6bdad71189918dcd9812fabbe2ff3a8",
-  "excel_finished_at_utc": "2026-12-20T19:14:40.035430+00:00",
+  "saved_workbook_sha256": "f9e50d162cca9e06a946d376104653924a4df57b4957bcd229a981614f1343e9",
+  "excel_finished_at_utc": "2026-12-20T19:20:49.398717+00:00",
   "results": [
     {
       "id": "INDEX_array_constant_row",
@@ -64,6 +64,7 @@
           ]
         ],
         "entered_formula": "=INDEX({1,2;3,4},2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -117,6 +118,7 @@
           ]
         ],
         "entered_formula": "=INDEX({1,2;3,4},2,1)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -184,6 +186,7 @@
           ]
         ],
         "entered_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.4,A8)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -260,6 +263,7 @@
           ]
         ],
         "entered_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.22,A8)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -328,6 +332,7 @@
           ]
         ],
         "entered_formula": "=AND(TRUE,\"abc\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -396,6 +401,7 @@
           ]
         ],
         "entered_formula": "=BINOM.INV(6,1,0.75)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -468,6 +474,7 @@
           ]
         ],
         "entered_formula": "=ROUND(CONFIDENCE.NORM(A2,A3,A4),9)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -540,6 +547,7 @@
           ]
         ],
         "entered_formula": "=ROUND(CONFIDENCE.NORM(A2,A3,50.9),9)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -608,6 +616,7 @@
           ]
         ],
         "entered_formula": "=CONFIDENCE.T(0.05,1,1)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -680,6 +689,7 @@
           ]
         ],
         "entered_formula": "=ROUND(CONFIDENCE(A2,A3,A4),9)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -752,6 +762,7 @@
           ]
         ],
         "entered_formula": "=ROUND(CONFIDENCE(A2,A3,50.9),9)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -820,6 +831,7 @@
           ]
         ],
         "entered_formula": "=COTH(2^27)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -892,6 +904,7 @@
           ]
         ],
         "entered_formula": "=CRITBINOM(A2,0,A4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -960,6 +973,7 @@
           ]
         ],
         "entered_formula": "=CSCH(2^27)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1028,6 +1042,7 @@
           ]
         ],
         "entered_formula": "=DAYS(\"15-MAR-2021\",\"1-FEB-2021\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1142,6 +1157,7 @@
           ]
         ],
         "entered_formula": "=DCOUNTA(A6:E12,,A3:F4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1210,6 +1226,7 @@
           ]
         ],
         "entered_formula": "=FDIST(15.20686486,10000000000,4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1285,6 +1302,7 @@
           ]
         ],
         "entered_formula": "=FILTER(A1:A3,B1:B3>100)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1353,6 +1371,7 @@
           ]
         ],
         "entered_formula": "=FINV(0.01,10000000000,4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1427,6 +1446,7 @@
           ]
         ],
         "entered_formula": "=GAMMA.INV(0,9,2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1501,6 +1521,7 @@
           ]
         ],
         "entered_formula": "=GAMMAINV(0,9,2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1576,6 +1597,7 @@
           ]
         ],
         "entered_formula": "=ROUND(GROWTH(B1:B3,A1:A3,4),6)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1651,6 +1673,7 @@
           ]
         ],
         "entered_formula": "=HYPGEOM.DIST(5,4,8,20,TRUE)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1726,6 +1749,7 @@
           ]
         ],
         "entered_formula": "=HYPGEOMDIST(1,0,8,20)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1801,6 +1825,7 @@
           ]
         ],
         "entered_formula": "=HYPGEOMDIST(5,4,8,20)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1869,6 +1894,7 @@
           ]
         ],
         "entered_formula": "=IMCOT(\"4+3i\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -1937,6 +1963,7 @@
           ]
         ],
         "entered_formula": "=IMSEC(\"4+3i\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2005,6 +2032,7 @@
           ]
         ],
         "entered_formula": "=IMSQRT(\"-4\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2073,6 +2101,7 @@
           ]
         ],
         "entered_formula": "=IMSQRT(\"-1\")",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2140,6 +2169,7 @@
           ]
         ],
         "entered_formula": "",
+        "formula_text_matches": false,
         "formula_accepted": false
       },
       "forge": {
@@ -2195,6 +2225,7 @@
           ]
         ],
         "entered_formula": "=ROUND(LOGINV(A2,A3,A4),10)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2263,6 +2294,7 @@
           ]
         ],
         "entered_formula": "=ROUND(LOGINV(LOGNORMDIST(4,3.5,1.2),3.5,1.2),10)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2335,6 +2367,7 @@
           ]
         ],
         "entered_formula": "=ROUND(LOGNORM.INV(A2,A3,A4),10)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2403,6 +2436,7 @@
           ]
         ],
         "entered_formula": "=ROUND(LOGNORM.INV(LOGNORM.DIST(4,3.5,1.2,TRUE),3.5,1.2),10)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2475,6 +2509,7 @@
           ]
         ],
         "entered_formula": "=MAXA(A1:A3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2547,6 +2582,7 @@
           ]
         ],
         "entered_formula": "=MINA(A1:A3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2618,6 +2654,7 @@
           ]
         ],
         "entered_formula": "=MULTINOMIAL(A1:A2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2686,6 +2723,7 @@
           ]
         ],
         "entered_formula": "=ROUND(NORMSINV(0.9088),8)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2764,6 +2802,7 @@
           ]
         ],
         "entered_formula": "=PERCENTRANK.EXC(D20:D25,7)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2843,6 +2882,7 @@
           ]
         ],
         "entered_formula": "=PERCENTRANK.INC(D20:D25,2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2911,6 +2951,7 @@
           ]
         ],
         "entered_formula": "=PERMUTATIONA(0,1)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -2979,6 +3020,7 @@
           ]
         ],
         "entered_formula": "=PERMUT(0,0)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3047,6 +3089,7 @@
           ]
         ],
         "entered_formula": "=POWER(-8,1/3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3115,6 +3158,7 @@
           ]
         ],
         "entered_formula": "=POWER(0,0)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3192,6 +3236,7 @@
           ]
         ],
         "entered_formula": "=PROB(A3:A6,D3:D6,2)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3260,6 +3305,7 @@
           ]
         ],
         "entered_formula": "=ROUND(RATE(360,-1798.65,300000)*12,4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3328,6 +3374,7 @@
           ]
         ],
         "entered_formula": "=SECH(200000000)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3396,6 +3443,7 @@
           ]
         ],
         "entered_formula": "=SORT(A1:A1)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3468,6 +3516,7 @@
           ]
         ],
         "entered_formula": "=STDEVA(A1:A3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3542,6 +3591,7 @@
           ]
         ],
         "entered_formula": "=STDEVPA(A1:A5)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3616,6 +3666,7 @@
           ]
         ],
         "entered_formula": "=SUBTOTAL(9,A1:A5)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3690,6 +3741,7 @@
           ]
         ],
         "entered_formula": "=SUMPRODUCT(--(A1:A5>2))",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3758,6 +3810,7 @@
           ]
         ],
         "entered_formula": "=T.DIST(1,0,TRUE)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3826,6 +3879,7 @@
           ]
         ],
         "entered_formula": "=ROUND(T.INV(0.5,7),12)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3894,6 +3948,7 @@
           ]
         ],
         "entered_formula": "=TINV(1.5,60)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -3978,6 +4033,7 @@
           ]
         ],
         "entered_formula": "=TRANSPOSE(A1:B1)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4062,6 +4118,7 @@
           ]
         ],
         "entered_formula": "=TRIM(CHAR(160)&\"Hello\"&CHAR(160))",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4134,6 +4191,7 @@
           ]
         ],
         "entered_formula": "=TYPE(A1:A3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4210,6 +4268,7 @@
           ]
         ],
         "entered_formula": "=VALUETOTEXT(A5,0)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4218,7 +4277,7 @@
           "cells": [
             [
               {
-                "type": "error",
+                "type": "text",
                 "value": "#VALUE!"
               }
             ]
@@ -4229,7 +4288,7 @@
           "cells": [
             [
               {
-                "type": "error",
+                "type": "text",
                 "value": "#VALUE!"
               }
             ]
@@ -4237,8 +4296,8 @@
         }
       },
       "verdict": {
-        "python": "disagree",
-        "rust": "disagree"
+        "python": "agree",
+        "rust": "agree"
       },
       "excel_web": [
         [
@@ -4282,6 +4341,7 @@
           ]
         ],
         "entered_formula": "=VARA(A1:A3)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4355,6 +4415,7 @@
           ]
         ],
         "entered_formula": "=ROUND(VARPA(A1:A4),4)",
+        "formula_text_matches": true,
         "formula_accepted": true
       },
       "forge": {
@@ -4398,14 +4459,14 @@
   ],
   "summary": {
     "python": {
-      "agree": 5,
+      "agree": 6,
       "both_reject": 1,
-      "disagree": 55
+      "disagree": 54
     },
     "rust": {
-      "agree": 5,
+      "agree": 6,
       "both_reject": 1,
-      "disagree": 55
+      "disagree": 54
     },
     "desktop_vs_web": {
       "same": 54,
