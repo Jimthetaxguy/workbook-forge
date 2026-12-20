@@ -1,0 +1,4420 @@
+{
+  "schema_version": 1,
+  "harness": "excel_forge_compare_v1",
+  "mode": "dynamic",
+  "status": "observed",
+  "recorded_at_utc": "2026-12-20T19:14:28.818317+00:00",
+  "os": {
+    "system": "Darwin",
+    "macos_version": "27.2",
+    "machine": "arm64"
+  },
+  "forge": {
+    "version": "0.2.0",
+    "commit": "572c07e1f198ab419995176946cb8ddc404925ab",
+    "dirty": true,
+    "engines": [
+      "python",
+      "rust"
+    ]
+  },
+  "case_count": 61,
+  "cases_sha256": "0c3a35e2c719ec44225ccc12a14dd3a82857e51c78278b098f7586d91e51dd22",
+  "workbook": "workbook-forge-compare-dynamic-nlch5u1d.xlsx",
+  "generated_workbook_sha256": "4e25cf6954d4cb382d8d216559f804acd6cb97cebac8ba3189542dc126895009",
+  "safety": {
+    "synthetic_only": true,
+    "formulas_entered_by_excel": true,
+    "calculation_scope": "owned worksheet used ranges",
+    "global_settings_written": false,
+    "user_workbooks_opened_or_closed": false
+  },
+  "excel": {
+    "excel_version": "16.118",
+    "calculation_version": "191029",
+    "calculation_mode_before": "missing value",
+    "calculation_mode_during": "calculation automatic",
+    "date_1904": "false",
+    "precision_as_displayed": "false",
+    "owned_workbook_closed": "true",
+    "app_bundle_version": "16.118 (16.118.26121439)"
+  },
+  "saved_workbook_sha256": "106623fb81565d10cc8bb4ca9f4e5456c41a1aeccab83219c08d12586efb6a54",
+  "excel_finished_at_utc": "2026-12-20T19:14:35.562641+00:00",
+  "results": [
+    {
+      "id": "INDEX_array_constant_row",
+      "formula": "=INDEX({1,2;3,4},2)",
+      "setup_cells": {},
+      "source": {
+        "kind": "builtin",
+        "note": "Row 2 of a 2x2 array constant; Forge returns the scalar 3."
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=INDEX({1,2;3,4},2)",
+        "array_ref": "F1:G1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 3.0
+            },
+            {
+              "type": "number",
+              "value": 4.0
+            }
+          ]
+        ],
+        "entered_formula": "=INDEX({1,2;3,4},2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      }
+    },
+    {
+      "id": "INDEX_array_constant_cell",
+      "formula": "=INDEX({1,2;3,4},2,1)",
+      "setup_cells": {},
+      "source": {
+        "kind": "builtin",
+        "note": "Control: row 2, column 1 is a single value in every Excel."
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=INDEX({1,2;3,4},2,1)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 3.0
+            }
+          ]
+        ],
+        "entered_formula": "=INDEX({1,2;3,4},2,1)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "agree",
+        "rust": "agree"
+      }
+    },
+    {
+      "id": "AMORDEGRC_life_between_2_and_3_num",
+      "formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.4,A8)",
+      "setup_cells": {
+        "A2": 2400,
+        "A3": 39679,
+        "A4": 39813,
+        "A5": 300,
+        "A6": 1,
+        "A7": 0.15,
+        "A8": 1
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.4,A8)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 937.0
+            }
+          ]
+        ],
+        "entered_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.4,A8)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 937.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "AMORDEGRC_life_between_4_and_5_num",
+      "formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.22,A8)",
+      "setup_cells": {
+        "A2": 2400,
+        "A3": 39679,
+        "A4": 39813,
+        "A5": 300,
+        "A6": 1,
+        "A7": 0.15,
+        "A8": 1
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.22,A8)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 886.0
+            }
+          ]
+        ],
+        "entered_formula": "=AMORDEGRC(A2,A3,A4,A5,A6,0.22,A8)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 886.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "AND_literal_text_error",
+      "formula": "=AND(TRUE,\"abc\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#VALUE!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=AND(TRUE,\"abc\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        ],
+        "entered_formula": "=AND(TRUE,\"abc\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "boolean",
+            "value": true
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "BINOM.INV_probability_one_num",
+      "formula": "=BINOM.INV(6,1,0.75)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.BINOM.INV(6,1,0.75)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#NUM!"
+            }
+          ]
+        ],
+        "entered_formula": "=BINOM.INV(6,1,0.75)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 6.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 6.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#NUM!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CONFIDENCE.NORM_doc_example",
+      "formula": "=ROUND(CONFIDENCE.NORM(A2,A3,A4),9)",
+      "setup_cells": {
+        "A2": 0.05,
+        "A3": 2.5,
+        "A4": 50
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0.692951912
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(_xlfn.CONFIDENCE.NORM(A2,A3,A4),9)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.692951912
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(CONFIDENCE.NORM(A2,A3,A4),9)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.692951912
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CONFIDENCE.NORM_size_truncated",
+      "formula": "=ROUND(CONFIDENCE.NORM(A2,A3,50.9),9)",
+      "setup_cells": {
+        "A2": 0.05,
+        "A3": 2.5,
+        "A4": 50
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0.692951912
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(_xlfn.CONFIDENCE.NORM(A2,A3,50.9),9)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.692951912
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(CONFIDENCE.NORM(A2,A3,50.9),9)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.692951912
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CONFIDENCE.T_size_one_div0",
+      "formula": "=CONFIDENCE.T(0.05,1,1)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#DIV/0!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.CONFIDENCE.T(0.05,1,1)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#DIV/0!"
+            }
+          ]
+        ],
+        "entered_formula": "=CONFIDENCE.T(0.05,1,1)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#DIV/0!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CONFIDENCE_doc_example",
+      "formula": "=ROUND(CONFIDENCE(A2,A3,A4),9)",
+      "setup_cells": {
+        "A2": 0.05,
+        "A3": 2.5,
+        "A4": 50
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0.692951912
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(CONFIDENCE(A2,A3,A4),9)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.692951912
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(CONFIDENCE(A2,A3,A4),9)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.692951912
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CONFIDENCE_size_truncated",
+      "formula": "=ROUND(CONFIDENCE(A2,A3,50.9),9)",
+      "setup_cells": {
+        "A2": 0.05,
+        "A3": 2.5,
+        "A4": 50
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0.692951912
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(CONFIDENCE(A2,A3,50.9),9)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.692951912
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(CONFIDENCE(A2,A3,50.9),9)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.692951913
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.692951912
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "COTH_out_of_range_num",
+      "formula": "=COTH(2^27)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.COTH(2^27)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ]
+        ],
+        "entered_formula": "=COTH(2^27)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CRITBINOM_probability_zero_num",
+      "formula": "=CRITBINOM(A2,0,A4)",
+      "setup_cells": {
+        "A2": 6,
+        "A3": 0.5,
+        "A4": 0.75
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=CRITBINOM(A2,0,A4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#NUM!"
+            }
+          ]
+        ],
+        "entered_formula": "=CRITBINOM(A2,0,A4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#NUM!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "CSCH_out_of_range_num",
+      "formula": "=CSCH(2^27)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.CSCH(2^27)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=CSCH(2^27)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "DAYS_doc_example_text_dates",
+      "formula": "=DAYS(\"15-MAR-2021\",\"1-FEB-2021\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 42
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.DAYS(\"15-MAR-2021\",\"1-FEB-2021\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 42.0
+            }
+          ]
+        ],
+        "entered_formula": "=DAYS(\"15-MAR-2021\",\"1-FEB-2021\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 42.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "DCOUNTA_field_omitted",
+      "formula": "=DCOUNTA(A6:E12,,A3:F4)",
+      "setup_cells": {
+        "A3": "Tree",
+        "B3": "Height",
+        "C3": "Age",
+        "D3": "Yield",
+        "E3": "Profit",
+        "F3": "Height",
+        "A4": "Apple",
+        "B4": ">10",
+        "F4": "<16",
+        "A5": "Pear",
+        "A6": "Tree",
+        "B6": "Height",
+        "C6": "Age",
+        "D6": "Yield",
+        "E6": "Profit",
+        "A7": "Apple",
+        "B7": 18,
+        "C7": 20,
+        "D7": 14,
+        "E7": 105,
+        "A8": "Pear",
+        "B8": 12,
+        "C8": 12,
+        "D8": 10,
+        "E8": 96,
+        "A9": "Cherry",
+        "B9": 13,
+        "C9": 14,
+        "D9": 9,
+        "E9": 105,
+        "A10": "Apple",
+        "B10": 14,
+        "C10": 15,
+        "D10": 10,
+        "E10": 75,
+        "A11": "Pear",
+        "B11": 9,
+        "C11": 8,
+        "D11": 8,
+        "E11": 77,
+        "A12": "Apple",
+        "B12": 8,
+        "C12": 9,
+        "D12": 6,
+        "E12": 45
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 1
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=DCOUNTA(A6:E12,,A3:F4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ]
+        ],
+        "entered_formula": "=DCOUNTA(A6:E12,,A3:F4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "FDIST_df_too_large_num",
+      "formula": "=FDIST(15.20686486,10000000000,4)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=FDIST(15.20686486,10000000000,4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.007926504197833037
+            }
+          ]
+        ],
+        "entered_formula": "=FDIST(15.20686486,10000000000,4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.00792651499184116
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.00792651499184116
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.007926504197833037
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "FILTER_all_false_no_default",
+      "formula": "=FILTER(A1:A3,B1:B3>100)",
+      "setup_cells": {
+        "A1": 1,
+        "A2": 2,
+        "A3": 3,
+        "B1": 1,
+        "B2": 2,
+        "B3": 3
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#CALC!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn._xlws.FILTER(A1:A3,B1:B3>100)",
+        "array_ref": "F1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#VALUE!"
+            }
+          ]
+        ],
+        "entered_formula": "=FILTER(A1:A3,B1:B3>100)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#CALC!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#CALC!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#VALUE!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "FINV_df_too_large_num",
+      "formula": "=FINV(0.01,10000000000,4)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=FINV(0.01,10000000000,4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 13.46305070195854
+            }
+          ]
+        ],
+        "entered_formula": "=FINV(0.01,10000000000,4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 13.463047136398156
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 13.463047136398156
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 13.46305070195854
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "GAMMA.INV_probability_zero",
+      "formula": "=GAMMA.INV(0,9,2)",
+      "setup_cells": {
+        "A1": "Data",
+        "B1": "Description",
+        "A2": 0.068094,
+        "A3": 9,
+        "A4": 2
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.GAMMA.INV(0,9,2)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=GAMMA.INV(0,9,2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "GAMMAINV_probability_zero",
+      "formula": "=GAMMAINV(0,9,2)",
+      "setup_cells": {
+        "A1": "Data",
+        "B1": "Description",
+        "A2": 0.068094,
+        "A3": 9,
+        "A4": 2
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=GAMMAINV(0,9,2)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=GAMMAINV(0,9,2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "GROWTH_exact_exponential",
+      "formula": "=ROUND(GROWTH(B1:B3,A1:A3,4),6)",
+      "setup_cells": {
+        "A1": 1,
+        "B1": 2,
+        "A2": 2,
+        "B2": 4,
+        "A3": 3,
+        "B3": 8
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 16
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(GROWTH(B1:B3,A1:A3,4),6)",
+        "array_ref": "F1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 16.0
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(GROWTH(B1:B3,A1:A3,4),6)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 16.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "HYPGEOM.DIST_sample_successes_too_large_num",
+      "formula": "=HYPGEOM.DIST(5,4,8,20,TRUE)",
+      "setup_cells": {
+        "A1": "Data",
+        "B1": "Description",
+        "A2": 1,
+        "A3": 4,
+        "A4": 8,
+        "A5": 20
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.HYPGEOM.DIST(5,4,8,20,TRUE)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ]
+        ],
+        "entered_formula": "=HYPGEOM.DIST(5,4,8,20,TRUE)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "HYPGEOMDIST_sample_size_zero_num",
+      "formula": "=HYPGEOMDIST(1,0,8,20)",
+      "setup_cells": {
+        "A1": "Data",
+        "B1": "Description",
+        "A2": 1,
+        "A3": 4,
+        "A4": 8,
+        "A5": 20
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=HYPGEOMDIST(1,0,8,20)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=HYPGEOMDIST(1,0,8,20)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "HYPGEOMDIST_sample_successes_too_large_num",
+      "formula": "=HYPGEOMDIST(5,4,8,20)",
+      "setup_cells": {
+        "A1": "Data",
+        "B1": "Description",
+        "A2": 1,
+        "A3": 4,
+        "A4": 8,
+        "A5": 20
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=HYPGEOMDIST(5,4,8,20)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=HYPGEOMDIST(5,4,8,20)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "IMCOT_doc_example",
+      "formula": "=IMCOT(\"4+3i\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "0.00490118239430447-0.999266927805902i"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.IMCOT(\"4+3i\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "0.00490118239430447-0.999266927805902i"
+            }
+          ]
+        ],
+        "entered_formula": "=IMCOT(\"4+3i\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "0.0049011823943044-0.999266927805902i"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "0.0049011823943044-0.999266927805902i"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "text",
+            "value": "0.00490118239430447-0.999266927805902i"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "IMSEC_doc_example",
+      "formula": "=IMSEC(\"4+3i\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "-0.0652940278579471-0.0752249603027732i"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.IMSEC(\"4+3i\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "-0.0652940278579471-0.0752249603027732i"
+            }
+          ]
+        ],
+        "entered_formula": "=IMSEC(\"4+3i\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "-0.065294027857947-0.0752249603027732i"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "-0.065294027857947-0.0752249603027732i"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "text",
+            "value": "-0.0652940278579471-0.0752249603027732i"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "IMSQRT_of_minus_four",
+      "formula": "=IMSQRT(\"-4\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "2i"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=IMSQRT(\"-4\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "1.22464679914735E-16+2i"
+            }
+          ]
+        ],
+        "entered_formula": "=IMSQRT(\"-4\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "1.22464679914735E-16+2i"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "1.22464679914735E-16+2i"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "agree",
+        "rust": "agree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "text",
+            "value": "1.22514845490862E-16+2i"
+          }
+        ]
+      ],
+      "desktop_matches_web": false
+    },
+    {
+      "id": "IMSQRT_of_minus_one_is_i",
+      "formula": "=IMSQRT(\"-1\")",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "i"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=IMSQRT(\"-1\")",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "6.12323399573677E-17+i"
+            }
+          ]
+        ],
+        "entered_formula": "=IMSQRT(\"-1\")",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "6.12323399573677E-17+i"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "text",
+                "value": "6.12323399573677E-17+i"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "agree",
+        "rust": "agree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "text",
+            "value": "6.1257422745431E-17+i"
+          }
+        ]
+      ],
+      "desktop_matches_web": false
+    },
+    {
+      "id": "LET_odd_arg_count_error",
+      "formula": "=LET(x,5,y,x*2)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "error",
+          "rust": "error"
+        },
+        "authored_expected": "#VALUE!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=0.918273645546372",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.918273645546372
+            }
+          ]
+        ],
+        "entered_formula": "=0.918273645546372",
+        "formula_accepted": false
+      },
+      "forge": {
+        "python": {
+          "status": "diagnostic",
+          "codes": [
+            "parse_error"
+          ],
+          "detail": "parse_error: LET requires a calculation as the final argument"
+        },
+        "rust": {
+          "status": "diagnostic",
+          "codes": [
+            "parse_error"
+          ],
+          "detail": "parse_error: formula parse error: LET requires a calculation as the final argument"
+        }
+      },
+      "verdict": {
+        "python": "both_reject",
+        "rust": "both_reject"
+      }
+    },
+    {
+      "id": "LOGINV_full_precision",
+      "formula": "=ROUND(LOGINV(A2,A3,A4),10)",
+      "setup_cells": {
+        "A2": 0.039084,
+        "A3": 3.5,
+        "A4": 1.2
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 4.0000252187
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(LOGINV(A2,A3,A4),10)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 4.0000252187
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(LOGINV(A2,A3,A4),10)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 4.0000252098
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 4.0000252098
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 4.0000252187
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "LOGINV_roundtrip_with_LOGNORMDIST",
+      "formula": "=ROUND(LOGINV(LOGNORMDIST(4,3.5,1.2),3.5,1.2),10)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 4.0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(LOGINV(LOGNORMDIST(4,3.5,1.2),3.5,1.2),10)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 4.0
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(LOGINV(LOGNORMDIST(4,3.5,1.2),3.5,1.2),10)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.9999999911
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.9999999911
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 4.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "LOGNORM.INV_full_precision",
+      "formula": "=ROUND(LOGNORM.INV(A2,A3,A4),10)",
+      "setup_cells": {
+        "A2": 0.039084,
+        "A3": 3.5,
+        "A4": 1.2
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 4.0000252187
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(_xlfn.LOGNORM.INV(A2,A3,A4),10)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 4.0000252187
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(LOGNORM.INV(A2,A3,A4),10)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 4.0000252098
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 4.0000252098
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 4.0000252187
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "LOGNORM.INV_roundtrip_with_LOGNORM.DIST",
+      "formula": "=ROUND(LOGNORM.INV(LOGNORM.DIST(4,3.5,1.2,TRUE),3.5,1.2),10)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 4.0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(_xlfn.LOGNORM.INV(_xlfn.LOGNORM.DIST(4,3.5,1.2,TRUE),3.5,1.2),10)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 4.0
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(LOGNORM.INV(LOGNORM.DIST(4,3.5,1.2,TRUE),3.5,1.2),10)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.9999999911
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.9999999911
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 4.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "MAXA_text_in_range_counts_as_zero",
+      "formula": "=MAXA(A1:A3)",
+      "setup_cells": {
+        "A1": -3,
+        "A2": -5,
+        "A3": "abc"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=MAXA(A1:A3)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=MAXA(A1:A3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": -3.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": -3.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "MINA_text_in_range_counts_as_zero",
+      "formula": "=MINA(A1:A3)",
+      "setup_cells": {
+        "A1": 3,
+        "A2": 5,
+        "A3": "abc"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=MINA(A1:A3)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=MINA(A1:A3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 3.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "MULTINOMIAL_from_range",
+      "formula": "=MULTINOMIAL(A1:A2)",
+      "setup_cells": {
+        "A1": 2,
+        "A2": 2
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 6
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=MULTINOMIAL(A1:A2)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 5.999999999999998
+            }
+          ]
+        ],
+        "entered_formula": "=MULTINOMIAL(A1:A2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 5.999999999999998
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "NORMSINV_full_precision",
+      "formula": "=ROUND(NORMSINV(0.9088),8)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 1.33340175
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(NORMSINV(0.9088),8)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.33340175
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(NORMSINV(0.9088),8)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.33340174
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.33340174
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.33340175
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "PERCENTRANK.EXC_empty_array",
+      "formula": "=PERCENTRANK.EXC(D20:D25,7)",
+      "setup_cells": {
+        "A2": 1,
+        "A3": 2,
+        "A4": 3,
+        "A5": 6,
+        "A6": 6,
+        "A7": 6,
+        "A8": 7,
+        "A9": 8,
+        "A10": 9
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.PERCENTRANK.EXC(D20:D25,7)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#N/A"
+            }
+          ]
+        ],
+        "entered_formula": "=PERCENTRANK.EXC(D20:D25,7)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#N/A"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "PERCENTRANK.INC_empty_array",
+      "formula": "=PERCENTRANK.INC(D20:D25,2)",
+      "setup_cells": {
+        "A2": 13,
+        "A3": 12,
+        "A4": 11,
+        "A5": 8,
+        "A6": 4,
+        "A7": 3,
+        "A8": 2,
+        "A9": 1,
+        "A10": 1,
+        "A11": 1
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.PERCENTRANK.INC(D20:D25,2)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#N/A"
+            }
+          ]
+        ],
+        "entered_formula": "=PERCENTRANK.INC(D20:D25,2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#N/A"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "PERMUTATIONA_zero_objects_one_chosen",
+      "formula": "=PERMUTATIONA(0,1)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.PERMUTATIONA(0,1)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=PERMUTATIONA(0,1)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "PERMUT_zero_objects",
+      "formula": "=PERMUT(0,0)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=PERMUT(0,0)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ]
+        ],
+        "entered_formula": "=PERMUT(0,0)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "POWER_negative_base_fractional_exponent",
+      "formula": "=POWER(-8,1/3)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=POWER(-8,1/3)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": -1.9999999999999998
+            }
+          ]
+        ],
+        "entered_formula": "=POWER(-8,1/3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": -1.9999999999999998
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "POWER_zero_to_zero",
+      "formula": "=POWER(0,0)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 1
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=POWER(0,0)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#NUM!"
+            }
+          ]
+        ],
+        "entered_formula": "=POWER(0,0)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#NUM!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "PROB_probability_above_one",
+      "formula": "=PROB(A3:A6,D3:D6,2)",
+      "setup_cells": {
+        "A3": 0,
+        "A4": 1,
+        "A5": 2,
+        "A6": 3,
+        "D3": 1.5,
+        "D4": 0.3,
+        "D5": 0.1,
+        "D6": -0.9
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=PROB(A3:A6,D3:D6,2)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.1
+            }
+          ]
+        ],
+        "entered_formula": "=PROB(A3:A6,D3:D6,2)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.1
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "RATE_recover_annual_rate",
+      "formula": "=ROUND(RATE(360,-1798.65,300000)*12,4)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0.06
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(RATE(360,-1798.65,300000)*12,4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.06
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(RATE(360,-1798.65,300000)*12,4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.06
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "SECH_argument_outside_documented_range",
+      "formula": "=SECH(200000000)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.SECH(200000000)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=SECH(200000000)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "SORT_empty_range_error",
+      "formula": "=SORT(A1:A1)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn._xlws.SORT(A1:A1)",
+        "array_ref": "F1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=SORT(A1:A1)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "STDEVA_counts_text_as_zero",
+      "formula": "=STDEVA(A1:A3)",
+      "setup_cells": {
+        "A1": 2,
+        "A2": 4,
+        "A3": "x"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 2
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=STDEVA(A1:A3)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 2.0
+            }
+          ]
+        ],
+        "entered_formula": "=STDEVA(A1:A3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.4142135623730951
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 1.4142135623730951
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "STDEVPA_counts_text_as_zero",
+      "formula": "=STDEVPA(A1:A5)",
+      "setup_cells": {
+        "A1": 5,
+        "A2": 5,
+        "A3": 5,
+        "A4": 5,
+        "A5": "x"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 2
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=STDEVPA(A1:A5)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 2.0
+            }
+          ]
+        ],
+        "entered_formula": "=STDEVPA(A1:A5)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "SUBTOTAL_ignores_nested_subtotal",
+      "formula": "=SUBTOTAL(9,A1:A5)",
+      "setup_cells": {
+        "A1": 10,
+        "A2": 20,
+        "A3": 30,
+        "A4": 40,
+        "A5": "=SUBTOTAL(9,A1:A4)"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 100
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=SUBTOTAL(9,A1:A5)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 100.0
+            }
+          ]
+        ],
+        "entered_formula": "=SUBTOTAL(9,A1:A5)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 200.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 200.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 100.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "SUMPRODUCT_boolean_double_negative_count",
+      "formula": "=SUMPRODUCT(--(A1:A5>2))",
+      "setup_cells": {
+        "A1": 1,
+        "A2": 2,
+        "A3": 3,
+        "A4": 4,
+        "A5": 5
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 3
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=SUMPRODUCT(--(A1:A5>2))",
+        "array_ref": "F1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 3.0
+            }
+          ]
+        ],
+        "entered_formula": "=SUMPRODUCT(--(A1:A5>2))",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 3.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "T.DIST_deg_freedom_below_one",
+      "formula": "=T.DIST(1,0,TRUE)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "probe_fail",
+          "rust": "probe_fail"
+        },
+        "authored_expected": null
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.T.DIST(1,0,TRUE)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "error",
+              "value": "#NUM!"
+            }
+          ]
+        ],
+        "entered_formula": "=T.DIST(1,0,TRUE)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "agree",
+        "rust": "agree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#NUM!"
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "T.INV_median_is_zero",
+      "formula": "=ROUND(T.INV(0.5,7),12)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 0
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(_xlfn.T.INV(0.5,7),12)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(T.INV(0.5,7),12)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": -2.1073e-08
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": -2.1073e-08
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "TINV_probability_out_of_range",
+      "formula": "=TINV(1.5,60)",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": "#NUM!"
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=TINV(1.5,60)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": -0.6786007206481388
+            }
+          ]
+        ],
+        "entered_formula": "=TINV(1.5,60)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#NUM!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": -0.6786007206481388
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "TRANSPOSE_blank_cell_becomes_zero",
+      "formula": "=TRANSPOSE(A1:B1)",
+      "setup_cells": {
+        "A1": 5
+      },
+      "check_range": "A30:A31",
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": [
+          [
+            5
+          ],
+          [
+            0
+          ]
+        ]
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=TRANSPOSE(A1:B1)",
+        "array_ref": "A30:A31",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 5.0
+            }
+          ],
+          [
+            {
+              "type": "number",
+              "value": 0.0
+            }
+          ]
+        ],
+        "entered_formula": "=TRANSPOSE(A1:B1)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 5.0
+              }
+            ],
+            [
+              {
+                "type": "blank"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 5.0
+              }
+            ],
+            [
+              {
+                "type": "blank"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 5.0
+          }
+        ],
+        [
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "TRIM_nonbreaking_space_not_removed",
+      "formula": "=TRIM(CHAR(160)&\"Hello\"&CHAR(160))",
+      "setup_cells": {},
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": " Hello "
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=TRIM(CHAR(160)&\"Hello\"&CHAR(160))",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "†Hello†"
+            }
+          ]
+        ],
+        "entered_formula": "=TRIM(CHAR(160)&\"Hello\"&CHAR(160))",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "text",
+            "value": " Hello "
+          }
+        ]
+      ],
+      "desktop_matches_web": false
+    },
+    {
+      "id": "TYPE_array",
+      "formula": "=TYPE(A1:A3)",
+      "setup_cells": {
+        "A1": 1,
+        "A2": 2,
+        "A3": 3
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 64
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=TYPE(A1:A3)",
+        "array_ref": "F1",
+        "dynamic_array": true,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 64.0
+            }
+          ]
+        ],
+        "entered_formula": "=TYPE(A1:A3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      ],
+      "desktop_matches_web": false
+    },
+    {
+      "id": "VALUETOTEXT_error_value_row_not_asserted",
+      "formula": "=VALUETOTEXT(A5,0)",
+      "setup_cells": {
+        "A1": "Data",
+        "A2": true,
+        "A3": 1234.01234,
+        "A4": "Hello",
+        "A5": "#VALUE!",
+        "A6": "Seattle",
+        "A7": 1234
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "probe_fail",
+          "rust": "probe_fail"
+        },
+        "authored_expected": null
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=_xlfn.VALUETOTEXT(A5,0)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "text",
+              "value": "#VALUE!"
+            }
+          ]
+        ],
+        "entered_formula": "=VALUETOTEXT(A5,0)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "error",
+                "value": "#VALUE!"
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "error",
+            "value": "#VALUE!"
+          }
+        ]
+      ],
+      "desktop_matches_web": false
+    },
+    {
+      "id": "VARA_counts_text_as_zero",
+      "formula": "=VARA(A1:A3)",
+      "setup_cells": {
+        "A1": 2,
+        "A2": 4,
+        "A3": "x"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 4
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=VARA(A1:A3)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 4.0
+            }
+          ]
+        ],
+        "entered_formula": "=VARA(A1:A3)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 4.0
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    },
+    {
+      "id": "VARPA_text_counted_as_zero",
+      "formula": "=ROUND(VARPA(A1:A4),4)",
+      "setup_cells": {
+        "A1": 1,
+        "A2": 2,
+        "A3": 3,
+        "A4": "x"
+      },
+      "source": {
+        "kind": "workbook-forge-evals",
+        "evals_commit": "30781877d8741ca30991be75633adcae4a11d7d2",
+        "scoreboard_generated_at": "2026-12-18T07:34:07+00:00",
+        "scoreboard_status": {
+          "python": "mismatch",
+          "rust": "mismatch"
+        },
+        "authored_expected": 1.25
+      },
+      "excel": {
+        "inputs_unchanged": true,
+        "saved_formula": "=ROUND(VARPA(A1:A4),4)",
+        "array_ref": null,
+        "dynamic_array": false,
+        "cells": [
+          [
+            {
+              "type": "number",
+              "value": 1.25
+            }
+          ]
+        ],
+        "entered_formula": "=ROUND(VARPA(A1:A4),4)",
+        "formula_accepted": true
+      },
+      "forge": {
+        "python": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.6667
+              }
+            ]
+          ]
+        },
+        "rust": {
+          "status": "value",
+          "cells": [
+            [
+              {
+                "type": "number",
+                "value": 0.6667
+              }
+            ]
+          ]
+        }
+      },
+      "verdict": {
+        "python": "disagree",
+        "rust": "disagree"
+      },
+      "excel_web": [
+        [
+          {
+            "type": "number",
+            "value": 1.25
+          }
+        ]
+      ],
+      "desktop_matches_web": true
+    }
+  ],
+  "summary": {
+    "python": {
+      "agree": 4,
+      "both_reject": 1,
+      "disagree": 56
+    },
+    "rust": {
+      "agree": 4,
+      "both_reject": 1,
+      "disagree": 56
+    },
+    "desktop_vs_web": {
+      "same": 53,
+      "different": 5
+    }
+  }
+}
