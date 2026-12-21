@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f3fbd3061c4bfc24e903ee9666ae0208a25f0aa39557d2cce255860bf7fbc26f",
+  "formula_fixture_sha256": "f50db677d06c3736bfaaf949eb5c583eff9afd5cde01061f34736469d2446a42",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -12345,8 +12345,10 @@
       "shared_case_ids": [
         "maxa-direct-numeric-text",
         "maxa-empty-profile",
+        "maxa-empty-text-in-range-counts-as-zero",
+        "maxa-excel-mac-16118-text-in-range",
         "maxa-ms",
-        "maxa-text-in-range-ignored",
+        "maxa-text-in-range-counts-as-zero",
         "maxa-text-only-range"
       ],
       "languages": {
@@ -12636,10 +12638,11 @@
       "shared_case_ids": [
         "mina-direct-numeric-text",
         "mina-empty-profile",
+        "mina-excel-mac-16118-text-in-range",
         "mina-false-in-range",
         "mina-independent-negatives",
         "mina-ms",
-        "mina-text-in-range-ignored",
+        "mina-text-in-range-counts-as-zero",
         "mina-text-only-range",
         "mina-true-in-range"
       ],
@@ -16974,7 +16977,7 @@
         "stdeva-bools-in-range-independent",
         "stdeva-logicals-independent",
         "stdeva-ms",
-        "stdeva-text-in-range-ignored",
+        "stdeva-text-in-range-counts-as-zero",
         "stdevpa-bools-in-range-independent",
         "stdevpa-independent",
         "stdevpa-logicals-independent",
@@ -17032,6 +17035,7 @@
         "var-s-microsoft-var-p-page-example",
         "vara-microsoft-example",
         "vara-ms",
+        "varpa-excel-mac-16118-text-in-range",
         "varpa-independent",
         "vdb-blank-no-switch-coercion-profile",
         "vdb-empty-text-no-switch-coercion-profile",
@@ -18496,9 +18500,10 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "stdeva-bools-in-range-independent",
+        "stdeva-excel-mac-16118-text-in-range",
         "stdeva-logicals-independent",
         "stdeva-ms",
-        "stdeva-text-in-range-ignored"
+        "stdeva-text-in-range-counts-as-zero"
       ],
       "languages": {
         "python": {
@@ -18566,6 +18571,7 @@
       "shared_case_ids": [
         "stdevpa-bools-in-range-independent",
         "stdevpa-constant-zero",
+        "stdevpa-excel-mac-16118-text-in-range",
         "stdevpa-independent",
         "stdevpa-logicals-independent",
         "stdevpa-microsoft-example"
@@ -21059,6 +21065,7 @@
       "introduced_version_marker": null,
       "shared_case_ids": [
         "vara-constant-zero",
+        "vara-excel-mac-16118-text-in-range",
         "vara-independent-three",
         "vara-logicals-independent",
         "vara-microsoft-example",
@@ -21130,6 +21137,7 @@
       "shared_case_ids": [
         "varpa-bools-in-range-independent",
         "varpa-constant-zero",
+        "varpa-excel-mac-16118-text-in-range",
         "varpa-independent",
         "varpa-independent-three",
         "varpa-logicals-independent",

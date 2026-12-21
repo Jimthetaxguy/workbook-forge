@@ -6642,9 +6642,7 @@ def _averagea_call(
         return arity_error
     numbers: list[float] = []
     for child in children:
-        error = _collect_a_numbers(
-            child, cells, sheet_name, budget, numbers, text_in_ref="zero"
-        )
+        error = _collect_a_numbers(child, cells, sheet_name, budget, numbers)
         if error is not None:
             return error
     if not numbers:
@@ -6658,10 +6656,13 @@ def _collect_a_numbers(
     sheet_name: str,
     budget: _WildcardBudget,
     numbers: list[float],
-    *,
-    text_in_ref: str = "skip",
 ) -> ErrorValue | None:
-    """A-family collector: numbers and logicals; ref text is skip (MAXA…) or zero (AVERAGEA)."""
+    """A-family collector: numbers and logicals count; text in a reference counts as 0.
+
+    Microsoft's AVERAGEA, MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA pages say
+    "Arguments that contain text evaluate as 0"; Excel for Mac 16.118 returned
+    that for references holding text (2026-12-20). Blank cells stay ignored.
+    """
     evaluated = _eval(child, cells, sheet_name, budget)
     referenced = _keeps_reference(child, evaluated)
     for value in _flatten((_dereference(evaluated),)):
@@ -6673,8 +6674,7 @@ def _collect_a_numbers(
             numbers.append(1.0 if value else 0.0)
         elif isinstance(value, str):
             if referenced:
-                if text_in_ref == "zero":
-                    numbers.append(0.0)
+                numbers.append(0.0)
                 continue
             parsed = _plain_number_text(value)
             if parsed is None:
