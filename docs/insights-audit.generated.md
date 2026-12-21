@@ -11,7 +11,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 - Implemented (entries in `catalog/formulas.json`): **471**
 - Catalog-only: **50**
 - Semantic specs: **471**
-- Shared fixture cases: **4919**
+- Shared fixture cases: **4932**
 - Evidence grades: `{'dual_engine': 460, 'expected_value': 11}`
 - Profile classes: `{'semantic': 467, 'cosmetic': 4}`
 
@@ -42,8 +42,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 5931 | `rust/src/lib.rs` | 9105 | 0.651 |
-| `python/workbook_forge/worksheet_functions.py` | 12704 | `rust/src/worksheet_functions.rs` | 15387 | 0.826 |
+| `python/workbook_forge/__init__.py` | 5960 | `rust/src/lib.rs` | 9146 | 0.652 |
+| `python/workbook_forge/worksheet_functions.py` | 12840 | `rust/src/worksheet_functions.rs` | 15544 | 0.826 |
 | `python/workbook_forge/model.py` | 1330 | `rust/src/model.rs` | 2534 | 0.525 |
 | `python/workbook_forge/xlsx.py` | 1955 | `rust/src/xlsx/mod.rs` | 2869 | 0.681 |
 | `python/workbook_forge/session.py` | 375 | `rust/src/session.rs` | 691 | 0.543 |
@@ -60,8 +60,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 12704 | `python/workbook_forge/worksheet_functions.py` |
-| 5931 | `python/workbook_forge/__init__.py` |
+| 12840 | `python/workbook_forge/worksheet_functions.py` |
+| 5960 | `python/workbook_forge/__init__.py` |
 | 2496 | `python/workbook_forge/workbook.py` |
 | 2186 | `python/workbook_forge/compositions.py` |
 | 1955 | `python/workbook_forge/xlsx.py` |
@@ -80,8 +80,8 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Lines | Path |
 | ---: | --- |
-| 15387 | `rust/src/worksheet_functions.rs` |
-| 9105 | `rust/src/lib.rs` |
+| 15544 | `rust/src/worksheet_functions.rs` |
+| 9146 | `rust/src/lib.rs` |
 | 5481 | `rust/src/toolkit.rs` |
 | 2959 | `rust/src/compositions.rs` |
 | 2869 | `rust/src/xlsx/mod.rs` |
@@ -142,13 +142,12 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | ---: | --- |
 | 235 | `python/workbook_forge/source_runtime_v2.py` |
 
-## Implemented functions with fewer than 5 fixture mentions (160)
+## Implemented functions with fewer than 5 fixture mentions (159)
 
 | Mentions | Function |
 | ---: | --- |
 | 1 | `ISNUMBER` |
 | 2 | `BESSELY` |
-| 2 | `BINOM.INV` |
 | 2 | `CHOOSEROWS` |
 | 2 | `DSTDEVP` |
 | 2 | `DVAR` |
@@ -157,7 +156,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 2 | `FDIST` |
 | 2 | `FORECAST` |
 | 2 | `GAMMA` |
-| 2 | `GAMMA.INV` |
 | 2 | `MDURATION` |
 | 2 | `ODDFYIELD` |
 | 2 | `ODDLYIELD` |
@@ -170,6 +168,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `AVERAGEIF` |
 | 3 | `BESSELK` |
 | 3 | `BETAINV` |
+| 3 | `BINOM.INV` |
 | 3 | `CHIDIST` |
 | 3 | `CHIINV` |
 | 3 | `CHISQ.DIST.RT` |
@@ -179,7 +178,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `CHOOSECOLS` |
 | 3 | `CONFIDENCE.T` |
 | 3 | `COVAR` |
-| 3 | `CRITBINOM` |
 | 3 | `DEC2OCT` |
 | 3 | `DSTDEV` |
 | 3 | `ERF` |
@@ -191,7 +189,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 3 | `FISHERINV` |
 | 3 | `FTEST` |
 | 3 | `GAMMA.DIST` |
-| 3 | `GAMMAINV` |
+| 3 | `GAMMA.INV` |
 | 3 | `GAMMALN` |
 | 3 | `GAMMALN.PRECISE` |
 | 3 | `GAUSS` |
@@ -247,6 +245,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `BITRSHIFT` |
 | 4 | `CONFIDENCE` |
 | 4 | `CONFIDENCE.NORM` |
+| 4 | `CRITBINOM` |
 | 4 | `DAVERAGE` |
 | 4 | `DAY` |
 | 4 | `DEC2HEX` |
@@ -262,6 +261,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `FORECAST.LINEAR` |
 | 4 | `FVSCHEDULE` |
 | 4 | `GAMMADIST` |
+| 4 | `GAMMAINV` |
 | 4 | `GEOMEAN` |
 | 4 | `HARMEAN` |
 | 4 | `HEX2BIN` |
@@ -299,7 +299,6 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | 4 | `T.INV.2T` |
 | 4 | `TBILLEQ` |
 | 4 | `TBILLYIELD` |
-| 4 | `TINV` |
 | 4 | `TRIMMEAN` |
 | 4 | `WEIBULL` |
 | 4 | `YIELD` |

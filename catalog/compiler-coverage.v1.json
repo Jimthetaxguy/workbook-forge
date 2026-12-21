@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f3fbd3061c4bfc24e903ee9666ae0208a25f0aa39557d2cce255860bf7fbc26f",
+  "formula_fixture_sha256": "cd8c896c83480d946d71f00f41a6eceaa688b884bc5b70de3752611f04914073",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1669,6 +1669,7 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "binom-inv-half",
+        "binom-inv-probability-one-excel-observed",
         "critbinom-matches-binom-inv"
       ],
       "languages": {
@@ -3428,6 +3429,7 @@
         "coth-overflow-profile",
         "coth-range-argument-profile",
         "coth-too-many-arguments-profile",
+        "coth-two-to-27-excel-observed",
         "coth-zero-div0-profile"
       ],
       "languages": {
@@ -4038,7 +4040,8 @@
       "shared_case_ids": [
         "critbinom-alias",
         "critbinom-alpha-out-of-range",
-        "critbinom-matches-binom-inv"
+        "critbinom-matches-binom-inv",
+        "critbinom-probability-zero-excel-observed"
       ],
       "languages": {
         "python": {
@@ -4119,6 +4122,7 @@
         "csch-overflow-profile",
         "csch-range-argument-profile",
         "csch-too-many-arguments-profile",
+        "csch-two-to-27-excel-observed",
         "csch-zero-div0-profile"
       ],
       "languages": {
@@ -8106,6 +8110,7 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "gamma-inv-ms",
+        "gamma-inv-probability-zero-excel-observed",
         "gammainv-matches-gamma-inv"
       ],
       "languages": {
@@ -8175,7 +8180,8 @@
       "shared_case_ids": [
         "gammainv-matches-gamma-inv",
         "gammainv-ms",
-        "gammainv-probability-out-of-range"
+        "gammainv-probability-out-of-range",
+        "gammainv-probability-zero-excel-observed"
       ],
       "languages": {
         "python": {
@@ -15158,6 +15164,7 @@
         "power-negative-base-even",
         "power-negative-base-fraction-profile",
         "power-negative-base-odd",
+        "power-negative-base-two-thirds-profile",
         "power-negative-exponent",
         "power-nonnumeric-text-profile",
         "power-one-argument-profile",
@@ -15374,6 +15381,7 @@
         "prob-length-mismatch",
         "prob-ms-equal",
         "prob-ms-range",
+        "prob-probability-above-one-excel-observed",
         "prob-sum-not-one-profile",
         "prob-swapped-limits-independent",
         "prob-zero-probability"
@@ -16027,6 +16035,7 @@
         "rate-payments-at-period-start",
         "rate-range-argument-profile",
         "rate-range-before-error-profile",
+        "rate-recover-annual-rate-excel-observed",
         "rate-root-above-boundary-root",
         "rate-root-only-at-minus-one-profile",
         "rate-seven-arguments-profile",
@@ -16915,6 +16924,7 @@
         "rate-microsoft-monthly-five-places",
         "rate-numeric-text-argument-profile",
         "rate-payments-at-period-start",
+        "rate-recover-annual-rate-excel-observed",
         "rate-root-above-boundary-root",
         "rate-single-payment",
         "rate-single-period-future-value",
@@ -17539,6 +17549,7 @@
         "sech-overflow-profile",
         "sech-range-argument-profile",
         "sech-too-many-arguments-profile",
+        "sech-two-hundred-million-excel-observed",
         "sech-zero"
       ],
       "languages": {
@@ -20147,6 +20158,7 @@
         "tinv-differs-from-left-t-inv",
         "tinv-matches-t-inv-2t",
         "tinv-ms",
+        "tinv-probability-between-one-and-two-excel-observed",
         "tinv-probability-out-of-range"
       ],
       "languages": {

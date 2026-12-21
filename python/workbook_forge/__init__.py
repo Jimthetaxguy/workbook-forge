@@ -1504,8 +1504,9 @@ def _apply_binary_scalar(
                 return ErrorValue("#NUM!", "numeric overflow")
             return result if op == "/" else _binary64_integer_result(a, b, result)
         if op == "^":
-            power = x**y
-            if isinstance(power, complex) or not math.isfinite(power):
+            # ^ shares POWER's rule (_excel_power).
+            power = _excel_power(x, y)
+            if power is None:
                 return ErrorValue("#NUM!", "power result is outside the numeric domain")
             return _binary64_integer_result(a, b, power)
     except ZeroDivisionError:
@@ -4403,6 +4404,9 @@ def _exact_integer_expression(node: _Node) -> int | float | ErrorValue | None:
                 return ErrorValue("#NUM!", "integer quotient exceeds the binary64 range")
         exact = (a + b if op == "+" else a - b if op == "-" else a * b) if op != "^" else None
         if op == "^":
+            if a == 0 and b == 0:
+                # 0^0 is #NUM!, the rule ^ shares with POWER.
+                return ErrorValue("#NUM!", "power result is outside the numeric domain")
             exact = _exact_power(a, b)
         if exact is not None:
             if exact.bit_length() > _MAX_EXACT_EXPRESSION_BITS:
@@ -4421,11 +4425,8 @@ def _exact_integer_expression(node: _Node) -> int | float | ErrorValue | None:
             return ErrorValue("#DIV/0!", "division by zero") if y == 0 else x / y
         if op != "^":
             return x + y if op == "+" else x - y if op == "-" else x * y
-        try:
-            power = x**y
-        except (OverflowError, ZeroDivisionError):
-            return ErrorValue("#NUM!", "power result is outside the numeric domain")
-        if isinstance(power, complex) or not math.isfinite(power):
+        power = _excel_power(x, y)
+        if power is None:
             return ErrorValue("#NUM!", "power result is outside the numeric domain")
         return power
     if a is None or b is None:
@@ -4530,9 +4531,9 @@ def _permutationa_float(number: int, chosen: int) -> float | ErrorValue:
         # Includes the evaluator's explicit, unverified 0^0 identity profile.
         return 1.0
     if number == 0:
-        return ErrorValue(
-            "#NUM!", "PERMUTATIONA does not accept zero objects for a positive selection"
-        )
+        # Excel for Mac 16.118 returns PERMUTATIONA(0,1) = 0 (observed
+        # 2026-12-20): zero objects give 0^chosen = 0 arrangements.
+        return 0.0
     # For n >= 2, 2^1024 is already outside finite binary64.
     if chosen > 1023:
         return ErrorValue("#NUM!", "permutation result exceeds the supported numeric range")
@@ -4603,17 +4604,15 @@ def _integer_formula_call(name: str, args: tuple[object, ...]) -> object:
 
     number, chosen = integers
     if name == "PERMUT":
-        if number <= 0 or chosen < 0 or chosen > number:
+        # Excel for Mac 16.118 returns PERMUT(0,0) = 1 (observed 2026-12-20),
+        # so zero objects are accepted; chosen > number is still #NUM!.
+        if number < 0 or chosen < 0 or chosen > number:
             return ErrorValue("#NUM!", "PERMUT arguments are outside the valid domain")
         return _permutation_float(number, chosen)
 
     if name == "PERMUTATIONA":
         if number < 0 or chosen < 0:
             return ErrorValue("#NUM!", "PERMUTATIONA arguments are outside the supported domain")
-        if number == 0 and chosen > 0:
-            return ErrorValue(
-                "#NUM!", "PERMUTATIONA does not accept zero objects for a positive selection"
-            )
         return _permutationa_float(number, chosen)
 
     if number < 0 or chosen < 0 or chosen > number:
@@ -4783,6 +4782,36 @@ def _n_value(value: object) -> int | float:
     if isinstance(value, (int, float)):
         return value
     return 0
+
+
+def _excel_power(base: float, exponent: float) -> float | None:
+    """Excel's power rule, shared by POWER and the ^ operator; None is #NUM!.
+
+    Excel for Mac 16.118 (observed 2026-12-20) returns #NUM! for POWER(0,0),
+    and for a negative base returns the real odd root when the exponent is the
+    reciprocal of an odd integer: POWER(-8,1/3) is -1.9999999999999998. That
+    root is formed as -exp(exponent * ln|base|), which reproduces Excel's last
+    digit where pow would give exactly 2. Any other fractional exponent of a
+    negative base, and any result that is not finite, stays #NUM!. The ^
+    operator was not itself observed; it follows POWER's observed results so
+    the two stay equal. Same rule as excel_power in the Rust engine.
+    """
+    if base == 0.0 and exponent == 0.0:
+        return None
+    if base < 0.0 and math.isfinite(exponent) and not exponent.is_integer():
+        root = 1.0 / exponent
+        if math.isfinite(root) and root.is_integer() and math.fmod(root, 2.0) != 0.0:
+            try:
+                magnitude = math.exp(exponent * math.log(-base))
+            except OverflowError:
+                return None
+            return -magnitude if math.isfinite(magnitude) else None
+        return None
+    try:
+        result = math.pow(base, exponent)
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return None
+    return result if math.isfinite(result) else None
 
 
 def _finite_number(result: float) -> float | ErrorValue:
