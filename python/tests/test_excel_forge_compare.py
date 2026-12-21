@@ -192,6 +192,9 @@ def _fake_excel(monkeypatch, entered, saved):
         stdout = ("excel_version=16.0\ncalculation_version=1\ndate_1904=false\n"
                   "precision_as_displayed=false\nowned_workbook_closed=true\nENTERED\n"
                   + "".join(f"{sheet}\t{formula}\n" for sheet, formula in entered.items()))
+    # run_compare only drives Excel on macOS; stand in for that too, so the
+    # observed path also runs on Linux.
+    monkeypatch.setattr(compare.platform, "system", lambda: "Darwin")
     monkeypatch.setattr(compare.subprocess, "run", lambda *a, **k: Done())
     monkeypatch.setattr(compare, "read_saved_results", lambda path, cases, mode: {
         case["id"]: dict(saved[case["id"]]) for case in cases})
