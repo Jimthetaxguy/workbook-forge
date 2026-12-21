@@ -4799,8 +4799,11 @@ def _excel_power(base: float, exponent: float) -> float | None:
     if base == 0.0 and exponent == 0.0:
         return None
     if base < 0.0 and math.isfinite(exponent) and not exponent.is_integer():
+        # The exponent counts as 1/n when it is the binary64 nearest 1/n:
+        # 1/(1/49) is 48.99999999999999, so test the round trip, not 1/exponent.
         root = 1.0 / exponent
-        if math.isfinite(root) and root.is_integer() and math.fmod(root, 2.0) != 0.0:
+        root = float(round(root)) if math.isfinite(root) else root
+        if math.isfinite(root) and math.fmod(root, 2.0) != 0.0 and 1.0 / root == exponent:
             try:
                 magnitude = math.exp(exponent * math.log(-base))
             except OverflowError:

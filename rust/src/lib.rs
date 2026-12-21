@@ -7763,6 +7763,17 @@ mod tests {
         }
         assert_eq!(number("=POWER(-8,1/3)"), -1.9999999999999998);
         assert_eq!(number("=(-8)^(1/3)"), -1.9999999999999998);
+        // 1/(1/49) is 48.99999999999999 in binary64, yet 1/49 is still the
+        // reciprocal of an odd integer: -exp(ln(2)/49) = -1.0142463869673...
+        assert!((number("=(-2)^(1/49)") + 1.014_246_386_967_327).abs() < 1e-12);
+        assert!((number("=POWER(-2,1/99)") + 1.007_026_054_383_499).abs() < 1e-12);
+        for formula in ["=POWER(-2,1/50)", "=POWER(-2,0.333)"] {
+            assert_eq!(
+                evaluate(formula, &c, "Sheet1"),
+                Err(FormulaError::Num),
+                "{formula}"
+            );
+        }
         assert_eq!(number("=PERMUTATIONA(0,0)"), 1.0);
         assert_eq!(number("=PERMUTATIONA(0,1)"), 0.0);
         assert_eq!(number("=PERMUT(0,0)"), 1.0);

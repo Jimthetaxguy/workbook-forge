@@ -111,8 +111,10 @@ pub(crate) fn excel_power(base: f64, exponent: f64) -> Option<f64> {
         return None;
     }
     if base < 0.0 && exponent.is_finite() && exponent.fract() != 0.0 {
-        let root = 1.0 / exponent;
-        if root.is_finite() && root.fract() == 0.0 && root % 2.0 != 0.0 {
+        // The exponent counts as 1/n when it is the binary64 nearest 1/n:
+        // 1/(1/49) is 48.99999999999999, so test the round trip, not 1/exponent.
+        let root = (1.0 / exponent).round();
+        if root.is_finite() && root % 2.0 != 0.0 && 1.0 / root == exponent {
             let magnitude = (exponent * (-base).ln()).exp();
             return magnitude.is_finite().then_some(-magnitude);
         }
