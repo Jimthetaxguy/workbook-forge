@@ -9364,8 +9364,8 @@ def _regression_parts(
     count = len(ys)
     mean_x = sum(xs) / count
     mean_y = sum(ys) / count
-    ss_x = sum((x - mean_x) ** 2 for x in xs)
-    ss_y = sum((y - mean_y) ** 2 for y in ys)
+    ss_x = sum((x - mean_x) * (x - mean_x) for x in xs)
+    ss_y = sum((y - mean_y) * (y - mean_y) for y in ys)
     ss_xy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
     return count, mean_x, mean_y, ss_x, ss_y, ss_xy
 
@@ -9558,8 +9558,8 @@ def _hypothesis_call(
             return ErrorValue("#DIV/0!", f"{name} needs at least two numbers in each array")
         mean_l = sum(left) / len(left)
         mean_r = sum(right) / len(right)
-        var_l = sum((number - mean_l) ** 2 for number in left) / (len(left) - 1)
-        var_r = sum((number - mean_r) ** 2 for number in right) / (len(right) - 1)
+        var_l = sum((number - mean_l) * (number - mean_l) for number in left) / (len(left) - 1)
+        var_r = sum((number - mean_r) * (number - mean_r) for number in right) / (len(right) - 1)
         if var_l == 0 or var_r == 0:
             return ErrorValue("#DIV/0!", f"{name} variance is zero")
         df1 = float(len(left) - 1)
@@ -9599,7 +9599,7 @@ def _hypothesis_call(
         if count < 2:
             return ErrorValue("#DIV/0!", f"{name} needs more pairs")
         mean = sum(diffs) / count
-        variance = sum((diff - mean) ** 2 for diff in diffs) / (count - 1)
+        variance = sum((diff - mean) * (diff - mean) for diff in diffs) / (count - 1)
         if variance <= 0:
             return ErrorValue("#DIV/0!", f"{name} paired variance is zero")
         t_stat = abs(mean / math.sqrt(variance / count))
@@ -9608,8 +9608,8 @@ def _hypothesis_call(
         return ErrorValue("#DIV/0!", f"{name} needs at least two numbers in each array")
     mean_l = sum(left) / len(left)
     mean_r = sum(right) / len(right)
-    var_l = sum((number - mean_l) ** 2 for number in left) / (len(left) - 1)
-    var_r = sum((number - mean_r) ** 2 for number in right) / (len(right) - 1)
+    var_l = sum((number - mean_l) * (number - mean_l) for number in left) / (len(left) - 1)
+    var_r = sum((number - mean_r) * (number - mean_r) for number in right) / (len(right) - 1)
     if test_type == 2:
         df = float(len(left) + len(right) - 2)
         pooled = ((len(left) - 1) * var_l + (len(right) - 1) * var_r) / df
@@ -9623,7 +9623,7 @@ def _hypothesis_call(
         return ErrorValue("#DIV/0!", f"{name} Welch variance is zero")
     t_stat = abs(mean_l - mean_r) / math.sqrt(se2)
     df = (se2 * se2) / (
-        (var_l / len(left)) ** 2 / (len(left) - 1) + (var_r / len(right)) ** 2 / (len(right) - 1)
+        (var_l / len(left)) * (var_l / len(left)) / (len(left) - 1) + (var_r / len(right)) * (var_r / len(right)) / (len(right) - 1)
     )
     return _finite_number(_student_p_value(t_stat, df, tails))
 
@@ -10074,7 +10074,7 @@ def _fit_line(
             slope = ss_xy / ss_x
             intercept = mean_y - slope * mean_x
         fitted = [slope * x + intercept for x in xs]
-        ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+        ssresid = sum((y - yhat) * (y - yhat) for y, yhat in zip(ys, fitted, strict=True))
         sstotal = ss_y
         return slope, intercept, ssresid, sstotal, ss_x, mean_x, float(count)
     ss_xx = sum(x * x for x in xs)
@@ -10085,7 +10085,7 @@ def _fit_line(
         slope = ss_xy / ss_xx
     intercept = 0.0
     fitted = [slope * x for x in xs]
-    ssresid = sum((y - yhat) ** 2 for y, yhat in zip(ys, fitted, strict=True))
+    ssresid = sum((y - yhat) * (y - yhat) for y, yhat in zip(ys, fitted, strict=True))
     sstotal = sum(y * y for y in ys)
     return slope, intercept, ssresid, sstotal, ss_xx, 0.0, float(count)
 
@@ -10363,7 +10363,7 @@ def _fit_multiple(
     # y_scale; R² and F use the scale-free ratio.
     if response_scale != 1.0:
         ssresid = sum(
-            (y - yhat) ** 2 for y, yhat in zip(working_y, fitted_working, strict=True)
+            (y - yhat) * (y - yhat) for y, yhat in zip(working_y, fitted_working, strict=True)
         )
         sstotal = sum(y * y for y in working_y)
         y_scale = response_scale
@@ -10371,10 +10371,10 @@ def _fit_multiple(
         y_scale = max((abs(value) for value in working_y), default=0.0)
         y_scale = 1.0 if y_scale == 0.0 else y_scale
         ssresid = sum(
-            ((y - yhat) / y_scale) ** 2
+            ((y - yhat) / y_scale) * ((y - yhat) / y_scale)
             for y, yhat in zip(working_y, fitted_working, strict=True)
         )
-        sstotal = sum((y / y_scale) ** 2 for y in working_y)
+        sstotal = sum((y / y_scale) * (y / y_scale) for y in working_y)
     # Keep the inverse in scaled units; SE divides by scales after sqrt so an
     # unrepresentable original-space covariance never blocks a representable SE.
     return (
