@@ -5731,10 +5731,16 @@ def _function(
             if height != 1:
                 return ErrorValue("#VALUE!", "required argument was omitted")
             row = 1
+        # With more than one row and more than one column, a single position
+        # is the row and INDEX returns that whole row (Microsoft: "INDEX
+        # returns an array of the entire row or column in array"; Excel for
+        # Mac 16.118 spills INDEX({1,2;3,4},2) as {3,4}).
         if column_absent and height == 1:
             row, column = 1, row
-        elif column_absent:
+        elif column_absent and width == 1:
             column = 1
+        elif column_absent:
+            column = 0
         elif column_omitted:
             if width != 1:
                 return ErrorValue("#VALUE!", "required argument was omitted")
