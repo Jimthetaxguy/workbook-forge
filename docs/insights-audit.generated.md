@@ -42,7 +42,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 
 | Python | Lines | Rust | Lines | Py/Rust |
 | --- | ---: | --- | ---: | ---: |
-| `python/workbook_forge/__init__.py` | 5963 | `rust/src/lib.rs` | 9146 | 0.652 |
+| `python/workbook_forge/__init__.py` | 5963 | `rust/src/lib.rs` | 9157 | 0.651 |
 | `python/workbook_forge/worksheet_functions.py` | 12840 | `rust/src/worksheet_functions.rs` | 15546 | 0.826 |
 | `python/workbook_forge/model.py` | 1330 | `rust/src/model.rs` | 2534 | 0.525 |
 | `python/workbook_forge/xlsx.py` | 1955 | `rust/src/xlsx/mod.rs` | 2869 | 0.681 |
@@ -81,7 +81,7 @@ Regenerate with `python tools/insights_audit.py` (stdout) or
 | Lines | Path |
 | ---: | --- |
 | 15546 | `rust/src/worksheet_functions.rs` |
-| 9146 | `rust/src/lib.rs` |
+| 9157 | `rust/src/lib.rs` |
 | 5481 | `rust/src/toolkit.rs` |
 | 2959 | `rust/src/compositions.rs` |
 | 2869 | `rust/src/xlsx/mod.rs` |
