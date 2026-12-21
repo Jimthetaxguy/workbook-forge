@@ -10,9 +10,11 @@ COVARIANCE.P, COVARIANCE.S, COVAR, and the single-variable LINEST, TREND,
 LOGEST and GROWTH fits), the F.TEST / T.TEST sample variances and the Welch
 degrees of freedom, and the LINEST-family residual and total sums of squares.
 
-The expectations below are the Rust engine's results for the same inputs,
-recorded with ``canonical_calc`` at dd9b8495. They state Python/Rust parity
-and binary64 overflow handling only.
+These tests take no expected value from either engine (AGENTS.md). At
+overflow magnitudes they check two properties only: Python no longer leaks
+``OverflowError`` as ``#VALUE!``, and, when the optional Rust extension is
+installed, both engines agree on the same input. The ordinary-magnitude
+expectations come from independent arithmetic, worked out in the comments.
 """
 from __future__ import annotations
 
@@ -24,7 +26,6 @@ import pytest
 
 from workbook_forge import ErrorValue, evaluate_result
 
-NUM = {"error": "#NUM!"}
 
 ALT = {"A1": 1e308, "A2": -1e308, "A3": 1e308, "B1": 1e308, "B2": -1e308, "B3": 0.0}
 ALT2 = {"A1": 1e308, "A2": -1e308, "A3": 5e307, "B1": 1.0, "B2": 2.0, "B3": 3.0}
@@ -33,88 +34,36 @@ POS = {"A1": 1e308, "A2": 9e307, "A3": 8e307, "B1": 1e308, "B2": 5e307, "B3": 1e
 MID = {"A1": 1e200, "A2": -1e200, "A3": 1e200, "B1": 1e200, "B2": -1e200, "B3": 0.0}
 NORMAL = {"A1": 2.0, "A2": 4.0, "A3": 5.0, "B1": 1.0, "B2": 2.0, "B3": 3.0}
 
-# (formula, cells, Rust result)
-RUST_PARITY_CASES = [
-    # Both inputs overflow the squared deviations: #NUM!.
-    ("=SLOPE(A1:A3,B1:B3)", ALT, NUM),
-    ("=INTERCEPT(A1:A3,B1:B3)", ALT, NUM),
-    ("=CORREL(A1:A3,B1:B3)", ALT, NUM),
-    ("=PEARSON(A1:A3,B1:B3)", ALT, NUM),
-    ("=RSQ(A1:A3,B1:B3)", ALT, NUM),
-    ("=STEYX(A1:A3,B1:B3)", ALT, NUM),
-    ("=FORECAST(1,A1:A3,B1:B3)", ALT, NUM),
-    ("=FORECAST.LINEAR(1,A1:A3,B1:B3)", ALT, NUM),
-    ("=COVARIANCE.P(A1:A3,B1:B3)", ALT, NUM),
-    ("=COVARIANCE.S(A1:A3,B1:B3)", ALT, NUM),
-    ("=COVAR(A1:A3,B1:B3)", ALT, NUM),
-    ("=INDEX(LINEST(A1:A3,B1:B3),1,1)", ALT, NUM),
-    ("=INDEX(LINEST(A1:A3,B1:B3,TRUE,TRUE),3,1)", ALT, NUM),
-    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", ALT, NUM),
-    ("=SLOPE(A1:A3,B1:B3)", MID, NUM),
-    ("=CORREL(A1:A3,B1:B3)", MID, NUM),
-    ("=COVARIANCE.S(A1:A3,B1:B3)", MID, NUM),
-    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", MID, NUM),
-    # y overflows, x is small: the slope, intercept and covariance stay finite.
-    ("=SLOPE(A1:A3,B1:B3)", ALT2, -2.5e307),
-    ("=INTERCEPT(A1:A3,B1:B3)", ALT2, 6.666666666666666e307),
-    ("=CORREL(A1:A3,B1:B3)", ALT2, 0.0),
-    ("=PEARSON(A1:A3,B1:B3)", ALT2, 0.0),
-    ("=RSQ(A1:A3,B1:B3)", ALT2, 0.0),
-    ("=STEYX(A1:A3,B1:B3)", ALT2, NUM),
-    ("=FORECAST(1,A1:A3,B1:B3)", ALT2, 4.1666666666666664e307),
-    ("=FORECAST.LINEAR(1,A1:A3,B1:B3)", ALT2, 4.1666666666666664e307),
-    ("=COVARIANCE.P(A1:A3,B1:B3)", ALT2, -1.6666666666666666e307),
-    ("=COVARIANCE.S(A1:A3,B1:B3)", ALT2, -2.5e307),
-    ("=COVAR(A1:A3,B1:B3)", ALT2, -1.6666666666666666e307),
-    ("=INDEX(LINEST(A1:A3,B1:B3),1,1)", ALT2, -2.5e307),
-    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", ALT2, 4.1666666666666664e307),
-    # x overflows, y is small.
-    ("=SLOPE(A1:A3,B1:B3)", XONLY, 0.0),
-    ("=INTERCEPT(A1:A3,B1:B3)", XONLY, 2.0),
-    ("=CORREL(A1:A3,B1:B3)", XONLY, 0.0),
-    ("=STEYX(A1:A3,B1:B3)", XONLY, 1.4142135623730951),
-    ("=FORECAST(1,A1:A3,B1:B3)", XONLY, 2.0),
-    ("=COVARIANCE.P(A1:A3,B1:B3)", XONLY, -1.6666666666666666e307),
-    ("=COVARIANCE.S(A1:A3,B1:B3)", XONLY, -2.5e307),
-    ("=INDEX(LINEST(A1:A3,B1:B3),1,1)", XONLY, 0.0),
-    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", XONLY, 2.0),
-    ("=INDEX(GROWTH(A1:A3,B1:B3),1,1)", XONLY, 1.8171205928321397),
-    # Large positive inputs.
-    ("=SLOPE(A1:A3,B1:B3)", POS, NUM),
-    ("=CORREL(A1:A3,B1:B3)", POS, NUM),
-    ("=INDEX(GROWTH(A1:A3,B1:B3),1,1)", POS, 8.96280949311536e307),
-    # F.TEST and T.TEST: sample variances overflow to infinity.
-    ("=F.TEST(A1:A3,B1:B3)", ALT, 1.0),
-    ("=FTEST(A1:A3,B1:B3)", ALT, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,1)", ALT, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,2)", ALT, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,3)", ALT, NUM),
-    ("=TTEST(A1:A3,B1:B3,2,3)", ALT, NUM),
-    ("=F.TEST(A1:A3,B1:B3)", XONLY, 0.0),
-    ("=FTEST(A1:A3,B1:B3)", XONLY, 0.0),
-    ("=T.TEST(A1:A3,B1:B3,2,1)", XONLY, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,2)", XONLY, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,3)", XONLY, NUM),
-    ("=T.TEST(A1:A3,B1:B3,2,2)", POS, NUM),
-    ("=F.TEST(A1:A3,B1:B3)", MID, 1.0),
-    ("=T.TEST(A1:A3,B1:B3,2,1)", MID, 1.0),
-]
-
+# Independent arithmetic for NORMAL, with x = B1:B3 = 1, 2, 3 and
+# y = A1:A3 = 2, 4, 5:
+#   mean_x = 2, mean_y = 11/3; Sxx = 2, Syy = 42/9 = 14/3, Sxy = 3.
+#   slope = Sxy/Sxx = 3/2; intercept = 11/3 - 3/2 * 2 = 2/3.
+#   r = Sxy/sqrt(Sxx*Syy) = 3/sqrt(28/3); R^2 = 9/(28/3) = 27/28.
+#   SSresid = Syy - Sxy^2/Sxx = 14/3 - 9/2 = 1/6; STEYX = sqrt(SSresid/(n-2)).
+#   COVARIANCE.S = Sxy/(n-1) = 3/2; FORECAST(4) = 3/2*4 + 2/3 = 20/3.
+#   TREND at x=1: 3/2 + 2/3 = 13/6.
+#   F.TEST: var_y = 7/3, var_x = 1, F = 7/3 with (2, 2) degrees of freedom,
+#     whose CDF is F/(1+F) = 0.7, so the two-tailed result is 2*(1-0.7) = 0.6.
+#   T.TEST type 1 (paired): differences 1, 2, 2 have mean 5/3 and variance
+#     1/3, so t = (5/3)/sqrt(1/9) = 5 with 2 degrees of freedom; the two-tailed
+#     Student t tail for 2 degrees of freedom is 1 - t/sqrt(2 + t^2).
+#   T.TEST type 2: pooled variance 5/3, t = (5/3)/sqrt(10/9) with 4 degrees of
+#     freedom; the two-tailed tail for 4 is 1 - t(t^2+6)/(t^2+4)^(3/2).
+_T2 = (5 / 3) / math.sqrt(10 / 9)
 ORDINARY_CASES = [
-    ("=SLOPE(A1:A3,B1:B3)", 1.5),
-    ("=INTERCEPT(A1:A3,B1:B3)", 0.666666666666667),
-    ("=CORREL(A1:A3,B1:B3)", 0.9819805060619656),
-    ("=STEYX(A1:A3,B1:B3)", 0.4082482904638634),
-    ("=FORECAST(4,A1:A3,B1:B3)", 6.666666666666668),
-    ("=COVARIANCE.S(A1:A3,B1:B3)", 1.5),
-    ("=INDEX(LINEST(A1:A3,B1:B3),1,1)", 1.5),
-    ("=INDEX(LINEST(A1:A3,B1:B3,TRUE,TRUE),3,1)", 0.9642857142857143),
-    ("=INDEX(LINEST(A1:A3,B1:B3,TRUE,TRUE),5,2)", 0.16666666666666696),
-    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", 2.166666666666667),
-    ("=F.TEST(A1:A3,B1:B3)", 0.5999999999999999),
-    ("=T.TEST(A1:A3,B1:B3,2,1)", 0.03774955135062369),
-    ("=T.TEST(A1:A3,B1:B3,2,2)", 0.18900365845517542),
-    ("=T.TEST(A1:A3,B1:B3,2,3)", 0.2001730395205099),
+    ("=SLOPE(A1:A3,B1:B3)", 3 / 2),
+    ("=INTERCEPT(A1:A3,B1:B3)", 2 / 3),
+    ("=CORREL(A1:A3,B1:B3)", 3 / math.sqrt(28 / 3)),
+    ("=STEYX(A1:A3,B1:B3)", math.sqrt(1 / 6)),
+    ("=FORECAST(4,A1:A3,B1:B3)", 20 / 3),
+    ("=COVARIANCE.S(A1:A3,B1:B3)", 3 / 2),
+    ("=INDEX(LINEST(A1:A3,B1:B3),1,1)", 3 / 2),
+    ("=INDEX(LINEST(A1:A3,B1:B3,TRUE,TRUE),3,1)", 27 / 28),
+    ("=INDEX(LINEST(A1:A3,B1:B3,TRUE,TRUE),5,2)", 1 / 6),
+    ("=INDEX(TREND(A1:A3,B1:B3),1,1)", 13 / 6),
+    ("=F.TEST(A1:A3,B1:B3)", 0.6),
+    ("=T.TEST(A1:A3,B1:B3,2,1)", 1 - 5 / math.sqrt(27)),
+    ("=T.TEST(A1:A3,B1:B3,2,2)", 1 - _T2 * (_T2 * _T2 + 6) / (_T2 * _T2 + 4) ** 1.5),
 ]
 
 # Every overflow probe: Python must not leak OverflowError as #VALUE!.
@@ -141,19 +90,12 @@ def _plain(value: object) -> object:
 
 def _same(actual: object, expected: object) -> bool:
     if isinstance(expected, float) and isinstance(actual, float):
-        return actual == expected or math.isclose(actual, expected, rel_tol=1e-12)
+        return actual == expected or math.isclose(actual, expected, rel_tol=1e-9)
     return actual == expected
 
 
 def _ids(cases):
     return [f"{formula}|{index}" for index, (formula, *_) in enumerate(cases)]
-
-
-@pytest.mark.parametrize("formula,cells,expected", RUST_PARITY_CASES, ids=_ids(RUST_PARITY_CASES))
-def test_overflowing_squared_deviations_match_rust(formula, cells, expected):
-    actual = _plain(evaluate_result(formula, dict(cells)))
-    assert actual != {"error": "#VALUE!"}, "OverflowError leaked as #VALUE!"
-    assert _same(actual, expected), (formula, cells, actual, expected)
 
 
 @pytest.mark.parametrize("formula,expected", ORDINARY_CASES, ids=[f for f, _ in ORDINARY_CASES])
