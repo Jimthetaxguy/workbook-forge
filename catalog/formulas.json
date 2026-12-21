@@ -90,6 +90,12 @@
       "retrieved": "2026-11-12"
     },
     {
+      "id": "excel-mac-16118-receipts-2026-12-20",
+      "url": "https://github.com/Jimthetaxguy/workbook-forge/blob/dd9b849/receipts/excel-desktop-vs-forge-2026-12-20/summary.md",
+      "kind": "excel-observation",
+      "retrieved": "2026-12-20"
+    },
+    {
       "id": "microsoft-formula-precedence",
       "url": "https://support.microsoft.com/en-us/excel/calculation-operators-and-precedence-in-excel",
       "kind": "operator-semantics",

@@ -6384,10 +6384,16 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     } else {
         position(&values[1])?
     };
+    // With more than one row and more than one column, a single position
+    // is the row and INDEX returns that whole row (Microsoft: "INDEX returns
+    // an array of the entire row or column in array"; Excel for Mac 16.118
+    // spills INDEX({1,2;3,4},2) as {3,4}).
     let (row, col) = if col_absent && height == 1 {
         (1, row)
-    } else if col_absent {
+    } else if col_absent && width == 1 {
         (row, 1)
+    } else if col_absent {
+        (row, 0)
     } else if col_omitted {
         if width != 1 {
             return Err(FormulaError::Value);
