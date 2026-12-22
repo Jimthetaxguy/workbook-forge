@@ -321,11 +321,13 @@ def test_scalar_math_glossary_separates_documented_rules_from_profiles():
     assert "MROUND(6.05,0.1)=6.0 and MROUND(7.05,0.1)=7.1" in mround["documented_behavior"]
     assert "unverified Workbook Forge profile" in mround["rounding_profile"]
     power = lookup_function("POWER")["semantic_spec"]["semantics"]
-    assert "have not been checked and may differ" in power["domain_profile"]
-    # POWER follows the ^ operator; reports of other Excel results are recorded as unobserved.
-    assert "follows the ^ operator" in power["domain_profile"]
-    assert "Third-party reports say that Excel returns #NUM! for POWER(0,0) and #DIV/0! for POWER(0,-1)" in power["domain_profile"]
-    assert "has not observed Excel" in power["domain_profile"]
+    # POWER(0,0) and POWER(-8,1/3) were observed in Excel; ^ follows POWER
+    # without its own observation, and the unobserved cases stay profiles.
+    assert "returned #NUM! for POWER(0,0) and -1.9999999999999998 for POWER(-8,1/3)" in power["domain_profile"]
+    assert "the ^ operator follows the same rule" in power["domain_profile"]
+    assert "The ^ operator was not itself observed" in power["domain_profile"]
+    assert "third-party reports say Excel returns #DIV/0! for POWER(0,-1)" in power["domain_profile"]
+    assert "have not been checked in Excel" in power["domain_profile"]
     floor_math = lookup_function("FLOOR.MATH")["semantic_spec"]["semantics"]
     assert "By using 0 or a negative number as the Mode argument" in floor_math["documentation_conflict"]
     assert "using a non-zero Mode, which reverses rounding direction" in floor_math["documentation_conflict"]
@@ -900,7 +902,12 @@ def test_cash_flow_glossary_separates_documented_rules_from_profiles():
         assert "ms-" + name.lower() in entry["semantic_spec"]["source_refs"]
         semantics = entry["semantic_spec"]["semantics"]
         assert "Microsoft documents" in semantics["documented_behavior"]
-        assert semantics["compatibility_limit"] == "No behaviour of this function has been spot-checked in Excel."
+        if name == "RATE":
+            # One RATE result was observed in Excel for Mac 16.118 on 2026-12-20.
+            assert semantics["compatibility_limit"].startswith("One result has been checked in Excel")
+            assert "excel-mac-16118-receipts-2026-12-20" in entry["semantic_spec"]["source_refs"]
+        else:
+            assert semantics["compatibility_limit"] == "No behaviour of this function has been spot-checked in Excel."
 
     # Microsoft names an accuracy and a number of tries, not a technique. The
     # specs say which technique Workbook Forge chose and that it is a profile.
@@ -935,5 +942,6 @@ def test_cash_flow_glossary_separates_documented_rules_from_profiles():
     rate = lookup_function("RATE")["semantic_spec"]["semantics"]
     assert "including guess, returns #VALUE!" in rate["argument_profile"]
     assert "settles within 0.0000001 of -100 percent therefore returns #NUM!" in rate["iteration_profile"]
+    assert "a second, safeguarded search runs with its own 20 tries" in rate["iteration_profile"]
     mirr = lookup_function("MIRR")["semantic_spec"]["semantics"]
     assert "shows the formula as an image" in mirr["equation"]
