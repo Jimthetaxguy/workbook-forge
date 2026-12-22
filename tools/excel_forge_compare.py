@@ -595,6 +595,17 @@ def _fit(grid: list[list[dict[str, Any]]], rows: int, columns: int) -> list[list
     return out
 
 
+def _as_saved(grid: list[list[dict[str, Any]]]) -> list[list[dict[str, Any]]]:
+    """The grid as cell values alone show it: rich errors as their #VALUE! placeholder.
+
+    The Excel for the web results were read from a downloaded workbook's cell values, so
+    a web #VALUE! may stand for #CALC! or #SPILL!; the two are compared in that form.
+    """
+    rich = set(oracle.RICH_ERROR_TYPES.values())
+    return [[{**cell, "value": "#VALUE!"} if cell["type"] == "error" and (cell["value"] in rich or cell["value"].startswith("rich "))
+             else cell for cell in row] for row in grid]
+
+
 def _formula_key(formula: str | None) -> str | None:
     if formula is None:
         return None
@@ -695,7 +706,7 @@ def run_compare(cases: list[dict[str, Any]], output_root: Path, *, mode: str, ru
         if "excel_web" in case and excel is not None and excel.get("formula_accepted"):
             web = case["excel_web"]
             entry["excel_web"] = web
-            desk = excel["cells"]
+            desk = _as_saved(excel["cells"])
             if mode == "legacy" or case.get("check_range"):
                 entry["desktop_matches_web"] = web is not None and grids_equal(desk, web)
             else:

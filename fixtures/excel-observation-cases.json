@@ -709,7 +709,7 @@
         "excel_web": "#VALUE!",
         "source": "workbook-forge-evals",
         "observed_utc": "2026-12-20",
-        "note": "Not a Forge gap: #VALUE! is the placeholder Excel saves for #CALC!, whose real type is in the workbook's rich-value parts, which the harness did not read for this run. A rerun reads them."
+        "note": "Most likely not a Forge gap: Excel saves #CALC! as a #VALUE! placeholder and keeps the real type in the workbook's rich-value parts, which the harness did not read for this run. That workbook was not kept; a rerun reads those parts."
       },
       {
         "id": "FINV_df_too_large_num",

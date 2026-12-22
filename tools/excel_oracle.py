@@ -338,8 +338,8 @@ def build_applescript(data: dict[str, Any]) -> str:
     return _excel_automation_script(timeout_seconds=45, body=body)
 
 
-# errorType codes of an "_error" rich value: 13 is [MS-XLSX] 2.3.6.1.3.3 (Calc);
-# 8 (Spill) was read from a workbook saved by Excel 365 for Mac.
+# errorType codes of an "_error" rich value, from [MS-XLSX] 2.3.6.1.3; both were also
+# read from a workbook saved by Excel 365 for Mac.
 RICH_ERROR_TYPES = {"8": "#SPILL!", "13": "#CALC!"}
 
 
@@ -349,7 +349,8 @@ def rich_errors(archive: zipfile.ZipFile) -> dict[str, str]:
     Excel stores errors newer than the file format, such as #CALC! and #SPILL!, as a
     #VALUE! cell with a 1-based ``vm`` index into xl/metadata.xml's valueMetadata, which
     leads to an "_error" rich value holding the real errorType. An errorType this table
-    does not know is named in the result, so it never passes as a plain #VALUE!.
+    does not know, or a record that does not resolve, is named in the result, so it never
+    passes as a plain #VALUE! and never stops the rest of the workbook from being read.
     """
     parts = ("xl/metadata.xml", "xl/richData/rdrichvalue.xml", "xl/richData/rdrichvaluestructure.xml")
     if not set(parts) <= set(archive.namelist()):
@@ -361,14 +362,25 @@ def rich_errors(archive: zipfile.ZipFile) -> dict[str, str]:
               for block in future.findall(_q("bk"))]
     keys = [(node.get("t"), [key.get("n") for key in node.findall(rich + "k")]) for node in structures.findall(rich + "s")]
     records = values.findall(rich + "rv")
+
+    def at(items: list[Any], position: str | None, base: int = 0) -> Any:
+        index = int(position or "") - base
+        if index < 0:
+            raise IndexError(position)
+        return items[index]
+
     errors = {}
     for index, block in enumerate(metadata.iterfind(f"{_q('valueMetadata')}/{_q('bk')}"), start=1):
         for record in block.findall(_q("rc")):
-            if types[int(record.get("t")) - 1] != "XLRICHVALUE":
+            try:
+                if at(types, record.get("t"), 1) != "XLRICHVALUE":
+                    continue
+                pointer = at(blocks, record.get("v")).find(f".//{rich}rvb")
+                value = at(records, None if pointer is None else pointer.get("i"))
+                kind, names = at(keys, value.get("s"))
+            except (IndexError, ValueError):
+                errors[str(index)] = "rich value (unreadable)"
                 continue
-            pointer = next(blocks[int(record.get("v"))].iter(rich + "rvb"))
-            value = records[int(pointer.get("i"))]
-            kind, names = keys[int(value.get("s"))]
             if kind == "_error":
                 fields = dict(zip(names, (node.text for node in value.findall(rich + "v"))))
                 code = fields.get("errorType")

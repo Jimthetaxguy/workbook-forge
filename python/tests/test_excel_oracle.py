@@ -65,6 +65,28 @@ def test_rich_errors_are_read_instead_of_their_value_placeholder(tmp_path):
         assert oracle.normalize_cell(saved, [], rich) == {'type': 'error', 'value': expected}
 
 
+@pytest.mark.parametrize(('part', 'old', 'new'), [
+    ('xl/metadata.xml', '<r:rvb i="0"/>', ''),
+    ('xl/metadata.xml', '<r:rvb i="0"/>', '<r:rvb i="-1"/>'),
+    ('xl/metadata.xml', '<rc t="2" v="0"/>', '<rc t="9" v="0"/>'),
+    ('xl/metadata.xml', '<rc t="2" v="0"/>', '<rc t="0" v="0"/>'),
+    ('xl/metadata.xml', '<rc t="2" v="0"/>', '<rc t="2" v="9"/>'),
+    ('xl/richData/rdrichvalue.xml', '<rv s="0">', '<rv s="x">'),
+])
+def test_a_rich_record_that_does_not_resolve_is_labelled_and_the_rest_still_read(tmp_path, part, old, new):
+    _rich_archive(tmp_path / 'rich.xlsx')
+    with zipfile.ZipFile(tmp_path / 'rich.xlsx') as archive:
+        parts = {name: archive.read(name).decode() for name in archive.namelist()}
+    assert old in parts[part]
+    parts[part] = parts[part].replace(old, new, 1)
+    with zipfile.ZipFile(tmp_path / 'broken.xlsx', 'w') as archive:
+        for name, text in parts.items():
+            archive.writestr(name, text)
+    with zipfile.ZipFile(tmp_path / 'broken.xlsx') as archive:
+        rich = oracle.rich_errors(archive)
+    assert rich['1'] == 'rich value (unreadable)' and rich['2'] == '#CALC!'
+
+
 def test_a_workbook_without_rich_values_has_no_rich_errors(tmp_path):
     with zipfile.ZipFile(tmp_path / 'plain.xlsx', 'w') as archive:
         archive.writestr('xl/workbook.xml', '<workbook/>')

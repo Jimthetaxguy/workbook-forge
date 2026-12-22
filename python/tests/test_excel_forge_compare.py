@@ -123,6 +123,10 @@ def test_empty_filter_is_read_as_calc_and_agrees_with_forge(tmp_path):
     assert excel["cells"] == [[{"type": "error", "value": "#CALC!"}]]
     forge = {"python": compare.forge_result(compare.forge_engines()["python"], {**case, "setup_cells": {"A1": 1, "A2": 2, "A3": 3}})}
     assert compare.compare_case(case, excel, forge, "dynamic") == {"python": "agree"}
+    # The web results were read from cell values alone, so they are compared in that form.
+    assert compare._as_saved(excel["cells"]) == [[{"type": "error", "value": "#VALUE!"}]]
+    plain = [[{"type": "error", "value": "#N/A"}, {"type": "number", "value": 1.0}]]
+    assert compare._as_saved(plain) == plain
 
 
 def test_saved_spill_is_read_as_a_grid_and_compared_by_mode(tmp_path):
