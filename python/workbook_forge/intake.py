@@ -21,8 +21,10 @@ something is there. It does not say what that thing would have meant.
 """
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import math
+import tempfile
 from pathlib import Path
 from typing import Any
 import zipfile
@@ -30,7 +32,15 @@ import zlib
 
 from .canonical_xlsx import import_canonical
 from .model import ModelError, Workbook, hydrate, require_fingerprint
-from .workbook import MAIN, Workbook as Package, WorkbookError, _safe_xml, os_error_message
+from .workbook import (
+    MAIN,
+    MAX_COMPRESSED_PACKAGE_BYTES,
+    UnsupportedWorkbook,
+    Workbook as Package,
+    WorkbookError,
+    _safe_xml,
+    os_error_message,
+)
 from .xlsx import _BUILTIN_FORMATS, STYLES_CONTENT_TYPE
 
 _MAIN = f"{{{MAIN}}}"
@@ -68,15 +78,39 @@ def intake_workbook_model(path: str | Path) -> Workbook:
             raise WorkbookError(f"cannot open workbook: {os_error_message(error)}") from None
         raise WorkbookError("cannot open workbook: not a regular file")
     try:
-        workbook = import_canonical(source)
-        not_carried = _not_carried(source, workbook.metadata)
+        # Read the file once into a private snapshot. The model and the
+        # not-carried list are both read from that snapshot, so a file that
+        # is replaced between the two reads cannot make the list describe a
+        # different workbook than the model.
+        with _snapshot(source) as snapshot:
+            workbook = import_canonical(snapshot)
+            not_carried = _not_carried(snapshot, workbook.metadata)
     except (zipfile.BadZipFile, zlib.error, EOFError) as error:
         raise WorkbookError(f"the workbook package is damaged: {type(error).__name__}") from None
+    # The caller who opened the file may still see its path in memory.
+    workbook = dataclasses.replace(workbook, source_path=str(source.resolve()))
     metadata = dict(workbook.metadata)
     metadata["intake"] = {"not_carried": not_carried}
     workbook = dataclasses.replace(workbook, metadata=metadata)
     _refuse_what_the_reader_would_refuse(workbook)
     return workbook
+
+
+@contextlib.contextmanager
+def _snapshot(source: Path):
+    """Copy the workbook bytes once into a private temporary `.xlsx` file."""
+    try:
+        with source.open("rb") as stream:
+            data = stream.read(MAX_COMPRESSED_PACKAGE_BYTES + 1)
+    except OSError as error:
+        raise WorkbookError(f"cannot open workbook: {os_error_message(error)}") from None
+    if len(data) > MAX_COMPRESSED_PACKAGE_BYTES:
+        # Same refusal Package.open gives for an oversized package.
+        raise UnsupportedWorkbook("compressed workbook exceeds size limit")
+    with tempfile.TemporaryDirectory(prefix="workbook-forge-intake-") as folder:
+        snapshot = Path(folder) / "snapshot.xlsx"
+        snapshot.write_bytes(data)
+        yield snapshot
 
 
 def intake_workbook(path: str | Path) -> bytes:
