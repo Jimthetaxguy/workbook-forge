@@ -6,7 +6,7 @@
   "inventory_retrieved": "2026-09-24",
   "inventory_sha256": "d4f612b6ff7697538902aaf203703b395980ee5eecbf58b26ba8e1dcb8d38e68",
   "inventory_refresh_required": true,
-  "formula_fixture_sha256": "f50db677d06c3736bfaaf949eb5c583eff9afd5cde01061f34736469d2446a42",
+  "formula_fixture_sha256": "4d3f0798645c60a62352c7738e51274ee51c63ab14e32deba52b4145c29104a1",
   "primary_source": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
   "target_build": "Microsoft 365 desktop; build/channel availability unverified",
   "udfs": "arbitrary add-ins/UDFs are in long-term scope through explicit typed bindings; not enumerable built-ins",
@@ -1669,6 +1669,7 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "binom-inv-half",
+        "binom-inv-probability-one-excel-observed",
         "critbinom-matches-binom-inv"
       ],
       "languages": {
@@ -3428,6 +3429,7 @@
         "coth-overflow-profile",
         "coth-range-argument-profile",
         "coth-too-many-arguments-profile",
+        "coth-two-to-27-excel-observed",
         "coth-zero-div0-profile"
       ],
       "languages": {
@@ -4038,7 +4040,8 @@
       "shared_case_ids": [
         "critbinom-alias",
         "critbinom-alpha-out-of-range",
-        "critbinom-matches-binom-inv"
+        "critbinom-matches-binom-inv",
+        "critbinom-probability-zero-excel-observed"
       ],
       "languages": {
         "python": {
@@ -4119,6 +4122,7 @@
         "csch-overflow-profile",
         "csch-range-argument-profile",
         "csch-too-many-arguments-profile",
+        "csch-two-to-27-excel-observed",
         "csch-zero-div0-profile"
       ],
       "languages": {
@@ -8106,6 +8110,7 @@
       "introduced_version_marker": "2010",
       "shared_case_ids": [
         "gamma-inv-ms",
+        "gamma-inv-probability-zero-excel-observed",
         "gammainv-matches-gamma-inv"
       ],
       "languages": {
@@ -8175,7 +8180,8 @@
       "shared_case_ids": [
         "gammainv-matches-gamma-inv",
         "gammainv-ms",
-        "gammainv-probability-out-of-range"
+        "gammainv-probability-out-of-range",
+        "gammainv-probability-zero-excel-observed"
       ],
       "languages": {
         "python": {
@@ -10322,6 +10328,8 @@
         "index-array-constant-one-row-text-element",
         "index-array-constant-outside",
         "index-array-constant-row-error-first",
+        "index-array-constant-two-dimensional-row-and-column-is-cell",
+        "index-array-constant-two-dimensional-single-position-is-row",
         "index-array-constant-unselected-error",
         "index-both-positions-omitted-returns-area",
         "index-computed-array-area",
@@ -10352,6 +10360,8 @@
         "index-single-column-omitted-column",
         "index-single-row-omitted-row",
         "index-single-row-omitted-row-outside",
+        "index-two-dimensional-range-row-sum",
+        "index-two-dimensional-range-single-position-is-row",
         "index-typed-value-is-one-element",
         "index-typed-value-row-outside",
         "index-unselected-error-cell-not-read",
@@ -15159,8 +15169,11 @@
         "power-microsoft-example-5-2",
         "power-microsoft-example-98-6",
         "power-negative-base-even",
+        "power-negative-base-even-root-reciprocal-is-num",
         "power-negative-base-fraction-profile",
         "power-negative-base-odd",
+        "power-negative-base-odd-root-reciprocal-not-exact",
+        "power-negative-base-two-thirds-profile",
         "power-negative-exponent",
         "power-nonnumeric-text-profile",
         "power-one-argument-profile",
@@ -15377,6 +15390,7 @@
         "prob-length-mismatch",
         "prob-ms-equal",
         "prob-ms-range",
+        "prob-probability-above-one-excel-observed",
         "prob-sum-not-one-profile",
         "prob-swapped-limits-independent",
         "prob-zero-probability"
@@ -16030,6 +16044,7 @@
         "rate-payments-at-period-start",
         "rate-range-argument-profile",
         "rate-range-before-error-profile",
+        "rate-recover-annual-rate-excel-observed",
         "rate-root-above-boundary-root",
         "rate-root-only-at-minus-one-profile",
         "rate-seven-arguments-profile",
@@ -16876,6 +16891,7 @@
         "poisson-ms-pdf",
         "power-microsoft-example-4-5-4",
         "power-microsoft-example-98-6",
+        "power-negative-base-odd-root-reciprocal-not-exact",
         "ppmt-defaults",
         "ppmt-fractional-nper-profile",
         "ppmt-fractional-period",
@@ -16918,6 +16934,7 @@
         "rate-microsoft-monthly-five-places",
         "rate-numeric-text-argument-profile",
         "rate-payments-at-period-start",
+        "rate-recover-annual-rate-excel-observed",
         "rate-root-above-boundary-root",
         "rate-single-payment",
         "rate-single-period-future-value",
@@ -17543,6 +17560,7 @@
         "sech-overflow-profile",
         "sech-range-argument-profile",
         "sech-too-many-arguments-profile",
+        "sech-two-hundred-million-excel-observed",
         "sech-zero"
       ],
       "languages": {
@@ -18758,6 +18776,7 @@
         "counting-err-sum-still-propagates-error",
         "index-both-positions-omitted-returns-area",
         "index-one-row-reference-single-position-in-sum",
+        "index-two-dimensional-range-row-sum",
         "index-whole-column-skips-other-column-errors",
         "let-microsoft-sum",
         "linest-ms-sales-month9",
@@ -20153,6 +20172,7 @@
         "tinv-differs-from-left-t-inv",
         "tinv-matches-t-inv-2t",
         "tinv-ms",
+        "tinv-probability-between-one-and-two-excel-observed",
         "tinv-probability-out-of-range"
       ],
       "languages": {

@@ -2745,14 +2745,10 @@ fn eval_binary(op: &str, a: Value, b: Value, worksheet: bool) -> Result<Value, F
                 finite_arithmetic(n / d)
             }
         }
-        "^" => {
-            let result = to_number(&a)?.powf(to_number(&b)?);
-            if result.is_finite() {
-                Ok(Value::Number(result))
-            } else {
-                Err(FormulaError::Num)
-            }
-        }
+        // ^ shares POWER's rule (worksheet_functions::excel_power).
+        "^" => worksheet_functions::excel_power(to_number(&a)?, to_number(&b)?)
+            .map(Value::Number)
+            .ok_or(FormulaError::Num),
         _ => Err(FormulaError::Unsupported(format!("operator {op}"))),
     }
 }
@@ -3456,15 +3452,17 @@ fn exact_integer_expression(expression: &Expr) -> ExactIntegerExpression {
                     bounded_exact_integer(a.multiply(&b))
                 }
                 ("^", ExactIntegerExpression::Exact(a), ExactIntegerExpression::Exact(b)) => {
+                    // 0^0 is #NUM!, the rule ^ shares with POWER.
+                    if a.magnitude.is_zero() && b.magnitude.is_zero() {
+                        return ExactIntegerExpression::Error(FormulaError::Num);
+                    }
                     match a.power_with_exponent(&b) {
                         Some(value) => ExactIntegerExpression::Exact(value),
                         None => match (a.rounded_f64(), b.rounded_f64()) {
                             (Some(base), Some(exponent)) => {
-                                let result = base.powf(exponent);
-                                if result.is_finite() {
-                                    ExactIntegerExpression::Number(result)
-                                } else {
-                                    ExactIntegerExpression::Error(FormulaError::Num)
+                                match worksheet_functions::excel_power(base, exponent) {
+                                    Some(result) => ExactIntegerExpression::Number(result),
+                                    None => ExactIntegerExpression::Error(FormulaError::Num),
                                 }
                             }
                             _ => ExactIntegerExpression::Error(FormulaError::Num),
@@ -3493,14 +3491,10 @@ fn exact_integer_expression(expression: &Expr) -> ExactIntegerExpression {
                         "*" => ExactIntegerExpression::Number(a * b),
                         "/" if b == 0.0 => ExactIntegerExpression::Error(FormulaError::Div0),
                         "/" => ExactIntegerExpression::Number(a / b),
-                        "^" => {
-                            let result = a.powf(b);
-                            if result.is_finite() {
-                                ExactIntegerExpression::Number(result)
-                            } else {
-                                ExactIntegerExpression::Error(FormulaError::Num)
-                            }
-                        }
+                        "^" => match worksheet_functions::excel_power(a, b) {
+                            Some(result) => ExactIntegerExpression::Number(result),
+                            None => ExactIntegerExpression::Error(FormulaError::Num),
+                        },
                         _ => ExactIntegerExpression::NotExact,
                     }
                 }
@@ -3629,7 +3623,9 @@ fn permutationa_float(number: u64, chosen: u64) -> Result<f64, FormulaError> {
         return Ok(1.0);
     }
     if number == 0 {
-        return Err(FormulaError::Num);
+        // Excel for Mac 16.118 returns PERMUTATIONA(0,1) = 0 (observed
+        // 2026-12-20): zero objects give 0^chosen = 0 arrangements.
+        return Ok(0.0);
     }
     // For n >= 2, 2^1024 is outside finite binary64.
     if chosen > 1023 {
@@ -3789,7 +3785,9 @@ fn integer_formula_call(
     let number = integers[0];
     let chosen = integers[1];
     if name == "PERMUT" {
-        if number <= 0 || chosen < 0 || chosen > number {
+        // Excel for Mac 16.118 returns PERMUT(0,0) = 1 (observed 2026-12-20),
+        // so zero objects are accepted; chosen > number is still #NUM!.
+        if number < 0 || chosen < 0 || chosen > number {
             return Err(FormulaError::Num);
         }
         return Ok(Value::Number(permutation_float(
@@ -3799,9 +3797,6 @@ fn integer_formula_call(
     }
     if name == "PERMUTATIONA" {
         if number < 0 || chosen < 0 {
-            return Err(FormulaError::Num);
-        }
-        if number == 0 && chosen > 0 {
             return Err(FormulaError::Num);
         }
         return Ok(Value::Number(permutationa_float(
@@ -6384,10 +6379,16 @@ fn index_fn(args: &[Expr], values: &[CalcValue], name: &str) -> Result<CalcValue
     } else {
         position(&values[1])?
     };
+    // With more than one row and more than one column, a single position
+    // is the row and INDEX returns that whole row (Microsoft: "INDEX returns
+    // an array of the entire row or column in array"; Excel for Mac 16.118
+    // spills INDEX({1,2;3,4},2) as {3,4}).
     let (row, col) = if col_absent && height == 1 {
         (1, row)
-    } else if col_absent {
+    } else if col_absent && width == 1 {
         (row, 1)
+    } else if col_absent {
+        (row, 0)
     } else if col_omitted {
         if width != 1 {
             return Err(FormulaError::Value);
@@ -7752,6 +7753,63 @@ mod tests {
             Some("quote: \" slash: \\ snowman: ☃ g-clef: 𝄞")
         );
         assert!(JsonParser::parse(r#""\uD800""#).is_err());
+    }
+
+    #[test]
+    fn power_and_caret_share_the_observed_excel_rule() {
+        // Excel for Mac 16.118, 2026-12-20: POWER(0,0) is #NUM! and
+        // POWER(-8,1/3) is -1.9999999999999998. ^ follows POWER.
+        let c = cells(&[]);
+        for formula in ["=POWER(0,0)", "=0^0", "=COMBIN(0^0,1)", "=POWER(-8,2/3)"] {
+            assert_eq!(
+                evaluate(formula, &c, "Sheet1"),
+                Err(FormulaError::Num),
+                "{formula}"
+            );
+        }
+        assert_eq!(number("=POWER(-8,1/3)"), -1.9999999999999998);
+        assert_eq!(number("=(-8)^(1/3)"), -1.9999999999999998);
+        // 1/(1/49) is 48.99999999999999 in binary64, yet 1/49 is still the
+        // reciprocal of an odd integer: -exp(ln(2)/49) = -1.0142463869673...
+        assert!((number("=(-2)^(1/49)") + 1.014_246_386_967_327).abs() < 1e-12);
+        assert!((number("=POWER(-2,1/99)") + 1.007_026_054_383_499).abs() < 1e-12);
+        for formula in ["=POWER(-2,1/50)", "=POWER(-2,0.333)"] {
+            assert_eq!(
+                evaluate(formula, &c, "Sheet1"),
+                Err(FormulaError::Num),
+                "{formula}"
+            );
+        }
+        assert_eq!(number("=PERMUTATIONA(0,0)"), 1.0);
+        assert_eq!(number("=PERMUTATIONA(0,1)"), 0.0);
+        assert_eq!(number("=PERMUT(0,0)"), 1.0);
+    }
+
+    #[test]
+    fn hyperbolic_reciprocals_reach_their_limits_past_overflow() {
+        assert_eq!(number("=COTH(2^27)"), 1.0);
+        assert_eq!(number("=COTH(-1000)"), -1.0);
+        assert_eq!(number("=CSCH(2^27)"), 0.0);
+        assert_eq!(number("=SECH(200000000)"), 0.0);
+        let c = cells(&[]);
+        assert_eq!(evaluate("=COT(2^27)", &c, "Sheet1"), Err(FormulaError::Num));
+    }
+
+    #[test]
+    fn rate_falls_back_to_a_bracketed_search_with_its_own_twenty_tries() {
+        // Excel for Mac 16.118, 2026-12-20: 0.06 where 20 Newton steps from
+        // 0.1 do not settle.
+        assert_eq!(number("=ROUND(RATE(360,-1798.65,300000)*12,4)"), 0.06);
+        let c = cells(&[]);
+        // Its root at 0 needs 14 doublings to bracket, too many for 20 tries.
+        assert_eq!(
+            evaluate("=RATE(5,0,-100,100,0,-0.99)", &c, "Sheet1"),
+            Err(FormulaError::Num)
+        );
+        assert_eq!(
+            evaluate("=RATE(1,0,0,100)", &c, "Sheet1"),
+            Err(FormulaError::Num)
+        );
     }
 
     #[test]

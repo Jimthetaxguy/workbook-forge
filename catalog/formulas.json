@@ -13262,8 +13262,8 @@
       },
       "semantics": {
         "definition": "Returns the number of ordered selections of number_chosen objects from number distinct objects without repetition: nPr = n \u00d7 (n\u22121) \u00d7 \u2026 for the selected count.",
-        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! when number \u2264 0, number_chosen < 0, or number < number_chosen, PERMUT(3,2)=6, and PERMUT(100,3)=970200.",
-        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain. Microsoft documents truncation and domain constraints but does not specify their order for negative fractions; direct Excel spot-checking remains outstanding.",
+        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! when number ≤ 0, number_chosen < 0, or number < number_chosen, PERMUT(3,2)=6, and PERMUT(100,3)=970200. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned PERMUT(0,0)=1, so the documented number ≤ 0 rule does not hold at number=0 with number_chosen=0.",
+        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero before checking the resulting integer domain: a negative number or number_chosen, or number < number_chosen, returns #NUM!, and number=0 with number_chosen=0 returns 1, as observed in Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20). Microsoft documents truncation and domain constraints but does not specify their order for negative fractions; that order has not been checked in Excel.",
         "implementation": "Python and Rust independently form the falling product directly, without factorial division. The exact integer product is rounded once to binary64; early bounds avoid unbounded work when overflow is guaranteed.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
         "range_behavior": "The Office range-capability list does not include this function. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for range arguments as a local scalar boundary; that output is not asserted as an Excel result.",
@@ -13272,7 +13272,8 @@
       "source_refs": [
         "ms-permut",
         "ms-ooxml-formula-evaluation",
-        "ms-excel-precision-limits"
+        "ms-excel-precision-limits",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "PERMUTATIONA": {
@@ -13294,17 +13295,18 @@
       },
       "semantics": {
         "definition": "Returns the number of ordered selections with repetition; for nonnegative integer inputs its mathematical count is number raised to number_chosen.",
-        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! for invalid numeric arguments including number=0 with number_chosen>0, PERMUTATIONA(3,2)=9, and PERMUTATIONA(2,2)=4.",
-        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero, rejects negative integer counts, and applies Microsoft\u2019s documented number=0 and positive-selection error. Microsoft does not enumerate all numeric-domain boundaries or the order for negative fractions; direct Excel spot-checking remains outstanding.",
+        "documented_behavior": "Microsoft documents two required arguments, truncation of both arguments, #VALUE! for nonnumeric arguments, #NUM! for invalid numeric arguments including number=0 with number_chosen>0, PERMUTATIONA(3,2)=9, and PERMUTATIONA(2,2)=4. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned PERMUTATIONA(0,1)=0, so number=0 with a positive number_chosen is not an error.",
+        "truncation_and_domain_profile": "Workbook Forge truncates arguments toward zero and rejects negative integer counts. Zero objects with a positive selection give 0, as observed for PERMUTATIONA(0,1) in Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20); larger selections such as PERMUTATIONA(0,2)=0 follow that rule as a profile. Microsoft does not enumerate all numeric-domain boundaries or the order for negative fractions; direct Excel spot-checking of those remains outstanding.",
         "implementation": "Python and Rust independently use bounded exponentiation by squaring on exact integers, with identity shortcuts and one final binary64 rounding. Work is logarithmic in the exponent and stops when the exact result cannot be finite.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right. Function-specific numeric-domain validation occurs after all scalar coercions succeed. For multi-argument combinatorics functions, a later invalid text argument returns #VALUE! before an earlier negative count produces #NUM!; this is an unverified Workbook Forge mixed-input profile. Microsoft does not specify these mixed-error precedence rules or subtype coercions.",
         "range_behavior": "The Office range-capability list does not include this function. Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for range arguments as a local scalar boundary; that output is not asserted as an Excel result.",
-        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The evaluator profile returns 1 for number_chosen=0, including 0^0, and rejects negative counts with #NUM!; these rules are not fully specified by Microsoft. For number \u2265 2, exponents above 1023 necessarily exceed finite binary64; smaller exact powers are rounded once, with non-finite results mapped to local #NUM!. Numeric precision beyond 2^53, coercion, 0^0, negative inputs, exact rounding, and overflow have not been spot-checked in Excel."
+        "numeric_profile": "Workbook Forge accepts finite binary64 scalar values and integer arguments only through 2^53. Within FACT, FACTDOUBLE, COMBIN, COMBINA, PERMUT, and PERMUTATIONA argument expressions, plain integer literals, unary signs, +, -, *, and nonnegative integer-power expressions preserve exact source integers through the boundary check, subject to a 65,536-bit intermediate cap. Exact integer division forms a ratio and rounds once to binary64; mixed or decimal operands use binary64 division. Decimal/scientific literals also follow binary64 parsing and may round before the check. The evaluator profile returns 1 for number_chosen=0, including 0^0, and rejects negative counts with #NUM!; these rules are not fully specified by Microsoft. PERMUTATIONA(0,0)=1 does not use the ^ operator, whose 0^0 is #NUM!, and was not observed. For number ≥ 2, exponents above 1023 necessarily exceed finite binary64; smaller exact powers are rounded once, with non-finite results mapped to local #NUM!. Numeric precision beyond 2^53, coercion, 0^0, negative inputs, exact rounding, and overflow have not been spot-checked in Excel."
       },
       "source_refs": [
         "ms-permutationa",
         "ms-ooxml-formula-evaluation",
-        "ms-excel-precision-limits"
+        "ms-excel-precision-limits",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "PMT": {
@@ -14990,7 +14992,7 @@
       "semantics": {
         "definition": "Returns number raised to power.",
         "documented_behavior": "Microsoft documents two required arguments, that the ^ operator can be used instead, POWER(5,2)=25, POWER(98.6,3.2)=2401077.222, and POWER(4,5/4)=5.656854249.",
-        "domain_profile": "POWER uses binary64 power arithmetic and follows the ^ operator, whose rule this evaluator had before POWER was added: zero to the power zero is 1, and a result that is not a finite real number (zero to a negative power, a negative base with a fractional exponent, overflow) returns #NUM!. Microsoft does not document these cases on the POWER page; Excel's results for them have not been checked and may differ. Third-party reports say that Excel returns #NUM! for POWER(0,0) and #DIV/0! for POWER(0,-1): a question in Microsoft's community forum reports #NUM! for 0^0 and POWER(0,0), and the Trump Excel and Better Solutions pages on POWER report #NUM! for POWER(0,0) and #DIV/0! for POWER(0,-1). This project has not observed Excel, so neither those reports nor this profile is verified, and the same doubt applies to the ^ operator. POWER(0,0)=1 and POWER(0,-1)=#NUM! are Workbook Forge profiles that keep POWER equal to ^.",
+        "domain_profile": "POWER uses binary64 power arithmetic, and the ^ operator follows the same rule. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned #NUM! for POWER(0,0) and -1.9999999999999998 for POWER(-8,1/3), so zero to the power zero is #NUM!, and a negative base gives its real odd root when the exponent is the reciprocal of an odd integer (1/power is an odd whole number in binary64). That root is formed as -exp(power*ln|number|), which reproduces Excel's last digit where the platform power gives exactly -2. Any other result that is not a finite real number (zero to a negative power, a negative base with any other fractional exponent, overflow) returns #NUM!. POWER(0,-1)=#NUM!, POWER(-8,2/3)=#NUM! and POWER(-8,-1/3)=-0.5000000000000001 are Workbook Forge profiles that have not been checked in Excel; third-party reports say Excel returns #DIV/0! for POWER(0,-1). The ^ operator was not itself observed; it follows POWER's observed results so that POWER stays equal to ^.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
         "numeric_profile": "Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel."
@@ -15001,7 +15003,8 @@
         "ms-excel-precision-limits",
         "community-ms-answers-zero-power-zero",
         "third-party-trumpexcel-power",
-        "third-party-bettersolutions-power"
+        "third-party-bettersolutions-power",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "EXP": {
@@ -16483,19 +16486,20 @@
         "definition": "Returns the interest rate per period of an annuity.",
         "documented_behavior": "Microsoft documents that RATE is calculated by iteration and can have zero or more solutions; if the successive results do not converge to within 0.0000001 after 20 iterations, RATE returns #NUM!; fv omitted is 0; type is 0 or omitted for payments at the end of the period and 1 for the beginning; guess omitted is 10 percent; if pmt is omitted, fv must be included. Examples for 4 years, a payment of -200, and a loan of 8000: RATE(A2*12,A3,A4) is 1% and RATE(A2*12,A3,A4)*12 is 9.24%.",
         "equation": "RATE is a rate r above -100 percent that satisfies the annuity equation on Microsoft's PV page: pv*(1+r)^nper + pmt*(1+r*type)*((1+r)^nper - 1)/r + fv = 0, and pmt*nper + pv + fv = 0 at a zero rate.",
-        "iteration_profile": "Microsoft says only that Excel uses an iterative technique; the technique here is a Workbook Forge profile and Excel's internal method is not known. Workbook Forge uses Newton's method on the rate with the analytic slope of the equation, starting from guess. A try computes one Newton step. A step that would put the rate at or below -100 percent moves the rate halfway to -100 percent instead and still counts as a try. The result is the rate after a Newton step that moved it by no more than 0.0000001, which is how the documented accuracy is applied. After 20 tries without such a step the result is #NUM!. A guess at or below -100 percent, a value or slope that is not finite, and a zero slope also return #NUM!. Where the equation has several roots, or the search does not settle, Excel may return a different root or a number where Workbook Forge returns #NUM!, and the reverse; only results on which both converge to the same root are expected to agree, and then only within the documented accuracy. At a rate of exactly zero a try uses the limit of the equation and of its slope. The annuity equation can also hold at -100 percent itself, for example when every payment is made at the start of the period and fv is 0; that is not a rate above -100 percent. A search that settles within 0.0000001 of -100 percent therefore returns #NUM!, and so does a genuine rate that close to the boundary.",
+        "iteration_profile": "Microsoft says only that Excel uses an iterative technique; the technique here is a Workbook Forge profile and Excel's internal method is not known. Workbook Forge uses Newton's method on the rate with the analytic slope of the equation, starting from guess. A try computes one Newton step. A step that would put the rate at or below -100 percent moves the rate halfway to -100 percent instead and still counts as a try. The result is the rate after a Newton step that moved it by no more than 0.0000001, which is how the documented accuracy is applied. After 20 tries without such a step, a second, safeguarded search runs with its own 20 tries, because Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned 0.06 for ROUND(RATE(360,-1798.65,300000)*12,4), where 20 Newton steps from 0.1 do not settle (they need 38). That search steps outward from guess on both sides at widths that double from 0.001 in ln(1+rate), so every rate tried stays above -100 percent, until the equation changes sign; the sign change nearest the guess brackets a root. Newton's method then runs inside the bracket, and a step that would leave it bisects the bracket instead. Each doubling and each step inside the bracket counts as one of the 20 tries, and the result is the rate after a step that moved it by no more than 0.0000001. No bracket, or no result within the 20 tries, is #NUM!. A rate the first search finds is unchanged. A guess at or below -100 percent, a value or slope that is not finite, and a zero slope also return #NUM!. Where the equation has several roots, or the search does not settle, Excel may return a different root or a number where Workbook Forge returns #NUM!, and the reverse; only results on which both converge to the same root are expected to agree, and then only within the documented accuracy. At a rate of exactly zero a try uses the limit of the equation and of its slope. The annuity equation can also hold at -100 percent itself, for example when every payment is made at the start of the period and fv is 0; that is not a rate above -100 percent. A search that settles within 0.0000001 of -100 percent therefore returns #NUM!, and so does a genuine rate that close to the boundary.",
         "argument_profile": "Every argument is a single value converted with the shared scalar numeric coercer: blank values, logical values, empty text, and ASCII numeric text convert to numbers and other text returns #VALUE!. A range or array argument returns #VALUE! as a local scalar boundary, before any error value; then the first error value in argument order is returned. An explicitly empty fv or type counts as 0, as in PMT, and so does an explicitly empty pmt when fv is given. Any other explicitly empty argument, including guess, returns #VALUE!. These are unverified Workbook Forge profiles.",
         "domain_profile": "After conversion nper must be greater than 0 and type must be 0 or 1; otherwise the result is #NUM!. A fractional nper is evaluated with the equation. Microsoft does not name these errors.",
         "implementation": "Growth and annuity factors use log1p, exp and expm1, as PMT does in this evaluator; those library functions can differ in the last digit between the Python engine, the native Rust engine, and the WebAssembly build, so results agree within the documented accuracy rather than bit for bit.",
         "order_profile": "Arguments are read one at a time from left to right, each one completely, and the first problem met is returned: a wrong argument count first, then for each argument in turn its error value or its value that cannot be read. The function's own checks follow in the order this specification lists them. Microsoft does not specify precedence among several problems; this is an unverified Workbook Forge profile.",
         "numeric_profile": "Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft does not specify a function-specific overflow code; this profile has not been spot-checked in Excel.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel."
+        "compatibility_limit": "One result has been checked in Excel: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned 0.06 for ROUND(RATE(360,-1798.65,300000)*12,4). No other behaviour of this function has been spot-checked in Excel."
       },
       "source_refs": [
         "ms-rate",
         "ms-pv",
         "ms-pmt",
-        "ms-ooxml-formula-evaluation"
+        "ms-ooxml-formula-evaluation",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "MIRR": {
@@ -18464,14 +18468,15 @@
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
-        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27; that bound is applied before the call. When sinh or cosh overflows binary64 before the reciprocal is formed, the result is #NUM! rather than 0 from 1/inf, matching the SINH/COSH overflow profile. Overflow profiles have not been spot-checked in Excel.",
-        "magnitude_profile": "An argument whose absolute value is greater than or equal to 2^27 returns #NUM!, as Microsoft documents on this page.",
+        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27, but Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned COTH(2^27)=1, so that bound is not applied. When sinh or cosh overflows binary64 before the reciprocal is formed, COTH returns its limit, the sign of the number. Overflow results other than COTH(2^27)=1 are Workbook Forge profiles following that observation.",
+        "magnitude_profile": "No magnitude bound is applied: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned COTH(2^27)=1 although Microsoft's page says |number| must be less than 2^27. COT, CSC and SEC keep that bound.",
         "zero_profile": "When the argument is 0, or when sinh(number) is exactly 0, this evaluator returns #DIV/0!, matching the documented COT(0) code for an undefined reciprocal. Microsoft's COTH page does not name that case. Not checked in Excel."
       },
       "source_refs": [
         "ms-coth",
         "ms-ooxml-formula-evaluation",
-        "ms-excel-precision-limits"
+        "ms-excel-precision-limits",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "CSC": {
@@ -18520,14 +18525,15 @@
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
-        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27; that bound is applied before the call. When sinh or cosh overflows binary64 before the reciprocal is formed, the result is #NUM! rather than 0 from 1/inf, matching the SINH/COSH overflow profile. Overflow profiles have not been spot-checked in Excel.",
-        "magnitude_profile": "An argument whose absolute value is greater than or equal to 2^27 returns #NUM!, as Microsoft documents on this page.",
+        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27, but Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned CSCH(2^27)=0, so that bound is not applied. When sinh or cosh overflows binary64 before the reciprocal is formed, CSCH returns its limit, 0. Overflow results other than CSCH(2^27)=0 are Workbook Forge profiles following that observation.",
+        "magnitude_profile": "No magnitude bound is applied: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned CSCH(2^27)=0 although Microsoft's page says |number| must be less than 2^27. COT, CSC and SEC keep that bound.",
         "zero_profile": "When the argument is 0, or when sinh(number) is exactly 0, this evaluator returns #DIV/0!. Microsoft's CSCH page does not name that case. Not checked in Excel."
       },
       "source_refs": [
         "ms-csch",
         "ms-ooxml-formula-evaluation",
-        "ms-excel-precision-limits"
+        "ms-excel-precision-limits",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "SEC": {
@@ -18576,13 +18582,14 @@
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
         "coercion_profile": "Workbook Forge applies its shared scalar numeric coercer: blank values, Boolean values, empty text, and ASCII numeric text are converted to numbers; nonnumeric text returns #VALUE! and existing formula errors propagate. Range rejection takes precedence, then the first existing formula error in argument order; if no formula error exists, scalar coercion proceeds left to right, and function-specific domain checks follow. Microsoft does not specify these mixed-error precedence rules or subtype coercions; they are unverified Workbook Forge profiles.",
         "range_behavior": "Workbook Forge has no formula-cell or array-entry context and returns #VALUE! for a range or array argument as a local scalar boundary; that output is not asserted as an Excel result. An explicitly empty argument and an argument count outside the documented syntax also return #VALUE!.",
-        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27; that bound is applied before the call. When sinh or cosh overflows binary64 before the reciprocal is formed, the result is #NUM! rather than 0 from 1/inf, matching the SINH/COSH overflow profile. Overflow profiles have not been spot-checked in Excel.",
-        "magnitude_profile": "An argument whose absolute value is greater than or equal to 2^27 returns #NUM!, as Microsoft documents on this page."
+        "numeric_profile": "Python and Rust each form the reciprocal from their platform's binary64 sine, cosine, sinh or cosh. Inputs and results are finite binary64 numbers. A result that is not finite returns #NUM!, and a zero result carries no sign. Microsoft documents #NUM! when |number| is at least 2^27, but Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned SECH(200000000)=0, so that bound is not applied. When sinh or cosh overflows binary64 before the reciprocal is formed, SECH returns its limit, 0. Overflow results other than SECH(200000000)=0 are Workbook Forge profiles following that observation.",
+        "magnitude_profile": "No magnitude bound is applied: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned SECH(200000000)=0 although Microsoft's page says |number| must be less than 2^27. COT, CSC and SEC keep that bound."
       },
       "source_refs": [
         "ms-sech",
         "ms-ooxml-formula-evaluation",
-        "ms-excel-precision-limits"
+        "ms-excel-precision-limits",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "EFFECT": {
@@ -22149,11 +22156,13 @@
         "definition": "Excel BINOM.INV distribution/special-function evaluation.",
         "documented_behavior": "Microsoft documents BINOM.INV and the example BINOM.INV returns the smallest value whose binomial CDF meets a criterion.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead.",
+        "domain_profile": "probability_s must lie strictly between 0 and 1, and alpha strictly between 0 and 1; otherwise the result is #NUM!. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned #NUM! for BINOM.INV(6,1,0.75), although Microsoft's page names #NUM! only for probability_s below 0 or above 1."
       },
       "source_refs": [
-        "ms-binom-inv"
+        "ms-binom-inv",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "BINOMDIST": {
@@ -22492,11 +22501,13 @@
         "definition": "Excel CRITBINOM distribution/special-function evaluation.",
         "documented_behavior": "Microsoft documents CRITBINOM and the example CRITBINOM mirrors BINOM.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead.",
+        "domain_profile": "probability_s must lie strictly between 0 and 1, and alpha strictly between 0 and 1; otherwise the result is #NUM!. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned #NUM! for CRITBINOM(6,0,0.75), although Microsoft's page names #NUM! only for probability_s below 0 or above 1."
       },
       "source_refs": [
-        "ms-critbinom"
+        "ms-critbinom",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "ERF": {
@@ -22952,11 +22963,13 @@
         "definition": "Excel GAMMA.INV distribution/special-function evaluation.",
         "documented_behavior": "Microsoft documents GAMMA.INV and the example GAMMA.INV(0.068094,9,2)=10.0000112.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead.",
+        "domain_profile": "probability must be at least 0 and less than 1, and alpha and beta must be positive; otherwise the result is #NUM!. A probability of 0 returns 0, the lower end of the gamma support: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned GAMMA.INV(0,9,2)=0. A probability of 1 returns #NUM!, which has not been checked in Excel."
       },
       "source_refs": [
-        "ms-gamma-inv"
+        "ms-gamma-inv",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "GAMMADIST": {
@@ -23023,11 +23036,13 @@
         "definition": "Excel GAMMAINV distribution/special-function evaluation.",
         "documented_behavior": "Microsoft documents GAMMAINV and the example GAMMAINV mirrors GAMMA.INV.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead.",
+        "domain_profile": "probability must be at least 0 and less than 1, and alpha and beta must be positive; otherwise the result is #NUM!. A probability of 0 returns 0, the lower end of the gamma support: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned GAMMAINV(0,9,2)=0. A probability of 1 returns #NUM!, which has not been checked in Excel."
       },
       "source_refs": [
-        "ms-gammainv"
+        "ms-gammainv",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "GAMMALN": {
@@ -23763,11 +23778,13 @@
         "definition": "Excel TINV distribution/special-function evaluation.",
         "documented_behavior": "Microsoft documents TINV and the example TINV mirrors T.INV.2T.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Shared kernels use erf via the regularized incomplete gamma P(1/2,x^2), Lanczos ln|\u0393|, incomplete beta/gamma continued fractions, and Acklam's normal quantile. Inverse quantile fixtures that could not match Microsoft printed digits use independent round-trip checks instead.",
+        "domain_profile": "A probability strictly between 0 and 1 gives the positive two-tailed critical value, as T.INV.2T does. Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned TINV(1.5,60)=-0.6786007206481388, so a probability strictly between 1 and 2 gives the negative value T.INV(1-probability/2, deg_freedom). A probability of 0 or less, exactly 1, or 2 or more returns #NUM!; exactly 1 was not observed. T.INV.2T keeps its 0 < probability < 1 domain; it was not observed."
       },
       "source_refs": [
-        "ms-tinv"
+        "ms-tinv",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "WEIBULL": {
@@ -25511,11 +25528,13 @@
         "definition": "Probability that x is between the given limits.",
         "documented_behavior": "Microsoft documents PROB and the examples PROB(...,2)=0.1 and PROB(...,1,3)=0.8.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Probability sum tolerance of 1e-9 is a Workbook Forge profile."
+        "compatibility_limit": "One result has been checked in Excel (Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20)); see domain_profile. No other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Probability sum tolerance of 1e-9 is a Workbook Forge profile.",
+        "domain_profile": "The probabilities must total 1 within 1e-9, or the result is #NUM!. A single probability outside (0, 1] is not rejected: Excel for Mac 16.118 (dynamic and legacy entry, 2026-12-20) returned 0.1 for PROB(A3:A6,D3:D6,2) with x values 0, 1, 2, 3 and probabilities 1.5, 0.3, 0.1, -0.9, although Microsoft's page says a probability ≤ 0 or > 1 returns #NUM!."
       },
       "source_refs": [
-        "ms-prob"
+        "ms-prob",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "STDEVA": {

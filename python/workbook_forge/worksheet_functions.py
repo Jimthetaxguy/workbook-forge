@@ -69,6 +69,7 @@ from . import (
     _OPTIONAL_OMITTED,
     _check_array_shape,
     _filter_matrix,
+    _excel_power,
     _finite_number,
     _flatten,
     _FormulaRefusal,
@@ -6736,8 +6737,9 @@ def _prob_call(
         return error
     if len(xs) != len(probs):
         return ErrorValue("#N/A", "PROB ranges must have the same length")
-    if any(prob <= 0.0 or prob > 1.0 for prob in probs):
-        return ErrorValue("#NUM!", "PROB probabilities must be in (0, 1]")
+    # Excel for Mac 16.118 returns PROB(...,2) = 0.1 for the probabilities
+    # 1.5, 0.3, 0.1, -0.9 (observed 2026-12-20): it does not reject a single
+    # probability outside (0, 1] as long as the probabilities total 1.
     total_prob = sum(probs)
     if abs(total_prob - 1.0) > 1.0e-9:
         return ErrorValue("#NUM!", "PROB probabilities must sum to 1")
@@ -6952,26 +6954,114 @@ def _dated_rate_step(rate: float, flows: list[float], years: list[float]) -> flo
     return _newton_step(rate, value, slope)
 
 
-def _annuity_rate_step(rate: float, terms: tuple[float, ...]) -> float | ErrorValue:
-    """Newton step for RATE on pv*(1+r)^n + pmt*(1+r*type)*((1+r)^n-1)/r + fv = 0."""
+def _annuity_value_slope(rate: float, terms: tuple[float, ...]) -> tuple[float, float] | None:
+    """Value and slope of pv*(1+r)^n + pmt*(1+r*type)*((1+r)^n-1)/r + fv at a
+    rate; None when either is not finite."""
     nper, payment, present, future, due = terms
     if rate == 0.0:
         value = present + payment * nper + future
         slope = present * nper + payment * (due * nper + nper * (nper - 1.0) / 2.0)
-        return _newton_step(rate, value, slope)
-    exponent = nper * math.log1p(rate)
-    try:
-        growth = math.exp(exponent)
-        growth_less_one = math.expm1(exponent)
-    except OverflowError:
+    else:
+        exponent = nper * math.log1p(rate)
+        try:
+            growth = math.exp(exponent)
+            growth_less_one = math.expm1(exponent)
+        except OverflowError:
+            return None
+        growth_slope = nper * growth / (1.0 + rate)
+        annuity = growth_less_one / rate
+        annuity_slope = (growth_slope - annuity) / rate
+        timing = 1.0 + rate * due
+        value = present * growth + payment * timing * annuity + future
+        slope = present * growth_slope + payment * (due * annuity + timing * annuity_slope)
+    if not math.isfinite(value) or not math.isfinite(slope):
+        return None
+    return value, slope
+
+
+def _annuity_rate_step(rate: float, terms: tuple[float, ...]) -> float | ErrorValue:
+    """Newton step for RATE on pv*(1+r)^n + pmt*(1+r*type)*((1+r)^n-1)/r + fv = 0."""
+    value_slope = _annuity_value_slope(rate, terms)
+    if value_slope is None:
         return _NO_RATE
-    growth_slope = nper * growth / (1.0 + rate)
-    annuity = growth_less_one / rate
-    annuity_slope = (growth_slope - annuity) / rate
-    timing = 1.0 + rate * due
-    value = present * growth + payment * timing * annuity + future
-    slope = present * growth_slope + payment * (due * annuity + timing * annuity_slope)
-    return _newton_step(rate, value, slope)
+    return _newton_step(rate, *value_slope)
+
+
+def _bracketed_rate(
+    guess: float,
+    tolerance: float,
+    tries: int,
+    value_slope: Callable[[float], tuple[float, float] | None],
+) -> float | ErrorValue:
+    """A safeguarded search for RATE when Newton's method from the guess fails.
+
+    Rates are tried outward from the guess on both sides, at steps that double
+    from 0.001 in ln(1 + rate), so every rate stays above -100 percent and the
+    sign change nearest the guess brackets a root. Newton's method then runs
+    inside that bracket, and a step that would leave it bisects instead. The
+    rate is returned when a step moves it by no more than `tolerance`. Each
+    doubling and each step inside the bracket counts as one of `tries`; no
+    bracket, or no result within `tries`, is #NUM!. Same search as
+    bracketed_rate in the Rust engine.
+    """
+    if not guess > -1.0:
+        return _NO_RATE
+    origin = math.log1p(guess)
+    first = value_slope(guess)
+    if first is None:
+        return _NO_RATE
+    if first[0] == 0.0:
+        return _finite_number(guess)
+    sides = [(guess, first[0]), (guess, first[0])]
+    open_sides = [True, True]
+    bracket: tuple[float, float, float] | None = None
+    used = 0
+    while used < tries and bracket is None and any(open_sides):
+        width = 0.001 * float(1 << used)
+        used += 1
+        for side, direction in enumerate((1.0, -1.0)):
+            if not open_sides[side]:
+                continue
+            try:
+                rate = math.expm1(origin + direction * width)
+            except OverflowError:
+                rate = math.inf
+            point = value_slope(rate) if -1.0 < rate < math.inf else None
+            if point is None:
+                open_sides[side] = False
+                continue
+            if point[0] == 0.0:
+                return _finite_number(rate)
+            previous_rate, previous_value = sides[side]
+            if (point[0] < 0.0) != (previous_value < 0.0):
+                bracket = (previous_rate, rate, previous_value)
+                break
+            sides[side] = (rate, point[0])
+    if bracket is None:
+        return _NO_RATE
+    low, high, low_value = bracket
+    if low > high:
+        low, high = high, low
+        low_value = -low_value
+    rate = 0.5 * (low + high)
+    for _ in range(tries - used):
+        point = value_slope(rate)
+        if point is None:
+            return _NO_RATE
+        value, slope = point
+        if value == 0.0:
+            return _finite_number(rate)
+        if (value < 0.0) == (low_value < 0.0):
+            low = rate
+        else:
+            high = rate
+        following = rate - value / slope if slope != 0.0 else math.nan
+        if not low < following < high:
+            following = 0.5 * (low + high)
+        if abs(following - rate) <= tolerance:
+            return _finite_number(following)
+        rate = following
+    return _NO_RATE
 
 
 def _solve_rate(
@@ -7067,6 +7157,14 @@ def _cash_flow_call(
             return ErrorValue("#NUM!", "type must be 0 or 1 in this evaluator")
         annuity = tuple(terms[:5])
         found = _solve_rate(guess, 1e-7, 20, lambda rate: _annuity_rate_step(rate, annuity))
+        if isinstance(found, ErrorValue):
+            # Excel for Mac 16.118 finds RATE(360,-1798.65,300000) near 0.005
+            # (ROUND(...*12,4) = 0.06, observed 2026-12-20) where 20 Newton steps
+            # from 0.1 do not settle, so a failed Newton search falls back to a
+            # bracketed search.
+            found = _bracketed_rate(
+                guess, 1e-7, 20, lambda rate: _annuity_value_slope(rate, annuity)
+            )
         # The annuity equation can hold at -100 percent itself, which is not a
         # rate RATE returns. A search that settles within the accuracy of that
         # boundary has found it, not a rate above it.
@@ -8547,8 +8645,12 @@ def _stat_dist_call(
         if isinstance(numbers, ErrorValue):
             return numbers
         p, alpha, beta = numbers
-        if not (0.0 < p < 1.0) or alpha <= 0 or beta <= 0:
+        if not (0.0 <= p < 1.0) or alpha <= 0 or beta <= 0:
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
+        if p == 0.0:
+            # Excel for Mac 16.118 returns GAMMA.INV(0,9,2) = 0 (observed
+            # 2026-12-20): the lower end of the gamma support.
+            return 0.0
         y = _inv_monotone(lambda t: _gamma_p(alpha, t), p, 0.0, max(1.0, alpha))
         return _finite_number(y * beta)
 
@@ -8677,7 +8779,10 @@ def _stat_dist_call(
         if isinstance(trials, ErrorValue):
             return trials
         prob, alpha = numbers[1], numbers[2]
-        if not (0.0 <= prob <= 1.0) or not (0.0 < alpha < 1.0):
+        # Excel for Mac 16.118 returns #NUM! for BINOM.INV(6,1,0.75) and
+        # CRITBINOM(6,0,0.75) (observed 2026-12-20): probability_s must lie
+        # strictly between 0 and 1.
+        if not (0.0 < prob < 1.0) or not (0.0 < alpha < 1.0):
             return ErrorValue("#NUM!", f"{name} arguments are out of domain")
         # Smallest k such that CDF(k) >= alpha
         cumulative = 0.0
@@ -8834,15 +8939,20 @@ def _stat_dist_call(
             df = _truncate_df(df_raw, name)
             if isinstance(df, ErrorValue):
                 return df
+            # Inverse left-tailed
+            def cdf(t: float) -> float:
+                ib = _betai(df / 2.0, 0.5, df / (df + t * t))
+                return 1.0 - 0.5 * ib if t >= 0 else 0.5 * ib
+
             if name == "T.INV":
                 if not (0.0 < p < 1.0):
                     return ErrorValue("#NUM!", f"{name} probability out of domain")
-                # Inverse left-tailed
-                def cdf(t: float) -> float:
-                    ib = _betai(df / 2.0, 0.5, df / (df + t * t))
-                    return 1.0 - 0.5 * ib if t >= 0 else 0.5 * ib
-
                 return _finite_number(_inv_monotone(cdf, p, -1.0, 1.0))
+            if name == "TINV" and 1.0 < p < 2.0:
+                # Excel for Mac 16.118 returns TINV(1.5,60) = -0.6786007206481388
+                # (observed 2026-12-20): a probability between 1 and 2 gives
+                # the negative critical value T.INV(1 - p/2, df).
+                return _finite_number(_inv_monotone(cdf, 1.0 - p / 2.0, -1.0, 1.0))
             # two-tailed: p is two-tail probability; return positive critical value
             if not (0.0 < p < 1.0):
                 return ErrorValue("#NUM!", f"{name} probability out of domain")
@@ -10854,6 +10964,15 @@ def _bit_base_call(name: str, args: tuple[object, ...]) -> object:
 _TRIG_MAGNITUDE_LIMIT = float(1 << 27)
 
 
+def _hyperbolic_or_inf(function: Callable[[float], float], number: float) -> float:
+    """sinh or cosh of a number, infinite with the number's sign when the
+    result overflows binary64 (cosh overflows to positive infinity)."""
+    try:
+        return function(number)
+    except OverflowError:
+        return math.copysign(math.inf, number) if function is math.sinh else math.inf
+
+
 def _trig_call(name: str, numbers: list[float]) -> object:
     """Circular, hyperbolic and reciprocal trigonometry and degree/radian conversion.
 
@@ -10862,8 +10981,11 @@ def _trig_call(name: str, numbers: list[float]) -> object:
     interval (-1, 1). ACOTH rejects when the absolute value is not greater
     than 1. Microsoft states those domains and does not always name the
     errors. ``ATAN2(0, 0)`` and ``COT(0)`` are ``#DIV/0!``, which Microsoft
-    documents. Reciprocal and hyperbolic-reciprocal pages also require
-    ``|number| < 2^27``. ``DEGREES`` and ``RADIANS`` use the same pi as
+    documents. The circular reciprocals ``COT``, ``CSC`` and ``SEC`` keep the
+    ``|number| < 2^27`` bound Microsoft documents. Excel for Mac 16.118 applies
+    no such bound to ``COTH``, ``CSCH`` and ``SECH`` (observed 2026-12-20):
+    where ``sinh`` or ``cosh`` overflows, ``COTH`` returns the sign of the
+    number and ``CSCH`` and ``SECH`` return 0, their limits. ``DEGREES`` and ``RADIANS`` use the same pi as
     ``PI()``. ``ATAN2`` takes Excel's order, x then y. ``ACOT`` returns an
     angle in ``[0, pi]`` as ``pi/2 - atan(number)``.
     """
@@ -10875,7 +10997,7 @@ def _trig_call(name: str, numbers: list[float]) -> object:
         return ErrorValue("#NUM!", "ATANH argument must be between -1 and 1, excluding the endpoints")
     if name == "ACOTH" and not abs(numbers[0]) > 1.0:
         return ErrorValue("#NUM!", "ACOTH argument absolute value must be greater than 1")
-    if name in {"COT", "CSC", "SEC", "COTH", "CSCH", "SECH"} and abs(numbers[0]) >= _TRIG_MAGNITUDE_LIMIT:
+    if name in {"COT", "CSC", "SEC"} and abs(numbers[0]) >= _TRIG_MAGNITUDE_LIMIT:
         return ErrorValue("#NUM!", f"{name} argument absolute value must be less than 2^27")
     if name == "ATAN2" and numbers[0] == 0.0 and numbers[1] == 0.0:
         return ErrorValue("#DIV/0!", "ATAN2 of the origin")
@@ -10927,17 +11049,28 @@ def _trig_call(name: str, numbers: list[float]) -> object:
             # Microsoft: result in [0, pi]. pi/2 - atan(x) maps all reals into that range.
             result = (math.pi / 2.0) - math.atan(numbers[0])
         elif name == "COTH":
-            sinh = math.sinh(numbers[0])
+            # Where sinh and cosh overflow, coth(x) has reached its limit,
+            # the sign of x (Excel: COTH(2^27) = 1).
+            sinh = _hyperbolic_or_inf(math.sinh, numbers[0])
             if sinh == 0.0:
                 return ErrorValue("#DIV/0!", "COTH of zero")
-            result = math.cosh(numbers[0]) / sinh
+            cosh = _hyperbolic_or_inf(math.cosh, numbers[0])
+            if not math.isfinite(sinh) or not math.isfinite(cosh):
+                result = math.copysign(1.0, numbers[0])
+            else:
+                result = cosh / sinh
         elif name == "CSCH":
-            sinh = math.sinh(numbers[0])
+            # Where sinh overflows, csch(x) has reached its limit, 0
+            # (Excel: CSCH(2^27) = 0).
+            sinh = _hyperbolic_or_inf(math.sinh, numbers[0])
             if sinh == 0.0:
                 return ErrorValue("#DIV/0!", "CSCH of zero")
-            result = 1.0 / sinh
+            result = 0.0 if not math.isfinite(sinh) else 1.0 / sinh
         elif name == "SECH":
-            result = 1.0 / math.cosh(numbers[0])
+            # Where cosh overflows, sech(x) has reached its limit, 0
+            # (Excel: SECH(200000000) = 0).
+            cosh = _hyperbolic_or_inf(math.cosh, numbers[0])
+            result = 0.0 if not math.isfinite(cosh) else 1.0 / cosh
         elif name == "ACOTH":
             # 0.5 * ln((x+1)/(x-1)) for |x| > 1.
             result = 0.5 * math.log((numbers[0] + 1.0) / (numbers[0] - 1.0))
@@ -11091,7 +11224,10 @@ def _scalar_math_call(
                 return ErrorValue("#NUM!", "SQRT of a negative number")
             return _finite_number(math.sqrt(numbers[0]))
         if name == "POWER":
-            return _finite_number(math.pow(numbers[0], numbers[1]))
+            power = _excel_power(numbers[0], numbers[1])
+            if power is None:
+                return ErrorValue("#NUM!", "power result is outside the numeric domain")
+            return _finite_number(power)
         if name == "EXP":
             return _finite_number(math.exp(numbers[0]))
         if name in {"LN", "LOG10"}:

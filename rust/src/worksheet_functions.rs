@@ -96,6 +96,34 @@ pub(super) fn number_arguments_with_omitted(
 }
 
 /// A finite result; a zero result carries no sign.
+/// Excel's power rule, shared by `POWER` and the `^` operator; `None` is `#NUM!`.
+///
+/// Excel for Mac 16.118 (observed 2026-12-20) returns `#NUM!` for
+/// `POWER(0,0)`, and for a negative base returns the real odd root when the
+/// exponent is the reciprocal of an odd integer: `POWER(-8,1/3)` is
+/// `-1.9999999999999998`. That root is formed as `-exp(exponent * ln|base|)`,
+/// which reproduces Excel's last digit where `powf` would give exactly 2. Any
+/// other fractional exponent of a negative base, and any result that is not
+/// finite, stays `#NUM!`. The `^` operator was not itself observed; it follows
+/// POWER's observed results so the two stay equal.
+pub(crate) fn excel_power(base: f64, exponent: f64) -> Option<f64> {
+    if base == 0.0 && exponent == 0.0 {
+        return None;
+    }
+    if base < 0.0 && exponent.is_finite() && exponent.fract() != 0.0 {
+        // The exponent counts as 1/n when it is the binary64 nearest 1/n:
+        // 1/(1/49) is 48.99999999999999, so test the round trip, not 1/exponent.
+        let root = (1.0 / exponent).round();
+        if root.is_finite() && root % 2.0 != 0.0 && 1.0 / root == exponent {
+            let magnitude = (exponent * (-base).ln()).exp();
+            return magnitude.is_finite().then_some(-magnitude);
+        }
+        return None;
+    }
+    let result = base.powf(exponent);
+    result.is_finite().then_some(result)
+}
+
 fn finite_number(result: f64) -> Result<Value, FormulaError> {
     if !result.is_finite() {
         Err(FormulaError::Num)
@@ -234,7 +262,9 @@ pub(super) fn scalar_math_call(
             }
             finite_number(numbers[0].sqrt())
         }
-        "POWER" => finite_number(numbers[0].powf(numbers[1])),
+        "POWER" => excel_power(numbers[0], numbers[1])
+            .ok_or(FormulaError::Num)
+            .and_then(finite_number),
         "EXP" => finite_number(numbers[0].exp()),
         "LN" | "LOG10" => {
             if numbers[0] <= 0.0 {
@@ -277,8 +307,9 @@ pub(super) fn scalar_math_call(
     }
 }
 
-/// Magnitude bound Microsoft documents for reciprocal and hyperbolic-reciprocal
-/// pages: `|number|` must be less than `2^27`.
+/// Magnitude bound Microsoft documents for the circular reciprocal pages
+/// (COT, CSC, SEC): `|number|` must be less than `2^27`. Excel does not apply
+/// it to COTH, CSCH or SECH (observed in Excel for Mac 16.118, 2026-12-20).
 const TRIG_MAGNITUDE_LIMIT: f64 = (1u64 << 27) as f64;
 
 /// Circular, hyperbolic and reciprocal trigonometry and degree/radian conversion.
@@ -288,8 +319,11 @@ const TRIG_MAGNITUDE_LIMIT: f64 = (1u64 << 27) as f64;
 /// interval (-1, 1). `ACOTH` rejects when the absolute value is not greater
 /// than 1. Microsoft states those domains and does not always name the errors.
 /// `ATAN2(0, 0)` and `COT(0)` are `#DIV/0!`, which Microsoft documents.
-/// Reciprocal and hyperbolic-reciprocal pages also require `|number| < 2^27`.
-/// `DEGREES` and `RADIANS` use the same pi as `PI()`. `ATAN2` takes Excel's
+/// The circular reciprocals `COT`, `CSC` and `SEC` keep the `|number| < 2^27`
+/// bound Microsoft documents. Excel for Mac 16.118 applies no such bound to
+/// `COTH`, `CSCH` and `SECH` (observed 2026-12-20): where `sinh` or `cosh`
+/// overflows, `COTH` returns the sign of the number and `CSCH` and `SECH`
+/// return 0, their limits. `DEGREES` and `RADIANS` use the same pi as `PI()`. `ATAN2` takes Excel's
 /// order, x then y. `ACOT` returns an angle in `[0, pi]` as `pi/2 - atan(number)`.
 fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
     if matches!(name, "ASIN" | "ACOS") && !(-1.0..=1.0).contains(&numbers[0]) {
@@ -304,9 +338,7 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
     if name == "ACOTH" && numbers[0].abs() <= 1.0 {
         return Err(FormulaError::Num);
     }
-    if matches!(name, "COT" | "CSC" | "SEC" | "COTH" | "CSCH" | "SECH")
-        && numbers[0].abs() >= TRIG_MAGNITUDE_LIMIT
-    {
+    if matches!(name, "COT" | "CSC" | "SEC") && numbers[0].abs() >= TRIG_MAGNITUDE_LIMIT {
         return Err(FormulaError::Num);
     }
     if name == "ATAN2" && numbers[0] == 0.0 && numbers[1] == 0.0 {
@@ -356,33 +388,29 @@ fn trig_call(name: &str, numbers: &[f64]) -> Result<Value, FormulaError> {
             if sinh == 0.0 {
                 return Err(FormulaError::Div0);
             }
-            // Match Python: a non-finite sinh/cosh raises and becomes #NUM!,
-            // rather than forming 0 from 1/inf.
-            if !sinh.is_finite() {
-                return Err(FormulaError::Num);
-            }
+            // Where sinh and cosh overflow, coth(x) has reached its limit,
+            // the sign of x (Excel: COTH(2^27) = 1).
             let cosh = numbers[0].cosh();
-            if !cosh.is_finite() {
-                return Err(FormulaError::Num);
+            if !sinh.is_finite() || !cosh.is_finite() {
+                numbers[0].signum()
+            } else {
+                cosh / sinh
             }
-            cosh / sinh
         }
         "CSCH" => {
             let sinh = numbers[0].sinh();
             if sinh == 0.0 {
                 return Err(FormulaError::Div0);
             }
-            if !sinh.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            1.0 / sinh
+            // Where sinh overflows, csch(x) has reached its limit, 0
+            // (Excel: CSCH(2^27) = 0).
+            if !sinh.is_finite() { 0.0 } else { 1.0 / sinh }
         }
         "SECH" => {
+            // Where cosh overflows, sech(x) has reached its limit, 0
+            // (Excel: SECH(200000000) = 0).
             let cosh = numbers[0].cosh();
-            if !cosh.is_finite() {
-                return Err(FormulaError::Num);
-            }
-            1.0 / cosh
+            if !cosh.is_finite() { 0.0 } else { 1.0 / cosh }
         }
         // 0.5 * ln((x+1)/(x-1)) for |x| > 1.
         "ACOTH" => 0.5 * ((numbers[0] + 1.0) / (numbers[0] - 1.0)).ln(),
@@ -1045,9 +1073,9 @@ pub(super) fn prob_call(args: &[Expr], env: &Environment<'_>) -> Result<Value, F
     if xs.len() != probs.len() {
         return Err(FormulaError::NA);
     }
-    if probs.iter().any(|prob| *prob <= 0.0 || *prob > 1.0) {
-        return Err(FormulaError::Num);
-    }
+    // Excel for Mac 16.118 returns PROB(...,2) = 0.1 for the probabilities
+    // 1.5, 0.3, 0.1, -0.9 (observed 2026-12-20): it does not reject a single
+    // probability outside (0, 1] as long as the probabilities total 1.
     let total_prob: f64 = probs.iter().sum();
     if (total_prob - 1.0).abs() > 1.0e-9 {
         return Err(FormulaError::Num);
@@ -3330,24 +3358,126 @@ fn dated_rate_step(rate: f64, flows: &[f64], years: &[f64]) -> Result<f64, Formu
     newton_step(rate, value, slope)
 }
 
+/// Value and slope of `pv*(1+r)^n + pmt*(1+r*type)*((1+r)^n-1)/r + fv` at a
+/// rate; `None` when either is not finite.
+fn annuity_value_slope(rate: f64, terms: &[f64; 5]) -> Option<(f64, f64)> {
+    let [nper, payment, present, future, due] = *terms;
+    let (value, slope) = if rate == 0.0 {
+        (
+            present + payment * nper + future,
+            present * nper + payment * (due * nper + nper * (nper - 1.0) / 2.0),
+        )
+    } else {
+        let exponent = nper * rate.ln_1p();
+        let growth = exponent.exp();
+        let growth_less_one = exponent.exp_m1();
+        if !growth.is_finite() || !growth_less_one.is_finite() {
+            return None;
+        }
+        let growth_slope = nper * growth / (1.0 + rate);
+        let annuity = growth_less_one / rate;
+        let annuity_slope = (growth_slope - annuity) / rate;
+        let timing = 1.0 + rate * due;
+        (
+            present * growth + payment * timing * annuity + future,
+            present * growth_slope + payment * (due * annuity + timing * annuity_slope),
+        )
+    };
+    (value.is_finite() && slope.is_finite()).then_some((value, slope))
+}
+
 /// Newton step for RATE on
 /// `pv*(1+r)^n + pmt*(1+r*type)*((1+r)^n-1)/r + fv = 0`.
 fn annuity_rate_step(rate: f64, terms: &[f64; 5]) -> Result<f64, FormulaError> {
-    let [nper, payment, present, future, due] = *terms;
-    if rate == 0.0 {
-        let value = present + payment * nper + future;
-        let slope = present * nper + payment * (due * nper + nper * (nper - 1.0) / 2.0);
-        return newton_step(rate, value, slope);
-    }
-    let exponent = nper * rate.ln_1p();
-    let growth = exponent.exp();
-    let growth_slope = nper * growth / (1.0 + rate);
-    let annuity = exponent.exp_m1() / rate;
-    let annuity_slope = (growth_slope - annuity) / rate;
-    let timing = 1.0 + rate * due;
-    let value = present * growth + payment * timing * annuity + future;
-    let slope = present * growth_slope + payment * (due * annuity + timing * annuity_slope);
+    let (value, slope) = annuity_value_slope(rate, terms).ok_or(FormulaError::Num)?;
     newton_step(rate, value, slope)
+}
+
+/// A safeguarded search for RATE when Newton's method from the guess fails.
+///
+/// Rates are tried outward from the guess on both sides, at steps that double
+/// from 0.001 in `ln(1 + rate)`, so every rate stays above -100 percent and
+/// the sign change nearest the guess brackets a root. Newton's method then
+/// runs inside that bracket, and a step that would leave it bisects instead.
+/// The rate is returned when a step moves it by no more than `tolerance`.
+/// Each doubling and each step inside the bracket counts as one of `tries`;
+/// no bracket, or no result within `tries`, is `#NUM!`.
+fn bracketed_rate(
+    guess: f64,
+    tolerance: f64,
+    tries: usize,
+    value_slope: impl Fn(f64) -> Option<(f64, f64)>,
+) -> Result<Value, FormulaError> {
+    if guess.is_nan() || guess <= -1.0 {
+        return Err(FormulaError::Num);
+    }
+    let origin = guess.ln_1p();
+    let (first, _) = value_slope(guess).ok_or(FormulaError::Num)?;
+    if first == 0.0 {
+        return finite_number(guess);
+    }
+    let mut sides = [(guess, first), (guess, first)];
+    let mut open_sides = [true, true];
+    let mut bracket = None;
+    let mut used = 0;
+    while used < tries && bracket.is_none() && open_sides.iter().any(|open| *open) {
+        let width = 0.001 * (1u64 << used) as f64;
+        used += 1;
+        for (side, direction) in [1.0, -1.0].into_iter().enumerate() {
+            if !open_sides[side] {
+                continue;
+            }
+            let rate = (origin + direction * width).exp_m1();
+            let point = if rate > -1.0 && rate < f64::INFINITY {
+                value_slope(rate)
+            } else {
+                None
+            };
+            let Some((value, _)) = point else {
+                open_sides[side] = false;
+                continue;
+            };
+            if value == 0.0 {
+                return finite_number(rate);
+            }
+            let (previous_rate, previous_value) = sides[side];
+            if (value < 0.0) != (previous_value < 0.0) {
+                bracket = Some((previous_rate, rate, previous_value));
+                break;
+            }
+            sides[side] = (rate, value);
+        }
+    }
+    let (mut low, mut high, mut low_value) = bracket.ok_or(FormulaError::Num)?;
+    if low > high {
+        std::mem::swap(&mut low, &mut high);
+        low_value = -low_value;
+    }
+    let mut rate = 0.5 * (low + high);
+    for _ in used..tries {
+        let (value, slope) = value_slope(rate).ok_or(FormulaError::Num)?;
+        if value == 0.0 {
+            return finite_number(rate);
+        }
+        if (value < 0.0) == (low_value < 0.0) {
+            low = rate;
+        } else {
+            high = rate;
+        }
+        let mut next = if slope != 0.0 {
+            rate - value / slope
+        } else {
+            f64::NAN
+        };
+        if !(low < next && next < high) {
+            next = 0.5 * (low + high);
+        }
+        if (next - rate).abs() <= tolerance {
+            return finite_number(next);
+        }
+        rate = next;
+    }
+    Err(FormulaError::Num)
 }
 
 /// Newton's method on the rate, starting from `guess`.
@@ -3522,7 +3652,15 @@ pub(super) fn cash_flow_call(
             // The annuity equation can hold at -100 percent itself, which is
             // not a rate RATE returns. A search that settles within the
             // accuracy of that boundary has found it, not a rate above it.
-            match solve_rate(guess, 1e-7, 20, |rate| annuity_rate_step(rate, &terms))? {
+            // Excel for Mac 16.118 finds RATE(360,-1798.65,300000) near 0.005
+            // (ROUND(...*12,4) = 0.06, observed 2026-12-20) where 20 Newton steps
+            // from 0.1 do not settle, so a failed Newton search falls back to a
+            // bracketed search.
+            let found = solve_rate(guess, 1e-7, 20, |rate| annuity_rate_step(rate, &terms))
+                .or_else(|_| {
+                    bracketed_rate(guess, 1e-7, 20, |rate| annuity_value_slope(rate, &terms))
+                })?;
+            match found {
                 Value::Number(rate) if rate + 1.0 <= 1e-7 => Err(FormulaError::Num),
                 value => Ok(value),
             }
@@ -11170,8 +11308,13 @@ pub(super) fn distribution_call(
         }
         "GAMMA.INV" | "GAMMAINV" => {
             let n = number_arguments(args, env)?;
-            if !(0.0 < n[0] && n[0] < 1.0) || n[1] <= 0.0 || n[2] <= 0.0 {
+            if !(0.0 <= n[0] && n[0] < 1.0) || n[1] <= 0.0 || n[2] <= 0.0 {
                 return Err(FormulaError::Num);
+            }
+            if n[0] == 0.0 {
+                // Excel for Mac 16.118 returns GAMMA.INV(0,9,2) = 0 (observed
+                // 2026-12-20): the lower end of the gamma support.
+                return Ok(Value::Number(0.0));
             }
             let y = inv_monotone(|t| gamma_p(n[1], t), n[0], 0.0, 1.0_f64.max(n[1]), true);
             finite_number(y * n[2])
@@ -11301,7 +11444,10 @@ pub(super) fn distribution_call(
             let n = number_arguments(args, env)?;
             let trials = truncate_nonneg_int(n[0])?;
             let (prob, alpha) = (n[1], n[2]);
-            if !((0.0..=1.0).contains(&prob) && 0.0 < alpha && alpha < 1.0) {
+            // Excel for Mac 16.118 returns #NUM! for BINOM.INV(6,1,0.75) and
+            // CRITBINOM(6,0,0.75) (observed 2026-12-20): probability_s must lie
+            // strictly between 0 and 1.
+            if !(0.0 < prob && prob < 1.0 && 0.0 < alpha && alpha < 1.0) {
                 return Err(FormulaError::Num);
             }
             let mut cumulative = 0.0;
@@ -11520,6 +11666,19 @@ pub(super) fn distribution_call(
         }
         "T.INV.2T" | "TINV" => {
             let n = number_arguments(args, env)?;
+            if name == "TINV" && 1.0 < n[0] && n[0] < 2.0 {
+                // Excel for Mac 16.118 returns TINV(1.5,60) = -0.6786007206481388
+                // (observed 2026-12-20): a probability between 1 and 2 gives
+                // the negative critical value T.INV(1 - p/2, df).
+                let df = truncate_df(n[1], None)?;
+                return finite_number(inv_monotone(
+                    |t| t_cdf(t, df),
+                    1.0 - n[0] / 2.0,
+                    -1.0,
+                    1.0,
+                    true,
+                ));
+            }
             if !(0.0 < n[0] && n[0] < 1.0) {
                 return Err(FormulaError::Num);
             }
