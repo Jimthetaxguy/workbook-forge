@@ -517,6 +517,7 @@ def read_saved_results(path: Path, cases: list[dict[str, Any]], mode: str) -> di
             part = target.lstrip("/") if target.startswith("/") else "xl/" + target
             root = ET.fromstring(archive.read(part))
             by_sheet[sheet.get("name")] = {cell.get("r"): cell for cell in root.iter(oracle._q("c"))}
+        rich = oracle.rich_errors(archive)
     results = {}
     for name, case in zip(sheet_names(cases), cases):
         cells = by_sheet.get(name, {})
@@ -535,13 +536,13 @@ def read_saved_results(path: Path, cases: list[dict[str, Any]], mode: str) -> di
             row = []
             for c in range(columns):
                 address = oracle._column_name(left + c) + str(top + r)
-                row.append(oracle.normalize_cell(cells.get(address), shared))
+                row.append(oracle.normalize_cell(cells.get(address), shared, rich))
             grid.append(row)
         changed_inputs = []
         for address, value in (case.get("setup_cells") or {}).items():
             if isinstance(value, str) and value.startswith("="):
                 continue
-            saved = oracle.normalize_cell(cells.get(address), shared)
+            saved = oracle.normalize_cell(cells.get(address), shared, rich)
             if not scalar_equal(saved, _authored(value)):
                 changed_inputs.append(address)
         results[case["id"]] = {

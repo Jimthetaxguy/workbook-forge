@@ -106,6 +106,25 @@ def _saved_workbook(path: Path, sheet_xml: str) -> None:
         archive.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{main}"><sheetData>{sheet_xml}</sheetData></worksheet>')
 
 
+def test_empty_filter_is_read_as_calc_and_agrees_with_forge(tmp_path):
+    path = tmp_path / "saved.xlsx"
+    formula = "FILTER(A1:A3,A1:A3&gt;5)"
+    _saved_workbook(path, f'<row r="1"><c r="F1" t="e" cm="1" vm="1"><f t="array" ref="F1">{formula}</f><v>#VALUE!</v></c></row>')
+    rich = 'xmlns="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"'
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("xl/metadata.xml", f'<metadata xmlns="{oracle.MAIN}"><metadataTypes><metadataType name="XLRICHVALUE"/></metadataTypes>'
+                         f'<futureMetadata name="XLRICHVALUE"><bk><extLst><ext><rvb {rich} i="0"/></ext></extLst></bk></futureMetadata>'
+                         '<valueMetadata><bk><rc t="1" v="0"/></bk></valueMetadata></metadata>')
+        archive.writestr("xl/richData/rdrichvalue.xml", f'<rvData {rich}><rv s="0"><v>13</v><v>3</v></rv></rvData>')
+        archive.writestr("xl/richData/rdrichvaluestructure.xml",
+                         f'<rvStructures {rich}><s t="_error"><k n="errorType" t="i"/><k n="subType" t="i"/></s></rvStructures>')
+    case = {"id": "filter", "formula": "=FILTER(A1:A3,A1:A3>5)"}
+    excel = compare.read_saved_results(path, [case], "dynamic")["filter"]
+    assert excel["cells"] == [[{"type": "error", "value": "#CALC!"}]]
+    forge = {"python": compare.forge_result(compare.forge_engines()["python"], {**case, "setup_cells": {"A1": 1, "A2": 2, "A3": 3}})}
+    assert compare.compare_case(case, excel, forge, "dynamic") == {"python": "agree"}
+
+
 def test_saved_spill_is_read_as_a_grid_and_compared_by_mode(tmp_path):
     path = tmp_path / "saved.xlsx"
     _saved_workbook(path, '<row r="1"><c r="F1" cm="1"><f t="array" ref="F1:G1">INDEX({1,2;3,4},2)</f><v>3</v></c>'

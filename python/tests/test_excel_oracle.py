@@ -36,6 +36,41 @@ def test_saved_result_normalization_preserves_types(xml, expected):
     assert oracle.normalize_cell(cell(xml), ['shared text']) == expected
 
 
+def _rich_archive(path):
+    """The rich-value parts Excel 365 for Mac writes for #SPILL!, #CALC! and an in-cell picture."""
+    rich = 'xmlns="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"'
+    blocks = ''.join(f'<bk><extLst><ext uri="{{x}}"><r:rvb i="{i}"/></ext></extLst></bk>' for i in range(4))
+    records = ''.join(f'<bk><rc t="2" v="{i}"/></bk>' for i in range(4))
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('xl/metadata.xml', f'<metadata xmlns="{oracle.MAIN}" xmlns:r="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata">'
+                         '<metadataTypes><metadataType name="XLDAPR"/><metadataType name="XLRICHVALUE"/></metadataTypes>'
+                         f'<futureMetadata name="XLDAPR"><bk/></futureMetadata><futureMetadata name="XLRICHVALUE">{blocks}</futureMetadata>'
+                         f'<cellMetadata><bk><rc t="1" v="0"/></bk></cellMetadata><valueMetadata>{records}</valueMetadata></metadata>')
+        archive.writestr('xl/richData/rdrichvalue.xml', f'<rvData {rich}><rv s="0"><v>1</v><v>8</v><v>0</v><v>1</v></rv>'
+                         '<rv s="1"><v>13</v><v>3</v></rv><rv s="2"><v>0</v><v>5</v></rv><rv s="1"><v>99</v><v>0</v></rv></rvData>')
+        archive.writestr('xl/richData/rdrichvaluestructure.xml', f'<rvStructures {rich}>'
+                         '<s t="_error"><k n="colOffset" t="i"/><k n="errorType" t="i"/><k n="rwOffset" t="i"/><k n="subType" t="i"/></s>'
+                         '<s t="_error"><k n="errorType" t="i"/><k n="subType" t="i"/></s>'
+                         '<s t="_localImage"><k n="_rvRel:LocalImageIdentifier" t="i"/><k n="CalcOrigin" t="i"/></s></rvStructures>')
+
+
+def test_rich_errors_are_read_instead_of_their_value_placeholder(tmp_path):
+    _rich_archive(tmp_path / 'rich.xlsx')
+    with zipfile.ZipFile(tmp_path / 'rich.xlsx') as archive:
+        rich = oracle.rich_errors(archive)
+    # Index 3 is a picture, not an error; index 4 has an errorType the table does not know.
+    assert rich == {'1': '#SPILL!', '2': '#CALC!', '4': 'rich error (errorType 99)'}
+    for attributes, expected in ((' vm="2"', '#CALC!'), (' vm="3"', '#VALUE!'), ('', '#VALUE!')):
+        saved = cell(f'<c t="e"{attributes}><v>#VALUE!</v></c>')
+        assert oracle.normalize_cell(saved, [], rich) == {'type': 'error', 'value': expected}
+
+
+def test_a_workbook_without_rich_values_has_no_rich_errors(tmp_path):
+    with zipfile.ZipFile(tmp_path / 'plain.xlsx', 'w') as archive:
+        archive.writestr('xl/workbook.xml', '<workbook/>')
+        assert oracle.rich_errors(archive) == {}
+
+
 def test_formula_without_cache_is_not_an_observation():
     with pytest.raises(ValueError, match='lacks an observed'):
         oracle.normalize_cell(cell('<c><f>2+2</f></c>'), [])
