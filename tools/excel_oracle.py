@@ -338,14 +338,65 @@ def build_applescript(data: dict[str, Any]) -> str:
     return _excel_automation_script(timeout_seconds=45, body=body)
 
 
-def normalize_cell(cell: ET.Element | None, shared_strings: list[str]) -> dict[str, Any]:
+# errorType codes of an "_error" rich value, from [MS-XLSX] 2.3.6.1.3; both were also
+# read from a workbook saved by Excel 365 for Mac.
+RICH_ERROR_TYPES = {"8": "#SPILL!", "13": "#CALC!"}
+
+
+def rich_errors(archive: zipfile.ZipFile) -> dict[str, str]:
+    """The error each ``vm`` index stands for, for cells Excel saved as a rich error.
+
+    Excel stores errors newer than the file format, such as #CALC! and #SPILL!, as a
+    #VALUE! cell with a 1-based ``vm`` index into xl/metadata.xml's valueMetadata, which
+    leads to an "_error" rich value holding the real errorType. An errorType this table
+    does not know, or a record that does not resolve, is named in the result, so it never
+    passes as a plain #VALUE! and never stops the rest of the workbook from being read.
+    """
+    parts = ("xl/metadata.xml", "xl/richData/rdrichvalue.xml", "xl/richData/rdrichvaluestructure.xml")
+    if not set(parts) <= set(archive.namelist()):
+        return {}
+    metadata, values, structures = (ET.fromstring(archive.read(part)) for part in parts)
+    rich = "{http://schemas.microsoft.com/office/spreadsheetml/2017/richdata}"
+    types = [node.get("name") for node in metadata.iter(_q("metadataType"))]
+    blocks = [block for future in metadata.findall(_q("futureMetadata")) if future.get("name") == "XLRICHVALUE"
+              for block in future.findall(_q("bk"))]
+    keys = [(node.get("t"), [key.get("n") for key in node.findall(rich + "k")]) for node in structures.findall(rich + "s")]
+    records = values.findall(rich + "rv")
+
+    def at(items: list[Any], position: str | None, base: int = 0) -> Any:
+        index = int(position or "") - base
+        if index < 0:
+            raise IndexError(position)
+        return items[index]
+
+    errors = {}
+    for index, block in enumerate(metadata.iterfind(f"{_q('valueMetadata')}/{_q('bk')}"), start=1):
+        for record in block.findall(_q("rc")):
+            try:
+                if at(types, record.get("t"), 1) != "XLRICHVALUE":
+                    continue
+                pointer = at(blocks, record.get("v")).find(f".//{rich}rvb")
+                value = at(records, None if pointer is None else pointer.get("i"))
+                kind, names = at(keys, value.get("s"))
+            except (IndexError, ValueError):
+                errors[str(index)] = "rich value (unreadable)"
+                continue
+            if kind == "_error":
+                fields = dict(zip(names, (node.text for node in value.findall(rich + "v"))))
+                code = fields.get("errorType")
+                errors[str(index)] = RICH_ERROR_TYPES.get(code, f"rich error (errorType {code})")
+    return errors
+
+
+def normalize_cell(cell: ET.Element | None, shared_strings: list[str],
+                   rich: dict[str, str] | None = None) -> dict[str, Any]:
     if cell is None:
         return {"type": "blank"}
     kind = cell.get("t", "n")
     value = cell.find(_q("v"))
     raw = value.text or "" if value is not None else ""
     if kind == "e":
-        return {"type": "error", "value": raw}
+        return {"type": "error", "value": (rich or {}).get(cell.get("vm"), raw)}
     if kind == "b":
         if raw not in {"0", "1"}:
             raise ValueError("Excel saved an invalid Boolean cache")
@@ -391,11 +442,12 @@ def observe_saved_workbook(path: Path, data: dict[str, Any]) -> list[dict[str, A
             part = target.lstrip("/") if target.startswith("/") else "xl/" + target
             root = ET.fromstring(archive.read(part))
             by_sheet[sheet.get("name")] = {cell.get("r"): cell for cell in root.iter(_q("c"))}
+        rich = rich_errors(archive)
         results = []
         copies = {(item["sheet"], item["destination"]): item for item in data.get("copies", [])}
         for case in data["cases"]:
             cell = by_sheet[case["sheet"]].get(case["cell"])
-            observed = normalize_cell(cell, shared)
+            observed = normalize_cell(cell, shared, rich)
             formula = None if cell is None else cell.findtext(_q("f"))
             comparison = matches_expectation(observed, case)
             copy = copies.get((case["sheet"], case["cell"]))
