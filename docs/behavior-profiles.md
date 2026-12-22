@@ -608,8 +608,13 @@ probabilities 1.5, 0.3, 0.1 and -0.9 on 2026-12-20 (dynamic and legacy entry),
 although Microsoft's page says such a value returns `#NUM!`. `FREQUENCY` returns a
 vertical count array (no spill placement). `HYPGEOM.DIST`/`NEGBINOM.DIST`
 (and compatibility PMF forms) truncate count arguments toward zero.
-`MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA` count logicals in references
-and ignore text there; empty `MAXA`/`MINA` return 0. `LOGINV` is the
+`MAXA`/`MINA`/`STDEVA`/`STDEVPA`/`VARA`/`VARPA`, like `AVERAGEA`, count
+logicals in references as 1 and 0 and count text there (including empty text
+`""`) as 0, as Microsoft's pages say ("Arguments that contain text evaluate as
+0") and Excel for Mac 16.118 returned on 2026-12-20 (dynamic and legacy entry;
+`receipts/excel-desktop-vs-forge-2026-12-20/`); blank cells stay ignored, and
+empty `MAXA`/`MINA` return 0. The non-A `MAX`/`MIN`/`STDEV*`/`VAR*` still
+ignore text and logicals in references. `LOGINV` is the
 compatibility alias of `LOGNORM.INV`. Database `D*` functions (`DSUM`…`DPRODUCT`, plus variance
 remainders `DSTDEV`/`DSTDEVP`/`DVAR`/`DVARP`) match criteria
 rows with OR across rows and AND within a row; bare text criteria are

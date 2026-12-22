@@ -25385,14 +25385,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Largest value, counting logicals in references.",
+        "definition": "Largest value, counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents MAXA and the example MAXA(...TRUE)=1.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; empty arguments return 0."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; empty arguments return 0."
       },
       "source_refs": [
-        "ms-maxa"
+        "ms-maxa",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "MINA": {
@@ -25414,14 +25415,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Smallest value, counting logicals in references.",
+        "definition": "Smallest value, counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents MINA and the example MINA(...FALSE)=0.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; empty arguments return 0."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; empty arguments return 0."
       },
       "source_refs": [
-        "ms-mina"
+        "ms-mina",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "NEGBINOM.DIST": {
@@ -25554,14 +25556,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Sample standard deviation counting logicals in references.",
+        "definition": "Sample standard deviation counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents STDEVA and the example 27.46391572.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; uses the n-1 sample divisor."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; uses the n-1 sample divisor."
       },
       "source_refs": [
-        "ms-stdeva"
+        "ms-stdeva",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "STDEVPA": {
@@ -25583,14 +25586,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Population standard deviation counting logicals in references.",
+        "definition": "Population standard deviation counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents STDEVPA as the population form of STDEVA.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; uses the n population divisor."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; uses the n population divisor."
       },
       "source_refs": [
-        "ms-stdevpa"
+        "ms-stdevpa",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "VARA": {
@@ -25612,14 +25616,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Sample variance counting logicals in references.",
+        "definition": "Sample variance counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents VARA and the example 754.26667.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; uses the n-1 sample divisor."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; uses the n-1 sample divisor."
       },
       "source_refs": [
-        "ms-vara"
+        "ms-vara",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "VARPA": {
@@ -25641,14 +25646,15 @@
         "shape": "scalar"
       },
       "semantics": {
-        "definition": "Population variance counting logicals in references.",
+        "definition": "Population variance counting logicals and text (as 0) in references.",
         "documented_behavior": "Microsoft documents VARPA as the population form of VARA.",
         "implementation": "Python and Rust each implement this function by hand and do not call each other.",
-        "compatibility_limit": "No behaviour of this function has been spot-checked in Excel.",
-        "numeric_kernel_profile": "Text in a reference is ignored; uses the n population divisor."
+        "compatibility_limit": "Excel for Mac 16.118 (dynamic and legacy entry) counted text in a reference as 0 on 2026-12-20 (receipts/excel-desktop-vs-forge-2026-12-20/); no other behaviour of this function has been spot-checked in Excel.",
+        "numeric_kernel_profile": "Text in a reference, including empty text, counts as 0 and blank cells are ignored; uses the n population divisor."
       },
       "source_refs": [
-        "ms-varpa"
+        "ms-varpa",
+        "excel-mac-16118-receipts-2026-12-20"
       ]
     },
     "DSUM": {

@@ -995,7 +995,7 @@ pub(super) fn averagea_call(args: &[Expr], env: &Environment<'_>) -> Result<Valu
     arity("AVERAGEA", args, 1, 255)?;
     let mut numbers = Vec::new();
     for expression in args {
-        collect_a_numbers(expression, env, &mut numbers, TextInRef::Zero)?;
+        collect_a_numbers(expression, env, &mut numbers)?;
     }
     if numbers.is_empty() {
         return Err(FormulaError::Div0);
@@ -1004,19 +1004,15 @@ pub(super) fn averagea_call(args: &[Expr], env: &Environment<'_>) -> Result<Valu
     finite_number(numbers.into_iter().sum::<f64>() / count as f64)
 }
 
-#[derive(Clone, Copy)]
-enum TextInRef {
-    /// MAXA/MINA/STDEV*A/VAR*A: text in a referenced cell is ignored.
-    Skip,
-    /// AVERAGEA: text in a referenced cell counts as 0.
-    Zero,
-}
-
+/// A-family collector: numbers and logicals count; text in a reference counts as 0.
+///
+/// Microsoft's AVERAGEA, MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA pages say
+/// "Arguments that contain text evaluate as 0"; Excel for Mac 16.118 returned
+/// that for references holding text (2026-12-20). Blank cells stay ignored.
 fn collect_a_numbers(
     expression: &Expr,
     env: &Environment<'_>,
     numbers: &mut Vec<f64>,
-    text_in_ref: TextInRef,
 ) -> Result<(), FormulaError> {
     let evaluated = eval(expression, env)?;
     let referenced = keeps_reference(expression, &evaluated);
@@ -1026,10 +1022,7 @@ fn collect_a_numbers(
             Value::Blank => {}
             Value::Number(number) => numbers.push(number),
             Value::Bool(flag) => numbers.push(if flag { 1.0 } else { 0.0 }),
-            Value::Text(_) if referenced => match text_in_ref {
-                TextInRef::Skip => {}
-                TextInRef::Zero => numbers.push(0.0),
-            },
+            Value::Text(_) if referenced => numbers.push(0.0),
             Value::Text(text) => {
                 numbers.push(plain_number_text(&text).ok_or(FormulaError::Value)?);
             }
@@ -1048,7 +1041,7 @@ pub(super) fn a_aggregate_call(
     arity(name, args, 1, 255)?;
     let mut numbers = Vec::new();
     for expression in args {
-        collect_a_numbers(expression, env, &mut numbers, TextInRef::Skip)?;
+        collect_a_numbers(expression, env, &mut numbers)?;
     }
     match name {
         "MAXA" | "MINA" => {
